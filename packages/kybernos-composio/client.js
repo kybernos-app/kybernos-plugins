@@ -182,7 +182,7 @@ window.__ModuleLoader__.load({
       'composio.keyhelp1': { fr: 'Ouvre dashboard.composio.dev et connecte-toi (compte gratuit).', en: 'Open dashboard.composio.dev and sign in (free account).' },
       'composio.keyhelp2': { fr: 'Menu Settings ▸ API Keys, puis Generate new key.', en: 'Menu Settings ▸ API Keys, then Generate new key.' },
       'composio.keyhelp3': { fr: 'Colle la clé (elle commence par ck_…) ci-dessus : elle est enregistrée sur ta machine.', en: 'Paste the key (it starts with ck_…) above: it is saved on your machine.' },
-      'kb.cp.title': { fr: 'Connecteurs', en: 'Connectors' },
+      'kb.cp.title': { fr: 'Apps', en: 'Apps' },
       'kb.cp.sub': { fr: 'Les apps, serveurs MCP et API par lesquels tes agents agissent. Les apps passent par Composio (ta clé) ou ton compte Kybernos : plusieurs connexions par app, une par compte.', en: 'The apps, MCP servers and APIs your agents act through. Apps go through Composio (your key) or your Kybernos account: several connections per app, one per account.' },
       'kb.cp.search': { fr: 'Chercher une app — Slack, GitHub, facturation…', en: 'Search an app — Slack, GitHub, billing…' },
       'kb.cp.chipall': { fr: 'Toutes', en: 'All' },
