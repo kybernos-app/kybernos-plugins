@@ -2927,6 +2927,67 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         return { run, stop () { try { if (mo !== null) mo.disconnect() } catch (e) { /* gone */ } try { if (timer !== null) win.clearInterval(timer) } catch (e) { /* gone */ } } }
       }
 
+      /**
+       * Settings › Plugins, on a phone: the engine's own technical groups (its built-in settings, its experimental plugins) fold behind ONE
+       * « Avancé » line (owner's decision Q4, 2026-11-25: nothing technical at the first level of the simple path). The cards stay in the page,
+       * untouched, and the line opens them again. Idempotent: a pass after another changes nothing visible.
+       */
+      const startPluginsAdvanced = (win, doc) => {
+        const GROUPS = [/built-in plugin settings/i, /experimental plugins/i]
+        let open = false
+        let btn = null
+        let mo = null
+        let queued = false
+        const headingOf = (section) => {
+          try {
+            const h = section.querySelector('h1, h2, h3, h4, [role="heading"]')
+            return h === null ? '' : String(h.textContent || '')
+          } catch (e) { return '' }
+        }
+        // The groups are found by their own name, not by what they hold: « Experimental plugins » draws its cards with other components than
+        // « Built-in plugin settings », and both must fold (measured: the first pass left the experimental ones in the page).
+        const sections = () => {
+          const out = []
+          try {
+            if (doc.querySelector('[data-slot^="plugins"]') === null) return out
+            for (const sec of Array.prototype.slice.call(doc.querySelectorAll('section'))) {
+              if (GROUPS.some((re) => re.test(headingOf(sec)))) out.push(sec)
+            }
+          } catch (e) { /* nothing yet */ }
+          return out
+        }
+        const label = () => { try { return kt('Avancé', 'Advanced') } catch (e) { return 'Advanced' } }
+        const apply = () => {
+          const list = sections()
+          const host = list.length > 0 ? list[0].parentElement : null
+          if (host === null) { if (btn !== null) { try { btn.remove() } catch (e) { /* gone */ } btn = null } return }
+          if (btn === null || btn.parentElement !== host) {
+            btn = doc.createElement('button')
+            btn.type = 'button'
+            btn.className = 'kbmob-adv'
+            btn.setAttribute('data-kb', 'plugins-advanced')
+            btn.addEventListener('click', () => { open = !open; apply() })
+            host.insertBefore(btn, list[0])
+          }
+          // Every write is guarded: this pass runs from a MutationObserver, and writing the same text again would wake it for ever (the page froze).
+          const want = open ? kt('Masquer les réglages avancés', 'Hide the advanced settings') : label()
+          if (btn.textContent !== want) btn.textContent = want
+          const expanded = open ? 'true' : 'false'
+          if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
+          for (const sec of list) {
+            try { const shown = open ? '' : 'none'; if (sec.style.display !== shown) sec.style.display = shown } catch (e) { /* gone */ }
+          }
+        }
+        const run = () => { queued = false; try { if (narrow()) apply() } catch (e) { /* cosmetic */ } }
+        try {
+          mo = new win.MutationObserver(() => { if (!queued) { queued = true; Promise.resolve().then(run) } })
+          mo.observe(doc.body || doc.documentElement, { childList: true, subtree: true })
+        } catch (e) { mo = null }
+        const timer = typeof win.setInterval === 'function' ? win.setInterval(run, 3000) : null
+        run()
+        return { run, stop () { try { if (mo !== null) mo.disconnect() } catch (e) { /* gone */ } try { if (timer !== null) win.clearInterval(timer) } catch (e) { /* gone */ } } }
+      }
+
       const buildKabyUi = (React, roots, host, kaby, bridge, flow, appUi) => {
         const h = React.createElement
         const kyber = () => { try { const k = window.__KB_KYBER__; return k !== undefined && k !== null ? k : null } catch (e) { return null } }
@@ -3344,6 +3405,9 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             ctx.effect(() => {
               try { return mount() } catch (e) { try { console.warn('[kybernos-mobile] not mounted:', e) } catch (e2) { /* no console */ } return () => {} }
             }, 'kybernos-mobile: menu button and drawer taps')
+            // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
+            // every installation, and does nothing until that page is open.
+            ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
           }
           // The body may not exist yet when the bundle activates.
           if (document.body) start()
