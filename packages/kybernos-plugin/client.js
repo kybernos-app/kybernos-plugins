@@ -44354,6 +44354,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const empty = need === null && kbObNoModel(catalogPair[0]) === true
       const hiddenPair = React.useState(kbNoModelAway)
       const accountPair = React.useState(false)
+      // The card waits until the person does something (owner's decision Q7, 2026-11-25: « écrire, garder le brouillon, activer au moment d'envoyer »).
+      // On a home with no model it used to stand in the middle of a page it said was blank: two buttons of the same weight as the box, before a word.
+      // Now it comes when there is a message to answer (a session) or as soon as something is typed, and never before.
+      // Re-render on typing (any input anywhere): what the box holds is read at render, never stored, so a draft that survives a remount is
+      // seen too. This is the only thing the card's timing depends on.
+      const [, kbNmcTick] = React.useState(0)
       React.useEffect(() => {
         if (empty !== true) return undefined
         let alive = true
@@ -44363,7 +44369,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           .catch(() => { /* no answer: treated as signed out, the sign-in stays offered */ })
         return () => { alive = false }
       }, [empty])
-      if (empty === true && hiddenPair[0] !== true) return kbNoModelCard(accountPair[0] === true, () => { kbNoModelAway = true; hiddenPair[1](true) })
+      React.useEffect(() => {
+        if (empty !== true) return undefined
+        const bump = () => kbNmcTick((n) => n + 1)
+        document.addEventListener('input', bump, true)
+        return () => { try { document.removeEventListener('input', bump, true) } catch (e) { /* gone */ } }
+      }, [empty])
+      // The empty home is recognisable by its hero: the card has no business there until the person types. Anywhere else (a real chat, or a
+      // home the person has started writing in) it comes as before.
+      const onEmptyHome = (() => { try { return document.querySelector('[data-slot^="conversation.hero."]') !== null } catch (e) { return false } })()
+      const kbNmWrote = (() => {
+        try {
+          const f = document.querySelector('[data-composer-input]')
+          if (f === null) return false
+          return String(f.innerText !== undefined ? f.innerText : f.textContent || '').trim() !== ''
+        } catch (e) { return false }
+      })()
+      if (empty === true && hiddenPair[0] !== true && (onEmptyHome === false || kbNmWrote === true)) return kbNoModelCard(accountPair[0] === true, () => { kbNoModelAway = true; hiddenPair[1](true) })
       if (need === null || awayPair[0] === stateKey) return null
       const lang = kbNmLang()
       const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
