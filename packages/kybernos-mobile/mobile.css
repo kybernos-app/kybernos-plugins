@@ -1076,6 +1076,14 @@
     margin: 6px 8px;
     background: var(--dsw-alias-border-l1, rgba(127, 127, 127, .2));
   }
+  /* the name of a section of the sheet (« Ajouter au message », « Cette conversation »): a quiet line above its rows, never a button. */
+  .kbmob-sheet-head {
+    padding: 10px 14px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--dsw-alias-label-secondary, rgba(127, 127, 127, .95));
+  }
 }
 
 

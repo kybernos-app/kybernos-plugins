@@ -838,6 +838,13 @@ window.__ModuleLoader__.load({
               const sep = document.createElement('div')
               sep.className = 'kbmob-sheet-sep'
               panel.appendChild(sep)
+            } else if (typeof en.head === 'string') {
+              // a section's name, in small capitals: the sheet holds two kinds of thing since 2026-11-25 (what you add to the message, and this
+              // conversation's own settings), and without a name the four rows read as one list of four unrelated buttons.
+              const head = document.createElement('div')
+              head.className = 'kbmob-sheet-head'
+              head.textContent = en.head
+              panel.appendChild(head)
             } else panel.appendChild(row(en.label, en.icon, en.run, en.value))
           }
           const onKey = (e) => { if (e && e.key === 'Escape') closeSheet() }
@@ -887,13 +894,8 @@ window.__ModuleLoader__.load({
           if (chips === null) return false
           const entries = []
           const add = (label, el, value) => { if (el !== null && el !== undefined) entries.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
-          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
-          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
-          // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
-          let access = ''
-          try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
-          add(kt('Accès', 'Access'), chips.access, access)
-          entries.push({ sep: true })
+          // The sheet answers the « + » first (what the person came for), then this conversation's own settings, under their own name.
+          entries.push({ head: kt('Ajouter au message', 'Add to the message') })
           entries.push({
             label: kt('Fichiers et commandes', 'Files and commands'),
             icon: iconOf(plusButton),
@@ -902,9 +904,15 @@ window.__ModuleLoader__.load({
               try { plusButton.click() } catch (err) { /* the button went away */ } finally { bypass = false }
             }
           })
-          let beta = ''
-          try { const b = document.querySelector('[data-kb-beta]'); beta = b !== null ? chipText(b) : '' } catch (err) { beta = '' }
-          openRows(kt('Nouvelle conversation', 'New chat'), entries, beta)
+          entries.push({ sep: true })
+          entries.push({ head: kt('Cette conversation', 'This conversation') })
+          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
+          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
+          // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
+          let access = ''
+          try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
+          add(kt('Accès', 'Access'), chips.access, access)
+          openRows(kt('Nouvelle conversation', 'New chat'), entries)
           return true
         }
         const onPlus = (e) => {
