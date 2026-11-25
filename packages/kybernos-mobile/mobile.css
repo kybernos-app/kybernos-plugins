@@ -333,6 +333,20 @@
   [data-slot="conversation.composer"] {
     padding-bottom: var(--kb-sab, env(safe-area-inset-bottom, 0px));
   }
+  /* The composer card is pinned to the bottom of the screen: at 320x568 and in landscape (844x390) the card sat partly or wholly below the visible area
+   * because the page is taller than the screen and the scroll body is not the window. Fixed, it is always reachable; the scroll body keeps room for it. */
+  [data-composer-card] {
+    position: fixed !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: calc(16px + var(--kbmob-kbd, 0px) + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+    z-index: 30 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
+    padding-bottom: 156px !important;
+  }
 
   /* 5. The line under an answer is ONE quiet line of flat icons (round 5, the owner: « c'est moche »: a bordered 46 px pill for the star between flat icons, an underlined « Report » above).
    * Copy, Read aloud, Branch, the answer's usage icon and the rest are 36 px, no box, no border, one grey; the five stars are in that same line (round 8, the owner: five stars inline,
