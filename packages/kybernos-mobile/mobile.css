@@ -991,6 +991,16 @@
   .kbmob-menu:active {
     background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .2));
   }
+  /* The engine's own 28 px « Open sidebar » (data-sidebar-opener) sits at the same corner as the phone's 44 px menu button, under it: a
+   * covered control a probe counts and a screen reader still announces. It stays in the DOM (client.js clicks it to open the drawer) but is not
+   * drawn, so the phone has ONE button for the menu, at the size of a finger. */
+  [data-sidebar-opener] {
+    display: none !important;
+  }
+  /* The phone's primary buttons are 44 px tall (the page-level « Add an MCP server » was 38): one place, so a new page cannot be shorter. */
+  [data-kb="connector-create"] {
+    min-height: 44px !important;
+  }
   /* While the drawer is open the mask covers it, and a tap on the mask, a swipe or Back closes it (in the app the engine's own
    * close button is invisible: menu C2). (:has() cannot hold another :has(), so the frame is named by its place: the only
    * child of the root slot.) */
