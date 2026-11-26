@@ -58,7 +58,7 @@ window.__ModuleLoader__.load({
         '.kbkn-btn:disabled{opacity:.5;cursor:default}',
         '.kbkn-badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;border:1px solid var(--border-subtle,rgba(128,128,128,.3));opacity:.88}',
         '.kbkn-meta{font-size:12px;opacity:.72;word-break:break-all}',
-        '.kbkn-err{font-size:12.5px;color:#dc2626}',
+        '.kbkn-err{font-size:12.5px;color:var(--dsw-alias-state-error-primary,#dc2626)}',
         '.kbkn-hit{border-top:1px solid var(--border-subtle,rgba(128,128,128,.16));padding-top:9px;display:flex;flex-direction:column;gap:4px}',
         '.kbkn-cite{font-size:12px;font-weight:600}',
         '.kbkn-snip{font-size:12.5px;opacity:.88;line-height:1.45}'
