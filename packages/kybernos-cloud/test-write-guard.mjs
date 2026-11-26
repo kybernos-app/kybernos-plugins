@@ -108,6 +108,8 @@ const WRITES = [
   // A team's own DSH starts a process and copies a profile (test-team-instances.mjs holds its rules; here no `dsh` is found, so nothing starts).
   ['/kybernos-cloud/team-dsh/open', { workspace_id: WS }],
   ['/kybernos-cloud/team-dsh/stop', { workspace_id: WS }],
+  // Using a referral code on the account (Settings › Referral). The code has the right shape, so the real pair does reach the account's server.
+  ['/kybernos-cloud/account/redeem', { code: 'ABCD2345' }],
   // Joining a team: the invitation's token makes the person a member (test-join-host.mjs plays the answers of the server).
   ['/kybernos-cloud/invitation/accept', { token: 'k3Zp9-Qw_7Lm2XvB0cR8sTnYh4JdUeA6oGfIiNaPqMc' }],
 ]

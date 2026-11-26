@@ -31,6 +31,8 @@ const NAV = {
   'kybernos-workers': 'Workers', 'kybernos-call': 'Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
   'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Phone and channels',
   'kybernos-local': 'Kybernos',
+  // The account's two pages (kybernos-cloud).
+  'kybernos-my-account': 'My account', 'kybernos-referral': 'Referral',
   // DSH's own page (0.2.3-alpha.2): QR sign-in for another browser.
   'remote-connection': 'Remote connection',
   // The themes listing's Settings section (A7-theme-marketplace): its label is « Modèles » / « Templates », the menu's title is 'templates'.

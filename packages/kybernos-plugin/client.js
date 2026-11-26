@@ -855,6 +855,8 @@ const KB_NAV_KEYS = {
   'kybernos-themes-market': 'templates',
   // What stays on this computer (custom instructions, models re-import, DSH chats): kybernos-cloud's section.
   'kybernos-local': 'kybernos',
+  // The account's two pages, kybernos-cloud's sections.
+  'kybernos-my-account': 'my account', 'kybernos-referral': 'referral',
   // The Kaby MCP page (kybernos-door): connects an assistant on this computer to Kaby.
   'kybernos-door': 'kaby mcp',
   // The local document knowledge base and Markdown wiki (kybernos-knowledge).
@@ -1002,6 +1004,14 @@ const KB_SS_INDEX = [
   // The themes listing (A7): one row, because test-settings-search.mjs:39 requires a row for every page of the menu. The listing itself
   // is drawn from A6's GET /kybernos/themes, so this row finds the page; it holds no setting of its own.
   ['templates', '', 'From a catalogue', 'The sector templates the catalogues you added offer, each with the level the verifier answered.', '', 'templates template market marketplace install sector packs'],
+  // The account's two pages (kybernos-cloud); what they draw needs a signed-in account.
+  ['my account', '', 'Plan', '', '', 'formule abonnement usage consommation facturation billing upgrade subscription'],
+  ['my account', '', 'Password', '', '', 'mot de passe connexion securite password security'],
+  ['my account', '', 'Second factor', '', '', 'second facteur double authentification 2fa mfa totp securite security'],
+  ['my account', '', 'Devices', 'Where your account is signed in.', '', 'appareils sessions deconnecter navigateur sign out browser'],
+  ['my account', '', 'Your data', 'Kept on your Kybernos account.', '', 'exporter supprimer compte donnees rgpd export delete account gdpr data'],
+  ['referral', '', 'Your code', '', '', 'parrainage inviter ami lien code invite friend link reward credit'],
+  ['referral', '', 'Have a code?', 'If someone gave you a referral code, you can use it here. An account can use one code, once, and only soon after it is created.', '', 'parrainage utiliser saisir redeem referral promo'],
 ]
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
@@ -1020,7 +1030,8 @@ const KB_SS_PAGE_KW = {
   servers: 'serveurs equipe reseau server team enterprise',
   'phone and channels': 'telephone mobile qr telecommande messagerie telegram whatsapp phone remote messaging', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
-  'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch'
+  'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
+  'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
 }
 // What the page draws in French: page|label of a row -> [label, description, text to go to when it is not the label]. A row the French menu draws in
 // English (DSH's own rows of General, Agent presets, Built-in plugins) is not listed: it keeps its English text, which is what the page shows. A
@@ -1053,6 +1064,13 @@ const KB_SS_FR = {
   'language|Add a language': ['Ajouter une langue', 'Ouvre « Ajouter une langue » et choisis-en une dans la liste ISO.'],
   'memory & lessons|Memories': ['Souvenirs', ''],
   'memory & lessons|Lessons learned': ['Leçons apprises', ''],
+  'my account|Plan': ['Formule', ''],
+  'my account|Password': ['Mot de passe', ''],
+  'my account|Second factor': ['Second facteur', ''],
+  'my account|Devices': ['Appareils', 'Là où ton compte est connecté.'],
+  'my account|Your data': ['Tes données', 'Gardées sur ton compte Kybernos.'],
+  'referral|Your code': ['Ton code', ''],
+  'referral|Have a code?': ['Tu as un code ?', 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.'],
   'kybernos|Custom instructions': ['Instructions personnalisées', 'Gardées sur cet ordinateur : tous les agents les lisent, dans les nouvelles conversations.'],
   'kybernos|Models': ['Modèles', 'La liste se met à jour toute seule quand ta formule ou ton serveur change.'],
   'ai provider and models|Add provider': ['Ajouter un fournisseur', ''],
@@ -28923,6 +28941,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     /** The Settings pages, in the order of the navigation's groups: `title` is the value of `data-kb-t` on the page's cell (KB_NAV_KEYS), `group` the group it sits in (GROUPES). */
     const KB_SETTINGS_PAGES = Object.freeze([
       { id: 'general', title: 'general', group: 'general' },
+      { id: 'my-account', title: 'my account', group: 'account' },
+      { id: 'referral', title: 'referral', group: 'account' },
       { id: 'ai-models', title: 'ai provider and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
       { id: 'free-llms', title: 'free llms', group: 'models' },
@@ -38272,8 +38292,8 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 
     // ── Settings page of the core plugin: Automations (the light / dark mode is on the Theme page) ──────────────────────────────────────────
     // Same template as the native pages (title 18/600, sub-title 13, 720 px column, 1 px rows); DSH tokens only.
-    // The pages of the ACCOUNT (Account, Referral, Security, Account data, Support & legal) are not in DSH's Settings any more: they are
-    // the server's app and its embedded console (footer menu: Account, Referral).
+    // The account's pages are kybernos-cloud's (Settings › My account and Referral) and the server's app (Security, Account data, Support &
+    // legal, opened in the browser).
     const KbacHead = (props) => h('div', { className: 'kbac-head' },
       props.help === undefined ? pageHead({ title: props.title }) : pageHead({ id: 'kybernos-plugin', page: props.help, lead: props.sub, title: props.title }),
       props.help === undefined ? h('p', { className: 'kb8-sub' }, props.sub) : kbSubFallback('kb8-sub', props.sub))
@@ -38629,6 +38649,7 @@ body:not([data-ds-dark-theme]) [data-kbld-level]{--kbld-t:color-mix(in srgb,var(
       // to the tail, after the groups and before About.
       const GROUPES = [
         { id: 'general', titre: null, mots: ['general', 'mon espace', 'my workspace'] },
+        { id: 'account', titre: kbt('settings.group.account'), pliable: true, icone: 'account group', mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai provider and models',
           'auto routing',
@@ -38664,6 +38685,10 @@ body:not([data-ds-dark-theme]) [data-kbld-level]{--kbld-t:color-mix(in srgb,var(
       const ICONES = {
         'compte': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
         'account': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
+        // The account group (an ID card) and its two pages (a person in a circle; a gift).
+        'account group': '<rect x="2" y="5" width="20" height="14" rx="2" ' + trait + '/><circle cx="8" cy="11" r="2" ' + trait + '/><path d="M5.5 16c.5-1.5 1.4-2 2.5-2s2 .5 2.5 2M14 10h4M14 14h4" ' + trait + '/>',
+        'my account': '<circle cx="12" cy="12" r="10" ' + trait + '/><circle cx="12" cy="10" r="3" ' + trait + '/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" ' + trait + '/>',
+        'referral': '<rect x="3" y="8" width="18" height="4" rx="1" ' + trait + '/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" ' + trait + '/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" ' + trait + '/>',
         'apparence': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',
         'appearance': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',
         'serveurs': '<rect x="2" y="2" width="20" height="8" rx="2" ' + trait + '/><rect x="2" y="14" width="20" height="8" rx="2" ' + trait + '/><line x1="6" y1="6" x2="6.01" y2="6" ' + trait + '/><line x1="6" y1="18" x2="6.01" y2="18" ' + trait + '/>',

@@ -31,20 +31,25 @@ const clientSource = readFileSync(join(here, 'client.js'), 'utf8')
 let staticPass = 0
 const sok = (label) => { staticPass += 1; console.log('  ✓ ' + label) }
 
-// The five pages of the account that used to sit in DSH's Settings (Account, Referral, Security, Account data, Support & legal) are gone from
-// this bundle, with what only they used: the account memory section, the model re-import and DSH chats buttons, the referral and legal
-// reads, the profile helpers, and the dictionary lines and CSS of all of that. The host routes stay (the Atlas reads `/kybernos-cloud/memory`,
-// test-cloud-host.mjs holds the contract); only the client side is pinned as removed here.
+// The five pages of the account that used to sit in DSH's Settings (Account, Referral, Security, Account data, Support & legal) were removed
+// with what only they used (the account memory section, the profile helpers, their dictionary lines and CSS). On 2026-11-26 the owner brought
+// TWO of them back as new pages, « My account » and « Referral » (the chat is the person's single entry point): they read through the host's
+// `/kybernos-cloud/account*` routes and leave every change that commits the account to the web. What stays gone is pinned here; the host
+// routes the old pages used stay (the Atlas reads `/kybernos-cloud/memory`, test-cloud-host.mjs holds the contract).
 for (const gone of ["callLocal('/memory", 'memoAct', "t('memoTitle')", 'setMemoReport', "callLocal('/referral'", "callLocal('/legal'",
   'AccountSection', 'DataSection', 'ProfileMain', 'kybernos-cloud-profile', "id: 'kybernos-account'", "id: 'kybernos-data'", 'KB_ACC_KEY', 'kbAccRead', 'kbAccWrite',
   'props.page === true', 'accSub', 'dataSub', 'refTitle', 'supTitle']) {
   assert.equal(clientSource.includes(gone), false, 'removed with the account pages of Settings, must not come back: ' + gone)
 }
-sok('les cinq pages du compte ne sont plus dans les Reglages : ni section, ni memoire, ni parrainage, ni legal, ni profil local cote client')
-// What came back, and only that: the « Kybernos » section of what stays on THIS computer (the custom instructions through the host's two routes, the re-import
-// of the active server's models, the send of the DSH chats). It is the bundle's only Settings section and holds nothing of the account.
-assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 1, 'une seule section de Reglages')
-assert.ok(clientSource.includes("id: 'kybernos-local'"), 'la section s appelle kybernos-local (cle de nav connue du plugin de base)')
+sok('les anciennes pages du compte ne reviennent pas : ni leurs sections, ni la memoire, ni les lectures legal/referral directes, ni le profil local')
+// The bundle's Settings sections: « Kybernos » (what stays on THIS computer: the custom instructions through the host's two routes, the re-import of the
+// active server's models, the send of the DSH chats; nothing of the account), and the account's two pages.
+assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 3, 'trois sections de Reglages : Kybernos, My account, Referral')
+for (const id of ['kybernos-local', 'kybernos-my-account', 'kybernos-referral']) assert.ok(clientSource.includes("id: '" + id + "'"), 'la section ' + id + ' (cle de nav connue du plugin de base)')
+// The account pages read the host's own routes and nothing else of the account; the code is the one write.
+for (const needle of ["useAccountRead('/account')", "useAccountRead('/account/referral')", "callLocal('/account/redeem', 'POST', { code })"]) {
+  assert.ok(clientSource.includes(needle), 'cablage des pages du compte manquant: ' + needle)
+}
 for (const needle of ["callLocal('/instructions', 'GET')", "callLocal('/instructions/save', 'POST', { text: text })", "run('models', '/models/sync')", "run('chats', '/chats/push')"]) {
   assert.ok(clientSource.includes(needle), 'cablage de la section Kybernos manquant: ' + needle)
 }
@@ -70,9 +75,9 @@ for (const needle of ["entree('space-browser'", "menuTeamsBrowser", "onSpaceBrow
   assert.ok(!clientSource.includes(needle), 'l entree « ouvrir dans le navigateur » ne doit plus exister: ' + needle)
 }
 assert.ok(clientSource.includes("entree('space-settings'"), 'l entree « Teams settings » reste')
-// Two client calls to the host's console-link route, and only two: the quota notice's button, and the footer's account page (the menu's Team settings, Account and Referral
-// entries: `section: 'plan'` and `'overview'`). Both ask the HOST to open the system browser (`open: true`): a tab opened by the page and pointed at the link is « cross-site »
-// and the server refuses it (« link expired »).
+// Two client calls to the host's console-link route, and only two: the quota notice's button, and the app's pages in the browser (the menu's Team settings, the ↗ buttons of the
+// Settings pages, and Account or Referral where Settings cannot show theirs). Both ask the HOST to open the system browser (`open: true`): a tab opened by the page and pointed
+// at the link is « cross-site » and the server refuses it (« link expired »).
 assert.equal((clientSource.match(/callLocal\('\/console\/link'/g) || []).length, 2, 'deux appels client a /console/link : la notice de quota et la page du compte du pied')
 assert.equal((clientSource.match(/callLocal\('\/console\/link', 'POST', [^\n]*open: true/g) || []).length, 2, 'le lien de la console est ouvert par l hote (open: true), jamais par un onglet de la page')
 assert.ok(/const ouvrirAppli = \(section\) => \(\) => \{\s*setMenuOpen\(false\)\s*openAccountPage\(section, actif\)/.test(clientSource) && /section: section, open: true/.test(clientSource), 'les entrees du menu demandent un lien de console, ouvert par l hote')
@@ -80,7 +85,9 @@ assert.ok(clientSource.includes("onSpace: ouvrirAppli('plan')"), 'Team settings 
   // V1-05 (video review): the space name is drawn at least twice (footer card, menu head) and CSS ellipsises it; with no
   // title a long name was unreadable in both places (measured live: title and aria-label empty).
   assert.ok(/className: 'kbfp-cardname', title: nomEspace \}/.test(clientSource) && /className: 'kbfp-mheadname', title: vueEspace\.name \}/.test(clientSource), 'le nom de l espace porte son infobulle là où le CSS le coupe (V1-05)')
-assert.ok(clientSource.includes("onAccount: ouvrirAppli('overview')") && clientSource.includes("onReferral: ouvrirAppli('referral')"), 'Account ouvre la vue d ensemble et Referral sa propre page (2026-10-18), dans le navigateur')
+assert.ok(clientSource.includes("onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview')") && clientSource.includes("onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral')"), 'Account et Referral ouvrent leurs pages des Reglages (2026-11-26)')
+// Where Settings cannot show the page, the app's own page opens in the browser, as before.
+assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenuOpen\(false\)\s*ouvrirReglagesCompte\(nom, id, ouvrirAppli\(section\)\)/.test(clientSource), 'repli sur la page web quand les Reglages ne montrent pas la page')
 // « Phone and channels » (decision of 2026-10-19): ONE entry of the connected menu, just before « Settings », that opens kybernos-mobile's window (the phone link on the left,
 // Kaby's messaging apps on the right). It replaced « Remote control », its popover (MobilePanel, with its fake QR code) and the 60-second poll of the phone link's status the
 // old entry needed to decide whether to show itself: the window says by itself what this server and this plan allow. The window draws itself in a root of its own
@@ -119,7 +126,7 @@ assert.ok(clientSource.includes("onAccount: ouvrirAppli('overview')") && clientS
     makeRow({ __KB_MODE__: seam('complete') })(entree); makeRow({ __KB_MODE__: seam('auto') })(entree)
     assert.deepEqual([seen[1][4].tail, seen[2][4].tail], ['displayComplete', 'displayAuto'], 'Complete and Auto too')
   }
-  assert.ok(/entree\('account'[^\n]*props\.onAccount, \{ ext: true \}\)/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true, ext: true \}\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'les entrées qui ouvrent la console web portent la flèche, comme Upgrade (V1-07)')
+  assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
   assert.ok(/menuPhone: 'Phone and channels'/.test(clientSource) && /menuPhone: 'Téléphone et canaux'/.test(clientSource), 'fr/en')
   assert.ok(!/MobilePanel|menuRemote|menu-remote|remoteOffer|kbf-qr|kbf-popcenter|mobTitle|mobScan|mobSoon|mobHelp|setMobileOpen|mobileOpen|\\bphoneOpen\\b|setPhoneOpen|phoneDialog/.test(clientSource), 'plus de panneau telephone, de faux QR code, de sondage du statut du lien, ni de fenetre montee dans le pied')
   assert.ok(!clientSource.includes("'kybernos-mobile/remote/status'"), 'le pied ne lit plus le statut du lien telephone : la fenetre le dit elle-meme')
@@ -332,8 +339,10 @@ globalThis.window = {
   addEventListener () {}, removeEventListener () {}, dispatchEvent: () => true,
 }
 // Node expose `navigator` en lecture seule : on le remplace par defineProperty.
+// The plugin keeps THIS object (it is a parameter of the factory below): a scene that changes the clipboard changes it here.
+const pluginNavigator = { clipboard: { writeText: async () => {} } }
 Object.defineProperty(globalThis, 'navigator', {
-  value: { clipboard: { writeText: async () => {} } },
+  value: pluginNavigator,
   configurable: true,
   writable: true,
 })
@@ -382,7 +391,7 @@ ok('bouton enregistre dans sidebar.footer.action (id=kybernos-cloud, order=21)')
 
 // The bundle puts NO full-frame page in the `main` slot any more: the old local Team page (`SpaceMain`, key `kybernos-cloud-space`) went as unreachable,
 // and the profile page (`kybernos-cloud-profile`: Account, Referral, Appearance, Security, Data, Support) went with the five account entries of DSH's
-// Settings. The account's pages are the app's own, opened in the browser by the footer menu (the console link).
+// Settings. « My account » and « Referral » are Settings sections (`settings.section`); what commits the account opens in the browser (the console link).
 const mains = registrations.filter((r) => r.options.name === 'main')
 assert.deepEqual(mains.map((r) => r.options.key), [], 'no `main` page in the bundle')
 ok('slot main : plus aucune page locale (ni profil, ni espace)')
@@ -392,11 +401,12 @@ assert.ok(inserted[0].textContent.includes('.kbc-scrim'), 'le CSS de la carte do
 assert.ok(inserted[0].textContent.includes('.kbf-root'), 'le CSS de la rangee d identite doit etre injecte')
 ok('CSS injecte via styles.insert')
 
-// One Settings section of ours: « Kybernos » (what stays on this computer). Neither Account nor Account data, nor anything else of the account.
+// Our Settings sections: « Kybernos » (what stays on this computer), then the account's two pages.
 const settingsSections = registrations.filter((r) => r.options.name === 'settings.section')
-assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-local'], 'this bundle registers one Settings section: Kybernos')
-assert.equal(settingsSections[0].options.label, 'Kybernos')
-ok('une seule section Settings : Kybernos (ce qui reste sur cet ordinateur)')
+assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-local', 'kybernos-my-account', 'kybernos-referral'], 'this bundle registers three Settings sections')
+assert.deepEqual(settingsSections.map((r) => r.options.label), ['Kybernos', 'My account', 'Referral'])
+assert.deepEqual(settingsSections.map((r) => r.options.order), [11, 12, 13])
+ok('trois sections Settings : Kybernos (ce qui reste sur cet ordinateur), My account, Referral')
 
 // ── Rendu réel du composant (React) ─────────────────────────────────────────
 // L'état de connexion vient d'un effet fetch : au premier rendu la rangée est
@@ -522,7 +532,8 @@ const doc = globalThis.document
 doc.activeElement = null
 doc.createElement = () => element(doc)
 doc.createElementNS = () => element(doc)
-doc.createTextNode = () => texteNode()
+// React creates a text node WITH its text when an element holds more than one child: it is kept, or the words beside an icon would not be seen.
+doc.createTextNode = (words) => { const n = texteNode(); n.nodeValue = String(words ?? ''); return n }
 doc.documentElement = element(doc)
 doc.body = element(doc)
 doc.defaultView = { document: doc, addEventListener () {}, removeEventListener () {}, HTMLIFrameElement: class {} }
@@ -768,6 +779,178 @@ ok('section Kybernos : instructions lues sur l hote, deconnecte (actions serveur
 }
 ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (a la suite, sous un titre et la date, par le Save ordinaire) / Modifier / Ecarter, rien de sauve avant un clic')
 
+// ── Settings › « My account » and « Referral », rendered for real ────────────────────────────────────────────────────────────────
+// Both read the host's own routes; what commits the account leaves for the web through the console link. The words and the controls follow the answers: nothing is
+// stated that the server did not say, nothing is promised that it may refuse.
+{
+  const MyAccount = settingsSections[1].component
+  const Referral = settingsSections[2].component
+  const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
+  const find = (n, pred) => {
+    if (n.nodeType === 1 && pred(n)) return n
+    for (const c of (n.childNodes || [])) { const r = find(c, pred); if (r !== null) return r }
+    return null
+  }
+  const byKb = (name) => (n) => n.attributes !== undefined && n.attributes['data-kb'] === name
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  const world = { answers: {}, calls: [], toasts: [] }
+  const realFetch = globalThis.fetch
+  const realClipboard = pluginNavigator.clipboard
+  doc.querySelector = () => null
+  const winTimer = globalThis.window.setTimeout
+  globalThis.window.setTimeout = () => 0 // the toast's own « go away » timer
+  const bodyAppend = doc.body.appendChild
+  doc.body.appendChild = (n) => { world.toasts.push(n.textContent); return n }
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(String(url), 'http://localhost').pathname.replace(/^.*\/kybernos-cloud/, '')
+    world.calls.push((init && init.method ? init.method : 'GET') + ' ' + path + (init && init.body ? ' ' + init.body : ''))
+    const answer = world.answers[path]
+    return { ok: true, status: 200, json: async () => (typeof answer === 'function' ? answer() : answer) }
+  }
+  const draw = async (Page) => {
+    const el = element(doc)
+    const root = ReactClient.createRoot(el)
+    await act(async () => { root.render(createElement(Page, null)); await new Promise((r) => setTimeout(r, 30)) })
+    return { el, html: () => htmlDe(el), get: (kb) => find(el, byKb(kb)), close: () => act(async () => { root.unmount() }) }
+  }
+  const click = async (page, kb) => { const n = page.get(kb); assert.ok(n !== null, 'no control « ' + kb + ' »'); await act(async () => { propsOf(n).onClick({}); await new Promise((r) => setTimeout(r, 30)) }) }
+
+  // Signed out, ended, and a server that does not answer (named), with « Retry » reading again.
+  world.answers = { '/account': { ok: false, connected: false, status: 'none' } }
+  let page = await draw(MyAccount)
+  assert.ok(page.html().includes('Sign in from the account menu, bottom left, to see your account.') && page.get('acc-identity') === null, 'signed out: said, and nothing of an account')
+  await page.close()
+  world.answers = { '/account': { ok: false, connected: false, status: 'revoked', error: 'session_ended' } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Your session ended'), 'a session the server ended is said')
+  await page.close()
+  world.answers = { '/account': { ok: false, connected: true, error: 'injoignable', server: { name: 'Kybernos', host: 'api.example.test', can_switch: false } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Your account could not be loaded') && page.html().includes('The server “Kybernos” (api.example.test) does not answer.'), 'the silent server is named')
+  const full = {
+    ok: true,
+    connected: true,
+    profile: { email: 'ada@example.test', name: 'Ada Lovelace', plan: 'free', mfa: false, has_password: false },
+    plan: { workspace_id: '11111111-2222-3333-4444-555555555555', key: 'free', label: 'Free', usage: { used_percent: 100, exhausted: true } },
+    devices: { total: 10, list: [{ kind: 'device', label: 'Study laptop', client: 'Kybernos', last_used_at: null, created_at: '2026-11-26T10:00:00Z', current: true }, { kind: 'browser', label: null, client: null, last_used_at: '2026-11-25T10:00:00Z', created_at: '2026-11-20T10:00:00Z', current: false }] },
+  }
+  world.answers = { '/account': full, '/console/link': { ok: true, opened: true } }
+  await click(page, 'acc-retry')
+  let html = page.html()
+  assert.ok(html.includes('Ada Lovelace') && html.includes('ada@example.test') && html.includes('>AL<') && html.includes('Signed in'), 'who')
+  assert.ok(html.includes('Free · Allowance used up') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
+  assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
+  assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
+  assert.ok(htmlDe(page.get('acc-plan-open')).includes('Upgrade'), 'a free plan is offered « Upgrade »')
+  world.calls.length = 0
+  await click(page, 'acc-plan-open')
+  assert.deepEqual(world.calls, ['POST /console/link {"section":"plan","open":true,"workspace_id":"11111111-2222-3333-4444-555555555555"}'], 'the plan page of the person\'s own space, opened by the host')
+  assert.equal(world.toasts.at(-1), 'Your account page is opening in your browser.')
+  for (const [kb, section] of [['acc-edit', 'overview'], ['acc-password-open', 'security'], ['acc-mfa-open', 'security'], ['acc-device-open-1', 'devices'], ['acc-devices-all', 'devices'], ['acc-export-open', 'data'], ['acc-delete-open', 'data'], ['acc-support', 'support']]) {
+    world.calls.length = 0
+    await click(page, kb)
+    assert.deepEqual(world.calls, ['POST /console/link {"section":"' + section + '","open":true}'], kb + ' opens « ' + section + ' » on the web')
+  }
+  await page.close()
+  // A plan with no allowance of its own (a limit of zero) was never « used up ».
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: true, empty: true } } } }
+  page = await draw(MyAccount)
+  html = page.html()
+  assert.ok(html.includes('Free · No included allowance') && !html.includes('used up'), 'an empty allowance is worded as none')
+  await page.close()
+  // An older server says neither whether there is a password nor a second factor, and the plan or the list may not be read: nothing is stated.
+  world.answers = { '/account': { ...full, profile: { ...full.profile, mfa: null, has_password: null }, plan: null, devices: null } }
+  page = await draw(MyAccount)
+  html = page.html()
+  assert.ok(!html.includes('no password') && !html.includes('>Off.') && !html.includes('>On.<') && html.includes('Your plan could not be read.') && html.includes('The list could not be read.'), 'nothing is stated that the server did not say')
+  assert.ok(htmlDe(page.get('acc-plan-open')).includes('Manage'), 'an unknown plan is not offered an upgrade')
+  await page.close()
+  assert.ok(!world.calls.some((c) => /\/(memory|legal|referral)\b/.test(c) && !c.includes('/account/')), 'the page reads its own route only')
+
+  // Referral: an offer that runs, the code and the link, the people, the box.
+  const card = { code: 'ABCD2345', share_url: 'https://app.example.test/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: '2026-12-31T12:00:00Z' }, redeemed: 2, earned_usd: '10', people: [{ at: '2026-11-12T10:00:00Z', who: 'm***@g***.com', reward_usd: '5' }], referred: false, can_redeem: true, cannot_redeem: null, people_left: 8 }
+  const answer = (c) => ({ '/account/referral': { ok: true, connected: true, card: c } })
+  world.answers = answer(card)
+  page = await draw(Referral)
+  html = page.html()
+  assert.ok(html.includes('may get 5 USD of credit, and so may you') && html.includes('Limits apply') && html.includes('Your code can bring up to 8 more people.') && html.includes('The credit lasts 90 days'), 'the offer, said as « may », with its limits')
+  assert.ok(html.includes('value="ABCD2345"') || propsOf(page.get('rfp-code')).value === 'ABCD2345', 'the code')
+  assert.equal(propsOf(page.get('rfp-link')).value, card.share_url, 'the link')
+  assert.ok(html.includes('2 people used it. 10 USD of credit earned.') && html.includes('m***@g***.com') && html.includes('and 1 more'), 'what it brought')
+  assert.ok(page.get('rfp-have') !== null, 'the box, since the server says this account may use a code')
+  // « Copied » only when the browser said so.
+  pluginNavigator.clipboard = { writeText: async () => { throw new Error('refused') } }
+  await click(page, 'rfp-copy-code')
+  assert.ok(world.toasts.at(-1).startsWith('Copying did not work here.'), 'a refused copy is not called a copy')
+  const copied = []
+  pluginNavigator.clipboard = { writeText: async (v) => { copied.push(v) } }
+  await click(page, 'rfp-copy-link')
+  assert.deepEqual([copied, world.toasts.at(-1)], [[card.share_url], 'Your link is copied.'])
+  pluginNavigator.clipboard = realClipboard
+  // A code: typed, sent once, answered under the box; a refusal that settles nothing leaves the box.
+  const type = async (value) => { await act(async () => { propsOf(page.get('rfp-field')).onChange({ target: { value } }); await new Promise((r) => setTimeout(r, 0)) }) }
+  const send = async () => { await act(async () => { propsOf(page.get('rfp-have')).onSubmit({ preventDefault () {} }); await new Promise((r) => setTimeout(r, 30)) }) }
+  world.calls.length = 0
+  await send()
+  assert.ok(page.html().includes('Type the code first.') && world.calls.length === 0, 'an empty box is not sent')
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'invalid_code' } }
+  await type('  wxyz6789 ')
+  await send()
+  assert.deepEqual(world.calls.filter((c) => c.startsWith('POST')), ['POST /account/redeem {"code":"wxyz6789"}'])
+  assert.ok(htmlDe(page.get('rfp-said')).includes('That code cannot be used.') && page.get('rfp-have') !== null, 'a code that cannot be used: said under the box, which stays')
+  // Accepted: said above the page, the card is read again and the box is gone even if a stale card still offers it.
+  world.answers = { ...answer(card), '/account/redeem': { ok: true, reward_usd: '5', valid_until: null } }
+  world.calls.length = 0
+  await send()
+  assert.ok(htmlDe(page.get('rfp-answer')).includes('The code was accepted: 5 USD of credit') && htmlDe(page.get('rfp-answer')).includes('The credit does not expire.'))
+  assert.equal(page.get('rfp-have'), null, 'one code per account: the box is not offered again')
+  assert.ok(world.calls.includes('GET /account/referral'), 'the card is read again')
+  await page.close()
+  // An answer that settles things for the account closes the box, whatever the card read afterwards says.
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'not_new' } }
+  page = await draw(Referral)
+  await type('WXYZ6789')
+  await send()
+  assert.ok(htmlDe(page.get('rfp-answer')).includes('this account is past that') && page.get('rfp-have') === null, 'settled: said above, no box')
+  await page.close()
+  // A server that wants the browser, and an answer nobody understands.
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'browser' }, '/console/link': { ok: true, opened: true } }
+  page = await draw(Referral)
+  await type('WXYZ6789')
+  await send()
+  assert.ok(page.get('rfp-web') !== null, 'the web page is offered')
+  world.calls.length = 0
+  await click(page, 'rfp-web')
+  assert.deepEqual(world.calls, ['POST /console/link {"section":"referral","open":true}'])
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'unknown' } }
+  await send()
+  assert.ok(htmlDe(page.get('rfp-said')).includes('we cannot tell whether the code was used'))
+  await page.close()
+  // A code at its cap promises nothing; between two offers the page says so in words and shows no code of its own; a referred account is told, with no box.
+  world.answers = answer({ ...card, people_left: 0, can_redeem: false, cannot_redeem: 'cap' })
+  page = await draw(Referral)
+  html = page.html()
+  assert.ok(html.includes('Using your code earns nothing at the moment.') && !html.includes('may get') && page.get('rfp-have') === null, 'a code at its cap: no promise')
+  await page.close()
+  world.answers = answer({ ...card, offer: null, redeemed: 0, earned_usd: '0', people: [], can_redeem: false, cannot_redeem: 'no_offer', people_left: null })
+  page = await draw(Referral)
+  assert.ok(page.get('rfp-quiet') !== null && page.get('rfp-code') === null && page.get('rfp-have') === null && page.html().includes('No referral offer can be used right now'), 'nothing to offer: said, never blank')
+  await page.close()
+  world.answers = answer({ ...card, referred: true, can_redeem: false, cannot_redeem: 'already_referred' })
+  page = await draw(Referral)
+  assert.ok(page.get('rfp-referred') !== null && page.get('rfp-have') === null)
+  await page.close()
+  world.answers = { '/account/referral': { ok: false, connected: true, error: 'invalid_card' } }
+  page = await draw(Referral)
+  assert.ok(page.html().includes('Your referral code could not be loaded') && page.get('acc-retry') !== null, 'a card with holes is an error, never a page with holes')
+  await page.close()
+  doc.body.appendChild = bodyAppend
+  delete doc.querySelector
+  globalThis.window.setTimeout = winTimer
+  globalThis.fetch = realFetch
+}
+ok('pages « My account » et « Referral » : deconnecte, serveur muet nomme, faits du serveur seulement, boutons ↗ par le lien de console, copie, code (refus, accepte, regle, navigateur), offre au plafond, rien a offrir')
+
 // « Teams settings » is a NAMED entry of the account menu. It opens the app's plan page for the active team in the person's browser, signed in (the console link,
 // asked of the host, which opens the system browser). No frame, no bridge to the core, no local page.
 assert.ok(source.includes("entree('space-settings', h(BuildingIcon, { size: 18 }), t('menuTeamsSettings'), props.onSpace, { ext: true })"),
@@ -808,7 +991,9 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   assert.deepEqual(face.espaceActifVue({ workspaces: [] }, t), { name: 'Team', initials: 'TE' }, 'no workspace known: « Team »')
   // The old call sites that cut the initials from the server's raw name (the list said MW next to a card that said PE) must not come back.
   assert.equal(/initiales\(w && w\.name/.test(source), false, 'no list cuts initials from the raw name')
-  assert.equal((source.match(/initiales\(/g) || []).length, 2, 'initiales() is called by the one source only (espaceVue, and the « Team » fallback of espaceActifVue)')
+  // A workspace's face comes from one source (espaceVue, and the « Team » fallback of espaceActifVue). The only other call is the PERSON's avatar on « My account ».
+  assert.equal((source.match(/initiales\(/g) || []).length, 3, 'initiales() is called by the one source of a workspace\'s face, and for the person on « My account »')
+  assert.ok(source.includes('initiales(profile.name, profile.email)'), 'the third call is the person\'s, from their own name and address')
   // The plan slot: a team with no plan says so (it is neither « Free » nor an unknown « — »).
   assert.equal(face.planNameOf({ space_plan: { key: 'none', label: null } }, { plan: 'free' }, t), 'No plan', 'no plan at all: said, not « — » and not the account\'s « free »')
   assert.equal(face.planDeEspace({ space_plan: { key: 'none', label: null } }, {}).none, true)
