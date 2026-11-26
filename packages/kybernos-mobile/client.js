@@ -2196,7 +2196,8 @@ window.__ModuleLoader__.load({
         // `embedded` (Simple): the same content drawn INSIDE « About » (the Settings page is gone from the list; `aboutAdd` files this under About): no title of its own, the page's own is About.
         const Page = (props) => h('div', { className: 'kbapp-page', 'data-kb': props !== undefined && props !== null && props.embedded === true ? 'mobile-app-about' : 'mobile-app-page' },
           props !== undefined && props !== null && props.embedded === true ? null : h('h2', { className: 'kbapp-title' }, kt('L’app Kybernos', 'The Kybernos app')),
-          h('p', { className: 'kbapp-sub' }, kt('Le moteur de Kybernos tourne sur ce téléphone, dans l’app. Version ' + host.version + ' · ' + where() + '.', 'The Kybernos engine runs on this phone, inside the app. Version ' + host.version + ' · ' + where() + '.')),
+          // Not in Simple: where the engine runs and the app's version are technical state, which About keeps under « Technical details » (kybernos-maintenance says the version there).
+          props !== undefined && props !== null && props.simple === true ? null : h('p', { className: 'kbapp-sub' }, kt('Le moteur de Kybernos tourne sur ce téléphone, dans l’app. Version ' + host.version + ' · ' + where() + '.', 'The Kybernos engine runs on this phone, inside the app. Version ' + host.version + ' · ' + where() + '.')),
           props !== undefined && props !== null && props.simple === true ? props.lead : (caps().indexOf('mode') >= 0 ? h(ModeCard, null) : null),
           // The model key is bring-your-own-key (the person's own Anthropic key): in Simple the models come from Kybernos Models, so the key card has no use there (owner, 2026-11-22). The full app on a phone keeps it.
           // But the card's button is ALSO the only way from the Simple page to the app's own Settings screen (language, the agreement, models on this phone, the account server: `kybernos://settings`), now that the

@@ -8,6 +8,8 @@
 // What stays pinned:
 //  - the section keeps its id (stored state and tests depend on it) and only the
 //    label changed (About / À propos), in both languages;
+//  - in Simple mode the state, version line, Check now and tiles are inside the
+//    disclosure, closed at every visit;
 //  - above the fold: wordmark (brand component or text fallback), version line,
 //    Check now, ONE status block, three tiles, a links row — nothing else;
 //  - everything the old page showed (stat cards, last operation, journal,
@@ -372,6 +374,34 @@ console.log('── Technical details: ONE collapsed disclosure ──')
   parKb(s4.tree, 'maintenance-details-toggle')[0].props.onClick()
   check('no storage at all: still works', parKb(s4.tree, 'maintenance-details-toggle')[0].props['aria-expanded'] === 'true')
   win.localStorage = sans
+  stock.clear()
+}
+
+console.log('── Simple mode: the state, the versions and the tested range are inside « Technical details », closed ──')
+{
+  const racine = (classes, attributs = []) => ({ classList: { contains: (c) => classes.includes(c) }, hasAttribute: (a) => attributs.includes(a) })
+  check('Simple is the display mode, or the app\'s Kaby mode while no mode is set (the Theme plugin\'s rule)', T.modeSimple(racine(['kb-simple'], ['data-kb-mode'])) === true && T.modeSimple(racine(['kb-kaby'])) === true && T.modeSimple(racine(['kb-simple'])) === true)
+  check('… never in Complete, even in the Kaby app, nor with no class, nor with no page', T.modeSimple(racine(['kb-kaby'], ['data-kb-mode'])) === false && T.modeSimple(racine([])) === false && T.modeSimple(null) === false)
+  stock.clear()
+  stock.set(T.CLE_DETAILS, '1') // opened once in the full view: Simple still opens closed
+  globalThis.document = { documentElement: racine(['kb-simple'], ['data-kb-mode']) }
+  try {
+    const s = monter(createElement(T.Page, { etat: DEPASSE, onRafraichir: () => {}, charge: false }))
+    const direct = s.tree.kids.filter((k) => typeof k !== 'string').map((k) => k.props.className || '')
+    check('top level: title, wordmark, links, disclosure: no status block, no tile', JSON.stringify(direct) === JSON.stringify(['kbhp-title', 'kbmz-haut', 'kbmz-liens', '']), direct)
+    const bouton = parKb(s.tree, 'maintenance-details-toggle')[0]
+    check('closed, whatever the full view remembered, and the button says « Technical details » alone', bouton.props['aria-expanded'] === 'false' && panneau(s.tree).props.hidden === true && texte(bouton) === 'Technical details', texte(bouton))
+    check('the state, the version line, « Check now » and the three tiles are there once each, all inside the closed panel', ['maintenance-status', 'maintenance-version', 'maintenance-refresh', 'maintenance-tiles', 'maintenance-tile-zone'].every((kb) => parKb(s.tree, kb).length === 1 && dansPanneau(s.tree, kb) === 1))
+    check('the wordmark stays on the page', parKb(s.tree, 'maintenance-brand').length === 1 && dansPanneau(s.tree, 'maintenance-brand') === 0)
+    bouton.props.onClick()
+    check('a tap opens it, without touching what the full view remembers', parKb(s.tree, 'maintenance-details-toggle')[0].props['aria-expanded'] === 'true' && panneau(s.tree).props.hidden === false && stock.get(T.CLE_DETAILS) === '1')
+    const avant = win.navigator
+    win.navigator = { userAgent: 'Chrome/130 KybernosHost/0.1.0 (android)' }
+    const ligne = (e) => texte(parKb(rendrePage(e, 'en'), 'maintenance-version')[0])
+    check('in the phone app the folded line says the app\'s version too, once', ligne(ETAT) === 'Version 1.0.0-beta.1 · app 0.1.0' && ligne(avec({ version: null, plugin: 'unknown' })) === 'Version 0.1.0', [ligne(ETAT), ligne(avec({ version: null, plugin: 'unknown' }))])
+    win.navigator = avant
+    check('the next visit is closed again', parKb(monter(createElement(T.Page, { etat: ETAT, onRafraichir: () => {}, charge: false })).tree, 'maintenance-details-toggle')[0].props['aria-expanded'] === 'false')
+  } finally { delete globalThis.document }
   stock.clear()
 }
 
