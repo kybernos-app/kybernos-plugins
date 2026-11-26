@@ -115,14 +115,12 @@ const openAccountMenu = async () => {
   await sleep(700)
 }
 const radios = () => ev(`[...document.querySelectorAll('${SHEET} [role="radio"]')].map((r) => [r.getAttribute('data-act'), r.getAttribute('aria-checked'), r.textContent.slice(0, 60)])`)
-/** The sheet « Display », from the account menu's row. */
-const openDisplaySheet = async () => { await openAccountMenu(); await click('[data-kb="menu-display"]'); await sleep(600) }
 
 try {
   await page.send('Runtime.enable', {})
   page.on('Runtime.exceptionThrown', (p) => { errors.push(String((p.exceptionDetails && (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text)) || 'exception').slice(0, 300)) })
 
-  section('A. Inside the Kybernos app (KabyMode/1, a stub shell): Auto = Simple from the shell, the account menu\'s Display row, an explicit choice beats the shell, the host class stays')
+  section('A. Inside the Kybernos app (KabyMode/1, a stub shell): Auto = Simple from the shell, the account menu\'s row of choices, an explicit choice beats the shell, the host class stays')
   check('the page loads with the seam and the resolver', (await setup({ ua: APP_UA, shell: true })) !== null)
   await ev(SHELL_STATE)
   let s = await state()
@@ -130,14 +128,16 @@ try {
   check('the navigation preset follows the mode (the surfaces\' filter is on)', (await waitFor(page, `document.documentElement.getAttribute('data-kb-surfaces') === 'on'`, 20000)) !== null)
   await openDrawer()
   check('the drawer draws no mode segment: « Display » of the account menu holds the choice', (await exists(SEG)) === false)
-  await openDisplaySheet()
-  const first = await radios()
-  check('the account menu\'s Display row opens the sheet: three radios, Auto checked', Array.isArray(first) && first.map((r) => r[0]).join() === 'mode-auto,mode-simple,mode-complete' && first[0][1] === 'true', first)
+  // in the app the row IS the choice: one button per mode, in the menu itself
+  const choices = () => ev(`[...document.querySelectorAll('.kbfp-menu [data-kb="menu-display"] button')].map((b) => [b.getAttribute('data-value'), b.getAttribute('aria-pressed'), b.textContent, b.getBoundingClientRect().height])`)
+  await openAccountMenu()
+  const first = await choices()
+  check('the account menu\'s Display row holds the three choices, a thumb high, Auto pressed', Array.isArray(first) && first.map((r) => r[0]).join() === 'auto,simple,complete' && first[0][1] === 'true' && first.every((r) => r[3] >= 44), first)
   check('no sideways scroll with it', (await state()).scrollW <= 408)
-  await shot('A1-sheet-auto')
+  await shot('A1-menu-auto')
   await markPage('before-complete')
   await ev('window.__kbOut = []')
-  await click(SHEET + ' [data-act="mode-complete"]')
+  await click('.kbfp-menu [data-kb="menu-display"] button[data-value="complete"]')
   await sleep(2200)
   const out = await ev(`window.__kbOut || []`)
   check('the shell is told once, in its own word for Complete: set-mode « advanced »', Array.isArray(out) && out.filter((m) => m.kybernos === 'set-mode').length === 1 && out.find((m) => m.kybernos === 'set-mode').mode === 'advanced', out)
@@ -148,12 +148,12 @@ try {
   kb('after the reload: Complete, by CHOICE, although the shell\'s user agent still says Simple; the HOST class stays (three axes)', s, { simple: false, mode: 'complete', pref: 'complete', source: 'choice', kaby: true })
   check('the navigation preset is off with it (the person\'s own arrangement)', s !== null && s.surfaces !== 'on', s)
   await ev(SHELL_STATE)
-  await openDisplaySheet()
-  check('the sheet follows: Complete is checked', ((await radios()) || []).some((r) => r[0] === 'mode-complete' && r[1] === 'true'))
+  await openAccountMenu()
+  check('the row follows: Complete is pressed', ((await choices()) || []).some((r) => r[0] === 'complete' && r[1] === 'true'))
   await shot('A2-complete')
   await markPage('before-auto')
   await ev('window.__kbOut = []')
-  await click(SHEET + ' [data-act="mode-auto"]')
+  await click('.kbfp-menu [data-kb="menu-display"] button[data-value="auto"]')
   await sleep(2200)
   const out2 = await ev(`window.__kbOut || []`)
   check('back to Auto: the shell is told Simple (what Auto means in the app)', Array.isArray(out2) && out2.some((m) => m.kybernos === 'set-mode' && m.mode === 'simple'), out2)

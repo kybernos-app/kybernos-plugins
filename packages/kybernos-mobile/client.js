@@ -1375,10 +1375,10 @@ window.__ModuleLoader__.load({
         // rule of mobile.css draws from the bottom (a layer: scrim, Back, swipe down). ──
         const accountCard = () => document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="workspace-card"] .kbfp-cardmain, [data-slot="sidebar.footer.action"] [data-kb="signin-card"] .kbfp-cardmain')
         const closeAccountMenu = () => { try { const card = accountCard(); if (card !== null && card !== undefined && card.getAttribute('aria-expanded') === 'true') card.click() } catch (err) { /* gone */ } }
-        // Rows of that menu the shell draws natively, only when it lists the screen: Account, Referral, Sign out. The others keep the web's act (Upgrade, Team settings, Website, Help leave
-        // the app by a browser link as on the web; Settings, Phone and channels, Send feedback open the page they open on the web). A row that opens a page also puts the drawer away; Appearance
-        // (a control: the menu stays open) and the space header (it lists the spaces) do not.
-        const NATIVE_ROWS = { 'menu-account': 'account', 'menu-referral': 'referral', 'menu-logout': 'signout' }
+        // Rows of that menu the shell draws natively, only when it lists the screen: Account, Referral, Sign out, and the plan screen (Upgrade and the plan card's buttons). kybernos-cloud
+        // does not draw a row in the app when its screen is missing. Help leaves the app by a browser link; Settings and Send feedback open the page they open on the web. A row that opens a
+        // page also puts the drawer away; Appearance and Display (controls) and the space header (it lists the spaces) do not.
+        const NATIVE_ROWS = { 'menu-account': 'account', 'menu-referral': 'referral', 'menu-logout': 'signout', 'menu-upgrade': 'plans', 'menu-plan-cta': 'plans', 'menu-plan-credits': 'plans' }
         const onAccountMenuTap = (e) => {
           try {
             if (!c2On()) return
@@ -1387,7 +1387,7 @@ window.__ModuleLoader__.load({
             const row = t.closest('[role="menu"] [data-kb^="menu-"]')
             if (row === null) return
             const key = row.getAttribute('data-kb')
-            if (row.closest('[data-kb="menu-block-appearance"]') !== null || key === 'menu-switch' || key.indexOf('menu-block') === 0) return
+            if (row.closest('[data-kb="menu-block-appearance"]') !== null || key === 'menu-appearance' || (key === 'menu-display' && row.getAttribute('role') !== 'menuitem') || key === 'menu-switch' || key.indexOf('menu-block') === 0) return
             const name = NATIVE_ROWS[key]
             if (name !== undefined && capList.indexOf(name) >= 0) {
               e.preventDefault()

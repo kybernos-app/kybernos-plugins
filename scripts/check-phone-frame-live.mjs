@@ -345,34 +345,27 @@ for (const way of WAYS) {
     await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
     const sg = JSON.parse(await g.val(probe))
     check('signed in: the drawer\'s account line carries the account\'s letter, in the web\'s own card', sg.card === true && sg.avatar === 'M', sg)
-    check('signed in: the account line opens the account menu as a sheet, full width, on the bottom edge, in <body>', sg.menu !== null && sg.menu.w === W && sg.menu.bottom >= H - 2 && sg.menu.inBody === true && sg.menu.n >= 8, sg)
+    check('signed in: the account line opens the account menu as a sheet, full width, on the bottom edge, in <body>', sg.menu !== null && sg.menu.w === W && sg.menu.bottom >= H - 2 && sg.menu.inBody === true && sg.menu.n >= 6, sg)
     check('signed in: a finger on a row hits the MENU, not the page\'s dim (elementFromPoint, first and last visible rows)', sg.firstHit === true && sg.lastVisibleHit === true && sg.scrim === true, sg)
     check('signed in: the rows are at least 46 px', sg.menu !== null && sg.menu.minH >= 46, sg)
     check('signed in: the drawer stays open behind the sheet (its column keeps its z-index)', sg.drawerOpen === true && sg.col !== null && sg.col.lifted === false && sg.col.z !== 'auto', sg)
     await g.val(`window.__posted.length = 0; window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(800)
     const sc = JSON.parse(await g.val(probe))
     check('signed in: Back closes the sheet and the drawer is still there', sc.menu === null && sc.drawerOpen === true && sc.scrim === false, sc)
-    // the arrow says « leaves the app »: not on a row the shell opens natively (Account, Referral: the caps of this way list them), still on Website
+    // the app's menu (mock-up of 2026-11-26): the plan card, then Account and Referral (the shell's screens: no « leaves the app » arrow), the two settings as rows of choices, Settings, Help
+    // (it does leave the app: arrow), Send feedback, Sign out. No web page row (Team settings, Website), nothing to create or join a team with.
     await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
-    const ar = JSON.parse(await g.val(`(() => { const w = (k) => { const e = document.querySelector('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]'); return e ? Math.round(e.getBoundingClientRect().width) : null }; return JSON.stringify({ account: w('menu-account'), referral: w('menu-referral'), website: w('menu-website') }) })()`))
-    check('signed in: no « leaves the app » arrow on Account and Referral (native), one on Website', ar.account === 0 && ar.referral === 0 && ar.website > 0, ar)
+    const ar = JSON.parse(await g.val(`(() => { const shown = (sel) => Array.from(document.querySelectorAll(sel)).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); const w = (k) => shown('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]').length
+      return JSON.stringify({ rows: shown('.kbfp-menu [data-kb^="menu-"], .kbfp-menu [data-kb^="space-"]').map((e) => e.getAttribute('data-kb')).filter((k) => !/block/.test(k)), account: w('menu-account'), referral: w('menu-referral'), help: w('menu-help'),
+        choices: ['menu-appearance', 'menu-display'].map((k) => shown('.kbfp-menu [data-kb="' + k + '"] button').filter((b) => b.getBoundingClientRect().height >= 43.5).length) }) })()`))
+    check(`signed in: the app's menu has the plan card, Account, Referral, Settings, Help, Send feedback and Sign out, and no web page row (${ar.rows.join(', ')})`, ['menu-plan-card', 'menu-account', 'menu-referral', 'menu-settings', 'menu-help', 'menu-feedback', 'menu-logout'].every((k) => ar.rows.includes(k)) && !ar.rows.some((k) => /website|space-settings|space-create|space-join|signup|menu-phone/.test(k)), ar)
+    check('signed in: no « leaves the app » arrow on Account and Referral (native), one on Help', ar.account === 0 && ar.referral === 0 && ar.help > 0, ar)
+    check(`signed in: Appearance and Display are rows of three choices, 44 px high (${ar.choices.join(', ')})`, ar.choices.every((n) => n === 3), ar)
     // Send feedback: the dialog's message box keeps its height (it was crushed to one line), whatever the keyboard
     await tap(`document.querySelector('.kbfp-menu [data-kb="menu-feedback"]')`); await sleep(1500)
     const fb = JSON.parse(await g.val(`(() => { const t = document.getElementById('kbfb-msg'); const c = t ? t.closest('[role="dialog"]') : null; return JSON.stringify({ open: !!t, h: t ? Math.round(t.getBoundingClientRect().height) : null, cardH: c ? Math.round(c.getBoundingClientRect().height) : null, drawerOpen: !document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed') }) })()`))
     check('signed in: the Send feedback message box is at least 100 px high and the row put the drawer away', fb.open === true && fb.h >= 100 && fb.drawerOpen === false, fb)
     await g.key('Escape', 'Escape', 27); await sleep(700)
-    // Create a team / Join a team: their dialogs were drawn inside the drawer's footer, which the phone does not show (0 x 0, hidden): the row closed the menu and nothing came. They are drawn on the page.
-    for (const [row, hook] of [['space-create', 'new-team'], ['space-join', 'join-team']]) {
-      await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
-      await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
-      const has = await g.val(`!!document.querySelector('.kbfp-menu [data-kb="${row}"]')`)
-      if (has !== true) { console.log(`  (the account menu of this way has no ${row} row: its dialog is not checked here)`); await g.key('Escape', 'Escape', 27); await sleep(500); continue }
-      await tap(`document.querySelector('.kbfp-menu [data-kb="${row}"]')`); await sleep(1500)
-      const dlg = JSON.parse(await g.val(`(() => { const c = document.querySelector('[data-kb="${hook}"]'); if (!c) return JSON.stringify({ open: false }); const s = c.closest('.kbc-scrim'); const r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 60)); return JSON.stringify({ open: true, inBody: !!s && s.parentElement === document.body, l: Math.round(r.left), w: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom), hit: !!(hit && hit.closest('[data-kb="${hook}"]')) }) })()`))
-      check(`signed in: « ${row} » opens its dialog, on the page (in <body>), inside the screen (${dlg.l}..${dlg.l + dlg.w} of ${W} px) and a finger hits it`, dlg.open === true && dlg.inBody === true && dlg.l >= 0 && dlg.l + dlg.w <= W && dlg.top >= 0 && dlg.bottom <= H && dlg.hit === true, dlg)
-      await g.key('Escape', 'Escape', 27); await sleep(700)
-      check(`signed in: Escape closes the « ${row} » dialog`, (await g.val(`!document.querySelector('[data-kb="${hook}"]')`)) === true)
-    }
     // a row that opens a page: Settings opens DSH's Settings and the drawer goes
     await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
     await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
