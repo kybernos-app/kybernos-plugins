@@ -1,4 +1,4 @@
-// kybernos-mobile, the display mode's browser half: the seam (`window.__KB_MODE__`), the segment of the drawer's foot and the sheet « Display », on a minimal fake DOM.
+// kybernos-mobile, the display mode's browser half: the seam (`window.__KB_MODE__`) and the sheet « Display », on a minimal fake DOM.
 //   node packages/kybernos-mobile/test-mode-ui.mjs
 // What the page does in a real browser (the reload, the sheet on a phone, the resolver on the real user agents) is looked at by scripts/check-mode-switch-live.mjs; this file is the logic.
 import { readFileSync } from 'node:fs'
@@ -96,7 +96,7 @@ const fire = async (ms) => { const due = timers.filter((x) => x.ms === ms); for 
 
 console.log('the hooks are exported')
 {
-  check('the seam, the segment, the sheet and the resolver are in __test', ['buildModeSeam', 'buildModeSegment', 'buildModeSheet', 'buildModeCommands', 'bootMode', 'modeText', 'shellModeRequest'].every((k) => typeof t[k] === 'function') && t.MODE_PREFS.length === 3)
+  check('the seam, the sheet and the resolver are in __test', ['buildModeSeam', 'buildModeSheet', 'buildModeCommands', 'bootMode', 'modeText', 'shellModeRequest'].every((k) => typeof t[k] === 'function') && t.MODE_PREFS.length === 3)
   check('the three choices, in order', t.MODE_PREFS.join(',') === 'auto,simple,complete')
 }
 
@@ -187,27 +187,9 @@ console.log('the seam: a change of mode')
   check('openSheet is false when nothing opens it, and never throws', seam.openSheet() === false)
 }
 
-console.log('the segment (the drawer\'s foot)')
+console.log('the words')
 {
-  const { win, doc } = makeWin()
-  t.bootMode(win)
-  const asked = []
-  const seam = t.buildModeSeam(win, { shellMode: () => false, reload: () => {} })
-  const realSet = seam.set
-  const fake = Object.freeze({ ...seam, set: (v) => { asked.push(v); return realSet(v) } })
-  const seg = t.buildModeSegment(doc, fake)
-  const btns = seg.el.children
-  check('a group of three buttons: Auto, Simple, Complete', seg.el.attrs.role === 'group' && btns.length === 3 && btns.map((b) => b.textContent).join('|') === 'Auto|Simple|Complete', btns.map((b) => b.textContent))
-  check('stable hooks for tests and checks, never the visible text', seg.el.attrs['data-kb'] === 'mode-segment' && btns.map((b) => b.attrs['data-act']).join() === 'mode-auto,mode-simple,mode-complete')
-  check('the choice is the pressed one (Auto at first)', btns.map((b) => b.attrs['aria-pressed']).join() === 'true,false,false')
-  check('the group has a name for a screen reader', seg.el.attrs['aria-label'] === 'Display')
-  btns[1].click()
-  check('a tap asks the seam for that choice', asked.join() === 'simple')
-  seg.sync()
-  check('while it works the buttons are off and the group says it is busy', btns.every((b) => b.disabled) && seg.el.attrs['aria-busy'] === 'true')
-  const fr = t.buildModeSegment(doc, fake)
-  check('the words follow the page\'s language', tFr.modeText('complete') === 'Complet' && tFr.modeText('display') === 'Affichage' && fr.el.children[2].textContent === 'Complete')
-  win.document.documentElement.setAttribute('data-kb-mode-pref', 'complete')
+  check('the words follow the page\'s language', t.modeText('complete') === 'Complete' && tFr.modeText('complete') === 'Complet' && tFr.modeText('display') === 'Affichage')
 }
 
 console.log('the sheet « Display »')
@@ -287,7 +269,7 @@ console.log('the shell\'s side')
 
 console.log('the source')
 {
-  check('the wiring: mounted by the layout\'s effect, the bridge forwards the request, the dock draws the segment', /undo\.push\(mountMode\(\)\)/.test(SOURCE) && /requestMode: \(m\) => bridge\.setMode\(m\)/.test(SOURCE) && /buildModeSegment\(document, modeSeam\)/.test(SOURCE))
+  check('the wiring: mounted by the layout\'s effect, the bridge forwards the request, and no segment is drawn in the drawer (« Display » of the account menu holds the choice)', /undo\.push\(mountMode\(\)\)/.test(SOURCE) && /requestMode: \(m\) => bridge\.setMode\(m\)/.test(SOURCE) && !/buildModeSegment|mode-segment/.test(SOURCE))
   check('the old « Need more? » button goes through the seam first', /seam\.set\('complete'\)/.test(SOURCE))
   check('and the full app\'s « Simple mode » card too', /seam\.set\('simple'\)/.test(SOURCE))
   check('the seam is published as window.__KB_MODE__ and removed with the layout', /window\.__KB_MODE__ = seam/.test(SOURCE) && /delete window\.__KB_MODE__/.test(SOURCE))

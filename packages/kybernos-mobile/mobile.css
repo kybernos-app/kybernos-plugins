@@ -1068,11 +1068,10 @@
   }
 }
 
-/* The "..." sheet (built by client.js): the header actions a phone has no room for, one tap away. The dock at the foot of the drawer (avatar,
- * « + New chat ») is the app's: it is drawn only by the phone look, and only while the drawer is open. */
+/* The "..." sheet (built by client.js): the header actions a phone has no room for, one tap away. The drawer's cross is the app's: it is drawn only by the phone look, and only while the drawer is open. */
 .kbmob-sheet-mask,
 .kbmob-sheet,
-.kbmob-dock,
+.kbmob-drawerclose,
 .kbmob-where {
   display: none;
 }
@@ -1575,6 +1574,28 @@
   [data-kbmob-lift="sticky"] {
     position: relative !important;
   }
+  /* a row's menu opened by a long press is drawn at the point by the engine: the same full-width sheet as the others */
+  [role="menu"][data-context-menu] {
+    width: 100% !important;
+  }
+  /* the rows of a sheet are the rows of the mock-up: 50 px, their names at the row size, their icons at 22 px */
+  [role="menu"][data-context-menu] [role="menuitem"],
+  .kbpin_menu [role="menuitem"] {
+    min-height: 50px !important;
+    gap: 16px !important;
+    font-size: var(--kbmob-t-row) !important;
+  }
+  [role="menu"][data-context-menu] [role="menuitem"] span:not(:has(svg)),
+  .kbpin_menu [role="menuitem"] span:not(:has(svg)) {
+    font-size: var(--kbmob-t-row) !important;
+  }
+  [role="menu"][data-context-menu] [role="menuitem"] > span:has(svg),
+  [role="menu"][data-context-menu] [role="menuitem"] svg,
+  .kbpin_menu [role="menuitem"] > span:has(svg),
+  .kbpin_menu [role="menuitem"] svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
   /* its rows: 52 px at least, the page's body size, the entry's own two lines (title and what it does) kept */
   .kb6-headrow .kb8-primary + :is(.kb-menu, .kb8-newmenu) > button {
     min-height: 52px !important;
@@ -1720,26 +1741,21 @@
   html[data-kbmob-view="page"] .kbmob-menu .kbmob-menu-ico {
     display: none;
   }
-  /* MENU C2 (the Kybernos app: the engine runs on the phone, the menu is the Claude app's rhythm; the owner chose it from two mockups, 2026-11-07).
-   * A drawer 88 % wide over a dimmed page; at the top the wordmark and the search; six rows (the destinations); a hairline; then ONE scrolling area:
-   * Workspaces (a tap filters the chats, a second one clears it), Pinned, Recents; at the bottom a dock over a fade: the avatar (opens the Settings page)
-   * and « + New chat ». The drawer's own foot (account block, Settings) is not drawn: the Settings page holds them, and the shell's entries (Account, Plans,
-   * Where Kybernos runs) went there too. Only the app, Simple (Kaby mode) included: Simple is the same drawer with the rows its locked preset keeps; a browser keeps the whole-page menu above. Placed by the hooks the engine keeps (data-slot, role,
-   * data-row-key), not by its class names: the engine's own order of the boxes is its business, `order` and `display: contents` make one column of them. */
+  /* THE APP'S DRAWER (the Kybernos app on a phone; the mock-up of 2026-11-26, which follows the web's sidebar). Full width. At the top the wordmark, the search and a cross; then ONE scrolling
+   * list: « New chat » (the web's own button), the destinations (Automations, Apps, then Skills, AI Agent Teams and Creations in Complete), Workspaces (a tap filters the chats, a second one
+   * clears it), Pinned, Recents; at the foot the account row (the web's own card, which opens the account menu). One line per item: a row's « … » and « + » are not drawn, a long press opens its menu.
+   * The engine's pinned panels (« Code review ») are not drawn. Only the app, Simple (Kaby mode) included: Simple is the same drawer with the rows its locked preset keeps; a browser keeps the
+   * whole-page menu above. Placed by the hooks the engine keeps (data-slot, role, data-row-key), not by its class names: `order` and `display: contents` make one column of the boxes. */
   html.kb-app {
-    --kbmob-drawer-w: min(88vw, 400px);
-    --kbmob-dock-h: 96px;
+    --kbmob-wm: calc(23px / var(--kbmob-zoom, 1));
   }
-  html.kb-app [data-slot="root"] > div:has(> [data-shell-overlay]) > div:has(> [data-slot="sidebar"]) {
-    width: var(--kbmob-drawer-w) !important;
-    box-shadow: 0 0 32px var(--kbmob-shadow);
-  }
-  html.kb-app [data-slot="root"] > div:has(> [data-shell-overlay]):not([data-sidebar-collapsed])::before {
-    display: block !important;
-  }
-  /* the head: the wordmark and the search icon; the collapse button stays in the layout (client.js finds it by `data-sidebar-toggle`, a tap on the dimmed page closes the drawer) but is not seen */
+  /* the head: the wordmark, the search and the cross; the collapse button stays in the layout (client.js finds it by `data-sidebar-toggle`) but is not seen */
   html.kb-app [data-slot="sidebar"] [data-window-drag] {
     position: relative;
+    box-sizing: border-box;
+    min-height: 62px;
+    padding-block: 0 !important;
+    padding-inline: 16px 52px !important;
   }
   html.kb-app [data-slot="sidebar"] [data-window-drag] [data-sidebar-toggle] {
     position: absolute;
@@ -1748,40 +1764,221 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* « New chat » is the dock's, not the first row */
-  html.kb-app [data-slot="sidebar"] .kb4-ncwrap {
+  html.kb-app [data-slot="sidebar"] [data-window-drag] span:has(> [data-slot="sidebar.brand.mark"]),
+  html.kb-app [data-slot="sidebar"] [data-window-drag] span:has(> [data-slot="sidebar.brand.name"]),
+  html.kb-app [data-slot="sidebar"] [data-window-drag] button span:has([data-slot="sidebar.brand.name"]) {
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  /* the wordmark's two halves keep their proportions at the larger size (kybernos-plugin: the K is 0.84 × 0.9306 of the type size, 0.075 before « ybernos »); a right-to-left page writes the name whole */
+  html.kb-app:not([dir="rtl"]) [data-slot="sidebar"] [data-slot="sidebar.brand.mark"] svg {
+    width: calc(.84 * var(--kbmob-wm)) !important;
+    height: calc(.9306 * var(--kbmob-wm)) !important;
+  }
+  html.kb-app:not([dir="rtl"]) [data-slot="sidebar"] [data-slot="sidebar.brand.name"] > span[dir="ltr"] {
+    margin-inline-start: calc(.075 * var(--kbmob-wm) - 8px) !important;
+    font-size: var(--kbmob-wm) !important;
+    font-weight: 600 !important;
+  }
+  html.kb-app [data-slot="sidebar"] [data-window-drag] [data-kb="search-top"] {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    color: var(--kbmob-fg);
+  }
+  html.kb-app [data-slot="sidebar"] [data-window-drag] [data-kb="search-top"] svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  body:has([data-slot="root"] > div:not([data-sidebar-collapsed])) .kbmob-drawerclose {
+    position: fixed;
+    top: calc(var(--kb-sat, env(safe-area-inset-top, 0px)) + 14px);
+    inset-inline-end: 8px;
+    z-index: 61;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    corner-shape: round;
+    background: transparent;
+    color: var(--kbmob-fg);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* the rows of the Kybernos menu, edge to edge: « New chat » first, as on the web; the engine's own entries of that list are not drawn */
+  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]):has(.kb4-menu) {
+    flex: none;
+    margin: 0 !important;
+    padding: 0 2px !important;
+  }
+  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]):has(.kb4-menu) > :not(:has(.kb4-menu)):not(.kb4-menu) {
     display: none !important;
   }
-  /* the six rows, then a hairline */
-  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) {
-    flex: none;
-    margin-bottom: 8px;
-    padding-bottom: 8px;
-    box-shadow: inset 0 -1px 0 var(--kbmob-card2);
+  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]):has(.kb4-menu) > :has(.kb4-menu) {
+    border-width: 0 !important;
+    padding: 0 !important;
   }
-  /* the drawer's foot is the dock: the engine's Settings trigger is not drawn, and neither are the icon row and the account card of the web's footer (kybernos-cloud). The card is
-   * still there, out of the flow and invisible, because ITS MENU is the avatar's: the same entries in the same order as the web, drawn as a bottom sheet by the sheet rule below
-   * (`visibility` is the one thing a child can take back, so the menu is the one thing drawn). */
+  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > * > button:has(.kb4-menu) {
+    width: 100% !important;
+    margin: 0 !important;
+    gap: 0 !important;
+  }
+  html.kb-app [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > * > button:has(.kb4-menu) > span:not(:has(.kb4-menu)) {
+    display: none !important;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu {
+    width: 100% !important;
+    overflow: visible;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu .kb4-newchat {
+    box-sizing: border-box;
+    height: 54px;
+    min-height: 54px;
+    margin: 0 0 10px !important;
+    padding: 0 10px !important;
+    gap: 14px !important;
+    border-radius: 20px !important;
+    corner-shape: round;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu .kb4-newchat .kb4-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    corner-shape: round;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu .kb4-newchat svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu .kb4-newchat .kb4-nct {
+    font-size: var(--kbmob-t-row) !important;
+    font-weight: 500 !important;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu [data-kb-row] {
+    padding: 0 14px !important;
+    border-radius: 26px !important;
+    corner-shape: round;
+  }
+  html.kb-app [data-slot="sidebar"] .kb4-menu [data-kb-row] > span:first-child {
+    width: 24px;
+  }
+  /* the drawer's foot: the engine's Settings trigger and the web footer's icon row are not drawn; the account card is, as one row (avatar, name, plan and use) */
   html.kb-app [data-slot="sidebar.settings"] {
     display: none !important;
   }
+  html.kb-app [data-slot="sidebar"] div:has(> div > [data-slot="sidebar.footer.action"]) {
+    padding-top: 0 !important;
+  }
   html.kb-app [data-slot="sidebar.footer.action"] {
     display: block !important;
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    width: 0;
-    height: 0;
-    overflow: visible;
-    visibility: hidden;
-    pointer-events: none;
+    box-sizing: border-box;
+    margin-inline: -8px;
+    padding: 10px 12px var(--kb-sab, env(safe-area-inset-bottom, 0px));
+    box-shadow: inset 0 1px 0 var(--kbmob-card2);
   }
-  html.kb-app [data-slot="sidebar.footer.action"] [role="menu"] {
-    visibility: visible;
-    pointer-events: auto;
+  html.kb-app [data-slot="sidebar.footer.action"] > :not(:has([data-kb="workspace-card"], [data-kb="signin-card"])),
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="bell"] {
+    display: none !important;
   }
-  /* ONE scrolling area under the rows: the box that holds the Workspaces component scrolls, and the boxes inside it stop being boxes, so that the header, the
-   * workspace rows, Pinned and the chats are one column that can be put in the order of the mockup. */
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="workspace-card"],
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] {
+    width: 100% !important;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="workspace-card"] > div,
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] > div {
+    width: 100% !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="workspace-card"] button[aria-haspopup="menu"],
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] {
+    flex: 1 1 auto;
+    gap: 12px;
+    min-width: 0;
+    min-height: 54px;
+    padding: 0 4px;
+    text-align: start;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="workspace-card"] button[aria-haspopup="menu"] > :not([data-kb="account-row"]):not([data-kb="account-chev"]) {
+    display: none !important;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-row"] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-avatar"],
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:first-child {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 50% !important;
+    corner-shape: round;
+    background: var(--kbmob-card2);
+    color: var(--kbmob-fg);
+    font-size: var(--kbmob-t-sub);
+    font-weight: 600;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-avatar"][data-update]::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    inset-inline-end: 1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    corner-shape: round;
+    background: var(--dsw-alias-brand-primary, var(--kbmob-fg));
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-text"] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-text"] > span,
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:nth-child(2) > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.35;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-name"],
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:nth-child(2) > span:first-child {
+    font-size: var(--kbmob-t-row) !important;
+    font-weight: 500;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-sub"],
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:nth-child(2) > span:nth-child(2) {
+    color: var(--kbmob-dim);
+    font-size: var(--kbmob-t-min) !important;
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-chev"] {
+    display: flex !important;
+    flex: none;
+    margin: 0;
+    opacity: 1;
+    color: var(--kbmob-dim);
+  }
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-chev"] svg,
+  html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:last-child svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* ONE scrolling list: the box that holds the Workspaces component and the boxes inside it stop being boxes, so that the header, the workspace rows, Pinned and the chats are one column put
+   * in the order of the mock-up */
   html.kb-app [data-slot="sidebar"] div:has(> [data-slot="sidebar.workspaces"]) {
     display: flex !important;
     flex-direction: column;
@@ -1790,7 +1987,7 @@
     overflow-x: hidden;
     overflow-y: auto !important;
     scrollbar-width: none;
-    padding: 0 8px calc(var(--kbmob-dock-h) + var(--kb-sab, env(safe-area-inset-bottom, 0px)));
+    padding: 0 2px 8px;
   }
   html.kb-app [data-slot="sidebar"] div:has(> [data-slot="sidebar.workspaces"])::-webkit-scrollbar {
     display: none;
@@ -1806,12 +2003,21 @@
   html.kb-app [data-slot="sidebar.workspaces"] > div > :first-child {
     order: 0;
     display: flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 8px 4px 0 12px;
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 20px 14px 6px !important;
   }
-  /* the search icon the search plugin adds to the header is invisible at rest, but on engine 0.2.1 it comes BEFORE the label and takes 44 px: the heading stood 45 px right of the rows
-   * (round 5). The drawer's own header has the search icon. */
+  /* the header is a title: its icon, its search and its three buttons (they did nothing on a phone) are not drawn; the drawer's head has the search */
+  html.kb-app [data-slot="sidebar.workspaces"] [data-sidebar-workspace-header] > span {
+    max-width: none !important;
+    margin: 0 !important;
+    color: var(--kbmob-dim) !important;
+    line-height: 1.4;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [data-sidebar-workspace-header] > span::before,
+  html.kb-app [data-slot="sidebar.workspaces"] [data-sidebar-workspace-header] > :not(:first-child),
   html.kb-app [data-slot="sidebar.workspaces"] [data-kb="search-header"] {
     display: none !important;
   }
@@ -1820,34 +2026,36 @@
   }
   html.kb-app [data-slot="sidebar.workspaces"] .kbpin_section {
     order: 3;
-    margin-top: 8px;
-    padding-top: 8px;
-    box-shadow: inset 0 1px 0 var(--kbmob-card2);
+    margin: 0 !important;
+    padding: 0 !important;
   }
   html.kb-app [data-slot="sidebar.workspaces"] .kbpin_section[data-kbpin-empty] {
     display: none;
   }
-  /* « Pinned » has the look of « Recents » (owner's list 25, 2026-11-24): the same size, weight, colour and left edge (the plugin's header followed the engine's content size, 12 px, in a lighter grey).
-   * It is a button that folds the block, so it keeps its chevron and a 44 px tap height; the text sits at the bottom of it, 4 px above the first row, as « Recents » does. */
+  /* « Pinned » has the look of « Recents »: it is a button that folds the block, so it keeps a 44 px tap height and shows its chevron while the block is folded */
   html.kb-app [data-slot="sidebar.workspaces"] .kbpin_header {
     box-sizing: border-box !important;
     align-items: flex-end !important;
     width: 100% !important;
     height: auto !important;
     min-height: 44px !important;
-    padding: 12px 12px 4px !important;
+    padding: 20px 14px 6px !important;
     color: var(--kbmob-dim) !important;
-    font-size: var(--kbmob-fs-cap) !important;
+    font-size: var(--kbmob-t-sub) !important;
     font-weight: 500 !important;
     line-height: 1.4 !important;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_header[aria-expanded="true"] .kbpin_chevron {
+    display: none !important;
   }
   html.kb-app [data-slot="sidebar.workspaces"] [role="tree"]::after {
     order: 4;
     content: attr(data-kbmob-recents);
-    padding: 12px 12px 4px;
+    padding: 20px 14px 6px !important;
     color: var(--kbmob-dim);
-    font-size: var(--kbmob-fs-cap);
+    font-size: var(--kbmob-t-sub);
     font-weight: 500;
+    line-height: 1.4;
   }
   html.kb-app [data-slot="sidebar.workspaces"] [role="tree"]:not([data-kbmob-recents])::after {
     display: none;
@@ -1862,6 +2070,70 @@
   html.kb-app [data-slot="sidebar.workspaces"] [role="tree"] ~ * {
     display: none !important;
   }
+  /* the rows: the icon, then the name 18 px further; a chat's state (working, unread) at the end of its line */
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key] {
+    border-inline-width: 0 !important;
+    gap: 18px !important;
+    padding-inline: 14px !important;
+    border-radius: 26px !important;
+    corner-shape: round;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="workspace:"] > span:first-child {
+    display: flex;
+    justify-content: center;
+    width: 24px !important;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:first-child:not(:last-child) {
+    order: 9;
+    margin-inline-start: auto;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 !important;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] span[role="img"][data-mot],
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_open span[role="img"][data-mot] {
+    width: 24px !important;
+    height: 24px !important;
+    margin-inline-end: 18px !important;
+    vertical-align: middle;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] span[role="img"][data-mot] svg,
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_open span[role="img"][data-mot] svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  /* one line per item: no « … », no « + » on a row (a long press opens its menu) */
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:last-child:has(button),
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="workspace:"] > span:last-child:has(button),
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_actions {
+    display: none !important;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_rows,
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_group {
+    box-sizing: border-box;
+    width: 100% !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_row {
+    flex: 1 1 auto;
+    border-radius: 26px !important;
+    corner-shape: round;
+  }
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_open {
+    flex: 1 1 auto;
+    padding-inline: 14px !important;
+    border-radius: 26px !important;
+  }
+  /* a long press opens the row's menu: it selects no text */
+  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"],
+  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_open {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   /* the workspace filter: the picked row is lit, the other workspaces' chats are not drawn */
   html.kb-app [data-slot="sidebar.workspaces"] [data-row-key^="workspace:"][data-kbmob-on] {
     background: var(--kbmob-card);
@@ -1869,114 +2141,6 @@
   html.kb-app [data-slot="sidebar.workspaces"] [role="tree"][data-kbmob-filter] > :not([data-kbmob-picked]) > :has(> [data-row-key^="session:"]),
   html.kb-app [data-slot="sidebar.workspaces"] [role="tree"][data-kbmob-filter] > :not([data-kbmob-picked]) > [data-row-key^="overflow:"] {
     display: none !important;
-  }
-  /* the dock: the avatar (the Settings page) and « + New chat », over a fade, only while the drawer is open */
-  body:has([data-slot="root"] > div:not([data-sidebar-collapsed])) .kbmob-dock {
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    z-index: 61;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    box-sizing: border-box;
-    width: var(--kbmob-drawer-w);
-    padding: 28px 14px calc(14px + var(--kb-sab, env(safe-area-inset-bottom, 0px)));
-    background: linear-gradient(to top, var(--kbmob-sheet) 58%, transparent);
-    pointer-events: none;
-  }
-  .kbmob-dock > * {
-    pointer-events: auto;
-  }
-  /* the display mode's segment (Auto · Simple · Complete), over the dock and drawn with it (client.js, `buildModeSegment`): the drawer's list leaves room for it */
-  html.kb-app[data-kbmob-modeseg] {
-    --kbmob-dock-h: 140px;
-  }
-  .kbmob-modeseg {
-    display: none;
-  }
-  body:has([data-slot="root"] > div:not([data-sidebar-collapsed])) .kbmob-modeseg {
-    position: fixed;
-    left: 14px;
-    bottom: calc(78px + var(--kb-sab, env(safe-area-inset-bottom, 0px)));
-    z-index: 62;
-    box-sizing: border-box;
-    width: calc(var(--kbmob-drawer-w) - 28px);
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 22px;
-    corner-shape: round;
-    background: var(--kbmob-card2);
-  }
-  .kbmob-modeseg > button {
-    flex: 1 1 0;
-    min-width: 0;
-    height: 44px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 19px;
-    corner-shape: round;
-    background: transparent;
-    color: var(--kbmob-fg);
-    font: inherit;
-    font-size: var(--kbmob-fs-body);
-    font-weight: 500;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    opacity: .72;
-  }
-  .kbmob-modeseg > button[aria-pressed="true"] {
-    background: var(--kbmob-fg);
-    color: var(--kbmob-bg);
-    font-weight: 600;
-    opacity: 1;
-  }
-  .kbmob-modeseg > button:disabled {
-    cursor: default;
-  }
-  .kbmob-avatar {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    corner-shape: round;
-    background: var(--kbmob-card2);
-    color: var(--kbmob-fg);
-    font: inherit;
-    font-size: var(--kbmob-fs-body);
-    font-weight: 700;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .kbmob-newchat {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 0;
-    height: 48px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: 24px;
-    corner-shape: round;
-    background: var(--kbmob-fg);
-    color: var(--kbmob-bg);
-    font: inherit;
-    font-size: var(--kbmob-fs-body);
-    font-weight: 600;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .kbmob-newchat svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
   }
   /* « Where Kybernos runs »: a line under the chat's title, drawn by client.js only when the shell lists `where`; its padding is the 44 px target (it reaches a little over the title,
    * which does nothing when tapped), the shell draws the sheet it opens */

@@ -318,7 +318,7 @@ try {
   const drawerIsOpen = () => val(`(() => { const r = document.querySelector('[data-slot="root"] > div'); return r ? !r.hasAttribute('data-sidebar-collapsed') : null })()`)
   const openAppPage = async () => {
     if ((await drawerIsOpen()) !== true) { await press('[data-kb="mobile-menu"]'); await sleep(500) }
-    await press('[data-kb="mobile-avatar"]'); await sleep(500)
+    await press('[data-slot="sidebar.footer.action"] [data-kb="account-row"]'); await sleep(500)
     await press('[data-kb="menu-settings"]')
     const up = await waitFor(async () => ((await drawnCount(SETTINGS)) > 0 ? true : null), 10000)
     await press(SETTINGS + ' [data-kb-t="about"]'); await sleep(1800)

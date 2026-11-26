@@ -8671,7 +8671,10 @@ const kbPinsRow = (kind, id, titre) => {
   row.className = 'kbpin_row'
   row.setAttribute('data-kbpin-kind', kind)
   row.setAttribute('data-kbpin-id', id)
-  row.draggable = true
+  // On a hand-held phone a long press is the row's menu (below), so the row is not draggable there: a drag would take the press.
+  let finger = false
+  try { finger = window.matchMedia('(max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)').matches === true } catch (e) { /* no matchMedia */ }
+  row.draggable = !finger
   row.addEventListener('dragstart', (e) => {
     if (kbPinsEditing !== null) { e.preventDefault(); return }
     kbPinsDragId = id
@@ -8690,7 +8693,9 @@ const kbPinsRow = (kind, id, titre) => {
   // The label is the resolved title; the tooltip carries the short id too, so two sessions with the same title stay tellable apart
   // and an unresolved row always has an identifier to go on (A-01).
   open.title = kind === 'session' ? titre + ' · ' + String(id).replace(/^session-/, '').slice(0, 8) : titre
-  open.addEventListener('click', () => { if (kind === 'session') kbPinsOpen(id) })
+  open.addEventListener('click', () => { kbPinsMenuClose(); if (kind === 'session') kbPinsOpen(id) })
+  // As a row of the chats' list: a right click, or a long press on a touch screen, opens the row's menu.
+  open.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); kbPinsMenuClose(); kbPinsMenuOpen(open, row, id, titre) })
   open.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && kind === 'session') { e.preventDefault(); kbPinsOpen(id) } })
   open.addEventListener('dblclick', (e) => { e.stopPropagation(); if (kind === 'session') kbPinsRename(row, id, titre) })
   row.appendChild(open)

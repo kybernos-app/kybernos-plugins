@@ -267,8 +267,8 @@ console.log('the home\'s « + » sheet and the keyboard')
     const g3 = mk()
     down.fn({ target: outside }); comp.fn({ target: g3 })
     check('...and the next tap that is not « + » is back to the rule', g3.blurs === 1, g3.blurs)
-    // « New chat » (the dock's button, `.kbmob-newchat`): the field it opens keeps the focus and the keyboard rises, like the « + » of a chat (owner's wish, mockup 2 of 2026-11-23). Only that button.
-    const newBtn = { id: 'the dock\'s New chat', closest: (sel) => (sel === '.kbmob-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
+    // « New chat » (the drawer's button, the web's `.kb4-newchat`): the field it opens keeps the focus and the keyboard rises, like the « + » of a chat (owner's wish, mockup 2 of 2026-11-23). Only that button.
+    const newBtn = { id: 'the drawer\'s New chat', closest: (sel) => (sel === '.kb4-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
     const n1 = mk()
     down.fn({ target: newBtn }); comp.fn({ target: n1 })
     check('a tap on « New chat » keeps the focus of the field it opens: the keyboard rises, ready to write', n1.blurs === 0, n1.blurs)
@@ -290,7 +290,7 @@ console.log('the home\'s « + » sheet and the keyboard')
     const c1 = mk()
     down.fn({ target: cardBtn }); comp.fn({ target: c1 })
     check('a tap on a card of the empty chat (`data-kb-keyboard`) keeps the focus of the field it fills: the keyboard rises, or stays up', c1.blurs === 0, c1.blurs)
-    check('the pointer, not a guess, decides: the guard only looks for the dock\'s own class (`.kbmob-newchat`) and the mark `data-kb-keyboard`, no other button of the page', /closest\('\.kbmob-newchat, \[data-kb-keyboard\]'\)/.test(SOURCE) && !/\.kb4-newchat'\)/.test(SOURCE.slice(SOURCE.indexOf('const isNewChat'), SOURCE.indexOf('const isNewChat') + 400)))
+    check('the pointer, not a guess, decides: the guard only looks for the drawer\'s « New chat » (`.kb4-newchat`) and the mark `data-kb-keyboard`, no other button of the page', /closest\('\.kb4-newchat, \[data-kb-keyboard\]'\)/.test(SOURCE) && !/\.kbmob-newchat/.test(SOURCE))
     const plusClicks = dom.listeners.filter((l) => l.ev === 'click' && l.cap === true)
     const g4 = mk()
     down.fn({ target: outside }); plusClicks.forEach((l) => l.fn({ target: plusBtn, preventDefault () {}, stopPropagation () {} })); comp.fn({ target: g4 })
@@ -323,7 +323,7 @@ console.log('« New chat » and the keyboard that goes down (the 7 Nov defect: t
   const down = dom.listeners.find((l) => l.ev === 'pointerdown' && l.cap === true)
   const card = { contains: () => false }
   const field = { tagName: 'DIV', isContentEditable: true, blurs: 0, blur () { this.blurs += 1; dom.doc.activeElement = dom.body }, closest: (sel) => (sel === '[data-composer-card]' ? card : null) }
-  const newBtn = { closest: (sel) => (sel === '.kbmob-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
+  const newBtn = { closest: (sel) => (sel === '.kb4-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
   const resize = (h) => { vv.height = h; vvFns.forEach((f) => f()) }
   down.fn({ target: newBtn }); dom.doc.activeElement = field; comp.fn({ target: field })
   resize(560)   // the keyboard rises over the field
@@ -1086,7 +1086,7 @@ console.log('« New chat » on an empty chat: the page gives the field the focus
   check('the drawer closes after ~300 ms: the field is focused at the first look after that, and the looking stops', quick.focused && quick.looks <= 3 && quick.last <= 400, quick)
   const never = run(1e9)
   check('the page stays inert (the drawer never closes): the looking stops by itself, ' + never.looks + ' looks, the last at ' + never.last + ' ms, before the guard\'s 1.5 s grant ends', never.focused === false && never.looks === t.COMPOSER_TRIES.max && never.last < 1300, never)
-  check('the dock\'s « New chat » asks for it right after its click, and no other button does', /b\.click\(\)\s*\n\s*\} catch \(err\) \{ \/\* no menu: nothing starts \*\/ \}[\s\S]{0,400}giveComposerFocus\(document, /.test(SOURCE) && (SOURCE.match(/giveComposerFocus\(document/g) || []).length === 1)
+  check('« New chat » asks for it right after its click (the chat header\'s, and the drawer\'s through a capture-phase listener, since the menu stops the click), and no other button does', /b\.click\(\)\s*\n\s*\} catch \(err\) \{ \/\* no menu: nothing starts \*\/ \}[\s\S]{0,400}giveComposerFocus\(document, /.test(SOURCE) && /closest\('\[data-slot="sidebar"\] \.kb4-newchat'\) === null\) return\s*\n\s*giveComposerFocus\(document, /.test(SOURCE) && /addEventListener\('click', onNewChatTap, true\)/.test(SOURCE) && (SOURCE.match(/giveComposerFocus\(document/g) || []).length === 2)
 }
 
 console.log('the drawer opens at its top (round 3, item 2)')

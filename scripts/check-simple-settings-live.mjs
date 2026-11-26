@@ -72,7 +72,7 @@ const visible = (sel) => ev(`(() => { const e = document.querySelector(${JSON.st
 const DIALOG = '[data-shortcut-modal="settings"]'
 const BURGER = '[data-kb="mobile-menu"]'
 const COMPOSER = '[data-composer-input]'
-const AVATAR = '[data-kb="mobile-avatar"]'
+const AVATAR = '[data-slot="sidebar.footer.action"] [data-kb="account-row"]'
 const typeSearch = async (q) => {
   await ev(`(() => { const i = document.querySelector('.kbs-search input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ${JSON.stringify(q)}); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await sleep(1100)

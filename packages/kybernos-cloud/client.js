@@ -248,6 +248,7 @@ window.__ModuleLoader__.load({
         spacePrivate: 'privé',
         spaceShared: 'partagé',
         spaceSwitching: 'Changement en cours…',
+        accountRowUsed: '{pct} % utilisés',
         teamDshStarting: 'Démarrage…',
         teamDshFailed: 'Impossible d\'ouvrir {name} pour le moment. Réessaie dans un instant.',
         teamDshPhone: 'Les équipes ne sont pas encore disponibles sur le téléphone.',
@@ -572,6 +573,7 @@ window.__ModuleLoader__.load({
         spacePrivate: 'private',
         spaceShared: 'shared',
         spaceSwitching: 'Switching…',
+        accountRowUsed: '{pct}% used',
         teamDshStarting: 'Starting…',
         teamDshFailed: 'Could not open {name} right now. Try again in a moment.',
         teamDshPhone: 'Teams are not available on the phone yet.',
@@ -835,6 +837,8 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbfp-cardmain{flex:1 1 auto;display:flex;align-items:center;gap:.75em;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
 .kbfp-tile{flex:none;width:2.5em;height:2.5em;border-radius:.75em;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base));font-family:ui-monospace,monospace;font-weight:700;font-size:.95em}
 .kbfp-cardtxt{flex:1 1 auto;min-width:0;margin-inline-start:2px}
+/* The phone's account row (who, then the plan and how much of it is used): the phone's style sheet draws it in place of the card's own lines; nowhere else. */
+.kbfp-phone{display:none}
 .kbfp-cardname{display:block;font-size:1em;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kbfp-cardsub{display:block;font-size:.9em;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The allowance meter under the plan line: a thin bar and the percent used (never tokens or money); amber from 75 %, red when used up. */
@@ -3607,6 +3611,12 @@ ${PADLOCK_CSS}
               try { await callLocal('/disconnect', 'POST', { confirm: true }) } catch (e) { /* already gone */ }
               void load()
             }
+            // The phone's account row: the person, then their plan (a team: its name) and how much of the allowance is used. Unlike the card above it, a personal space says its
+            // percent too: the phone's menu has no composer chip beside it to say it.
+            const phoneMeter = quota !== null && switching === null ? quotaMeterOf(quota, t) : null
+            const phoneSub = switching !== null
+              ? t(switching.dsh === true ? 'teamDshStarting' : 'spaceSwitching')
+              : (personalQuota === true ? planEspace : nomEspace) + (phoneMeter !== null ? ' · ' + t('accountRowUsed').replace('{pct}', String(phoneMeter.percent)) : '') + (mfaNote !== null ? ' · ⚠ ' + mfaNote.short : '')
             corps = h('div', {
               className: 'kbfp-cardwrap ' + (etroit === true ? 'kbfp-tight2' : ''),
               'data-kb': 'workspace-card',
@@ -3631,7 +3641,12 @@ ${PADLOCK_CSS}
                     h('span', { className: 'kbfp-usebar', 'aria-hidden': 'true' }, h('span', { className: 'kbfp-usefill', style: { width: meter.percent + '%' } })),
                     h('span', { className: 'kbfp-usepct' }, meter.percent + '%'))
                   : null),
-              h('span', { className: 'kbfp-chev', 'aria-hidden': 'true' }, h(SwapIcon, { size: 14 }))),
+              h('span', { className: 'kbfp-phone', 'data-kb': 'account-row' },
+                h('span', { className: 'kbfp-phoneav', 'data-kb': 'account-avatar', 'aria-hidden': 'true', 'data-update': majDispo === true ? 'true' : undefined }, (Array.from(String(qui).trim())[0] || '').toLocaleUpperCase()),
+                h('span', { className: 'kbfp-phonetxt', 'data-kb': 'account-text' },
+                  h('span', { 'data-kb': 'account-name' }, qui),
+                  h('span', { 'data-kb': 'account-sub' }, phoneSub))),
+              h('span', { className: 'kbfp-chev', 'data-kb': 'account-chev', 'aria-hidden': 'true' }, h(SwapIcon, { size: 14 }))),
               SHOW_BELL === true || notes.length > 0
                 ? h('span', { className: 'kbfp-bellwrap' },
                 h('button', {

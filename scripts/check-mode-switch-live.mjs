@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // The display MODE (owner's list items 35, 36, 37 of 2026-11-24): ONE mode, Simple or Complete, with two effects (the navigation preset and the technical view), resolved once per load in
-// the order choice > the shell's word > touch > Complete, kept per account, and switched from three places (the drawer's segment, the account menu's Display row, the ⌘K palette).
+// the order choice > the shell's word > touch > Complete, kept per account, and switched from two places (the account menu's Display row, the ⌘K palette).
 //
 //   source scripts/sandbox/env.sh && node scripts/check-mode-switch-live.mjs [--shots <dir>]
 //
 // What it plays, on the sandbox (never :3080), at the width of a phone (406 px) unless said:
-//   A  inside the Kybernos app (`KybernosHost` + `KabyMode/1`, a stub of the shell's `ReactNativeWebView`): Auto = Simple from the shell; the segment of the drawer's foot (Auto · Simple · Complete);
+//   A  inside the Kybernos app (`KybernosHost` + `KabyMode/1`, a stub of the shell's `ReactNativeWebView`): Auto = Simple from the shell; the account menu's Display row opens the sheet (the drawer draws no segment);
 //      a tap on Complete keeps the choice in the account's store, tells the shell (`set-mode`, « advanced »), and the page then reloads Complete although the shell still says Simple (an explicit
 //      choice beats the shell) while the HOST class `kb-kaby` stays: the three axes do not depend on one another; a tap on Auto comes back.
-//   B  a touch phone in a browser (no `KybernosHost`): Auto = Simple from touch, no segment (it is the app's), the account menu's Display row opens the sheet, a choice reloads and is kept.
+//   B  a touch phone in a browser (no `KybernosHost`): Auto = Simple from touch, the account menu's Display row opens the sheet, a choice reloads and is kept.
 //   C  a computer (1400 px, a mouse): Auto = Complete; the sheet is a centred dialog; choosing Simple reloads Simple with the NAVIGATION preset but not the phone's layout (the web is not a mobile
 //      preset); a narrow window with a mouse is still Complete, and resizing never re-resolves.
 //   D  the palette: ⌘K lists « Display… » and one command per choice; a command runs after the dialog closed.
-//   E  French: the sheet, the row, the segment and the palette speak French; light and dark: the sheet is legible in both.
+//   E  French: the sheet, the row and the palette speak French; light and dark: the sheet is legible in both.
 // Exit 0: every check passed, 1: a check failed, 3: not run (no GUI, or not the sandbox).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -57,8 +57,8 @@ const key = async (k, code, vk, modifiers = 0) => {
 }
 
 const BURGER = '[data-kb="mobile-menu"]'
-const AVATAR = '[data-kb="mobile-avatar"]'
-const SEG = '[data-kb="mode-segment"]'
+const AVATAR = '[data-slot="sidebar.footer.action"] [data-kb="account-row"]'
+const SEG = '[data-kb="mode-segment"]' // the drawer's old segment: the check is that it is gone
 const SHEET = '[data-kb="mode-sheet"]'
 const CHROME_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'
 const APP_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 KybernosHost/0.1.0 (android) KabyMode/1 KybernosCaps/where,account,plans,referral,signout,mode'
@@ -108,39 +108,36 @@ const openDrawer = async () => {
   }
   return (await drawerIsOpen()) === true
 }
-/** The account menu: the avatar of the app's dock, or the account card at the foot of the drawer in a browser. */
+/** The account menu: the account row at the foot of the app's drawer, or the account card at the foot of the drawer in a browser. */
 const openAccountMenu = async () => {
   await openDrawer()
   if ((await visible(AVATAR)) === true) await click(AVATAR); else await click('.kbfp-cardmain')
   await sleep(700)
 }
 const radios = () => ev(`[...document.querySelectorAll('${SHEET} [role="radio"]')].map((r) => [r.getAttribute('data-act'), r.getAttribute('aria-checked'), r.textContent.slice(0, 60)])`)
+/** The sheet « Display », from the account menu's row. */
+const openDisplaySheet = async () => { await openAccountMenu(); await click('[data-kb="menu-display"]'); await sleep(600) }
 
 try {
   await page.send('Runtime.enable', {})
   page.on('Runtime.exceptionThrown', (p) => { errors.push(String((p.exceptionDetails && (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text)) || 'exception').slice(0, 300)) })
 
-  section('A. Inside the Kybernos app (KabyMode/1, a stub shell): Auto = Simple from the shell, the drawer\'s segment, an explicit choice beats the shell, the host class stays')
+  section('A. Inside the Kybernos app (KabyMode/1, a stub shell): Auto = Simple from the shell, the account menu\'s Display row, an explicit choice beats the shell, the host class stays')
   check('the page loads with the seam and the resolver', (await setup({ ua: APP_UA, shell: true })) !== null)
   await ev(SHELL_STATE)
   let s = await state()
   kb('Auto inside the app is the shell\'s word: Simple, from the shell, the class on <html>', s, { simple: true, mode: 'simple', pref: 'auto', source: 'shell', kaby: true })
   check('the navigation preset follows the mode (the surfaces\' filter is on)', (await waitFor(page, `document.documentElement.getAttribute('data-kb-surfaces') === 'on'`, 20000)) !== null)
   await openDrawer()
-  check('the drawer\'s foot has the segment, three buttons, Auto pressed', (await visible(SEG)) === true && JSON.stringify(await ev(`[...document.querySelectorAll('${SEG} button')].map((b) => [b.getAttribute('data-act'), b.getAttribute('aria-pressed')])`)) === JSON.stringify([['mode-auto', 'true'], ['mode-simple', 'false'], ['mode-complete', 'false']]))
-  const seg = await rect(SEG)
-  const dock = await rect('.kbmob-dock > *')
-  const drawerW = dock !== null && dock !== undefined ? ((await rect('.kbmob-dock')) || {}).right || 0 : 0 // the dock spans the drawer's width
-  const drawerBox = { right: drawerW }
-  check('the segment sits above the dock, inside the drawer, and a thumb high (44 px buttons)', !!seg && !!dock && drawerW > 0 && seg.bottom <= dock.top + 1 && seg.left >= 0 && seg.right <= drawerBox.right + 1 && (await ev(`[...document.querySelectorAll('${SEG} button')].every((b) => b.getBoundingClientRect().height >= 44)`)) === true, { seg, dock, drawerBox })
+  check('the drawer draws no mode segment: « Display » of the account menu holds the choice', (await exists(SEG)) === false)
+  await openDisplaySheet()
+  const first = await radios()
+  check('the account menu\'s Display row opens the sheet: three radios, Auto checked', Array.isArray(first) && first.map((r) => r[0]).join() === 'mode-auto,mode-simple,mode-complete' && first[0][1] === 'true', first)
   check('no sideways scroll with it', (await state()).scrollW <= 408)
-  const rows = await ev(`[...document.querySelectorAll('[data-kb-row]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom)`)
-  check('the drawer\'s rows end above the segment (nothing hides behind it)', Array.isArray(rows) && rows.length > 0 && seg !== null && Math.max(...rows) <= seg.top + 1, { rows, segTop: seg && seg.top })
-  await shot('A1-drawer-segment-auto')
+  await shot('A1-sheet-auto')
   await markPage('before-complete')
   await ev('window.__kbOut = []')
-  await click(SEG + ' [data-act="mode-complete"]')
-  check('busy at once: the buttons are off and the group says so', (await ev(`document.querySelector('${SEG}').getAttribute('aria-busy')`)) === 'true' || (await ev(`document.querySelector('${SEG} [data-act="mode-complete"]').getAttribute('aria-pressed')`)) === 'true')
+  await click(SHEET + ' [data-act="mode-complete"]')
   await sleep(2200)
   const out = await ev(`window.__kbOut || []`)
   check('the shell is told once, in its own word for Complete: set-mode « advanced »', Array.isArray(out) && out.filter((m) => m.kybernos === 'set-mode').length === 1 && out.find((m) => m.kybernos === 'set-mode').mode === 'advanced', out)
@@ -151,12 +148,12 @@ try {
   kb('after the reload: Complete, by CHOICE, although the shell\'s user agent still says Simple; the HOST class stays (three axes)', s, { simple: false, mode: 'complete', pref: 'complete', source: 'choice', kaby: true })
   check('the navigation preset is off with it (the person\'s own arrangement)', s !== null && s.surfaces !== 'on', s)
   await ev(SHELL_STATE)
-  await openDrawer()
-  check('the segment follows: Complete is pressed', (await ev(`document.querySelector('${SEG} [data-act="mode-complete"]').getAttribute('aria-pressed')`)) === 'true')
+  await openDisplaySheet()
+  check('the sheet follows: Complete is checked', ((await radios()) || []).some((r) => r[0] === 'mode-complete' && r[1] === 'true'))
   await shot('A2-complete')
   await markPage('before-auto')
   await ev('window.__kbOut = []')
-  await click(SEG + ' [data-act="mode-auto"]')
+  await click(SHEET + ' [data-act="mode-auto"]')
   await sleep(2200)
   const out2 = await ev(`window.__kbOut || []`)
   check('back to Auto: the shell is told Simple (what Auto means in the app)', Array.isArray(out2) && out2.some((m) => m.kybernos === 'set-mode' && m.mode === 'simple'), out2)
@@ -164,12 +161,12 @@ try {
   s = await state()
   kb('Auto again: Simple from the shell', s, { simple: true, mode: 'simple', pref: 'auto', source: 'shell' })
 
-  section('B. A touch phone in a browser (no KybernosHost): Auto = Simple from touch; no segment; the account menu\'s Display row; a choice is kept')
+  section('B. A touch phone in a browser (no KybernosHost): Auto = Simple from touch; the account menu\'s Display row; a choice is kept')
   check('the page loads', (await setup({ ua: CHROME_MOBILE })) !== null)
   s = await state()
   kb('Auto on a touch device is Simple, from touch, and it is not the phone shell (no kb-kaby)', s, { simple: true, mode: 'simple', pref: 'auto', source: 'touch', kaby: false })
   await openDrawer()
-  check('the segment is the app\'s: a browser has none', (await exists(SEG)) === false)
+  check('no segment in a browser either', (await exists(SEG)) === false)
   await openAccountMenu()
   const menu = await ev(`[...document.querySelectorAll('[data-kb^="menu-"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('data-kb'))`)
   check('the account menu has the Display row next to Appearance', Array.isArray(menu) && menu.indexOf('menu-display') >= 0 && menu.indexOf('menu-appearance') >= 0, menu)
@@ -202,7 +199,7 @@ try {
   check('the page loads', (await setup({ ua: DESKTOP_UA, touch: false, mobile: false })) !== null)
   s = await state()
   kb('Auto on a computer is Complete, by default', s, { simple: false, mode: 'complete', pref: 'auto', source: 'default', kaby: false, touch: false })
-  check('no navigation preset: the sidebar and the account card are the full app\'s', s !== null && s.surfaces !== 'on' && (await exists('.kbmob-dock')) === false, s)
+  check('no navigation preset: the sidebar and the account card are the full app\'s', s !== null && s.surfaces !== 'on' && (await exists('.kbmob-drawerclose')) === false, s)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 406, height: 844, deviceScaleFactor: 1, mobile: false })
   await sleep(1200)
   s = await state()
@@ -221,7 +218,7 @@ try {
   s = await state()
   kb('Simple by choice on a computer: Simple, no phone host class', s, { simple: true, mode: 'simple', pref: 'simple', source: 'choice', kaby: false, touch: false })
   check('the navigation preset follows the mode: the filter is on and the main menu lists the preset\'s rows', (await waitFor(page, `document.documentElement.getAttribute('data-kb-surfaces') === 'on'`, 20000)) !== null && JSON.stringify(await ev(`[...document.querySelectorAll('[data-kb-row]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('data-kb-row'))`)) === '["tasks","connectors"]')
-  check('...while the phone\'s layout is not: no dock, no burger drawn, the full-width window keeps the computer\'s sidebar', (await exists('.kbmob-dock')) === false && (await visible(BURGER)) === false && (await visible('[data-slot="sidebar"]')) !== undefined && (await state()).width === 1400)
+  check('...while the phone\'s layout is not: no drawer cross, no burger drawn, the full-width window keeps the computer\'s sidebar', (await exists('.kbmob-drawerclose')) === false && (await visible(BURGER)) === false && (await visible('[data-slot="sidebar"]')) !== undefined && (await state()).width === 1400)
   await shot('C2-simple-desktop')
 
   section('D. The palette (⌘K): « Display… » and one command per choice')

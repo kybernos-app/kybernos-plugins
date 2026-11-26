@@ -893,7 +893,7 @@ console.log('what the person reads')
     check('a page with no MutationObserver still gets the swap once, and does not throw', bare.nodes[0].nodeValue === 'Ce téléphone' && (wb.stop(), true))
   }
   check('the page mounts that watch for Kaby mode, and removes it', /startPhoneWords\(window, document\)/.test(SOURCE) && /kaby phone wording/.test(SOURCE))
-  check('the dock\'s « New chat » is French on a French phone (the Kybernos button\'s French source is the English word, so it is not copied), and the app page\'s « iPhone or iPad » is read at each draw (the language is not known when the page is built)',
+  check('the drawer\'s « New chat » is French on a French phone (the Kybernos button\'s French source is the English word, so it is swapped), and the app page\'s « iPhone or iPad » is read at each draw (the language is not known when the page is built)',
     /own !== 'New chat' \? own : kt\('Nouveau chat', 'New chat'\)/.test(SOURCE) && /const where = \(\) => \(host\.platform === 'ios' \? kt\('iPhone ou iPad', 'iPhone or iPad'\)/.test(SOURCE) && (SOURCE.match(/' · ' \+ where\(\) \+ '\.'/g) || []).length === 2)
   {
     const seen = []
@@ -911,7 +911,7 @@ console.log('Simple = the full app\'s own screens, filtered by the preset (no co
   const PLUGIN = readFileSync(join(here, '..', 'kybernos-plugin', 'client.js'), 'utf8')
   const gone = ['SettingsSheet', 'MenuDrawer', 'RemindersPage', 'AppsPage', 'ChatsPage', 'MemorySection', 'AppearanceSection', 'openRealSettings', 'realSettingsOf', 'syncSettingsClass', 'lockedDoc', 'menuRowsOf', 'MENU_ROWS', 'KABY_SETTINGS_CLASS', 'kb-kaby-settings']
   check('the copies are gone from the browser half: the settings sheet, the menu drawer, the Reminders, Apps and Conversations pages, the Memory and Appearance cards, the gear that chose between the real Settings and the sheet', gone.filter((w) => SOURCE.includes(w)).length === 0, gone.filter((w) => SOURCE.includes(w)))
-  check('the phone\'s own drawer, dock and avatar are drawn in Simple too: no rule of mobile.css is cut off from Kaby mode, and `c2On` asks only for the app and a phone', !/kb-kaby/.test(MOBILE_CSS) && /const c2On = \(\) => \{ try \{ return appHost\(\) !== null && phone\(\) \} catch/.test(SOURCE))
+  check('the phone\'s own drawer is drawn in Simple too: no rule of mobile.css is cut off from Kaby mode, and `c2On` asks only for the app and a phone', !/kb-kaby/.test(MOBILE_CSS) && /const c2On = \(\) => \{ try \{ return appHost\(\) !== null && phone\(\) \} catch/.test(SOURCE))
   check('the rows of Simple come from the locked preset through the plugin\'s own menu code: SalesMenu follows kbSurfaceDoc (the preset in Kaby mode, the person\'s arrangement elsewhere) and redoes it when the presets become readable', /const prefs = kbSurfaceDoc\(\)/.test(PLUGIN) && /'kb-locked-presets-ready'/.test(PLUGIN))
   check('Kaby mode no longer listens for the presets or lifts anything: the fallback (a preset that cannot be read) is the plugin\'s, which then filters nothing; the one read left is `presetAppPage` (the `appPage` option of « The Kybernos app » page, read when the page draws, never listened to, and `{}` = draw everything)', !/kb-locked-presets-ready/.test(SOURCE) && (SOURCE.match(/__KB_THEME_LOCKED__/g) || []).length === 1 && /const presetAppPage = \(\) => \{\s*try \{\s*const l = window\.__KB_THEME_LOCKED__[\s\S]*?l\.options\('locked-simple'\)[\s\S]*?\} catch \(e\) \{ return \{\} \}/.test(SOURCE))
 

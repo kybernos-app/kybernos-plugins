@@ -1409,12 +1409,11 @@ window.__ModuleLoader__.load({
         // (`visibility:hidden`); the header keeps a gap (16 px, no height) so the groups do not run into one another: a group is told from the next by space alone (a line between nearly every row,
         // each group often being one page, read as a list of boxes, and drew one above the first row)
         ['groups-hidden', [PRES_PAGE + ' [data-kb-settings] [data-kb-fold-toggle]'], 'visibility:hidden;height:0;min-height:0;margin:16px 0 0;padding:0;overflow:hidden;border:0;font-size:0;line-height:0;background:none'],
-        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents, dock) and the button that opens it, at the phone's scale of the 2026-11-26 mock-up: rows 50 px with 24 px
+        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents) and the button that opens it, at the phone's scale of the 2026-11-26 mock-up: rows 50 px with 24 px
         // icons, titles 21 px and section names 17 px as seen on the screen (`--kbmob-t-*`, mobile.css, already divided by the app's text zoom), the round buttons 46 px. The phone layer
-        // (`kybernos-mobile/mobile.css`, menu C2) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both. The dock's own height is a variable the scroll area clears.
-        ['drawer-large', [PRES_SIDEBAR], '--kbmob-dock-h:120px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:68px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px;background:color-mix(in srgb,currentColor 9%,transparent)'],
+        // (`kybernos-mobile/mobile.css`, the app's drawer) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both.
+        ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:50px;gap:18px;font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:var(--kbmob-t-row,21px)'],
@@ -1422,7 +1421,7 @@ window.__ModuleLoader__.load({
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:50px;gap:18px;font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:24px;height:24px'],
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:40px;padding:12px 4px 0 14px;font-size:var(--kbmob-t-sub,17px);font-weight:500'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding:20px 14px 6px;font-size:var(--kbmob-t-sub,17px);font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;max-width:none'],
         // the header's three buttons (options, import, add) do nothing on the phone (the phone layer makes them untouchable and invisible): they only fill the line
@@ -1432,20 +1431,17 @@ window.__ModuleLoader__.load({
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:44px;min-height:44px'],
-        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:12px 14px 4px'],
+        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:20px 14px 6px'],
         // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same size, weight and padding; mobile.css gives it the 44 px tap height
-        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:12px 14px 4px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:20px 14px 6px'],
         // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' size, the row at their 50 px, the « … » and the chevron at the sizes the rows of the
-        // drawer use. The room kept at the end of a title follows the « … ».
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:50px;line-height:50px;font-size:var(--kbmob-t-row,21px);padding-inline-end:48px'],
+        // drawer use.
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:50px;line-height:50px;font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:50px;font-size:var(--kbmob-t-row,21px);padding:0 14px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
-        ['drawer-large', ['.kbmob-avatar'], 'width:46px;height:46px;font-size:var(--kbmob-t-sub,17px)'],
-        ['drawer-large', ['.kbmob-newchat'], 'height:54px;border-radius:20px;gap:14px;font-size:var(--kbmob-t-row,21px)'],
-        ['drawer-large', ['.kbmob-newchat svg'], 'width:24px;height:24px'],
         ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
         ['drawer-large', ['.kbmob-menu svg'], 'width:24px;height:24px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,

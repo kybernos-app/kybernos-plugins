@@ -2061,7 +2061,7 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   /** The scale variable a text size reads (`--kbmob-t-row`, mobile.css), with the px it shows when no layer defines it. */
   const scale = (decl, prop = 'font-size') => (decl.match(new RegExp('(?:^|;)' + prop + ':var\\(--kbmob-(t-[a-z]+),([0-9.]+)px\\)')) || []).slice(1).join('=')
   check('drawer: « Pinned » (`.kbpin_header`) has exactly the look of « Recents » (`[role="tree"]::after`): 17 px as seen on the screen, weight 500, the same padding (list 25)', (() => {
-    const same = (sel) => /font-size:var\(--kbmob-t-sub,17px\)!important;font-weight:500!important;padding:12px 14px 4px!important/.test(presLines('drawer-large').filter((l) => l.includes(sel)).join(''))
+    const same = (sel) => /font-size:var\(--kbmob-t-sub,17px\)!important;font-weight:500!important;padding:20px 14px 6px!important/.test(presLines('drawer-large').filter((l) => l.includes(sel)).join(''))
     return same('[role="tree"]::after') && same('.kbpin_header')
   })())
   check('drawer: the pinned ROWS are the Recents rows: title 50 px at the chats\' size (21 px as seen), folder 50 px, rename field 44 px, « … » 44 px (24 px dots), chevron 20 px (round 3, the owner found the pinned text too small)', (() => {
@@ -2079,15 +2079,15 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
       /tokens\.indexOf\('help-named'\) >= 0/.test(SOURCE) && /b\.setAttribute\('data-kb-help-word', word\)/.test(SOURCE) && /b\.removeAttribute\('data-kb-help-word'\)/.test(SOURCE) && /kt\('Aide', 'Help'\)/.test(SOURCE)
   })())
   check('help button: the Theme page offers three looks (Square, Bare, Named), and the plain « ? » of the full app is unchanged (boxed stays the default)', T.ENUMS.helpButton.join() === 'boxed,bare,named' && T.DEF.helpButton === 'boxed' && /\['named', kt\('Nommé', 'Named'\)\]/.test(SOURCE))
-  check('drawer: the magnifier is a 46 px round button, the rows of the menu, the folders and the chats 50 px at 21 px as seen with 24 px icons, section names 17 px, the head 68 px, the avatar 46 px, « New chat » 54 px, the burger 46 px — every target of the drawer is 44 px or more', (() => {
+  check('drawer: the magnifier is a 46 px round button, the rows of the menu, the folders and the chats 50 px at 21 px as seen with 24 px icons, section names 17 px, the head 62 px, the burger 46 px — every target of the drawer is 44 px or more', (() => {
     const d = (sel) => declOf('drawer-large', sel)
     return px(d('[data-kb="search-top"]{'), 'width') === 46 && px(d('[data-kb="search-top"]{'), 'height') === 46 && px(d('nav [data-kb-row]{'), 'min-height') === 50 && scale(d('nav [data-kb-row]{')) === 't-row=21' && px(d('nav [data-kb-row] svg{'), 'width') === 24 &&
-      px(d('[data-row-key^="workspace:"]{'), 'min-height') === 50 && px(d('[data-row-key^="session:"]{'), 'min-height') === 50 && scale(d('[data-row-key^="session:"]{')) === 't-row=21' && px(d('[data-window-drag]{'), 'min-height') === 68 &&
-      px(d('.kbmob-avatar{'), 'height') === 46 && px(d('.kbmob-newchat{'), 'height') === 54 && px(d('.kbmob-menu{'), 'width') === 46 && px(d('[data-row-key^="workspace:"] button'), 'min-height') === 44 &&
+      px(d('[data-row-key^="workspace:"]{'), 'min-height') === 50 && px(d('[data-row-key^="session:"]{'), 'min-height') === 50 && scale(d('[data-row-key^="session:"]{')) === 't-row=21' && px(d('[data-window-drag]{'), 'min-height') === 62 &&
+      px(d('.kbmob-menu{'), 'width') === 46 && px(d('[data-row-key^="workspace:"] button'), 'min-height') === 44 &&
       scale(d('[data-sidebar-workspace-header]{')) === 't-sub=17' && scale(d('[role="tree"]::after')) === 't-sub=17'
   })())
   check('drawer: no rule names a label the engine translates (« Global panels » is « Panneaux globaux » in French: the rows would stay small there), the header\'s three do-nothing buttons leave the title its width, the pinned panels read like the rows', !/aria-label/.test(presLines('drawer-large').join('\n')) && /\[data-sidebar-workspace-header\] button\{display:none!important\}/.test(PC) && /nav \[class\*="panelRow"\]\{min-height:50px!important/.test(PC))
-  check('drawer: it is the Theme\'s own block, bounded by the token and the mobile query (nothing in mobile.css, so a phone left on the full look and a computer are untouched), and the dock height variable follows the bigger buttons', presLines('drawer-large').length >= 15 && presLines('drawer-large').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && /\[data-slot="sidebar"\]\{--kbmob-dock-h:120px!important\}/.test(PC))
+  check('drawer: it is the Theme\'s own block, bounded by the token and the mobile query (nothing in mobile.css, so a phone left on the full look and a computer are untouched), and it names nothing of the old dock', presLines('drawer-large').length >= 15 && presLines('drawer-large').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && !/kbmob-dock|kbmob-avatar|kbmob-newchat/.test(PC))
   check('drawer panels: the engine\'s own rows (its pinned pages, their unpin buttons, its « More » launcher) are left out under ONE token, by structure and not by word (a `panelEntry` of the sidebar\'s nav that holds no Kybernos menu, and the `moreAnchor`), so French and English draw the same rows; shown by default, hidden by the phone\'s Simple, inside the mobile query', (() => {
     const ls = presLines('panels-hidden')
     return ls.length === 1 && ls[0].includes('[data-slot="sidebar"] nav > [class*="panelEntry"]:not(:has(.kb4-menu))') && ls[0].includes('[data-slot="sidebar"] nav > [class*="moreAnchor"]') && ls[0].endsWith('{display:none!important}') &&

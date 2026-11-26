@@ -145,17 +145,31 @@ ok('the corner button is a back arrow on a page and the menu on the home and in 
   assert.match(look, /html\[data-kbmob-view="page"\] \.kbmob-menu \.kbmob-back-ico \{\s*display: block;/)
   assert.match(look, /svg\[data-icon="dsw-icon-panel-left-outline-regular"\] \{\s*opacity: 0;/)
 })
-ok('menu C2, the app only: a drawer 88 % wide over a dimmed page, the wordmark and the search, no collapse button to see, no « New chat » row, no engine footer', () => {
-  const app = 'html\\.kb-app'
-  assert.match(look, new RegExp(app + ' \\{\\s*--kbmob-drawer-w: min\\(88vw, 400px\\);'))
-  assert.match(look, new RegExp(app + ' \\[data-slot="root"\\] > div:has\\(> \\[data-shell-overlay\\]\\) > div:has\\(> \\[data-slot="sidebar"\\]\\) \\{\\s*width: var\\(--kbmob-drawer-w\\) !important;'))
-  assert.match(look, new RegExp(app + ' \\[data-slot="root"\\] > div:has\\(> \\[data-shell-overlay\\]\\):not\\(\\[data-sidebar-collapsed\\]\\)::before \\{\\s*display: block !important;'), 'the dimmed page is back')
+ok('the app\'s drawer: the whole width, the wordmark, the search and a cross, « New chat » (the web\'s own button) on top, one line per item, no pinned panel of the engine', () => {
+  assert.doesNotMatch(look, /--kbmob-drawer-w|--kbmob-dock-h|kbmob-dock|kbmob-modeseg|kbmob-avatar|kbmob-newchat/, 'no 88 % drawer, no dock, no mode segment')
   assert.match(look, /\[data-window-drag\] \[data-sidebar-toggle\] \{\s*position: absolute;[^}]*opacity: 0;[^}]*pointer-events: none;/)
-  assert.match(look, /\.kb4-ncwrap \{\s*display: none !important;/)
-  // the browser keeps the whole-page menu: nothing of C2 is outside `html.kb-app` except the dock, the page and their own classes
+  assert.match(cssSrc, /\n\.kbmob-sheet-mask,\s*\.kbmob-sheet,\s*\.kbmob-drawerclose,\s*\.kbmob-where \{\s*display: none;\s*\}/, 'the cross is off by default, at every width')
+  assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-drawerclose \{[^}]*position: fixed;[^}]*width: 46px;[^}]*height: 46px;/, 'drawn only while the drawer is open')
+  assert.match(look, /\.kb4-menu \.kb4-newchat \{[^}]*height: 54px;[^}]*border-radius: 20px !important;/)
+  assert.doesNotMatch(look, /\.kb4-ncwrap \{\s*display: none/, '« New chat » is drawn')
+  assert.match(look, /nav:has\(\[data-slot="sidebar\.panellist"\]\):has\(\.kb4-menu\) > :not\(:has\(\.kb4-menu\)\):not\(\.kb4-menu\) \{\s*display: none !important;/, '« Code review » and the engine\'s other pinned panels')
+  assert.match(look, /\[data-row-key\^="session:"\] > span:last-child:has\(button\),[^{]*\[data-row-key\^="workspace:"\] > span:last-child:has\(button\),[^{]*\.kbpin_row \.kbpin_actions \{\s*display: none !important;/, 'no « … » and no « + » on a row (a long press opens its menu)')
+  assert.match(look, /\[role="treeitem"\],\s*html\.kb-app \[data-slot="sidebar\.workspaces"\] \.kbpin_open \{\s*-webkit-user-select: none;/, 'the long press selects no text')
+  assert.match(look, /\[role="menu"\]\[data-context-menu\] \{\s*width: 100% !important;/, 'a row\'s menu is a full-width sheet')
+  assert.match(look, /\.kbpin_header\[aria-expanded="true"\] \.kbpin_chevron \{\s*display: none !important;/)
   // Simple (Kaby mode, `kb-kaby`) is the same drawer, with the rows its locked preset keeps: no rule of the phone look leaves it out
-  assert.ok(!/kb-kaby/.test(look), 'no rule of the phone look excludes Simple: its drawer, its dock and its account menu are the app\'s')
+  assert.ok(!/kb-kaby/.test(look), 'no rule of the phone look excludes Simple: its drawer and its account menu are the app\'s')
   assert.match(look, /width: 100vw !important;/)
+})
+ok('the drawer\'s foot is the web\'s account card drawn as one row (avatar, name, plan and use); it opens the web\'s account menu, drawn as a bottom sheet', () => {
+  assert.match(look, /\[data-slot="sidebar\.settings"\] \{\s*display: none !important;/, 'the engine\'s Settings trigger is not drawn')
+  assert.match(look, /\[data-slot="sidebar\.footer\.action"\] > :not\(:has\(\[data-kb="workspace-card"\], \[data-kb="signin-card"\]\)\),[^{]*\[data-kb="bell"\] \{\s*display: none !important;/, 'the web footer\'s icon row is not drawn')
+  assert.match(look, /\[data-kb="workspace-card"\] button\[aria-haspopup="menu"\] > :not\(\[data-kb="account-row"\]\):not\(\[data-kb="account-chev"\]\) \{\s*display: none !important;/)
+  assert.match(look, /\[data-kb="account-avatar"\],[^{]*\{[^}]*width: 46px !important;[^}]*border-radius: 50% !important;/)
+  const cloud = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../kybernos-cloud/client.js'), 'utf8')
+  assert.match(cloud, /\.kbfp-phone\{display:none\}/, 'the card\'s phone row is not drawn anywhere else')
+  assert.match(cloud, /'data-kb': 'account-row'/)
+  assert.match(cssSrc, /\[role="menu"\] \[role="menuitem"\],[^{]*\{[^}]*min-height: 46px;/, 'the sheet rows are at least 46 px')
 })
 ok('menu C2: ONE scrolling area (workspaces, Pinned, Recents) built by `order` out of the boxes the engine keeps, found by data-slot / role / data-row-key', () => {
   assert.match(look, /\[data-slot="sidebar"\] div:has\(> \[data-slot="sidebar\.workspaces"\]\) \{\s*display: flex !important;\s*flex-direction: column;[^}]*overflow-y: auto !important;/)
@@ -167,18 +181,6 @@ ok('menu C2: ONE scrolling area (workspaces, Pinned, Recents) built by `order` o
   assert.match(look, /\[role="tree"\] > \* > \[data-row-key\^="overflow:"\] \{\s*order: 6;/)
   assert.match(look, /\.kbpin_section\[data-kbpin-empty\] \{\s*display: none;/, 'an empty Pinned takes no room')
   assert.match(look, /\[role="tree"\]\[data-kbmob-filter\] > :not\(\[data-kbmob-picked\]\) > :has\(> \[data-row-key\^="session:"\]\),[^{]*\{\s*display: none !important;/, 'the workspace filter')
-})
-ok('menu C2: the dock is the avatar and a white « + New chat » pill over a fade, only while the drawer is open; the avatar opens the web\'s account menu, drawn as a bottom sheet', () => {
-  assert.match(cssSrc, /\n\.kbmob-sheet-mask,\s*\.kbmob-sheet,\s*\.kbmob-dock,\s*\.kbmob-where \{\s*display: none;\s*\}/, 'off by default, at every width')
-  assert.doesNotMatch(cssSrc, /kbmob-settings/, 'the app\'s own Settings page is gone: the web\'s account menu replaces it')
-  assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-dock \{[^}]*position: fixed;[^}]*width: var\(--kbmob-drawer-w\);[^}]*linear-gradient\(to top, var\(--kbmob-sheet\) 58%, transparent\);[^}]*pointer-events: none;/)
-  assert.match(look, /\.kbmob-avatar \{[^}]*border-radius: 50%;/)
-  assert.match(look, /\.kbmob-newchat \{[^}]*border-radius: 24px;[^}]*background: var\(--kbmob-fg\);[^}]*color: var\(--kbmob-bg\);/)
-  // the web\'s footer card is in the page but not drawn: its menu is the avatar\'s, and the one thing drawn is that menu (a child takes `visibility` back)
-  assert.match(look, /\[data-slot="sidebar\.settings"\] \{\s*display: none !important;/, 'the engine\'s Settings trigger is not drawn')
-  assert.match(look, /\[data-slot="sidebar\.footer\.action"\] \{[^}]*display: block !important;[^}]*position: fixed;[^}]*width: 0;[^}]*height: 0;[^}]*visibility: hidden;[^}]*pointer-events: none;/, 'the card stays in the page, out of the flow and invisible')
-  assert.match(look, /\[data-slot="sidebar\.footer\.action"\] \[role="menu"\] \{\s*visibility: visible;\s*pointer-events: auto;/, 'its menu is the one thing drawn')
-  assert.match(cssSrc, /\[role="menu"\] \[role="menuitem"\],[^{]*\{[^}]*min-height: 46px;/, 'the sheet rows are at least 46 px')
 })
 ok('round 7 on the real phone: the settings rows wrap (the control goes under a long text), Settings is edge to edge, the feedback box keeps its height, the arrow of a native row is not drawn', () => {
   assert.match(cssSrc, /7c\. A page's setting rows/)
