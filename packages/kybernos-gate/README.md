@@ -11,7 +11,7 @@ like [`messaging`](../messaging). Node 22.19 or later.
 
 - DSH refuses `dsh web --host 0.0.0.0` on purpose ("it would expose remote code execution to the network"),
   so a hosted DSH listens on loopback and a proxy on the same machine reaches it.
-- DSH serves plugin routes **before** its own authentication (measured on 0.2.0-rc.2), and its own sign-in is a launch
+- DSH before 0.2.3 serves plugin routes **before** its own authentication (measured on 0.2.0-rc.2), and its own sign-in is a launch
   token printed in its log, which changes at every start. A hosted instance needs a real login in front of everything.
 
 ```
@@ -146,7 +146,7 @@ and let Coolify's proxy carry the domain and the TLS certificate. Do **not** als
   post `Origin: null`). The "starting" page also refreshes by itself with a `<meta>` tag.
 - **Session:** a signed cookie (`HttpOnly`, `SameSite=Strict`, `Secure` behind HTTPS), 30 days. The login and logout routes accept
   only a request whose `Origin` is the gate's own public host. The sign-in page carries a strict Content-Security-Policy.
-- **Everything else is behind it:** the page, its assets, `/api`, and the plugin routes that DSH serves before its own authentication.
+- **Everything else is behind it:** the page, its assets, `/api`, and the plugin routes (the ones an engine serves before its own authentication included).
 - **Single sign-in:** DSH's cookie is signed with the secret DSH keeps in `<DSH_HOME>/.credentials.yaml`. The gate must run as
   the same user (or be able to read that file), and it only hands the cookie over after a good password.
 - **Not covered:** DSH's WebSocket for paired remote devices (its "gateway", off by default) is authenticated by pairing, not by

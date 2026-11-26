@@ -59,7 +59,7 @@ import { writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -99,7 +99,7 @@ const sendJson = (res, status, payload) => {
   } catch (e) { try { res.writeHead(500); res.end('{}') } catch (e2) { /* socket closed */ } }
 }
 
-// Same-origin guard for the POST routes. DSH serves plugin routes BEFORE its own authentication
+// Same-origin guard for the POST routes. DSH before 0.2.3 serves plugin routes BEFORE its own authentication
 // (measured on 0.2.0-rc.2: `/` answers 401 without a cookie, plugin routes answer 200), so the
 // plugin guards itself. A POST MUST carry an Origin, or failing that a Referer: a browser always
 // sends an Origin on a POST, so a request with neither is not from a browser. The origin is
@@ -1179,8 +1179,8 @@ const installSkill = async ({ ctx, source, name, root, config, sessionId }) => {
 
 // ── TEAM SKILLS: a local skill to the Team, and a Team skill to this machine ─────────────────────────────────
 // The server half is docs/dev/team-skills-contract.md; the pure rules (limits, paths, secret scan, version) are team-skills.mjs and
-// are applied on both ends. Two operations touch the disk, and both are POST: they carry skill CONTENT, which a GET (served before
-// DSH's own auth, no origin guard) must not hand to any local caller.
+// are applied on both ends. Two operations touch the disk, and both are POST: they carry skill CONTENT, which a GET (served by engines
+// before 0.2.3 before DSH's own auth, with no origin guard) must not hand to any local caller.
 //   pack    reads a skill folder of ONE of the two writable roots and returns what a proposal carries;
 //   install writes what a Team skill carries into a writable root, atomically, and NEVER over an existing folder.
 const TEAM_WALK_DEPTH = 6
@@ -1737,7 +1737,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
   } }), label)
 
   // Guards verbatim and in this order: method first, origin second, the signed session third. No POST route touches the disk (or the network) before all three.
-  // The third is DSH's signed browser session (session-guard.mjs, kybernos-terminal's rule, L3-17): plugin routes are served before DSH's own login and an Origin header is
+  // The third is DSH's signed browser session (session-guard.mjs, kybernos-terminal's rule, L3-17): DSH before 0.2.3 serves plugin routes before its own login and an Origin header is
   // forgeable by any local program, so before it `curl -X POST -H 'Origin: …' .../covers/make` spent the person's DeepInfra key, `/install` downloaded and wrote a skill from any
   // GitHub repository, and `/index-source/set` pointed the Discover index at another relay. Every caller is a page (Skills, Memory, the project skill sheet), which sends the cookie
   // by itself; a paired phone is refused (`refused_on_phone`), except for `options.phoneMayRead`, which only a POST that reads says (skill/read: the screen of a skill).
@@ -1763,7 +1763,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
   })
 
   // ── ONE SKILL: its real SKILL.md and what can be done with it ────────────────────────────────────────────────
-  // POST, not GET: the answer carries a skill's CONTENT, and a GET is served before DSH's own authentication with no origin guard.
+  // POST, not GET: the answer carries a skill's CONTENT, and DSH before 0.2.3 serves a GET before its own authentication, with no origin guard.
   // { root, name } must name a skill the catalogue lists (any root, a read-only one included); the answer carries `actions`, what the
   // host will accept for this skill, so the screen offers nothing it would refuse.
   POST('/kybernos-skills/skill/read', 'kybernos-skills: route skill read', async (body, req) => readSkill({

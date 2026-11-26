@@ -40,6 +40,8 @@ Phase 2, **not built and not shown**: « Other ways to sign in » (an access key
 It stores nothing of its own: the registry is `<DSH home>/kybernos/servers.json` (0600; `KYBERNOS_SERVERS_FILE` overrides), each
 server's sign-in is the cloud plugin's `kybernos-cloud-<id>.json`. It reaches the cloud plugin through two routes only
 (`GET /kybernos-cloud/server`, `POST /kybernos-cloud/server/apply`) and the sign-in through `POST /kybernos-cloud/start` and `/poll`.
+The host's own calls over loopback carry DSH's session: only when the request it is answering carries a valid one, signed again for
+`127.0.0.1` for two minutes. DSH 0.2.3 and later ask for it, and `server/apply` is under the signed-session rule on every engine.
 
 ## Rules
 

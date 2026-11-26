@@ -44,7 +44,7 @@ import { holdRows } from './theme-hold.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -110,7 +110,7 @@ const sendJson = (res, status, payload) => {
     res.end(body)
   } catch (e) { try { res.writeHead(500); res.end('{}') } catch (e2) { /* socket closed */ } }
 }
-// A plugin route is served BEFORE DSH's own authentication, so each route guards itself.
+// DSH before 0.2.3 serves a plugin route BEFORE its own authentication, so each route guards itself.
 // Strict (writes): an Origin or Referer is required and must be this server's own address.
 // Lax (reads): no Origin/Referer is fine (direct navigation, <script src>); a foreign one is not.
 const hostsOf = (req) => {

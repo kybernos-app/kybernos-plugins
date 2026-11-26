@@ -387,8 +387,8 @@ export function createCall (deps = {}) {
   }
 
   // ── What is heard enters the session as a REAL turn ────────────────────────
-  /** `dsh-auth-*` cookie signed with the machine's persisted browser secret. */
-  const sessionCookie = async () => {
+  /** `dsh-auth-*` cookie signed with the machine's persisted browser secret, for `authority` (this DSH's own loopback address by default). */
+  const sessionCookie = async (authority = '127.0.0.1:' + String(env.DSH_WEB_PORT ?? '3080')) => {
     const home = await dshHome()
     if (typeof home !== 'string' || home.length === 0) return null
     let raw = null
@@ -399,7 +399,6 @@ export function createCall (deps = {}) {
     if (m === null) return null
     const secret = Buffer.from(m[1].replaceAll('-', '+').replaceAll('_', '/'), 'base64')
     if (secret.byteLength !== 32) return null
-    const authority = '127.0.0.1:' + String(env.DSH_WEB_PORT ?? '3080')
     const now = Date.now()
     const body = b64url(Buffer.from(JSON.stringify({ version: 1, authority: authority, issuedAt: now, expiresAt: now + 86400000 }), 'utf8'))
     const sig = b64url(createHmac('sha256', secret).update(body).digest())

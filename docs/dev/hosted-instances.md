@@ -12,7 +12,7 @@ A DSH VPS template (Hostinger offers one) or any container platform (Coolify, ..
 
 ## What the plugins do
 
-DSH serves plugin routes **before** its own authentication, so every bundle guards its routes itself, comparing the request's
+DSH before 0.2.3 serves plugin routes **before** its own authentication, so every bundle guards its routes itself, comparing the request's
 `Origin` with the socket's real listening address (`127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`) and never with the
 client-supplied `Host`. Behind a proxy the browser's `Origin` is the public address, so every guarded route answered 403.
 

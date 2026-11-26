@@ -60,7 +60,7 @@ export function realIo (home) {
 export function mountRoutes (webServer, index) {
   const ws = fenced(webServer)
   // Every route here is a POST, and every POST needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-09). `query` hands back
-  // the text of the person's chats, their automations' prompts, their lessons and their agents: DSH serves plugin routes before its own login and an Origin header is forgeable by any local
+  // the text of the person's chats, their automations' prompts, their lessons and their agents: DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local
   // program or any other account on the machine, so before this `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-search/query -d '{"q":"password"}'` read them all, and `start` /
   // `reindex` made this computer read every journal on demand. The caller is the Search everywhere dialog, which sends the cookie by itself. A paired phone is refused (`refused_on_phone`)
   // except for `query` (`options.phoneMayRead`): it only reads, from the index the desktop kept on disk, and the phone's chat list is the same text.

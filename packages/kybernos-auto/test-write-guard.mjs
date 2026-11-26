@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** The routes of this bundle that WRITE for the Auto page (/session, /settings, /probe: a probe spends tokens) need DSH's signed session as
- *  well as the right Origin. DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: before
+ *  well as the right Origin. DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: before
  *  this rule `curl -X POST http://127.0.0.1:<port>/kybernos-auto/settings -d '{"autoRouting":true}'` switched Auto on for every session.
  *
  *  /router and /report stay as they were ON PURPOSE: their caller is `cli/auto-router.mjs`, a Node program the agent runs, which sends no

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Test of the same-origin guard of kybernos-sessions (`origineOK`).
  *
- *  DSH serves plugin routes BEFORE its own authentication, so the plugin must refuse a
+ *  DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so the plugin must refuse a
  *  state-changing request that does not come from the GUI. A browser always sends an
  *  `Origin` on a POST: no Origin (and no Referer) therefore means a caller that is not a
  *  browser, and it is refused. Reads may omit it. The origin is compared with the REAL

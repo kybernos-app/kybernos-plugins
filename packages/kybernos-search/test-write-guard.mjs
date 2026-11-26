@@ -1,6 +1,6 @@
 // The three POST routes of Search everywhere need DSH's signed session as well as the right Origin (recette 2026-10-25, L3-09). `query` is the sensitive one, and it is a READ:
 // it hands back the text of the person's chats (a whole message, up to 8,000 characters, with its title and the folder it was written in), the prompts of their automations, their
-// lessons and their agents. DSH serves plugin routes before its own login and an Origin header is forgeable by any local program or any other account on the machine, so before this
+// lessons and their agents. DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program or any other account on the machine, so before this
 // `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-search/query -d '{"q":"password"}'` read all of it, and `start` / `reindex` made the computer read every journal on
 // demand. The cookie is the guard of a read of that kind (docs/dev/route-origin-rule.md, « The reads »).
 //

@@ -11,7 +11,7 @@
 // idiom as the trusted-authority predicate. A bundle that finds none works without it. The registry is created lazily and ONCE: reading the plugin
 // folder happens when a question is asked, never at boot, so a broken plugin cannot stop DSH from starting.
 //
-// Plugin routes are served before DSH's own sign-in: a read refuses a foreign Host and a foreign Origin; the write (enable) needs the strict origin
+// DSH before 0.2.3 serves plugin routes before its own sign-in: a read refuses a foreign Host and a foreign Origin; the write (enable) needs the strict origin
 // AND the signed session cookie (docs/dev/route-origin-rule.md, session-guard.mjs).
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

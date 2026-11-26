@@ -63,7 +63,7 @@ const localHosts = (req) => {
   const port = req.socket && typeof req.socket.localPort === 'number' ? ':' + req.socket.localPort : ''
   return ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port]
 }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name
 // to this machine (DNS rebinding) reaches them with its own name as Host: every route refuses a Host that is not this listener's.
 export const hostOk = (req) => {
   try {

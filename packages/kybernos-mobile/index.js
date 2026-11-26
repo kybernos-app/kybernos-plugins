@@ -62,7 +62,7 @@ export function bootRows (file = BOOT_FILE) {
   return [{ kind: 'html', placement: 'head', html: '<style id="' + BOOT_ID + '">' + css + '</style>' }]
 }
 
-// Host fence (scripts/test-route-hosts.mjs): DSH serves plugin routes BEFORE its own authentication, so a page that
+// Host fence (scripts/test-route-hosts.mjs): DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so a page that
 // rebinds its own name to this machine reaches them with its own name as Host. A Host that is not this listener's
 // (loopback + the socket's real port, or an authority declared with --trusted-host) is refused before anything else.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -278,10 +278,11 @@ export function apply (ctx, options = {}) {
         try { ctx.effect(() => svc.register({ kind: 'exact', path: NOTICES_ROUTE, handler: (req, res) => serveNotices(req, res) }), 'kybernos-mobile: route notices') } catch (e) { logError('notices route not mounted', e) }
         return
       }
-      // The manifest and the icons of an installed copy: the same fences as the stylesheet (Host, and Origin when there is one).
+      // The manifest and the icons of an installed copy: the same fences as the stylesheet (Host, and Origin when there is one). Public files, and a browser
+      // reads a manifest without cookies: no DSH session is asked (`auth`, DSH 0.2.3 and later).
       if (pwaEnabled()) {
         for (const file of PWA_FILES) {
-          try { ctx.effect(() => svc.register({ kind: 'exact', path: PWA_PREFIX + file, handler: (req, res) => servePwa(file, req, res, pwaFence) }), 'kybernos-mobile: route pwa ' + file) } catch (e) { logError('pwa route not mounted', e) }
+          try { ctx.effect(() => svc.register({ kind: 'exact', path: PWA_PREFIX + file, auth: 'anonymous', handler: (req, res) => servePwa(file, req, res, pwaFence) }), 'kybernos-mobile: route pwa ' + file) } catch (e) { logError('pwa route not mounted', e) }
         }
       }
       // The remote half's routes: separate from the stylesheet's, so one cannot take the other down.

@@ -1,6 +1,6 @@
 // The web layer of the maquette editor: the routes DSH serves for it, over the host in maquette-host.mjs.
 //
-// DSH serves plugin routes BEFORE its own login (docs/dev/route-origin-rule.md), so:
+// DSH before 0.2.3 serves plugin routes BEFORE its own login (docs/dev/route-origin-rule.md), so:
 //  - every route first refuses a Host that is not this listener's (DNS rebinding, scripts/test-route-hosts.mjs);
 //  - every route that writes or hands out a token takes the signed session cookie on top of a strict same-origin request
 //    (`writeGuard` of session-guard.mjs, the terminal's own code); the editor in the page reaches them only through the DSH page

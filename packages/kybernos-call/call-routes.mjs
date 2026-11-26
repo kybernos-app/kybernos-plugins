@@ -1,6 +1,6 @@
 // kybernos-call: the HTTP routes of a call, testable with a fake web server.
 //
-// DSH serves plugin routes BEFORE its own authentication, so every route that acts checks the request itself.
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so every route that acts checks the request itself.
 // An Origin header alone is forgeable by any local program, so it is not a login (L1-01 and L3-03 of the audit
 // measured exactly that). Two kinds of caller, two rules:
 //   - a PAGE (the room token, the worker's start and stop, keys, engine, clone, test, preset, the avatars list,
@@ -13,12 +13,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeGuard } from './session-guard.mjs'
 import { workerOrSession } from './worker-token.mjs'
+import { localProgram } from './route-auth.mjs'
 
 const errText = (e) => (e && e.message ? String(e.message) : String(e))
 const str = (v) => (typeof v === 'string' ? v : null)
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host (published by the core bundle; absent or failing, false).
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -130,7 +131,8 @@ export const serveVendor = (pluginDir, file, mime) => (req, res) => {
  */
 export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null, admin = null) {
   webServer = kbFenced(webServer)
-  const reg = (path, handler, label) => effect(() => webServer.register({ kind: 'exact', path: path, handler: handler }), 'kybernos-call: route ' + label)
+  // `auth` is only given for the two routes the worker calls (route-auth.mjs); every other route keeps DSH's default, its browser session.
+  const reg = (path, handler, label, auth) => effect(() => webServer.register({ kind: 'exact', path: path, ...(auth === undefined ? {} : { auth: auth }), handler: handler }), 'kybernos-call: route ' + label)
 
   // First what is true of the chain (never a secret)…
   reg(ROUTES.status, async (req, res) => {
@@ -175,7 +177,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
     const out = await call.utterance(body)
     return sendJson(res, (out.ok === true ? 200 : 400), out)
-  }, 'utterance')
+  }, 'utterance', localProgram)
 
   // The settings page. Reading says what is set (never a secret); everything that changes something needs the same origin.
   if (admin !== null) {
@@ -204,13 +206,20 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     post(ROUTES.engine, 'engine', (b) => admin.engine(b.action))
     // The health check asks this DSH's own voice engine, so it needs the address the request came in on (the socket's, never a header).
     // It makes the voice engine speak and probes the listening model (the owner's keys), through core routes that want the signed session: the page's own cookie, checked here, is handed on.
+    // DSH 0.2.3-alpha.2 and later check it against the address that is called, so a page open under another name (`localhost`) gets one signed for the loopback address instead.
     reg(ROUTES.health, async (req, res) => {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
       const refused = pageRefusal(req)
       if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
       const port = req.socket && typeof req.socket.localPort === 'number' ? req.socket.localPort : null
       if (port === null) return sendJson(res, 500, { ok: false, error: 'no local port' })
-      try { return sendJson(res, 200, await admin.runHealth('http://127.0.0.1:' + String(port), { cookie: typeof req.headers.cookie === 'string' ? req.headers.cookie : '' })) } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
+      try {
+        const authority = '127.0.0.1:' + String(port)
+        const elsewhere = typeof req.headers.host === 'string' && req.headers.host !== authority
+        const signed = elsewhere ? await call.sessionCookie(authority) : null
+        const cookie = signed === null ? (typeof req.headers.cookie === 'string' ? req.headers.cookie : '') : signed.cookie
+        return sendJson(res, 200, await admin.runHealth('http://' + authority, { cookie }))
+      } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
     }, 'health')
     post(ROUTES.clone, 'clone', (b) => (b.action === 'delete' ? admin.deleteClone(b.voiceId) : admin.cloneSample({ rootId: b.rootId, voiceId: b.voiceId, name: b.name })))
   }
@@ -229,7 +238,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       const after = Math.max(0, Number.parseInt(q.get('after') ?? '0', 10) || 0)
       const wait = Math.max(0, Number.parseInt(q.get('wait') ?? '0', 10) || 0)
       try { return sendJson(res, 200, await feed.poll(room, after, wait)) } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
-    }, 'speech')
+    }, 'speech', localProgram)
   }
 
   // LiveKit client 2.22.3 (Apache-2.0): the browser's room join. A UMD build, not ESM: the ESM

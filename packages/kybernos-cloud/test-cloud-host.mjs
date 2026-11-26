@@ -649,7 +649,7 @@ const mod = await import('./index.js')
 // (test-write-guard.mjs reads it from the file; here the seam gives it).
 const { sessionSource } = await import('./session-guard.mjs')
 const { SESSION_SECRET, browserHeaders, installSession } = await import('./lib-session-test.mjs')
-const { SESSION_WRITE_PATHS, STRICT_WRITE_PATHS, STRICT_ONLY_EXCEPTIONS } = await import('./lib-session-routes-test.mjs')
+const { SESSION_WRITE_PATHS, STRICT_ONLY_EXCEPTIONS } = await import('./lib-session-routes-test.mjs')
 sessionSource.secret = () => SESSION_SECRET
 // Aucun minuteur ne doit tirer sur le faux serveur en arriere-plan : un
 // rechargement non demande fausserait les compteurs de requetes des tests.
@@ -685,7 +685,7 @@ const fakeReq = (method, origin, body, url) => ({
 })
 // A-16: every cloud write a page drives is under the rule now, so the list lives in one place (lib-session-routes-test.mjs), with the
 // strict-only route beside it. A request to one of them is dressed the way the person's page sends it: its own Origin, and the cookie.
-const SESSION_ROUTES = new Set([...SESSION_WRITE_PATHS, ...STRICT_WRITE_PATHS])
+const SESSION_ROUTES = SESSION_WRITE_PATHS
 const hit = async (path, method, origin, body) => {
   const handler = routes.get(path.split('?')[0])
   assert.ok(handler !== undefined, 'route manquante: ' + path)

@@ -1,6 +1,6 @@
 // The web layer of the Office editors: the routes DSH serves for them, over the host in office-host.mjs.
 //
-// DSH serves plugin routes BEFORE its own login (docs/dev/route-origin-rule.md), so:
+// DSH before 0.2.3 serves plugin routes BEFORE its own login (docs/dev/route-origin-rule.md), so:
 //  - every route first refuses a Host that is not this listener's (DNS rebinding, scripts/test-route-hosts.mjs);
 //  - every route that opens, writes or restores a file takes the signed session cookie on top of a strict same-origin request
 //    (`writeGuard` of session-guard.mjs, the terminal's own code). The editor itself runs in a sandboxed frame with no cookie and no

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The routes of this bundle that WRITE or ACT (save a note, append to the journal, park / take / forget a provider, check a pasted key against
-// its provider, switch a built-in provider's plugin row off or on, refresh the scores, force a models.dev download) need DSH's signed session as well as the right Origin. DSH serves plugin routes
+// its provider, switch a built-in provider's plugin row off or on, refresh the scores, force a models.dev download) need DSH's signed session as well as the right Origin. DSH before 0.2.3 serves plugin routes
 // before its own login and an Origin header is forgeable by any local program: before this rule `curl -X POST -H 'Origin: http://127.0.0.1:<port>'
 // http://127.0.0.1:<port>/kybernos-models/providers/park -d '{...}'` parked the person's provider (its profile, with its key variable) and
 // rewrote their notes. The guard is session-guard.mjs (the terminal's rule, an identical copy in every bundle that carries it).

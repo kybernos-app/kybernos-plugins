@@ -1,6 +1,6 @@
 // ── No plugin route answers a page that rebinds its own name to this machine ─────────────────────────────────────────
 //
-// DSH serves plugin routes BEFORE its own authentication, and the Host fence of its own `/api` does not cover them: every bundle's guard is the
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and the Host fence of its own `/api` does not cover them: every bundle's guard is the
 // only fence. A page on `attacker.example` whose DNS answer is switched to 127.0.0.1 (DNS rebinding) reaches the routes of the person's DSH with
 // `Host: attacker.example:<port>`, no cookie, and (for a write) `Origin: http://attacker.example:<port>` — the same authority twice, so a guard
 // that compares the Origin with the Host header passes it. The guards that compare the Origin with the socket's real address already refuse
