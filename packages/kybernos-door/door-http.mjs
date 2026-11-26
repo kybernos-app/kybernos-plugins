@@ -1,6 +1,7 @@
 // The HTTP half of the local door: one route, `POST /kybernos-door/mcp`, a handler for DSH's web server.
 //
-// DSH serves plugin routes BEFORE its own sign-in, so this route is its own fence, and it has three locks that a page in a browser cannot all pick:
+// This route is open without DSH's own sign-in (older engines serve plugin routes before it; since 0.2.3 index.js declares `auth: 'anonymous'`), so it is its own fence, and it has three
+// locks that a page in a browser cannot all pick:
 //   1. the Host header is this listener's own loopback address (a rebinding page reaches 127.0.0.1 under its own name, so its Host is not ours);
 //   2. no `Origin` header at all (a browser sends one on every cross-site call; a command-line client such as Claude Code sends none);
 //   3. `Authorization: Bearer <token>`, the secret in the profile that only the person's own programs can read (token.mjs), compared in constant time.
