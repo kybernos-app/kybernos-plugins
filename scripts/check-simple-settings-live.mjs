@@ -81,6 +81,8 @@ const typeSearch = async (q) => {
 /** The Settings pages that are drawn (by the hook of their cell, never by a label). */
 /** The display mode is kept on the host (`/kybernos-mobile/mode`) as well as in the page: a run that chose « Advanced » would leave the next page, and the next run, in the full app. */
 const autoMode = () => ev(`(async () => { localStorage.removeItem('kybernos.mode.v1'); const r = await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }); return r.status })()`)
+/** Whether a thumb reaches what is drawn: the point in the middle of the first element matching `sel` belongs to it (a sheet under the dim page is drawn, and answers to nothing). */
+const reached = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e.contains(t) })()`)
 const shownPages = () => ev(`[...document.querySelectorAll('${DIALOG} [class*="navList"] [data-kb-t]')].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.getAttribute('data-kb-t'))`)
 const out = () => ev(`(window.__kbOut || [])`)
 /** The drawer is the engine's own sidebar: it is open when the root's first child has no `data-sidebar-collapsed`. */
@@ -353,6 +355,7 @@ try {
   const menu = await waitFor(page, `!!document.querySelector('.kbmsl-menu')`, 5000)
   const mbox = await ev(`(() => { const m = document.querySelector('.kbmsl-menu'); if (!m) return null; const b = m.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, search: !!m.querySelector('[data-kb="model-seat-search"]'), rows: m.querySelectorAll('[data-kbmsl-row]').length, band: !!m.querySelector('[data-kb="model-seat-band"]'), text: m.innerText.slice(0, 120) } })()`)
   check('a tap on it opens the catalogue as a sheet inside the screen, with its search box and either models or the sign-in note (the sandbox is not signed in to Kybernos Cloud)', menu !== null && !!mbox && mbox.search === true && mbox.x >= 0 && mbox.x + mbox.w <= 391 && mbox.y >= 0 && mbox.y + mbox.h <= 845 && (mbox.rows > 0 || mbox.band === true), mbox)
+  check('...and a thumb reaches it: its search box is not under the dim page', (await reached('.kbmsl-menu [data-kb="model-seat-search"]')) === true)
   await shot('21-model-menu')
   await keyEsc()
   if (await exists('.kbmsl-menu')) await clickAt(200, 120)
@@ -364,6 +367,7 @@ try {
   const sheetInfo = () => ev(`(() => { const lb = document.querySelector('[data-slot="conversation.input.overlay"] [role="listbox"]'); if (!lb) return null; let sheet = lb; while (sheet.parentElement && getComputedStyle(sheet).position !== 'fixed') sheet = sheet.parentElement; const r = sheet.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), vv: Math.round(visualViewport.height), text: sheet.innerText.replace(/\\n+/g, ' | ') } })()`)
   const sh1 = await sheetInfo()
   check('the « + » opens the web\'s list: Add > File, Feedback and the commands (nothing the preset used to hide is missing)', listed !== null && !!sh1 && /File/.test(sh1.text) && /Feedback/.test(sh1.text) && /Commands/.test(sh1.text) && /Compact/.test(sh1.text), sh1)
+  check('...and a thumb reaches its first row (not the dim page over it)', (await reached('[data-slot="conversation.input.overlay"] [role="listbox"] [role="option"]')) === true)
   await shot('22-plus-list')
   check('...and its sheet is full width and ends at the bottom of the screen', !!sh1 && sh1.w >= 388 && sh1.bottom <= 844 && sh1.top >= 0, sh1)
   // the soft keyboard of an iPhone shrinks the VISUAL viewport only: the sheet must come up with it (simulated: 513 px of 844)

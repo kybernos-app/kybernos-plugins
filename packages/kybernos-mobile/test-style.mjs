@@ -496,6 +496,11 @@ ok('message flow code blocks scroll horizontally on small screens (700 px / land
   assert.ok(m.index > cssSrc.indexOf('@media (max-width: 700px)') && m.index < lookStart, 'inside the 700 px / landscape touch phone block')
 })
 
+ok('the pinned composer card is a box of its own level, so while one of its sheets is open (model picker, « + ») it rises over the scrim: the sheet stays under the thumb', () => {
+  assert.match(css, /\[data-composer-card\]\[data-kbmob-lift\] \{\s*z-index: 1001 !important;/)
+  assert.match(css, /\.kbmob-scrim \{[^}]*z-index: 1000;/, 'the scrim it rises over')
+})
+
 ok('the pinned composer sits at the bottom of the screen: the engine\'s composer seat (`will-change: transform`) is no containing box for it on a phone', () => {
   const m = /\[data-slot="root"\] div:has\(> \[data-slot="conversation\.composer"\]\) \{\s*will-change: auto !important;\s*transform: none !important;\s*\}/.exec(cssSrc)
   assert.ok(m !== null && m.index > cssSrc.indexOf('@media (max-width: 700px)') && m.index < lookStart, 'inside the phone block, beside the pinned card')

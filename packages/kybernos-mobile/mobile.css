@@ -1630,6 +1630,10 @@
   [data-kbmob-lift="sticky"] {
     position: relative !important;
   }
+  /* The composer card is pinned (`position: fixed`, above): such a box holds its children under its own level whatever its z-index, so while one of its sheets is open (the model picker, the « + » list) the card itself rises over the scrim. */
+  [data-composer-card][data-kbmob-lift] {
+    z-index: 1001 !important;
+  }
   /* a row's menu opened by a long press is drawn at the point by the engine: the same full-width sheet as the others */
   [role="menu"][data-context-menu] {
     width: 100% !important;
