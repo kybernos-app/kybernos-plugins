@@ -1700,6 +1700,7 @@ window.__ModuleLoader__.load({
        *    grid does not reflow); it comes back while the pointer or the keyboard is in it, or while a menu opened from it is open
        *    (an open section of the rail is aria-expanded too, so only a popup trigger counts).
        *  - The top bar of a chat (title, pin, ⋯) does the same with a 6 px sliver at the top.
+       *  Never under 601 px: a window that narrow has the phone's layout, whose header is fixed and carries the menu, new chat and « … » buttons.
        *  Found by the suffix of the shell's hashed classes, which survives a rebuild (the prefix does not). */
       const AUTOHIDE_FRAME = '[class*="_frame"]:has(>[class*="_sidebarCol"] [class*="_collapsed"])'
       const AUTOHIDE_RAIL = AUTOHIDE_FRAME + '>[class*="_sidebarCol"]'
@@ -1710,7 +1711,7 @@ window.__ModuleLoader__.load({
       const TAB_W = 44
       const TAB_H = 18
       const TAB_CHEVRON = 'url("data:image/svg+xml;utf8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2 4.5l4 4 4-4\' fill=\'none\' stroke=\'black\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")'
-      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine){' +
+      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
         AUTOHIDE_FRAME + '>[class*="_centerCol"]{grid-column:1 / 3;grid-row:1}' +
         AUTOHIDE_FRAME + '>[class*="_rightbarCol"]{grid-column:3;grid-row:1}' +
         AUTOHIDE_RAIL + '{grid-column:1;grid-row:1;z-index:40;transform:translateX(calc(-100% + 8px));transition:transform .18s ease .2s,box-shadow .18s ease .2s;background:var(--dsw-alias-bg-layer-1)}' +
