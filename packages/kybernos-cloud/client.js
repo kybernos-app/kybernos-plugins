@@ -201,6 +201,7 @@ window.__ModuleLoader__.load({
         quotaPaymentMember: ' Demande à un propriétaire ou à un admin de {name}.',
         quotaUsedUp: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé — il revient {when}.',
         quotaNoAllowance: 'Ton crédit est utilisé — cette offre n\'a pas de quota propre.',
+        quotaNoAllowanceCap: 'Un plafond fixé dans {name} ne te laisse aucun quota.',
         quotaUsedUpTeam: '{pct}\u00a0% du quota de {window} de {name} est utilisé — il revient {when}.',
         quotaNear: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé.',
         quotaNearTeam: '{pct}\u00a0% du quota de {window} de {name} est utilisé.',
@@ -265,6 +266,7 @@ window.__ModuleLoader__.load({
         winLast: 'Sur {window}',
         winBack: 'Revient {when}',
         winFull: 'Épuisé',
+        winNone: 'Aucun quota',
         winPayment: 'Paiement échoué',
         winUsed: '{pct}\u00a0% utilisé',
         planManage: 'Gérer',
@@ -640,6 +642,7 @@ window.__ModuleLoader__.load({
         quotaPaymentMember: ' Ask an owner or admin of {name}.',
         quotaUsedUp: '{pct}% of your {window} allowance{cap} is used — it comes back {when}.',
         quotaNoAllowance: 'Your credit is used up — this plan has no allowance of its own.',
+        quotaNoAllowanceCap: 'A cap set in {name} gives you no allowance.',
         quotaUsedUpTeam: '{pct}% of the {window} allowance of {name} is used — it comes back {when}.',
         quotaNear: '{pct}% of your {window} allowance{cap} is used.',
         quotaNearTeam: '{pct}% of the {window} allowance of {name} is used.',
@@ -704,6 +707,7 @@ window.__ModuleLoader__.load({
         winLast: 'Last {window}',
         winBack: 'Back {when}',
         winFull: 'Used up',
+        winNone: 'No allowance',
         winPayment: 'Payment failed',
         winUsed: '{pct}% used',
         planManage: 'Manage',
@@ -1726,7 +1730,7 @@ ${PADLOCK_CSS}
       const cap = !team && w.scope === 'team' ? quotaFill(t('quotaCap'), { name }) : ''
       if (w.exhausted !== true) return quotaFill(t(team ? 'quotaNearTeam' : 'quotaNear'), { pct: w.used_percent, window, cap, name })
       // A window with a limit of zero never fills back (a Free space whose credit is spent): saying it « comes back » would promise what does not happen.
-      if (w.empty === true && !team) return t('quotaNoAllowance')
+      if (w.empty === true && !team) return w.scope === 'team' ? quotaFill(t('quotaNoAllowanceCap'), { name }) : t('quotaNoAllowance')
       const when = quotaWhen(w.resets_at, now, t) || quotaFill(t('quotaBackUnknown'), { window })
       return quotaFill(t(team ? 'quotaUsedUpTeam' : 'quotaUsedUp'), { pct: 100, window, cap, name, when })
     }
@@ -1751,7 +1755,7 @@ ${PADLOCK_CSS}
       const windows = quotaWindows(info)
       const out = quotaBlocking(windows)
       // Nothing used up: a gentle word when one window is close to it, nothing at all otherwise (the failing provider is another one).
-      const w = out !== null ? out : quotaMostUsed(windows.filter((x) => x.used_percent >= QUOTA_NEAR_PERCENT))
+      const w = out !== null ? out : quotaMostUsed(windows.filter((x) => x.empty !== true && x.used_percent >= QUOTA_NEAR_PERCENT))
       if (w === null) return null
       // How to go on. A balance of credits lifts the 30-day window only: the short ones (5 hours, 24 hours, 7 days) always apply (the terms, 7.2; budget-figures.ts on the server), so
       // a short window never promises credits (recette L2-38, decision DL-02) and says the two things that are true: change the plan (or the cap), or wait.
@@ -1771,7 +1775,8 @@ ${PADLOCK_CSS}
       const name = typeof ws.name === 'string' && ws.name !== '' ? ws.name : t('quotaWorkspace')
       const admin = ws.role === 'owner' || ws.role === 'admin'
       if (info.payment_blocked === true) return { percent: 100, level: 'full', title: quotaPaymentText(name, admin, t, ws.personal === true) }
-      const windows = quotaWindows(info)
+      // A window of nothing (a limit of zero) has no share to draw: « 100 % » there would say something was used up. The notice and the menu's card say it in words.
+      const windows = quotaWindows(info).filter((x) => x.empty !== true)
       const poolFirst = ws.personal !== true && admin
       const pool = windows.filter((x) => x.kind === 'pool')
       const own = windows.filter((x) => x.kind === 'member')
@@ -1811,6 +1816,8 @@ ${PADLOCK_CSS}
       const window = quotaWindowLabel(w.window_seconds, t)
       const when = full ? quotaWhen(w.resets_at, now, t) : null
       const cap = w.kind === 'member' && w.scope === 'team' ? quotaFill(t('quotaCap'), { name }) : ''
+      // Nothing to fill: no percent, no bar and no time of return.
+      if (w.empty === true) return { key, label, percent: null, level: full ? 'full' : 'ok', note: t('winNone') + cap, full, title: t('winNone') + cap }
       const note = (full ? (when !== null ? quotaFill(t('winBack'), { when }) : t('winFull')) : quotaFill(t('winLast'), { window })) + cap
       const percent = full ? 100 : Math.max(0, Math.min(100, Math.round(w.used_percent)))
       return { key, label, percent, level: winLevel(w), note, full, title: full && when === null ? quotaFill(t('quotaBackUnknown'), { window }) : note }
@@ -3216,9 +3223,9 @@ ${PADLOCK_CSS}
             h('div', { className: 'kbfp-mplanline' },
               h('span', { className: 'kbfp-mplanname', 'data-plan': planInfo.none === true ? 'none' : undefined }, card.title),
               card.actions.length > 0 ? h('span', { className: 'kbfp-mplanacts' }, card.actions.map(cardAction)) : null),
-            card.rows.map((r, i) => h('div', { key: r.key + String(i), className: 'kbfp-mwin', 'data-kb': 'menu-plan-window', 'data-win': r.key, 'data-level': r.level, 'data-percent': String(r.percent), title: r.title },
-              h('div', { className: 'kbfp-mwinhead' }, h('span', null, r.label), h('span', { className: 'kbfp-usepct' }, r.percent + '%')),
-              barGardee
+            card.rows.map((r, i) => h('div', { key: r.key + String(i), className: 'kbfp-mwin', 'data-kb': 'menu-plan-window', 'data-win': r.key, 'data-level': r.level, 'data-percent': r.percent !== null ? String(r.percent) : undefined, title: r.title },
+              h('div', { className: 'kbfp-mwinhead' }, h('span', null, r.label), r.percent !== null ? h('span', { className: 'kbfp-usepct' }, r.percent + '%') : null),
+              barGardee && r.percent !== null
                 ? h('span', { className: 'kbfp-use', 'data-level': r.level },
                   h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': r.percent, 'aria-label': r.label + ' · ' + quotaFill(t('winUsed'), { pct: r.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: r.percent + '%' } })))
                 : null,

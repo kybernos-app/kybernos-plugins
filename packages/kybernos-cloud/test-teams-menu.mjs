@@ -56,6 +56,21 @@ const FREE_PLAN = { none: false, free: true }
 const NO_PLAN = { none: true, free: true }
 const card = (o) => lib.planCardModel({ t, now: NOW, title: 'Team', planInfo: TEAM_PLAN, facts: null, ...o })
 
+console.log('a window of nothing (a limit of zero)')
+{
+  const empty = full('member', 2592000, { empty: true })
+  const rows = card({ space: team('member'), facts: facts([win('pool', 2592000, 50), empty]) }).rows
+  const mine = rows.filter((r) => r.key === 'you')[0]
+  check('the card says there is none: no percent, no « Used up », no time of return', mine !== undefined && mine.percent === null && mine.note === 'No allowance' && mine.title === 'No allowance', mine)
+  const capped = card({ space: team('member'), facts: facts([{ ...empty, scope: 'team' }]) }).rows[0]
+  check('a cap an admin set still says where', capped !== undefined && capped.percent === null && capped.note.startsWith('No allowance') && capped.note.length > 'No allowance'.length, capped)
+  const row = lib.spaceRowOf(personalSpace, { t, activeId: 'p', facts: { usage: [empty] } })
+  check('the list of spaces draws no percent for it', row.percent === null && row.level === 'ok', row)
+  const frRow = card({ t: fr, space: team('member'), facts: facts([empty]) }).rows[0]
+  check('in French', frRow !== undefined && frRow.note === 'Aucun quota', frRow)
+  check('the menu draws neither a percent nor a bar for such a row', source.includes("r.percent !== null ? h('span', { className: 'kbfp-usepct' }, r.percent + '%') : null") && source.includes('barGardee && r.percent !== null'))
+}
+
 console.log('the menu lists the spaces itself up to three, from four the top row stays « Switch team »')
 {
   check('the threshold is ONE constant, 3 (Personal + 2 teams)', lib.INLINE_SPACES_MAX === 3 && (source.match(/INLINE_SPACES_MAX = /g) || []).length === 1)

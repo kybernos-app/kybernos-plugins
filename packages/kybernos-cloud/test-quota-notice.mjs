@@ -270,6 +270,13 @@ console.log("a window whose limit is zero (Free, credit spent)")
   check("a used-up window with a real limit still says when it comes back", real !== null && /it comes back in about 3 days\./.test(real.text), real && real.text)
   const team = notice(facts({ id: "w2", name: "Acme Crew", role: "admin", personal: false }, [out(2592000, { kind: "pool", empty: true })]))
   check("a team pool is not changed by the flag", team !== null && /comes back/.test(team.text), team && team.text)
+  const cap = notice(facts({ id: "w2", name: "Acme Crew", role: "member", personal: false }, [out(86400, { empty: true, scope: "team" })]))
+  check("a team admin's cap of nothing says it was set there, not that a credit ran out", cap !== null && cap.text.startsWith("A cap set in Acme Crew gives you no allowance.") && !/credit is used up|comes back/.test(cap.text), cap && cap.text)
+  check("no meter for a window of nothing: « 100 % » would say something was used up", quotaMeterOf(facts(personal, [out(2592000, { empty: true })]), t, NOW) === null
+    && quotaMeterOf(facts(personal, [win(2592000, 100, { empty: true, lifted: true })]), t, NOW) === null)
+  const beside = quotaMeterOf(facts(personal, [out(2592000, { empty: true }), win(18000, 40)]), t, NOW)
+  check("a window that has something in it is still drawn beside one that has nothing", beside !== null && beside.percent === 40, beside && JSON.stringify(beside))
+  check("calls paid from the credit: nothing says « 100 % of your allowance is used »", notice(facts(personal, [win(2592000, 100, { empty: true, lifted: true })])) === null)
 }
 
 console.log('a failed payment on a personal space')
