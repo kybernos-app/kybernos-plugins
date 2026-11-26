@@ -67,7 +67,7 @@ async function placeIn (get, dir) {
   return { cwd: dir }
 }
 
-/** The background commands still going that belong to one of `owners` (the engine's `jobs` registry; none while it cannot be read). */
+/** The background jobs still going that belong to one of `owners` (the engine's `jobs` registry; none while it cannot be read). A command a shell detached itself (`&`) is not a job. */
 function jobsOf (get, owners) {
   const out = []
   for (const owner of owners) {
@@ -126,13 +126,13 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
       },
       /** Stops the task's session and every sub-agent below it, and removes what waits in their queues (stop.mjs): `{ ok, stopped }` or `{ ok: false, error }`. */
       async stop (sessionId) {
-        // Their background commands first: the cancel does not reach them, and one that ended later would wake the task again.
+        // Their background jobs first: the cancel does not reach them, and one that ended later would wake the task again.
         for (const job of jobsOf(get, [sessionId, ...descendantsOf(get('sessions'), sessionId)])) {
           try { get('jobs').kill(job.id, job.owner, 'stopped by the assistant') } catch (e) { /* over meanwhile */ }
         }
         return stopTurn({ sc, sessions: get('sessions'), sessionId })
       },
-      /** Where the task's own conversation stands, and `background`: how many sub-agents and background commands of it are still going. */
+      /** Where the task's own conversation stands, and `background`: how many sub-agents and background jobs of it are still going. */
       async state (sessionId) {
         const own = await look(sessionId)
         if (own === null) return null
