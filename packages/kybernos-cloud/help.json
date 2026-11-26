@@ -64,6 +64,68 @@
         "fr": "Tes instructions restent sur cet ordinateur : seule une action d’envoi, que tu lances et confirmes, fait partir quelque chose.",
         "en": "Your instructions stay on this computer: only a send action, which you start and confirm, makes anything leave it."
       }
+    },
+    "my-account": {
+      "title": {
+        "fr": "Réglages › Mon compte",
+        "en": "Settings › My account"
+      },
+      "what": {
+        "fr": "Ton compte Kybernos au même endroit : ta formule, ta connexion, tes appareils connectés et tes données.",
+        "en": "Your Kybernos account in one place: your plan, your sign-in, your signed-in devices and your data."
+      },
+      "steps": [
+        {
+          "fr": "Regarde ta formule et la part déjà utilisée, puis tes appareils connectés.",
+          "en": "Check your plan and how much of it is used, then your signed-in devices."
+        },
+        {
+          "fr": "Un bouton marqué ↗ ouvre ton navigateur, déjà connecté, sur la bonne page : mot de passe, appareils, export ou suppression.",
+          "en": "A button marked ↗ opens your browser, already signed in, on the right page: password, devices, export or deletion."
+        },
+        {
+          "fr": "Reviens ici : la page se relit toute seule quand la fenêtre revient devant.",
+          "en": "Come back here: the page reads again by itself when the window comes to the front."
+        }
+      ],
+      "where": {
+        "fr": "Réglages › Mon compte (groupe Compte)",
+        "en": "Settings › My account (Account group)",
+        "page": true
+      },
+      "good": {
+        "fr": "Ce qui engage ton compte se change sur le web, jamais depuis cette page.",
+        "en": "What commits your account is changed on the web, never from this page."
+      }
+    },
+    "referral": {
+      "title": {
+        "fr": "Réglages › Parrainage",
+        "en": "Settings › Referral"
+      },
+      "what": {
+        "fr": "Ton code et ton lien de parrainage, l’offre en cours, ce que ton code a rapporté, et la case pour utiliser le code reçu.",
+        "en": "Your referral code and link, the offer running now, what your code brought, and the box to use a code you were given."
+      },
+      "steps": [
+        {
+          "fr": "Copie ton code ou ton lien et envoie-le à la personne que tu invites.",
+          "en": "Copy your code or your link and send it to the person you invite."
+        },
+        {
+          "fr": "On t’a donné un code ? Saisis-le : un compte peut en utiliser un seul, peu après sa création.",
+          "en": "Were you given a code? Type it in: an account can use one only, soon after it is created."
+        }
+      ],
+      "where": {
+        "fr": "Réglages › Parrainage (groupe Compte)",
+        "en": "Settings › Referral (Account group)",
+        "page": true
+      },
+      "good": {
+        "fr": "Une offre peut se terminer ou ne plus avoir de place : la page dit ce qui vaut maintenant.",
+        "en": "An offer can end or run out of places: the page says what holds now."
+      }
     }
   }
 }

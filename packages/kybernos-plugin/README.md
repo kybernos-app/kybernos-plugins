@@ -20,10 +20,10 @@ Socle = `kybernos-plugin`, `kybernos-hub`, `kybernos-theme`, `kybernos-sessions`
   composer extras (token usage, starters, widget chip, voice dictation, artifact selector), read-aloud
   buttons, share / chat-id actions. Also pinned conversations, the Kybernos brand mark and sidebar footer tools.
 - Settings sections **Tools**, **Voice** and **Themes** (there is no Appearance page: the light / dark / system mode is on three cards at the top of the **Theme** page); a first-run **onboarding** wizard (see
-  « First-run onboarding » below). The account's own pages (Account, Referral, Security, Data, Support & legal) are not in
-  Settings: they are reached from the sidebar footer menu (kybernos-cloud).
+  « First-run onboarding » below). The account's **My account** and **Referral** pages are kybernos-cloud's (the **Account** fold); Security,
+  data and support are the server's pages, opened in the browser.
 - **The Settings menu is grouped, and ordered for everyone** (`GROUPES` in `client.js`, by the section id each cell carries, so it holds in every
-  language). **General** is a row of its own; eight **folds** follow, one open at a time (an accordion): **Models & routing** (AI provider and models,
+  language). **General** is a row of its own; nine **folds** follow, one open at a time (an accordion): **Account** (My account, Referral), **Models & routing** (AI provider and models,
   Auto Routing, Free LLMs, Ollama local models, Usage), **Agents** (Agent presets, Workers, Automations, Commands), **Skills & tools** (Skills, Tools,
   Connectors, Web Search), **Memory & context** (Memory & Lessons, Kybernos, Atlas), **Voice & calls**, **Interface** (Theme, Language),
   **Devices & cloud** (Servers, Phone and channels), **System** (Kybernos Suite, Built-in plugins, About, which closes the list). A group

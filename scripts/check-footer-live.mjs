@@ -13,11 +13,13 @@
 // events), and for the not-connected scenes the host's status route. What is answered in the page (nothing leaves the machine, the device
 // token is never involved): the cloud status of the connected scenes, the pairing start/poll, the catalogue, the quote, the payment and
 // portal calls of the Upgrade dialog (the host routes themselves are proven by packages/kybernos-cloud/test-billing-proxy.mjs), the console
-// link, and `window.open` (recorded, never followed).
+// link, the reads of the Settings pages « My account » and « Referral » (their host half is proven by test-account-pages.mjs), and `window.open`
+// (recorded, never followed).
 //
-// The menu's Team settings, Account and Referral open the APP in the browser (the console link, section plan / overview, asked of the host which opens the
-// system browser): no frame. The read-only copy of the account pages that DSH used to draw (an iframe of the server's console, with a relay and a key hand-off)
-// is gone from the core too, and so are its scenes here (docs/dev/frame-removal.md).
+// The menu's Team settings opens the APP in the browser (the console link, section plan, asked of the host which opens the system browser): no frame.
+// Account and Referral open the Settings pages « My account » and « Referral » that kybernos-cloud draws here (no console link; the web page only where the
+// Settings cannot show them). The read-only copy of the account pages that DSH used to draw (an iframe of the server's console, with a relay and a key
+// hand-off) is gone from the core too, and so are its scenes here (docs/dev/frame-removal.md).
 //
 // The menus are also driven with the KEYBOARD ONLY (audit A1-29): Enter opens one with the focus on its first item, the arrows walk it round the ends, Home / End jump, Escape and
 // Tab close it and give the focus back to the button that opened it. The keys are real key events (CDP Input.dispatchKeyEvent), nothing is focused by the page after the first focus.
@@ -53,6 +55,10 @@ const CLOUD = (active = W_PERSONAL, planKey = 'free', level = null) => ({ ok: tr
   user: { email: 'dev@example.test', name: 'Dev Person', plan: planKey },
   workspaces: [{ id: W_PERSONAL, name: 'Personal', personal: true, role: 'owner' }, { id: W_TEAM, name: 'Studio', personal: false, role: 'owner' }],
   active_workspace_id: active, space_plan: { key: planKey, label: planKey === 'free' ? 'Free' : (level !== null ? level : 'Plus'), ...(level !== null ? { level } : {}), workspace_id: active }, web_url: 'https://dev.kybernos.app', device_label: 'This computer' } })
+// What the host answers to the two Settings pages for the connected person.
+const ACCOUNT = { ok: true, connected: true, profile: { email: 'dev@example.test', name: 'Dev Person', plan: 'free', mfa: false, has_password: true }, plan: { workspace_id: W_PERSONAL, key: 'free', label: 'Free', usage: null },
+  devices: { total: 1, list: [{ kind: 'device', label: 'This computer', client: 'Kybernos', last_used_at: '2026-11-20T10:00:00Z', created_at: '2026-11-01T10:00:00Z', current: true }] } }
+const REFERRAL = { ok: true, connected: true, card: { code: 'ABCD2345', share_url: 'https://dev.kybernos.app/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: null }, redeemed: 0, earned_usd: '0', people: [], referred: false, can_redeem: true, cannot_redeem: null, people_left: null } }
 const PAIRING = { ok: true, connected: false, status: 'pending', pairing: { user_code: 'KB4-7QX2', activation_url: 'https://server.example.test/cloud/cli/activate?deviceId=d1', expires_at: '2099-01-01T00:00:00Z' } }
 const price = (cur, amount, interval) => ({ currency: cur, amount, mode: 'unit', interval })
 const PLANS = { ok: true, credits_per_usd: 3680, tax_basis: 'exclusive', plans: [
@@ -139,6 +145,10 @@ const answerFor = (path, req) => {
   if (path === '/kybernos-cloud/start') { fake.calls.push('start'); return { body: fake.start !== null ? fake.start : PAIRING } }
   if (path === '/kybernos-cloud/poll') { fake.calls.push('poll'); return { body: { ok: true, connected: false, status: 'pending' } } }
   if (path === '/kybernos-cloud/console/link') { fake.bodies.push({ path, body: sent() }); return { body: fake.link || { ok: true, opened: true, expires_in: 60 } } }
+  // The Settings pages « My account » and « Referral »: answered here, the sandbox's host has no such account to read. Using a code is never sent to it.
+  if (path === '/kybernos-cloud/account') { fake.calls.push('account'); return { body: ACCOUNT } }
+  if (path === '/kybernos-cloud/account/referral') { fake.calls.push('account-referral'); return { body: REFERRAL } }
+  if (path === '/kybernos-cloud/account/redeem') { fake.bodies.push({ path, body: sent() }); return { body: { ok: false, error: 'unknown' } } }
   // The catalogue is always answered here (the account menu reads it to know whether a plan is the top one): « cannot be read » unless a scene sets it. The routes that
   // pay or sign someone in never reach the sandbox's host: with no answer set they say « no payment provider ».
   if (path === '/kybernos-cloud/plans') fake.calls.push('plans')
@@ -478,21 +488,31 @@ try {
     await reload()
     await openProfileMenu()
 
-    // Team settings, Account and Referral open the app in the browser: the host is asked for a single-use console link on the active workspace (section plan,
-    // overview, referral) and opens the system browser itself; nothing is drawn in DSH's content zone.
-    console.log('Team settings, Account and Referral — the app, in the browser')
+    // Team settings opens the app in the browser: the host is asked for a single-use console link on the active workspace (section plan) and opens the system
+    // browser itself. Account and Referral open pages of DSH's own Settings, drawn from the server's facts: no console link.
+    console.log('Team settings — the app, in the browser · Account and Referral — pages of the Settings')
     // The menu was left open by the scenes above and a press on the card toggles it: start from a closed one.
     if (await exists('.kbfp-menu')) await closeProfileMenu()
-    for (const [entry, section] of [['space-settings', 'plan'], ['account', 'overview'], ['referral', 'referral']]) {
+    fake.bodies.length = 0
+    await openProfileMenu()
+    await press('[data-kb="menu-space-settings"]')
+    await until(() => linkAsks().length >= 1, 5000)
+    await settle()
+    const asked = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
+    check('space-settings: asks the host for a console link on section plan, for the active workspace, opened by the host',
+      asked.length === 1 && asked[0].body.section === 'plan' && asked[0].body.open === true && asked[0].body.workspace_id === W_PERSONAL, asked)
+    check('space-settings: nothing is drawn in DSH\'s content zone and the menu is closed', !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')))
+    for (const [entry, root, read, mark] of [['account', 'acc-page', 'account', 'acc-identity'], ['referral', 'rfp-page', 'account-referral', 'rfp-offer']]) {
       fake.bodies.length = 0
+      const reads = fake.calls.filter((c) => c === read).length
       await openProfileMenu()
       await press('[data-kb="menu-' + entry + '"]')
-      await until(() => linkAsks().length >= 1, 5000)
+      check(entry + ': opens DSH\'s Settings on its own page, filled from the host\'s answer',
+        (await settingsOpen()) && (await waitFor(page, `document.querySelector('[data-kb="${root}"] [data-kb="${mark}"]') !== null`, 8000)) !== null && fake.calls.filter((c) => c === read).length > reads)
       await settle()
-      const asked = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
-      check(entry + ': asks the host for a console link on section ' + section + ', for the active workspace, opened by the host',
-        asked.length === 1 && asked[0].body.section === section && asked[0].body.open === true && asked[0].body.workspace_id === W_PERSONAL, asked)
-      check(entry + ': nothing is drawn in DSH\'s content zone and the menu is closed', !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')))
+      check(entry + ': no console link is asked, the menu is closed and DSH\'s account popover never showed', linkAsks().length === 0 && !(await exists('.kbfp-menu')) && (await nativeSeen()).length === 0, fake.bodies)
+      await shot('7c-settings-' + entry)
+      await clean()
     }
     // The workspace the person switched to is the one asked for.
     fake.status = CLOUD(W_TEAM)
@@ -637,7 +657,7 @@ try {
     await clean()
     fake.link = { ok: false, status: 0, error: 'injoignable', server: { name: 'Kybernos Cloud', host: 'api.kybernos.app', can_switch: false } }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     said = (await text('[data-kb="foot-flash"]')) || ''
     check('the only server: it is named, and there is nothing to switch to (no action)', /“Kybernos Cloud”/.test(said) && /api\.kybernos\.app/.test(said) && !(await exists('[data-kb="foot-switch-server"]')), said)
@@ -711,29 +731,29 @@ try {
     await reload()
     await openProfileMenu()
 
-    // Account asks the host for the console link itself, and a refusal is said above the footer.
+    // Team settings asks the host for the console link itself, and a refusal is said above the footer.
     await reload()
     fake.bodies.length = 0
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => linkAsks().length >= 1, 5000)
     await settle()
     const acc = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
-    check('no bridge: Account asks the host for a console link on the overview, opened by the host', acc.length === 1 && acc[0].body.section === 'overview' && acc[0].body.open === true && acc[0].body.workspace_id === W_PERSONAL, acc)
+    check('no bridge: Team settings asks the host for a console link on the plan page, opened by the host', acc.length === 1 && acc[0].body.section === 'plan' && acc[0].body.open === true && acc[0].body.workspace_id === W_PERSONAL, acc)
     // A refused link says so, in a line above the footer.
     fake.link = { ok: false, status: 403, error: 'email_not_verified' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => /Confirm your e-mail/.test((await text('[data-kb="foot-flash"]')) || ''), 5000)
     check('a refused link (e-mail not confirmed) is said above the footer', /Confirm your e-mail/.test((await text('[data-kb="foot-flash"]')) || ''), await text('[data-kb="foot-flash"]'))
     fake.link = { ok: false, status: 0, error: 'injoignable' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => /could not be opened/.test((await text('[data-kb="foot-flash"]')) || ''), 5000)
     check('a server that does not answer is said too', /could not be opened/.test((await text('[data-kb="foot-flash"]')) || ''), await text('[data-kb="foot-flash"]'))
     fake.link = { ok: true, opened: false, url: 'https://active.example.test/api/auth/magic-link/verify?token=x' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => (await opened()).includes('https://active.example.test/api/auth/magic-link/verify?token=x'), 5000)
     check('a host that could not open a browser hands the address back, and the page opens it', (await opened()).includes('https://active.example.test/api/auth/magic-link/verify?token=x'), await opened())
     fake.link = null
@@ -757,26 +777,27 @@ try {
     await press('[data-kb="menu-settings"]')
     check('Settings opens DSH\'s Settings, with no native popover', (await settingsOpen()) && (await nativeSeen()).length === 0, await nativeSeen())
 
-    // The five account entries of ours (Account, Referral, Account security, Account data, Support & legal) are not in DSH's Settings any more: the
-    // account's pages are the footer menu's embedded ones. Matched by the React key a cell is rendered with (not by its title: DSH has an Account
-    // section of its own), and by title for the four that have no namesake in DSH.
-    console.log('DSH\'s Settings does not list the five account entries of ours')
+    // The Settings list « My account » and « Referral » (the pages of 2026-11-26, in the Account fold) and none of the earlier account entries (the web app's
+    // embedded pages: Account security, Account data, Support & legal and the old sections). Matched by the React key a cell is rendered with (not by its
+    // title: DSH has an Account section of its own), and by title for the ones that have no namesake in DSH.
+    console.log('DSH\'s Settings lists « My account » and « Referral », and none of the earlier account entries')
     const cells = await navCells()
     const REMOVED = ['kybernos-account', 'kbac-referral', 'kbac-security', 'kybernos-data', 'kbac-support']
     check('the navigation is drawn (more than three cells)', cells.length > 3, cells)
     check('no cell is rendered with the key of a removed section', !cells.some((c) => REMOVED.includes(c.key)), cells.filter((c) => REMOVED.includes(c.key)))
-    check('none is titled Referral, Account security, Account data or Support & legal', !cells.some((c) => /^(referral|account security|account data|support (&|and|&amp;) legal)$/i.test(c.t)), cells.map((c) => c.t))
+    check('none is titled Account security, Account data or Support & legal', !cells.some((c) => /^(account security|account data|support (&|and|&amp;) legal)$/i.test(c.t)), cells.map((c) => c.t))
+    check('« My account » and « Referral » are listed', ['kybernos-my-account', 'kybernos-referral'].every((k) => cells.some((c) => c.key === k)), cells.map((c) => c.key))
     check('DSH\'s own entries and the other bundles\' are still listed (General, Theme, Phone and channels), and there is no Appearance page any more (the mode is on Theme)',
       cells.some((c) => c.key === 'general') && cells.some((c) => c.key === 'kybernos-theme') && cells.some((c) => c.key === 'kybernos-mobile') && !cells.some((c) => c.key === 'kbac-appearance'), cells.map((c) => c.key))
     await shot('11-settings-without-account-entries')
-    // General is a row of its own, then eight groups (folds, one open at a time). Every page is drawn here (data-kb-all-pages) and read from the layout
+    // General is a row of its own, then nine groups (folds, one open at a time). Every page is drawn here (data-kb-all-pages) and read from the layout
     // (the organiser orders by CSS), headers and cells together. The organiser (a debounced observer) draws the headers a moment after the cells: wait for them.
     await waitFor(page, `document.querySelector('[data-kb-fold-toggle]') !== null`, 6000)
     await showAllSettingsPages(page)
-    await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 8`, 6000) // the organiser draws the headers a moment after the cells
+    await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 9`, 6000) // the organiser draws the headers a moment after the cells
     const flow = (await val(`(() => { const list = Array.from(document.querySelectorAll('[class*="navList"]')).find((l) => l.querySelector('[class*="navCell"]')); return Array.from(list.children).filter((c) => c.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((c) => { const n = Object.keys(c).find((k) => k.indexOf('__reactFiber$') === 0); return { t: (c.textContent || '').trim(), key: n ? c[n].key : null, head: c.dataset.kb === 'settings-group' } }) })()`)) || []
     const heads = flow.filter((x) => x.head).map((x) => x.t)
-    check('the group headers are the eight folds, in order: no « Account » header any more, and none named like a page (« Kybernos »)', heads.join('|') === 'Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Account') && !heads.includes('Kybernos'), heads)
+    check('the group headers are the nine folds, in order, « Account » first, and none named like a page (« Kybernos »)', heads.join('|') === 'Account|Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Kybernos'), heads)
     const at = flow.findIndex((x) => x.head && x.t === 'Devices & cloud')
     // On a frozen build (--frozen, docs/tests/soft-takeoff/plugins.json) the Servers page is off: the fold then opens on the next page, which is not a defect.
     if (process.argv.includes('--frozen') && !flow.some((x) => x.key === 'kybernos-servers')) console.log('  ○ Servers is not in the menu of this frozen build: its place under Devices & cloud is not checked')

@@ -386,10 +386,10 @@ for (const way of WAYS) {
     await g.val(`window.__posted.length = 0; window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(800)
     const sc = JSON.parse(await g.val(probe))
     check('signed in: Back closes the sheet and the drawer is still there', sc.menu === null && sc.drawerOpen === true && sc.scrim === false, sc)
-    // the arrow says « leaves the app »: not on a row the shell opens natively (Account, Referral: the caps of this way list them), still on Website
+    // the arrow says « leaves the app »: Account and Referral carry none (they open Settings pages, or the shell's own screens when its caps list them), Website still does
     await tap(`document.querySelector('.kbmob-avatar')`); await sleep(1300)
     const ar = JSON.parse(await g.val(`(() => { const w = (k) => { const e = document.querySelector('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]'); return e ? Math.round(e.getBoundingClientRect().width) : null }; return JSON.stringify({ account: w('menu-account'), referral: w('menu-referral'), website: w('menu-website') }) })()`))
-    check('signed in: no « leaves the app » arrow on Account and Referral (native), one on Website', ar.account === 0 && ar.referral === 0 && ar.website > 0, ar)
+    check('signed in: no « leaves the app » arrow on Account and Referral (they open here), one on Website', ar.account === null && ar.referral === null && ar.website > 0, ar)
     // Send feedback: the dialog's message box keeps its height (it was crushed to one line), whatever the keyboard
     await tap(`document.querySelector('.kbfp-menu [data-kb="menu-feedback"]')`); await sleep(1500)
     const fb = JSON.parse(await g.val(`(() => { const t = document.getElementById('kbfb-msg'); const c = t ? t.closest('[role="dialog"]') : null; return JSON.stringify({ open: !!t, h: t ? Math.round(t.getBoundingClientRect().height) : null, cardH: c ? Math.round(c.getBoundingClientRect().height) : null, drawerOpen: !document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed') }) })()`))

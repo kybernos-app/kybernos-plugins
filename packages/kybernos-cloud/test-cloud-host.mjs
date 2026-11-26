@@ -783,6 +783,8 @@ try {
     '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop', '/kybernos-cloud/team-dsh/list', '/kybernos-cloud/team-dsh/personal',
     // The card of a connected app in a chat set to never ask (connector-ask.mjs).
     '/kybernos-cloud/connector-asks', '/kybernos-cloud/connector-asks/answer',
+    // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).
+    '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)

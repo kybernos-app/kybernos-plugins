@@ -31,6 +31,8 @@ const check = (name, ok, detail) => {
 // ── The pages of the Settings menu: the title in English (the key of KB_NAV_KEYS values), then the other spellings.
 const PLACES = {
   general: ['général'],
+  'my account': ['mon compte'],
+  referral: ['parrainage'],
   theme: ['thème', 'tema'],
   templates: ['modèles', 'plantillas'],
   language: ['langue', 'idioma'],
