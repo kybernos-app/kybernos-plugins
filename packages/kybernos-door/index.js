@@ -4,6 +4,7 @@
 //
 // No engine patch: the route is a plugin route, the sessions are the engine's `sessionController` and `sessionPersistence` services, read when a request comes in. The plugin is off until the person
 // switches it on; once on it makes a token in the profile (token.mjs) and nothing is reachable without it (door-http.mjs). Nothing here can stop DSH from starting: every step is behind a try/catch.
+import { mkdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createMcp } from './mcp.mjs'
@@ -12,7 +13,7 @@ import { createToken } from './token.mjs'
 import { createTasks } from './tasks.mjs'
 import { createTools } from './tools.mjs'
 import { createActivity } from './activity.mjs'
-import { stopTurn } from './stop.mjs'
+import { descendantsOf, stopTurn } from './stop.mjs'
 import { createSetup, SETUP_ROUTE, TOKEN_ROUTE, ROTATE_ROUTE } from './setup.mjs'
 
 export const name = 'kybernos-door'
@@ -28,11 +29,15 @@ export function dshHome (env = process.env, osHome = homedir) {
   return resolve(raw.startsWith('~/') ? join(osHome(), raw.slice(2)) : raw)
 }
 export const doorDir = (home = dshHome()) => join(home, 'kybernos', 'door')
+/** Where the tasks work: a folder of their own, beside the door's (which holds the token). Workspace Write holds a conversation's writes in its folder. */
+export const taskDir = (home = dshHome()) => join(home, 'kybernos', 'kaby-mcp')
+export const TASK_SPACE = 'Kaby MCP'
 
 const INSTRUCTIONS = 'This is Kaby MCP, the way into Kaby, the assistant of the Kybernos app on this computer. '
-  + 'When the person asks you to have Kaby do or find something (use its connected apps, its memory, its skills, work on their files), call kaby_do with the task. '
-  + 'A task that is not finished in wait_seconds keeps running: call kaby_do again with its task_id. '
-  + 'A step that needs the person\'s approval waits for them on the Kybernos screen; you cannot approve it for them.'
+  + 'When the person asks you to have Kaby do or find something (use its connected apps, its memory, its skills, read their files), call kaby_do with the task. '
+  + 'A task is done by Kaby itself, with no outside worker, and writes its files in a folder of its own on this computer. '
+  + 'A step that goes further (writing elsewhere, publishing, a connected app, the cloud, driving the computer, a restart) waits for the person\'s approval on the Kybernos screen; you cannot approve it for them. '
+  + 'A task that is not finished in wait_seconds keeps running: call kaby_do again with its task_id.'
 
 /** The engine's reply shape: `{ ok: false }` is a refusal, `{ value }` or the value itself is the answer. */
 const unwrap = (res) => {
@@ -41,15 +46,65 @@ const unwrap = (res) => {
   return res.value !== undefined && res.value !== null && typeof res.value === 'object' ? res.value : res
 }
 
+/** The real path of a folder, or its plain absolute one while it cannot be read. */
+const realFolder = (path) => { try { return realpathSync(path) } catch (e) { return resolve(path) } }
+
+/**
+ * How to open a conversation in the folder of the tasks: in the « Kaby MCP » space that holds it when the engine keeps spaces, else in the folder itself. Never `{}`: a conversation given no
+ * folder stands wherever DSH was started from, which can be `/`, and Workspace Write then lets it write over the whole disk. Throws when the folder cannot be made.
+ */
+async function placeIn (get, dir) {
+  mkdirSync(dir, { recursive: true })
+  try {
+    const spaces = get('workspaceRegistry')
+    if (spaces !== undefined && spaces !== null && typeof spaces.create === 'function') {
+      // `create` returns the space that already holds the folder, so asking each time is safe.
+      const space = await spaces.create(dir, TASK_SPACE)
+      const id = space?.id ?? space?.workspaceId
+      if (typeof id === 'string' && id !== '') return { workspaceId: id }
+    }
+  } catch (e) { log('the « ' + TASK_SPACE + ' » space could not be made, the folder is used alone: ' + String(e?.message ?? e)) }
+  return { cwd: dir }
+}
+
+/** The background commands still going that belong to one of `owners` (the engine's `jobs` registry; none while it cannot be read). */
+function jobsOf (get, owners) {
+  const out = []
+  for (const owner of owners) {
+    try {
+      for (const job of get('jobs')?.list(owner) ?? []) {
+        if (job.owner === owner && (job.status === 'running' || job.status === 'stopping')) out.push({ id: job.id, owner })
+      }
+    } catch (e) { /* the sessions still say what runs */ }
+  }
+  return out
+}
+
 /** The few things the door needs from the engine's `sessionController`, in the plain words of tools.mjs. `get(service)` is read at each call: the engine may not have it yet. */
-export function sessionsFacade (get) {
+export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
   return () => {
     const sc = get('sessionController')
     if (sc === undefined || sc === null || typeof sc.create !== 'function' || typeof sc.prompt !== 'function' || typeof sc.state !== 'function') return null
+    const look = async (sessionId) => {
+      const st = unwrap(await sc.state({ sessionId }, new AbortController().signal))
+      if (st === null) return null
+      return { running: st.running === true, queue: Array.isArray(st.queue) ? st.queue : [], pendingInput: Array.isArray(st.pendingInput) ? st.pendingInput : [] }
+    }
     return {
+      /** A new conversation in the folder of the tasks, or null. */
       async create () {
-        const v = unwrap(await sc.create({}))
-        return v !== null && typeof v.sessionId === 'string' ? v.sessionId : null
+        try {
+          const dir = folder()
+          const v = unwrap(await sc.create(await placeIn(get, dir)))
+          const id = v !== null && typeof v.sessionId === 'string' ? v.sessionId : null
+          if (id === null) return null
+          // Fail closed: a conversation the engine opened somewhere else is not used.
+          const cwd = get('sessions')?.get?.(id)?.header?.cwd
+          return typeof cwd === 'string' && realFolder(cwd) !== realFolder(dir) ? null : id
+        } catch (e) {
+          log('no conversation could be opened for a task: ' + String(e?.message ?? e))
+          return null
+        }
       },
       /** The core plugin's « ask first » seam (kybernos-plugin, `kybernos.askSessions`): absent or refusing means the task must not start. */
       async askFirst (sessionId) {
@@ -71,12 +126,25 @@ export function sessionsFacade (get) {
       },
       /** Stops the task's session and every sub-agent below it, and removes what waits in their queues (stop.mjs): `{ ok, stopped }` or `{ ok: false, error }`. */
       async stop (sessionId) {
+        // Their background commands first: the cancel does not reach them, and one that ended later would wake the task again.
+        for (const job of jobsOf(get, [sessionId, ...descendantsOf(get('sessions'), sessionId)])) {
+          try { get('jobs').kill(job.id, job.owner, 'stopped by the assistant') } catch (e) { /* over meanwhile */ }
+        }
         return stopTurn({ sc, sessions: get('sessions'), sessionId })
       },
+      /** Where the task's own conversation stands, and `background`: how many sub-agents and background commands of it are still going. */
       async state (sessionId) {
-        const st = unwrap(await sc.state({ sessionId }, new AbortController().signal))
-        if (st === null) return null
-        return { running: st.running === true, queue: Array.isArray(st.queue) ? st.queue : [], pendingInput: Array.isArray(st.pendingInput) ? st.pendingInput : [] }
+        const own = await look(sessionId)
+        if (own === null) return null
+        const below = descendantsOf(get('sessions'), sessionId)
+        let background = jobsOf(get, [sessionId, ...below]).length
+        for (const id of below) {
+          try {
+            const child = await look(id)
+            if (child !== null && (child.running || child.queue.length > 0)) background += 1
+          } catch (e) { /* a conversation that is gone runs nothing */ }
+        }
+        return { ...own, background }
       },
     }
   }
@@ -103,7 +171,7 @@ export function buildDoor (get, { home = dshHome } = {}) {
   const tasks = createTasks({ file: () => join(doorDir(home()), 'tasks.json') })
   const activity = createActivity({ file: () => join(doorDir(home()), 'activity.json') })
   const setup = createSetup({ token, activity, tokenFile: () => join(doorDir(home()), 'token') })
-  const tools = createTools({ facade: sessionsFacade(get), events: eventsReader(get), tasks })
+  const tools = createTools({ facade: sessionsFacade(get, { folder: () => taskDir(home()) }), events: eventsReader(get), tasks })
   const mcp = createMcp({ info: { name: 'kaby-mcp', version: '0.1.0' }, instructions: INSTRUCTIONS, tools })
   return { token, tasks, activity, setup, mcp, handler: createHandler({ mcp, token: () => token.current(), onCall: () => activity.touch() }) }
 }
