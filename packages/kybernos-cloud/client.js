@@ -2435,7 +2435,6 @@ ${PADLOCK_CSS}
           } catch (e) { return null }
         }
         const AppearanceRow = () => {
-          if (appScreens() !== null) return h(AppAppearanceRow, null)
           const schemaPair = React.useState(() => {
             try {
               const v = document.documentElement.getAttribute('data-kb-theme')
@@ -2456,6 +2455,8 @@ ${PADLOCK_CSS}
             setSchema(to)
             try { window.dispatchEvent(new CustomEvent('kybernos:menu:theme', { detail: { to: to } })) } catch (e) { /* CustomEvent absent */ }
           }
+          // after the hooks: a component calls the same hooks on every render, whatever the app seam says
+          if (appScreens() !== null) return h(AppAppearanceRow, null)
           return h('div', { className: 'kbfp-mitem', role: 'group', 'aria-label': t('profApparence'), 'data-kb': 'menu-appearance' },
             h(ContrastIcon, { size: 18 }),
             h('span', { className: 'kbfp-mlab' }, t('profApparence')),
