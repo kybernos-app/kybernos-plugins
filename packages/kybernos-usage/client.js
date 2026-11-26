@@ -1068,9 +1068,11 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
 
         // The page's two description paragraphs live in the « ? » card (the Suite's Help takes them as `lead`); only without the Suite are they drawn under the title.
         const leadFallback = (cls, text) => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', { className: cls }, text) } catch (e) { return h('p', { className: cls }, text) } }
+        // the plan's chip sits after the title; it is built apart from the `pageHead` call, whose class names are the title's (test-page-titles)
+        const planBadge = isObj(plan) && typeof plan.name === 'string' && plan.name !== '' ? h('span', { className: 'kbus-badge' }, plan.name) : null
         return h('div', { className: 'kbus-page', 'data-kb': 'kybernos-usage-page' },
           // The title and the Suite's « ? How it works » button (its card is help.json), in the one head every Settings page shares.
-          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('limitsTitle'), after: isObj(plan) && typeof plan.name === 'string' && plan.name !== '' ? h('span', { className: 'kbus-badge' }, plan.name) : null }),
+          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('limitsTitle'), after: planBadge }),
           leadFallback('kbus-lead', L('pageLead')),
           leadFallback('kbus-lead kbus-for', L('pageFor')),
           h('p', { className: 'kbus-sum' }, L('limitsLead')),
