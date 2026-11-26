@@ -830,6 +830,38 @@ window.__ModuleLoader__.load({
               undo.push(() => { try { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); root.style.removeProperty('--kbmob-kbd'); root.style.removeProperty('--kbmob-vvh') } catch (err) { /* gone */ } })
             }
           } catch (err) { /* no visual viewport */ }
+          // The notices mobile.css keeps above the composer card (a connected app's question, the quota warning): the chat keeps room for them, from their measured height.
+          try {
+            const RO = window.ResizeObserver
+            const MO = window.MutationObserver
+            if (typeof RO === 'function' && typeof MO === 'function') {
+              const root = document.documentElement
+              let docks = []
+              let queued = false
+              const measure = () => {
+                try {
+                  const tall = phone() ? Math.max(0, ...docks.map((d) => Math.round(d.getBoundingClientRect().height))) : 0
+                  root.style.setProperty('--kbmob-notice', (tall > 0 ? tall + 8 : 0) + 'px')
+                } catch (err) { /* no measure: the chat keeps its usual room */ }
+              }
+              const ro = new RO(measure)
+              const find = () => {
+                queued = false
+                try {
+                  const now = [...document.querySelectorAll('[data-composer-dock]')]
+                  if (now.length === docks.length && now.every((d, i) => d === docks[i])) return
+                  ro.disconnect()
+                  docks = now
+                  for (const d of docks) ro.observe(d)
+                  measure()
+                } catch (err) { /* no dock yet */ }
+              }
+              const mo = new MO(() => { if (!queued) { queued = true; Promise.resolve().then(find) } })
+              mo.observe(document.body, { childList: true, subtree: true })
+              find()
+              undo.push(() => { try { mo.disconnect(); ro.disconnect(); root.style.removeProperty('--kbmob-notice') } catch (err) { /* gone */ } })
+            }
+          } catch (err) { /* no observer: the chat keeps its usual room */ }
           // The engine can have focused the composer before this plugin started (the app opens on Home): that focus raised no event for the guard.
           letGo(document.activeElement)
           const again = [800, 2500].map((ms) => setTimeout(() => letGo(document.activeElement), ms))   // a layout that is not a phone's yet at the first look

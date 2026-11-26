@@ -323,8 +323,13 @@
     min-width: 44px;
     min-height: 44px;
   }
-  /* The stats strip under the card (speed, cache, memory, context) does not belong on a phone. */
-  [data-composer-dock] {
+  /* The stats strip under the card (speed, cache, memory, context, files to save) does not belong on a phone. Two things the dock also holds do: the question of a connected app, which
+   * holds the call until the person answers, and the quota warning. Without one of them the strip is not drawn at all; with one, only they are, just above the card (2026-11-26). */
+  [data-composer-dock]:not(:has([data-kb="connector-ask"], [data-kb="limit-strip"])) {
+    display: none !important;
+  }
+  [data-composer-dock] > :not([data-slot="conversation.composer.dock"]),
+  [data-composer-dock] > [data-slot="conversation.composer.dock"] > :not([data-kb="connector-ask"], [data-kb="limit-strip"]) {
     display: none !important;
   }
   [data-slot="conversation.composer"] {
@@ -341,8 +346,51 @@
     width: auto !important;
     max-width: none !important;
   }
+  /* --kbmob-notice: the height of the notices above the card, measured by client.js (0 without one): the chat keeps room for them too, so its last line can be read. */
   [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
-    padding-bottom: 156px !important;
+    padding-bottom: calc(156px + var(--kbmob-notice, 0px)) !important;
+  }
+  /* With a notice, the card's box (card, then strip) is what is pinned: the notices stand on the card, whatever its height. Taller than the room left (320x568, keyboard up),
+   * they scroll in their own box and the card stays where it is. */
+  div:has(> [data-composer-card] + [data-composer-dock] :is([data-kb="connector-ask"], [data-kb="limit-strip"])) {
+    position: fixed !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: calc(16px + var(--kbmob-kbd, 0px) + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+    z-index: 30 !important;
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    gap: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  div:has(> [data-composer-card] + [data-composer-dock] :is([data-kb="connector-ask"], [data-kb="limit-strip"])) > [data-composer-card] {
+    position: static !important;
+    width: 100% !important;
+  }
+  [data-composer-card] + [data-composer-dock]:has([data-kb="connector-ask"], [data-kb="limit-strip"]) {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    /* room for one question (232 px) when the screen has it, and a strip of the chat above the box when it is taller than that */
+    max-height: max(96px, min(calc(var(--kbmob-vvh, 100dvh) - 232px), 232px), calc(var(--kbmob-vvh, 100dvh) - 320px)) !important;
+    overflow: hidden auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--dsw-alias-bg-base, Canvas);
+    border-radius: 14px;
+  }
+  [data-composer-dock] [data-kb="connector-ask"],
+  [data-composer-dock] [data-kb="limit-strip"] {
+    flex: 0 0 100% !important;
+    min-width: 0;
+    margin: 0 !important;
   }
   /* The engine's seat of the composer asks for `will-change: transform`, which makes the seat, not the screen, the box a fixed card is placed in: the card then sat above the room kept
    * below it, with a 172 px blank strip under it on a 406 x 880 phone (2026-11-26). The seat is no such box on a phone. */
