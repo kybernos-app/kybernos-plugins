@@ -44680,27 +44680,31 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       return ordered.map((g) => Object.assign({}, g, { models: g.models.filter(hit) }))
         .filter((g) => g.models.length > 0 || String(g.name || g.id).toLowerCase().indexOf(q) >= 0)
     }
-    /** Ce que le haut de la liste dit de Kybernos Cloud : `none` (le groupe est là), `signin` (pas de compte sur
-     *  cette machine) ou `plan` (un compte, mais son offre ne donne aucun modèle Kybernos). `cloud` est la réponse
-     *  du host à `/kybernos-cloud/status` — null tant qu'elle n'est pas lue. Pure. */
+    /** What the top of the list says about Kybernos Cloud: `none` (the group is there), `signin` (no account on this
+     *  machine) or `plan` (an account whose plan gives no Kybernos model). `label` is the plan's name as the server writes
+     *  it for people (`space_plan.label`), never its key. `cloud` is the host's answer to `/kybernos-cloud/status`,
+     *  null until it is read. Pure. */
     const kbSelBand = (groups, cloud) => {
       if (kbSelOrder(groups).some((g) => g.id === KB_SEL_KYBERNOS)) return { kind: 'none' }
       if (cloud === null || typeof cloud !== 'object') return { kind: 'signin' }
       if (cloud.connected !== true) return { kind: 'signin' }
       const state = cloud.state !== null && typeof cloud.state === 'object' ? cloud.state : {}
       const user = state.user !== null && typeof state.user === 'object' ? state.user : {}
-      return { kind: 'plan', plan: typeof user.plan === 'string' && user.plan !== '' ? user.plan : null }
+      const space = state.space_plan !== null && typeof state.space_plan === 'object' ? state.space_plan : {}
+      return { kind: 'plan', plan: typeof user.plan === 'string' && user.plan !== '' ? user.plan : null, label: typeof space.label === 'string' && space.label !== '' ? space.label : null }
     }
-    /** Whether the phone's shell lists `signin` in the user agent's `KybernosCaps/…` (docs/dev/kaby-mode-shell-contract.md §1c), inside the Kybernos app only: then the line above says « Sign in for more
-     *  models » and the button opens the shell's own sign-in door (`kybernos://signin`); otherwise the line and the button are the ones they always were. Pure. */
-    const kbSelShellSignin = (userAgent) => {
+    /** Whether the phone's shell lists `name` in the user agent's `KybernosCaps/…` (docs/dev/kaby-mode-shell-contract.md §1c), inside the Kybernos app only. With `signin` the line above says « Sign in for more
+     *  models » and the button opens the shell's own sign-in door (`kybernos://signin`); with `plans` the button of the plan line opens the shell's plans screen (`kybernos://plans`), not the Models page of
+     *  Settings. Otherwise the line and the button are the ones they always were. Pure. */
+    const kbSelShellCap = (userAgent, name) => {
       try {
         const ua = String(userAgent === undefined || userAgent === null ? '' : userAgent)
         if (!/\bKybernosHost\/\S+ \((ios|android)\)/.test(ua)) return false
         const m = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/.exec(ua)
-        return m !== null && m[1].split(',').indexOf('signin') >= 0
+        return m !== null && m[1].split(',').indexOf(name) >= 0
       } catch (e) { return false }
     }
+    const kbSelShellSignin = (userAgent) => kbSelShellCap(userAgent, 'signin')
     /** Les niveaux de raisonnement d'un modèle tels que le catalogue les expose ; [] s'il n'en prend pas. Pure. */
     const kbSelEfforts = (model) => {
       const r = model !== null && typeof model === 'object' && model.reasoning !== null && typeof model.reasoning === 'object' ? model.reasoning : null
@@ -45084,6 +45088,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       if (store === null) return null
       const band = open === true ? kbSelBand(groups, cloud) : { kind: 'none' }
       const nativeSignin = band.kind === 'signin' && kbSelShellSignin(typeof navigator !== 'undefined' ? navigator.userAgent : '')
+      const nativePlans = band.kind === 'plan' && kbSelShellCap(typeof navigator !== 'undefined' ? navigator.userAgent : '', 'plans')
       const shown = open === true ? kbSelFilter(groups, query) : []
       const seatEfforts = currentModel === null ? [] : kbSelEfforts(currentModel)
       const WK_ACCENTS = { 'claude-code': '#e67a2e', codex: '#3b82f6', gemini: '#a78bfa', antigravity: '#38bdf8', qwen: '#615ced', hermes: '#f59e0b', opencode: '#14b8a6', zcode: '#0f766e', acp: '#64748b' }
@@ -45286,8 +45291,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               h('div', { className: 'kbmsl-band-t' }, band.kind === 'signin' ? (nativeSignin ? say(['Connecte-toi pour plus de modèles', 'Sign in for more models']) : say(['Les modèles Kybernos Cloud, avec ton abonnement', 'Kybernos Cloud models, with your membership'])) : say(['Aucun modèle Kybernos sur cette offre', 'No Kybernos model on this plan'])),
               nativeSignin ? null : h('div', { className: 'kbmsl-band-s' }, band.kind === 'signin'
                 ? say(['Connecte-toi pour les utiliser : un abonnement Kybernos Cloud est requis.', 'Sign in to use them: a Kybernos Cloud membership is required.'])
-                : say(['Cette offre n’inclut pas les modèles Kybernos Cloud. Les offres sont sur la page Modèles des Réglages.', 'This plan does not include Kybernos Cloud models. The plans are on the Models page in Settings.']) + (band.plan !== null ? ' (' + band.plan + ')' : '')),
-              h('button', { type: 'button', className: 'kbmsl-band-b', 'data-kb': 'model-seat-signin', onClick: () => { setOpen(false); if (nativeSignin) { try { window.location.assign('kybernos://signin') } catch (e) { /* the shell handles the link */ } return } try { kbOpenSettingsPage(['kybernos-models', 'models']) } catch (e) { /* aucun panneau */ } } }, band.kind === 'signin' ? say(['Se connecter', 'Sign in']) : say(['Voir les offres', 'See plans']))) : null,
+                : (nativePlans
+                  ? say(['Cette offre n’inclut pas les modèles Kybernos Cloud.', 'This plan does not include Kybernos Cloud models.'])
+                  : say(['Cette offre n’inclut pas les modèles Kybernos Cloud. Les offres sont sur la page Modèles des Réglages.', 'This plan does not include Kybernos Cloud models. The plans are on the Models page in Settings.'])) + (band.label !== null ? ' (' + band.label + ')' : '')),
+              h('button', { type: 'button', className: 'kbmsl-band-b', 'data-kb': 'model-seat-signin', onClick: () => { setOpen(false); if (nativeSignin) { try { window.location.assign('kybernos://signin') } catch (e) { /* the shell handles the link */ } return } if (nativePlans) { try { window.location.assign('kybernos://plans') } catch (e) { /* the shell handles the link */ } return } try { kbOpenSettingsPage(['kybernos-models', 'models']) } catch (e) { /* aucun panneau */ } } }, band.kind === 'signin' ? say(['Se connecter', 'Sign in']) : say(['Voir les offres', 'See plans']))) : null,
             snap !== null && snap.status === 'loading' ? h('div', { className: 'kbmsl-note' }, say(['Chargement du catalogue…', 'Loading the catalogue…'])) : null,
             err !== '' ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Modèle non appliqué : ', 'Model not applied: ']) + err) : null,
             activeWorkerRail !== null
