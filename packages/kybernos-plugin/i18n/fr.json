@@ -950,7 +950,7 @@
   "kbui.close": "Fermer",
   "kbui.team": "Équipe",
   "kbui.comingsoon": "Bientôt disponible",
-  "kbui.connecteurs": "Connecteurs",
+  "kbui.connecteurs": "Apps",
   "kbui.conn.team.declared": "Ce que cette équipe d’agents IA réclame",
   "kbui.conn.team.none": "Aucun outil réclamé dans le champ tools : des rôles. Les connecteurs ci-dessous restent utilisables par l’équipe.",
   "kbui.conn.enable": "Activer",

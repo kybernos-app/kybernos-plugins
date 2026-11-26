@@ -333,6 +333,20 @@
   [data-slot="conversation.composer"] {
     padding-bottom: var(--kb-sab, env(safe-area-inset-bottom, 0px));
   }
+  /* The composer card is pinned to the bottom of the screen: at 320x568 and in landscape (844x390) the card sat partly or wholly below the visible area
+   * because the page is taller than the screen and the scroll body is not the window. Fixed, it is always reachable; the scroll body keeps room for it. */
+  [data-composer-card] {
+    position: fixed !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: calc(16px + var(--kbmob-kbd, 0px) + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+    z-index: 30 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
+    padding-bottom: 156px !important;
+  }
 
   /* 5. The line under an answer is ONE quiet line of flat icons (round 5, the owner: « c'est moche »: a bordered 46 px pill for the star between flat icons, an underlined « Report » above).
    * Copy, Read aloud, Branch, the answer's usage icon and the rest are 36 px, no box, no border, one grey; the five stars are in that same line (round 8, the owner: five stars inline,
@@ -907,6 +921,49 @@
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select {
     font-size: 16px !important;
   }
+  /* Touch targets (portrait and landscape): at 844x390 the 600 px look block does not run, so page buttons,
+   * tabs, header icons, drawer icon buttons and Settings controls otherwise stay at 36-40 px. */
+  [data-slot="main"] button:where(:not([role="switch"], [role="radio"]:empty, [role="checkbox"]):not(.kbq-rating-etoile)),
+  [data-slot="main"] [role="button"],
+  [data-slot="main"] [role="tab"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  [data-slot="main"] .kbnm-x {
+    top: 0;
+    inset-inline-end: 0;
+    width: 44px;
+    height: 44px;
+  }
+  [data-slot="main"] .kbnm-t {
+    padding-inline-end: 44px;
+  }
+  [data-slot="conversation.hero.options"] label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  [data-slot="conversation.session.header.actions"] button,
+  [data-slot="conversation.session.header.utilities"] button,
+  [data-slot="conversation.session.header.corner"] button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  [data-slot="sidebar"] button:has(> svg:only-child) {
+    min-width: 44px;
+  }
+  [data-shortcut-modal="settings"] button:where(:not([role="switch"], [role="radio"]:empty, [role="checkbox"])),
+  [data-shortcut-modal="settings"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    min-height: 44px;
+  }
+  [data-shortcut-modal="settings"] button:where(:not([role="switch"], [role="radio"]:empty, [role="checkbox"])) {
+    min-width: 44px;
+  }
+  [data-shortcut-modal="settings"] > nav + div:not(:last-child) button,
+  [data-shortcut-modal="settings"] > nav + div:last-child > div:first-child button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
   /* A chat row: on a computer its « … » (the session's actions) shows when the pointer is over the row, and a touch screen has no pointer, so the only way left to the menu
    * of a chat (Pin, Rename, Archive…) was a long press (a plain tap opens the chat). On a touch screen (this block is the touch-screen one) every row keeps ITS « … » at its end, 44 x 44, like the pinned
    * row's; the quick buttons that sit beside it on a computer (Archive, Pin) stay in that menu. The row is found by its key; its actions box by the engine's CSS-module name `_rowActions`
@@ -976,6 +1033,16 @@
   }
   .kbmob-menu:active {
     background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .2));
+  }
+  /* The engine's own 28 px « Open sidebar » (data-sidebar-opener) sits at the same corner as the phone's 44 px menu button, under it: a
+   * covered control a probe counts and a screen reader still announces. It stays in the DOM (client.js clicks it to open the drawer) but is not
+   * drawn, so the phone has ONE button for the menu, at the size of a finger. */
+  [data-sidebar-opener] {
+    display: none !important;
+  }
+  /* The phone's primary buttons are 44 px tall (the page-level « Add an MCP server » was 38): one place, so a new page cannot be shorter. */
+  [data-kb="connector-create"] {
+    min-height: 44px !important;
   }
   /* While the drawer is open the mask covers it, and a tap on the mask, a swipe or Back closes it (in the app the engine's own
    * close button is invisible: menu C2). (:has() cannot hold another :has(), so the frame is named by its place: the only
@@ -1051,6 +1118,30 @@
     height: 1px;
     margin: 6px 8px;
     background: var(--dsw-alias-border-l1, rgba(127, 127, 127, .2));
+  }
+  /* Settings › Plugins: the one line that opens the engine's technical groups (built by client.js, startPluginsAdvanced). */
+  .kbmob-adv {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 10px 0;
+    padding: 0 14px;
+    border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .25));
+    border-radius: 12px;
+    background: transparent;
+    color: var(--dsw-alias-label-primary, currentColor);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+  /* the name of a section of the sheet (« Ajouter au message », « Cette conversation »): a quiet line above its rows, never a button. */
+  .kbmob-sheet-head {
+    padding: 10px 14px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--dsw-alias-label-secondary, rgba(127, 127, 127, .95));
   }
 }
 
