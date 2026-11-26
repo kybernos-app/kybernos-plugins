@@ -188,6 +188,7 @@ window.__ModuleLoader__.load({
         notifClear: 'Tout effacer',
         notifDismiss: 'Écarter',
         menuPlanCta: 'Mettre à niveau',
+        menuUsageLimits: 'Limites d’usage',
         menuWebsite: 'Site web',
         menuHelp: 'Aide',
         menuUpdate: 'Mise à jour disponible',
@@ -618,6 +619,7 @@ window.__ModuleLoader__.load({
         notifClear: 'Clear all',
         notifDismiss: 'Dismiss',
         menuPlanCta: 'Upgrade',
+        menuUsageLimits: 'Usage limits',
         menuWebsite: 'Website',
         menuHelp: 'Help',
         menuUpdate: 'Update available',
@@ -1070,6 +1072,7 @@ html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,15.5px)}
 html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:14px 16px;border-radius:20px}
 html.kb-app .kbfp-menu .kbfp-mplanline{flex-wrap:wrap;gap:8px 10px}
 html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,21px)}
+html.kb-app .kbfp-menu .kbfp-mlimits{min-height:44px;padding:8px 0 0;font-size:var(--kbmob-t-sub,17px)}
 .kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,17px);font-variant-numeric:tabular-nums}
 .kbfp-pbar{display:flex;margin-top:10px}
 html.kb-app .kbfp-menu .kbfp-pbar .kbfp-usebar{height:6px;border-radius:3px}
@@ -1194,6 +1197,9 @@ html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,15.5px)}
 .kbfp-mtail{flex:none;margin-inline-start:auto;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .kbfp-mplan{margin:3px 0;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--dsw-alias-interactive-bg-hover)}
 .kbfp-mplanline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.kbfp-mlimits{display:block;width:100%;padding:2px 0 8px;border:0;background:transparent;text-align:left;font:inherit;font-size:12px;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.kbfp-mlimits:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
+.kbfp-mlimits:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:1px;border-radius:4px}
 .kbfp-mplanname{font-size:14px;font-weight:600;text-transform:capitalize}
 .kbfp-mplanname[data-plan="none"]{text-transform:none}
 .kbfp-mcta{flex:none;height:26px;padding:0 12px;border:none;border-radius:10px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
@@ -3283,7 +3289,11 @@ ${PADLOCK_CSS}
                 ? h('span', { className: 'kbfp-use', 'data-level': r.level },
                   h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': r.percent, 'aria-label': r.label + ' · ' + quotaFill(t('winUsed'), { pct: r.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: r.percent + '%' } })))
                 : null,
-              h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))))
+              h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))),
+            // The plan's windows in full: the Usage page of Settings (mock-up of 2026-11-26), never a page of the server.
+            typeof props.onUsage === 'function' && props.quota !== null && props.quota !== undefined && props.quota.ok === true
+              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, t('menuUsageLimits'))
+              : null)
 
           // Blocks separated by a rule: Teams (spaces, plan, team settings) ·
           // Account · Links, then Log out. An available update goes first.
@@ -4035,6 +4045,7 @@ ${PADLOCK_CSS}
                   },
                   onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview'),
                   onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral'),
+                  onUsage: () => { setMenuOpen(false); ouvrirReglagesCompte('Usage', 'kybernos-usage') },
                   phone: phoneOpener() !== null,
                   onPhone: () => { setMenuOpen(false); setNotifOpen(false); const open = phoneOpener(); if (open !== null) open() },
                   onUpgrade: () => { setMenuOpen(false); setUpgradeOpen(true) },
