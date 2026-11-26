@@ -35,14 +35,18 @@ bundle that guards a write carries).
 | `kaby_do { task, idempotency_key?, wait_seconds? }` | starts a task (a new conversation in Kybernos) and waits up to `wait_seconds` (default 30, at most 45) for the answer |
 | `kaby_do { task_id, wait_seconds? }` | comes back to a task: waits for it, starts nothing |
 | `list_tasks { limit? }` | the tasks given through this door, most recent first, and whether each is still going |
-| `kaby_stop { task_id }` | stops a task that is going: Kaby, the agents it started and its background commands are stopped, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
+| `kaby_stop { task_id }` | stops a task that is going: Kaby, the agents it started and its background jobs are stopped, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
 
 A task has a status: `done` (with its `answer`), `running` (call again with the `task_id`), `waiting_approval` or `waiting_answer` (Kaby is
 asking you something on the Kybernos screen), `canceled` (after `kaby_stop`), or `failed` (with a `reason` code: `model_429`, `no_answer`, …).
 
-`done` means the whole task is quiet: its conversation, its sub-agents and its background commands, and still so a moment later. While only
-background work is left, the status stays `running` and carries the words said so far as `answer_so_far`. A background command that never ends
-(a server left running) keeps the task `running` until `kaby_stop`.
+`done` means nothing more will come: its conversation, its sub-agents and its background jobs (the engine's `jobs` registry) are quiet, and still
+so a moment later. While only background work is left, the status stays `running` and carries the words said so far as `answer_so_far`; a job
+that never ends keeps the task `running` until `kaby_stop`.
+
+**Not followed:** a command Kaby leaves running by itself, detached with `&` (the shell of the `minimal` preset suggests it for a server) or
+typed in a terminal. The door cannot see it: the task can be `done` while it still runs, and `kaby_stop` does not end it. It stays held in the
+folder like the rest of the task (checked on macOS with engine 0.2.3-alpha.2: its write outside the folder was refused).
 
 ## What a task can and cannot do
 
@@ -55,8 +59,8 @@ Connecting an assistant is the whole permission: nothing else has to be switched
   what it writes there. Its commands and file tools cannot write elsewhere (the temporary folder aside) without your approval, and it cannot
   move to another folder. A conversation the engine opens anywhere else is not used.
 - **What leaves the folder or the computer waits for you**, on the Kybernos screen, worded as "Task from an outside assistant": a connected app
-  or MCP tool that may write, publishing or taking down a page or a dashboard, your shop, your cloud computer, driving the applications of this
-  computer, a script the folder does not hold in (`workflow`), the plugins and a restart. This is a closed list (`door-gate.mjs` of
+  or MCP tool that may write, publishing or taking down a page or a dashboard, your shop, your cloud computer, a program that can act on the whole
+  computer (computer use), a script the folder does not hold in (`workflow`), the plugins and a restart. This is a closed list (`door-gate.mjs` of
   `kybernos-plugin`): a new tool that acts outside the folder has to be added to it.
 - **It cannot approve anything.** The door only reads that a task is waiting. In a sub-agent, which the engine never lets ask, such a step is
   refused.

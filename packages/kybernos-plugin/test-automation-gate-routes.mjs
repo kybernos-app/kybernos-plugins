@@ -953,7 +953,7 @@ let healthyGateText = null
   eq('...and in its sub-agents', (await call('kid-of-door', 'subagent_codex')).kind, 'deny')
   eq('Kaby\'s own sub-agents are not refused', [await call('door-1', 'subagent'), await call('door-1', 'subagent_fork')], ['next', 'next'])
   eq('the task cannot move to another folder', [(await call('door-1', 'enter_worktree')).kind, (await call('door-1', 'exit_worktree')).kind], ['deny', 'deny'])
-  for (const [name, french] of [['relancer_dsh', /redémarrer Kybernos/], ['site_publish', /mettre une page en ligne/], ['cua_run_code', /piloter les applications/], ['shop_define', /ta boutique/],
+  for (const [name, french] of [['relancer_dsh', /redémarrer Kybernos/], ['site_publish', /mettre une page en ligne/], ['cua_run_code', /agir sur tout cet ordinateur/], ['shop_define', /ta boutique/],
     ['connections_execute', /application connectée/], ['cloud_computer_task', /ordinateur cloud/], ['workflow', /script/], ['plugin_manager', /plugins/]]) {
     const r = await call('door-1', name)
     const shown = JSON.stringify(r?.displayReason ?? '')
