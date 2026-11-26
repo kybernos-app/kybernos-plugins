@@ -20,6 +20,8 @@ console.log('what is accepted')
   const r = cleanBoot(GOOD)
   check('a real snapshot', r.ok === true && Object.keys(r.snapshot.tokens).length === 3 && r.snapshot.font === GOOD.font, r)
   check('an empty one (the DSH look)', cleanBoot({}).ok === true && cleanBoot({ tokens: {}, font: null }).snapshot.font === null)
+  const darkOnly = cleanBoot({ tokens: { '--dsw-a': { dark: '#262624' } } })
+  check('a dark-only pair (the default look): kept without a light value, drawn in the dark rule only', darkOnly.ok === true && darkOnly.snapshot.tokens['--dsw-a'].light === undefined && renderBootCss(darkOnly.snapshot) === 'html body[data-ds-dark-theme]{--dsw-a:#262624}' && cleanBoot({ tokens: { '--dsw-a': { light: 'url(x)', dark: '#000' } } }).ok === false, darkOnly)
   check('colours in the forms the engine writes', ['#fff', '#ffffff', '#ffffff80', 'rgba(10, 20, 30, 0.5)', 'hsl(210 30% 50%)', 'transparent', '12px', '0.75rem', '100%'].every((v) => cleanBoot({ tokens: { '--dsw-a': pair(v, v) } }).ok === true))
   check('unknown keys are dropped, not stored', Object.keys(cleanBoot({ tokens: {}, evil: '</style>' }).snapshot).sort().join() === 'font,tokens,v')
 }

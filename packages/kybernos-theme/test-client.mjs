@@ -288,7 +288,7 @@ section('boot: what is applied, what is not')
   check('a themed boot posts ONE layer under the id kybernos-theme', m.calls.overrideTokens.length === 1 && layer.id === 'kybernos-theme')
   const names = Object.keys(layer.tokens)
   check('...of the 17 pilotable --dsw tokens (+ the menu surface, because a wallpaper is on), each a {light, dark} pair of valid hex', names.length === 18 && names.includes('--dsw-specific-menu') && names.every((n) => n.startsWith('--dsw-') && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(layer.tokens[n].light) && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(layer.tokens[n].dark)), names.length)
-  check('...whose brand token is the chosen accent family on both schemes', T.ratio(layer.tokens['--dsw-alias-brand-primary'].dark, '#151517') >= 3)
+  check('...whose brand token is the chosen accent family on both schemes', T.ratio(layer.tokens['--dsw-alias-brand-primary'].dark, '#262624') >= 3)
   const wp = dom.bodyKids[0]
   check('the wallpaper is a fixed element UNDER the app (z-index -1, no pointer events)', wp && /position:fixed/.test(wp.style.cssText) && /z-index:-1/.test(wp.style.cssText) && /pointer-events:none/.test(wp.style.cssText))
   check('...with the right opacity and blur', wp.style.opacity === '0.7' && wp.style.filter === 'blur(8px)', { o: wp.style.opacity, f: wp.style.filter })
@@ -428,7 +428,7 @@ section('wallpaper, import, counters, brand colour (found by the live check)')
   check('...and the button text on it is still readable', T.ratio(dim.onAcc, dim.fill) >= 4.5)
   const white = T.makeTheme('light', { acc: '#FFFFFF', ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
   check('a white accent on the light scheme is darkened the same way', T.ratio(white.brand, white.l1) >= 3)
-  check('the neutral brand (no accent) is left exactly as DSH has it', T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#F9FAFB' && T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#0F1115')
+  check('the neutral brand (no accent): the warm off-white on dark, DSH\'s near-black on light', T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#F2F1EC' && T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#0F1115')
   const strong = T.ACCS.every((a) => ['light', 'dark'].every((m) => { const t = T.makeTheme(m, { acc: a, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }); return T.ratio(t.brand, t.l1) >= 3 }))
   check('every accent dot of the page gives a brand colour ≥ 3:1 on both schemes', strong)
   const link1 = T.makeTheme('light', { acc: null, ov: {}, lvl: 1, cb: false, tint: 0, dom: '' })
@@ -1723,7 +1723,34 @@ section('boot sheet (anti-flash v2)')
   states.push({ ...T.DEF, skin: 'custom', radius: 'sharp', ov: { 'light:base': '#abcdef' } })
   const refused = states.map((S) => cleanBoot(T.bootSnapshot(S))).filter((r) => r.ok !== true).map((r) => r.error)
   check('every theme, accent, contrast level and corner style passes the host grammar (' + states.length + ' looks)', refused.length === 0, refused)
-  check('and the natural DSH look posts only the default font to paint', (() => { const n = T.bootSnapshot(T.DEF); return Object.keys(n.tokens).length === 0 && n.font === T.FONTS[0].stack })())
+  const nat = cleanBoot(T.bootSnapshot(T.DEF))
+  check('the default look posts its font and the warm dark scheme alone (no light value)', nat.ok === true && nat.snapshot.font === T.FONTS[0].stack && nat.snapshot.tokens['--dsw-alias-bg-base'].dark === '#262624' && Object.values(nat.snapshot.tokens).every((p) => p.light === undefined), nat.ok === true ? Object.keys(nat.snapshot.tokens).length : nat.error)
+  const natSheet = renderBootCss(nat.snapshot)
+  check('...so the first-paint sheet has no light rule', !natSheet.includes('body:not([data-ds-dark-theme])') && natSheet.includes('html body[data-ds-dark-theme]{--dsw-alias-bg-base:#262624;'), natSheet.slice(0, 120))
+  {
+    // The default dark scheme (mock-up of 2026-11-26): the warm grey, readable, and only while no theme is on.
+    const d = T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
+    check('warm dark: chat, sidebar, composer, level above and text are the mock-up\'s', d.base === '#262624' && d.side === '#1F1E1D' && d.input === '#30302E' && d.l3 === '#3A3A37' && d.t1 === '#F2F1EC' && d.t3 === '#A9A79E')
+    const pairs = [['t1', 'base', 7], ['t1', 'input', 7], ['t2', 'base', 7], ['t3', 'base', 4.5], ['t3', 'input', 4.5], ['t3', 'side', 4.5], ['t3', 'l3', 4.5], ['t4', 'base', 4.5], ['t4', 'side', 4.5], ['link', 'base', 4.5], ['link', 'input', 4.5], ['onBrand', 'brand', 7], ['err', 'base', 4.5]]
+    const low = pairs.filter(([a, b, min]) => T.ratio(d[a], d[b]) < min).map(([a, b]) => a + ' on ' + b + ' ' + T.ratio(d[a], d[b]).toFixed(2))
+    check('warm dark: every text colour reads on the surfaces it is drawn on', low.length === 0, low)
+    const l = T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
+    check('the light scheme does not change', l.base === '#FFFFFF' && l.side === '#F9FAFB' && l.t1 === '#0F1115' && l.input === '#FFFFFF')
+    const cool = ['#151517', '#1B1B1C', '#212123', '#232324', '#2C2C2E', '#353638', '#43454A', '#61666B']
+    const rule = T.warmCss()
+    check('warm dark: the rule is dark only, one point above the engine\'s, and holds no cool grey', /^html\[data-kbth-warm\] body\[data-ds-dark-theme\]\{--dsw-/.test(rule) && cool.every((c) => !rule.toUpperCase().includes(c)), cool.filter((c) => rule.toUpperCase().includes(c)))
+    // the fake page has no <html>: one is lent for this check
+    const attrs = {}
+    const had = globalThis.document.documentElement
+    globalThis.document.documentElement = { setAttribute: (n, v) => { attrs[n] = String(v) }, removeAttribute: (n) => { delete attrs[n] } }
+    const { ctx } = mkCtx()
+    T.appliquerJetons(ctx.theme, T.DEF)
+    const on = attrs['data-kbth-warm']
+    T.appliquerJetons(ctx.theme, { ...T.DEF, ...T.skinPatch(T.SKINS.find((sk) => sk.id !== 'dsh')) })
+    const off = attrs['data-kbth-warm']
+    globalThis.document.documentElement = had
+    check('the mark of the warm scheme is on with no theme and off with a theme applied', on === '1' && off === undefined, [on, off])
+  }
   const themed = { ...T.DEF, ...T.skinPatch(T.SKINS.find((sk) => sk.id !== 'dsh')) }
   const { ctx: themedCtx, calls: themedCalls } = mkCtx()
   T.appliquerJetons(themedCtx.theme, themed)

@@ -107,7 +107,8 @@ window.__ModuleLoader__.load({
       // Official condensed sheet — light / dark, values as they are.
       const TK = {
         light: { base: '#FFFFFF', l1: '#FFFFFF', l2: '#FFFFFF', l3: '#FFFFFF', platform: '#F5F6F7', overlay: '#E9ECF2', b1: '#0000000A', b2: '#0000001A', b3: '#0000001F', b4: '#00000029', brand: '#0F1115', onBrand: '#FFFFFF', t1: '#0F1115', t2: '#61666B', t3: '#81858C', t4: '#ADB2B8', link: '#4176E6', hov: '#2631480F', act: '#2631481A', err: '#EC1313', ok: '#22C55E', warn: '#F59E0B', biz: '#4176E6', side: '#F9FAFB', navAct: '#EBEEF2', navHov: '#F1F3F5', input: '#FFFFFF', selector: '#F5F6F7', code: '#F9FAFB', codeBanner: '#F9FAFB', inline: '#FAFAFA', tipBg: '#2C2C2E', okSoft: '#E6FAED', errSoft: '#FEE2E2', warnSoft: '#FEF5E7', bizSoft: '#E4EDFD', okTx: '#15803D', warnTx: '#B45309', off: '#CFD3D6' },
-        dark: { base: '#151517', l1: '#232324', l2: '#2C2C2E', l3: '#353638', platform: '#353638', overlay: '#61666B', b1: '#FFFFFF0F', b2: '#FFFFFF1F', b3: '#FFFFFF29', b4: '#FFFFFF33', brand: '#F9FAFB', onBrand: '#0F1115', t1: '#F9FAFB', t2: '#CFD3D6', t3: '#ADB2B8', t4: '#81858C', link: '#7AAAFF', hov: '#FFFFFF14', act: '#FFFFFF24', err: '#F25A5A', ok: '#22C55E', warn: '#F59E0B', biz: '#7AAAFF', side: '#1B1B1C', navAct: '#43454A', navHov: '#2C2C2E', input: '#2C2C2E', selector: '#353638', code: '#1B1B1C', codeBanner: '#2C2C2E', inline: '#292929', tipBg: '#43454A', okSoft: '#233C2C', errSoft: '#570C0C', warnSoft: '#27241F', bizSoft: '#34415B', okTx: '#4ED17E', warnTx: '#F7AD31', off: '#61666B' }
+        // The dark scheme is a warm grey, close to Claude's (mock-up of 2026-11-26, « Web: lighter dark mode »): chat #262624, sidebar #1F1E1D, composer and cards #30302E, the level above #3A3A37, text #F2F1EC, muted #A9A79E.
+        dark: { base: '#262624', l1: '#2B2B29', l2: '#30302E', l3: '#3A3A37', platform: '#3A3A37', overlay: '#6B6A63', b1: '#FFFFFF0F', b2: '#FFFFFF1F', b3: '#FFFFFF29', b4: '#FFFFFF33', brand: '#F2F1EC', onBrand: '#1F1E1D', t1: '#F2F1EC', t2: '#CFCDC4', t3: '#A9A79E', t4: '#918F86', link: '#7AAAFF', hov: '#FFFFFF14', act: '#FFFFFF24', err: '#F25A5A', ok: '#22C55E', warn: '#F59E0B', biz: '#7AAAFF', side: '#1F1E1D', navAct: '#454541', navHov: '#30302E', input: '#30302E', selector: '#3A3A37', code: '#1F1E1D', codeBanner: '#30302E', inline: '#353532', tipBg: '#454541', okSoft: '#233C2C', errSoft: '#570C0C', warnSoft: '#27241F', bizSoft: '#34415B', okTx: '#4ED17E', warnTx: '#F7AD31', off: '#6B6A63' }
       }
       const SURF = ['base', 'l1', 'l2', 'l3', 'side', 'input', 'code', 'codeBanner', 'navAct', 'navHov', 'selector', 'platform']
 
@@ -1075,6 +1076,30 @@ window.__ModuleLoader__.load({
 
       /** The schemes in which the look sets its OWN brand colour: an accent (every scheme) or a `<scheme>:brand` override (Ember, the Advanced editor). The
        *  Kybernos accent (kybernos-plugin, `--kybernos-accent`) is the brand orange unless the look says otherwise; this is how it says so (makeTheme: the same test). */
+      // ── The default dark scheme (no theme applied) ───────────────────────────────────────────────────
+      // « No theme » passes DSH's own tokens through; its dark ones are a cool near-black. The default look is the warm grey of TK.dark: the 17 pilotable tokens, then every other surface, text and line
+      // of the engine's dark scheme that was a cool grey (measured on 0.2.3-alpha.2). Dark only: the light scheme stays DSH's. A theme the person applies is untouched by this list.
+      const WARM_EXTRA = {
+        'alias-bg-document-preview': '#262624', 'alias-bg-multi-select': '#2B2B29', 'alias-bg-module-platform': '#3A3A37', 'alias-bg-overlay': '#6B6A63',
+        'alias-card-fill': '#30302E', 'alias-card-fill-hover': '#363634', 'alias-settings-card-fill': '#30302E', 'alias-hovercard-bg': '#30302E',
+        'alias-button-elevated-fill': '#454541', 'alias-button-floating-fill': '#30302E', 'alias-button-floating-hover': '#3A3A37', 'alias-button-ghost-active-fill': '#454541', 'alias-button-ghost-active-hover': '#6B6A63', 'alias-button-ghost-active-border': '#918F86', 'alias-button-primary-dimmed': '#454541',
+        'alias-illustration-background': '#30302E', 'alias-illustration-backing': '#454541', 'alias-illustration-inset': '#454541', 'alias-illustration-shadow': '#454541', 'alias-illustration-surface': '#6B6A63',
+        'alias-interactive-bg-hover-solid': '#3A3A37', 'alias-markdown-citation': '#3A3A37', 'alias-markdown-code-block-banner': '#30302E', 'alias-markdown-code-segment-selected': '#3A3A37', 'alias-markdown-code-segment-unselected': '#1F1E1D', 'alias-markdown-inline-code': '#353532', 'alias-markdown-placeholder': '#30302E', 'alias-markdown-tag': '#30302E',
+        'alias-menu-group-header-fill': '#3A3A37F0', 'alias-onboarding-secondary-fill': '#4A4A45', 'alias-scrollbar-bg-l1': '#44443F', 'alias-scrollbar-bg-l2': '#5A5A54', 'alias-scrollbar-hover-l1': '#5A5A54', 'alias-scrollbar-hover-l2': '#6C6B65', 'alias-state-idle-primary': '#5A5A54', 'alias-toast-bg': '#454541', 'alias-tooltip-bg': '#454541',
+        'menu-surface-fill': '#3A3A37A3', 'specific-menu': '#3A3A37A3', 'specific-bubble': '#30302E', 'specific-bubble-highlight': '#454541', 'specific-guide-hero': '#44443F', 'specific-login-input': '#1F1E1D', 'specific-selector': '#3A3A37', 'specific-sidebar-nav-item-active': '#454541', 'specific-sidebar-nav-item-active-accent': '#3A3A37', 'specific-tip': '#3A3A37',
+        'alias-border-l2': '#3D3D3A', 'alias-border-selected': '#A9A79E',
+        'alias-brand-primary-invert': '#F2F1EC', 'alias-brand-text': '#F2F1EC', 'alias-label-primary-bluish': '#F2F1EC', 'alias-label-primary-dimmed': '#E6E5DF', 'alias-label-primary-foreground': '#1F1E1D', 'alias-label-primary-inverted': '#3A3A37', 'alias-label-dimmed': '#454541', 'alias-label-document-preview': '#CFCDC4',
+        'alias-menu-icon': '#E6E5DF', 'alias-hovercard-label-secondary': '#CFCDC4', 'alias-hovercard-label-tertiary': '#A9A79E'
+      }
+      const warmDark = () => {
+        const out = {}
+        for (const [k, , css] of TOKMAP) out['--dsw-' + css] = TK.dark[k]
+        for (const k of Object.keys(WARM_EXTRA)) out['--dsw-' + k] = WARM_EXTRA[k]
+        return out
+      }
+      // Only while « no theme » is on (`data-kbth-warm`, appliquerJetons); one point of specificity above DSH's own dark rule.
+      const warmCss = () => 'html[data-kbth-warm] body[data-ds-dark-theme]{' + Object.entries(warmDark()).map(([n, v]) => n + ':' + v).join(';') + '}'
+
       const accentsPropres = (S) => (estNaturel(S) ? [] : ['light', 'dark'].filter((mode) => Boolean(S.acc) || Boolean(S.ov && S.ov[mode + ':brand'])))
 
       // ── Wallpaper: filters, fit (also used by the glass preview) ─────────────
@@ -1158,7 +1183,10 @@ window.__ModuleLoader__.load({
       /** What the host paints first: the same layer and font as the ones applied here, from the same function. */
       const bootSnapshot = (S) => {
         const f = FONTS.find((x) => x.id === S.fontText) || FONTS[0]
-        return { v: 1, tokens: jetonsDe(S) || {}, font: typeof f.stack === 'string' ? f.stack : null }
+        let tokens = jetonsDe(S)
+        // « No theme »: the first paint carries the warm dark scheme alone (a pair with no `light`), so the page does not flash DSH's near-black.
+        if (tokens === null) { tokens = {}; for (const [n, v] of Object.entries(warmDark())) tokens[n] = { dark: v } }
+        return { v: 1, tokens, font: typeof f.stack === 'string' ? f.stack : null }
       }
       const bootHostUrl = () => { try { return new URL('kybernos-theme/boot', document.baseURI).pathname } catch (e) { return '/kybernos-theme/boot' } }
       let bootEnvoye = ''
@@ -1192,6 +1220,7 @@ window.__ModuleLoader__.load({
           else document.documentElement.removeAttribute('data-kbth-brand')
         } catch (e) { /* not in a browser */ }
         const jetons = jetonsDe(S)
+        try { if (jetons === null) document.documentElement.setAttribute('data-kbth-warm', '1'); else document.documentElement.removeAttribute('data-kbth-warm') } catch (e) { /* not in a browser */ }
         if (jetons === null) { retirerFeuilleBoot(); return }
         try { layerDispose = themeSvc.overrideTokens('kybernos-theme', jetons); retirerFeuilleBoot() } catch (e) { layerDispose = null }
       }
@@ -6007,7 +6036,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, TAB_W, TAB_H, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
-          appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, BOOT_ID,
+          appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,
           PRESET_FORMAT, PRESET_GROUPS, PRESET_KEYS, PRESET_LIMIT, PRESET_ID, LIB_KEY, lib, libClean, libRead, libWrite, libSet, libAdd, libPatch, libRemove, libPull, libFreeName, libNameTaken,
           gal, galTheme, galClean, galLoad, galRefresh, galInstalled, galInstall, galUpdate, galOnlineText, kbLang,
           presetSettings, presetRecord, presetFromState, presetFile, presetFromFileText, settingsDirty, skinSettings, groupsOf, fileSlug,
@@ -6062,6 +6091,18 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => styles.insert(figtreeCss(figtreeBase())), 'kybernos-theme: Figtree faces')
           } catch (e) {
             try { console.error('[kybernos-theme] default font not declared', e) } catch (e2) { /* console indisponible */ }
+          }
+
+          // The default dark scheme (see warmCss), declared before the state applies: the boot sheet goes as soon as `data-kbth-warm` is set.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
+              ctx.effect(() => {
+                const off = styles.insert(warmCss())
+                return () => { try { document.documentElement.removeAttribute('data-kbth-warm') } catch (e) { /* not in a browser */ } if (typeof off === 'function') off() }
+              }, 'kybernos-theme: warm dark scheme')
+            }
+          } catch (e) {
+            try { console.error('[kybernos-theme] default dark scheme not declared', e) } catch (e2) { /* console indisponible */ }
           }
 
           // The persisted state applies AS SOON AS ACTIVATED: when the page is

@@ -168,6 +168,14 @@ layer is in place, so the sheet can never outvote a later choice.
 - Without the seam (a DSH that does not emit `webserver/index-inject`) nothing is injected and the page
   behaves as before.
 
+## The default dark scheme (warm grey)
+
+With no theme applied, the dark scheme is a warm grey (chat `#262624`, sidebar `#1F1E1D`, message box and cards `#30302E`, the level above
+`#3A3A37`, text `#F2F1EC`, muted text `#A9A79E`), on a computer and on a phone. `TK.dark` holds the 17 pilotable tokens; `WARM_EXTRA` the other
+surfaces, lines and texts of DSH's dark scheme that were a cool grey (measured on engine 0.2.3-alpha.2: a token the engine adds later keeps its
+own colour). The rule is drawn only while `<html data-kbth-warm>` is set, that is with no theme on; a theme still posts its 17 tokens alone. The
+boot sheet carries it as dark-only pairs, so the first paint is warm too. The light scheme is DSH's, unchanged.
+
 ## The Kybernos accent (orange unless the look has its own colour)
 
 The Suite, Workers, the core's switches and the Composio filter pill draw their switches, active tabs, accent buttons and kicker lines with one token,
