@@ -44,6 +44,28 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
   ok('pin, rename and fold reuse the sidebar calls and sit in the header actions slot')
 }
 
+// 2b. the same actions as the first rows of DSH's « More actions » menu (mock-up of 2026-11-26)
+{
+  const m = /\/\/ <chat-fold-native:begin>[^\n]*\n([\s\S]*?)\/\/ <chat-fold-native:end>/.exec(block)
+  assert.ok(m !== null, 'the pure block exists')
+  const kbFoldNativeRows = new Function(m[1] + '\nreturn kbFoldNativeRows')()
+  const ran = []
+  const header = (pinned, open) => ({ pinned: () => pinned, open: () => open, pin: () => ran.push('pin'), rename: () => ran.push('rename'), toggle: () => ran.push('toggle') })
+  const t = (key) => key
+  const rows = kbFoldNativeRows(header(false, false), true, t)
+  assert.deepEqual(rows.map((r) => [r.id, r.label, r.icon.key]), [['pin', 'kbfold.pin', 'kybernos.chat-fold.pin'], ['rename', 'kbfold.rename', 'kybernos.chat-fold.rename'], ['toggle', 'kbfold.show', 'kybernos.chat-fold.toggle']])
+  for (const r of rows) r.run()
+  assert.deepEqual(ran, ['pin', 'rename', 'toggle'])
+  assert.deepEqual(kbFoldNativeRows(header(true, true), true, t).map((r) => r.label), ['kbfold.unpin', 'kbfold.rename', 'kbfold.hide'])
+  assert.deepEqual(kbFoldNativeRows(header(false, false), false, t).map((r) => r.id), ['pin', 'rename'], 'a narrow window has nothing to fold')
+  assert.deepEqual(kbFoldNativeRows(undefined, true, t), [], 'no mounted header, no row')
+  assert.match(block, /id: 'kybernos\.chat-fold', target: 'sessionHeader', order: 10,/, 'above the engine\u2019s own rows')
+  assert.match(css, /@media \(min-width:701px\)\{\s*\.kbfold-root\.kbfold-native\{align-self:stretch\}\s*\.kbfold-root\.kbfold-native > \.kbfold-btn\{display:none\}/, 'the buttons stay in the page but are not drawn, only when the menu took them')
+  assert.match(block, /className: 'kbfold-root' \+ \(kbFoldMenu\.on === true \? ' kbfold-native' : ''\)/, 'an engine without the menu keeps the buttons')
+  assert.match(css, /\[role="menuitem"\]:has\(\[data-kb="fold-last"\]\)::after\{[^}]*border-top/, 'a line closes the group, as in the mock-up')
+  ok('with the engine\u2019s menu: Pin / Unpin, Rename, Show chat tools are its first rows, and the title keeps no button')
+}
+
 // 3. folding leaves Journal / Trajectory first, so the chat is never stuck on a view with no tab
 {
   assert.match(block, /const fold = \(\) => \{[\s\S]*kbLeaveToChatTab\([\s\S]*kbFoldSet\(false\)/, 'fold goes back to the first tab, then folds')

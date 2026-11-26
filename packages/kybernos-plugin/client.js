@@ -32822,6 +32822,37 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const tabs = head !== null && head !== undefined ? head.querySelectorAll('[role="tablist"] > [role="tab"]') : []
       if (tabs.length > 0 && tabs[0].getAttribute('aria-selected') !== 'true') tabs[0].click()
     }
+    // ── The same three actions as the first rows of DSH's « More actions » menu (mock-up of 2026-11-26, « Web: cleaner chat header ») ──
+    // With the engine's menu service nothing is left beside the title: the buttons stay in the page, not drawn (the phone layer presses them, kybernos-mobile `foldButton`), and the rename window still
+    // opens under the title. An engine without the service keeps the buttons.
+    const kbFoldActions = new Map() // bare session id -> the actions of the header that is mounted
+    const kbFoldMenu = { on: false }
+    const kbFoldMenuSet = (on) => {
+      if (kbFoldMenu.on === on) return
+      kbFoldMenu.on = on
+      for (const fn of [...kbFold.listeners]) { try { fn() } catch (e) { /* one failing subscriber does not stop the others */ } }
+    }
+    // <chat-fold-native:begin> the rows (pure: test-chat-fold.mjs plays this block on its own)
+    const KB_FOLD_ICON_PREFIX = 'kybernos.chat-fold.'
+    /** Pin, Rename and, on a wide screen only (folding is a wide-screen rule), Show chat tools. No mounted header: no row. */
+    const kbFoldNativeRows = (a, wide, t) => {
+      if (a === undefined || a === null) return []
+      const row = (id, label, run) => ({ id, label, icon: { key: KB_FOLD_ICON_PREFIX + id }, run: () => { run() } })
+      const out = [row('pin', t(a.pinned() === true ? 'kbfold.unpin' : 'kbfold.pin'), a.pin), row('rename', t('kbfold.rename'), a.rename)]
+      if (wide === true) out.push(row('toggle', t(a.open() === true ? 'kbfold.hide' : 'kbfold.show'), a.toggle))
+      return out
+    }
+    // <chat-fold-native:end>
+    const kbFoldPinIcon = (size) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+      KB_PINS_GLYPHS.pin.stroke.map((d, i) => h('path', { key: 's' + i, d, stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' })),
+      KB_PINS_GLYPHS.pin.fill.map((d, i) => h('path', { key: 'f' + i, d, fill: 'currentColor' })))
+    const KbFoldMenuIcon = (props) => {
+      const key = props !== undefined && props !== null && props.icon !== undefined && props.icon !== null && typeof props.icon.key === 'string' ? props.icon.key : ''
+      if (key === KB_FOLD_ICON_PREFIX + 'pin') return kbFoldPinIcon(18)
+      if (key === KB_FOLD_ICON_PREFIX + 'rename') return Icon('pencil', 18)
+      // the mark the line under the three rows is drawn from (style below)
+      return h('span', { 'data-kb': 'fold-last', style: { display: 'contents' } }, Icon('cardLines', 18))
+    }
     const KbChatFold = (props) => {
       const sessionId = (props !== undefined && props !== null && typeof props.sessionId === 'string') ? props.sessionId : ''
       const tickPair = React.useState(0)
@@ -32867,6 +32898,23 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         }
       }, [renaming])
 
+      // What the menu rows do, always on the latest render.
+      const live = React.useRef(null)
+      React.useEffect(() => {
+        if (sessionId === '') return undefined
+        const key = kbFoldBare(sessionId)
+        const actions = {
+          pinned: () => live.current !== null && live.current.pinned === true,
+          open: () => kbFold.open === true,
+          pin: () => { if (live.current !== null) live.current.pin() },
+          // after the menu has closed and given the focus back, so the field keeps it
+          rename: () => { setTimeout(() => { if (live.current !== null) live.current.rename() }, 120) },
+          toggle: () => { if (live.current !== null) live.current.toggle() },
+        }
+        kbFoldActions.set(key, actions)
+        return () => { if (kbFoldActions.get(key) === actions) kbFoldActions.delete(key) }
+      }, [sessionId])
+
       if (sessionId === '') return null
       const open = kbFold.open === true
       const pinned = kbPinsState.sessions.some((x) => kbFoldBare(x) === kbFoldBare(sessionId))
@@ -32897,7 +32945,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const glyph = KB_PINS_GLYPHS.pin
       const pinLabel = kbt(pinned === true ? 'kbfold.unpin' : 'kbfold.pin')
       const toggleLabel = kbt(open === true ? 'kbfold.hide' : 'kbfold.show')
-      return h('div', { className: 'kbfold-root', ref: racine, 'data-kb': 'chat-fold' },
+      const togglePin = () => { kbPinsToggle('session', sessionId, pinned !== true) }
+      const toggle = () => { if (open === true) fold(); else kbFoldSet(true) }
+      live.current = { pinned, pin: togglePin, rename: startRename, toggle }
+      return h('div', { className: 'kbfold-root' + (kbFoldMenu.on === true ? ' kbfold-native' : ''), ref: racine, 'data-kb': 'chat-fold' },
         h('button', {
           type: 'button',
           className: 'kbfold-btn' + (pinned === true ? ' on' : ''),
@@ -32905,7 +32956,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           'aria-pressed': pinned === true,
           'aria-label': pinLabel,
           title: pinLabel,
-          onClick: () => { kbPinsToggle('session', sessionId, pinned !== true) },
+          onClick: togglePin,
         }, h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
           glyph.stroke.map((d, i) => h('path', { key: 's' + i, d, stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', fill: pinned === true ? 'currentColor' : 'none' })),
           glyph.fill.map((d, i) => h('path', { key: 'f' + i, d, fill: 'currentColor' })))),
@@ -32926,7 +32977,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           'aria-pressed': open === true,
           'aria-label': toggleLabel,
           title: toggleLabel,
-          onClick: () => { if (open === true) fold(); else kbFoldSet(true) },
+          onClick: toggle,
         }, Icon('cardLines', 17)),
         renaming === true
           ? h('form', {
@@ -32951,6 +33002,33 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
       { name: 'conversation.session.header.actions', id: 'kybernos-chat-fold', order: 1 }, KbChatFold)),
     'kybers: chat header toggle, pin and rename')
+    try {
+      ctx.inject(['slots', 'contextMenus'], (scope) => {
+        const menus = scope.contextMenus
+        if (menus === null || menus === undefined || typeof menus.register !== 'function') return
+        scope.effect(() => {
+          const icons = []
+          for (const id of ['pin', 'rename', 'toggle']) {
+            const key = KB_FOLD_ICON_PREFIX + id
+            try { icons.push(scope.slots.inject('contextMenu.icon', () => scope.slots.register({ name: 'contextMenu.icon', key }, KbFoldMenuIcon))) } catch (e) { /* the row shows without its icon */ }
+          }
+          let off = null
+          try {
+            // order 10: above DSH's own rows (its export starts at 100)
+            off = menus.register({
+              id: 'kybernos.chat-fold', target: 'sessionHeader', order: 10,
+              resolve: ({ sessionId }) => kbFoldNativeRows(kbFoldActions.get(kbFoldBare(sessionId)), typeof window.matchMedia !== 'function' || window.matchMedia('(min-width:701px)').matches === true, kbt),
+            })
+            kbFoldMenuSet(true)
+          } catch (e) { /* refused (a duplicate id): the buttons stay beside the title */ }
+          return () => {
+            kbFoldMenuSet(false)
+            if (off !== null) { try { off() } catch (e) { /* gone */ } }
+            for (const d of icons) { try { if (typeof d === 'function') d() } catch (e) { /* gone */ } }
+          }
+        }, 'kybers: pin, rename and chat tools in the native « More actions » menu')
+      })
+    } catch (e) { /* an engine without the menu service: the buttons stay beside the title */ }
     ctx.effect(() => styles.insert(`
 /* ── Chat header toggle (mockup variant A) ───────────────────────────────────
    The three buttons sit first in the actions row, right after the title. Hiding
@@ -32982,6 +33060,14 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
   html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > [data-kb="changes"][data-state="ok"],
   html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > [data-kb="changes"][data-state="unavailable"]{display:none!important}
 }
+/* The actions are rows of « … »: no button beside the title. The root keeps the row's height, so the rename window opens under the title. */
+@media (min-width:701px){
+  .kbfold-root.kbfold-native{align-self:stretch}
+  .kbfold-root.kbfold-native > .kbfold-btn{display:none}
+}
+/* A line under the third row, as the menu draws its own: a contribution can only ask for one above its rows. */
+[role="menu"] [role="menuitem"]:has([data-kb="fold-last"]){position:relative;margin-bottom:6.5px}
+[role="menu"] [role="menuitem"]:has([data-kb="fold-last"])::after{content:"";position:absolute;inset-inline:8px;bottom:-3.5px;border-top:.5px solid var(--dsw-alias-border-l2)}
 @media (max-width:700px){.kbfold-root{display:none}}
 `), 'kybers: styles chat header toggle')
     // ── Chip « Équipes » : popover S1 de la maquette Crew v2 (plan WP1) ──────
