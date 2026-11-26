@@ -27,6 +27,7 @@ import { createRequire } from 'node:module'
 import { SETTINGS_KEYS, sanitizeLibrary } from './preset-store.mjs'
 import { A11Y_KEYS, sanitizeDocument } from './themes-catalogue.mjs'
 import { cleanBoot, renderBootCss } from './boot-store.mjs'
+import { figtreeCss } from './figtree.mjs'
 
 let pass = 0
 let fail = 0
@@ -135,7 +136,9 @@ section('catalogues')
   check('every wallpaper has CSS and a valid dominant colour (or none)', T.WPS.every((w) => w.css !== '' && (w.dom === '' || T.HEX(w.dom) !== null)))
   check('every accent in the palette is a valid hex', T.ACCS.every((a) => T.HEX(a) !== null))
   check('every theme accent / override is a valid hex', T.SKINS.every((s) => (s.acc === null || T.HEX(s.acc) !== null) && Object.values(s.ov || {}).every((v) => T.HEX(v) !== null)))
-  check('every font has a name; a null stack only for the DSH default', T.FONTS.every((f) => f.name !== '' && (f.stack !== null || f.id === 'dsh')))
+  check('every font has a name and a stack', T.FONTS.every((f) => f.name !== '' && typeof f.stack === 'string' && f.stack !== ''))
+  check('the default font is Figtree, with the device\'s font behind it (Arabic and other scripts fall through)', T.DEF.fontText === 'dsh' && T.FONTS[0].id === 'dsh' && /^'Figtree', system-ui, .*sans-serif$/.test(T.FONTS[0].stack), T.FONTS[0].stack)
+  check('the browser half declares the same files, the same way, as the host half', T.figtreeCss('/x/') === figtreeCss('/x/'))
   const tokKeys = new Set(T.TOKMAP.map((t) => t[0]))
   check('17 pilotable tokens, each mapped to a --dsw variable', T.TOKMAP.length === 17 && T.TOKMAP.every((t) => /^(alias|specific)-[a-z0-9-]+$/.test(t[2])))
   check('every legacy-pack override key targets a pilotable token', T.SKINS.every((s) => Object.keys(s.ov || {}).every((k) => tokKeys.has(k.split(':')[1]))))
@@ -273,7 +276,8 @@ section('boot: what is applied, what is not')
 
   let m = boot(null)
   check('fresh profile: no token layer is stacked (DSH looks native)', m.calls.overrideTokens.length === 0)
-  check('fresh profile: no wallpaper element, no font tag', dom.bodyKids.length === 0 && !dom.head.some((e) => /--dsw-font-family/.test(e.textContent)))
+  check('fresh profile: no wallpaper element', dom.bodyKids.length === 0)
+  check('fresh profile: Figtree is declared from the plugin\'s own route and set, nothing outside the machine', dom.head.some((e) => /@font-face\{font-family:'Figtree'/.test(e.textContent) && /url\('\/kybernos-theme\/vendor\/figtree\/figtree-latin-wght-normal\.woff2'\)/.test(e.textContent) && !/https?:/.test(e.textContent)) && dom.head.some((e) => /^:root,body\{--dsw-font-family:'Figtree'/.test(e.textContent)))
   check('boot NEVER writes the text size (DSH persists and restores it itself)', m.calls.setFontSize.length === 0, m.calls.setFontSize)
   check('boot NEVER calls setTheme (it would overwrite the user\'s last light/dark choice)', m.calls.setTheme.length === 0)
   check('the settings section is registered once, id kybernos-theme, order 1', m.calls.sections.length === 1 && m.calls.sections[0].id === 'kybernos-theme' && m.calls.sections[0].order === 1 && m.calls.sections[0].name === 'settings.section')
@@ -1719,7 +1723,7 @@ section('boot sheet (anti-flash v2)')
   states.push({ ...T.DEF, skin: 'custom', radius: 'sharp', ov: { 'light:base': '#abcdef' } })
   const refused = states.map((S) => cleanBoot(T.bootSnapshot(S))).filter((r) => r.ok !== true).map((r) => r.error)
   check('every theme, accent, contrast level and corner style passes the host grammar (' + states.length + ' looks)', refused.length === 0, refused)
-  check('and the natural DSH look posts nothing to paint', (() => { const n = T.bootSnapshot(T.DEF); return Object.keys(n.tokens).length === 0 && n.font === null })())
+  check('and the natural DSH look posts only the default font to paint', (() => { const n = T.bootSnapshot(T.DEF); return Object.keys(n.tokens).length === 0 && n.font === T.FONTS[0].stack })())
   const themed = { ...T.DEF, ...T.skinPatch(T.SKINS.find((sk) => sk.id !== 'dsh')) }
   const { ctx: themedCtx, calls: themedCalls } = mkCtx()
   T.appliquerJetons(themedCtx.theme, themed)

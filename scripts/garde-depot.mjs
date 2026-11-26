@@ -8,7 +8,15 @@ import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const MAX_BYTES = 4 * 1024 * 1024
-const MEDIA = /\.(png|jpe?g|gif|webp|mp4|mov|wav|mp3|ttf|otf|pdf)$/i
+const MEDIA = /\.(png|jpe?g|gif|webp|mp4|mov|wav|mp3|ttf|otf|woff2?|eot|pdf)$/i
+// The font exception (AGENTS.md rule 4), decided 2026-11-26 with the default font: the four files of Figtree (SIL OFL 1.1, its licence beside them) that
+// kybernos-theme serves from the machine itself. These four names, in that one folder; any other font file is an error.
+export const FONT_MAX = 64 * 1024
+const FONT_PATH = /^packages\/kybernos-theme\/vendor\/figtree\/figtree-latin(-ext)?-wght-(normal|italic)\.woff2$/
+/** A tracked file of the default font, at most FONT_MAX. */
+export const isAllowedFont = (file, size) => FONT_PATH.test(file) && size <= FONT_MAX
+/** Whether the first bytes are a WOFF2's. */
+export const looksLikeWoff2 = (bytes) => bytes.length >= 4 && bytes.toString('latin1', 0, 4) === 'wOF2'
 // The ONE media exception (AGENTS.md rule 4): the cover picture of a shipped theme, a small JPEG (themes-shipped.mjs serves it). Anywhere else a picture
 // is still an error.
 export const COVER_MAX = 160 * 1024
@@ -87,7 +95,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const f of files) {
     const size = statSync(f).size
     if (MEDIA.test(f)) {
-      if (!isAllowedCover(f, size) && !isAllowedPhoto(f, size)) errors.push(`media file tracked: ${f}`)
+      if (isAllowedFont(f, size)) { if (!looksLikeWoff2(readFileSync(f))) errors.push(`a font that is not a WOFF2: ${f}`) }
+      else if (!isAllowedCover(f, size) && !isAllowedPhoto(f, size)) errors.push(`media file tracked: ${f}`)
       else if (!looksLikeJpeg(readFileSync(f))) errors.push(`a cover or a sample picture that is not a JPEG: ${f}`)
       else if (photoThemeOf(f) !== null) {
         photos.set(photoThemeOf(f), (photos.get(photoThemeOf(f)) ?? 0) + 1)

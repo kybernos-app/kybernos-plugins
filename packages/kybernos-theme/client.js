@@ -426,13 +426,31 @@ window.__ModuleLoader__.load({
 
       const ACCS = ['#4176E6', '#679EFE', '#2DD4BF', '#22A06B', '#34D399', '#F59E0B', '#FB923C', '#EC4899', '#A855F7', '#7C3AED', '#0EA5E9', '#0F1115']
 
-      // Fonts: proven system stacks, applied through --dsw-font-family on :root and on body (since
+      // The default font is Figtree, drawn from this plugin's own files (vendor/figtree/, SIL OFL 1.1) served by the machine itself:
+      // no request to a font service. Latin only: Arabic and every other script fall through to the device's font. FAMILY, FILES
+      // and the rule repeat figtree.mjs (this file has no imports; test-client.mjs checks they stay identical).
+      const FIGTREE_ROUTE = 'kybernos-theme/vendor/figtree/'
+      const FIGTREE_STACK = "'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      const FIGTREE_LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+      const FIGTREE_LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'
+      const FIGTREE_FACES = [
+        ['figtree-latin-wght-normal.woff2', 'normal', FIGTREE_LATIN],
+        ['figtree-latin-ext-wght-normal.woff2', 'normal', FIGTREE_LATIN_EXT],
+        ['figtree-latin-wght-italic.woff2', 'italic', FIGTREE_LATIN],
+        ['figtree-latin-ext-wght-italic.woff2', 'italic', FIGTREE_LATIN_EXT]
+      ]
+      const figtreeCss = (base) => FIGTREE_FACES.map(([file, style, range]) =>
+        "@font-face{font-family:'Figtree';font-style:" + style + ";font-weight:300 900;font-display:swap;src:url('" + base + file + "') format('woff2');unicode-range:" + range + '}').join('')
+      const figtreeBase = () => { try { return new URL(FIGTREE_ROUTE, document.baseURI).pathname } catch (e) { return '/' + FIGTREE_ROUTE } }
+
+      // Fonts: Figtree, then proven system stacks, applied through --dsw-font-family on :root and on body (since
       // 0.2.1-alpha.2, see appliquerPolice). The catalogue is the studio's 9 fonts plus the 21 of the old
       // “Colour Pack” (kybernos-plugin): nothing disappears, the order follows the sans / serif / mono
-      // groups of the page that was removed.
+      // groups of the page that was removed. The id `dsh` is « the Kybernos default » (stored by every look made before
+      // Figtree, so they all follow it); the engine's own font is the `system-ui` row.
       const FONTS = [
         // Sans serif
-        { id: 'dsh', stack: null },
+        { id: 'dsh', stack: FIGTREE_STACK },
         { id: 'system-ui', stack: 'system-ui, -apple-system, sans-serif' },
         { id: 'sf-pro', name: 'SF Pro Text', stack: "'SF Pro Text', -apple-system, BlinkMacSystemFont, system-ui, sans-serif" },
         { id: 'helvetica', name: 'Helvetica Neue', stack: "'Helvetica Neue', Helvetica, Arial, sans-serif" },
@@ -466,7 +484,7 @@ window.__ModuleLoader__.load({
         { id: 'courier', name: 'Courier New', stack: "'Courier New', Courier, monospace" }
       ]
       named(FONTS, {
-        dsh: ['Kybernos (défaut)', 'Kybernos (default)'],
+        dsh: ['Figtree (Kybernos)', 'Figtree (Kybernos)'],
         'system-ui': ['Système', 'System'],
         mono: ['Mono système', 'System mono']
       })
@@ -5985,7 +6003,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         inject: ['slots', 'theme', 'locale'],
         // Read-only handles for test-client.mjs (same convention as kybernos-language).
         __test: {
-          makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY,
+          makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
           skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, TAB_W, TAB_H, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
@@ -6038,6 +6056,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             const obs = new MutationObserver(() => { marquer() })
             obs.observe(document.body, { childList: true, subtree: true })
           } catch (e) { /* hors navigateur */ }
+          // The default font's files are declared first, whatever font is chosen (a browser downloads a file only when text uses it):
+          // the boot sheet that declares them too is removed as soon as the real layer is in.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => styles.insert(figtreeCss(figtreeBase())), 'kybernos-theme: Figtree faces')
+          } catch (e) {
+            try { console.error('[kybernos-theme] default font not declared', e) } catch (e2) { /* console indisponible */ }
+          }
+
           // The persisted state applies AS SOON AS ACTIVATED: when the page is
           // reloaded, the theme comes back before the user opens the settings
           // (v1 anti-flash — server-side injection will come in v2).

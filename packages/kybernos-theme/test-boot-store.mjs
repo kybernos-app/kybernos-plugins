@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BOOT_ID, FILE_NAME, LIMITS, cleanBoot, readBoot, renderBootCss, serveBoot, writeBoot } from './boot-store.mjs'
+import { FIGTREE_FILES, FIGTREE_ROUTE, figtreeCss } from './figtree.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -47,6 +48,17 @@ console.log('the font stacks the bundle ships')
   check('there are some (the list was read)', stacks.length >= 20, stacks.length)
   const bad = stacks.filter((s) => cleanBoot({ font: s }).ok !== true)
   check('every one passes the grammar', bad.length === 0, bad)
+}
+
+console.log('the default font in the sheet')
+{
+  const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const stack = /const FIGTREE_STACK = "([^"]+)"/.exec(source)?.[1]
+  check('the client\'s default stack was read, and it passes the grammar', typeof stack === 'string' && stack.startsWith("'Figtree', ") && cleanBoot({ font: stack }).ok === true, stack)
+  const sheet = renderBootCss({ v: 1, tokens: {}, font: stack })
+  check('a sheet with the default font declares its four files, then sets it', sheet === figtreeCss() + ':root,body{--dsw-font-family:' + stack + ' !important}', sheet.slice(0, 200))
+  check('every file is named, under the plugin\'s own route, never another host', FIGTREE_FILES.length === 4 && FIGTREE_FILES.every((f) => sheet.includes("url('" + FIGTREE_ROUTE + f + "')")) && !/https?:|\/\//.test(figtreeCss()))
+  check('another font declares nothing of it', !renderBootCss({ v: 1, tokens: {}, font: 'Georgia, serif' }).includes('@font-face'))
 }
 
 console.log('the sheet')

@@ -131,6 +131,7 @@ Simple help card.
 | `index.js` | host | mounts five routes, puts the boot sheet in the index through `webserver/index-inject`, seeds the two skills |
 | `loader-store.mjs` | host | pure `node:fs` store behind `/kybernos-theme/loader-store` |
 | `preset-store.mjs` | host | pure `node:fs` store behind `/kybernos-theme/preset-store` (the theme library) |
+| `figtree.mjs`, `vendor/figtree/` | host | the default font, Figtree (SIL OFL 1.1): its four Latin files and `@font-face` rules, served by this plugin at `/kybernos-theme/vendor/figtree/<file>`; the browser half repeats the rules (one file without imports). Other scripts use the device's font |
 | `boot-store.mjs` | host | the boot sheet: the token layer and font the browser half last applied, validated, stored under `<dsh home>/kybernos/theme-boot.json` and rendered as `<style id="kbth-boot">` (see below) |
 | `themes-catalogue.mjs` | host | pure rules of the gallery's catalogue: shape of a theme, Ed25519 signature, no rollback, shipped vs signed |
 | `themes-gallery.mjs` | host | disk and network behind `/kybernos-theme/gallery` (cache, bounded download, origin guards) |

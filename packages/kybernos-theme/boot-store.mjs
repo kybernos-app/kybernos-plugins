@@ -17,6 +17,7 @@
 // `<dsh home>/kybernos` folder. A damaged file counts as absent; every write is tmp + rename.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { FIGTREE_FAMILY, figtreeCss } from './figtree.mjs'
 
 export const FILE_NAME = 'theme-boot.json'
 export const BOOT_ID = 'kbth-boot'
@@ -69,6 +70,8 @@ export function renderBootCss (snapshot) {
     parts.push('html body[data-ds-dark-theme]{' + names.map((n) => n + ':' + snapshot.tokens[n].dark).join(';') + '}')
   }
   // `body` as well as `:root`: DSH 0.2.1-alpha.2 declares --dsw-font-family again on `body`, which shadows a `:root` rule.
+  // The default font is declared with it (this plugin's own files, figtree.mjs), so the first frame already draws it.
+  if (typeof snapshot.font === 'string' && snapshot.font.indexOf("'" + FIGTREE_FAMILY + "'") === 0) parts.push(figtreeCss())
   if (typeof snapshot.font === 'string' && snapshot.font !== '') parts.push(':root,body{--dsw-font-family:' + snapshot.font + ' !important}')
   return parts.join('')
 }

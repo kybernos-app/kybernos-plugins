@@ -48,6 +48,10 @@ Apache License 2.0 (full text in LICENSE)
 MPL-2.0 OR Apache-2.0, used here under the Apache License 2.0
   - DOMPurify 3.4.2, (c) 2025-2026 Dr.-Ing. Mario Heiderich, Cure53
 
+SIL Open Font License 1.1
+  - Figtree, (c) 2022 The Figtree Project Authors; the full text is in
+    packages/kybernos-theme/vendor/figtree/OFL.txt
+
 
 MIT License
 -----------
