@@ -38685,9 +38685,9 @@ body:not([data-ds-dark-theme]) [data-kbld-level]{--kbld-t:color-mix(in srgb,var(
       const ICONES = {
         'compte': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
         'account': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
-        // The account group (an ID card) and its two pages (a person in a circle; a gift).
-        'account group': '<rect x="2" y="5" width="20" height="14" rx="2" ' + trait + '/><circle cx="8" cy="11" r="2" ' + trait + '/><path d="M5.5 16c.5-1.5 1.4-2 2.5-2s2 .5 2.5 2M14 10h4M14 14h4" ' + trait + '/>',
-        'my account': '<circle cx="12" cy="12" r="10" ' + trait + '/><circle cx="12" cy="10" r="3" ' + trait + '/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" ' + trait + '/>',
+        // The account group and « My account » wear the person of the account menu (the approved mockup); « Referral », its gift.
+        'account group': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
+        'my account': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
         'referral': '<rect x="3" y="8" width="18" height="4" rx="1" ' + trait + '/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" ' + trait + '/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" ' + trait + '/>',
         'apparence': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',
         'appearance': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',

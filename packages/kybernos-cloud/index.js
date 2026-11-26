@@ -2159,8 +2159,10 @@ const budgetWindowView = (w) => {
   if (percent === null) return null
   const at = typeof w.resets_at === 'string' && Number.isFinite(Date.parse(w.resets_at)) ? new Date(Date.parse(w.resets_at)).toISOString() : null
   const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted ? at : null }
+  // `lifted`: the allowance is used up and the space's credit is what lets calls through (the server's `lifted_by_topup`).
+  if (w.lifted_by_topup === true) view.lifted = true
   // A window whose limit is zero is not an allowance that fills and empties: nothing comes back into it (a Free space, once its credit is spent). A flag, not an amount.
-  if (exhausted && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
+  if ((exhausted || view.lifted === true) && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
   return view
 }
 
@@ -2215,8 +2217,9 @@ const personalPlan = async (state) => {
     ? budget.body.windows.map(budgetWindowView).filter((w) => w !== null) : []
   const most = (some) => some.slice().sort((a, b) => b.used_percent - a.used_percent)[0]
   const worst = windows.find((w) => w.exhausted === true) || most(windows.filter((w) => w.kind === 'member')) || most(windows)
-  // `empty`: a window whose limit is zero was never an allowance (a Free space), so the page must not call it « used up ».
-  const usage = worst === undefined ? null : { used_percent: worst.exhausted === true ? 100 : worst.used_percent, exhausted: worst.exhausted === true, ...(worst.empty === true ? { empty: true } : {}) }
+  // `window_seconds`: which allowance the percent speaks of. `empty`: a window whose limit is zero was never an allowance (a Free space), so the page must not call it « used up ».
+  // `lifted`: calls go on, paid from the credit, so the page must not say that nothing is left.
+  const usage = worst === undefined ? null : { used_percent: worst.exhausted === true ? 100 : worst.used_percent, exhausted: worst.exhausted === true, window_seconds: worst.window_seconds, ...(worst.empty === true ? { empty: true } : {}), ...(worst.lifted === true ? { lifted: true } : {}) }
   return { workspace_id: mine.id, key: plan.key, label: plan.label, usage }
 }
 const accountPages = createAccountPages({ apiCall, readState, isConnected, sessionEndedBy, serverIdentity, apiBase: () => resolveApi(), personalPlan })

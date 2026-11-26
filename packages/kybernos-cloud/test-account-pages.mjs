@@ -110,6 +110,10 @@ console.log('the account')
   const none = await account()
   check('a limit of zero is marked as no allowance at all, so the page does not call it used up', none.plan.usage.empty === true && none.plan.usage.exhausted === true && JSON.stringify(none.plan).indexOf('limit') < 0, JSON.stringify(none.plan))
 
+  answers = world({ ['GET /v1/workspaces/' + PERSONAL + '/llm/budget']: { status: 200, body: { windows: [{ kind: 'member', window_seconds: 2419200, scope: 'plan', limit_usd: '0.00', spent_usd: '0.00', used_percent: 100, exhausted: false, lifted_by_topup: true }] } } })
+  const onCredit = await account()
+  check('an allowance the credit lifts is marked, so the page does not say that nothing is left', onCredit.plan.usage.lifted === true && onCredit.plan.usage.empty === true && onCredit.plan.usage.exhausted === false && JSON.stringify(onCredit.plan).indexOf('limit') < 0, JSON.stringify(onCredit.plan))
+
   answers = world({ 'GET /v1/me': { status: 200, body: { name: 'No address' } } })
   const bad = await account()
   check('a profile without an address is not a profile', bad.ok === false && bad.error === 'refuse', JSON.stringify(bad))
