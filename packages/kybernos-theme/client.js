@@ -1458,12 +1458,12 @@ window.__ModuleLoader__.load({
         ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:var(--kbmob-t-row,21px);line-height:1.4'],
         ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:var(--kbmob-t-row,21px)'],
         ['composer-large', [PRES_CARD + ' [data-composer-input]'], 'min-height:60px'],
-        ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:48px;height:48px;min-width:48px;min-height:48px'],
+        ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:46px;height:46px;min-width:46px;min-height:46px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"] svg', PRES_CARD + ' button[class*="_primary"] svg'], 'width:24px;height:24px'],
-        // The model chip (list item 24, the mock-up's composer block): 15 px in a 48 px frame, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
+        // The model chip (mock-up of 2026-11-26): 15.5 px as seen on the screen in a 36 px pill, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
         // overflowing one ends in an ellipsis (the chip gives way before the send button does: it shrinks, the buttons never do).
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:48px;min-height:48px;padding:0 10px 0 12px;gap:6px;font-size:15px;line-height:1.2;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:24px'],
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:36px;min-height:36px;padding:0 12px;gap:6px;font-size:var(--kbmob-t-min,15.5px);line-height:1.2;border:0;border-radius:18px'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:var(--kbmob-t-min,15.5px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
         // The two icons never give way to a long name (a build of the engine lets every span of the seat shrink: measured at 6 px with an overflowing name, the icons were cut).
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-ic', PRES_CARD + ' [data-kb="model-seat"] .kbmsl-chev'], 'flex:none;overflow:visible'],
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] svg'], 'width:16px;height:16px;flex:none'],

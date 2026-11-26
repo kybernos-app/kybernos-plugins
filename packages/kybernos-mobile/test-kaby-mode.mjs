@@ -805,6 +805,11 @@ console.log('what the person reads')
     check('no composer on the page: nothing happens, nothing throws', tEn.placeholderPass(fakeComposer({ noInput: true }).doc, 'x') === false && tEn.placeholderPass({ querySelector () { throw new Error('boom') } }, 'x') === false)
     const el = fakeComposer({ kids: [{ nodeType: 1, childNodes: [] }, { nodeType: 3, nodeValue: 'x' }] })
     check('a placeholder that is not one plain text node is left alone (the engine changed its shape: do not guess)', (tEn.placeholderPass(el.doc, 'Ask Kaby anything'), el.ph.childNodes[1].nodeValue === 'x'))
+    const deep = { nodeType: 3, nodeValue: 'Message or run a task' }
+    const boxed = fakeComposer({ kids: [{ nodeType: 1, childNodes: [deep], firstChild: deep }] })
+    check('the sentence inside the engine\'s slot box (0.2.3) is replaced too', tEn.placeholderPass(boxed.doc, 'Ask Kaby') === true && deep.nodeValue === 'Ask Kaby')
+    const none = fakeComposer()
+    check('no sentence to draw (a wide screen): the engine keeps its own', tEn.placeholderPass(none.doc, null) === false && /Describe/.test(none.textNode.nodeValue) && /Describe/.test(none.attrs['aria-label']))
   }
   {
     const f = fakeComposer()

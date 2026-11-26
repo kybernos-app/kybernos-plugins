@@ -757,6 +757,9 @@ window.__ModuleLoader__.load({
         // own « + » (a list with « File » only, `kaby-mode.mjs`) must open from the focus like a chat's: counted as the home, its tap let the field go and closed the list at once.
         const inKaby = () => { try { const root = document.documentElement; return root !== null && root !== undefined && root.classList !== undefined && root.classList.contains('kb-kaby') } catch (err) { return false } }
         const onHome = () => { try { return !inKaby() && document.querySelector(HOME_MODE_SLOT) !== null } catch (err) { return false } }
+        // In a chat on a phone the access shield is not drawn (mock-up of 2026-11-26): its « + » answers with our sheet too, files and commands first, then this chat's access.
+        const chatAccess = () => { try { return inKaby() || !phone() ? null : document.querySelector('[data-composer-card] [data-slot="conversation.input.permission"] button') } catch (err) { return null } }
+        const plusOpensSheet = () => onHome() || chatAccess() !== null
         const isPlus = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest(PLUS_BUTTON) !== null } catch (err) { return false } }
         // The composer does not take the focus by itself on a touch screen: the engine focuses it when Home or a new chat opens, and the on-screen
         // keyboard rises at once (and the caret stays there after Back lowers it). It keeps the focus when the person tapped the field (not a button of the card: sending does not call the keyboard back),
@@ -772,9 +775,9 @@ window.__ModuleLoader__.load({
           let newAt = 0
           let granted = false
           const isNewChat = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest('.kbmob-newchat, [data-kb-keyboard]') !== null } catch (err) { return false } }
-          // On the home a tap on « + » opens the sheet of ours, which wants no keyboard: only a chat's « + » (and the sheet's own click on it) keeps the focus.
-          const onDown = (e) => { tap = { at: Date.now(), el: e.target }; plusAt = isPlus(e.target) && !onHome() ? tap.at : 0; newAt = isNewChat(e.target) ? tap.at : 0; granted = false }
-          const onPlusClick = (e) => { if (isPlus(e.target) && (bypass || !onHome())) plusAt = Date.now() }
+          // A « + » that opens a sheet of ours wants no keyboard: only a « + » that opens the engine's list (and the sheet's own click on it) keeps the focus.
+          const onDown = (e) => { tap = { at: Date.now(), el: e.target }; plusAt = isPlus(e.target) && !plusOpensSheet() ? tap.at : 0; newAt = isNewChat(e.target) ? tap.at : 0; granted = false }
+          const onPlusClick = (e) => { if (isPlus(e.target) && (bypass || !plusOpensSheet())) plusAt = Date.now() }
           /** The composer, when `el` is it, on a phone with a touch screen, and nobody tapped the field (or the card's bare part) a moment ago: it lets go of the focus. */
           const letGo = (el) => {
             try {
@@ -928,7 +931,8 @@ window.__ModuleLoader__.load({
         }
         const chipText = (b) => { try { return String(b.textContent || '').replace(/\s+/g, ' ').trim() } catch (err) { return '' } }
         const openPlus = (plusButton) => {
-          const chips = homeChips()
+          const home = onHome()
+          const chips = home ? homeChips() : { mode: null, folder: null, access: chatAccess() }
           if (chips === null) return false
           const entries = []
           const add = (label, el, value) => { if (el !== null && el !== undefined) entries.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
@@ -950,7 +954,7 @@ window.__ModuleLoader__.load({
           let access = ''
           try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
           add(kt('Accès', 'Access'), chips.access, access)
-          openRows(kt('Nouvelle conversation', 'New chat'), entries)
+          openRows(home ? kt('Nouvelle conversation', 'New chat') : kt('Ce chat', 'This chat'), entries)
           return true
         }
         const onPlus = (e) => {
@@ -959,7 +963,7 @@ window.__ModuleLoader__.load({
             const t = e.target
             if (t === null || t === undefined || typeof t.closest !== 'function') return
             const btn = t.closest(PLUS_BUTTON)
-            if (btn === null || !onHome()) return
+            if (btn === null || !plusOpensSheet()) return
             e.preventDefault()
             e.stopPropagation()
             openPlus(btn)
@@ -1242,6 +1246,11 @@ window.__ModuleLoader__.load({
           } catch (err) { /* the engine's header stays */ }
         }
         undo.push(() => { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } })
+        // The empty message box of a phone says « Ask Kaby » (mock-up of 2026-11-26), not the engine's sentence about « / » and « @ » keys a phone does not have. Kaby's own page writes its own.
+        try {
+          const sentence = startPlaceholder(window, document, () => (phone() && !inKaby() ? kt('Demande à Kaby', 'Ask Kaby') : null))
+          undo.push(() => sentence.stop())
+        } catch (err) { /* the engine's sentence */ }
         /** The avatar: the web's account menu (below) opens from it. */
         let openAccountMenu = () => {}
         const buildDock = () => {
@@ -2955,11 +2964,14 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const kabyAsk = () => kt('Demande quelque chose à Kaby', 'Ask Kaby anything')
       const placeholderPass = (doc, text) => {
         try {
+          if (typeof text !== 'string' || text === '') return false
           const input = doc.querySelector('[data-composer-input]')
           if (input === null || input === undefined) return false
           if (input.getAttribute('contenteditable') === 'false' || input.getAttribute('aria-disabled') === 'true') return false
           let changed = false
-          const ph = doc.querySelector('[data-composer-placeholder]')
+          // the engine draws its sentence as one text node, directly or inside a slot box of its own (0.2.3): that node, under single boxes
+          let ph = doc.querySelector('[data-composer-placeholder]')
+          while (ph !== null && ph !== undefined && ph.childNodes.length === 1 && ph.firstChild.nodeType === 1) ph = ph.firstChild
           if (ph !== null && ph !== undefined && ph.childNodes.length === 1 && ph.firstChild.nodeType === 3 && ph.firstChild.nodeValue !== text) { ph.firstChild.nodeValue = text; changed = true }
           for (const a of ['data-placeholder', 'aria-label']) { if (input.getAttribute(a) !== text) { input.setAttribute(a, text); changed = true } }
           return changed
