@@ -27,6 +27,15 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   assert.equal(b.types.length, 16, 'the 16 types of the shelf')
   const TEXT_TYPES = ['sheet', 'doc', 'skill', 'team', 'plugin', 'automation']
   assert.equal(b.templates.length, raw.templates.length, 'no entry is dropped by the check (a drop would be a typo in the file)')
+  // the check changes nothing the file says: a text over its limit (a picture's description: 160 characters) would reach the page cut mid-sentence
+  const changed = []
+  const compare = (said, read, at) => {
+    if (said !== null && typeof said === 'object') {
+      for (const [k, v] of Object.entries(said)) compare(v, read?.[k], at + '.' + (v?.id ?? k))
+    } else if (said !== read) changed.push(typeof said === 'string' ? `${at} (${said.length} characters in the file, ${String(read ?? '').length} read)` : at)
+  }
+  compare(raw, b, 'catalogue')
+  assert.deepEqual(changed, [], 'the check of the host changes no text of the shipped catalogue')
   assert.equal(b.templates.length, 116)
   for (const t of b.types) assert.equal(b.templates.filter((x) => x.type === t.id).length, t.id === 'video' || t.id === 'dashboard' ? 8 : t.id === 'model3d' ? 4 : TEXT_TYPES.includes(t.id) || t.id === 'audio' ? 6 : 9, t.id + ' has its examples')
   assert.equal(new Set(b.templates.map((t) => t.id)).size, b.templates.length, 'ids are unique')
