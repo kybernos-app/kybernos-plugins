@@ -315,7 +315,8 @@
   [data-composer-card] [data-slot="conversation.input.permission"] button > span:last-child {
     display: none !important;
   }
-  [data-composer-card] [data-slot="conversation.input.model"] button > svg:first-child {
+  /* the chip only: the menu's provider column is made of buttons whose only child is an icon */
+  [data-composer-card] [data-slot="conversation.input.model"] button:not([role="menu"] *) > svg:first-child {
     display: none !important;
   }
   [data-composer-card] button {
