@@ -142,6 +142,14 @@ console.log('the layers in the page')
   check('never more than eight layers, whatever the page holds', T.layerList(w.doc, w.win, true).length <= 8)
 }
 
+{
+  const w = makeWorld()
+  w.state.dialogs.push(w.el(['[role="dialog"]', '.kb-ob:not([data-kb-ob-back])']))
+  check('the first run on its first step is not a layer: Back stays the app\u2019s own', T.layerList(w.doc, w.win, false).length === 0)
+  w.state.dialogs.push(w.el(['[role="dialog"]']))
+  check('once it can step back it is a dialog like any other', T.layerList(w.doc, w.win, false).map((l) => l.kind).join() === 'dialog')
+}
+
 console.log('the chat header « … » menu is a layer without a second scrim')
 {
   const w = makeWorld()

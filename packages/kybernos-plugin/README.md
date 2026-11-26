@@ -744,75 +744,54 @@ switched off with a `SKILL.md.disabled`, is never touched.
 
 ## First-run onboarding
 
-A full-screen wizard (plain DOM, `KB-OB-*` blocks of `client.js`) opens once on a fresh install, and again from the
-« Replay » button at the top of Kybernos Settings (`kybernos-sessions` fires the window event `kybernos:onboarding`).
-It is a single column in the look of dev.kybernos.app (light or dark, whichever the page behind it is) with the K logo.
+One conversation with Kaby (plain DOM, `KB-OB-*` blocks of `client.js`, root `.kb-ob`), opened on a fresh install and again from
+« Replay » at the top of Kybernos Settings (`kybernos-sessions` fires the window event `kybernos:onboarding`). Kaby writes
+plain prose, the choices sit under the question and fold into a reply the person can tap to change; what came after it is
+asked again. Light or dark follows the page behind it; one accent per field (generated from the pack).
 
-- **Screens:** welcome, field (choose a tile, then Continue), goals, **« Which models should Kybernos use? »**, about you (a website, a profile, a free word: optional), the agents (three presets), **a starter kit** (the display mode as one row), then the plan (only with an account) and the recap. See `docs/dev/domain-packs.md`.
-  Numbered steps: `job`, `mode`, `model`, `kit`. **No step is skipped**, whatever already works: a replay is where an
-  account or a key is added later (before, a connected account or a pulled model skipped the model step and with it the
-  account offer, so a replay could never create one).
-  - **The model question** (`model`, step 3 of 4): two answers, the Kybernos account (recommended, only when Kybernos
-    Cloud is there) or the person's own API key; a model on this computer and the free community models are one quiet
-    line below. « Continue » follows the ticked answer; « Decide later » (« Keep as is » when something already works)
-    goes on without connecting. When an account is connected, its row says who and how many models.
-  - **The account** (`/kybernos-cloud/start` + `poll`): the wizard shows the code, the person types it on the page that
-    opens (the page never displays it: ADR 0009 of the server), and the connection is picked up by itself. An account
-    whose plan brings **no model** (and no other model works) goes to the free community models' acknowledgement screen
-    and, once ticked, the host wires them (`POST /free-llms/auto-enable`, which re-checks the acknowledgement) and a free
-    model is made the default. Nothing is wired before the person ticks. The free models are called from the person's
-    computer, not from the Kybernos server: no allowance of ours applies to them, and the server's guardrails do not see them.
-  - **An API key** for Anthropic, OpenAI, DeepSeek or Google: pasted in the wizard, checked with the provider
-    (`POST /kybernos-models/key/check`, one word back), then saved by `window.__KB_MODELS__.saveKey`, the same write as
-    the Add provider flow. Each of the four carries its logo (the models page's own SVG, painted as a mask). **« Other
-    providers »** opens the whole catalogue of the models page (`window.__KB_MODELS__.catalogue()`: free-quota, popular,
-    all, with a search): a key for any of them is saved the same way, only checked with the provider when it is one of
-    the four (for the others the key is saved unchecked). A custom API, a provider whose address is the account's own, or
-    `kybernos-models` off, is handed to Settings.
-  - **On the phone app** (the page carries `html.kb-app`, set by `kybernos-mobile`) the wizard is the first run in
-    one question per screen: it opens on the model question (no welcome, field, goals or kit: the domain and the kit stay
-    reachable later from the chat), shows no step number and no « Back » on that first screen, and ends on the chat, so
-    there is no « connected » or « key saved » screen. « Skip » (the button of the page and the link of the question)
-    does not open a chat that has no model: it goes to a screen that says what a model is for (`nomodel`: create an
-    account, or use an own key). Its note says the key **stays on the phone and is only sent to the provider**, never
-    « encrypted »: DSH keeps provider keys in `.credentials.yaml`, readable by the app alone but not encrypted. Test:
-    `scripts/check-onboarding-phone-live.mjs` (sandbox only).
-  - **A local model**: the recommendation and the connection come from `window.__KB_LOCAL__` of
-    `kybernos-modeles-locaux`; the download is the host's own `/modeles-locaux/installer` job (Homebrew, macOS), with a
-    progress bar. Leaving the wizard mid-download keeps it going and connects the model when it ends.
-  A way whose bundle is off is not shown; the hand-over to Settings names the page by its nav id, so it works in every
-  language.
-- **The starter kit** (`kit`, step 4 of 4): skills and agent teams that fit the profession (`KB_OB_KITS`, by the ids of
-  `KB_OB_PROFILES`; an unknown profession gets the general kit). Everything installable is ticked, what is installed is
-  marked and not ticked again (a replay doubles nothing). A **skill** is `{ name, source }` and goes through the install
-  route of the Skills page (`POST /kybernos-skills/install`, a GitHub archive, never over an existing folder); each pair
-  was checked to exist exactly once in its repository (an ambiguous name is refused by the route). A **team** is an id of
-  `KB_MARKET_TEAMS` and goes through the same `kybers/create` as the Agent Teams marketplace (so it lands in the
-  workspace root, like a marketplace install). The server's templates that the plugin does not have yet are listed greyed
-  (`soon`), never installed. The kit also opens on its own, from the pages that suggest it (`window.__KB_DOMAIN__.openKit()`, `kybernos:onboarding` with
-  `action: 'kit'`, the profession saved at the first run, another one can be looked at); Settings has no row for it: **Onboarding › Replay** goes through it as its last page.
-- **What we set up for you** (the end screen, `kbObSetupRows`): under the recap, one row per area, each with a **Change** link that ends the wizard and opens that area's page of Settings (the section id, so it works in every language): Memory (`kybernos-memory`), Auto routing (`kybernos-auto-page`), Connectors (`kybernos-composio`), Web search (`kybernos-websearch-page`) and the Study model (`general`, where the Kybernos Settings block is). What a row says is what the bundle's own read route answered (`/kybernos-memory/settings`, `/kybernos-cloud/status`, `/kybernos-auto/state`, `/kybernos/composio/provider`, `/kybernos-websearch/state`, `/kybernos-sessions/settings`), read once when the screen opens and each on its own: a route that does not answer leaves its row out, and nothing here turns anything on (Auto routing reads « Off » unless the person switched it on).
-- **The profession in memory:** with a Kybernos account, the recap writes ONE pinned `fact` memory (« Works as: … Prefers: … »,
-  source `taught`) through `/kybernos-cloud/memory/add`; its id is kept in `onboarding.json` (`memoryId`) so a replay updates
-  that memory instead of adding another. Without an account nothing is written: the answers stay in the onboarding file.
-- **The model is chosen for them:** connecting only adds models to the selector, so after each connection the wizard asks
-  the host (`POST /kybernos/model/auto`, rules in `default-model.mjs`) to make a model of that provider the default one, when
-  the profile's current default could not answer (its provider is not routable, or its key is not set). A default that
-  works is never touched. The model is picked among the provider's general-purpose ones (never an embedding, a voice or an
-  image model; `kybernos/auto` first for the account, the newest `sonnet`/`flash`/… for a key). From the chat's card the
-  request carries the chat's id and `force`: that chat takes the model through the engine's own `selectModel`, which also saves
-  the default. An older host without the route answers nothing, and the person picks in the selector as before.
-- **Closing:** Skip, the cross and Escape all record what was chosen so far; it is never asked twice.
-- **Texts:** shipped here for English (the default), French, Spanish and Arabic (right-to-left), in `KB_OB_T`. They are
-  not read from the translation runtime: that one needs a model, and this wizard is what gets the person one. The
-  wizard's language is its own (menu in its header); it starts from the app's language and never changes it.
-- **State:** `$DSH_HOME/kybernos/onboarding.json`, rules in `onboarding-state.mjs`. `profil` and `uiMode` keep the ids
-  of the previous wizard; `model` (`cloud`, `key`, `local`, `later`), `lang` and `memoryId` are new and read as `null` in
-  an older file. The version stays at 1 on purpose: raising it would reopen the wizard for every existing user.
-- **Not done yet:** « a model already works » only knows the connected account and a pulled Ollama model (a key
-  already in the profile is not detected); the kit is proposed at the first run and from Settings, not yet when memory
-  learns a profession on its own; the server's team templates are not ported (listed as « soon »). The account's model is chosen by name
-  (`kybernos/auto` when the server lists it, else its first model): what the server means by its default is not known here.
+- **Opening picture:** at most 1.2 s, a tap skips it; only for a new person without a model, in a browser (never on a replay,
+  never in the phone app, which has its own; nothing loops with reduced motion).
+- **Sign in** (only when no model works yet): « Hi, I'm Kaby. » with Google, Apple and e-mail, all three always drawn; one the
+  server does not offer (`/kybernos-cloud/sign-in-options`) says so and starts nothing. Each opens the browser pairing
+  (`/kybernos-cloud/start` + `poll`), with the code to type there. « Other ways to start »: the free models (nothing is wired
+  before « I understand », then `POST /free-llms/auto-enable`), an own key (checked with `POST /kybernos-models/key/check`,
+  saved by `window.__KB_MODELS__.saveKey`, the whole catalogue behind « Other providers »), a model on this computer
+  (`window.__KB_LOCAL__` and the host's installer job), the account, or « Skip for now ».
+- **Two questions:** the field (the ten domain packs, or the person's own words) and one goal (or their own). With their own
+  words and a model that works, the host asks it for a pack, goals and a first task (`POST /kybernos/onboarding/suggest`, one
+  bounded call, 8 s, every id checked: `onboarding-assist.mjs`); the field found is only **offered**. Without a model the
+  packs' keywords may offer one. A model that is too slow or unreadable leaves the general kit and the person's words: no answer
+  is ever made up.
+- **Confidential fields** (`KB_OB_SENSITIVE`: law, health) on free models are warned right after the field, before any goal or task.
+- **Starter kit and first task:** the kit of the field and goal as pills, « See what I'll add » opens each row with a switch.
+  **Nothing is installed before the tap** on the task (or « Continue »). A skill goes through `/kybernos-skills/install` (or
+  `/kybernos/domain/skill`), a team through `kybers/create`, an automation is created off. What fails is named and can be tried
+  again, and the run does not end behind it. What is already there is marked, so a replay installs nothing twice. The tap runs
+  the task in a new chat (`window.__KB_SEND__`). Without a model the kit says the chat cannot answer yet and offers the free
+  models, another way, or « Continue ».
+- **Skip** (after the sign-in turn) asks « Where to start? »: six kinds of work and a box; nothing is installed.
+- **After the first answer** (slot `conversation.input.dock`, `kybernos-first-answer`): « Tell Kaby about you » (all optional),
+  then, with an account and outside the phone app, one card about the plans. Each is shown once (`kybernos.ob.after` in the
+  page's storage, tied to that chat).
+- **A new person's starting model:** one low-cost general model of what was connected (`starter: true`, honoured only while the
+  first run has never been finished); nobody else's choice moves. After any connection the host makes a model of that provider
+  the default only when the current one cannot answer (`POST /kybernos/model/auto`, `default-model.mjs`).
+- **The profession in memory:** with a Kybernos account, one pinned `fact` memory (`/kybernos-cloud/memory/add`, its id kept as
+  `memoryId` so a replay updates it).
+- **The way to a model on its own** (the chat's cards, `kbObStandaloneOpen`) and **the kit on its own** (`openKit()`,
+  `action: 'kit'`) use the same views, without the conversation's first run, and write no onboarding answer for the former.
+- **Phone app** (`html.kb-app`): the same conversation, no opening picture, the language picked on the app's first screen
+  (`window.__KB_FIRST_LANG__`), no keyboard raised by itself, and the phone's Back leaves the first step to the app
+  (`.kb-ob` carries `data-kb-ob-back` once there is somewhere to step back to). **Escape** only closes what was opened or steps
+  back: a first run is never abandoned by a stray key.
+- **Texts:** shipped here for English (default), French, Spanish and Arabic (right to left, logical properties only), in
+  `KB_OB_T`, not from the translation runtime (that one needs a model). The language menu is in the header.
+- **State:** `$DSH_HOME/kybernos/onboarding.json`, rules in `onboarding-state.mjs`. The version stays at 1 on purpose: raising
+  it would reopen the first run for everyone. `completedOnce` stays true after a replay (who is « new »).
+- **Tests:** `scripts/test-onboarding.mjs` (core), `scripts/test-onboarding-flow.mjs` (the conversation in jsdom),
+  `test-onboarding-assist.mjs`, and on a sandbox `scripts/check-onboarding-live.mjs` (`docs/dev/live-testing.md`).
+- **Not done:** « a model already works » only knows the connected account and a pulled Ollama model (a key already in the
+  profile is not detected); the field descriptions of skills and the goal names are in English and French only.
 
 ### « This chat can't answer yet » (`KbNeedModel`)
 
@@ -823,8 +802,8 @@ When the latest turn of a chat failed with `MISSING_CREDENTIAL` (the model's key
 - **the missing key itself**: one field, labelled with the route; the reference (`*_API_KEY`) and the route are read from the
   engine's sentence (`kbObNeedModel`, tested). Saved by `window.__KB_MODELS__.saveCredential(ref, key)`; then « Put my message back
   in the box » (`kbPrefillDraft`: the person presses Enter, nothing is sent for them);
-- **the ways of the first run** (a Kybernos account, a model on this computer): the wizard's model question on its own
-  (`kbObStandaloneOpen`: no steps, no onboarding file written). The model of that provider is then chosen for the chat itself
+- **the ways of the first run** (a Kybernos account, a model on this computer): the first run's ways to a model on their own
+  (`kbObStandaloneOpen`: no conversation, no onboarding file written). The model of that provider is then chosen for the chat itself
   (see « The model is chosen for them »), and the card says so; with an older host it says to pick the new model in the selector.
 
 It reads the chat through `useChat((c) => c.nodes.valuesCache)` and `c.navigation.current` (shapes measured on the real GUI), and is gone as
@@ -859,7 +838,7 @@ node packages/kybernos-plugin/test-touch-targets.mjs   # 5: the Settings close c
 node packages/kybernos-plugin/test-default-model.mjs   # which model is chosen after a connection, who is switched, who is left alone
 node packages/kybernos-models/test-key-check.mjs       # the key check: where a key may go, the one-word answer, the route's guards
 node packages/kybernos-modeles-locaux/test-seam.mjs    # the recommendation and the route profile the wizard shares with the panel
-source scripts/sandbox/env.sh && node scripts/check-onboarding-live.mjs   # the wizard on the sandbox: account, key saved, model connected, hand-over (refuses :3080)
+source scripts/sandbox/env.sh && node scripts/check-onboarding-live.mjs   # the first run on the sandbox, every path, light/dark, three widths, Arabic (refuses :3080)
 node packages/kybernos-plugin/test-i18n-files.mjs      # 19: the page texts: same keys in fr.json and en.json, placeholders, every kbt key has a text, the route, the loader's order and failures, kbt's fallbacks
 node packages/kybernos-plugin/test-i18n-store.mjs      # 60 checks: disk translation store and its route, temp dir
 node packages/kybernos-plugin/test-i18n-translate.mjs  # 57: translate batches against a fake llm.stream, the checks, the correction hints, a stopped run ends the call

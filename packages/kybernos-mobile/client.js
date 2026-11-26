@@ -223,6 +223,8 @@ window.__ModuleLoader__.load({
       const SETTINGS_SEL = '[data-shortcut-modal="settings"]'
       const SETTINGS_PAGE_ATTR = 'data-kbmob-page' // set on the Settings dialog while it shows one page instead of the list of pages (the arrow of its title strip clears it)
       const SIDEBAR_SEL = '[data-shortcut-modal="sidebar"]'
+      // The first run (kybernos-plugin) is the whole screen: on its first step Back has nowhere to go inside it, so it is not a layer and Back stays the app's own.
+      const FIRST_RUN_ROOT_SEL = '.kb-ob:not([data-kb-ob-back])'
       const PHONE_MEDIA = '(max-width: 600px)'
       const phone = () => { try { return window.matchMedia(PHONE_MEDIA).matches === true } catch (e) { return false } }
       const shown = (el, win) => {
@@ -239,7 +241,7 @@ window.__ModuleLoader__.load({
         const seen = new Set()
         const add = (kind, el) => { if (!seen.has(el)) { seen.add(el); out.push({ kind, el }) } }
         try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(SHEET_SEL), 0, 12)) { if (shown(el, win)) add('sheet', el) } } catch (e) { /* no query */ }
-        try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(DIALOG_SEL), 0, 12)) { if (!el.matches(SIDEBAR_SEL + ', ' + SETTINGS_SEL) && shown(el, win)) add('dialog', el) } } catch (e) { /* no query */ }
+        try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(DIALOG_SEL), 0, 12)) { if (!el.matches(SIDEBAR_SEL + ', ' + SETTINGS_SEL + ', ' + FIRST_RUN_ROOT_SEL) && shown(el, win)) add('dialog', el) } } catch (e) { /* no query */ }
         try { const el = doc.querySelector(SETTINGS_SEL); if (el !== null && shown(el, win)) add('settings', el) } catch (e) { /* no query */ }
         if (menuOpen === true) add('menu', doc.documentElement)
         if (pageOpen === true) add('page', doc.body)

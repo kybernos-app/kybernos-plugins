@@ -41938,8 +41938,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /** What a tap installs: the rows that are on and not already there. */
     const kbObKitTodo = (rows, off) => rows.filter((r) => r.done !== true && !(off !== null && off !== undefined && off.has(r.key)))
-    /** The `answered` of a chat: one assistant message with some text. Read from the chat's nodes. */
-    const kbObAnswered = (nodes) => Array.isArray(nodes) && nodes.some((n) => n !== null && typeof n === 'object' && n.kind === 'assistant' && Array.isArray(n.blocks) && n.blocks.some((b) => b !== null && typeof b === 'object' && b.kind === 'text' && typeof b.text === 'string' && b.text.trim() !== ''))
+    /** Whether a chat has answered: one finished assistant step (`finalNode` is there) holding some text. Read from the chat's nodes (`c.nodes.valuesCache`). */
+    const kbObAnswered = (nodes) => Array.isArray(nodes) && nodes.some((n) => n !== null && typeof n === 'object' && n.kind === 'assistant-step' && n.data !== null && typeof n.data === 'object' && n.data.finalNode !== undefined && n.data.finalNode !== null
+      && Array.isArray(n.data.blocks) && n.data.blocks.some((b) => b !== null && typeof b === 'object' && b.kind === 'text' && typeof b.text === 'string' && b.text.trim() !== ''))
     /** What waits after the first answer, kept in the page's storage: `{ sid, step: 'about'|'plan', lang, field, account }`, or null. */
     const KB_OB_AFTER = 'kybernos.ob.after'
     const kbObAfterRead = (storage) => {
@@ -42394,7 +42395,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const autos = tk !== null && tk.ok === true && Array.isArray(tk.tasks) ? tk.tasks.map((x) => (x !== null && typeof x === 'object' ? x.name : null)).filter((n) => typeof n === 'string') : []
         S.loading = false
         S.installed = { skills: skills, teams: teams, autos: autos }
-        if (root !== null && current() === 'kit') render(false)
+        // The kit made the message taller after it came into view: it is brought to the top again.
+        if (root !== null && current() === 'kit') { render(false); toNewest() }
       }
       const installOne = async (row) => {
         if (row.kind === 'auto') {
@@ -42429,7 +42431,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.progress = null
         S.failed = failed
         S.pending = then
-        if (failed.length > 0) render(true); else then()
+        if (failed.length === 0) { then(); return }
+        render(true)
+        // What failed and its « Try again » are under the kit: they must be on screen.
+        const again = root !== null ? root.querySelector('[data-ob-first="retry"]') : null
+        if (again !== null && typeof again.scrollIntoView === 'function') again.scrollIntoView({ block: 'nearest' })
       }
       const withKit = (then) => {
         if (S.progress !== null || S.busy || finished) return
@@ -42890,6 +42896,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
+      /** The newest message at the top of the reading column (as far as the column scrolls). */
+      const toNewest = () => {
+        const main = root !== null ? root.querySelector('.kb-ob-main') : null
+        const all = main !== null ? main.querySelectorAll('.kb-ob-turn') : []
+        if (all.length > 1) main.scrollTop = Math.max(0, main.scrollTop + all[all.length - 1].getBoundingClientRect().top - main.getBoundingClientRect().top - 12)
+      }
+
       const render = (focus) => {
         if (root === null) return
         const L = KB_OB_LANGS.find((l) => l.id === S.lang) || KB_OB_LANGS[0]
@@ -42900,6 +42913,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
+        // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
+        if (S.splash || (S.view !== null && S.view !== 'wait') || S.standalone || S.history.length > 1) root.setAttribute('data-kb-ob-back', '')
+        else root.removeAttribute('data-kb-ob-back')
         while (root.firstChild !== null) root.removeChild(root.firstChild)
         const style = h('style', '')
         style.textContent = kbObAccentCss(S.packs)
@@ -42924,7 +42940,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (focus === true) {
           const sections = main.querySelectorAll('.kb-ob-turn')
           const lastSec = sections.length > 0 ? sections[sections.length - 1] : null
-          if (lastSec !== null && sections.length > 1) main.scrollTop = Math.max(0, lastSec.offsetTop - 12)
+          toNewest()
           const scope = lastSec !== null ? lastSec.querySelector('.kb-ob-choices') : main
           if (scope !== null) {
             const first = scope.querySelector('[data-ob-first]:not([disabled])') || scope.querySelector('button:not([disabled]),input:not([disabled])')
@@ -43068,8 +43084,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const appLanguage = () => { try { return win.localStorage.getItem('kybernos.theme.lang') } catch (e) { return null } }
       const shellLanguage = () => { try { return String(kbLocaleRead()) } catch (e) { return null } }
       const deviceLanguage = () => { try { return String(win.navigator.language) } catch (e) { return null } }
-      // The language already picked in the app, else the device's, else the shell's.
-      const language = (saved) => kbObPickLang(typeof saved === 'string' && saved !== '' ? saved : (appLanguage() || deviceLanguage()), shellLanguage())
+      // Picked on the phone app's own first screen, which it tells every page before it loads.
+      const phoneChoice = () => { try { const v = win.__KB_FIRST_LANG__; return typeof v === 'string' && v !== '' ? v : null } catch (e) { return null } }
+      // The first run's saved language, else the phone's first screen, else the one picked in the app, else the device's, else the shell's.
+      const language = (saved) => kbObPickLang(typeof saved === 'string' && saved !== '' ? saved : (phoneChoice() || appLanguage() || deviceLanguage()), shellLanguage())
       const isDark = () => {
         try {
           const a = kbObIsDark(win.getComputedStyle(document.body).backgroundColor)
