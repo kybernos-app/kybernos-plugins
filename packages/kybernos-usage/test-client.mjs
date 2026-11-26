@@ -242,12 +242,65 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   const forFr = Array.isArray(helpFr.props.lead) ? String(helpFr.props.lead[1]) : ''
   ok('the French twin says the same, with « console »', /tous les modèles/i.test(forFr) && /console Kybernos/i.test(forFr), forFr)
   ok('the page draws its head through the Suite’s Title, once, for this bundle', find(en, (n) => n.type === fake.Title).length === 1 && find(en, (n) => n.type === fake.Title)[0].props.id === 'kybernos-usage')
-  ok('with the Suite the page passes both description paragraphs to Help as `lead` (the plan sentence first), and its name as `title`, in English and in French', Array.isArray(helpEn.props.lead) && helpEn.props.lead.length === 2 && helpEn.props.lead[0] === T.S.pageLead[1] && helpEn.props.lead[1] === T.S.pageFor[1] && helpEn.props.title === T.S.pageName[1] && helpFr.props.lead[0] === T.S.pageLead[0] && helpFr.props.lead[1] === T.S.pageFor[0] && helpFr.props.title === T.S.pageName[0], JSON.stringify(helpEn.props))
+  ok('with the Suite the page passes both description paragraphs to Help as `lead` (the plan sentence first), and its name as `title`, in English and in French', Array.isArray(helpEn.props.lead) && helpEn.props.lead.length === 2 && helpEn.props.lead[0] === T.S.pageLead[1] && helpEn.props.lead[1] === T.S.pageFor[1] && helpEn.props.title === T.S.limitsTitle[1] && helpFr.props.lead[0] === T.S.pageLead[0] && helpFr.props.lead[1] === T.S.pageFor[0] && helpFr.props.title === T.S.limitsTitle[0], JSON.stringify(helpEn.props))
   ok('the balance is drawn in dollars, formatted the French way for the built-in French as for the others (J18-11), and the unit « credits » is not shown any more', /new Intl\.NumberFormat\(lang\(\)\.slice\(0, 2\) === 'fr' \|\| lang\(\) === 'kybernos' \? 'fr-FR' : 'en-US', \{ style: 'currency', currency: 'USD'/.test(src) && /credit_balance_usd/.test(src) && !/creditsUnit/.test(src) && !/credit_balance_credits/.test(src))
   ok('the page title has no style of its own: it comes through the shared head, with no rule on the page heading or its row', /const pageHead = \(props\) => \{ try \{ if \(window\.__KB_HELP__ && window\.__KB_HELP__\.Title\) return h\(window\.__KB_HELP__\.Title, props\)/.test(src) && /pageHead\(\{ id: 'kybernos-usage'/.test(src) && !/\.kbus-page h2\{/.test(src) && !/kbus-titlerow/.test(src))
   ok('...and it no longer draws those paragraphs under the title', find(en, (n) => n.props && /\bkbus-lead\b/.test(n.props.className)).length === 0 && find(fr, (n) => n.props && /\bkbus-lead\b/.test(n.props.className)).length === 0)
   ok('without the Suite the two paragraphs are still drawn under the title, in this order', (() => { const t = find(draw('en'), (n) => n.props && /\bkbus-lead\b/.test(n.props.className)); return t.length === 2 && text(t[0]) === T.S.pageLead[1] && text(t[1]) === T.S.pageFor[1] && /\bkbus-for\b/.test(t[1].props.className) })())
   ok('without the Suite there is no button and the page still draws', (() => { const t = draw('en'); return t !== null && find(t, (n) => n.type === fake.Title).length === 0 && find(t, (n) => n.props && /\bkbus-for\b/.test(n.props.className)).length === 1 })())
+}
+// ── the page as the mock-up of 2026-11-26 draws it: the plan's badge, one card per window, the time of return only when used up, who may buy ──
+{
+  const regs = []
+  plugin.apply({ effect: (fn) => fn(), slots: { inject: (name, fn) => fn(), register: (meta, comp) => { regs.push({ meta, comp }) } } })
+  const page = regs.find((r) => r.meta.name === 'settings.section')
+  const walk = (node, out = []) => {
+    if (Array.isArray(node)) { for (const c of node) walk(c, out); return out }
+    if (node === null || typeof node !== 'object') return out
+    out.push(node)
+    walk(node.kids || [], out)
+    return out
+  }
+  const text = (n) => (Array.isArray(n) ? n.map(text).join(' ') : (n === null || n === undefined ? '' : typeof n !== 'object' ? String(n) : text(n.kids || [])))
+  const prevLang = globalThis.window.__KB_LANG_RESOLVE__
+  globalThis.window.__KB_LANG_RESOLVE__ = () => 'en'
+  delete globalThis.window.__KB_HELP__
+  const kept = { value: T.planStore.value, at: T.planStore.at }
+  const back = new Date(); back.setHours(14, 39, 0, 0)
+  const win = (seconds, pct, extra = {}) => ({ seconds, pct, exhausted: false, backAt: null, kind: 'member', ...extra })
+  const draw = (plan) => { T.planStore.value = plan; T.planStore.at = Date.now(); const el = page.comp(); return typeof el.type === 'function' ? el.type(el.props) : el }
+  const plan = { connected: true, name: 'Plus', usd: null, blocked: false, noPlan: false, personal: true, role: 'owner', windows: [win(18000, 100, { exhausted: true, backAt: back.getTime() }), win(2592000, 12)] }
+  const tree = draw(plan)
+  const all = walk(tree)
+  const page1 = text(tree)
+  ok('the title is « Usage limits », with the plan beside it and one line that says what the plan limits', /Usage limits/.test(page1) && walk(tree).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && /Your plan limits Kybernos models\./.test(page1) && /Updated just now/.test(page1))
+  const cards = all.find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-plan')
+  ok('one card per window, named by its length, with its share used', cards !== undefined && /5-hour window\s+100% used/.test(text(cards)) && /30-day window\s+12% used/.test(text(cards)), cards === undefined ? 'no cards' : text(cards))
+  ok('the used-up window says when it opens again (today: the hour alone); the other says no time', (text(cards).match(/Opens again/g) || []).length === 1 && /Opens again at 2:39\sPM/.test(text(cards)), text(cards))
+  ok('…and its bar is red, the other one is not', walk(cards).filter((n) => n.props && /\bkbus-meter\b/.test(n.props.className || '')).map((n) => n.props.className.trim()).join('|') === 'kbus-meter err|kbus-meter')
+  ok('« Need more? » leads to the plans', /Need more\?/.test(text(cards)) && walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'see-plans' && text(n) === 'See plans'))
+  const member = text(draw({ ...plan, personal: false, role: 'member' }))
+  ok('a member of a team is told who to ask and offered no plan', /Ask an admin of your team/.test(member) && !/See plans/.test(member))
+  ok('the rest of the page stays, under « Details »', all.some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === true && /Details/.test(text(n)) && walk(n).some((m) => m.props && m.props['data-kb'] === 'kybernos-usage-budget')))
+  {
+    const gone = []; const dialog = []
+    const prevDoc = globalThis.document.documentElement
+    globalThis.window.location = { assign: (u) => gone.push(u) }
+    globalThis.window.__KB_UPGRADE__ = { open: () => dialog.push('open') }
+    const press = () => walk(draw(plan)).find((n) => n.type === 'button' && n.props['data-act'] === 'see-plans').props.onClick()
+    globalThis.document.documentElement = { lang: 'en', getAttribute: (a) => (a === 'data-kbmob-caps' ? 'account plans signout' : null) }
+    press()
+    globalThis.document.documentElement = { lang: 'en', getAttribute: () => null }
+    press()
+    ok('« See plans » opens the app\'s own plans screen where the app lists one, the Upgrade dialog elsewhere', gone.join() === 'kybernos://plans' && dialog.join() === 'open', gone.join() + ' | ' + dialog.join())
+    globalThis.document.documentElement = prevDoc
+    delete globalThis.window.__KB_UPGRADE__; delete globalThis.window.location
+  }
+  globalThis.window.matchMedia = () => ({ matches: true })
+  ok('on a phone « Details » starts closed', walk(draw(plan)).some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === false))
+  delete globalThis.window.matchMedia
+  Object.assign(T.planStore, kept)
+  globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
 // WP-07 (A2-25): the French of the page speaks « tu », like the first-run wizard.
 {
