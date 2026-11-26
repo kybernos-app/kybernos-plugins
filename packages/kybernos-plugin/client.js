@@ -13749,7 +13749,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // the root of the tail is `[data-turn-tail]` and the assistant's row is its direct child `[data-clock="end"]` (the person's own row says `start`: since 2026-11-24 it is hidden
     // and shown by a tap on the person's message the same way, see KB_MA_MINE below). A turn that is still
     // streaming has no row yet (`closing` is null: the tail is drawn without it), so nothing is hidden, nothing can be shown, and the row comes out hidden at the end.
-    // Off unless `html[data-kb-msg-actions="tap"]`, which Simple mode sets (native app or mobile browser), from the option `messageActions: 'tap'` of the locked preset (kybernos-theme).
+    // Off unless `html[data-kb-msg-actions="tap"]`, which a phone held in the hand sets (mock-up of 2026-11-26: Simple and Complete alike), and Simple mode on a small screen from the option
+    // `messageActions: 'tap'` of the locked preset (kybernos-theme).
     const KB_MA_ATTR = 'data-kb-msg-actions'
     // the three ways the row is shown: the tap (the desktop hover's own mark), the rating card open (`data-kb-keep`), a field of the row focused
     const KB_MA_SHOWN = ['[data-kb-reveal]', '[data-kb-keep]', '[data-chat-flow-kind="turn-tail"]:focus-within']
@@ -13800,9 +13801,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return typeof win.matchMedia === 'function' && win.matchMedia(KB_MA_MEDIA).matches === true
       } catch (e) { return false }
     }
-    /** What the page asks for: `'tap'` in Simple mode on the phone (app or mobile browser) when the locked Simple preset says so, else null (Complete mode and a large desktop keep the hover). Never throws. */
+    const KB_MA_FINGER = '(max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)'
+    /** A phone held in the hand: the mock-up of 2026-11-26 hides the actions until a tap there, in Simple and Complete alike (the phone app's « Auto » is Complete). Never throws. */
+    const kbMsgActionsFinger = (win) => { try { return typeof win.matchMedia === 'function' && win.matchMedia(KB_MA_FINGER).matches === true } catch (e) { return false } }
+    /** What the page asks for: `'tap'` on a phone held in the hand (any mode), or in Simple mode on a small screen when the locked Simple preset says so; else null (a computer keeps the hover). Never throws. */
     const kbMsgActionsMode = (doc, win) => {
       try {
+        if (kbMsgActionsFinger(win)) return 'tap'
         if (!kbMsgActionsSimple(doc) || !kbMsgActionsPhone(doc, win)) return null
         const lock = win.__KB_THEME_LOCKED__
         if (lock === undefined || lock === null || lock.v !== 1 || typeof lock.options !== 'function') return null
@@ -13954,13 +13959,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           doc.addEventListener('pointerdown', onDown, { capture: true, passive: true })
           doc.addEventListener('click', onClick, { passive: true })
           win.addEventListener('kb-locked-presets-ready', again)
-          const media = typeof win.matchMedia === 'function' ? win.matchMedia(KB_MA_MEDIA) : null
-          if (media !== null && typeof media.addEventListener === 'function') media.addEventListener('change', again)
+          const medias = typeof win.matchMedia === 'function' ? [win.matchMedia(KB_MA_MEDIA), win.matchMedia(KB_MA_FINGER)] : []
+          for (const m of medias) if (typeof m.addEventListener === 'function') m.addEventListener('change', again)
           return () => {
             doc.removeEventListener('pointerdown', onDown, { capture: true })
             doc.removeEventListener('click', onClick)
             win.removeEventListener('kb-locked-presets-ready', again)
-            if (media !== null && typeof media.removeEventListener === 'function') media.removeEventListener('change', again)
+            for (const m of medias) if (typeof m.removeEventListener === 'function') m.removeEventListener('change', again)
             root.removeAttribute(KB_MA_ATTR)
             close()
             const tag = doc.querySelector('style[data-kybernos="kb-actions-tap"]')
@@ -29232,7 +29237,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         try { if (kbSurfaceNavWatch !== null) { kbSurfaceNavWatch.disconnect(); kbSurfaceNavWatch = null } const el = document.getElementById('kb-surfaces-css'); if (el !== null) el.remove(); document.documentElement.removeAttribute('data-kb-surfaces') } catch (e) { /* gone */ }
       }
     }, 'kybers: menu surfaces (account menu, Settings pages)')
-    // The actions under an answer shown by a tap, on the phone's Simple preset (kb-msg-actions-tap, above): nothing happens anywhere else.
+    // The actions under an answer shown by a tap, on a phone (kb-msg-actions-tap, above): nothing happens on a computer.
     ctx.effect(() => {
       try { return kbMsgActionsTap(document, window, { edit: (t) => { kbPrefillDraft(t, 0, undefined, true) }, editLabel: () => kbt('kbui.msg.edit') }).start() } catch (e) { return undefined }
     }, 'kybers: message actions on a tap (phone)')
@@ -34638,7 +34643,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
       // Icône seule : dans la barre d'actions, les icônes du shell (copie,
       // pouces, partage) sont des boutons fantômes — une pilule étiquetée
       // cassait le rythme de la barre. Le libellé survit en tooltip.
-      return h('div', { className: 'kbt-act' },
+      return h('div', { className: 'kbt-act', 'data-kb': 'read-aloud' },
         h('button', {
           type: 'button',
           className: 'kbt-btn kbt-btn-ico' + (etat === 'lecture' ? ' on' : ''),

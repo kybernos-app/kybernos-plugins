@@ -2578,4 +2578,122 @@
   .kbmob-sheet-val {
     font-size: var(--kbmob-t-sub) !important;
   }
+
+  /* ── A MESSAGE'S ACTIONS (mock-up of 2026-11-26). Hidden until a tap (the Kybernos plugin sets `data-kb-msg-actions` and hides the rows). Under your own message: Copy and Edit, icons only,
+   * at the end of the line; the time is not drawn. Under an answer: Copy, Cite, Read aloud, the two thumbs and Report, in six equal columns across the text (and 8 px past it on each
+   * side). Report keeps its place at the end (the form opens under the line); Branch is not drawn on a phone. No « Share »: the phone's WebView cannot open the system's share sheet. */
+  html[data-kb-msg-actions="tap"] [data-clock="start"] {
+    justify-content: flex-end;
+    gap: 2px;
+    margin-top: 4px;
+  }
+  html[data-kb-msg-actions="tap"] [data-clock="start"] > span {
+    display: none !important;
+  }
+  html[data-kb-msg-actions="tap"] [data-clock="start"] > button {
+    justify-content: center;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 50%;
+  }
+  html[data-kb-msg-actions="tap"] [data-kb="msg-edit"] span {
+    display: none;
+  }
+  html[data-kb-msg-actions="tap"] [data-clock="start"] svg,
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] {
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    width: calc(100% + 16px) !important;
+    max-width: none !important;
+    gap: 0 !important;
+    margin: 2px -8px 0 !important;
+    padding: 0 !important;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > button,
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > * {
+    display: flex;
+    flex: 1 1 0 !important;
+    justify-content: center;
+    order: 6;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > button:first-child {
+    order: 1;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb="msg-cite"] {
+    order: 2;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb="read-aloud"] {
+    order: 3;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb-rating] {
+    flex-grow: 2 !important;
+    order: 4;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] > div:first-child,
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] [role="group"] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] [role="group"] > button {
+    flex: 1 1 0;
+  }
+  /* what the engine draws after the plugins' slot: its Branch button and its usage mark */
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > [data-slot="conversation.chat.assistant-actions"] ~ button,
+  html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > span {
+    display: none !important;
+  }
+  /* the sixth column, left free for the flag drawn over it */
+  html[data-kb-msg-actions="tap"] [data-turn-tail]:has([data-kb="report-tail"] > button[data-act="report-open"]) > [data-clock="end"]::after {
+    content: "";
+    flex: 1 1 0;
+    order: 8;
+    height: 46px;
+  }
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"]:has(> [data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
+    padding-inline-end: 0 !important;
+  }
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    top: 2px;
+    inset-inline-end: -8px !important;
+    width: calc((100% + 16px) / 6) !important;
+    height: 46px;
+  }
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"] > button[data-act="report-open"] {
+    width: 100%;
+    max-width: 46px;
+    height: 46px;
+  }
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"] > button[data-act="report-open"]::before {
+    top: 12px;
+    left: calc(50% - 11px);
+    width: 22px;
+    height: 22px;
+  }
+  /* the chat's column as in the mock-up: 20 px on each side, not the engine's 32 */
+  div:has(> div > [data-slot="conversation.chat.flow"]) {
+    padding-inline: 20px !important;
+  }
+  /* nothing under 15.5 px in the two forms an answer opens (the thumb down, the flag) */
+  .kbq-rating-pop,
+  .kbq-rating-pop :is(div, span, label, button),
+  .kbrp-card,
+  .kbrp-card :is(p, span, label, button) {
+    font-size: var(--kbmob-t-min) !important;
+  }
+  .kbq-rating-pop :is(select, textarea),
+  .kbrp-card :is(select, textarea, input[type="text"]) {
+    font-size: var(--kbmob-t-sub) !important;
+  }
 }
