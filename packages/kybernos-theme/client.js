@@ -2854,9 +2854,9 @@ window.__ModuleLoader__.load({
        *   3. Help and Send feedback stay;
        *   4. Phone and channels is hidden, and so are the entries that open the web or a team (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
        *      embedded engine cannot start a team's engine (`dsh_not_found`), so no row of the phone may offer one (the toast of kybernos-cloud stays as the fallback for a path that still opens a team);
-       *   5. Settings keeps seven pages, in the web's order: My account and Referral (the pages of the chat's Settings, 2026-11-26: the account menu opens them), Kaby, Memory & Lessons, Theme,
-       *      Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn inside About since item 28: kybernos-mobile files them there); General,
-       *      Usage, Connectors, and every other page (any added later too) are hidden (`unlisted: hide`). General is the one page a person's own arrangement can never hide (the surface's
+       *   5. Settings keeps eight pages, in the web's order: My account and Referral (the pages of the chat's Settings, 2026-11-26: the account menu opens them), Usage (the « Usage limits » screen of
+       *      the mock-up of 2026-11-26, opened from the account menu too), Kaby, Memory & Lessons, Theme, Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn
+       *      inside About since item 28: kybernos-mobile files them there); General, Connectors, and every other page (any added later too) are hidden (`unlisted: hide`). General is the one page a person's own arrangement can never hide (the surface's
        *      `never`); a locked preset is shipped here and read through `lockedMenu`, which is the only path that cleans with `trusted`, so it can hide it. Connectors stays in the MAIN menu, as « Apps »;
        *   6. nothing about the chat's own wording or look (the gear, the time): that stays in Kaby mode; a preset shows or hides entries and, through `options`, turns a behaviour on (touch comfort, the padlock,
        *      `messageActions`: the row under an answer appears on a tap).
@@ -2892,7 +2892,7 @@ window.__ModuleLoader__.load({
               settings: {
                 // General is hidden too (a locked preset is the one reader the surface's `never` does not bind: see `trustedNever`); the phone's Settings opens on the list, and every General setting is
                 // one tap away in the full app (« Need more? »), the language and the look have their own pages.
-                entries: [{ id: 'general', shown: false, order: 0 }].concat(['my-account', 'referral', 'kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
+                entries: [{ id: 'general', shown: false, order: 0 }].concat(['my-account', 'referral', 'usage', 'kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
                 unlisted: 'hide'
               }
             }
