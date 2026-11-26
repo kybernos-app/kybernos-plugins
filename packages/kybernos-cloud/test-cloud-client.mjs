@@ -267,7 +267,7 @@ assert.ok(clientSource.includes("'data-kb': 'connector-ask-allow'") && clientSou
 // Two rules of CSS keep that card on screen: the dock row wraps under it, and the simple view of a chat (core plugin) does not fold it away with the other cues (it did, until the live run).
 assert.ok(clientSource.includes('[data-composer-dock]:has([data-kb="connector-ask"]){flex-wrap:wrap}'), 'la rangee du dock passe a la ligne sous la carte')
 const corePluginSource = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')
-assert.ok(corePluginSource.includes('[data-slot="conversation.composer.dock"] > :not([data-kb="changes"]):not([data-kb="connector-ask"]){display:none!important}'), 'la vue simple du chat ne replie pas la carte d une application connectee')
+assert.ok(corePluginSource.includes('[data-slot="conversation.composer.dock"] > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}'), 'la vue simple du chat ne replie pas la carte d une application connectee')
 sok('application connectee en Full access : la carte du moteur dans le dock du composer, le choix part a l hote, une carte simple en repli')
 // ── Step 6 part 3: the signed-out phone. The shell's own sign-in door (`signin` in KybernosCaps) and the padlocks of the rows the locked Simple preset lists ──
 {
