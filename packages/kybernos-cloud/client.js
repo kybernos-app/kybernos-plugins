@@ -359,15 +359,20 @@ window.__ModuleLoader__.load({
         myaNav: 'Mon compte',
         myaLead: 'Ton compte Kybernos : formule, connexion, appareils et données. Ce qui engage le compte se change sur le web.',
         myaSignedOut: 'Connecte-toi depuis le menu du compte, en bas à gauche, pour voir ton compte.',
+        myaOut: 'Tu n’es pas connecté',
+        myaLoading: 'Chargement de ton compte…',
         myaFailed: 'Ton compte n’a pas pu être chargé',
         srvDownRead: 'Le serveur « {name} » ({host}) ne répond pas.',
         myaTryLater: 'Kybernos n’a pas répondu correctement. Réessaie dans un instant.',
         myaEdit: 'Modifier',
         myaSignedIn: 'Connecté',
         myaPlan: 'Formule',
-        myaUsed: '{n} % utilisés',
-        myaUsedUp: 'Quota atteint',
-        myaNoAllowance: 'Aucun quota inclus',
+        myaUsed: '{n} % utilisés.',
+        myaLeft: 'Il reste {n} % de ton quota sur {window}.',
+        myaUsedUp: 'Quota atteint.',
+        myaNoAllowance: 'Aucun quota inclus.',
+        myaOnCredit: 'Aucun quota inclus : tes appels utilisent ton crédit.',
+        myaUsedOnCredit: 'Ton quota sur {window} est atteint : tes appels utilisent ton crédit.',
         myaPlanUnknown: 'Ta formule n’a pas pu être lue.',
         myaPlanWeb: 'Ta formule se gère sur le web.',
         myaManage: 'Gérer',
@@ -387,8 +392,11 @@ window.__ModuleLoader__.load({
         myaBrowser: 'Navigateur web',
         myaDevice: 'Appareil',
         myaThisDevice: 'Cet appareil',
-        myaSignedOn: 'Connecté le {date}',
+        myaSignedOn: 'connecté le {date}',
         myaLastUsed: 'utilisé le {date}',
+        myaUsedToday: 'utilisé aujourd’hui',
+        myaUsedYesterday: 'utilisé hier',
+        myaClientApp: 'Application Kybernos',
         myaMoreDevices: 'et {n} de plus',
         myaData: 'Tes données',
         myaDataHint: 'Gardées sur ton compte Kybernos.',
@@ -400,24 +408,28 @@ window.__ModuleLoader__.load({
         myaDeleteAction: 'Supprimer',
         myaWebNote: 'Les boutons marqués ↗ ouvrent ton navigateur, déjà connecté : ce qui engage ton compte se change là-bas.',
         myaSupport: 'Aide et mentions légales',
+        myaTerms: 'Conditions d’utilisation',
+        myaPrivacy: 'Confidentialité',
         myaWebHint: 'S’ouvre dans ton navigateur',
         rfpNav: 'Parrainage',
         rfpLead: 'Ton code et ton lien de parrainage, ce qu’ils t’ont rapporté, et la case pour utiliser un code.',
         rfpSignedOut: 'Connecte-toi depuis le menu du compte, en bas à gauche, pour voir ton code.',
+        rfpLoading: 'Chargement de ton code de parrainage…',
         rfpFailed: 'Ton code de parrainage n’a pas pu être chargé',
         rfpRunning: 'Offre en cours',
-        rfpOffer: 'L’offre en cours : une personne avec un nouveau compte qui utilise ton code peut recevoir {amount} USD de crédit, et toi aussi.',
+        rfpOkTitle: 'Le code a été accepté',
+        rfpOffTitle: 'Aucune offre de parrainage n’est utilisable pour le moment',
+        rfpOffer: '{amount} de crédit peut revenir à toi comme à la personne que tu invites',
         rfpForever: 'Le crédit n’expire pas.',
-        rfpValid1: 'Le crédit dure 1 jour à partir du jour où il est accordé.',
-        rfpValid: 'Le crédit dure {days} jours à partir du jour où il est accordé.',
-        rfpEnds: 'Cette offre se termine le {date}.',
-        rfpLimits: 'Des limites s’appliquent, et une offre peut se terminer ou n’avoir plus de place à tout moment.',
-        rfpOfferOff: 'Aucune offre de parrainage n’est utilisable pour le moment : utiliser ton code ne rapporte rien.',
+        rfpValid1: 'Le crédit dure 1 jour.',
+        rfpValid: 'Le crédit dure {days} jours.',
+        rfpEnds: 'L’offre court jusqu’au {date}.',
+        rfpLimits: 'Des limites s’appliquent.',
         rfpCapped: 'Utiliser ton code ne rapporte rien en ce moment.',
         rfpCapZero: 'Ton code a atteint le nombre de personnes qu’il peut amener.',
-        rfpCap1: 'Ton code peut amener encore 1 personne au plus.',
-        rfpCap: 'Ton code peut amener encore {n} personnes au plus.',
-        rfpNone: 'Quand une offre sera utilisable, cette page l’affichera, avec ton code et ton lien.',
+        rfpCap1: 'Jusqu’à 1 personne de plus',
+        rfpCap: 'Jusqu’à {n} personnes de plus',
+        rfpNone: 'Quand une offre sera utilisable, ton code s’affichera ici.',
         rfpCode: 'Ton code',
         rfpLink: 'Ton lien',
         rfpCopy: 'Copier',
@@ -429,20 +441,19 @@ window.__ModuleLoader__.load({
         rfpCopyFailed: 'La copie n’a pas fonctionné ici. Le texte est sélectionné : copie-le avec le clavier.',
         rfpBrought: 'Ce que ton code a rapporté',
         rfpNobody: 'Personne n’a encore utilisé ton code.',
-        rfpUsed1: '1 personne l’a utilisé. {amount} USD de crédit gagnés.',
-        rfpUsed: '{n} personnes l’ont utilisé. {amount} USD de crédit gagnés.',
+        rfpUsed1: '1 personne l’a utilisé · {amount} de crédit gagnés.',
+        rfpUsed: '{n} personnes l’ont utilisé · {amount} de crédit gagnés.',
         rfpGone: 'Compte supprimé',
         rfpUsedOn: 'A utilisé ton code le {date}',
-        rfpAmount: '{amount} USD',
         rfpMore: 'et {n} de plus',
         rfpReferred: 'Ton compte a déjà utilisé un code de parrainage.',
         rfpHaveTitle: 'Tu as un code ?',
-        rfpHaveText: 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.',
+        rfpHaveText: 'Un compte peut utiliser un seul code, une seule fois, peu après sa création.',
         rfpHaveLabel: 'Code de parrainage',
         rfpHaveDo: 'Utiliser ce code',
         rfpHaveEmpty: 'Saisis d’abord le code.',
         rfpUsing: 'Utilisation du code…',
-        rfpOk: 'Le code a été accepté : {amount} USD de crédit ont été ajoutés à ton compte, et le même montant à la personne à qui appartient le code.',
+        rfpOk: '{amount} de crédit ont été ajoutés à ton compte, et le même montant à la personne à qui appartient le code.',
         rfpOkUntil: 'Le crédit est utilisable jusqu’au {date}.',
         rfpErrInvalid: 'Ce code ne peut pas être utilisé. Vérifie que tu l’as bien saisi ; si c’est le cas, ce n’est pas un code que tu peux utiliser.',
         rfpErrEmail: 'Cette adresse e-mail n’est pas acceptée pour les récompenses de parrainage. Pour en recevoir une, utilise une adresse que tu gardes (pas une adresse jetable).',
@@ -788,15 +799,20 @@ window.__ModuleLoader__.load({
         myaNav: 'My account',
         myaLead: 'Your Kybernos account: plan, sign-in, devices and data. What commits your account is changed on the web.',
         myaSignedOut: 'Sign in from the account menu, bottom left, to see your account.',
+        myaOut: 'You are signed out',
+        myaLoading: 'Loading your account…',
         myaFailed: 'Your account could not be loaded',
         srvDownRead: 'The server “{name}” ({host}) does not answer.',
         myaTryLater: 'Kybernos did not answer properly. Try again in a moment.',
         myaEdit: 'Edit',
         myaSignedIn: 'Signed in',
         myaPlan: 'Plan',
-        myaUsed: '{n}% used',
-        myaUsedUp: 'Allowance used up',
-        myaNoAllowance: 'No included allowance',
+        myaUsed: '{n}% used.',
+        myaLeft: '{n}% of your {window} allowance is left.',
+        myaUsedUp: 'Allowance used up.',
+        myaNoAllowance: 'No included allowance.',
+        myaOnCredit: 'No included allowance: your calls use your credit.',
+        myaUsedOnCredit: 'Your {window} allowance is used up: your calls use your credit.',
         myaPlanUnknown: 'Your plan could not be read.',
         myaPlanWeb: 'Your plan is managed on the web.',
         myaManage: 'Manage',
@@ -816,8 +832,11 @@ window.__ModuleLoader__.load({
         myaBrowser: 'Web browser',
         myaDevice: 'Device',
         myaThisDevice: 'This device',
-        myaSignedOn: 'Signed in {date}',
+        myaSignedOn: 'signed in {date}',
         myaLastUsed: 'last used {date}',
+        myaUsedToday: 'last used today',
+        myaUsedYesterday: 'last used yesterday',
+        myaClientApp: 'Kybernos app',
         myaMoreDevices: 'and {n} more',
         myaData: 'Your data',
         myaDataHint: 'Kept on your Kybernos account.',
@@ -829,24 +848,28 @@ window.__ModuleLoader__.load({
         myaDeleteAction: 'Delete',
         myaWebNote: 'Buttons marked ↗ open your browser, already signed in: what commits your account is changed there.',
         myaSupport: 'Support and legal',
+        myaTerms: 'Terms of use',
+        myaPrivacy: 'Privacy',
         myaWebHint: 'Opens in your browser',
         rfpNav: 'Referral',
         rfpLead: 'Your referral code and link, what they brought you, and the box to use a code.',
         rfpSignedOut: 'Sign in from the account menu, bottom left, to see your code.',
+        rfpLoading: 'Loading your referral code…',
         rfpFailed: 'Your referral code could not be loaded',
         rfpRunning: 'Offer running',
-        rfpOffer: 'The offer running now: someone with a new account who uses your code may get {amount} USD of credit, and so may you.',
+        rfpOkTitle: 'The code was accepted',
+        rfpOffTitle: 'No referral offer can be used right now',
+        rfpOffer: 'You and the person you invite may each get {amount} of credit',
         rfpForever: 'The credit does not expire.',
-        rfpValid1: 'The credit lasts 1 day from the day it is given.',
-        rfpValid: 'The credit lasts {days} days from the day it is given.',
-        rfpEnds: 'This offer ends on {date}.',
-        rfpLimits: 'Limits apply, and an offer can end or run out of places at any time.',
-        rfpOfferOff: 'No referral offer can be used right now: using your code earns nothing at the moment.',
+        rfpValid1: 'The credit lasts 1 day.',
+        rfpValid: 'The credit lasts {days} days.',
+        rfpEnds: 'The offer runs until {date}.',
+        rfpLimits: 'Limits apply.',
         rfpCapped: 'Using your code earns nothing at the moment.',
         rfpCapZero: 'Your code has reached the number of people it can bring.',
-        rfpCap1: 'Your code can bring up to 1 more person.',
-        rfpCap: 'Your code can bring up to {n} more people.',
-        rfpNone: 'When an offer can be used, this page shows it, with your code and your link.',
+        rfpCap1: 'Up to 1 more person',
+        rfpCap: 'Up to {n} more people',
+        rfpNone: 'When an offer can be used, your code will show here.',
         rfpCode: 'Your code',
         rfpLink: 'Your link',
         rfpCopy: 'Copy',
@@ -858,20 +881,19 @@ window.__ModuleLoader__.load({
         rfpCopyFailed: 'Copying did not work here. The text is selected: copy it with your keyboard.',
         rfpBrought: 'What your code brought',
         rfpNobody: 'Nobody has used your code yet.',
-        rfpUsed1: '1 person used it. {amount} USD of credit earned.',
-        rfpUsed: '{n} people used it. {amount} USD of credit earned.',
+        rfpUsed1: '1 person used it · {amount} of credit earned.',
+        rfpUsed: '{n} people used it · {amount} of credit earned.',
         rfpGone: 'Deleted account',
         rfpUsedOn: 'Used your code on {date}',
-        rfpAmount: '{amount} USD',
         rfpMore: 'and {n} more',
         rfpReferred: 'Your account has already used a referral code.',
         rfpHaveTitle: 'Have a code?',
-        rfpHaveText: 'If someone gave you a referral code, you can use it here. An account can use one code, once, and only soon after it is created.',
+        rfpHaveText: 'An account can use one code, once, soon after it is created.',
         rfpHaveLabel: 'Referral code',
         rfpHaveDo: 'Use this code',
         rfpHaveEmpty: 'Type the code first.',
         rfpUsing: 'Using the code…',
-        rfpOk: 'The code was accepted: {amount} USD of credit was credited to your account, and the same amount to the person the code belongs to.',
+        rfpOk: '{amount} of credit was added to your account, and the same to the person the code belongs to.',
         rfpOkUntil: 'The credit can be used until {date}.',
         rfpErrInvalid: 'That code cannot be used. Check that you typed it right; if you did, it is not one you can use.',
         rfpErrEmail: 'This e-mail address is not accepted for referral rewards. To receive one, use an address you keep (not a throw-away one).',
@@ -1308,32 +1330,45 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-advbody{display:flex;flex-direction:column;gap:14px}
 @media (prefers-reduced-motion: reduce){.kbl-advc{transition:none}}
 .kbl-ok{font-size:13px;color:var(--dsw-alias-label-secondary)}
-/* Settings › Account (« My account », « Referral »): rows of a label, what it says and what it does; one column on a phone. */
-.kbl-rows{gap:0;padding-block:6px}
-.kbl-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kbl-row:last-child{border-bottom:0}
-.kbl-rowtext{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.kbl-rowtitle{font-size:14px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
-.kbl-rowdesc{font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8a8a93);overflow-wrap:anywhere}
+/* Settings › Account (« My account », « Referral »), drawn as the approved mockup: the card of the Servers page, then rows like DSH's own General page. */
+.kbl-page.kbl-acc{gap:18px;max-width:720px;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-primary,inherit)}
+.kbl-acc,.kbl-acc *{box-sizing:border-box}
+.kbl-acc .kbl-head{margin:0}
+.kbl-hero{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 16px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));border-radius:14px;background:var(--dsw-alias-bg-layer-1,transparent)}
+.kbl-hero[data-active="true"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 55%,transparent)}
+.kbl-tile{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;font-size:16px;font-weight:700;background:var(--dsw-alias-brand-primary,currentColor);color:var(--dsw-alias-label-primary-inverted,#fff)}
+.kbl-tile svg{width:20px;height:20px}
+.kbl-who{flex:1;min-width:190px;display:flex;flex-direction:column;gap:2px}
+.kbl-name{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.kbl-role{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,inherit);overflow-wrap:anywhere}
+.kbl-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.kbl-tag{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap;background:var(--dsw-alias-interactive-bg-active,rgba(0,0,0,.08));color:var(--dsw-alias-label-secondary,inherit)}
+.kbl-tag.on{background:var(--dsw-alias-state-success-tertiary,rgba(34,197,94,.14));color:var(--dsw-alias-state-success-primary,#22c55e)}
+body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
+.kbl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap}
+.kbl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
+.kbl-btn:disabled{cursor:not-allowed;opacity:.4}
+.kbl-btn.primary,.kbl-btn.primary:hover:not(:disabled){border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#4f7cff));color:var(--dsw-alias-label-primary-foreground,#fff)}
+.kbl-btn.primary:hover:not(:disabled){filter:brightness(.92)}
+.kbl-btn.quiet{border-color:transparent}
+.kbl-btn:focus-visible,.kbl-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px}
+.kbl-sec{display:block}
+.kbl-subtitle{margin:22px 0 4px;font-size:16px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
+.kbl-subtext{margin:12px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8a93)}
+.kbl-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.kbl-rowtext{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;padding-inline-end:16px}
+.kbl-rowtitle{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kbl-rowdesc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8a93);overflow-wrap:anywhere}
 .kbl-rowctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.kbl-subhead{display:flex;flex-direction:column;gap:2px;margin:6px 0 -4px}
-.kbl-subtitle{margin:0;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.kbl-who{flex-direction:row;align-items:center;flex-wrap:wrap}
-.kbl-avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.kbl-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.kbl-tag{font-size:11.5px;line-height:1.6;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);white-space:nowrap}
-.kbl-tag.on{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4f7cff) 55%,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-primary)}
-.kbl-field{box-sizing:border-box;min-width:0;width:100%;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
-.kbl-field:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:1px}
-.kbl-field.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em}
-.kbl-copy{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.kbl-copy .kbl-field{flex:1 1 200px}
-.kbl-quiet{background:none;border:0;padding:0;align-self:flex-start;color:var(--dsw-alias-label-secondary);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
-.kbl-quiet:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px;border-radius:4px}
-.kbl-said{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kbl-code{font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace);font-size:20px;line-height:21px;letter-spacing:.08em;color:var(--dsw-alias-label-primary);user-select:all}
+.kbl-redeem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}
+.kbl-input{flex:1;min-width:0;max-width:280px;height:36px;padding:0 14px;border-radius:18px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px}
+.kbl-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:1px}
+.kbl-small{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,inherit)}
+.kbl-link{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.kbl-said{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .kbl-said:empty{position:absolute;width:1px;height:1px;overflow:hidden}
-p.kbl-rowdesc{margin:0}
-h3.kbl-subtitle{margin:0}
-@media (max-width:560px){.kbl-row{flex-direction:column;align-items:stretch;gap:8px}.kbl-rowctl{justify-content:flex-start}}
+@media (max-width:560px){.kbl-acc .kbl-row{flex-wrap:wrap}.kbl-acc .kbl-rowtext{flex-basis:auto;min-width:min(100%,260px)}.kbl-acc .kbl-rowctl{justify-content:flex-start}.kbl-acc .kbl-row.short{flex-wrap:nowrap}.kbl-acc .kbl-row.short .kbl-rowtext{min-width:0}}
 /* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
 @media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,17px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,15.5px)}}
 ${PADLOCK_CSS}
@@ -4740,37 +4775,72 @@ ${PADLOCK_CSS}
             pageToast(t(r !== null && r !== undefined && r.error === 'email_not_verified' ? 'accountNeedsVerify' : 'accountOpenFail'))
           }).catch(() => pageToast(t('accountOpenFail')))
         }
-        const accButton = (key, label, onClick, kind) => h('button', { type: 'button', className: 'kbm-btn kbm-btn-md ' + (kind === 'primary' ? 'kbm-btn-primary' : 'kbm-btn-outline'), 'data-kb': key, onClick }, label)
+        const accButton = (key, label, onClick, kind, extra) => h('button', Object.assign({ type: 'button', className: kind === 'primary' || kind === 'quiet' ? 'kbl-btn ' + kind : 'kbl-btn', 'data-kb': key, onClick }, extra), label)
         /** A button that leaves for the browser, marked ↗. */
-        const webButton = (key, label, section, kind, workspaceId) => h('button', { type: 'button', className: 'kbm-btn kbm-btn-md ' + (kind === 'primary' ? 'kbm-btn-primary' : 'kbm-btn-outline'), 'data-kb': key, 'data-web': section, title: t('myaWebHint'), onClick: () => openOnWeb(section, workspaceId) },
-          label, h('span', { 'aria-hidden': 'true' }, ' ↗'))
-        const accRow = (key, title, desc, control) => h('div', { key, className: 'kbl-row', 'data-kb': key },
+        const webButton = (key, label, section, kind, workspaceId) => accButton(key, h(React.Fragment, null, label, h('span', { 'aria-hidden': 'true' }, ' ↗')), () => openOnWeb(section, workspaceId), kind, { 'data-web': section, title: t('myaWebHint') })
+        /** A row as DSH's General page draws one. `short`: its right side is a word (a tag, an amount) and stays beside the label on a phone too. */
+        const accRow = (key, title, desc, control, short) => h('div', { key, className: short === true ? 'kbl-row short' : 'kbl-row', 'data-kb': key },
           h('div', { className: 'kbl-rowtext' }, h('div', { className: 'kbl-rowtitle' }, title), desc === null ? null : h('div', { className: 'kbl-rowdesc' }, desc)),
           control === null ? null : h('div', { className: 'kbl-rowctl' }, control))
-        const accHeading = (title, text) => h('div', { className: 'kbl-subhead' }, h('h3', { className: 'kbl-subtitle' }, title), h('p', { className: 'kbl-rowdesc' }, text))
-        const accText = (text, key) => h('p', { className: 'kbl-rowdesc', 'data-kb': key }, text)
+        const accSection = (key, title, text, ...rows) => h('section', { className: 'kbl-sec', 'data-kb': key },
+          h('h3', { className: 'kbl-subtitle' }, title), h('p', { className: 'kbl-subtext' }, text), ...rows)
+        const accTag = (text, on, kb) => h('span', { key: text, className: on === true ? 'kbl-tag on' : 'kbl-tag', 'data-kb': kb }, text)
+        /** The card of the Servers page: a mark, a name and a line, tags, one action. `lit`: the green edge of what is current. */
+        const accCard = ({ kb, mark, name, text, tags, action, lit, state }) => h('div', { className: 'kbl-hero', 'data-kb': kb, 'data-active': lit === true ? 'true' : undefined, 'data-state': state },
+          h('span', { className: 'kbl-tile', 'aria-hidden': 'true' }, mark),
+          h('div', { className: 'kbl-who' },
+            h('div', { className: 'kbl-name' }, name),
+            text === undefined || text === '' ? null : h('div', { className: 'kbl-role' }, text),
+            tags === undefined || tags.length === 0 ? null : h('div', { className: 'kbl-tags' }, ...tags)),
+          action === undefined ? null : h('div', { className: 'kbl-rowctl' }, action))
+        const accSmall = (key, ...kids) => h('p', { className: 'kbl-small', 'data-kb': key }, ...kids)
         // True where the Suite's « ? » card does not exist (read at render time): only then is the page's description drawn under its title.
         const noHelpCard = () => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } }
+        // The head is made where the page is, with its card named in full: scripts/test-help.mjs looks for the name there.
+        const accPage = (kb, head, lead, ...kids) => h('div', { className: 'kbl-page kbl-acc', 'data-kb': kb },
+          h('div', { className: 'kbl-head' }, head, noHelpCard() ? h('p', { className: 'kb8-sub' }, lead) : null),
+          ...kids)
+        /** A day as these pages say it: « 26 Nov » this year, with the year otherwise; `long` spells the month out, with the year. Null for no date. */
+        const accDay = (iso, long) => {
+          const d = typeof iso === 'string' ? new Date(iso) : null
+          if (d === null || Number.isNaN(d.getTime())) return null
+          const l = lang()
+          const shape = long === true ? { day: 'numeric', month: 'long', year: 'numeric' }
+            : (d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+          return d.toLocaleDateString(l === 'en' ? 'en-GB' : l === 'fr' ? 'fr-FR' : l, shape)
+        }
+        /** When a device was last used: « today » or « yesterday » (by this device's calendar), else the day. */
+        const accLastUsed = (iso) => {
+          const day = accDay(iso)
+          if (day === null) return null
+          const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+          const days = Math.round((midnight(new Date()) - midnight(new Date(iso))) / 86400000)
+          return days === 0 ? t('myaUsedToday') : (days === 1 ? t('myaUsedYesterday') : quotaFill(t('myaLastUsed'), { date: day }))
+        }
+        /** A sum of dollars as the server wrote it, with two decimals at least and never rounded. */
+        const accMoney = (usd) => {
+          const [whole, part = ''] = String(usd).split('.')
+          const kept = part.replace(/0+$/, '')
+          return '$' + whole + '.' + (kept.length < 2 ? (kept + '00').slice(0, 2) : kept)
+        }
         /** What a page shows while it has nothing of its own to show: loading, signed out, or a read that failed (the silent server is named). Null once the read answered. */
         const accStateCard = (data, again, words) => {
           if (data !== null && data.ok === true) return null
-          const card = (...kids) => h('div', { className: 'kbl-card', 'data-kb': 'acc-state' }, ...kids)
-          if (data === null) return card(h('p', { className: 'kbl-line', role: 'status' }, t('loading')))
-          if (data.connected === false) return card(h('p', { className: 'kbl-line', role: 'status' }, data.status === 'revoked' ? t('sessionEnded') : words.signedOut))
+          if (data === null) return h('p', { className: 'kbl-small', role: 'status', 'data-kb': 'acc-state' }, words.loading)
+          if (data.connected === false) {
+            return h('div', { role: 'status' }, accCard({ kb: 'acc-state', mark: '!', name: t('myaOut'), text: data.status === 'revoked' ? t('sessionEnded') : words.signedOut }))
+          }
           const unreachable = serverDownNote(data, t, 'srvDownRead')
-          return card(
-            h('h3', { className: 'kbl-subtitle' }, words.failed),
-            h('p', { className: 'kbl-line', role: 'alert' }, unreachable !== null ? unreachable.text : t('myaTryLater')),
-            h('div', { className: 'kbl-actions' }, accButton('acc-retry', t('retry'), again, 'primary')))
+          return h('div', { role: 'alert' }, accCard({ kb: 'acc-state', mark: '!', name: words.failed, text: unreachable !== null ? unreachable.text : t('myaTryLater'), action: accButton('acc-retry', t('retry'), again, 'primary') }))
         }
 
         const MyAccountSettings = () => {
           const [data, again] = useAccountRead('/account')
-          const waiting = accStateCard(data, again, { signedOut: t('myaSignedOut'), failed: t('myaFailed') })
-          const head = h('div', { className: 'kbl-head' },
-            pageHead({ id: 'kybernos-cloud', page: 'my-account', lead: t('myaLead'), title: t('myaNav') }),
-            noHelpCard() ? h('p', { className: 'kb8-sub' }, t('myaLead')) : null)
-          if (waiting !== null) return h('div', { className: 'kbl-page', 'data-kb': 'acc-page' }, head, waiting)
+          // Where the server publishes its terms and its privacy policy (public; a server of one's own may publish neither).
+          const [legal] = useAccountRead('/legal')
+          const page = (...kids) => accPage('acc-page', pageHead({ id: 'kybernos-cloud', page: 'my-account', lead: t('myaLead'), title: t('myaNav') }), t('myaLead'), ...kids)
+          const waiting = accStateCard(data, again, { loading: t('myaLoading'), signedOut: t('myaSignedOut'), failed: t('myaFailed') })
+          if (waiting !== null) return page(waiting)
           const profile = data.profile
           const plan = data.plan
           const devices = data.devices
@@ -4779,32 +4849,44 @@ ${PADLOCK_CSS}
           const planText = () => {
             if (plan === null) return t('myaPlanUnknown')
             const name = label !== null ? label : (plan.key === 'none' ? t('planNone') : t('none'))
-            if (plan.usage === null) return name
-            if (plan.usage.empty === true) return name + ' · ' + t('myaNoAllowance')
-            return name + ' · ' + (plan.usage.exhausted === true ? t('myaUsedUp') : quotaFill(t('myaUsed'), { n: plan.usage.used_percent }))
+            const use = plan.usage
+            if (use === null) return name + '.'
+            if (use.lifted === true) return name + '. ' + (use.empty === true ? t('myaOnCredit') : quotaFill(t('myaUsedOnCredit'), { window: quotaWindowLabel(use.window_seconds, t) }))
+            if (use.empty === true) return name + '. ' + t('myaNoAllowance')
+            if (use.exhausted === true) return name + '. ' + t('myaUsedUp')
+            // A host that does not say how long the window is (started before this page) is told as what is used.
+            return name + '. ' + (Number.isFinite(use.window_seconds)
+              ? quotaFill(t('myaLeft'), { n: 100 - use.used_percent, window: quotaWindowLabel(use.window_seconds, t) })
+              : quotaFill(t('myaUsed'), { n: use.used_percent }))
           }
           const password = profile.has_password
           const mfa = profile.mfa
+          // The server calls a browser it cannot name « Browser ».
+          const deviceName = (d) => (d.kind === 'browser' && (d.label === null || d.label === 'Browser') ? t('myaBrowser') : (d.label !== null ? d.label : t('myaDevice')))
+          // « Kybernos app · signed in 26 Nov »: what it runs (a browser is said by its name), since when, and when it was last used (not said of this one).
           const deviceText = (d) => {
-            const made = fmtDate(d.created_at)
-            const used = fmtDate(d.last_used_at)
-            return [d.client, made !== null ? quotaFill(t('myaSignedOn'), { date: made }) : null, used !== null ? quotaFill(t('myaLastUsed'), { date: used }) : null]
+            const made = accDay(d.created_at)
+            const said = [d.kind === 'browser' ? null : (d.client === 'dsh' ? t('myaClientApp') : d.client),
+              made !== null ? quotaFill(t('myaSignedOn'), { date: made }) : null,
+              d.current === true ? null : accLastUsed(d.last_used_at)]
               .filter((part) => typeof part === 'string' && part !== '').join(' · ')
+            return said === '' ? null : said.charAt(0).toUpperCase() + said.slice(1)
           }
           const more = devices === null ? 0 : devices.total - devices.list.length
+          const documents = [['terms', t('myaTerms')], ['privacy', t('myaPrivacy')]]
+            .filter(([k]) => legal !== null && legal.ok === true && legal[k] !== null && typeof legal[k] === 'object' && typeof legal[k].url === 'string')
 
-          return h('div', { className: 'kbl-page', 'data-kb': 'acc-page' }, head,
-            h('div', { className: 'kbl-card kbl-who', 'data-kb': 'acc-identity' },
-              h('span', { className: 'kbl-avatar', 'aria-hidden': 'true' }, initiales(profile.name, profile.email)),
-              h('div', { className: 'kbl-rowtext' },
-                h('div', { className: 'kbl-rowtitle' }, profile.name !== null ? profile.name : profile.email.split('@')[0]),
-                h('div', { className: 'kbl-rowdesc' }, profile.email),
-                h('div', { className: 'kbl-tags' },
-                  label === null ? null : h('span', { className: 'kbl-tag' }, label),
-                  h('span', { className: 'kbl-tag on' }, t('myaSignedIn')))),
-              h('div', { className: 'kbl-rowctl' }, webButton('acc-edit', t('myaEdit'), 'overview'))),
+          return page(
+            accCard({
+              kb: 'acc-identity',
+              mark: initiales(profile.name, profile.email),
+              name: profile.name !== null ? profile.name : profile.email.split('@')[0],
+              text: profile.email,
+              tags: [label === null ? null : accTag(label), accTag(t('myaSignedIn'), true)].filter((tag) => tag !== null),
+              action: webButton('acc-edit', t('myaEdit'), 'overview', 'quiet'),
+            }),
 
-            h('div', { className: 'kbl-card kbl-rows' },
+            h('div', { className: 'kbl-sec' },
               // Inside the phone app nothing leads to a payment (store rules): the plan is said, and where it is managed.
               accRow('acc-plan', t('myaPlan'),
                 inPhoneApp ? h(React.Fragment, null, planText(), h('br', null), t('myaPlanWeb')) : planText(),
@@ -4817,23 +4899,23 @@ ${PADLOCK_CSS}
                 mfa === true ? t('myaMfaOn') : (mfa === false ? (password === false ? t('myaMfaNeedsPassword') : t('myaMfaOff')) : null),
                 webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security'))),
 
-            accHeading(t('myaDevices'), t('myaDevicesHint')),
-            h('div', { className: 'kbl-card kbl-rows', 'data-kb': 'acc-devices' },
+            accSection('acc-devices', t('myaDevices'), t('myaDevicesHint'),
               devices === null
                 ? accRow('acc-devices-unknown', t('myaDevicesUnknown'), null, webButton('acc-devices-open', t('myaManage'), 'devices'))
-                : devices.list.map((d, i) => accRow('acc-device-' + i,
-                  d.label !== null ? d.label : (d.kind === 'browser' ? t('myaBrowser') : t('myaDevice')),
-                  deviceText(d),
-                  d.current === true ? h('span', { className: 'kbl-tag on' }, t('myaThisDevice')) : webButton('acc-device-open-' + i, t('myaManage'), 'devices'))),
+                : devices.list.map((d, i) => accRow('acc-device-' + i, deviceName(d), deviceText(d),
+                  d.current === true ? accTag(t('myaThisDevice'), true) : webButton('acc-device-open-' + i, t('myaManage'), 'devices'), d.current === true)),
               more > 0 ? accRow('acc-devices-more', quotaFill(t('myaMoreDevices'), { n: more }), null, webButton('acc-devices-all', t('myaManage'), 'devices')) : null),
 
-            accHeading(t('myaData'), t('myaDataHint')),
-            h('div', { className: 'kbl-card kbl-rows' },
+            accSection('acc-data', t('myaData'), t('myaDataHint'),
               accRow('acc-export', t('myaExport'), t('myaExportText'), webButton('acc-export-open', t('myaExportAction'), 'data')),
-              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data'))),
+              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data', 'quiet'))),
 
-            accText(t('myaWebNote'), 'acc-note'),
-            h('button', { type: 'button', className: 'kbl-quiet', 'data-kb': 'acc-support', 'data-web': 'support', title: t('myaWebHint'), onClick: () => openOnWeb('support') }, t('myaSupport'), h('span', { 'aria-hidden': 'true' }, ' ↗')))
+            accSmall('acc-note', t('myaWebNote')),
+            // The documents the server publishes; where it publishes none, the web page that says who to ask.
+            legal === null ? null : accSmall('acc-legal', documents.length > 0
+              ? documents.map(([k, words], i) => h(React.Fragment, { key: k }, i > 0 ? ' · ' : null,
+                h('a', { className: 'kbl-link', href: legal[k].url, target: '_blank', rel: 'noopener noreferrer', 'data-kb': 'acc-' + k }, words, h('span', { 'aria-hidden': 'true' }, ' ↗'))))
+              : h('button', { type: 'button', className: 'kbl-link', 'data-kb': 'acc-support', 'data-web': 'support', title: t('myaWebHint'), onClick: () => openOnWeb('support') }, t('myaSupport'), h('span', { 'aria-hidden': 'true' }, ' ↗'))))
         }
 
         /** The page's own sentence for each refusal of a code, no more specific than the server's (`invalid_code` stays one sentence). */
@@ -4859,14 +4941,17 @@ ${PADLOCK_CSS}
           const [data, again] = useAccountRead('/account/referral')
           const [typed, setTyped] = React.useState('')
           const [sending, setSending] = React.useState(false)
-          // What came of the last code: `{ text, top, browser }`. `top`: it changes what the page offers, so it is said above the card that is read again.
+          // What came of the last code: `{ text, top, done, browser }`. `top`: it changes what the page offers, so it is said where the box was, outside the form.
           const [answer, setAnswer] = React.useState(null)
           // An answer settled things for this account (a code was used, or never may be): the box is not offered again, whatever a card read afterwards says.
           const [closed, setClosed] = React.useState(false)
           const codeRef = React.useRef(null)
           const linkRef = React.useRef(null)
-          const copy = (text, field, done) => {
-            const failed = () => { try { field.current.focus(); field.current.select() } catch (e) { /* nothing to select */ } pageToast(t('rfpCopyFailed')) }
+          const copy = (text, shown, done) => {
+            const failed = () => {
+              try { const range = document.createRange(); range.selectNodeContents(shown.current); const picked = window.getSelection(); picked.removeAllRanges(); picked.addRange(range) } catch (e) { /* nothing to select */ }
+              pageToast(t('rfpCopyFailed'))
+            }
             try { navigator.clipboard.writeText(text).then(() => pageToast(done), failed) } catch (e) { failed() }
           }
           const share = (url) => { try { navigator.share({ title: 'Kybernos', text: t('rfpShareText'), url }).catch(() => null) } catch (e) { /* refused: the link is on the page */ } }
@@ -4880,9 +4965,9 @@ ${PADLOCK_CSS}
               setSending(false)
               if (r.ok === true) {
                 // The amount and the end are the server's, as it answered; an end it did not give is not guessed.
-                const until = fmtDate(r.valid_until)
+                const until = accDay(r.valid_until, true)
                 const end = until !== null ? ' ' + quotaFill(t('rfpOkUntil'), { date: until }) : (r.valid_until === null ? ' ' + t('rfpForever') : '')
-                setAnswer({ top: true, text: quotaFill(t('rfpOk'), { amount: r.reward_usd }) + end })
+                setAnswer({ top: true, done: true, text: quotaFill(t('rfpOk'), { amount: accMoney(r.reward_usd) }) + end })
                 setTyped(''); setClosed(true); again()
                 return
               }
@@ -4897,60 +4982,70 @@ ${PADLOCK_CSS}
             }).catch(() => { setSending(false); setAnswer({ top: false, text: t('rfpErrUnknown') }) })
           }
 
-          const waiting = accStateCard(data, again, { signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
-          const head = h('div', { className: 'kbl-head' },
-            pageHead({ id: 'kybernos-cloud', page: 'referral', lead: t('rfpLead'), title: t('rfpNav') }),
-            noHelpCard() ? h('p', { className: 'kb8-sub' }, t('rfpLead')) : null)
-          const above = h('p', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-answer' }, answer !== null && answer.top === true ? answer.text : '')
-          if (waiting !== null) return h('div', { className: 'kbl-page', 'data-kb': 'rfp-page' }, head, above, waiting)
+          const page = (...kids) => accPage('rfp-page', pageHead({ id: 'kybernos-cloud', page: 'referral', lead: t('rfpLead'), title: t('rfpNav') }), t('rfpLead'), ...kids)
+          const top = answer !== null && answer.top === true
+          // Always there, so that what appears in it is announced.
+          const outcome = h('div', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-answer' },
+            !top ? null : (answer.done === true
+              ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text, lit: true })
+              : accSmall('rfp-refused', answer.text)))
+          const waiting = accStateCard(data, again, { loading: t('rfpLoading'), signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
+          if (waiting !== null) return page(waiting, outcome)
           const card = data.card
+          const gift = () => h(GiftMenuIcon, { size: 20 })
           // Nothing to say to this person: no offer can be used, nobody used the code, no code was used.
           if (card.offer === null && card.redeemed === 0 && card.referred !== true) {
-            return h('div', { className: 'kbl-page', 'data-kb': 'rfp-page' }, head, above,
-              h('div', { className: 'kbl-card', 'data-kb': 'rfp-quiet' }, h('p', { className: 'kbl-line' }, t('rfpOfferOff')), accText(t('rfpNone'))))
+            return page(accCard({ kb: 'rfp-quiet', mark: gift(), name: t('rfpOffTitle'), text: t('rfpNone') }), outcome)
           }
           const running = card.offer !== null && card.people_left !== 0
-          const capacity = card.people_left === null ? null : (card.people_left === 0 ? t('rfpCapZero') : (card.people_left === 1 ? t('rfpCap1') : quotaFill(t('rfpCap'), { n: card.people_left })))
-          const ends = running ? fmtDate(card.offer.ends_at) : null
+          const offerCard = () => {
+            if (!running) {
+              return accCard(card.offer !== null
+                ? { kb: 'rfp-offer', state: 'capped', mark: gift(), name: t('rfpCapped'), text: t('rfpCapZero') }
+                : { kb: 'rfp-offer', state: 'none', mark: gift(), name: t('rfpOffTitle'), text: t('rfpCapped') })
+            }
+            const valid = card.offer.valid_days === null ? t('rfpForever') : (card.offer.valid_days === 1 ? t('rfpValid1') : quotaFill(t('rfpValid'), { days: card.offer.valid_days }))
+            const ends = accDay(card.offer.ends_at, true)
+            const left = card.people_left
+            return accCard({
+              kb: 'rfp-offer', state: 'offer', mark: gift(), lit: true,
+              name: quotaFill(t('rfpOffer'), { amount: accMoney(card.offer.amount_usd) }),
+              text: ends === null ? valid : valid + ' ' + quotaFill(t('rfpEnds'), { date: ends }),
+              tags: [accTag(t('rfpRunning'), true), left === null ? null : accTag(left === 1 ? t('rfpCap1') : quotaFill(t('rfpCap'), { n: left }), false, 'rfp-capacity')].filter((tag) => tag !== null),
+            })
+          }
           const hidden = card.redeemed - card.people.length
-          const copyLine = (id, title, value, field, isCode, buttons) => h(React.Fragment, null,
-            h('label', { className: 'kbl-sect', htmlFor: 'kb-' + id }, title),
-            h('div', { className: 'kbl-copy' },
-              h('input', { id: 'kb-' + id, ref: field, readOnly: true, className: isCode ? 'kbl-field code' : 'kbl-field', value, 'data-kb': id }),
-              ...buttons))
+          const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+          return page(
+            offerCard(),
 
-          return h('div', { className: 'kbl-page', 'data-kb': 'rfp-page' }, head, above,
-            h('div', { className: 'kbl-card', 'data-kb': 'rfp-offer', 'data-state': running ? 'offer' : (card.offer !== null ? 'capped' : 'none') },
-              running ? h('div', { className: 'kbl-tags' }, h('span', { className: 'kbl-tag on' }, t('rfpRunning'))) : null,
-              h('p', { className: 'kbl-line' }, running ? quotaFill(t('rfpOffer'), { amount: card.offer.amount_usd }) : (card.offer !== null ? t('rfpCapped') : t('rfpOfferOff'))),
-              running ? accText(card.offer.valid_days === null ? t('rfpForever') : (card.offer.valid_days === 1 ? t('rfpValid1') : quotaFill(t('rfpValid'), { days: card.offer.valid_days }))) : null,
-              ends !== null ? accText(quotaFill(t('rfpEnds'), { date: ends })) : null,
-              running ? accText(t('rfpLimits')) : null,
-              capacity === null ? null : accText(capacity, 'rfp-capacity')),
+            h('div', { className: 'kbl-sec' },
+              accRow('rfp-code-row', t('rfpCode'), h('code', { ref: codeRef, className: 'kbl-code', 'data-kb': 'rfp-code' }, card.code),
+                accButton('rfp-copy-code', t('rfpCopy'), () => copy(card.code, codeRef, t('rfpCopiedCode')))),
+              accRow('rfp-link-row', t('rfpLink'), h('span', { ref: linkRef, 'data-kb': 'rfp-link' }, card.share_url),
+                h(React.Fragment, null,
+                  accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(card.share_url, linkRef, t('rfpCopiedLink'))),
+                  canShare ? accButton('rfp-share', t('rfpShare'), () => share(card.share_url), 'primary') : null))),
 
-            h('div', { className: 'kbl-card' },
-              copyLine('rfp-code', t('rfpCode'), card.code, codeRef, true, [
-                h(React.Fragment, { key: 'copy' }, accButton('rfp-copy-code', t('rfpCopy'), () => copy(card.code, codeRef, t('rfpCopiedCode'))))]),
-              copyLine('rfp-link', t('rfpLink'), card.share_url, linkRef, false, [
-                h(React.Fragment, { key: 'copy' }, accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(card.share_url, linkRef, t('rfpCopiedLink')))),
-                typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? h(React.Fragment, { key: 'share' }, accButton('rfp-share', t('rfpShare'), () => share(card.share_url), 'primary')) : null])),
-
-            accHeading(t('rfpBrought'), card.redeemed === 0 ? t('rfpNobody') : quotaFill(card.redeemed === 1 ? t('rfpUsed1') : t('rfpUsed'), { n: card.redeemed, amount: card.earned_usd })),
-            card.people.length === 0 ? null : h('div', { className: 'kbl-card kbl-rows', 'data-kb': 'rfp-people' },
+            accSection('rfp-brought', t('rfpBrought'),
+              card.redeemed === 0 ? t('rfpNobody') : quotaFill(card.redeemed === 1 ? t('rfpUsed1') : t('rfpUsed'), { n: card.redeemed, amount: accMoney(card.earned_usd) }),
               card.people.map((q, i) => accRow('rfp-person-' + i, q.who !== null ? q.who : t('rfpGone'),
-                fmtDate(q.at) !== null ? quotaFill(t('rfpUsedOn'), { date: fmtDate(q.at) }) : null,
-                h('span', { className: 'kbl-rowtitle' }, quotaFill(t('rfpAmount'), { amount: q.reward_usd })))),
+                accDay(q.at) !== null ? quotaFill(t('rfpUsedOn'), { date: accDay(q.at) }) : null,
+                h('span', { className: 'kbl-rowtitle' }, accMoney(q.reward_usd)), true)),
               hidden > 0 && card.people.length > 0 ? accRow('rfp-people-more', quotaFill(t('rfpMore'), { n: hidden }), null, null) : null),
 
-            card.referred === true ? accText(t('rfpReferred'), 'rfp-referred')
-              : (card.can_redeem !== true || closed === true ? null : h('form', { className: 'kbl-card', 'data-kb': 'rfp-have', onSubmit: (e) => { e.preventDefault(); use() } },
+            card.referred === true ? (top ? null : accSmall('rfp-referred', t('rfpReferred')))
+              : (card.can_redeem !== true || closed === true ? null : h('form', { className: 'kbl-sec', 'data-kb': 'rfp-have', onSubmit: (e) => { e.preventDefault(); use() } },
                 h('h3', { className: 'kbl-subtitle' }, t('rfpHaveTitle')),
-                accText(t('rfpHaveText')),
-                h('div', { className: 'kbl-copy' },
-                  h('input', { className: 'kbl-field code', 'aria-label': t('rfpHaveLabel'), placeholder: t('rfpHaveLabel'), value: typed, maxLength: 32, autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, 'data-kb': 'rfp-field', onChange: (e) => setTyped(e.target.value) }),
-                  h('button', { type: 'submit', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: sending, 'data-kb': 'rfp-use' }, t('rfpHaveDo'))),
-                h('p', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-said' }, answer !== null && answer.top !== true ? answer.text : ''),
-                answer !== null && answer.browser === true ? h('div', { className: 'kbl-actions' }, webButton('rfp-web', t('rfpOpenWeb'), 'referral')) : null)))
+                h('p', { className: 'kbl-subtext' }, t('rfpHaveText')),
+                h('div', { className: 'kbl-redeem' },
+                  h('input', { className: 'kbl-input', 'aria-label': t('rfpHaveLabel'), placeholder: t('rfpHaveLabel'), value: typed, maxLength: 32, autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, 'data-kb': 'rfp-field', onChange: (e) => setTyped(e.target.value) }),
+                  h('button', { type: 'submit', className: 'kbl-btn', disabled: sending, 'data-kb': 'rfp-use' }, t('rfpHaveDo'))),
+                h('p', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-said' }, answer !== null && !top ? answer.text : ''),
+                answer !== null && answer.browser === true ? h('div', { className: 'kbl-redeem' }, webButton('rfp-web', t('rfpOpenWeb'), 'referral')) : null)),
+
+            outcome,
+            running ? accSmall('rfp-limits', t('rfpLimits')) : null)
         }
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
           { name: 'settings.section', id: 'kybernos-my-account', order: 12, label: t('myaNav') }, MyAccountSettings)),
