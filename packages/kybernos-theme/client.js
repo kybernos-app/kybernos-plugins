@@ -1450,7 +1450,7 @@ window.__ModuleLoader__.load({
         ['panels-hidden', [PRES_SIDEBAR + ' nav > [class*="panelEntry"]:not(:has(.kb4-menu))', PRES_SIDEBAR + ' nav > [class*="moreAnchor"]'], 'display:none'],
         // composerSize = large: the message box's text is 21 px as seen on the screen (`--kbmob-t-row`).
         // EVERY empty-field sentence of the box is that size, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
-        // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby anything » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
+        // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
         ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:var(--kbmob-t-row,21px);line-height:1.4'],
         ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:var(--kbmob-t-row,21px)'],
         ['composer-large', [PRES_CARD + ' [data-composer-input]'], 'min-height:60px'],

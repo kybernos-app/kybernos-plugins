@@ -33,6 +33,7 @@ What Kaby mode itself adds is **one declarative list**, `kaby-mode.mjs` (`KABY_S
 Shown (`KABY_SHOW`):
 
 - `conversation`: Kaby's chat, opened with no tap (the kyber bundle recognises the switch);
+- `chat-header`: the chat's title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), the same header as in the full app (mock-up of 2026-11-26; until then Simple drew no header at all);
 - `composer`: the message field, attach and send;
 - `answers`: the answers, with copy and the rating;
 - `approval`: DSH's own approval card, answered in the page;
@@ -43,11 +44,11 @@ Shown (`KABY_SHOW`):
 - `mode-switch`: « Need more? » in the app's parts of About, the line that asks the shell for Advanced mode (the `set-mode` message, `docs/dev/kaby-mode-shell-contract.md` section 9). Drawn only when the shell says it can (`capabilities.mode` in `shell-state`); the Kaby app of the stores, which has no Advanced mode, never shows it. In the full app the same ask is « Simple mode » on the app's own page of Settings, drawn only when the user agent lists `mode` in `KybernosCaps`;
 - `connect-card`: « Kaby wants to connect <app> » (Connect / Not now): the shell's sign-in sheet flow, glue with no equivalent.
 
-Two things in Kaby mode are words, not rows. The composer's empty text is « Ask Kaby anything » (« Demande quelque chose à Kaby »): the engine's own « Describe what you want to build, / commands, @ files or sessions » is developer wording and a phone has no such keys, so the page rewrites the value of the placeholder's text node and the field's accessible name, puts them back when the engine writes its sentence again, and leaves a field that cannot be typed in alone. And the control under « Help and report » is a button that says « Report an answer » (the phone's own CSS turns every other report control into a bare flag under an answer).
+Two things in Kaby mode are words, not rows. The composer's empty text is « Ask Kaby » (« Demande à Kaby »): the engine's own « Describe what you want to build, / commands, @ files or sessions » is developer wording and a phone has no such keys, so the page rewrites the value of the placeholder's text node and the field's accessible name, puts them back when the engine writes its sentence again, and leaves a field that cannot be typed in alone. And the control under « Help and report » is a button that says « Report an answer » (the phone's own CSS turns every other report control into a bare flag under an answer).
 
 Hidden (`KABY_HIDE`), all of it inside the chat screen, which the preset's three surfaces (main menu, account menu, Settings) do not cover:
 
-- `header`: DSH's chat header (title, Teams, the phone-call button, « More actions », the Chat / Journal / Trajectory views);
+- `header`: the workbench parts of DSH's chat header: Teams, the phone-call button, « More actions » and the chips, the Chat / Journal / Trajectory views (while Chat is the view), the session panel, the right-bar button and « Show chat tools »;
 - `rightbar`: the right bar and the shell's empty bottom row;
 - `composer-options`: the access-mode shield, dictation and the input device, « / » (the engine's own button, the « + » list already holds the commands) and the voice-input setup. **Not hidden any more (step 6):** the model picker (the web app's own, the whole Kybernos Models catalogue, so a person picks a model as on the web), « where the work runs » (kybernos-computers' execution-environment control, and kybernos-cloud's « Run on » beside it) and the « + » list: Add file, Goal, Plan, Feedback, the Commands group, the Skills group and the « @ » suggestions are the web app's, nothing is cut out of it any more (the row `composer-commands` is deleted). The phone's small on-device model, when the engine runs it, is a model like the others in that picker;
 - `kaby-strip`: Kaby's strip above the composer (« Remote control · … », Telegram, « This computer · Ready », « Customise Kaby »);
@@ -289,7 +290,7 @@ time changes); a change to the host half (`index.js`) still needs a restart.
 
 ### The app's drawer and account menu (2026-11-26, mock-up « Kybernos mobile, cleaner » v5; replaces « menu C2 »)
 
-It is **app only** (`html.kb-app:not(.kb-kaby)`): a browser or an installed web app keeps the whole-page drawer above, and Kaby's mode has no drawer.
+It is **app only** (`html.kb-app`, in Simple as in Complete: Simple is a preset of the same app): a browser or an installed web app keeps the whole-page drawer above.
 Everything is the engine's own tree re-ordered by CSS plus a few nodes of ours (`client.js`), so a DSH update does not break it and there is no copy of a list.
 
 - **The drawer** is the whole screen. Head: the wordmark, the search icon and a cross of our own (`.kbmob-drawerclose`). Then, in **one scrolling area**: the web's « New chat » button (`.kb4-newchat`) first, then the destinations of the preset

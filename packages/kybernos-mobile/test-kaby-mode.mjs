@@ -785,7 +785,7 @@ console.log('what the person reads')
   console.log('the composer sentence and the help button')
   const tEn = runPage({ ua: IOS, lang: 'en' }).test
   const tFr = runPage({ ua: IOS, lang: 'fr' }).test
-  check('the composer asks in plain words, in English and in French (no « /commands », no « @ files »)', tEn.kabyAsk() === 'Ask Kaby anything' && tFr.kabyAsk() === 'Demande quelque chose à Kaby' && !/[/@]/.test(tEn.kabyAsk() + tFr.kabyAsk()), [tEn.kabyAsk(), tFr.kabyAsk()])
+  check('the composer asks in plain words, in English and in French (no « /commands », no « @ files »)', tEn.kabyAsk() === 'Ask Kaby' && tFr.kabyAsk() === 'Demande à Kaby' && !/[/@]/.test(tEn.kabyAsk() + tFr.kabyAsk()), [tEn.kabyAsk(), tFr.kabyAsk()])
   const fakeComposer = (opts = {}) => {
     const attrs = Object.assign({ 'data-placeholder': 'Describe what you want to build, / commands, @ files or sessions', 'aria-label': 'Describe what you want to build, / commands, @ files or sessions' }, opts.attrs || {})
     const input = { getAttribute: (n) => (n in attrs ? attrs[n] : null), setAttribute: (n, v) => { attrs[n] = String(v) } }
@@ -796,15 +796,15 @@ console.log('what the person reads')
   }
   {
     const f = fakeComposer()
-    check('the engine\'s sentence is replaced in the three places it lives (the visible text, the field\'s data-placeholder, its accessible name)', tEn.placeholderPass(f.doc, 'Ask Kaby anything') === true && f.textNode.nodeValue === 'Ask Kaby anything' && f.attrs['data-placeholder'] === 'Ask Kaby anything' && f.attrs['aria-label'] === 'Ask Kaby anything', { n: f.textNode.nodeValue, a: f.attrs })
-    check('a second pass changes nothing and says so (no write loop with the watch)', tEn.placeholderPass(f.doc, 'Ask Kaby anything') === false)
+    check('the engine\'s sentence is replaced in the three places it lives (the visible text, the field\'s data-placeholder, its accessible name)', tEn.placeholderPass(f.doc, 'Ask Kaby') === true && f.textNode.nodeValue === 'Ask Kaby' && f.attrs['data-placeholder'] === 'Ask Kaby' && f.attrs['aria-label'] === 'Ask Kaby', { n: f.textNode.nodeValue, a: f.attrs })
+    check('a second pass changes nothing and says so (no write loop with the watch)', tEn.placeholderPass(f.doc, 'Ask Kaby') === false)
     const off = fakeComposer({ attrs: { contenteditable: 'false' } })
-    check('a field that cannot be typed in keeps the engine\'s own sentence', tEn.placeholderPass(off.doc, 'Ask Kaby anything') === false && /Describe/.test(off.textNode.nodeValue) && /Describe/.test(off.attrs['aria-label']))
+    check('a field that cannot be typed in keeps the engine\'s own sentence', tEn.placeholderPass(off.doc, 'Ask Kaby') === false && /Describe/.test(off.textNode.nodeValue) && /Describe/.test(off.attrs['aria-label']))
     const dis = fakeComposer({ attrs: { 'aria-disabled': 'true' } })
-    check('...also when it says it is disabled', tEn.placeholderPass(dis.doc, 'Ask Kaby anything') === false && /Describe/.test(dis.textNode.nodeValue))
+    check('...also when it says it is disabled', tEn.placeholderPass(dis.doc, 'Ask Kaby') === false && /Describe/.test(dis.textNode.nodeValue))
     check('no composer on the page: nothing happens, nothing throws', tEn.placeholderPass(fakeComposer({ noInput: true }).doc, 'x') === false && tEn.placeholderPass({ querySelector () { throw new Error('boom') } }, 'x') === false)
     const el = fakeComposer({ kids: [{ nodeType: 1, childNodes: [] }, { nodeType: 3, nodeValue: 'x' }] })
-    check('a placeholder that is not one plain text node is left alone (the engine changed its shape: do not guess)', (tEn.placeholderPass(el.doc, 'Ask Kaby anything'), el.ph.childNodes[1].nodeValue === 'x'))
+    check('a placeholder that is not one plain text node is left alone (the engine changed its shape: do not guess)', (tEn.placeholderPass(el.doc, 'Ask Kaby'), el.ph.childNodes[1].nodeValue === 'x'))
     const deep = { nodeType: 3, nodeValue: 'Message or run a task' }
     const boxed = fakeComposer({ kids: [{ nodeType: 1, childNodes: [deep], firstChild: deep }] })
     check('the sentence inside the engine\'s slot box (0.2.3) is replaced too', tEn.placeholderPass(boxed.doc, 'Ask Kaby') === true && deep.nodeValue === 'Ask Kaby')
@@ -817,16 +817,16 @@ console.log('what the person reads')
     const timers = []
     class FakeObserver { constructor (cb) { this.cb = cb; this.gone = false } observe (target, opts) { observed = { target, opts, o: this } } disconnect () { this.gone = true } }
     const win = { MutationObserver: FakeObserver, setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length }, clearInterval: () => {} }
-    const w = tEn.startPlaceholder(win, f.doc, () => 'Ask Kaby anything')
-    check('the watch writes our sentence at once and looks at text, children and the three attributes it cares about', f.textNode.nodeValue === 'Ask Kaby anything' && observed !== null && observed.opts.characterData === true && observed.opts.childList === true && observed.opts.subtree === true && observed.opts.attributeFilter.join() === 'data-placeholder,aria-label,contenteditable', observed && observed.opts)
+    const w = tEn.startPlaceholder(win, f.doc, () => 'Ask Kaby')
+    check('the watch writes our sentence at once and looks at text, children and the three attributes it cares about', f.textNode.nodeValue === 'Ask Kaby' && observed !== null && observed.opts.characterData === true && observed.opts.childList === true && observed.opts.subtree === true && observed.opts.attributeFilter.join() === 'data-placeholder,aria-label,contenteditable', observed && observed.opts)
     f.textNode.nodeValue = 'Message or run a task, / commands, @ files or sessions'; f.attrs['aria-label'] = 'Message or run a task, / commands, @ files or sessions'
     observed.o.cb([{}]); observed.o.cb([{}])
     await Promise.resolve(); await Promise.resolve()
-    check('when the engine writes its own sentence back (the blank page became a chat) the watch puts ours back, once per batch, before the next paint', f.textNode.nodeValue === 'Ask Kaby anything' && f.attrs['aria-label'] === 'Ask Kaby anything')
+    check('when the engine writes its own sentence back (the blank page became a chat) the watch puts ours back, once per batch, before the next paint', f.textNode.nodeValue === 'Ask Kaby' && f.attrs['aria-label'] === 'Ask Kaby')
     check('a slow timer covers a language change; stop() lets everything go', timers.length === 1 && timers[0].ms === 3000 && (w.stop(), observed.o.gone === true))
     const noObs = fakeComposer()
-    const w2 = tEn.startPlaceholder({}, noObs.doc, () => 'Ask Kaby anything')
-    check('a page with no MutationObserver still gets the sentence once, and does not throw', noObs.textNode.nodeValue === 'Ask Kaby anything' && (w2.stop(), true))
+    const w2 = tEn.startPlaceholder({}, noObs.doc, () => 'Ask Kaby')
+    check('a page with no MutationObserver still gets the sentence once, and does not throw', noObs.textNode.nodeValue === 'Ask Kaby' && (w2.stop(), true))
   }
   check('the page mounts that watch for Kaby mode, and removes it', /startPlaceholder\(window, document, kabyAsk\)/.test(SOURCE) && /kaby composer sentence/.test(SOURCE))
 

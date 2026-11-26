@@ -24,6 +24,7 @@ export const KABY_UA_SOURCE = 'KybernosHost\\/[0-9][0-9A-Za-z.+-]* \\((?:ios|and
 /** What the person keeps. `probe` is the hook a live check looks for; `where` says which bundle draws it. */
 export const KABY_SHOW = Object.freeze([
   { id: 'conversation', what: 'Kaby’s conversation, opened directly (no sidebar, no list of chats)', probe: '[data-slot="conversation.chat.flow"]', where: 'kybernos-kyber openChat()' },
+  { id: 'chat-header', what: 'The chat’s title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), as in the full app', probe: '[data-slot="conversation.session.header"]', where: 'DSH, kybernos-mobile' },
   { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"]', where: 'DSH' },
   { id: 'answers', what: 'The answers, with copy and the rating', probe: '[data-slot="conversation.chat.node"]', where: 'DSH' },
   { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-slot*="approval"]', where: 'DSH' },
@@ -40,9 +41,15 @@ export const KABY_SHOW = Object.freeze([
  * Rows are applied in order; none of them hides a hook of KABY_SHOW (the test checks that on the text of the selectors, the live check on the real page).
  */
 export const KABY_HIDE = Object.freeze([
-  { id: 'header', what: 'DSH’s chat header (the title, Teams, the call button, « More actions », the Chat / Journal / Trajectory views, the right-bar button)',
-    why: 'A chat on the phone is Kaby’s conversation, not a workbench; the way out of it is the drawer’s burger, which is not part of the header. The phone call stays out until the owner decides about live calls.',
-    css: ['[data-slot="conversation.header"]', '[data-slot="conversation.session.header"]'] },
+  { id: 'header', what: 'The workbench parts of DSH’s chat header: Teams, the call button, « More actions » and the chips, the Chat / Journal / Trajectory views, the session panel, the right-bar button and « Show chat tools »',
+    why: 'A chat on the phone is Kaby’s conversation, not a workbench. The title stays, with the phone’s « New chat » and « … » (mock-up of 2026-11-26). The phone call stays out until the owner decides about live calls; a call that is on keeps its hang-up. The views come back as soon as another one than Chat is up, so that the way back stays.',
+    css: [
+      '[data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"])',
+      '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"])',
+      '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"])',
+      '[data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      '[data-kb="chat-fold"] [data-act="toggle"]'
+    ] },
   { id: 'rightbar', what: 'The right bar (files, changes, details, the tabs) and the empty bottom row of the shell',
     why: 'A workbench tool: no room for it on a phone, and the empty bottom row is a strip with nothing in it.',
     css: ['[data-rightbar-col]', '[data-slot="rightbar"]', '[data-slot^="rightbar."]', '[data-shell-bottom]'] },

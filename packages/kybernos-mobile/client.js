@@ -1229,9 +1229,9 @@ window.__ModuleLoader__.load({
           } catch (err) { /* the engine's header stays */ }
         }
         undo.push(() => { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } })
-        // The empty message box of a phone says « Ask Kaby » (mock-up of 2026-11-26), not the engine's sentence about « / » and « @ » keys a phone does not have. Kaby's own page writes its own.
+        // The empty message box of a phone says « Ask Kaby » (mock-up of 2026-11-26), not the engine's sentence about « / » and « @ » keys a phone does not have. Kaby mode writes the same one on every width (mountKaby).
         try {
-          const sentence = startPlaceholder(window, document, () => (phone() && !inKaby() ? kt('Demande à Kaby', 'Ask Kaby') : null))
+          const sentence = startPlaceholder(window, document, () => (phone() && !inKaby() ? kabyAsk() : null))
           undo.push(() => sentence.stop())
         } catch (err) { /* the engine's sentence */ }
         /** The drawer's cross (mock-up of 2026-11-26): beside the search, it presses the engine's own collapse button (kept in the head, not seen). */
@@ -2930,7 +2930,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // key. Simple draws its own sentence instead. It touches the engine's nodes without changing their structure: the value of the placeholder's text node, and the field's `data-placeholder` and
       // accessible name. A field that is not editable (the engine says « Session unavailable ») keeps the engine's sentence. React writes its own text back when the engine changes it (the blank page
       // becomes a chat), so a watch puts ours back in the same microtask, before the next paint.
-      const kabyAsk = () => kt('Demande quelque chose à Kaby', 'Ask Kaby anything')
+      const kabyAsk = () => kt('Demande à Kaby', 'Ask Kaby')
       const placeholderPass = (doc, text) => {
         try {
           if (typeof text !== 'string' || text === '') return false
