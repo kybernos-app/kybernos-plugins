@@ -1393,31 +1393,87 @@
     display: none;
   }
 
-  /* SETTINGS: every page on the same level (the core plugin keeps one group open and hides the rest; here they all show), the nine
-   * group names are small labels that do nothing. */
+  /* SETTINGS: every page on the same level (the core plugin keeps one group open and hides the rest; here they all show), drawn as one card per group
+   * with no group title and no chevron (mock-up of 2026-11-26). Names and order are the web's; client.js marks each row's place in its card. */
   html:not([data-kb-all-pages]) [data-shortcut-modal="settings"] [data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]) {
     display: flex !important;
   }
-  [data-shortcut-modal="settings"]:not([data-kbmob-page]) > nav > div:last-child > button[data-kb-sub] {
-    padding-inline-start: 14px !important;
-  }
   [data-shortcut-modal="settings"]:not([data-kbmob-page]) [data-kb-settings] [data-kb-fold-toggle] {
-    pointer-events: none;
-    min-height: 0 !important;
-    padding: 22px 14px 6px !important;
-    font-size: var(--kbmob-fs-cap) !important;
-    font-weight: 600;
-    letter-spacing: .07em;
-    text-transform: uppercase;
-    color: var(--kbmob-dim) !important;
-    background: none !important;
+    display: none !important;
   }
-  [data-shortcut-modal="settings"]:not([data-kbmob-page]) [data-kb-settings] [data-kb-fold-toggle] svg {
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) > nav > div:last-child {
+    gap: 0 !important;
+    padding: 0 10px calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+  }
+  /* (the two :not() and the root only raise the rank over the touch layer's rows) */
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]):not([data-kbmob-none]) > nav > div:last-child > button:not([data-kb-fold-toggle]) {
+    min-height: 58px !important;
+    gap: 18px !important;
+    padding: 0 18px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    corner-shape: round;
+    background: var(--kbmob-card) !important;
+    font-size: var(--kbmob-t-row) !important;
+    font-weight: 400 !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]):not([data-kbmob-none]) > nav > div:last-child > button:is([data-kbmob-card="first"], [data-kbmob-card="only"]) {
+    margin-top: 12px !important;
+    border-start-start-radius: 22px !important;
+    border-start-end-radius: 22px !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]):not([data-kbmob-none]) > nav > div:last-child > button:is([data-kbmob-card="last"], [data-kbmob-card="only"]) {
+    border-end-start-radius: 22px !important;
+    border-end-end-radius: 22px !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]):not([data-kbmob-none]) > nav > div:last-child > button:is([data-kbmob-card="mid"], [data-kbmob-card="last"]) {
+    box-shadow: inset 0 1px 0 var(--dsw-alias-border-l1) !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]):not([data-kbmob-none]) > nav > div:last-child > button svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  [data-shortcut-modal="settings"]:not([data-kbmob-page]) > nav > div:last-child > button[data-kbmob-value]::after {
+    content: attr(data-kbmob-value);
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--kbmob-dim);
+    font-size: var(--kbmob-t-sub);
+  }
+  /* the head of the list: the way back, titled like the page it is, then the search as a card of its own */
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) button[data-kbmob-title]:not([data-kbmob-none]) {
+    min-height: 48px !important;
+    gap: 18px !important;
+    font-size: calc(23px / var(--kbmob-zoom, 1)) !important;
+    font-weight: 600 !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) button[data-kbmob-title] > span {
     display: none;
   }
-  [data-shortcut-modal="settings"]:not([data-kbmob-page]) > nav > div:last-child > button {
-    min-height: var(--kbmob-row);
-    font-size: var(--kbmob-fs-body);
+  [data-shortcut-modal="settings"]:not([data-kbmob-page]) button[data-kbmob-title]::after {
+    content: attr(data-kbmob-title);
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) button[data-kbmob-title]:not([data-kbmob-none]) svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) .kbs-search:not([data-kbmob-none]) {
+    box-sizing: border-box;
+    min-height: 58px;
+    gap: 18px !important;
+    width: calc(100% + 12px) !important;
+    max-width: none !important;
+    margin: 12px -6px 0 !important;
+    padding: 0 18px !important;
+    border-radius: 22px !important;
+    corner-shape: round;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) .kbs-search:not([data-kbmob-none]) input {
+    font-size: var(--kbmob-t-row) !important;
+  }
+  :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) .kbs-search:not([data-kbmob-none]) svg {
+    width: 24px !important;
+    height: 24px !important;
   }
 
   /* PAGES: the title of a page shares the menu button's line (the rules belong to the core plugin, which owns the kb6- header: .kb6-headrow in

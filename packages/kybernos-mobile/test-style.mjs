@@ -82,9 +82,11 @@ ok('the menu is the whole page; the shelf\'s old row of tiles is not styled here
   assert.match(look, /width: 100vw !important;/)
   assert.match(look, /\[data-sidebar-mask\]/)
 })
-ok('Settings is one flat list: every page shows, the group names are labels that do nothing', () => {
+ok('Settings is one list of cards: every page shows, no group name is drawn, a row knows its place in its card', () => {
   assert.match(look, /\[data-kb-fold-cell\]:not\(\[data-kb-shown\]\) \{\s*display: flex !important;/)
-  assert.match(look, /\[data-kb-fold-toggle\] \{\s*pointer-events: none;/)
+  assert.match(look, /\[data-kb-fold-toggle\] \{\s*display: none !important;/)
+  for (const place of ['first', 'mid', 'last', 'only']) assert.ok(look.includes('[data-kbmob-card="' + place + '"]'), 'the card rule for ' + place)
+  assert.match(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8'), /mark\(c\.el, 'data-kbmob-card', first && last \? 'only' : \(first \? 'first' : \(last \? 'last' : 'mid'\)\)\)/)
 })
 ok('the title of a page (kb6-) is styled by the core plugin, which owns it, at the same 600 px', () => {
   assert.doesNotMatch(cssSrc, /\.kb6-titlerow/)

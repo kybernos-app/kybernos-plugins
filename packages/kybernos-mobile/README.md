@@ -310,6 +310,12 @@ Everything is the engine's own tree re-ordered by CSS plus a few nodes of ours (
 - The live check (`scripts/check-phone-frame-live.mjs`, way `app`) pins the width, the cross, « New chat » first, the one-line rows and their long press, the one scrolling area, the workspace filter, the account line and its menu sheet (way `app-signed`), and the line under an answer.
   Not covered there: a tap on a `kybernos://` link (a headless page would leave itself), Kaby's mode and the cloud page, a real signed-in account, the real 0.2.1 DOM, a long press on a real phone.
 
+### Settings as cards (2026-11-26, same mock-up)
+
+On a screen of 600 px or less the Settings list is one card per group, with no group title, no fold button and no chevron on a row. Names and order are the web's, and what a locked preset hides stays hidden:
+`syncSettingsList` (client.js) reads the visible rows and marks each one's place in its card (`data-kbmob-card`: first, mid, last, only). Two rows end with a value (`data-kbmob-value`: Usage, the share the account line shows;
+Language, the page's language) and the way back is titled « Settings » (`data-kbmob-title`), its name for a screen reader staying the web's. The pages behind the rows are not restyled.
+
 ### The « ? » of a page and its help card on a phone (2026-11-23)
 
 The owner's phone (rc5m, Simple) showed the help card of Automations as a 44 px strip, the title and the text cut to a letter or two a line, and the « ? » on the left of its 44 px box. Measured on the real GUI at 390 px

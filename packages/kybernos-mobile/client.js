@@ -1305,8 +1305,41 @@ window.__ModuleLoader__.load({
         }
         document.addEventListener('click', onWorkspaceTap, true)
         undo.push(() => { document.removeEventListener('click', onWorkspaceTap, true); if (closeEl !== null) { closeEl.remove(); closeEl = null } })
+        /** The Settings list on a phone is drawn as cards (mock-up of 2026-11-26), one per group, with no group title. Each run of rows of one group is a card, so each row learns its place in it
+         *  (`data-kbmob-card`: first, mid, last, only). Names and order are the web's: the places are read from the screen, so a row the preset hides is in no card. Two rows end with a value
+         *  (Usage: the share the account line shows; Language: the page's language), and the way back is titled « Settings » (its name for a screen reader stays the web's). */
+        const syncSettingsList = () => {
+          try {
+            const modal = document.querySelector('[data-shortcut-modal="settings"]')
+            if (modal === null || modal === undefined || modal.hasAttribute(SETTINGS_PAGE_ATTR)) return
+            const back = modal.querySelector('.kbsb')
+            if (back !== null) mark(back, 'data-kbmob-title', kt('Réglages', 'Settings'))
+            const cells = Array.prototype.slice.call(modal.querySelectorAll('nav > div:last-child > button:not([data-kb-fold-toggle])'))
+              .map((el) => ({ el, r: el.getBoundingClientRect(), g: el.getAttribute('data-kb-g') || '' }))
+              .filter((c) => c.r.height > 0)
+              .sort((a, b) => a.r.top - b.r.top)
+            cells.forEach((c, i) => {
+              const first = i === 0 || cells[i - 1].g !== c.g
+              const last = i === cells.length - 1 || cells[i + 1].g !== c.g
+              mark(c.el, 'data-kbmob-card', first && last ? 'only' : (first ? 'first' : (last ? 'last' : 'mid')))
+              const page = c.el.getAttribute('data-kb-t')
+              if (page === 'usage') {
+                const sub = document.querySelector('[data-kb="account-sub"]')
+                const m = sub === null ? null : /(\d{1,3})\s?%/.exec(String(sub.textContent))
+                if (m !== null) mark(c.el, 'data-kbmob-value', m[1] + '%')
+              } else if (page === 'language') {
+                const lang = String(document.documentElement.lang || '').slice(0, 2)
+                if (lang !== '' && typeof Intl.DisplayNames === 'function') {
+                  const word = String(new Intl.DisplayNames([lang], { type: 'language' }).of(lang) || '')
+                  if (word !== '') mark(c.el, 'data-kbmob-value', word.charAt(0).toUpperCase() + word.slice(1))
+                }
+              }
+            })
+          } catch (err) { /* the plain list then */ }
+        }
         const tick = () => {
           const root = document.documentElement
+          if (phone()) syncSettingsList()
           if (!phone()) { syncChatBar(''); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
           syncMenu()
           const view = document.querySelector(HOME_MODE_SLOT) !== null ? 'home'

@@ -321,6 +321,7 @@
     "9px",
     "calc(18px / var(--kbmob-zoom,1))",
     "calc(22px / var(--kbmob-zoom,1))",
+    "calc(23px / var(--kbmob-zoom, 1))",
     "calc(24px / var(--kbmob-zoom,1))",
     "calc(var(--dsh-content-font-size,13px)*.92)",
     "calc(var(--dsh-content-font-size,13px)*.95)",
