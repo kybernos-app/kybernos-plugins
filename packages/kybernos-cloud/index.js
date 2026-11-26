@@ -81,6 +81,7 @@ import { readJson, writeJson } from './kyby-files.mjs'
 import { UNREADABLE, spaceKind, publishSpaceSeam } from './team-space.mjs'
 import { documentsDir, ensureTeamFolder, isChildOf, rootOf } from './team-folder.mjs'
 import { activeAutomationsIn, createTeamInstances, personalHomeOf, personalOnlyRoute, shouldExit, teamOfEnv } from './team-instances.mjs'
+import { createAccountPages } from './account-pages.mjs'
 import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -2197,6 +2198,28 @@ const quotaFacts = async () => {
     server_time: Number.isFinite(stamped) ? new Date(stamped).toISOString() : null,
   }
 }
+
+// ── The Settings pages « My account » and « Referral » (account-pages.mjs) ──────────────────────────────────────────────────────────────────
+/** The person's OWN space as the account page words it: the plan's name and how much of the allowance is used (a percent, never money). `null` when there is no such space or the plan
+ *  could not be read. The window that turns calls away, else the most used of the person's own, else of the space's. */
+const personalPlan = async (state) => {
+  const list = Array.isArray(state.workspaces) ? state.workspaces : []
+  const mine = list.find((w) => w !== null && typeof w === 'object' && typeof w.id === 'string' && (w.personal === true || w.name === 'My workspace'))
+  if (mine === undefined) return null
+  const [plan, budget] = await Promise.all([
+    readSpacePlan(state, mine.id),
+    apiCall('/v1/workspaces/' + encodeURIComponent(mine.id) + '/llm/budget', { token: state.token }),
+  ])
+  if (plan === null) return null
+  const windows = budget.status === 200 && budget.body !== null && typeof budget.body === 'object' && Array.isArray(budget.body.windows)
+    ? budget.body.windows.map(budgetWindowView).filter((w) => w !== null) : []
+  const most = (some) => some.slice().sort((a, b) => b.used_percent - a.used_percent)[0]
+  const worst = windows.find((w) => w.exhausted === true) || most(windows.filter((w) => w.kind === 'member')) || most(windows)
+  // `empty`: a window whose limit is zero was never an allowance (a Free space), so the page must not call it « used up ».
+  const usage = worst === undefined ? null : { used_percent: worst.exhausted === true ? 100 : worst.used_percent, exhausted: worst.exhausted === true, ...(worst.empty === true ? { empty: true } : {}) }
+  return { workspace_id: mine.id, key: plan.key, label: plan.label, usage }
+}
+const accountPages = createAccountPages({ apiCall, readState, isConnected, sessionEndedBy, serverIdentity, apiBase: () => resolveApi(), personalPlan })
 
 // ── What the account menu shows of each space the person belongs to ────────────────────────────────────────────────────────────────────────
 // The list of spaces carries no usage and no head count, and the menu's rows show both (« Admin · 6 members », and how much of the allowance is used, as a percent). Read per space
@@ -5999,7 +6022,11 @@ const toolGate = (ctx) => {
   const native = nativeGate(ctx)
   return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx) }
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+const publishPendingAsks = () => {
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+}
+const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -6528,6 +6555,11 @@ const ROUTES = [
   // the card is served by the same origin, hence `guarded` — a third-party tab
   // has no business reading the account's code.
   { path: '/kybernos-cloud/referral', method: 'GET', guarded: true, run: referralRoute },
+  // The Settings pages « My account » and « Referral » (account-pages.mjs). The reads hand out the account's data with its token, so they are strict (a request that names no origin is
+  // refused); the one write (use somebody's referral code) needs the signed browser session like every write here.
+  { path: '/kybernos-cloud/account', method: 'GET', guarded: true, strict: true, run: () => accountPages.account() },
+  { path: '/kybernos-cloud/account/referral', method: 'GET', guarded: true, strict: true, run: () => accountPages.referral() },
+  { path: '/kybernos-cloud/account/redeem', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => accountPages.redeem(req, body) },
   // Artifacts (phase A). `body: true` → the JSON body is read (bounded by `cap`)
   // and passed to the handler; the content can be a whole artifact in base64.
   { path: '/kybernos-cloud/artifacts', method: 'GET', guarded: true, run: artifactList },

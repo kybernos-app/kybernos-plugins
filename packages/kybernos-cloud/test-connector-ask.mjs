@@ -36,6 +36,22 @@ const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
   ok('a question waits for the tap, a chat sees its own, an answer settles it once')
 }
 
+// What another bundle may know: whether exactly this chat waits.
+{
+  const asks = createConnectorAsks()
+  const held = asks.ask({ sessionId: 'task', text })
+  const unknown = asks.ask({ sessionId: '', text })
+  await tick()
+  assert.equal(asks.waits('task'), true)
+  assert.equal(asks.waits('another'), false, 'a question whose chat is not known makes no other chat wait')
+  assert.equal(asks.waits(''), false)
+  assert.equal(asks.waits(undefined), false)
+  for (const q of asks.list('task')) asks.answer(q.id, 'reject')
+  await Promise.all([held, unknown])
+  assert.equal(asks.waits('task'), false, 'answered, the chat waits no more')
+  ok('a chat is said to wait while a question of its own is held, and only then')
+}
+
 // The turn is stopped: the question goes with it.
 {
   const asks = createConnectorAsks()

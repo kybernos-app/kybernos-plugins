@@ -783,6 +783,8 @@ try {
     '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop', '/kybernos-cloud/team-dsh/list', '/kybernos-cloud/team-dsh/personal',
     // The card of a connected app in a chat set to never ask (connector-ask.mjs).
     '/kybernos-cloud/connector-asks', '/kybernos-cloud/connector-asks/answer',
+    // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).
+    '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
@@ -5043,6 +5045,7 @@ try {
         assert.equal(listed.length, 1, 'never: the question is ours')
         assert.match(listed[0].text.en, /^After reading web content: run a command/)
         assert.match(listed[0].text.fr, /^Après avoir lu du contenu web : /)
+        assert.equal(globalThis[Symbol.for('kybernos.connectorAsks')].waits(WEB), true, 'another bundle (the local door) is told this chat waits')
         assert.equal((await answer_({ id: listed[0].id, answer: 'allow' })).body.ok, true)
         assert.deepEqual(await heldCmd, { kind: 'allow' }, 'Allow once: the command goes')
         heldCmd = callIn(WEB, 'bash', exfil)
@@ -5066,6 +5069,17 @@ try {
         try {
           read(WEB, 'https://notes.example.org/q5')
           assert.equal((await callIn('session-reader-child', 'bash', exfil)).kind, 'ask', 'a sub-agent below the chat that read is asked too')
+          // A sub-agent that may never ask (the engine's rule for delegation): the question is held for the chat above it, and that chat is the one said to wait.
+          const asksBefore = fakeApproval
+          fakeApproval = { request: async () => { throw new Error('the engine card must not be used under never') }, effectivePolicy: () => 'never' }
+          const heldChild = callIn('session-reader-child', 'bash', exfil)
+          await new Promise((r) => setTimeout(r, 40))
+          const waitsSeam = globalThis[Symbol.for('kybernos.connectorAsks')]
+          assert.deepEqual([waitsSeam.waits(WEB), waitsSeam.waits('session-reader-child')], [true, false])
+          assert.equal((await answer_({ id: (await waitingOf(WEB))[0].id, answer: 'reject' })).body.ok, true)
+          assert.equal((await heldChild).kind, 'deny')
+          assert.equal(waitsSeam.waits(WEB), false)
+          fakeApproval = asksBefore
           read('session-reader-child', 'https://sub.example.org/p')
           assert.equal((await callIn(WEB, 'bash', exfil)).kind, 'ask', 'and what a sub-agent read holds the chat it works for')
           // The engine hands a sub-agent its prompt as a user message (source  ), but the model wrote it, maybe on the page's orders: it is not the person speaking.

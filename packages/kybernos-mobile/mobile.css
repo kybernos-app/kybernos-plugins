@@ -824,11 +824,6 @@
   [data-slot="conversation.chat.flow"] pre {
     overflow-x: auto;
   }
-  /* The arrow of a row of the account menu says « leaves the app »: Account and Referral do not when the shell opens them natively (the caps are on <html>). */
-  html[data-kbmob-caps~="account"] [role="menu"] [data-kb="menu-account"] > span[aria-hidden="true"],
-  html[data-kbmob-caps~="referral"] [role="menu"] [data-kb="menu-referral"] > span[aria-hidden="true"] {
-    display: none;
-  }
 
   /* EXPLAINERS: a page leads with its list, its empty state and its controls; the words that explain the page wait behind its « ? » (the pill right after the title).
    * The animated « in three steps » cards start closed on a phone (the hub's Intro and the Language page decide that in script: they replay from the « ? »). Here, the three short

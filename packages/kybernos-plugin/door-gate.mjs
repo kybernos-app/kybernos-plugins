@@ -22,15 +22,18 @@ const SHARE = ['partager ou retirer un tableau de bord en ligne', 'share a dashb
 const CLOUD = ['confier du travail à ton ordinateur cloud', 'hand work to your cloud computer']
 const SCRIPT = ['lancer un script que le dossier de la tâche ne retient pas', 'run a script that the task folder does not hold in']
 const SHOP = ['modifier ta boutique', 'change your shop']
+const LATER = ['programmer un travail qui se lancera plus tard', 'plan work that runs later']
 const ASKED = new Map([
   ['relancer_dsh', ['redémarrer Kybernos', 'restart Kybernos']],
   ['plugin_manager', ['changer les plugins de Kybernos', 'change the plugins of Kybernos']],
   ['site_publish', ['mettre une page en ligne', 'put a page online']],
   ['site_remove', ['retirer une page en ligne', 'take a page offline']],
-  ['cua_run_code', ['piloter les applications de cet ordinateur', 'drive the applications of this computer']],
+  ['cua_run_code', ['lancer un programme qui peut agir sur tout cet ordinateur', 'run a program that can act on this whole computer']],
   ['connections_execute', ['agir sur une application connectée', 'act on a connected app']],
   ['cloud_computer_task', CLOUD], ['computer_task', CLOUD], ['computer_exec', CLOUD], ['computer_write', CLOUD],
   ['workflow', SCRIPT], ['bash_local', SCRIPT],
+  // Not in the door's preset; asked all the same for a task that had to be opened with the person's own preset.
+  ['schedule_create', LATER], ['schedule_edit', LATER],
   ['shop_connect', SHOP], ['shop_define', SHOP], ['shop_photo', SHOP], ['shop_stock', SHOP], ['shop_terms_save', SHOP],
 ])
 

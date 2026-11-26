@@ -6,7 +6,7 @@ task runs in **this** DSH, as a new conversation of your Kybernos, **put under "
 itself in a folder of its own.
 
 Off by default (Suite › Plugins). No engine patch: it is one plugin route and the engine's own services (`sessionController`,
-`sessionPersistence`, `sessions`, `workspaceRegistry`, `jobs`).
+`sessionPersistence`, `sessions`, `workspaceRegistry`, `jobs`, and `agentPresets` through the core plugin).
 
 ## Connect an assistant
 
@@ -35,19 +35,28 @@ bundle that guards a write carries).
 | `kaby_do { task, idempotency_key?, wait_seconds? }` | starts a task (a new conversation in Kybernos) and waits up to `wait_seconds` (default 30, at most 45) for the answer |
 | `kaby_do { task_id, wait_seconds? }` | comes back to a task: waits for it, starts nothing |
 | `list_tasks { limit? }` | the tasks given through this door, most recent first, and whether each is still going |
-| `kaby_stop { task_id }` | stops a task that is going: Kaby, the agents it started and its background commands are stopped, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
+| `kaby_stop { task_id }` | stops a task that is going: Kaby, the agents it started and its background jobs are stopped, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
 
 A task has a status: `done` (with its `answer`), `running` (call again with the `task_id`), `waiting_approval` or `waiting_answer` (Kaby is
 asking you something on the Kybernos screen), `canceled` (after `kaby_stop`), or `failed` (with a `reason` code: `model_429`, `no_answer`, …).
 
-`done` means the whole task is quiet: its conversation, its sub-agents and its background commands, and still so a moment later. While only
-background work is left, the status stays `running` and carries the words said so far as `answer_so_far`. A background command that never ends
-(a server left running) keeps the task `running` until `kaby_stop`.
+`done` means nothing more will come: its conversation, its sub-agents and its background jobs (the engine's `jobs` registry) are quiet, and still
+so a moment later. While only background work is left, the status stays `running` and carries the words said so far as `answer_so_far`; a job
+that never ends keeps the task `running` until `kaby_stop`.
+
+**Not followed:** a command Kaby leaves running by itself, detached with `&` or
+typed in a terminal. The door cannot see it: the task can be `done` while it still runs, and `kaby_stop` does not end it. It stays held in the
+folder like the rest of the task (checked on macOS with engine 0.2.3-alpha.2: its write outside the folder was refused).
 
 ## What a task can and cannot do
 
 Connecting an assistant is the whole permission: nothing else has to be switched on or signed. A task is then held like this.
 
+- **It has the same tools whatever your chats use.** The conversation is opened with the preset **Kaby MCP**, which the core plugin
+  (`kybernos-plugin`, `door-preset.mjs`) makes from the engine's « Standard » by a closed list: shell, file tools, background jobs, web search,
+  skills, a to-do list, and Kaby's own sub-agents. Not given: planning work for later, goals, workflows, code that runs inside Kybernos, and
+  plugin management. The preset appears in the preset picker once the door has been used, and stays there (past conversations carry its id).
+  If the engine cannot give it, the task opens with your own default preset, under the same rules.
 - **It stays with Kaby.** The outside workers (`subagent_claude_code`, `subagent_codex`, any other `subagent_*` that is not Kaby's own) are
   refused to it and to its sub-agents, and the "delegate to the worker chosen in the Composer" order is not given to it. Such a worker has its
   own permissions, which the rules below do not reach.
@@ -55,11 +64,14 @@ Connecting an assistant is the whole permission: nothing else has to be switched
   what it writes there. Its commands and file tools cannot write elsewhere (the temporary folder aside) without your approval, and it cannot
   move to another folder. A conversation the engine opens anywhere else is not used.
 - **What leaves the folder or the computer waits for you**, on the Kybernos screen, worded as "Task from an outside assistant": a connected app
-  or MCP tool that may write, publishing or taking down a page or a dashboard, your shop, your cloud computer, driving the applications of this
-  computer, a script the folder does not hold in (`workflow`), the plugins and a restart. This is a closed list (`door-gate.mjs` of
+  or MCP tool that may write, publishing or taking down a page or a dashboard, your shop, your cloud computer, a program that can act on the whole
+  computer (computer use), a script the folder does not hold in (`workflow`), the plugins and a restart. This is a closed list (`door-gate.mjs` of
   `kybernos-plugin`): a new tool that acts outside the folder has to be added to it.
 - **It cannot approve anything.** The door only reads that a task is waiting. In a sub-agent, which the engine never lets ask, such a step is
   refused.
+- **After web content.** Once a task has searched or read the web, the Kybernos protection for that case (`kybernos-cloud`,
+  `untrusted-turn.mjs`) asks before a command, a write outside the folder or a fetch of an address nobody gave. In a sub-agent that question is
+  not refused: it waits on the screen, in the task's conversation, and the task says `waiting_approval` (`kybernos.connectorAsks`).
 - **What the folder does not hold.** A task reads files and reaches the network as any chat with Kaby does, and it uses Kaby's own data:
   memory, lessons, tables, dashboards, commands and skills (which keep their own cards where they have one). That is the point of the door, and
   the reason it is off until you switch it on.

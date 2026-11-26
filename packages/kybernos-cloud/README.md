@@ -137,20 +137,35 @@ full ids stay in the detail route.
   « Switch server » beside it when the registry names another server. Another provider's retry, an attempt that started or was cancelled, a server that answers or refuses, a session
   the server ended, or a host that does not answer: the shipped row, untouched, and no read at all unless the first two hold.
 - **A page of the account asked for by another plugin** (`window` event `kybernos-cloud:account`, `detail: { section }`, cancelable): the footer claims it (cancels it) when the account
-  is connected and opens that page with the same console link as its menu entries (`section`, `open: true`, the active team); a request it does not claim (signed out, no footer) is left
+  is connected and opens that page with the console link (`section`, `open: true`, the active team); a request it does not claim (signed out, no footer) is left
   to the sender. The core plugin's gift card uses it for « Open the referral page » (and falls back to `<web>/account#referral`, which the app keeps through its own sign-in).
 
 ## The Team console in DSH: gone
 
 `GET /kybernos-cloud/relay` is no more. It was how the server's console, framed read-only in DSH, read the account and the team (an allowlist of GET paths, the
-token added by the host). The menu entries Team settings, Account and Referral open the app in the browser instead (`POST /kybernos-cloud/console/link`, ADR 0054
+token added by the host). The menu entry Team settings opens the app in the browser instead (`POST /kybernos-cloud/console/link`, ADR 0054
 of the server), so nothing frames the console any more and the route, its allowlist and the page-side broker are removed (`docs/dev/frame-removal.md`).
+
+## Settings › My account and Referral
+
+Two Settings sections of this bundle, `kybernos-my-account` and `kybernos-referral` (in the Account fold of the menu), so that the chat is the person's single entry point
+(2026-11-26). The account menu's Account and Referral open them; where Settings cannot show the page, the app's own page opens in the browser instead.
+
+- The host reads for them (`account-pages.mjs`): `GET /kybernos-cloud/account` (profile, the personal space's plan, signed-in devices) and
+  `GET /kybernos-cloud/account/referral` (the card). The device token stays in the host, every answer is reduced to what the page shows and checked, and a card that is
+  missing a part or contradicts itself is an error, never a card with holes.
+- One write: `POST /kybernos-cloud/account/redeem` (signed browser session) uses somebody's referral code. A text that cannot be a code is refused here: the server
+  allows only a few tries an hour.
+- What commits the account (password, second factor, signing a device out, export, deletion, payment) is changed on the web: a button marked ↗ opens the browser,
+  already signed in, on the right page. Inside the phone app there is no purchase button.
+- Referral words follow the web app's card (server ADR 0010 § 5): « may », never a sure gain; the code box only when the server says this account may use a code;
+  « copied » only when the browser said so; when there is nothing to offer, the page says so.
 
 ## Settings › Kybernos (what stays on this computer)
 
-The one Settings section of this bundle (`kybernos-local`, `KybernosSection` in `client.js`) holds the three local functions that used to sit
-on the removed Account pages. It is shown whether connected or not; what needs a server says so when signed out (buttons disabled).
-The account's own pages (profile, security, devices, data, support) are the server's pages, opened from the footer menu in the browser.
+This section (`kybernos-local`, `KybernosSection` in `client.js`) holds the three local functions that used to sit on the removed Account
+pages. It is shown whether connected or not; what needs a server says so when signed out (buttons disabled). The account itself is summarised
+in Settings › My account (above); changing it happens on the server's pages in the browser.
 
 - **Custom instructions**: the field and its Save, through the two host routes below (a marked section of `<DSH home>/AGENTS.md`).
 - **Models**: the line says what the last import did (count, plan, date) and that the list updates by itself (the host re-imports at the connection, at boot, at a server switch, on a change of space and when the catalogue changes at the 5-minute refresh). The by-hand button is not on the page: it is under a folded **Advanced** (`ky-adv-toggle`): « Re-import » runs `POST /kybernos-cloud/models/sync`.

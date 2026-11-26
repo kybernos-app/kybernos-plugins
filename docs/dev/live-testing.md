@@ -61,7 +61,7 @@ await live.close()                         // kills Chrome, removes the profile
   when the secret is unreadable, or when the GUI never renders.
 - The GUI has no URL routes: pages are reached by clicking. `clickText` matches an
   element's own text, ignoring the `⟦ ⟧` pseudo-translation marks.
-- **Settings is an accordion.** Our pages sit in eight groups, one open at a time, and a hidden cell cannot take a real mouse click.
+- **Settings is an accordion.** Our pages sit in nine groups, one open at a time, and a hidden cell cannot take a real mouse click.
   `openSettings(page)` draws every page for you (`data-kb-all-pages` on `<html>`, in the throw-away browser only: nothing of your DSH changes);
   pass `{ fold: 'keep' }` to leave the menu as it is (the check of the accordion itself does). A script that clicks the cell with `cell.click()`
   reaches a page either way, and landing on a page inside a group opens that group, as it does for a person. To try a change of the core plugin's
@@ -824,7 +824,7 @@ node scripts/check-team-live.mjs --console-file <path>/workspace-console.html  #
 node scripts/check-team-live.mjs --console-file <path> --capture-labels        # re-freeze the label baseline (see below)
 ```
 
-DSH no longer frames this page: the account menu's Team settings, Account and Referral open the app in the browser, and the read-only account frame (the
+DSH no longer frames this page: the account menu's Team settings opens the app in the browser, and the read-only account frame (the
 iframe, its relay, its key hand-off) is gone from the core (`docs/dev/frame-removal.md`). The script is kept for whoever edits the console page itself; it needs
 the page's address given (`--console-url` or `--console-file`) and exits 3 without one. It writes nothing: no setting, no key, no language, and DSH is not
 restarted (it only uses the page of `dsh web` as a Chrome to drive). It loads the console in the throw-away Chrome at the width DSH used to give the frame and
@@ -974,14 +974,14 @@ clicks:
 - **The keyboard only** (both menus): Enter on the focused button opens the menu with the focus on its first item, ArrowDown / ArrowUp walk it and wrap,
   Home / End jump, Escape and Tab close it and give the focus back to the button. The keys are real key events (`Input.dispatchKeyEvent`); nothing is
   focused by the page after the first focus. (The signed-out menu is a portal on `<body>`: without this it was out of the Tab order's reach.)
-- **Connected** (the status route is answered in the page): the profile row, the menu's skeleton, **Team settings, Account and Referral asking
-  the host for a console link** (`section: plan`, `overview`, `overview`, on the active workspace, `open: true`; nothing is drawn in DSH's content
-  zone; what is said when it is refused). **The gift card's « Open the referral page »** (opened by its window event `kybernos:menu:gift`, since the icon row is zero-size and hidden)
+- **Connected** (the status route is answered in the page): the profile row, the menu's skeleton, **Team settings asking the host for a console
+  link** (`section: plan`, on the active workspace, `open: true`; nothing is drawn in DSH's content zone; what is said when it is refused) and
+  **Account and Referral opening the Settings pages « My account » and « Referral »** (their reads answered in the page; no console link). **The gift card's « Open the referral page »** (opened by its window event `kybernos:menu:gift`, since the icon row is zero-size and hidden)
   asks the footer the same way (`section: referral`, `open: true`, the active workspace: the card closes and the footer says what happened, also for a server that does not answer);
   signed out, the link is followed (not cancelled) to `<web>/account#referral`.
 - **No frame** (the read-only copy of the account pages that DSH used to draw in its content zone is gone: `docs/dev/frame-removal.md`): the scenes that opened it
   through `window.__kbOpenWsConsole(<page>)`, against console stand-ins and the sandbox host's relay route, are gone with it. What stays is the proof that nothing is
-  drawn: no `[data-kb="ws-console"]` after Team settings, Account or Referral. The menu's Account entry asks the host for the console link itself, a refusal is said above
+  drawn: no `[data-kb="ws-console"]` after Team settings. Team settings asks the host for the console link itself, a refusal is said above
   the footer, and a host that could not open a browser hands the address back for the page to open. The notification bell is hidden behind `SHOW_BELL` in the cloud client
   and the check asserts it is absent.
 - **Phone and channels** (the phone link's status route, `kybernos-mobile/remote/status`, is answered in the page): the entry sits between Appearance and Settings and is there
@@ -1001,12 +1001,11 @@ clicks:
   one; the phone link's panel says the same and its « Switch server » closes the panel first. Three scenes run again at **390 px** (the drawer opened by
   « Open the menu »: the menu with its entry, the notice and the signed-out menu must fit the window). With the sandbox's registry pointing at a closed local
   port the REAL host answers the same way (the check does not need it: `POST /kybernos-cloud/console/link` and `/kybernos-mobile/remote/pair` both come back with the server).
-- **DSH's Settings** (connected scene): the navigation lists none of the five account entries that used to be ours (Account, Referral,
-  Account security, Account data, Support & legal; matched by the React key each cell is rendered with, and by title for the four that have
-  no namesake in DSH) while General, Theme and Phone and channels are still listed and still open. The account's pages are the footer
-  menu's embedded ones: nothing replaces the entries in Settings.
-- **The « Kybernos » section of Settings** (kybernos-cloud's `kybernos-local`: what stays on this computer): one group header « Kybernos »
-  (no « Account » header any more) holding Servers (kept first), the section, then the Suite. Signed out the section is there, the two
+- **DSH's Settings** (connected scene): the navigation lists « My account » and « Referral » (Account fold, first) and none of the earlier
+  account entries (Account security, Account data, Support & legal and the old section keys; matched by the React key each cell is rendered
+  with, and by title for those with no namesake in DSH) while General, Theme and Phone and channels are still listed and still open.
+- **The « Kybernos » section of Settings** (kybernos-cloud's `kybernos-local`: what stays on this computer): it sits under « Memory &
+  context », after Memory & Lessons; Servers is first under « Devices & cloud ». Signed out the section is there, the two
   server actions say so and are disabled, the instructions field works. Connected: the instructions are saved through the host's file
   routes into the **sandbox's own `<DSH home>/AGENTS.md`** (read back after a reload, removed when emptied, a reserved marker refused;
   the file is put back as it was at the end). The models line says the list updates by itself; « Import models » and « Send DSH chats » are

@@ -112,7 +112,7 @@ export function createTools (deps) {
     title: 'Have Kaby do something',
     description: 'Give the person\'s Kaby (the assistant of the Kybernos app on this computer) a task to do with its own tools, skills, memory and connected apps, and read its answer. Use it whenever the person asks Kaby to do or find something. '
       + 'Each task is a new conversation in Kybernos that the person can open. Kaby does it itself, with no outside worker, and writes files in a folder of its own on this computer. '
-      + 'If Kaby finishes within wait_seconds the answer is in the result; otherwise the status is "running": call again with the task_id to keep waiting. "done" means nothing of the task is still running. '
+      + 'If Kaby finishes within wait_seconds the answer is in the result; otherwise the status is "running": call again with the task_id to keep waiting. "done" means Kaby, the agents it started and its background jobs are finished; a command it chose to leave running on the computer (a server, say) is not waited for. '
       + 'If Kaby needs the person to approve a step, the status is "waiting_approval": the person approves it on the Kybernos screen, this door cannot approve anything. Give either task or task_id.',
     inputSchema: {
       type: 'object',
@@ -195,7 +195,7 @@ export function createTools (deps) {
   const kabyStop = {
     name: 'kaby_stop',
     title: 'Stop a task Kaby is doing',
-    description: 'Stop a task you gave Kaby that is still going: Kaby, the agents it started and its background commands stop at once and nothing waiting is run. What the task already did is not undone. '
+    description: 'Stop a task you gave Kaby that is still going: Kaby, the agents it started and its background jobs stop at once and nothing waiting is run. A command it left running on the computer is not reached. What the task already did is not undone. '
       + 'Give the task_id a previous kaby_do returned. A task that already finished is not touched: its answer is returned as it was.',
     inputSchema: { type: 'object', properties: { task_id: { type: 'string', description: 'The task_id of the task to stop.' } }, required: ['task_id'], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

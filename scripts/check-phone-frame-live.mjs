@@ -352,14 +352,14 @@ for (const way of WAYS) {
     await g.val(`window.__posted.length = 0; window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(800)
     const sc = JSON.parse(await g.val(probe))
     check('signed in: Back closes the sheet and the drawer is still there', sc.menu === null && sc.drawerOpen === true && sc.scrim === false, sc)
-    // the app's menu (mock-up of 2026-11-26): the plan card, then Account and Referral (the shell's screens: no « leaves the app » arrow), the two settings as rows of choices, Settings, Help
-    // (it does leave the app: arrow), Send feedback, Sign out. No web page row (Team settings, Website), nothing to create or join a team with.
+    // the app's menu (mock-up of 2026-11-26): the plan card, then Account and Referral (they open pages of the chat's Settings: no « leaves the app » arrow), the two settings as rows of
+    // choices, Settings, Help (it does leave the app: arrow), Send feedback, Sign out. No web page row (Team settings, Website), nothing to create or join a team with.
     await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
     const ar = JSON.parse(await g.val(`(() => { const shown = (sel) => Array.from(document.querySelectorAll(sel)).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); const w = (k) => shown('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]').length
       return JSON.stringify({ rows: shown('.kbfp-menu [data-kb^="menu-"], .kbfp-menu [data-kb^="space-"]').map((e) => e.getAttribute('data-kb')).filter((k) => !/block/.test(k)), account: w('menu-account'), referral: w('menu-referral'), help: w('menu-help'),
         choices: ['menu-appearance', 'menu-display'].map((k) => shown('.kbfp-menu [data-kb="' + k + '"] button').filter((b) => b.getBoundingClientRect().height >= 43.5).length) }) })()`))
     check(`signed in: the app's menu has the plan card, Account, Referral, Settings, Help, Send feedback and Sign out, and no web page row (${ar.rows.join(', ')})`, ['menu-plan-card', 'menu-account', 'menu-referral', 'menu-settings', 'menu-help', 'menu-feedback', 'menu-logout'].every((k) => ar.rows.includes(k)) && !ar.rows.some((k) => /website|space-settings|space-create|space-join|signup|menu-phone/.test(k)), ar)
-    check('signed in: no « leaves the app » arrow on Account and Referral (native), one on Help', ar.account === 0 && ar.referral === 0 && ar.help > 0, ar)
+    check('signed in: no « leaves the app » arrow on Account and Referral (they open here), one on Help', ar.account === 0 && ar.referral === 0 && ar.help > 0, ar)
     check(`signed in: Appearance and Display are rows of three choices, 44 px high (${ar.choices.join(', ')})`, ar.choices.every((n) => n === 3), ar)
     // Send feedback: the dialog's message box keeps its height (it was crushed to one line), whatever the keyboard
     await tap(`document.querySelector('.kbfp-menu [data-kb="menu-feedback"]')`); await sleep(1500)

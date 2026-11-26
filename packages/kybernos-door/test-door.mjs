@@ -434,6 +434,28 @@ console.log('the whole door, through HTTP, over a fake engine')
   ok('without the seam at all (the core plugin is not loaded) the task is not started either', missingOut.isError === true && has(missingOut.structuredContent.hint, /seam_missing/) && sessions.get('sess_3').running === false)
   await srv.close()
 
+  // The conversation of a task is opened with the preset the core plugin gives for it, and with the person's own when there is none.
+  ok('with no toolset on the seam, no preset is named', createdWith.every((r) => r.agentPreset === undefined), JSON.stringify(createdWith))
+  const opened = async (toolset) => {
+    globalThis[Symbol.for('kybernos.askSessions')] = { begin: () => ({ ok: true }), toolset }
+    await door.sessionsFacade((s) => engine[s], { folder: () => join(home, 'kybernos', 'kaby-mcp') })().create()
+    delete globalThis[Symbol.for('kybernos.askSessions')]
+    return createdWith[createdWith.length - 1]
+  }
+  const withTools = await opened(async () => 'kaby-mcp')
+  ok('the preset given by the core plugin is named, beside the folder', withTools.agentPreset === 'kaby-mcp' && withTools.cwd === join(home, 'kybernos', 'kaby-mcp'), JSON.stringify(withTools))
+  ok('a null, empty or failing toolset names no preset and still opens the conversation', (await opened(async () => null)).agentPreset === undefined && (await opened(async () => '')).agentPreset === undefined && (await opened(async () => { throw new Error('x') })).agentPreset === undefined)
+
+  // A question another bundle holds for the task's conversation (a sub-agent's step after web content) is a step to approve.
+  sessions.set('sess_wait', { events: [], running: true })
+  const looked = async (waits) => {
+    if (waits !== undefined) globalThis[Symbol.for('kybernos.connectorAsks')] = { version: 1, waits }
+    try { return await door.sessionsFacade((s) => engine[s], { folder: () => join(home, 'kybernos', 'kaby-mcp') })().state('sess_wait') } finally { delete globalThis[Symbol.for('kybernos.connectorAsks')] }
+  }
+  ok('a question held for the task makes it wait for an approval', (await looked((sid) => sid === 'sess_wait')).pendingInput.join() === 'approval')
+  ok('one held for another conversation changes nothing', (await looked((sid) => sid === 'sess_other')).pendingInput.length === 0)
+  ok('no seam, or one that fails, changes nothing', (await looked()).pendingInput.length === 0 && (await looked(() => { throw new Error('x') })).pendingInput.length === 0)
+
   // the facade and the reader tolerate an engine that is not ready
   const f = door.sessionsFacade(() => undefined)
   ok('no sessionController means no facade', f() === null)

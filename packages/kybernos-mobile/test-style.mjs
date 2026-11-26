@@ -190,7 +190,7 @@ ok('round 7 on the real phone: the settings rows wrap (the control goes under a 
   assert.match(cssSrc, /> :first-child \{\s*flex: 1 1 auto !important;\s*min-width: min\(100%, 260px\) !important;/, 'the text keeps 260 px or the control goes under it')
   assert.match(cssSrc, /html \[data-shortcut-modal="settings"\] \{\s*width: 100% !important;\s*max-width: none !important;\s*border-radius: 0 !important;/, 'edge to edge')
   assert.match(cssSrc, /\[role="dialog"\] textarea\[id="kbfb-msg"\] \{\s*flex: none !important;\s*min-height: 120px !important;/, 'the feedback message box does not shrink')
-  assert.match(cssSrc, /html\[data-kbmob-caps~="account"\] \[role="menu"\] \[data-kb="menu-account"\] > span\[aria-hidden="true"\],\s*html\[data-kbmob-caps~="referral"\] \[role="menu"\] \[data-kb="menu-referral"\] > span\[aria-hidden="true"\] \{\s*display: none;/, 'no « leaves the app » arrow on a native row')
+  assert.doesNotMatch(cssSrc, /data-kbmob-caps~="(account|referral)"\]/, 'Account and Referral carry no « leaves the app » arrow (they open the Settings pages): there is nothing to hide for a native row')
 })
 ok('menu C2: « Where Kybernos runs » is a line under the chat title, only in a chat, with a 44 px target made of padding', () => {
   assert.match(look, /html\.kb-app\[data-kbmob-view="chat"\] \.kbmob-where \{\s*position: fixed;[^}]*min-height: 44px;[^}]*padding: 14px 10px;/)

@@ -28,6 +28,7 @@ import { chooseWorkspace as autoWsChoose, idOf as autoWsIdOf, creationsFolder as
 import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { doorVerdict } from './door-gate.mjs'
+import { ensureDoorPreset, restoreDoorPreset } from './door-preset.mjs'
 import { deriveStory } from './journal-story.mjs'
 import { createRecorder, readDecisions } from './journal-decisions.mjs'
 import { loadSealKey, sealEvidence, verifyDecisions } from './journal-seal.mjs'
@@ -2920,6 +2921,8 @@ function boot(ctx) {
           if (r.pose === true) console.log('[kybers] legacy preset registered: ' + r.id + ' (a plain copy of standard)')
           else if (r.deja === true) console.log('[kybers] legacy preset already in place')
           else console.log('[kybers] legacy preset not registered — ' + r.raison)
+          // The door's preset, if the door has been used here: its past conversations carry the id and would not reopen without it.
+          try { if (await restoreDoorPreset(service, dshHomeSync()) !== null) console.log('[kybers] door preset registered') } catch (e) { console.log('[kybers] door preset: failed — ' + errText(e)) }
           // Legacy Claude Code sub-agent boot switch (migrated from engine patch, 04/10):
           // yields automatically when an explicit user policy exists in cordis.patch.yml or harness.json.
           try {
@@ -3401,6 +3404,8 @@ function boot(ctx) {
     try {
       globalThis[Symbol.for('kybernos.askSessions')] = Object.freeze({
         version: 1,
+        /** The agent preset a task of an outside assistant is opened with (door-preset.mjs), registered on first use; null when the engine cannot give it. */
+        toolset: async () => { try { return await ensureDoorPreset(ctx.get('agentPresets')) } catch (e) { return null } },
         /** Whether a session is a task of an outside assistant, or one started under it: a bundle that would hand its work elsewhere leaves it alone. */
         isDoor: (sessionId) => { try { return typeof sessionId === 'string' && kbRootIn(kbDoorSessions, { id: sessionId }) !== null } catch (e) { return false } },
         /** Puts the session under « ask first »; `{ ok: true, preset }` or `{ ok: false, error }` with a code. `options.door` makes it a task of an outside assistant (its rules, its cards). */

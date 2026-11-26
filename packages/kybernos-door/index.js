@@ -67,7 +67,7 @@ async function placeIn (get, dir) {
   return { cwd: dir }
 }
 
-/** The background commands still going that belong to one of `owners` (the engine's `jobs` registry; none while it cannot be read). */
+/** The background jobs still going that belong to one of `owners` (the engine's `jobs` registry; none while it cannot be read). A command a shell detached itself (`&`) is not a job. */
 function jobsOf (get, owners) {
   const out = []
   for (const owner of owners) {
@@ -78,6 +78,24 @@ function jobsOf (get, owners) {
     } catch (e) { /* the sessions still say what runs */ }
   }
   return out
+}
+
+/** The agent preset of a task, from the core plugin (`kybernos.askSessions`.toolset), or null: the conversation then takes the person's own default. */
+async function taskPreset () {
+  try {
+    const seam = globalThis[Symbol.for('kybernos.askSessions')]
+    if (seam === undefined || seam === null || typeof seam.toolset !== 'function') return null
+    const id = await seam.toolset()
+    return typeof id === 'string' && id !== '' ? id : null
+  } catch (e) { return null }
+}
+
+/**
+ * Whether the task waits on a question another bundle holds itself (kybernos-cloud, `kybernos.connectorAsks`): a sub-agent's step after web content is asked that way, in the task's
+ * conversation, and the engine's `pendingInput` does not list it. Without this the assistant would be told « running » while the person is awaited.
+ */
+function askedElsewhere (sessionId) {
+  try { return globalThis[Symbol.for('kybernos.connectorAsks')]?.waits?.(sessionId) === true } catch (e) { return false }
 }
 
 /** The few things the door needs from the engine's `sessionController`, in the plain words of tools.mjs. `get(service)` is read at each call: the engine may not have it yet. */
@@ -95,7 +113,9 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
       async create () {
         try {
           const dir = folder()
-          const v = unwrap(await sc.create(await placeIn(get, dir)))
+          const preset = await taskPreset()
+          const place = await placeIn(get, dir)
+          const v = unwrap(await sc.create(preset === null ? place : { ...place, agentPreset: preset }))
           const id = v !== null && typeof v.sessionId === 'string' ? v.sessionId : null
           if (id === null) return null
           // Fail closed: a conversation the engine opened somewhere else is not used.
@@ -126,13 +146,13 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
       },
       /** Stops the task's session and every sub-agent below it, and removes what waits in their queues (stop.mjs): `{ ok, stopped }` or `{ ok: false, error }`. */
       async stop (sessionId) {
-        // Their background commands first: the cancel does not reach them, and one that ended later would wake the task again.
+        // Their background jobs first: the cancel does not reach them, and one that ended later would wake the task again.
         for (const job of jobsOf(get, [sessionId, ...descendantsOf(get('sessions'), sessionId)])) {
           try { get('jobs').kill(job.id, job.owner, 'stopped by the assistant') } catch (e) { /* over meanwhile */ }
         }
         return stopTurn({ sc, sessions: get('sessions'), sessionId })
       },
-      /** Where the task's own conversation stands, and `background`: how many sub-agents and background commands of it are still going. */
+      /** Where the task's own conversation stands, and `background`: how many sub-agents and background jobs of it are still going. */
       async state (sessionId) {
         const own = await look(sessionId)
         if (own === null) return null
@@ -144,7 +164,8 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
             if (child !== null && (child.running || child.queue.length > 0)) background += 1
           } catch (e) { /* a conversation that is gone runs nothing */ }
         }
-        return { ...own, background }
+        const pendingInput = askedElsewhere(sessionId) && !own.pendingInput.includes('approval') ? [...own.pendingInput, 'approval'] : own.pendingInput
+        return { ...own, pendingInput, background }
       },
     }
   }
