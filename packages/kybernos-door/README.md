@@ -52,7 +52,9 @@ asking you something on the Kybernos screen), `canceled` (after `kaby_stop`), or
 
 ## How it is fenced
 
-DSH serves plugin routes before its own sign-in, so the route is its own fence (`door-http.mjs`): the `Host` header must be this listener's own
+An assistant has no browser session, so this route is open without DSH's own sign-in: older engines serve plugin routes before it, and since
+engine 0.2.3 (which asks for a session by default) the route declares `auth: 'anonymous'`. Without that line the engine answers a plain
+`unauthorized` before the door is reached. So the route is its own fence (`door-http.mjs`): the `Host` header must be this listener's own
 loopback address (a DNS-rebinding page fails), there must be **no** `Origin` header (a browser always sends one; Claude Code sends none), and
 the `Authorization: Bearer` token must match, compared in constant time. With no token on disk the door answers 503 and nothing else.
 The route audit (`node scripts/audit-routes.mjs`) classes it `closed`, so it needs no entry in the route exceptions.

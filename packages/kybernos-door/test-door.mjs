@@ -527,6 +527,9 @@ console.log('the plugin')
   console.log = realLog
   ok('apply mounts the MCP route and the three routes of the Settings page, all exact, all under the claimed prefix, all through ctx.effect', !threw && registered.length === 4 && registered.every((r) => r.kind === 'exact' && r.path.startsWith('/kybernos-door/')) && registered.map((r) => r.path).join() === '/kybernos-door/mcp,/kybernos-door/setup,/kybernos-door/setup/token,/kybernos-door/setup/rotate' && effects.length === 4)
   ok('apply made the token in the (temporary) profile and nowhere else', existsSync(join(process.env.DSH_HOME, 'kybernos', 'door', 'token')))
+  // Engine 0.2.3 asks for a browser session on every route that does not say otherwise, and an assistant has none.
+  const auth = Object.fromEntries(registered.map((r) => [r.path, r.auth]))
+  ok('only the assistants\' route is open without a browser session (it has its own locks); the Settings routes stay behind the engine\'s sign-in', auth['/kybernos-door/mcp'] === 'anonymous' && ['/kybernos-door/setup', '/kybernos-door/setup/token', '/kybernos-door/setup/rotate'].every((p) => auth[p] === undefined), JSON.stringify(auth))
   ok('the route is the claimed prefix of the manifest', JSON.parse(readFileSync(new URL('./plugin.json', import.meta.url), 'utf8')).claims.routePrefixes.every((p) => registered.every((r) => r.path.startsWith(p))))
 
   const waiting = []

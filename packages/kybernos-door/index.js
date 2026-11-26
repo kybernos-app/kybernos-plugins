@@ -114,7 +114,9 @@ export function apply (ctx) {
     try { door.token.ensure() } catch (e) { log('no token could be made, the door stays off: ' + String(e?.message ?? e)) }
     const mount = (webServer) => {
       try {
-        ctx.effect(() => webServer.register({ kind: 'exact', path: ROUTE, handler: door.handler }), 'kybernos-door: route')
+        // `auth: 'anonymous'`: since engine 0.2.3 a route that does not say so needs a browser session, and an assistant has none. This route has its own locks (door-http.mjs), and the engine
+        // still applies its trusted-Host check to it. Older engines ignore the field.
+        ctx.effect(() => webServer.register({ kind: 'exact', path: ROUTE, auth: 'anonymous', handler: door.handler }), 'kybernos-door: route')
         // The Settings page's own routes (signed browser session needed, session-guard.mjs): the state, the token for the copy button, a new token.
         ctx.effect(() => webServer.register({ kind: 'exact', path: SETUP_ROUTE, handler: door.setup.state }), 'kybernos-door: setup state')
         ctx.effect(() => webServer.register({ kind: 'exact', path: TOKEN_ROUTE, handler: door.setup.token }), 'kybernos-door: setup token')
