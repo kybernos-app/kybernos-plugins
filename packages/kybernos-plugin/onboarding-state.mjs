@@ -55,7 +55,7 @@ const themeId = (value) => (typeof value === 'string' && THEME_RE.test(value) ? 
 
 /**
  * What the person typed about themselves (the « about you » step): a website, a social profile and a free word, each optional and bounded.
- * It stays in this local file and is never part of what GET answers (that route is served before DSH's own sign-in).
+ * It stays in this local file and is never part of what GET answers (DSH before 0.2.3 serves that route before its own sign-in).
  */
 export const ABOUT_MAX = { site: 200, profile: 200, words: 600 }
 const line = (value, max) => {

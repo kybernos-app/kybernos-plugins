@@ -1,5 +1,5 @@
 // Request guards, the same rules as the other bundles (each bundle reads on its own, with no cross import).
-// DSH serves plugin routes BEFORE its own authentication, and the content of a person's chats is exactly what a drive-by page would
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and the content of a person's chats is exactly what a drive-by page would
 // want: every route here refuses a Host that is not this listener's, and answers a request only when it comes from the page itself.
 
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host (the core bundle publishes the predicate).

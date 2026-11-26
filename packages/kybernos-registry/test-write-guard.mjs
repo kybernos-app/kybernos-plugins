@@ -1,5 +1,5 @@
 // The one route of this bundle that WRITES (the person's acceptance of a plugin) needs DSH's signed session as well as the right Origin.
-// DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: a bare `curl -X POST` must not accept a plugin's instructions for the person.
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: a bare `curl -X POST` must not accept a plugin's instructions for the person.
 //
 // In this order: no Origin and no cookie · a foreign Origin (even with the real cookie) · the right Origin and no cookie (what a local program sends) ·
 // the right Origin and a forged cookie · the right Origin and the real cookie (the Plugins page). The reads are left as they were.

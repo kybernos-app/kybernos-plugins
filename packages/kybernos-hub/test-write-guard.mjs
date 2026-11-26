@@ -1,5 +1,5 @@
 // The Suite panel's POST routes change the machine (a module installed, the DSH engine replaced, DSH restarted, the signed catalogue fetched), so they need DSH's
-// signed session as well as the right Origin (recette 2026-10-25, L3-14). DSH serves plugin routes before its own login and an Origin header is forgeable by any
+// signed session as well as the right Origin (recette 2026-10-25, L3-14). DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any
 // local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-hub/relaunch -d '{"confirm":true}'` restarted DSH.
 //
 // The table is not a list of names to remember: the test mounts the routes through the real mount functions, asks every registered path whether it answers a

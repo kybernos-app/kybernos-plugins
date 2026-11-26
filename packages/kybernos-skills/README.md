@@ -148,7 +148,7 @@ harness is in this repo.
 
 ## Known limits
 
-- DSH serves plugin routes before its own auth, so the POST guard requires an `Origin` (or a `Referer`) from this machine (`sameOrigin`, same rule as `sameOriginStrict` in the core),
+- DSH before 0.2.3 serves plugin routes before its own auth, so the POST guard requires an `Origin` (or a `Referer`) from this machine (`sameOrigin`, same rule as `sameOriginStrict` in the core),
   compared with the socket's real listening address and not with the `Host` header, **and DSH's signed session cookie** (`session-guard.mjs`, L3-17): an Origin alone is forgeable by any local
   program, and these routes spend the DeepInfra key, install from GitHub and write skills. 401 without the cookie, 403 `refused_on_phone` through the phone link, except `skill/read`, a POST that only reads.
   `test-write-guard.mjs` enumerates the routes and fails on a POST route that is not guarded. The GET routes have no guard.

@@ -1,5 +1,5 @@
 // The routes of this bundle that WRITE (the lessons, the tidy-up, the switches) need DSH's signed session as well as the right Origin.
-// DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: before this rule
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: before this rule
 // `curl -X POST http://127.0.0.1:<port>/kybernos-memory/lessons/delete -d '{"id":"..."}'` deleted a lesson, with no header at all.
 //
 // For each write, in this order: no Origin and no cookie · a foreign Origin (even with the real cookie) · the right Origin and no cookie

@@ -132,7 +132,7 @@ nothing runs before the confirmation, that the key never appears on the page, an
 - "Ready" is not a proof of delegation. ZCode can never reach it: its sign-in sits in its own vault.
 - The install button exists on macOS and Linux only; on Windows the page shows the command and the vendor's guide. Three of
   the six installs go through npm and need Node.js.
-- Plugin routes are served before DSH's own sign-in, so the install route is guarded like the other write routes of this
+- DSH before 0.2.3 serves plugin routes before its own sign-in, so the install route is guarded like the other write routes of this
   bundle: same-origin (`Origin`/`Referer` on the server's own address) **and DSH's signed session cookie** (L3-15: a forged Origin alone used to start the install), JSON only, a command that
   must match a constant. What it can run is limited to the six official commands.
 - The per-agent presentation (logo, "vendor · account" line, sign-in wording, why Gemini and Qwen take a key) lives in

@@ -1,5 +1,5 @@
 // The terminal's run route starts a shell, so it must not rely on an Origin header alone (any local program can send one,
-// and DSH serves plugin routes before its own login). It needs DSH's signed session cookie and stays closed without it.
+// and DSH before 0.2.3 serves plugin routes before its own login). It needs DSH's signed session cookie and stays closed without it.
 // Measured on 2026-10-09: `curl -H 'Origin: http://127.0.0.1:<port>' -d '{"commande":"echo x"}'` ran the command, no cookie.
 //   node packages/kybernos-terminal/test-host.mjs
 import { createHash, createHmac, randomBytes } from 'node:crypto'

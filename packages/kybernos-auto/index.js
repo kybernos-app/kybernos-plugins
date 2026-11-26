@@ -23,10 +23,11 @@ import { TTL_SONDE_MS, apresIssue, issueDeRapport, plafondEssais, resoudre, triC
 import { createFailover } from './failover.mjs'
 import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './modeles.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -60,7 +61,7 @@ const kbFenced = (service) => {
 }
 
 /** A route that WRITES (the switches, the whitelist, a probe that spends tokens) needs DSH's signed session as well as the right Origin (session-guard.mjs,
- *  the terminal's rule): plugin routes are served before DSH's own login and an Origin header is forgeable by any local program. Sends the refusal. */
+ *  the terminal's rule): DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program. Sends the refusal. */
 const ecritureAutorisee = (req, res) => {
   const refus = writeGuard(req)
   if (refus === null) return true
@@ -642,7 +643,7 @@ export function monterRoutes (webServerSvc, opts = {}) {
   // alone does not see it. Feeds the Latency / Errors / Cache hit columns.
   // LEFT OPEN ON PURPOSE (no session cookie, an Origin is only refused when it is foreign): the caller is `cli/auto-router.mjs` (--report), copied to
   // ~/.dsh/tools/ for the agent, a Node program that sends no Origin and has no browser session. `/router` below has the same caller.
-  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/report', handler: async (req, res) => {
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/report', auth: localProgram, handler: async (req, res) => {
     if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return }
     if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
     const c = await lireCorps(req, res)
@@ -667,7 +668,7 @@ export function monterRoutes (webServerSvc, opts = {}) {
     if (corps === null) return
     if (!llmDispo()) { envoyer(res, 503, { ok: false, code: 'llm-indisponible', erreur: 'llm service unavailable: nothing can be probed' }); return }
     const reg = await reglagesEffectifs()
-    // Only whitelist models are ever probed: these routes need no login (DSH serves plugin routes before its own
+    // Only whitelist models are ever probed: on some engines this route needs no login (DSH before 0.2.3 serves plugin routes before its own
     // authentication), so they must not become a way to make the server call arbitrary models.
     // With « all models » the list can be long: a run asks the first SONDE_MAX, in the order Auto would try them (a real call each).
     const liste = corps.models === undefined ? reg.whitelist.slice(0, SONDE_MAX) : normaliserListe(corps.models).filter((m) => reg.whitelist.indexOf(m) >= 0)
@@ -693,7 +694,7 @@ export function monterRoutes (webServerSvc, opts = {}) {
   } })
 
   // LEFT OPEN ON PURPOSE, like /report: `cli/auto-router.mjs` (the agent's reflex before a delegation) calls it with no Origin and no cookie.
-  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/router', handler: async (req, res) => {
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/router', auth: localProgram, handler: async (req, res) => {
     if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return }
     if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
     const corps = await lireCorps(req, res)

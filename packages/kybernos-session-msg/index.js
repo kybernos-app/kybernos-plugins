@@ -369,7 +369,7 @@ const json = (res, status, value) => {
 
 const refuse = (res, refusal) => json(res, refusal.status, { ok: false, error: refusal.error })
 
-/** Host fence: DSH serves plugin routes before its own auth, so a rebound Host must be refused here too. */
+/** Host fence: DSH before 0.2.3 serves plugin routes before its own auth, so a rebound Host must be refused here too. */
 export function hostOK (req) {
   const host = String((req !== null && req.headers !== null && req.headers.host) || '')
   return ['127.0.0.1', 'localhost', '[::1]'].indexOf(host.replace(/:\d+$/, '')) >= 0

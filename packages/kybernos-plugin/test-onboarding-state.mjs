@@ -136,7 +136,7 @@ ok('what the person said about themselves is bounded, cleaned, kept across a rep
   const said = { site: '  roux-avocat.example ', profile: 'linkedin.com/in/claire-roux', words: 'Droit de la famille.\nClientèle de particuliers.' }
   const first = complete(defaultState(NOW), { profil: 'droit', about: said }, NOW)
   assert.deepEqual(first.about, { site: 'roux-avocat.example', profile: 'linkedin.com/in/claire-roux', words: 'Droit de la famille.\nClientèle de particuliers.' })
-  assert.equal('about' in publicView(first), false, 'GET is served before the sign-in: it never carries what was typed')
+  assert.equal('about' in publicView(first), false, 'GET is served before the sign-in by engines before 0.2.3: it never carries what was typed')
   assert.deepEqual(complete(replay(first), { profil: 'droit' }, NOW).about, first.about)
   assert.equal(complete(first, { about: {} }, NOW).about, null, 'an empty answer clears it')
   assert.deepEqual(complete(defaultState(NOW), { about: { site: 'x'.repeat(500), words: 'y'.repeat(900), profile: 'a\u0000b\u0007c' } }, NOW).about,
@@ -167,7 +167,7 @@ ok('the style preset survives a replay, a client that sends none and a later dom
 ok('the goals the person wrote themselves are a few short lines, cleaned, kept across a replay, never in the public view', () => {
   const first = complete(defaultState(NOW), { profil: 'edu', goals: ['exams'], customGoals: ['Prepare my thesis defence', '  prepare   my THESIS defence ', 'Teach  a  class', '', 3, null, 'a\u0000b'] }, NOW)
   assert.deepEqual(first.customGoals, ['Prepare my thesis defence', 'Teach a class', 'ab'], 'trimmed, one space, no control character, no duplicate in another case, only strings')
-  assert.equal('customGoals' in publicView(first), false, 'GET is served before the sign-in: it never carries what was typed')
+  assert.equal('customGoals' in publicView(first), false, 'GET is served before the sign-in by engines before 0.2.3: it never carries what was typed')
   assert.deepEqual(ownGoalsView(first), first.customGoals)
   assert.deepEqual(complete(replay(first), { profil: 'edu' }, NOW).customGoals, first.customGoals, 'a client that sends none keeps the saved ones')
   assert.deepEqual(complete(first, { customGoals: [] }, NOW).customGoals, [], 'an empty list clears them')

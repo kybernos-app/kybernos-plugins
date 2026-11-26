@@ -37,7 +37,7 @@ fails when the two differ.
 | `index.js` | `apply(ctx)`: supervisor, routes, the `front_desk` tool, the prompt block, the approval gate, the seeded skill. Everything guarded: nothing here stops DSH from starting |
 | `fd-config.mjs` | the files above; the **hermetic environment** of the service (nothing of the owner's DSH keys reaches it) |
 | `fd-supervisor.mjs` | start, stop, **adopt** a service still running from before a DSH restart; port, pid file, log |
-| `fd-routes.mjs`, `fd-proxy.mjs` | `/kybernos-front-desk/*`: every route behind the Host fence **and** DSH's signed session (reads too: plugin routes are served before DSH's sign-in); the service's owner pages and API forwarded with the owner token the browser never sees. The visitor's routes are never forwarded |
+| `fd-routes.mjs`, `fd-proxy.mjs` | `/kybernos-front-desk/*`: every route behind the Host fence **and** DSH's signed session (reads too: DSH before 0.2.3 serves plugin routes before its sign-in); the service's owner pages and API forwarded with the owner token the browser never sees. The visitor's routes are never forwarded |
 | `fd-tools.mjs` | the `front_desk` tool (status, draft, check, publish, rollback, discard) and its **approval card** (what changes and what the assistant can then really do). The tool only publishes a call the gate put a card in front of the owner for |
 | `fd-brief.mjs`, `skills/front-desk-fiche` | what Kaby is told, once a front desk is set up |
 | `client.js` | the page: Setup, Atelier, Inbox |
@@ -48,7 +48,7 @@ Switching the plugin off (or quitting DSH) stops the service; `autostart` (set b
 
 - The service runs on this computer: while DSH is closed, visitors get nothing. Public reachability needs a public address (a tunnel or a domain); the plugin does not make one.
 - The model address is named by the owner's configuration, not by the code, so the manifest cannot list that host (the contract has no `net:configured` yet).
-- Plugin routes are served before DSH's own sign-in, so they check the session themselves. An agent that can run shell commands could read DSH's session secret and call them: the same
+- DSH before 0.2.3 serves plugin routes before its own sign-in, so these check the session themselves. An agent that can run shell commands could read DSH's session secret and call them: the same
   exposure as every other write route of every bundle.
 - Not built yet: voice and phone, WhatsApp, the Computer Cloud subscription gate.
 

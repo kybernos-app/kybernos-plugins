@@ -73,7 +73,7 @@ writes, and its K is the K of `kbBrandArt`.
 
 ## Host routes
 
-Under `/kybernos-pulse/`, served before DSH's own authentication, so each one fences the Host and the origin.
+Under `/kybernos-pulse/`. DSH before 0.2.3 serves them before its own authentication, and these ones are open to programs of this computer on later engines too (`auth: localProgram`), so each one fences the Host and the origin.
 
 | Route | Does |
 |---|---|

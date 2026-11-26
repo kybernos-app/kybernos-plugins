@@ -3,7 +3,7 @@
 //   /activate  mounts a connection package in the profile's cordis.patch.yml (a backup first, then the write);
 //   /policy    rewrites that patch (what the lead agent may call, in the background or not);
 //   /check     runs the agents' own binaries (`--version`, the sign-in report) and a write test in a throw-away worktree.
-// DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>'
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>'
 // .../kybernos-workers/install -d '{"worker":"gemini","command":"npm install -g @google/gemini-cli"}'` started the install with no cookie.
 //
 // The table is enumerated from what the real mount function registers: a POST route that is neither in GUARDED nor in EXCEPTIONS (with its reason) fails the test.

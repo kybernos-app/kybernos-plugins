@@ -33,7 +33,7 @@ import { writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -684,7 +684,7 @@ function jsonSeulement(req) {
   return String(req.headers['content-type'] || '').toLowerCase().includes('application/json')
 }
 // A route that WRITES (a key, a connector that starts a command, the provider choice) needs DSH's signed session as well as the right Origin:
-// plugin routes are served before DSH's own login and an Origin header is forgeable by any local program (session-guard.mjs, test-write-guard.mjs).
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program (session-guard.mjs, test-write-guard.mjs).
 // The reads keep the `origineOK` rule above. Sends the refusal and answers false.
 function writeAllowed(req, res) {
   const refused = writeGuard(req)

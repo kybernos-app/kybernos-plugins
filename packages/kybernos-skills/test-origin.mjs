@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Test of the same-origin guard of the kybernos-skills POST routes (`sameOrigin`).
  *
- *  DSH serves plugin routes BEFORE its own authentication, and these routes install,
+ *  DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and these routes install,
  *  create and switch skills on disk. A browser always sends an `Origin` on a POST: no
  *  Origin (and no Referer) means a caller that is not a browser, and it is refused. The
  *  origin is compared with the REAL listening address of the socket, never with the

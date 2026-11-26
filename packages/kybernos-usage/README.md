@@ -46,7 +46,7 @@ How much your work uses, in two separate columns because the data comes from two
 
 ## Host routes
 
-Under `/kybernos-usage/`, served before DSH's own authentication, so each one fences the origin.
+Under `/kybernos-usage/`. DSH before 0.2.3 serves them before its own authentication, so each one fences the origin.
 
 | Route | Does |
 | --- | --- |

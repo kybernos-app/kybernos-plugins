@@ -229,7 +229,7 @@ const localHosts = (req) => {
   const port = typeof req?.socket?.localPort === 'number' ? ':' + req.socket.localPort : ''
   return ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port]
 }
-/** DSH serves plugin routes before its own sign-in: a Host that is not this listener's is refused first (DNS rebinding). A request with no socket is a test. */
+/** DSH before 0.2.3 serves plugin routes before its own sign-in: a Host that is not this listener's is refused first (DNS rebinding). A request with no socket is a test. */
 const hostOk = (req) => {
   try {
     const host = typeof req?.headers?.host === 'string' ? req.headers.host : null

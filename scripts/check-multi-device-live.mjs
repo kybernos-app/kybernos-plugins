@@ -72,9 +72,10 @@ try {
   const before = existsSync(root) ? readdirSync(root).length : 0
   const bad = await api('/kybernos-multi-device/private-folder', { name: '../../escape' })
   check('a path-like name is refused and nothing is written', bad.status === 400 && (existsSync(root) ? readdirSync(root).length : 0) === before, bad)
-  // From OUTSIDE the page (Node sends no Origin): the route answers before DSH's own authentication, so its guard is the only fence.
+  // From OUTSIDE the page (Node sends no Origin and no cookie): DSH 0.2.3 and later refuse it for the missing session (401); before that the route answers
+  // ahead of DSH's authentication and its own guard is the only fence (403).
   const outside = await fetch('http://' + host + '/kybernos-multi-device/private-folder', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' }).then((r) => r.status, () => 0)
-  check('a POST with no Origin (not from the page) is refused', outside === 403, outside)
+  check('a POST with no Origin (not from the page) is refused', outside === 403 || outside === 401, outside)
   // A raw request: fetch() would rewrite the Host header, so use node:http to say "attacker.example" to the real listener.
   const [hostName, hostPort] = host.split(':')
   const rebound = await new Promise((resolve) => {

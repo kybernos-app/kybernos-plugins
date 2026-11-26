@@ -1,6 +1,6 @@
 // Every POST route of the Skills page needs DSH's signed session as well as the right Origin (recette 2026-10-25, L3-17). The routes spend the person's DeepInfra key
 // (covers/make: up to sixteen images a day), download and write a skill from any GitHub repository (install, team/install), point the Discover index at another relay
-// (index-source/set), create, switch, copy and delete skills on disk, and change what Kaby may learn on its own. DSH serves plugin routes before its own login and an Origin
+// (index-source/set), create, switch, copy and delete skills on disk, and change what Kaby may learn on its own. DSH before 0.2.3 serves plugin routes before its own login and an Origin
 // header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-skills/covers/make` reached the key.
 //
 // The table is not a list of names to remember: the test mounts the routes through the real `apply`, asks every registered path whether it answers a POST (a POST with no header

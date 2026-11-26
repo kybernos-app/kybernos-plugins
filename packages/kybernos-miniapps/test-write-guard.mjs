@@ -1,4 +1,4 @@
-// /kybernos-miniapps/install writes a native app into ~/Applications and launches it; /uninstall removes one and unloads its LaunchAgent. DSH serves
+// /kybernos-miniapps/install writes a native app into ~/Applications and launches it; /uninstall removes one and unloads its LaunchAgent. DSH before 0.2.3 serves
 // plugin routes before its own login and an Origin header is forgeable by any local program: before this rule
 // `curl -X POST http://127.0.0.1:<port>/kybernos-miniapps/install -d '{"id":"x","html":"..."}'` installed and started an app, with no header at all.
 // Both now need DSH's signed session as well as the right Origin (session-guard.mjs, the terminal's rule); their only caller is the page.

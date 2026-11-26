@@ -1,5 +1,5 @@
 // test-write-guard.mjs — the write routes of this bundle carry DSH's signed session, not only an
-// Origin. DSH serves plugin routes before its own login and an Origin header is forgeable by any
+// Origin. DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any
 // local program: before this rule a plain `curl -X POST …/create` scaffolded folders with no header
 // at all. For each write route, in this order: no Origin and no cookie · a foreign Origin (even with
 // the real cookie) · the right Origin and no cookie (what a local program sends) · the right Origin

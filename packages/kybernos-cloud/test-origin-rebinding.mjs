@@ -1,6 +1,6 @@
 // ── A page that rebinds its own name to this machine must not drive the cloud routes ─────────────────────────────────
 //
-// DSH serves plugin routes BEFORE its own authentication, and its `/api` Host fence does not cover them: each bundle's guard is the only fence.
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and its `/api` Host fence does not cover them: each bundle's guard is the only fence.
 // The cloud guard compared the request's Origin with the request's Host header, both chosen by a page that rebinds `attacker.example` to
 // 127.0.0.1 (and a same-origin GET carries no Origin at all). Measured in the pre-production acceptance, against a real DSH: POST
 // /kybernos-cloud/memory/add and /space/create answered 200 to Host = Origin = attacker.example, GET /memory/list too.

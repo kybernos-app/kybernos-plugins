@@ -36,7 +36,7 @@ Several pages in the folder show as tabs; links between the pages keep the edito
   it has no cookie, no storage, no way into DSH. The address of a page holds an unguessable token (128 random bits, kept in memory, minted by `POST /open`).
 - The editor reaches the host only by `postMessage` to the DSH page, which forwards a short allowlist of calls (`hash`, `find`, `apply`, `undo`, `reset`,
   `unupload`, `blocks`, plus `upload` and the pending-changes store) with the session cookie and **its own token**. Only the iframe it opened is answered.
-- DSH serves plugin routes before its own login, so every route that writes takes a strict same-origin request **and** the signed session cookie
+- DSH before 0.2.3 serves plugin routes before its own login, so every route that writes takes a strict same-origin request **and** the signed session cookie
   (`docs/dev/route-origin-rule.md`); the reads and the file view keep the Host fence.
 - Nothing is written outside the folder you registered: the host resolves every name, refuses `..`, absolute paths and links that leave the folder, and refuses a
   file that changed since the editor opened it (`409 stale`) instead of overwriting it.

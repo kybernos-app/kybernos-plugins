@@ -3,7 +3,7 @@
 //   /__gate/*          the gate's own routes (sign-in page, login, logout, health)
 //   anything else      proxied to DSH once the browser carries a valid gate session, otherwise sent to the sign-in page
 //
-// Why it exists: DSH serves plugin routes BEFORE its own authentication, so a hosted instance must put a real
+// Why it exists: DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so a hosted instance must put a real
 // login in front of everything, and DSH itself only knows a launch token. After a good password the gate also
 // gives the browser DSH's own session cookie (see dsh-session.mjs): one sign-in.
 import http from 'node:http'
