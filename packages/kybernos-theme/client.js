@@ -941,8 +941,8 @@ window.__ModuleLoader__.load({
         // `rating`: how an answer is rated on a phone (the row under it, list item 31): two thumbs (`thumbs`, the default since 2026-11-24: the owner's rule, in Simple AND Complete; up = a 5 sent at once, with the
         // share box shown under it, down = a 1 that opens the sheet) or the five stars (`stars`, a choice). Wider than 600 px: stars, whatever this says.
         rating: 'thumbs',
-        // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px (what the engine drew), `standard` 17 px (the default, Simple and Complete alike: the
-        // owner's mock-up; the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (12, 13.5, 14, 14 px) and scrolls sideways. These are the sizes that SHOW. Wider than 600 px: the engine's own size.
+        // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 18 px, `standard` 20 px (the default, Simple and Complete alike: the
+        // mock-up of 2026-11-26; the phone's stylesheet draws it, no token), `large` 22 px and `xlarge` 24 px; the code in a block follows (15.5 to 17 px) and scrolls sideways. These are the sizes that SHOW. Wider than 600 px: the engine's own size.
         messageSize: 'standard',
         // Chat: the colour of your messages and its text, the frame of the agent's replies and their text
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
@@ -1409,53 +1409,54 @@ window.__ModuleLoader__.load({
         // (`visibility:hidden`); the header keeps a gap (16 px, no height) so the groups do not run into one another: a group is told from the next by space alone (a line between nearly every row,
         // each group often being one page, read as a list of boxes, and drew one above the first row)
         ['groups-hidden', [PRES_PAGE + ' [data-kb-settings] [data-kb-fold-toggle]'], 'visibility:hidden;height:0;min-height:0;margin:16px 0 0;padding:0;overflow:hidden;border:0;font-size:0;line-height:0;background:none'],
-        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents, dock) and the button that opens it, sized for a thumb (targets 52 px, text 19 to 22 px). The phone layer
+        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents, dock) and the button that opens it, at the phone's scale of the 2026-11-26 mock-up: rows 50 px with 24 px
+        // icons, titles 21 px and section names 17 px as seen on the screen (`--kbmob-t-*`, mobile.css, already divided by the app's text zoom), the round buttons 46 px. The phone layer
         // (`kybernos-mobile/mobile.css`, menu C2) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both. The dock's own height is a variable the scroll area clears.
         ['drawer-large', [PRES_SIDEBAR], '--kbmob-dock-h:120px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:68px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:52px;height:52px;min-width:52px;min-height:52px;border-radius:26px;background:color-mix(in srgb,currentColor 9%,transparent)'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:60px;gap:16px;font-size:22px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:22px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] svg'], 'width:28px;height:28px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px;background:color-mix(in srgb,currentColor 9%,transparent)'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:50px;gap:18px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] svg'], 'width:24px;height:24px'],
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
-        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:60px;gap:16px;font-size:22px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:48px;padding:10px 4px 0 16px;font-size:19px;font-weight:600'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:50px;gap:18px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:40px;padding:12px 4px 0 14px;font-size:var(--kbmob-t-sub,17px);font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:19px;font-weight:600;max-width:none'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;max-width:none'],
         // the header's three buttons (options, import, add) do nothing on the phone (the phone layer makes them untouchable and invisible): they only fill the line
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] button'], 'display:none'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:64px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:60px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:52px;min-height:52px'],
-        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:17px;font-weight:600;padding:14px 16px 6px'],
-        // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same 17 px / 600 and the same padding; mobile.css gives it the 44 px tap height
-        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:17px;font-weight:600;padding:14px 16px 6px'],
-        // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' 22 px, the row at their 60 px, the « … » and the chevron at the sizes the rows of the
-        // drawer use. The room kept at the end of a title follows the bigger « … ».
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:60px;line-height:60px;font-size:22px;padding-inline-end:56px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:60px;font-size:22px;padding:0 16px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:52px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:52px;height:52px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:50px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:50px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:44px;min-height:44px'],
+        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:12px 14px 4px'],
+        // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same size, weight and padding; mobile.css gives it the 44 px tap height
+        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:12px 14px 4px'],
+        // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' size, the row at their 50 px, the « … » and the chevron at the sizes the rows of the
+        // drawer use. The room kept at the end of a title follows the « … ».
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:50px;line-height:50px;font-size:var(--kbmob-t-row,21px);padding-inline-end:48px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:50px;font-size:var(--kbmob-t-row,21px);padding:0 14px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
-        ['drawer-large', ['.kbmob-avatar'], 'width:56px;height:56px;font-size:22px'],
-        ['drawer-large', ['.kbmob-newchat'], 'height:56px;border-radius:28px;gap:12px;font-size:21px'],
-        ['drawer-large', ['.kbmob-newchat svg'], 'width:26px;height:26px'],
-        ['drawer-large', ['.kbmob-menu'], 'width:52px;height:52px;border-radius:26px'],
-        ['drawer-large', ['.kbmob-menu svg'], 'width:30px;height:30px'],
+        ['drawer-large', ['.kbmob-avatar'], 'width:46px;height:46px;font-size:var(--kbmob-t-sub,17px)'],
+        ['drawer-large', ['.kbmob-newchat'], 'height:54px;border-radius:20px;gap:14px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', ['.kbmob-newchat svg'], 'width:24px;height:24px'],
+        ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
+        ['drawer-large', ['.kbmob-menu svg'], 'width:24px;height:24px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,
         // their unpin buttons, and its « More » launcher) are left out. No word is read: the engine translates their names, so a rule keyed on one language left the other with extra rows. A row is the engine's
         // when it is a `panelEntry` of the sidebar's nav that does not hold the Kybernos menu (`.kb4-menu`); `moreAnchor` is the launcher's own box. A row the Kybernos menu draws is never one of them.
         ['panels-hidden', [PRES_SIDEBAR + ' nav > [class*="panelEntry"]:not(:has(.kb4-menu))', PRES_SIDEBAR + ' nav > [class*="moreAnchor"]'], 'display:none'],
-        // composerSize = large: the message box's buttons are 52 px with drawings of 26 px, the model's name is 17 px inside a frame (it read as a label), the text 20 px.
-        // EVERY empty-field sentence of the box is 20 px, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
+        // composerSize = large: the message box's text is 21 px as seen on the screen (`--kbmob-t-row`).
+        // EVERY empty-field sentence of the box is that size, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
         // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby anything » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
-        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:20px;line-height:1.4'],
-        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:20px'],
+        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:var(--kbmob-t-row,21px);line-height:1.4'],
+        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:var(--kbmob-t-row,21px)'],
         ['composer-large', [PRES_CARD + ' [data-composer-input]'], 'min-height:60px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:48px;height:48px;min-width:48px;min-height:48px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"] svg', PRES_CARD + ' button[class*="_primary"] svg'], 'width:24px;height:24px'],
@@ -1487,11 +1488,12 @@ window.__ModuleLoader__.load({
         // after a thumbs-up the share box is shown, ticked as it was sent: a 44 px line, its box big enough for a thumb
         ['rating-thumbs', ['.kbq-rating-partage-apres'], 'min-height:44px;gap:10px;font-size:14px'],
         ['rating-thumbs', ['.kbq-rating-partage-apres input'], 'width:22px;height:22px;margin:0;flex:none'],
-        // messageSize (list item 33): the engine keeps the size of the chat's text in --dsh-content-font-size (on <body>, set by General › Font size, 12 to 17 px); the phone's stylesheet gives the chat 17 px
-        // (`standard`, no token), uses that variable for the answer's text and derives the size of the code from it. The three other sizes are this variable on the chat itself (the menu is not touched).
-        ['msg-compact', [PRES_FLOW], '--dsh-content-font-size:15px'],
-        ['msg-large', [PRES_FLOW], '--dsh-content-font-size:19px'],
-        ['msg-xlarge', [PRES_FLOW], '--dsh-content-font-size:21px']
+        // messageSize (list item 33): the engine keeps the size of the chat's text in --dsh-content-font-size (on <body>, set by General › Font size, 12 to 17 px); the phone's stylesheet gives the chat 20 px
+        // as seen on the screen (`standard`, no token), uses that variable for the answer's text and derives the size of the code from it. The three other sizes are this variable on the chat itself, two
+        // pixels apart (18, 22, 24), divided by the app's text zoom like the standard one (the menu is not touched).
+        ['msg-compact', [PRES_FLOW], '--dsh-content-font-size:calc(18px / var(--kbmob-zoom,1))'],
+        ['msg-large', [PRES_FLOW], '--dsh-content-font-size:calc(22px / var(--kbmob-zoom,1))'],
+        ['msg-xlarge', [PRES_FLOW], '--dsh-content-font-size:calc(24px / var(--kbmob-zoom,1))']
       ]
       /** The base of the presentation sheet, outside the media query: what `presWalk` adds stays out of sight until a token asks for it. */
       const PRES_BASE = '.kbth-info,.kbth-navback{display:none}'

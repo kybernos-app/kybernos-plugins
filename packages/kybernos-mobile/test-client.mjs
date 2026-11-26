@@ -1140,4 +1140,30 @@ console.log('the drawer opens at its top (round 3, item 2)')
   check('it is mounted with the page and undone with it', /undo\.push\(startDrawerTop\(document, window, drawerOpen\)\)/.test(SOURCE))
 }
 
+console.log('the text sizes follow the Android text zoom (mock-up of 2026-11-26)')
+{
+  const t = load(makeDom()).factory().__test
+  // a page whose 100 px probe is as tall as the WebView draws it
+  const zoomDoc = (tall) => {
+    const listeners = new Map(); const style = new Map(); let probes = 0
+    const doc = {
+      documentElement: { style: { setProperty: (k, v) => style.set(k, v), removeProperty: (k) => style.delete(k) } },
+      body: { appendChild: () => { probes += 1 } },
+      createElement: () => ({ style: {}, setAttribute () {}, remove: () => { probes -= 1 }, getBoundingClientRect: () => ({ height: tall.px }) }),
+      addEventListener: (n, f) => listeners.set(n, f), removeEventListener: (n) => listeners.delete(n)
+    }
+    return { doc, listeners, style, probes: () => probes }
+  }
+  const tall = { px: 115 }
+  const z = zoomDoc(tall)
+  const run = t.startTextZoom(z.doc)
+  check('a text zoom of 115 % is measured on the page and written for the stylesheet', z.style.get(t.TEXT_ZOOM_VAR) === '1.15' && t.TEXT_ZOOM_VAR === '--kbmob-zoom' && z.probes() === 0)
+  tall.px = 100; z.listeners.get('visibilitychange')()
+  check('back to the front with no zoom: the variable is removed (the sizes are drawn as written)', !z.style.has(t.TEXT_ZOOM_VAR) && z.probes() === 0)
+  check('a measure that says nothing sensible counts as no zoom', t.textZoom(zoomDoc({ px: 0 }).doc) === 1 && t.textZoom(zoomDoc({ px: 900 }).doc) === 1 && t.textZoom({}) === 1)
+  tall.px = 115; z.listeners.get('visibilitychange')(); run.stop()
+  check('stopping takes the variable and the listener back', !z.style.has(t.TEXT_ZOOM_VAR) && !z.listeners.has('visibilitychange'))
+}
+
+
 process.exit(failed === 0 ? 0 : 1)

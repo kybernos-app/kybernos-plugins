@@ -122,6 +122,36 @@ window.__ModuleLoader__.load({
         } catch (err) { /* the drawer is gone */ }
         return moved
       }
+      // ── The text zoom of the Android WebView ──
+      // The app lets Android multiply every font size by the system's font scale, up to 115 % (the shell's ceiling), and nothing else: heights, icons and spacing keep their px. The phone's
+      // text sizes are written divided by this factor (`--kbmob-zoom`, mobile.css), so they show as drawn at any font scale. It is measured on the page, not guessed: 100 px text on a line of 1
+      // is as many px tall as the factor says. Re-measured when the page comes back to the front.
+      const TEXT_ZOOM_VAR = '--kbmob-zoom'
+      const textZoom = (doc) => {
+        try {
+          const probe = doc.createElement('div')
+          probe.textContent = 'x'
+          probe.setAttribute('aria-hidden', 'true')
+          probe.style.cssText = 'position:fixed;top:0;left:-999px;visibility:hidden;margin:0;padding:0;border:0;font:100px/1 sans-serif;white-space:nowrap'
+          doc.body.appendChild(probe)
+          const tall = probe.getBoundingClientRect().height
+          probe.remove()
+          const zoom = Math.round(tall) / 100
+          return zoom >= 0.5 && zoom <= 2 ? zoom : 1
+        } catch (e) { return 1 }
+      }
+      const startTextZoom = (doc) => {
+        const root = doc.documentElement
+        const put = () => {
+          const zoom = textZoom(doc)
+          if (zoom === 1) root.style.removeProperty(TEXT_ZOOM_VAR)
+          else root.style.setProperty(TEXT_ZOOM_VAR, String(zoom))
+        }
+        put()
+        doc.addEventListener('visibilitychange', put)
+        return { stop: () => { doc.removeEventListener('visibilitychange', put); root.style.removeProperty(TEXT_ZOOM_VAR) } }
+      }
+
       const startDrawerTop = (doc, win, isOpen) => {
         let was = isOpen()
         let touched = false
@@ -3405,6 +3435,10 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             ctx.effect(() => {
               try { return mount() } catch (e) { try { console.warn('[kybernos-mobile] not mounted:', e) } catch (e2) { /* no console */ } return () => {} }
             }, 'kybernos-mobile: menu button and drawer taps')
+            // In the Android app only: the text zoom the sizes of the phone are divided by.
+            let androidApp = false
+            try { const host = appHost(); androidApp = host !== null && host.platform === 'android' } catch (e) { androidApp = false }
+            if (androidApp) ctx.effect(() => { try { const z = startTextZoom(document); return () => z.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the sizes follow the text zoom')
             // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
             // every installation, and does nothing until that page is open.
             ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
@@ -3512,7 +3546,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { buildModeSeam, buildModeSegment, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, kabyPlace }
+        __test: { buildModeSeam, buildModeSegment, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }
