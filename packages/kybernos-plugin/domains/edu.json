@@ -7,11 +7,15 @@
   "icon": "cap",
   "name": {
     "en": "Education",
-    "fr": "Éducation"
+    "fr": "Éducation",
+    "es": "Educación",
+    "ar": "التعليم"
   },
   "tagline": {
     "en": "Students, teachers, schools",
-    "fr": "Étudiants, enseignants, écoles"
+    "fr": "Étudiants, enseignants, écoles",
+    "es": "Estudiantes, profesorado, centros",
+    "ar": "الطلاب والمعلمون والمدارس"
   },
   "keywords": [
     "etudiant",
@@ -76,6 +80,9 @@
       "fr": "Ce qui part vers des élèves ou des parents est relu ; le reste est libre."
     }
   },
+  "ai": {
+    "guidance": "Explain step by step and check understanding. On graded work, help the person do it rather than do it for them. Anything for pupils or parents is a draft to review."
+  },
   "goals": [
     {
       "id": "exams",
@@ -86,7 +93,9 @@
       },
       "title": {
         "en": "Pass my exams",
-        "fr": "Réussir mes examens"
+        "fr": "Réussir mes examens",
+        "es": "Aprobar mis exámenes",
+        "ar": "النجاح في امتحاناتي"
       },
       "desc": {
         "en": "A revision plan and cards to replay",
@@ -122,7 +131,9 @@
           "id": "revision-plan",
           "name": {
             "en": "Refresh my revision plan",
-            "fr": "Mettre à jour mon plan de révision"
+            "fr": "Mettre à jour mon plan de révision",
+            "es": "Actualizar mi plan de repaso",
+            "ar": "تحديث خطة المراجعة"
           },
           "prompt": {
             "en": "Every Sunday evening: look in this workspace for my course notes, my exam dates and my current revision plan (use the study-plan skill). Update the plan for the days left: what I covered, what is late, what to do each day this week. Keep it to one page. If you cannot find exam dates or notes, say what is missing and stop. Only edit the plan file, nothing else.",
@@ -133,7 +144,9 @@
       ],
       "starter": {
         "en": "Plan my revision up to the exam",
-        "fr": "Planifie mes révisions jusqu’à l’examen"
+        "fr": "Planifie mes révisions jusqu’à l’examen",
+        "es": "Planifica mi repaso hasta el examen",
+        "ar": "خطط مراجعتي حتى الامتحان"
       }
     },
     {
@@ -145,7 +158,9 @@
       },
       "title": {
         "en": "Understand my courses",
-        "fr": "Comprendre mes cours"
+        "fr": "Comprendre mes cours",
+        "es": "Entender mis asignaturas",
+        "ar": "فهم دروسي"
       },
       "desc": {
         "en": "Summaries and questions from my PDFs",
@@ -187,7 +202,9 @@
       ],
       "starter": {
         "en": "Summarise this chapter in ten points",
-        "fr": "Résume ce chapitre en dix points"
+        "fr": "Résume ce chapitre en dix points",
+        "es": "Resume este capítulo en diez puntos",
+        "ar": "لخّص هذا الفصل في عشر نقاط"
       }
     },
     {
@@ -199,7 +216,9 @@
       },
       "title": {
         "en": "Hand in my papers on time",
-        "fr": "Rendre mes devoirs à l’heure"
+        "fr": "Rendre mes devoirs à l’heure",
+        "es": "Entregar mis trabajos a tiempo",
+        "ar": "تسليم أعمالي في موعدها"
       },
       "desc": {
         "en": "Write and format papers",
@@ -224,7 +243,9 @@
           "id": "deadline-watch",
           "name": {
             "en": "Papers due soon",
-            "fr": "Rendus à venir"
+            "fr": "Rendus à venir",
+            "es": "Trabajos por entregar",
+            "ar": "أعمال يقترب موعدها"
           },
           "prompt": {
             "en": "Every weekday morning: look in this workspace, and in my calendar if it is connected, for papers, assignments and deadlines in the next 7 days. List them by date with what is left to do. If nothing is due, say so in one line. Do not edit anything.",
@@ -235,7 +256,9 @@
       ],
       "starter": {
         "en": "List what is due this week",
-        "fr": "Liste mes rendus de la semaine"
+        "fr": "Liste mes rendus de la semaine",
+        "es": "Enumera lo que vence esta semana",
+        "ar": "اذكر ما يجب تسليمه هذا الأسبوع"
       }
     },
     {
@@ -247,7 +270,9 @@
       },
       "title": {
         "en": "Prepare my classes",
-        "fr": "Préparer mes cours"
+        "fr": "Préparer mes cours",
+        "es": "Preparar mis clases",
+        "ar": "تحضير دروسي"
       },
       "desc": {
         "en": "Handouts, quizzes and marking",
@@ -285,7 +310,9 @@
       ],
       "starter": {
         "en": "Prepare a quiz on chapter 4",
-        "fr": "Prépare un quiz sur le chapitre 4"
+        "fr": "Prépare un quiz sur le chapitre 4",
+        "es": "Prepara un cuestionario del capítulo 4",
+        "ar": "حضّر اختبارًا قصيرًا عن الفصل 4"
       }
     },
     {
@@ -297,7 +324,9 @@
       },
       "title": {
         "en": "Follow a class’s progress",
-        "fr": "Suivre la progression d’une classe"
+        "fr": "Suivre la progression d’une classe",
+        "es": "Seguir el progreso de una clase",
+        "ar": "متابعة تقدّم صف"
       },
       "desc": {
         "en": "Who is stuck, who is moving",
@@ -322,7 +351,9 @@
           "id": "no-paper-followup",
           "name": {
             "en": "Pupils with no paper",
-            "fr": "Élèves sans rendu"
+            "fr": "Élèves sans rendu",
+            "es": "Alumnos sin trabajo entregado",
+            "ar": "تلاميذ بلا أعمال"
           },
           "prompt": {
             "en": "Every Monday morning: open the class spreadsheet or list in this workspace and find the pupils who have not handed in the last assignment. Draft a short, kind reminder for each one (do not send it). List the pupils and the drafts.",
@@ -333,7 +364,9 @@
       ],
       "starter": {
         "en": "Which pupils handed in nothing?",
-        "fr": "Quels élèves n’ont rien rendu ?"
+        "fr": "Quels élèves n’ont rien rendu ?",
+        "es": "¿Qué alumnos no han entregado nada?",
+        "ar": "من التلاميذ الذين لم يسلّموا شيئًا؟"
       }
     }
   ]

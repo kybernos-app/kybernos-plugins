@@ -1,0 +1,232 @@
+// The first run, played end to end on a real DOM against a stand-in host: the KB-OB-CORE and KB-OB-UI blocks of
+// packages/kybernos-plugin/client.js run as they are. It holds the promises the screen makes: nothing is installed before the tap on the
+// first task (or « Continue »), a switched-off item is never installed, a failed one is named and can be tried again, automations are created
+// switched off and asking, a confidential field on free models is warned before any task, a replay installs nothing twice, and a model is
+// never faked. Needs jsdom (KYBERNOS_JSDOM=<path of its entry> when it is not resolvable); SKIPPED otherwise.
+// Usage: node scripts/test-onboarding-flow.mjs   (exit 0 = everything passes)
+import { readFileSync, existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadPacks } from '../packages/kybernos-plugin/domain-pack.mjs'
+
+let JSDOM
+for (const entry of [process.env.KYBERNOS_JSDOM, 'jsdom', join(homedir(), 'kybernos-projects/kybernos-server/node_modules/jsdom/lib/api.js')]) {
+  if (typeof entry !== 'string' || entry === '' || (entry.startsWith('/') && !existsSync(entry))) continue
+  try { const m = await import(entry.startsWith('/') ? pathToFileURL(entry).href : entry); JSDOM = m.JSDOM || (m.default && m.default.JSDOM) } catch (e) { JSDOM = undefined }
+  if (JSDOM !== undefined) break
+}
+if (JSDOM === undefined) { console.log('SKIPPED: the first run on a DOM — jsdom not found (KYBERNOS_JSDOM=<path of its entry> plays it)'); process.exit(0) }
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const src = readFileSync(root + 'packages/kybernos-plugin/client.js', 'utf8')
+const block = (name) => { const m = src.match(new RegExp('// ' + name + '-BEGIN([\\s\\S]*?)// ' + name + '-END')); if (m === null) { console.error('BLOCK ' + name + ' NOT FOUND'); process.exit(1) } return m[1] }
+const body = block('KB-OB-CORE') + block('KB-OB-UI') + '\nreturn { kbObMount, kbObProbe, kbObLoadPacks, kbObText, kbObAfterRead, kbObPackText }'
+const build = new Function('host', 'KB_BRAND_VIEWBOX', 'KB_BRAND_INNER', 'KB_MARKET_TEAMS', body)
+const PACKS = loadPacks(root + 'packages/kybernos-plugin/domains').packs
+const TEAMS = ['studencik', 'research-desk', 'inbound-closer'].map((id) => ({ id, name: id, mission: 'm', topology: 'lead', roles: [], skills: [], stages: [], icon: 'i', color: '#000000', category: 'c', tags: [] }))
+
+let fails = 0
+const eq = (label, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  if (!ok) { fails++; console.log('FAIL', label, '| got', JSON.stringify(got), '| want', JSON.stringify(want)) } else console.log('ok  ', label)
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 15))
+
+/** One run: a page, a host that records every call, and the controls a person has. */
+const run = async (opts = {}) => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1:3080/', pretendToBeVisual: true })
+  const win = dom.window
+  win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  const calls = []
+  const sent = []
+  const posted = []
+  const failing = new Set(opts.failing || [])
+  const answers = {
+    '/kybernos-skills/skills': () => ({ ok: true, skills: (opts.installedSkills || []).map((name) => ({ name })) }),
+    '/kybernos/tasks': (b) => (b.action === 'list' ? { ok: true, tasks: (opts.installedAutos || []).map((name) => ({ name })) } : { ok: !failing.has(b.task.name) }),
+    '/kybernos-skills/install': (b) => ({ ok: !failing.has(b.name) }),
+    '/kybernos/domain/skill': (b) => ({ ok: !failing.has(b.name) }),
+    '/free-llms/auto-enable': (b) => ({ ok: b.acknowledged === true }),
+    '/kybernos/model/auto': () => ({ ok: true, switched: true, provider: 'x', model: 'm', scope: 'new' }),
+    '/kybernos/onboarding/suggest': () => (opts.suggest !== undefined ? opts.suggest : { ok: false, error: 'timeout' }),
+    '/kybernos-cloud/memory/add': () => ({ ok: true, memory: { id: 5 } }),
+    '/kybernos-cloud/status': () => ({ ok: true, connected: opts.ready === 'cloud', state: { models: { count: 3, cheapest: 'small' } } }),
+  }
+  const host = {
+    call: async (name, args) => {
+      if (name === 'kybers/load') return { ok: true, roots: [{ kybers: (opts.installedTeams || []).map((id) => ({ id })) }] }
+      calls.push({ path: name, body: args })
+      return { ok: !failing.has(args.id) }
+    },
+  }
+  const env = {
+    document: win.document,
+    window: win,
+    fetch: async (path, init) => {
+      const b = init && init.body !== undefined ? JSON.parse(init.body) : undefined
+      calls.push({ path, body: b })
+      const f = answers[path]
+      return { json: async () => (f !== undefined ? f(b || {}) : { ok: false }) }
+    },
+    open: () => {},
+    post: (b) => { posted.push(b); return Promise.resolve({}) },
+    openSettings: () => {},
+  }
+  win.__KB_SEND__ = (task, done) => { sent.push(task); done('s1') }
+  const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
+  const wizard = api.kbObMount(env)
+  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true })
+  const S = wizard.state
+  const $ = (sel) => win.document.querySelector(sel)
+  const $$ = (sel) => Array.from(win.document.querySelectorAll(sel))
+  const text = () => (win.document.body.textContent || '').replace(/\s+/g, ' ')
+  const T = (key, vars) => api.kbObText(S.lang, key, vars)
+  const click = async (el) => { if (el === null || el === undefined) throw new Error('nothing to click'); el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })); await settle() }
+  const byText = (label) => $$('button').find((b) => (b.textContent || '').trim() === label)
+  const installs = () => calls.filter((c) => c.path === '/kybernos-skills/install' || c.path === '/kybernos/domain/skill' || c.path === 'kybers/create' || (c.path === '/kybernos/tasks' && c.body.action === 'create'))
+  if (S.splash) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle() }
+  await settle()
+  const field = async (id) => { await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
+  const goal = async () => { await click($('button.kb-ob-goal')) }
+  const freeModels = async () => {
+    await click(byText(T('si.other')))
+    await click($('[data-ob-first="free"]'))
+    const ack = $('input[type="checkbox"]')
+    ack.checked = true
+    ack.dispatchEvent(new win.Event('change', { bubbles: true }))
+    await settle()
+    await click(byText(T('free.go')) || $$('button.kb-ob-primary').pop())
+  }
+  return { win, S, $, $$, text, T, click, byText, calls, installs, posted, sent, api, field, goal, freeModels, close: () => wizard.close() }
+}
+
+/* ── 1. A first run signed in: nothing installed before the tap, a switched-off row stays out ── */
+{
+  const r = await run({ ready: 'cloud' })
+  eq('someone already set up gets no splash and starts on the field', [r.S.splash, r.S.history], [false, ['field']])
+  eq('ten fields of work are offered, read from the packs', r.$$('.kb-ob-fields [data-pack]').length, 10)
+  await r.field('edu')
+  await r.goal()
+  eq('two taps reach the kit', r.S.history, ['field', 'goal', 'kit'])
+  eq('nothing is installed while the kit is only shown', r.installs().length, 0)
+  eq('nothing is saved as finished while the kit is only shown', r.posted.filter((p) => p.action === 'complete').length, 0)
+  await r.click(r.byText(r.T('kit.see')))
+  const switches = r.$$('button[role="switch"]')
+  eq('one switch per item, all on', [switches.length > 1, switches.every((s) => s.getAttribute('aria-checked') === 'true')], [true, true])
+  const offName = switches[0].getAttribute('aria-label')
+  await r.click(switches[0])
+  eq('opening the list and switching one off installs nothing', r.installs().length, 0)
+  await r.click(r.$('[data-ob-first="run"]'))
+  await settle(); await settle()
+  const done = r.installs()
+  eq('the tap on the first task installs the rest', done.length, switches.length - 1)
+  eq('the switched-off item is not installed', done.some((c) => (c.body.name || (c.body.task && c.body.task.name)) === offName), false)
+  eq('automations are created switched off, approvals « ask »', done.filter((c) => c.path === '/kybernos/tasks').every((c) => c.body.task.active === false && c.body.task.approvals === 'ask'), true)
+  eq('the first run is saved once, with the field', r.posted.filter((p) => p.action === 'complete').map((p) => p.profil), ['edu'])
+  eq('a new person gets the low-cost starting model', r.calls.filter((c) => c.path === '/kybernos/model/auto').map((c) => c.body.starter === true), [true])
+  eq('the first task is sent once, in the chat', r.sent.length, 1)
+  eq('the cards that follow the first answer wait for that chat', (r.api.kbObAfterRead(r.win.localStorage) || {}).sid, 's1')
+}
+
+/* ── 2. A failed item is named, can be tried again, and the kit is not called ready ── */
+{
+  const probe = await run({ ready: 'cloud' })
+  await probe.field('edu'); await probe.goal(); await probe.click(probe.byText(probe.T('kit.see')))
+  const first = probe.$$('button[role="switch"]')[0].getAttribute('aria-label')
+  const r = await run({ ready: 'cloud', failing: [first] })
+  await r.field('edu'); await r.goal()
+  await r.click(r.$('[data-ob-first="run"]'))
+  await settle(); await settle()
+  eq('the failed item is named', r.text().includes(first), true)
+  eq('with a retry', r.$('[data-ob-first="retry"]') !== null, true)
+  eq('and the run is not finished behind it', [r.sent.length, r.posted.filter((p) => p.action === 'complete').length], [0, 0])
+  const before = r.installs().length
+  await r.click(r.$('[data-ob-first="retry"]'))
+  await settle()
+  eq('retry asks for the failed one only', r.installs().length, before + 1)
+}
+
+/* ── 3. Confidential fields on free models: warned before any task ── */
+{
+  for (const id of ['droit', 'sante']) {
+    const r = await run()
+    eq(id + ': a new person starts on the sign-in turn', r.S.history[0], 'signin')
+    await r.freeModels()
+    eq(id + ': free models connected', r.S.model, 'free')
+    await r.field(id)
+    eq(id + ': the warning comes right after the field, before any goal or task', [r.S.history[r.S.history.length - 1], r.installs().length, r.sent.length], ['conf', 0, 0])
+    eq(id + ': it says prompts may be kept', r.text().includes(r.T('conf.s')), true)
+  }
+  const other = await run()
+  await other.freeModels()
+  await other.field('edu')
+  eq('another field on free models: no warning', other.S.history[other.S.history.length - 1], 'goal')
+  const cloud = await run({ ready: 'cloud' })
+  await cloud.field('sante')
+  eq('a confidential field on the account\'s models: no warning', cloud.S.history[cloud.S.history.length - 1], 'goal')
+}
+
+/* ── 4. Free models need « I understand » ── */
+{
+  const r = await run()
+  await r.click(r.byText(r.T('si.other')))
+  await r.click(r.$('[data-ob-first="free"]'))
+  const go = r.$$('button.kb-ob-primary').pop()
+  eq('the button waits for the checkbox', go.disabled, true)
+  await r.click(go)
+  eq('and nothing is wired without it', r.calls.filter((c) => c.path === '/free-llms/auto-enable').length, 0)
+}
+
+/* ── 5. A replay installs nothing twice ── */
+{
+  const probe = await run({ ready: 'cloud' })
+  await probe.field('edu'); await probe.goal(); await probe.click(probe.$('[data-ob-first="run"]')); await settle(); await settle()
+  const all = probe.installs()
+  const r = await run({ ready: 'cloud', saved: { firstRun: false }, installedSkills: all.map((c) => c.body.name).filter(Boolean), installedTeams: all.filter((c) => c.path === 'kybers/create').map((c) => c.body.id), installedAutos: all.filter((c) => c.path === '/kybernos/tasks').map((c) => c.body.task.name) })
+  await r.field('edu'); await r.goal(); await r.click(r.$('[data-ob-first="run"]')); await settle(); await settle()
+  eq('replay: nothing is installed a second time', r.installs().length, 0)
+  eq('replay: the starting model is left alone', r.calls.filter((c) => c.path === '/kybernos/model/auto').length, 0)
+}
+
+/* ── 6. The person's own field: never a faked answer ── */
+{
+  const none = await run()
+  await none.click(none.byText(none.T('si.other')))
+  await none.click(none.byText(none.T('other.later')))
+  await none.click(none.byText(none.T('field.own')))
+  const i0 = none.$('input[data-ob-first="fieldDraft"]')
+  i0.value = 'kiné en libéral à Lyon'
+  i0.dispatchEvent(new none.win.Event('input', { bubbles: true }))
+  i0.form.dispatchEvent(new none.win.Event('submit', { bubbles: true, cancelable: true }))
+  await settle()
+  eq('without a model nothing asks the suggestion route; the packs\' keywords only offer a field', [none.calls.filter((c) => c.path === '/kybernos/onboarding/suggest').length, none.S.fieldAnswered, none.S.offer], [0, false, 'sante'])
+  const slow = await run({ ready: 'cloud', suggest: { ok: false, error: 'timeout' } })
+  await slow.click(slow.byText(slow.T('field.own')))
+  const input = slow.$('input[data-ob-first="fieldDraft"]')
+  input.value = 'Beekeeping'
+  input.dispatchEvent(new slow.win.Event('input', { bubbles: true }))
+  input.form.dispatchEvent(new slow.win.Event('submit', { bubbles: true, cancelable: true }))
+  await settle(); await settle()
+  eq('model too slow: the general kit, and the person\'s words stay the label', [slow.S.field, slow.S.customField, slow.S.history[slow.S.history.length - 1]], ['general', 'Beekeeping', 'goal'])
+  const yes = await run({ ready: 'cloud', suggest: { ok: true, field: 'edu', goals: [], task: null } })
+  await yes.click(yes.byText(yes.T('field.own')))
+  const i2 = yes.$('input[data-ob-first="fieldDraft"]')
+  i2.value = 'Tutoring'
+  i2.dispatchEvent(new yes.win.Event('input', { bubbles: true }))
+  i2.form.dispatchEvent(new yes.win.Event('submit', { bubbles: true, cancelable: true }))
+  await settle(); await settle()
+  eq('a suggested field is only offered: the person taps to accept it', [yes.S.fieldAnswered, yes.S.offer], [false, 'edu'])
+}
+
+/* ── 7. Arabic is right to left; Google and Apple are always drawn, and say when they are not offered ── */
+{
+  const r = await run({ lang: 'ar' })
+  eq('Arabic reads right to left', r.$('.kb-ob').getAttribute('dir'), 'rtl')
+  eq('Google and Apple are drawn', [r.text().includes(r.T('si.google')), r.text().includes(r.T('si.apple'))], [true, true])
+  await r.click(r.byText(r.T('si.google')))
+  eq('a way the server does not offer says so and starts nothing', [r.text().includes(r.T('si.na', { name: 'Google' })), r.calls.filter((c) => c.path === '/kybernos-cloud/start').length], [true, 0])
+}
+
+console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
+process.exit(fails === 0 ? 0 : 1)

@@ -1389,6 +1389,21 @@ const creationEntry = (e) => {
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
 const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd].join('|')).sort()
 
+/** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
+ *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left
+ *  out; so is a model that says it cannot use tools, which an agent needs. No model name is written here. */
+export const cheapestChat = (chat) => {
+  let best = null
+  for (const e of chat) {
+    if (e.source === 'workspace' || (Array.isArray(e.capabilities) && e.capabilities.length > 0 && !e.capabilities.includes('tools'))) continue
+    const p = e.pricing !== null && typeof e.pricing === 'object' ? e.pricing : null
+    const cost = p === null ? NaN : Number.parseFloat(p.input_usd_per_million) + Number.parseFloat(p.output_usd_per_million)
+    if (!Number.isFinite(cost) || cost <= 0) continue
+    if (best === null || cost < best.cost) best = { id: e.id, cost }
+  }
+  return best === null ? null : best.id
+}
+
 const serverCatalog = (entries) => {
   const chat = []
   const creation = []
@@ -1401,7 +1416,7 @@ const serverCatalog = (entries) => {
       if (c !== null) creation.push(c)
     }
   }
-  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation }
+  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat) }
 }
 
 /** Accepted shapes: `{data: [{id, …}]}` (native LiteLLM, or Kybernos server with `kind`) or `{models: {id: …}}`
@@ -1436,7 +1451,7 @@ const fetchCatalog = async (state) => {
   }
   const parsed = parseCatalogIds(res.body)
   if (parsed === null) return { ok: false, error: 'catalogue_illisible', status: res.status }
-  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation }
+  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest }
 }
 
 /** The workspace a model call is billed to is named by the CALLER (`x-kybernos-workspace`); without it the server bills the person's PERSONAL
@@ -1513,6 +1528,7 @@ const importCatalog = async (cause, options = {}) => {
     ids: cat.models.map((e) => e.id),
     embed: cat.embed,
     creation: cat.creation,
+    cheapest: cat.cheapest,
     // The models that read pictures (`input: [text, image]` in the route): an import from before this field has none, and is rewritten once if the server lists some.
     vision: visionIds(cat.models),
     // The space this route names on every call (and whose catalogue it lists): a later refresh compares it with the active one.
@@ -1596,6 +1612,8 @@ const publicModels = (models) => {
     embed: typeof models.embed === 'string' ? models.embed : null,
     // Pictures, videos and voices (see `creationEntry`): listed on the Models page, never in the chat route.
     creation: Array.isArray(models.creation) ? models.creation.slice() : [],
+    // The cheapest general chat model by price, when the server gives prices (see `cheapestChat`).
+    cheapest: typeof models.cheapest === 'string' ? models.cheapest : null,
     settings: models.settings === true,
     credential: models.credential === true,
     cause: models.cause !== undefined ? models.cause : null,
@@ -5254,6 +5272,16 @@ const legalRoute = async () => {
   return { ok: true, terms: legalLink(res.body.terms), privacy: legalLink(res.body.privacy) }
 }
 
+/** GET /kybernos-cloud/sign-in-options: which social sign-ins the active server offers (`GET /v1/public/social`, public: asked before any account).
+ *  Only the two names the first-run screen draws; an unreachable server or an unreadable answer says « not offered », never « offered ». */
+const signInOptionsRoute = async () => {
+  const res = await apiCall('/v1/public/social')
+  const list = res.status === 200 && res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.providers) ? res.body.providers : null
+  if (list === null) return { ok: false, google: false, apple: false, error: res.status === 0 ? 'reseau' : 'indisponible' }
+  const has = (id) => list.some((p) => p !== null && typeof p === 'object' && p.id === id)
+  return { ok: true, google: has('google'), apple: has('apple') }
+}
+
 // Kybernos connections (ADR 0008 of the server): the routes the connectors page calls, and three native tools for the agents. Nothing is
 // asked of a server that does not offer them (`services.connections`), and nothing is sent without the account's own token.
 // Which provider Settings › Connectors selected (kybernos-composio writes `<DSH home>/kybernos/connectors.json`): read each time, it is a
@@ -6550,6 +6578,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/turn/journal', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner asks for the Journal page of a finished turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnJournal },
   // The terms and privacy addresses of the active server (public document, no token).
   { path: '/kybernos-cloud/legal', method: 'GET', guarded: true, run: legalRoute },
+  // Which social sign-ins that server offers (public document, no token): the first run draws Google and Apple and says plainly when one is not offered.
+  { path: '/kybernos-cloud/sign-in-options', method: 'GET', guarded: true, run: signInOptionsRoute },
   // Called by the host of kybernos-servers (packages/kybernos-servers/host.mjs) when it applies the active server: that loopback call carries the session of the page that asked.
   { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
   { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },

@@ -97,14 +97,15 @@ console.log('the index only promises what the pages draw')
 console.log('the Replay copy names the steps the wizard has')
 {
   // « Replay the welcome pages to redo your profession, display mode, … »: display mode stopped being a step (it follows the field) and « profession » is the field-of-work step (T1-10, 2026-10-24).
-  const plan = /const kbObPlan = \(withField\) => \(withField === false \? \[[^\]]*\] : \[([^\]]*)\]\)/.exec(SRC)
-  const steps = plan === null ? [] : plan[1].split(',').map((s) => s.trim().replace(/'/g, ''))
-  check('the wizard plan has no display-mode step', steps.length >= 5 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
+  // The first run's questions, in order, as its side list names them.
+  const turns = /const steps = \[('signin'[^\]]*)\]/.exec(SRC)
+  const steps = turns === null ? [] : turns[1].split(',').map((s) => s.trim().replace(/'/g, ''))
+  check('the first run has no display-mode question', steps.length === 4 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
   const row = KB_SS_INDEX.find((r) => r[0] === 'general' && r[2] === 'Onboarding')
   check('the search row exists and does not offer to redo a display mode', row !== undefined && !/display mode/i.test(row[3]), row && row[3])
-  check('it names the field of work, the goals, the models and the starter kit (steps job, goals, model, kit)', ['job', 'goals', 'model', 'kit'].every((s) => steps.indexOf(s) >= 0) && /field of work, goals, models and starter kit/.test(row[3]), row && row[3])
+  check('it names the field of work, the goal and the starter kit (questions field, goal, kit)', ['field', 'goal', 'kit'].every((s) => steps.indexOf(s) >= 0) && /field of work, your goal and your starter kit/.test(row[3]), row && row[3])
   const fr = KB_SS_FR['general|Onboarding']
-  check('and so does its French twin', Array.isArray(fr) && !/mode d’affichage/.test(fr[1]) && /ton domaine, tes objectifs, tes modèles et ton kit de départ/.test(fr[1]), fr)
+  check('and so does its French twin', Array.isArray(fr) && !/mode d’affichage/.test(fr[1]) && /ton domaine, ton objectif et ton kit de départ/.test(fr[1]), fr)
   const sessions = readFileSync(new URL('../kybernos-sessions/client.js', import.meta.url), 'utf8')
   check('the page says the same thing as the search row, in both languages', sessions.includes(row[3]) && sessions.includes(fr[1]), null)
 }

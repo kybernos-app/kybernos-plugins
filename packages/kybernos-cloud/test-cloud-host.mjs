@@ -748,6 +748,8 @@ try {
     '/kybernos-cloud/server', '/kybernos-cloud/server/apply',
     // The terms and privacy addresses of the active server (test-unplug-host.mjs).
     '/kybernos-cloud/legal',
+    // Which social sign-ins the active server offers, read by the first run before any account.
+    '/kybernos-cloud/sign-in-options',
     // The console in the user's browser: a single-use link from the server (test-console-link.mjs).
     '/kybernos-cloud/console/link',
     // What stopped the person's last call, in the server's words, for the quota notice (test-quota-notice.mjs and below).

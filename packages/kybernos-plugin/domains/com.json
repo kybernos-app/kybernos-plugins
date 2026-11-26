@@ -7,11 +7,15 @@
   "icon": "bag",
   "name": {
     "en": "Commerce",
-    "fr": "Commerce"
+    "fr": "Commerce",
+    "es": "Comercio",
+    "ar": "التجارة"
   },
   "tagline": {
     "en": "Shops, operations, customer service, freelancers",
-    "fr": "Boutiques, opérations, service client, indépendants"
+    "fr": "Boutiques, opérations, service client, indépendants",
+    "es": "Tiendas, operaciones, atención al cliente, autónomos",
+    "ar": "المتاجر والعمليات وخدمة العملاء والعاملون المستقلون"
   },
   "keywords": [
     "boutique",
@@ -65,6 +69,9 @@
       "fr": "Les réponses aux clients sont relues au début ; les dépenses sont validées."
     }
   },
+  "ai": {
+    "guidance": "Use the shop’s tone. Customer replies and anything that spends money are drafts to approve."
+  },
   "goals": [
     {
       "id": "tickets",
@@ -75,7 +82,9 @@
       },
       "title": {
         "en": "Sort customer requests",
-        "fr": "Trier les demandes clients"
+        "fr": "Trier les demandes clients",
+        "es": "Ordenar las solicitudes de clientes",
+        "ar": "فرز طلبات العملاء"
       },
       "desc": {
         "en": "Tickets sorted and prioritised",
@@ -101,7 +110,9 @@
           "id": "morning-triage",
           "name": {
             "en": "Morning ticket triage",
-            "fr": "Tri des tickets du matin"
+            "fr": "Tri des tickets du matin",
+            "es": "Triaje matinal de tickets",
+            "ar": "فرز الطلبات الصباحي"
           },
           "prompt": {
             "en": "Every weekday at 08:30: if my support inbox or helpdesk is connected, sort the open tickets with the ticket-triage skill (urgent, today, later) and draft a reply for the urgent ones. Never send. If nothing is connected, say so.",
@@ -118,7 +129,9 @@
       ],
       "starter": {
         "en": "Sort today’s tickets",
-        "fr": "Trie les tickets du jour"
+        "fr": "Trie les tickets du jour",
+        "es": "Ordena los tickets de hoy",
+        "ar": "افرز طلبات اليوم"
       }
     },
     {
@@ -130,7 +143,9 @@
       },
       "title": {
         "en": "Keep stock and orders under control",
-        "fr": "Garder stocks et commandes sous contrôle"
+        "fr": "Garder stocks et commandes sous contrôle",
+        "es": "Controlar existencias y pedidos",
+        "ar": "ضبط المخزون والطلبيات"
       },
       "desc": {
         "en": "Stock, orders and reports",
@@ -164,7 +179,9 @@
           "id": "daily-stock",
           "name": {
             "en": "Daily stock check",
-            "fr": "Contrôle de stock quotidien"
+            "fr": "Contrôle de stock quotidien",
+            "es": "Control diario de existencias",
+            "ar": "فحص المخزون اليومي"
           },
           "prompt": {
             "en": "Every day at 08:00: run the stock-check skill on the stock file or the shop I use and list what is out, low or about to run out, with a reorder proposal. Never order.",
@@ -181,7 +198,9 @@
       ],
       "starter": {
         "en": "Which items are about to run out?",
-        "fr": "Quels articles vont manquer ?"
+        "fr": "Quels articles vont manquer ?",
+        "es": "¿Qué artículos están a punto de agotarse?",
+        "ar": "ما المنتجات التي أوشكت على النفاد؟"
       }
     },
     {
@@ -193,7 +212,9 @@
       },
       "title": {
         "en": "Write to my customers",
-        "fr": "Écrire à mes clients"
+        "fr": "Écrire à mes clients",
+        "es": "Escribir a mis clientes",
+        "ar": "مراسلة عملائي"
       },
       "desc": {
         "en": "Procedures and customer letters",
@@ -215,7 +236,9 @@
       ],
       "starter": {
         "en": "Write a letter to a customer",
-        "fr": "Rédige un courrier client"
+        "fr": "Rédige un courrier client",
+        "es": "Escribe una carta a un cliente",
+        "ar": "اكتب رسالة إلى عميل"
       }
     },
     {
@@ -227,7 +250,9 @@
       },
       "title": {
         "en": "Find new customers",
-        "fr": "Trouver des clients"
+        "fr": "Trouver des clients",
+        "es": "Encontrar clientes nuevos",
+        "ar": "إيجاد عملاء جدد"
       },
       "desc": {
         "en": "Outreach people answer",
@@ -267,7 +292,9 @@
       ],
       "starter": {
         "en": "Write an outreach message",
-        "fr": "Écris un message de prospection"
+        "fr": "Écris un message de prospection",
+        "es": "Escribe un mensaje de captación",
+        "ar": "اكتب رسالة تواصل"
       }
     }
   ]

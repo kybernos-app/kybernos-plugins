@@ -17,11 +17,21 @@ const T = (en, fr) => ({ en, fr })
 const good = () => ({
   v: 1, id: 'demo', order: 40, theme: 'sante-teal', accent: '#1B7F76', icon: 'heart', name: T('Demo', 'Démo'), tagline: T('A demo', 'Une démo'), keywords: ['demo', 'test case'], home: ['doc', 'sheet'], legacyJobs: ['old'],
   menu: { labels: { dashboards: T('Numbers', 'Chiffres') }, hide: ['documents'] }, mode: 'code', agents: { preset: 'prudent', why: T('Careful here', 'Prudent ici') },
-  goals: [{ id: 'one', search: ['one thing', 'do one'], name: T('One', 'Un'), title: T('Do one', 'Faire un'), desc: T('One thing', 'Une chose'), skills: [{ source: 'anthropics/skills', name: 'pdf', d: T('Read PDFs', 'Lit des PDF') }], teams: ['studencik'], connectors: ['gmail', 'googlecalendar'], automations: [{ id: 'weekly', name: T('Weekly', 'Hebdo'), prompt: T('Every Friday: summarise the week.\nOne page.', 'Chaque vendredi : résume la semaine.'), cron: '0 17 * * 5' }], soon: [T('Later', 'Plus tard')], starter: T('Start', 'Commence') }]
+  goals: [{ id: 'one', search: ['one thing', 'do one'], name: T('One', 'Un'), title: T('Do one', 'Faire un'), desc: T('One thing', 'Une chose'), skills: [{ source: 'anthropics/skills', name: 'pdf', d: T('Read PDFs', 'Lit des PDF') }], teams: ['studencik'], connectors: ['gmail', 'googlecalendar'], automations: [{ id: 'weekly', name: T('Weekly', 'Hebdo'), prompt: T('Every Friday: summarise the week.\nOne page.', 'Chaque vendredi : résume la semaine.'), cron: '0 17 * * 5' }], soon: [T('Later', 'Plus tard')], starter: T('Start', 'Commence') }],
+  ai: { guidance: 'Prepare drafts and say what must be checked.' }
 })
 const bad = (mutate, fileId = 'demo') => { const p = good(); mutate(p); return validatePack(p, fileId) }
 
 /* ── the format ──────────────────────────────────────────────────────────── */
+ok('ai.guidance is optional, plain text of at most 600 characters, and nothing else may sit under ai', () => {
+  assert.equal(LIMITS.guidance, 600)
+  assert.equal(bad((p) => { delete p.ai }).pack.ai.guidance, null)
+  assert.equal(bad((p) => { p.ai = {} }).pack.ai.guidance, null)
+  assert.equal(bad((p) => { p.ai.guidance = 'x'.repeat(600) }).ok, true)
+  for (const value of ['x'.repeat(601), '', '   ', 7, ['a'], { en: 'a' }, 'Use <b>bold</b>', 'bell \u0007']) assert.equal(bad((p) => { p.ai.guidance = value }).ok, false, JSON.stringify(value).slice(0, 40))
+  assert.equal(bad((p) => { p.ai = 'text' }).ok, false)
+  assert.equal(bad((p) => { p.ai.system = 'x' }).ok, false)
+})
 ok('a well-formed pack is accepted and comes back as it went in', () => {
   const r = validatePack(good(), 'demo')
   assert.equal(r.ok, true)

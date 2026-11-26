@@ -7,11 +7,15 @@
   "icon": "scales",
   "name": {
     "en": "Law",
-    "fr": "Droit"
+    "fr": "Droit",
+    "es": "Derecho",
+    "ar": "القانون"
   },
   "tagline": {
     "en": "Lawyers, in-house counsel, law students",
-    "fr": "Avocats, juristes, étudiants en droit"
+    "fr": "Avocats, juristes, étudiants en droit",
+    "es": "Abogados, juristas de empresa, estudiantes de derecho",
+    "ar": "المحامون ومستشارو الشركات وطلاب القانون"
   },
   "keywords": [
     "avocat",
@@ -69,6 +73,9 @@
       "fr": "Secret professionnel : l’agent prépare, tu envoies. Les dossiers restent sur ton ordinateur."
     }
   },
+  "ai": {
+    "guidance": "Professional secrecy: ask only what is needed. Give source and date for a legal point and say what must be verified. Drafts only; the final advice is the person’s."
+  },
   "goals": [
     {
       "id": "contracts",
@@ -79,7 +86,9 @@
       },
       "title": {
         "en": "Review contracts faster",
-        "fr": "Relire les contrats plus vite"
+        "fr": "Relire les contrats plus vite",
+        "es": "Revisar contratos más rápido",
+        "ar": "مراجعة العقود أسرع"
       },
       "desc": {
         "en": "A first pass on every contract received",
@@ -116,7 +125,9 @@
       ],
       "starter": {
         "en": "Review this contract and list the risks",
-        "fr": "Relis ce contrat et liste les risques"
+        "fr": "Relis ce contrat et liste les risques",
+        "es": "Revisa este contrato y enumera los riesgos",
+        "ar": "راجع هذا العقد واذكر المخاطر"
       }
     },
     {
@@ -128,7 +139,9 @@
       },
       "title": {
         "en": "Never miss a deadline",
-        "fr": "Ne plus rater une échéance"
+        "fr": "Ne plus rater une échéance",
+        "es": "No perder ningún plazo",
+        "ar": "ألا يفوتني أي موعد"
       },
       "desc": {
         "en": "An alert before each due date",
@@ -153,7 +166,9 @@
           "id": "deadline-sweep",
           "name": {
             "en": "Deadlines of the week",
-            "fr": "Échéances de la semaine"
+            "fr": "Échéances de la semaine",
+            "es": "Plazos de la semana",
+            "ar": "مواعيد الأسبوع"
           },
           "prompt": {
             "en": "Every Monday at 08:00: run the deadline-check skill on the matters and the calendar in this workspace for the next 7 days. Return the list sorted by date and the items to verify.",
@@ -164,7 +179,9 @@
       ],
       "starter": {
         "en": "Which deadlines this week?",
-        "fr": "Quelles échéances cette semaine ?"
+        "fr": "Quelles échéances cette semaine ?",
+        "es": "¿Qué plazos vencen esta semana?",
+        "ar": "ما المواعيد النهائية هذا الأسبوع؟"
       }
     },
     {
@@ -176,7 +193,9 @@
       },
       "title": {
         "en": "Keep a legal watch",
-        "fr": "Faire ma veille juridique"
+        "fr": "Faire ma veille juridique",
+        "es": "Hacer vigilancia jurídica",
+        "ar": "متابعة المستجدات القانونية"
       },
       "desc": {
         "en": "What is new on my cases’ subjects",
@@ -204,7 +223,9 @@
           "id": "case-law-sweep",
           "name": {
             "en": "Weekly case-law watch",
-            "fr": "Veille de jurisprudence hebdomadaire"
+            "fr": "Veille de jurisprudence hebdomadaire",
+            "es": "Vigilancia semanal de jurisprudencia",
+            "ar": "متابعة أسبوعية للاجتهادات القضائية"
           },
           "prompt": {
             "en": "Every Monday at 07:30: run the case-law-watch skill on the topics and jurisdictions listed in my watch file in this workspace (ask me once if there is none). Return the digest only.",
@@ -215,7 +236,9 @@
       ],
       "starter": {
         "en": "Summarise this week’s news",
-        "fr": "Résume les nouveautés de la semaine"
+        "fr": "Résume les nouveautés de la semaine",
+        "es": "Resume las novedades de la semana",
+        "ar": "لخّص مستجدات هذا الأسبوع"
       }
     },
     {
@@ -227,7 +250,9 @@
       },
       "title": {
         "en": "Track my billable time",
-        "fr": "Suivre mon temps facturable"
+        "fr": "Suivre mon temps facturable",
+        "es": "Seguir mi tiempo facturable",
+        "ar": "تتبّع ساعاتي القابلة للفوترة"
       },
       "desc": {
         "en": "A summary every Friday",
@@ -252,7 +277,9 @@
           "id": "time-summary",
           "name": {
             "en": "Weekly billable time",
-            "fr": "Temps facturable de la semaine"
+            "fr": "Temps facturable de la semaine",
+            "es": "Tiempo facturable de la semana",
+            "ar": "الساعات المفوترة هذا الأسبوع"
           },
           "prompt": {
             "en": "Every Friday at 17:00: add up my billable time for the week from the time sheet in this workspace, by matter, and flag the matters with no time recorded. One table.",
@@ -263,7 +290,9 @@
       ],
       "starter": {
         "en": "Add up my hours this week",
-        "fr": "Récapitule mes heures de la semaine"
+        "fr": "Récapitule mes heures de la semaine",
+        "es": "Suma mis horas de esta semana",
+        "ar": "اجمع ساعاتي لهذا الأسبوع"
       }
     },
     {
@@ -275,7 +304,9 @@
       },
       "title": {
         "en": "Draft deeds and notes",
-        "fr": "Rédiger actes et notes"
+        "fr": "Rédiger actes et notes",
+        "es": "Redactar escritos y notas",
+        "ar": "صياغة المحررات والمذكرات"
       },
       "desc": {
         "en": "Drafts in your format",
@@ -297,7 +328,9 @@
       ],
       "starter": {
         "en": "Prepare a summary note",
-        "fr": "Prépare une note de synthèse"
+        "fr": "Prépare une note de synthèse",
+        "es": "Prepara una nota de síntesis",
+        "ar": "حضّر مذكرة ملخّصة"
       }
     }
   ]

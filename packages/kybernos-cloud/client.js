@@ -470,6 +470,11 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
+        kyGuidTitle: 'Comment Kaby travaille pour toi',
+        kyGuidNote: 'La consigne de ton métier, ajoutée aux nouvelles conversations. Tu peux la modifier ou la retirer : c’est une consigne, pas une garantie.',
+        kyGuidReset: 'Texte du métier',
+        kyGuidRemove: 'Retirer',
+        kyGuidRemoved: 'Retirée : Kaby n’ajoute rien.',
         kyInstrTitle: 'Instructions personnalisées',
         kyInstrPh: 'Sois direct. Phrases courtes…',
         kyInstrNote: 'Gardées sur cet ordinateur : tous les agents les lisent, dans les nouvelles conversations.',
@@ -910,6 +915,11 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
+        kyGuidTitle: 'How Kaby works for you',
+        kyGuidNote: 'The instruction of your field, added to new chats. Edit it or remove it: it is an instruction, not a guarantee.',
+        kyGuidReset: 'Use the field’s text',
+        kyGuidRemove: 'Remove',
+        kyGuidRemoved: 'Removed: Kaby adds nothing.',
         kyInstrTitle: 'Custom instructions',
         kyInstrPh: 'Be direct. Short sentences…',
         kyInstrNote: 'Kept on this computer: every agent reads them, in new chats.',
@@ -4525,6 +4535,54 @@ ${PADLOCK_CSS}
         // security, devices, data, support) are the server's embedded pages, opened from the footer menu: nothing of them is here. The section shows whether
         // the person is connected or not: the instructions need no server, the two other actions say so when signed out.
         const KY_INSTR_MAX = 2000
+        /**
+         * « How Kaby works for you »: the instruction the person's field adds to new chats (`ai.guidance` of the pack, kept by kybernos-plugin).
+         * They read it here, edit it or remove it. Nothing is drawn when no field is chosen, or on a host that has no such route.
+         */
+        const KyGuidance = (props) => {
+          const t = props.t
+          const [data, setData] = React.useState(null)
+          const [text, setText] = React.useState('')
+          const [state, setState] = React.useState('idle')
+          const take = (j) => {
+            const own = typeof j.guidance === 'string' ? j.guidance : null
+            const pack = typeof j.packGuidance === 'string' ? j.packGuidance : ''
+            setData({ own: own, pack: pack })
+            setText(own !== null ? own : pack)
+          }
+          const read = async () => {
+            try {
+              const j = await (await fetch('/kybernos/onboarding', { credentials: 'same-origin', cache: 'no-store' })).json()
+              if (j !== null && typeof j === 'object' && j.ok === true && (typeof j.packGuidance === 'string' || typeof j.guidance === 'string')) take(j)
+            } catch (e) { /* an older host: no card */ }
+          }
+          React.useEffect(() => { void read() }, [])
+          if (data === null) return null
+          const keep = async (value) => {
+            setState('busy')
+            let ok = false
+            try {
+              const j = await (await fetch('/kybernos/onboarding', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'guidance', guidance: value }) })).json()
+              ok = j !== null && typeof j === 'object' && j.ok === true
+            } catch (e) { ok = false }
+            if (ok) await read()
+            setState(ok ? 'saved' : 'failed')
+          }
+          const shown = data.own !== null ? data.own : data.pack
+          const dirty = text !== shown
+          const button = (cls, name, label, off, onClick) => h('button', { type: 'button', className: 'kbm-btn kbm-btn-md' + cls, 'data-kb': name, disabled: off || state === 'busy', onClick: onClick }, label)
+          return h('div', { className: 'kbl-card', 'data-kb': 'ky-guidance' },
+            h('div', { className: 'kbl-sect' }, t('kyGuidTitle')),
+            h('textarea', { className: 'kbl-area', rows: 5, maxLength: 600, value: text, dir: 'auto', 'aria-label': t('kyGuidTitle'), 'data-kb': 'ky-guid-field', disabled: state === 'busy', onChange: (e) => { setText(e.target.value); setState('idle') } }),
+            h('div', { className: 'kbl-count' }, String(text.length) + ' / 600'),
+            h('p', { className: 'kbm-setform-unavailable kbl-note' }, data.own === '' ? t('kyGuidRemoved') : t('kyGuidNote')),
+            state === 'failed' ? h('p', { className: 'kbm-setfield-invalid kbl-note', role: 'alert' }, String(t('kyInstrErr')).replace('{why}', t('kyWhyWrite'))) : null,
+            h('div', { className: 'kbl-actions' },
+              button(' kbm-btn-primary', 'ky-guid-save', t('kySave'), !dirty, () => { void keep(text) }),
+              button(' kbm-btn-outline', 'ky-guid-remove', t('kyGuidRemove'), data.own === '', () => { void keep('') }),
+              data.own !== null ? button('', 'ky-guid-reset', t('kyGuidReset'), false, () => { void keep(null) }) : null,
+              state === 'saved' ? h('span', { className: 'kbl-ok' }, t('kySaved')) : null))
+        }
         const KybernosSection = (props) => {
           // « Advanced » (the two actions for a person who knows what they do) starts folded; a page may start it open (tests, and a link that points at it).
           const [adv, setAdv] = React.useState(props !== null && props !== undefined && props.advanced === true)
@@ -4656,6 +4714,8 @@ ${PADLOCK_CSS}
               pageHead({ id: 'kybernos-cloud', page: 'kybernos', lead: t('kySub'), title: t('kyTitle') }),
               // The description lives in the « ? » card (`lead`); it stays under the title only where the Suite's Help does not exist.
               helpAbsent ? h('p', { className: 'kb8-sub' }, t('kySub')) : null),
+
+            h(KyGuidance, { t: t }),
 
             h('div', { className: 'kbl-card', 'data-kb': 'ky-instructions' },
               h('div', { className: 'kbl-sect' }, t('kyInstrTitle')),
