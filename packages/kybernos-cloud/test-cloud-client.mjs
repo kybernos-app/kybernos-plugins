@@ -838,7 +838,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   await click(page, 'acc-retry')
   let html = page.html()
   assert.ok(html.includes('Ada Lovelace') && html.includes('ada@example.test') && html.includes('>AL<') && html.includes('Signed in'), 'who')
-  assert.ok(html.includes('Free · Allowance used up') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
+  assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
   assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
   assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
   assert.ok(htmlDe(page.get('acc-plan-open')).includes('Upgrade'), 'a free plan is offered « Upgrade »')
@@ -856,7 +856,37 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: true, empty: true } } } }
   page = await draw(MyAccount)
   html = page.html()
-  assert.ok(html.includes('Free · No included allowance') && !html.includes('used up'), 'an empty allowance is worded as none')
+  assert.ok(html.includes('Free. No included allowance.') && !html.includes('used up'), 'an empty allowance is worded as none')
+  await page.close()
+  // Credit lifts a used-up allowance: calls pass, so the page never says that nothing is left.
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, empty: true, lifted: true, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. No included allowance: your calls use your credit.') && !page.html().includes('% of your'), 'no allowance, paid from credit')
+  await page.close()
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, lifted: true, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. Your 28 days allowance is used up: your calls use your credit.'), 'used up, paid from credit')
+  await page.close()
+  // An allowance with room says what is left of which window; a host that gives no window says what is used.
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 12, exhausted: false, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. 88% of your 28 days allowance is left.'), 'what is left, of which window')
+  await page.close()
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 12, exhausted: false } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. 12% used.'), 'no window known: what is used')
+  await page.close()
+  // The server's documents are linked where it publishes them; where it publishes none, the web page that says who to ask.
+  world.answers = { '/account': full, '/legal': { ok: true, terms: { version: '1', url: 'https://app.example.test/legal/terms' }, privacy: null } }
+  page = await draw(MyAccount)
+  assert.equal(propsOf(page.get('acc-terms')).href, 'https://app.example.test/legal/terms')
+  assert.ok(propsOf(page.get('acc-terms')).rel === 'noopener noreferrer' && page.get('acc-privacy') === null && page.get('acc-support') === null, 'only what is published, opened apart')
+  await page.close()
+  // What the devices run and when: the app by its name, a browser by its own, « last used » not said of this one.
+  world.answers = { '/account': { ...full, devices: { total: 2, list: [{ kind: 'device', label: 'Study laptop', client: 'dsh', last_used_at: new Date().toISOString(), created_at: '2020-11-26T10:00:00Z', current: true }, { kind: 'browser', label: 'Browser', client: 'web', last_used_at: new Date().toISOString(), created_at: '2020-11-20T10:00:00Z', current: false }] } } }
+  page = await draw(MyAccount)
+  assert.ok(htmlDe(page.get('acc-device-0')).includes('Kybernos app · signed in 26 Nov 2020<') , 'this device: the app, since when, and no « last used »')
+  assert.ok(htmlDe(page.get('acc-device-1')).includes('Web browser') && htmlDe(page.get('acc-device-1')).includes('Signed in 20 Nov 2020 · last used today') && !htmlDe(page.get('acc-device-1')).includes('web ·'))
   await page.close()
   // An older server says neither whether there is a password nor a second factor, and the plan or the list may not be read: nothing is stated.
   world.answers = { '/account': { ...full, profile: { ...full.profile, mfa: null, has_password: null }, plan: null, devices: null } }
@@ -865,7 +895,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   assert.ok(!html.includes('no password') && !html.includes('>Off.') && !html.includes('>On.<') && html.includes('Your plan could not be read.') && html.includes('The list could not be read.'), 'nothing is stated that the server did not say')
   assert.ok(htmlDe(page.get('acc-plan-open')).includes('Manage'), 'an unknown plan is not offered an upgrade')
   await page.close()
-  assert.ok(!world.calls.some((c) => /\/(memory|legal|referral)\b/.test(c) && !c.includes('/account/')), 'the page reads its own route only')
+  assert.ok(!world.calls.some((c) => /\/(memory|referral)\b/.test(c) && !c.includes('/account/')), 'the page reads its own route and the server\'s documents only')
 
   // Referral: an offer that runs, the code and the link, the people, the box.
   const card = { code: 'ABCD2345', share_url: 'https://app.example.test/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: '2026-12-31T12:00:00Z' }, redeemed: 2, earned_usd: '10', people: [{ at: '2026-11-12T10:00:00Z', who: 'm***@g***.com', reward_usd: '5' }], referred: false, can_redeem: true, cannot_redeem: null, people_left: 8 }
@@ -873,10 +903,10 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = answer(card)
   page = await draw(Referral)
   html = page.html()
-  assert.ok(html.includes('may get 5 USD of credit, and so may you') && html.includes('Limits apply') && html.includes('Your code can bring up to 8 more people.') && html.includes('The credit lasts 90 days'), 'the offer, said as « may », with its limits')
-  assert.ok(html.includes('value="ABCD2345"') || propsOf(page.get('rfp-code')).value === 'ABCD2345', 'the code')
-  assert.equal(propsOf(page.get('rfp-link')).value, card.share_url, 'the link')
-  assert.ok(html.includes('2 people used it. 10 USD of credit earned.') && html.includes('m***@g***.com') && html.includes('and 1 more'), 'what it brought')
+  assert.ok(html.includes('You and the person you invite may each get $5.00 of credit') && html.includes('Limits apply.') && html.includes('Up to 8 more people') && html.includes('The credit lasts 90 days. The offer runs until 31 December 2026.'), 'the offer, said as « may », with its limits')
+  assert.ok(htmlDe(page.get('rfp-code')).includes('ABCD2345'), 'the code')
+  assert.ok(htmlDe(page.get('rfp-link')).includes(card.share_url), 'the link')
+  assert.ok(html.includes('2 people used it · $10.00 of credit earned.') && html.includes('m***@g***.com') && html.includes('$5.00') && html.includes('and 1 more'), 'what it brought')
   assert.ok(page.get('rfp-have') !== null, 'the box, since the server says this account may use a code')
   // « Copied » only when the browser said so.
   pluginNavigator.clipboard = { writeText: async () => { throw new Error('refused') } }
@@ -902,7 +932,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = { ...answer(card), '/account/redeem': { ok: true, reward_usd: '5', valid_until: null } }
   world.calls.length = 0
   await send()
-  assert.ok(htmlDe(page.get('rfp-answer')).includes('The code was accepted: 5 USD of credit') && htmlDe(page.get('rfp-answer')).includes('The credit does not expire.'))
+  assert.ok(htmlDe(page.get('rfp-done')).includes('The code was accepted') && htmlDe(page.get('rfp-answer')).includes('$5.00 of credit was added to your account') && htmlDe(page.get('rfp-answer')).includes('The credit does not expire.'))
   assert.equal(page.get('rfp-have'), null, 'one code per account: the box is not offered again')
   assert.ok(world.calls.includes('GET /account/referral'), 'the card is read again')
   await page.close()
@@ -930,7 +960,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = answer({ ...card, people_left: 0, can_redeem: false, cannot_redeem: 'cap' })
   page = await draw(Referral)
   html = page.html()
-  assert.ok(html.includes('Using your code earns nothing at the moment.') && !html.includes('may get') && page.get('rfp-have') === null, 'a code at its cap: no promise')
+  assert.ok(html.includes('Using your code earns nothing at the moment.') && !html.includes('may each get') && page.get('rfp-limits') === null && page.get('rfp-have') === null, 'a code at its cap: no promise')
   await page.close()
   world.answers = answer({ ...card, offer: null, redeemed: 0, earned_usd: '0', people: [], can_redeem: false, cannot_redeem: 'no_offer', people_left: null })
   page = await draw(Referral)
