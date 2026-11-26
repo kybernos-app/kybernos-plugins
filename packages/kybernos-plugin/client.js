@@ -45441,7 +45441,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kbmsl-chip.is-on{border-color:transparent;background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}',
       '@media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}',
       // A phone: every word of the picker at 15.5 px or more as seen (names at 17), and no keyboard key to hint (mock-up of 2026-11-26).
-      '@media (max-width:600px){.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,17px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip){font-size:var(--kbmob-t-min,15.5px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
+      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,17px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip){font-size:var(--kbmob-t-min,15.5px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
     ].join(String.fromCharCode(10))), 'kybers: styles of the model seat')
 
   },
