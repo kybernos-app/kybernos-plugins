@@ -434,6 +434,18 @@ console.log('the whole door, through HTTP, over a fake engine')
   ok('without the seam at all (the core plugin is not loaded) the task is not started either', missingOut.isError === true && has(missingOut.structuredContent.hint, /seam_missing/) && sessions.get('sess_3').running === false)
   await srv.close()
 
+  // The conversation of a task is opened with the preset the core plugin gives for it, and with the person's own when there is none.
+  ok('with no toolset on the seam, no preset is named', createdWith.every((r) => r.agentPreset === undefined), JSON.stringify(createdWith))
+  const opened = async (toolset) => {
+    globalThis[Symbol.for('kybernos.askSessions')] = { begin: () => ({ ok: true }), toolset }
+    await door.sessionsFacade((s) => engine[s], { folder: () => join(home, 'kybernos', 'kaby-mcp') })().create()
+    delete globalThis[Symbol.for('kybernos.askSessions')]
+    return createdWith[createdWith.length - 1]
+  }
+  const withTools = await opened(async () => 'kaby-mcp')
+  ok('the preset given by the core plugin is named, beside the folder', withTools.agentPreset === 'kaby-mcp' && withTools.cwd === join(home, 'kybernos', 'kaby-mcp'), JSON.stringify(withTools))
+  ok('a null, empty or failing toolset names no preset and still opens the conversation', (await opened(async () => null)).agentPreset === undefined && (await opened(async () => '')).agentPreset === undefined && (await opened(async () => { throw new Error('x') })).agentPreset === undefined)
+
   // the facade and the reader tolerate an engine that is not ready
   const f = door.sessionsFacade(() => undefined)
   ok('no sessionController means no facade', f() === null)

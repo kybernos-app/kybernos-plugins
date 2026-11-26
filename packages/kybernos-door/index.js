@@ -80,6 +80,16 @@ function jobsOf (get, owners) {
   return out
 }
 
+/** The agent preset of a task, from the core plugin (`kybernos.askSessions`.toolset), or null: the conversation then takes the person's own default. */
+async function taskPreset () {
+  try {
+    const seam = globalThis[Symbol.for('kybernos.askSessions')]
+    if (seam === undefined || seam === null || typeof seam.toolset !== 'function') return null
+    const id = await seam.toolset()
+    return typeof id === 'string' && id !== '' ? id : null
+  } catch (e) { return null }
+}
+
 /** The few things the door needs from the engine's `sessionController`, in the plain words of tools.mjs. `get(service)` is read at each call: the engine may not have it yet. */
 export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
   return () => {
@@ -95,7 +105,9 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
       async create () {
         try {
           const dir = folder()
-          const v = unwrap(await sc.create(await placeIn(get, dir)))
+          const preset = await taskPreset()
+          const place = await placeIn(get, dir)
+          const v = unwrap(await sc.create(preset === null ? place : { ...place, agentPreset: preset }))
           const id = v !== null && typeof v.sessionId === 'string' ? v.sessionId : null
           if (id === null) return null
           // Fail closed: a conversation the engine opened somewhere else is not used.

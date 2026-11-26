@@ -6,7 +6,7 @@ task runs in **this** DSH, as a new conversation of your Kybernos, **put under "
 itself in a folder of its own.
 
 Off by default (Suite › Plugins). No engine patch: it is one plugin route and the engine's own services (`sessionController`,
-`sessionPersistence`, `sessions`, `workspaceRegistry`, `jobs`).
+`sessionPersistence`, `sessions`, `workspaceRegistry`, `jobs`, and `agentPresets` through the core plugin).
 
 ## Connect an assistant
 
@@ -44,7 +44,7 @@ asking you something on the Kybernos screen), `canceled` (after `kaby_stop`), or
 so a moment later. While only background work is left, the status stays `running` and carries the words said so far as `answer_so_far`; a job
 that never ends keeps the task `running` until `kaby_stop`.
 
-**Not followed:** a command Kaby leaves running by itself, detached with `&` (the shell of the `minimal` preset suggests it for a server) or
+**Not followed:** a command Kaby leaves running by itself, detached with `&` or
 typed in a terminal. The door cannot see it: the task can be `done` while it still runs, and `kaby_stop` does not end it. It stays held in the
 folder like the rest of the task (checked on macOS with engine 0.2.3-alpha.2: its write outside the folder was refused).
 
@@ -52,6 +52,11 @@ folder like the rest of the task (checked on macOS with engine 0.2.3-alpha.2: it
 
 Connecting an assistant is the whole permission: nothing else has to be switched on or signed. A task is then held like this.
 
+- **It has the same tools whatever your chats use.** The conversation is opened with the preset **Kaby MCP**, which the core plugin
+  (`kybernos-plugin`, `door-preset.mjs`) makes from the engine's « Standard » by a closed list: shell, file tools, background jobs, web search,
+  skills, a to-do list, and Kaby's own sub-agents. Not given: planning work for later, goals, workflows, code that runs inside Kybernos, and
+  plugin management. The preset appears in the preset picker once the door has been used, and stays there (past conversations carry its id).
+  If the engine cannot give it, the task opens with your own default preset, under the same rules.
 - **It stays with Kaby.** The outside workers (`subagent_claude_code`, `subagent_codex`, any other `subagent_*` that is not Kaby's own) are
   refused to it and to its sub-agents, and the "delegate to the worker chosen in the Composer" order is not given to it. Such a worker has its
   own permissions, which the rules below do not reach.
