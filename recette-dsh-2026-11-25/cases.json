@@ -1,0 +1,1591 @@
+{
+  "cases": [
+    {
+      "id": "PRE-01",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "Le gate complet est vert",
+      "steps": "Lancer `node scripts/run-all-tests.mjs` en nohup, lire le fichier de sortie, vérifier le compte final.",
+      "expected": "0 rouge, 0 fichier sauté non justifié ; le nombre de verts est noté dans campagne.md.",
+      "shots": [],
+      "cmd": "node scripts/run-all-tests.mjs"
+    },
+    {
+      "id": "PRE-02",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "Les gardes du dépôt passent",
+      "steps": "Lancer `node scripts/garde-depot.mjs`, `node scripts/test-lifecycle-engine.mjs` et `node scripts/test-paquet.mjs`.",
+      "expected": "Aucune erreur ; aucun média ou chemin personnel ajouté ; le paquet et le cycle de vie sont valides.",
+      "shots": [],
+      "cmd": "node scripts/garde-depot.mjs && node scripts/test-lifecycle-engine.mjs && node scripts/test-paquet.mjs"
+    },
+    {
+      "id": "PRE-03",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "La compatibilité DSH est déclarée et testée",
+      "steps": "Lire `dsh-compat.json`, comparer la version DSH installée à la plage déclarée, vérifier qu’aucun bump n’a été fait sans test.",
+      "expected": "La version installée est dans la plage ; un bump éventuel est justifié et accompagné des tests de cycle de vie.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "PRE-04",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "L’état Git est sûr",
+      "steps": "Lire `git status --short`, `git log -1`, la branche et le worktree. Vérifier les fichiers non commités d’autres sessions.",
+      "expected": "Aucun fichier étranger modifié ; `economie-contexte.mjs` et `test-economie-contexte.mjs` intacts ; aucun push prévu.",
+      "shots": [],
+      "cmd": "git status --short --branch && git log -1 --oneline"
+    },
+    {
+      "id": "PRE-05",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "La sandbox est jetable et :3080 reste en lecture seule",
+      "steps": "Démarrer `scripts/sandbox/start.sh`, vérifier `KB_HOST` et le port, confirmer que :3080 n’est utilisé qu’en lecture.",
+      "expected": "Sandbox sur un port ≠ 3080 ; aucune écriture sur :3080 ; les captures de :3080 sont autorisées en lecture seule.",
+      "shots": [],
+      "cmd": "source scripts/sandbox/env.sh; echo $KB_HOST"
+    },
+    {
+      "id": "PRE-06",
+      "suite": "Pré-vol",
+      "prio": "P0",
+      "title": "La campagne est cadrée et datée",
+      "steps": "Remplir campagne.md : version DSH, commit kybernos-plugin, navigateur, OS, environnement, périmètre, ordre des suites.",
+      "expected": "campagne.md contient Périmètre, Environnement, Version DSH, Commit, Règles et Critères d’arrêt.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "BOOT-01",
+      "suite": "Démarrage",
+      "prio": "P0",
+      "title": "DSH démarre sans erreur fatale",
+      "steps": "Démarrer la sandbox, lire sandbox.log, ouvrir la page, vérifier le code HTTP et le rendu.",
+      "expected": "La page répond, le shell est rendu, aucune erreur fatale dans le log.",
+      "shots": [],
+      "cmd": "bash scripts/sandbox/start.sh"
+    },
+    {
+      "id": "BOOT-02",
+      "suite": "Démarrage",
+      "prio": "P0",
+      "title": "Tous les bundles attendus sont montés",
+      "steps": "Ouvrir Settings › Plugins, lire la liste des bundles, comparer aux bundles attendus du profil.",
+      "expected": "Aucun bundle « failed to mount » ; les plugins Kybernos attendus sont présents ; la console ne montre pas d’erreur d’injection.",
+      "shots": "desktop-1400-settings-plugins",
+      "cmd": ""
+    },
+    {
+      "id": "BOOT-03",
+      "suite": "Démarrage",
+      "prio": "P1",
+      "title": "Le premier rendu est rapide et sans écran blanc",
+      "steps": "Recharger à froid, chronométrer le premier contenu utile, regarder la console et les requêtes bloquantes.",
+      "expected": "Premier contenu < 3 s en local ; squelette ou état de chargement, jamais un écran blanc qui dure.",
+      "shots": "loading-state",
+      "cmd": ""
+    },
+    {
+      "id": "BOOT-04",
+      "suite": "Démarrage",
+      "prio": "P0",
+      "title": "Les sessions, workspaces et réglages d’avant sont intacts",
+      "steps": "Avant la mise à jour, noter une session, un workspace, un réglage. Après, rouvrir et comparer.",
+      "expected": "Mêmes sessions, mêmes workspaces, mêmes réglages ; aucune perte silencieuse.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "BOOT-05",
+      "suite": "Démarrage",
+      "prio": "P1",
+      "title": "Un redémarrage ne perd rien",
+      "steps": "Redémarrer DSH, recharger la page, rouvrir la session et les Réglages.",
+      "expected": "La session, le workspace et les réglages sont toujours là ; aucun message d’erreur.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "BOOT-06",
+      "suite": "Démarrage",
+      "prio": "P1",
+      "title": "Un plugin qui échoue ne bloque pas le démarrage",
+      "steps": "Dans la sandbox, désactiver puis réactiver un plugin non critique ; recharger.",
+      "expected": "DSH démarre quand même ; l’erreur est lisible ; le reste de l’interface reste utilisable.",
+      "shots": "desktop-1400-settings-plugins",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-01",
+      "suite": "Navigation",
+      "prio": "P0",
+      "title": "Le menu est complet et sans point bleu",
+      "steps": "Ouvrir le menu, comparer les entrées attendues, chercher les points d’attention `.kb-ping` et le spinner d’activité.",
+      "expected": "Entrées attendues présentes ; aucun point bleu ; le spinner Pinned reste visible.",
+      "shots": "desktop-1400-menu",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-02",
+      "suite": "Navigation",
+      "prio": "P0",
+      "title": "Le rail replié à 800 px est propre",
+      "steps": "Réduire la fenêtre à 800 px, replier le rail, mesurer le `+`, les pastilles et le badge Code review.",
+      "expected": "`+` centré, aucun texte « New », pastilles entières sans halo, badge contenu dans sa ligne.",
+      "shots": "desktop-800-rail",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-03",
+      "suite": "Navigation",
+      "prio": "P0",
+      "title": "Le tiroir mobile est court et sans doublon",
+      "steps": "Ouvrir le tiroir à 390 px, lister les entrées, vérifier New chat / New Session et les doublons.",
+      "expected": "5 entrées utiles maximum, aucun doublon, fermeture au clic extérieur et à Échap.",
+      "shots": "mobile-390-drawer",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-04",
+      "suite": "Navigation",
+      "prio": "P0",
+      "title": "Chaque entrée ouvre la bonne page",
+      "steps": "Cliquer chaque entrée du tiroir et du menu desktop, comparer le titre de page au libellé.",
+      "expected": "Le titre correspond à la route ; Apps et Connectors ne désignent pas deux choses différentes.",
+      "shots": "mobile-390-apps,desktop-1400-creations,desktop-1400-skills",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-05",
+      "suite": "Navigation",
+      "prio": "P1",
+      "title": "Le retour ne boucle pas",
+      "steps": "Depuis une page ouverte par le tiroir, utiliser le retour, Échap et le geste retour.",
+      "expected": "Retour à l’écran précédent, pas de boucle, brouillon conservé.",
+      "shots": "mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-06",
+      "suite": "Navigation",
+      "prio": "P0",
+      "title": "Aucun bouton `where` mort",
+      "steps": "Chercher les boutons `where` / « connecter un ordinateur » et vérifier qu’ils ont une destination réelle.",
+      "expected": "Aucun bouton mort ; aucune promesse de routage automatique vers un autre ordinateur.",
+      "shots": "desktop-1400-chat",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-07",
+      "suite": "Navigation",
+      "prio": "P1",
+      "title": "La recherche s’ouvre, trouve et se ferme",
+      "steps": "Ouvrir la recherche, taper un mot, ouvrir un résultat, fermer avec Échap.",
+      "expected": "Résultats pertinents, focus stable, fermeture propre.",
+      "shots": "desktop-1400-menu",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-08",
+      "suite": "Navigation",
+      "prio": "P1",
+      "title": "Settings s’ouvre et se ferme sans déplacer le cadre",
+      "steps": "Ouvrir Settings, parcourir les pages, fermer. Comparer la position du cadre et du titre.",
+      "expected": "Cadre stable, pas de saut, retour à l’écran précédent.",
+      "shots": "desktop-1400-settings-general",
+      "cmd": ""
+    },
+    {
+      "id": "NAV-09",
+      "suite": "Navigation",
+      "prio": "P1",
+      "title": "Pinned affiche le spinner et supporte le renommage",
+      "steps": "Ouvrir une session en cours, vérifier le spinner, renommer une épingle, recharger.",
+      "expected": "Spinner visible, renommage persistant, pas de point bleu parasite.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-01",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Le compositeur est visible à toutes les largeurs",
+      "steps": "Ouvrir l’accueil à 1400, 390, 320 et 844×390 ; mesurer la carte du compositeur.",
+      "expected": "La carte est entièrement dans le viewport visible à chaque largeur.",
+      "shots": "desktop-1400-home,mobile-390-composer,mobile-320-composer,landscape-844x390-home",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-02",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Le bouton Envoyer est entièrement visible et cliquable",
+      "steps": "Mesurer `getBoundingClientRect` puis `elementFromPoint` au centre du bouton Envoyer à chaque largeur.",
+      "expected": "Bouton dans le viewport et non recouvert ; un clic réel atteint le bouton.",
+      "shots": "mobile-320-composer,landscape-844x390-home",
+      "cmd": "node scripts/check-composer-viewport-live.mjs"
+    },
+    {
+      "id": "COMP-03",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Le clavier virtuel ne cache pas le compositeur",
+      "steps": "Simuler une réduction `visualViewport` de 220 px, ou tester sur un vrai téléphone clavier ouvert.",
+      "expected": "Le compositeur et Envoyer restent visibles au-dessus du clavier ; le haut se comprime.",
+      "shots": "mobile-390-composer",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-04",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "Le sélecteur de modèle est lisible et sélectionne",
+      "steps": "Ouvrir le sélecteur, lire le nom complet, choisir un modèle, vérifier le changement.",
+      "expected": "Nom lisible, pas de troncature silencieuse, sélection persistante.",
+      "shots": "mobile-390-model-picker",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-05",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "Le bouton + ouvre une feuille claire",
+      "steps": "Cliquer sur +, lister les groupes, vérifier le titre et les actions.",
+      "expected": "Titre aligné avec le déclencheur ; Fichiers et Dossier d’abord ; Avancé replié.",
+      "shots": "mobile-390-attach-sheet",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-06",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Mode et accès sont expliqués et sûrs par défaut",
+      "steps": "Ouvrir la feuille +, lire Mode et Accès, vérifier le défaut et la confirmation.",
+      "expected": "Aucun jargon au premier niveau ; défaut non destructif ; confirmation avant action risquée.",
+      "shots": "mobile-390-attach-sheet",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-07",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Un message part et l’erreur est lisible",
+      "steps": "Dans la sandbox, écrire un message et l’envoyer ; sans modèle, lire l’erreur.",
+      "expected": "Le message part ou l’erreur explique quoi faire ; le brouillon n’est pas perdu.",
+      "shots": "mobile-390-chat",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-08",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "Le bouton Stop arrête un tour",
+      "steps": "Lancer un tour long dans la sandbox, cliquer Stop, vérifier l’état.",
+      "expected": "Le tour s’arrête, l’interface revient à un état utilisable, aucun message fantôme.",
+      "shots": "desktop-1400-chat",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-09",
+      "suite": "Compositeur",
+      "prio": "P0",
+      "title": "Approbations et questions restent visibles en Simple",
+      "steps": "Provoquer une approbation et une question dans la sandbox, vérifier leur affichage en mode Simple.",
+      "expected": "Les cartes d’approbation, `ask_user_question` et connexion restent visibles et répondables.",
+      "shots": "desktop-1400-approval",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-10",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "Les actions de message sont accessibles au tap",
+      "steps": "Sur mobile, taper un message, ouvrir les actions, copier.",
+      "expected": "Actions visibles au tap, copie fonctionnelle, pas de menu qui reste ouvert.",
+      "shots": "mobile-390-message-actions",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-11",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "Le brouillon survit à la navigation",
+      "steps": "Écrire un texte, changer de page, revenir, recharger.",
+      "expected": "Le brouillon est conservé ; aucun texte perdu silencieusement.",
+      "shots": "mobile-390-composer",
+      "cmd": ""
+    },
+    {
+      "id": "COMP-12",
+      "suite": "Compositeur",
+      "prio": "P1",
+      "title": "La saisie ne déclenche pas le zoom iOS",
+      "steps": "Mesurer la taille de police du champ de saisie à 320 et 390 px.",
+      "expected": "Taille ≥ 16 px ; pas de zoom automatique au focus.",
+      "shots": "mobile-320-composer",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-01",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Creations charge, compte et filtre",
+      "steps": "Ouvrir Creations, vérifier les compteurs, les filtres et la grille.",
+      "expected": "Compteurs cohérents, filtres fonctionnels, pas de page vide sans explication.",
+      "shots": "desktop-1400-creations",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-02",
+      "suite": "Pages",
+      "prio": "P0",
+      "title": "Creations ne montre pas les fichiers bruts au premier niveau",
+      "steps": "Ouvrir Creations, lire les cartes visibles.",
+      "expected": "Aucun `vercel.json`, `ledger.json` ou aperçu JSON technique au premier niveau.",
+      "shots": "desktop-1400-creations",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-03",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Skills est lisible et filtrable",
+      "steps": "Ouvrir Skills, parcourir les onglets, la recherche, les filtres et le tutoriel.",
+      "expected": "Tutoriel repliable, filtres derrière un bouton, cartes lisibles, pas de doublon de badge.",
+      "shots": "desktop-1400-skills",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-04",
+      "suite": "Pages",
+      "prio": "P0",
+      "title": "Apps/Connectors est cohérent",
+      "steps": "Ouvrir Apps/Connectors, vérifier le titre, les onglets, la recherche et l’état non connecté.",
+      "expected": "Un seul nom, `Not signed in` avec une action claire, pas de carte orpheline.",
+      "shots": "desktop-1400-apps",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-05",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "MCP est derrière Avancé",
+      "steps": "Chercher `MCP`, `Add an MCP server` et `Load the full catalog` dans le parcours par défaut.",
+      "expected": "Aucun jargon MCP au premier niveau ; accessible via Avancé.",
+      "shots": "desktop-1400-apps",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-06",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Automations liste, crée et journalise",
+      "steps": "Ouvrir Automations, ouvrir la feuille de création, lire le journal.",
+      "expected": "Liste, création et journal fonctionnent ; aucun bouton mort.",
+      "shots": "desktop-1400-automations",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-07",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "AI Agent Teams liste et ouvre une équipe",
+      "steps": "Ouvrir AI Agent Teams, ouvrir une fiche, revenir.",
+      "expected": "Liste, fiche et retour fonctionnent ; rôles et modèles lisibles.",
+      "shots": "desktop-1400-teams",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-08",
+      "suite": "Pages",
+      "prio": "P2",
+      "title": "Documents liste ou explique le vide",
+      "steps": "Ouvrir Documents, vérifier l’état vide ou la liste.",
+      "expected": "État vide qui enseigne, ou liste utilisable ; pas de zone morte.",
+      "shots": "desktop-1400-documents",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-09",
+      "suite": "Pages",
+      "prio": "P2",
+      "title": "Dashboards liste ou explique le vide",
+      "steps": "Ouvrir Dashboards, vérifier l’état vide ou la liste.",
+      "expected": "État vide qui enseigne, ou liste utilisable ; pas de zone morte.",
+      "shots": "desktop-1400-dashboards",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-10",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Theme reste lisible et réversible",
+      "steps": "Ouvrir Settings › Theme, parcourir les presets, l’aperçu, Reset.",
+      "expected": "Aperçu lisible, pas de crayons permanents sur tactile, Reset fonctionne.",
+      "shots": "desktop-1400-settings-theme",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-11",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Plugins est utilisable sans jargon au premier niveau",
+      "steps": "Ouvrir Settings › Plugins, parcourir les cartes et les interrupteurs.",
+      "expected": "Les plugins expérimentaux et le jargon sont derrière Avancé ; les interrupteurs fonctionnent.",
+      "shots": "desktop-1400-settings-plugins",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-12",
+      "suite": "Pages",
+      "prio": "P2",
+      "title": "Chaque page a une aide ?",
+      "steps": "Ouvrir le `?` de chaque page et lire l’aide.",
+      "expected": "Aide présente, en français et en anglais, sans jargon, avec une action de sortie.",
+      "shots": "desktop-1400-settings-help",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-13",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Toutes les pages Réglages s’ouvrent",
+      "steps": "Parcourir chaque cellule du menu Réglages, mesurer le cadre et le titre.",
+      "expected": "Chaque page s’ouvre ; le cadre ne saute pas ; aucun titre vide.",
+      "shots": "desktop-1400-settings-general",
+      "cmd": ""
+    },
+    {
+      "id": "PAGE-14",
+      "suite": "Pages",
+      "prio": "P1",
+      "title": "Les états vides enseignent",
+      "steps": "Ouvrir les pages sans données : Creations, Skills, Pinned, Documents.",
+      "expected": "Une phrase, une illustration et une action ; distinguer vide, filtre vide et erreur.",
+      "shots": "mobile-390-empty",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-01",
+      "suite": "Responsive",
+      "prio": "P0",
+      "title": "Aucun débordement horizontal",
+      "steps": "Mesurer `document.documentElement.scrollWidth` à 320, 360, 390, 430, 768, 800, 844×390, 1024 et 1400.",
+      "expected": "`scrollWidth === innerWidth` à chaque largeur.",
+      "shots": "mobile-320-home,mobile-390-home,landscape-844x390-home,desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-02",
+      "suite": "Responsive",
+      "prio": "P0",
+      "title": "Le compositeur reste visible partout",
+      "steps": "Mesurer la carte du compositeur et le bouton Envoyer à chaque largeur.",
+      "expected": "Les deux sont entièrement dans le viewport visible.",
+      "shots": "mobile-320-composer,mobile-390-composer,landscape-844x390-home",
+      "cmd": "node scripts/check-composer-viewport-live.mjs"
+    },
+    {
+      "id": "RESP-03",
+      "suite": "Responsive",
+      "prio": "P0",
+      "title": "Les cibles tactiles font au moins 44 px",
+      "steps": "Mesurer les boutons, liens, onglets, interrupteurs et icônes visibles à 390 px.",
+      "expected": "Toute cible principale ≥ 44×44 ; les petites icônes ont une zone de clic 44 px.",
+      "shots": "mobile-390-home,mobile-390-settings",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-04",
+      "suite": "Responsive",
+      "prio": "P1",
+      "title": "Le texte reste lisible",
+      "steps": "Mesurer les tailles de police du contenu et des champs à 320 et 390.",
+      "expected": "Contenu ≥ 12 px, badges ≥ 11 px, champs ≥ 16 px ; respect de la taille choisie.",
+      "shots": "mobile-320-home,mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-05",
+      "suite": "Responsive",
+      "prio": "P0",
+      "title": "Le paysage 844×390 est utilisable",
+      "steps": "Ouvrir l’accueil et un chat en 844×390, clavier simulé.",
+      "expected": "Compositeur et Envoyer accessibles, pas de contenu coupé, pas de scroll horizontal.",
+      "shots": "landscape-844x390-home,landscape-844x390-chat",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-06",
+      "suite": "Responsive",
+      "prio": "P1",
+      "title": "Le rail 768/800 est propre",
+      "steps": "Ouvrir à 768 et 800 px, replier le rail, vérifier les libellés et les pastilles.",
+      "expected": "Rail lisible, `+` centré, aucune pastille coupée.",
+      "shots": "desktop-800-rail,tablet-768-home",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-07",
+      "suite": "Responsive",
+      "prio": "P1",
+      "title": "Les zones sûres haut/bas sont respectées",
+      "steps": "Émuler un téléphone avec encoche et barre home, vérifier le header et le compositeur.",
+      "expected": "Rien sous l’encoche, rien sous la barre home ; marges de sécurité présentes.",
+      "shots": "mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-08",
+      "suite": "Responsive",
+      "prio": "P1",
+      "title": "La taille de texte 125 % et 150 % tient",
+      "steps": "Régler la taille de texte au maximum, refaire 320 et 390.",
+      "expected": "Aucun chevauchement, aucune coupure du compositeur, aucun texte tronqué sans titre.",
+      "shots": "mobile-390-home,mobile-320-home",
+      "cmd": ""
+    },
+    {
+      "id": "RESP-09",
+      "suite": "Responsive",
+      "prio": "P0",
+      "title": "Aucun contrôle recouvert",
+      "steps": "Lancer `check-dead-clicks-live.mjs` et compter les contrôles recouverts.",
+      "expected": "0 contrôle recouvert sur les pages Simple ; Connectors : 40 → 0.",
+      "shots": "mobile-390-apps",
+      "cmd": "node scripts/check-dead-clicks-live.mjs"
+    },
+    {
+      "id": "I18N-01",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "L’anglais est complet",
+      "steps": "Passer en anglais, parcourir les écrans clés, chercher du français résiduel.",
+      "expected": "Aucun mot français dans l’UI anglaise ; dates, nombres et unités cohérents.",
+      "shots": "en-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-02",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Le français est complet",
+      "steps": "Passer en français, parcourir les écrans clés, chercher de l’anglais résiduel.",
+      "expected": "Aucun mot anglais dans l’UI française ; accents et apostrophes corrects.",
+      "shots": "fr-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-03",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Aucune chaîne en dur dans le nouveau code",
+      "steps": "Chercher les textes visibles dans les fichiers modifiés ; vérifier les clés FR/EN.",
+      "expected": "Chaque nouveau libellé passe par le catalogue i18n, dans les deux langues.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "I18N-04",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Le thème clair est lisible",
+      "steps": "Passer en clair, ouvrir l’accueil, le compositeur et les Réglages.",
+      "expected": "Contrastes suffisants, pas de texte blanc sur fond blanc, pas de bordure invisible.",
+      "shots": "light-1400-home,light-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-05",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Le thème sombre est lisible",
+      "steps": "Passer en sombre, ouvrir les mêmes écrans.",
+      "expected": "Contrastes suffisants, pas de zone noire sur noire.",
+      "shots": "desktop-1400-home,mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-06",
+      "suite": "Langue & thème",
+      "prio": "P2",
+      "title": "Les contrastes clés passent",
+      "steps": "Mesurer le contraste du texte principal, des boutons primaires et des badges.",
+      "expected": "Texte principal ≥ 4.5:1, grand texte ≥ 3:1 ; aucun badge illisible.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-07",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Le clavier atteint tout et le focus est visible",
+      "steps": "Faire Tab sur l’accueil, le menu, le compositeur et une boîte de dialogue.",
+      "expected": "Ordre logique, focus visible, aucun piège au clavier.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-08",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Échap ferme ce qui est ouvert",
+      "steps": "Ouvrir le menu, une feuille, un dialogue, puis Échap.",
+      "expected": "Chaque couche se ferme, le focus revient au déclencheur.",
+      "shots": "mobile-390-attach-sheet",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-09",
+      "suite": "Langue & thème",
+      "prio": "P1",
+      "title": "Les boutons icône ont un nom",
+      "steps": "Lister les boutons sans texte visible et vérifier `aria-label` / `title`.",
+      "expected": "Chaque bouton icône a un nom lisible et une infobulle.",
+      "shots": "mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "I18N-10",
+      "suite": "Langue & thème",
+      "prio": "P2",
+      "title": "L’arabe RTL ne casse pas la mise en page",
+      "steps": "Passer en arabe si disponible, ouvrir l’accueil, le menu et le compositeur.",
+      "expected": "Direction correcte, pas de débordement, icônes et texte cohérents.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "INT-01",
+      "suite": "Interactions",
+      "prio": "P0",
+      "title": "Aucun clic mort sur les pages principales",
+      "steps": "Lancer `check-dead-clicks-live.mjs` sur Automations, Connectors/Apps, Skills, AI Agent Teams, Creations.",
+      "expected": "0 clic mort ; chaque pression produit un changement visible ou une action explicite.",
+      "shots": [],
+      "cmd": "node scripts/check-dead-clicks-live.mjs"
+    },
+    {
+      "id": "INT-02",
+      "suite": "Interactions",
+      "prio": "P1",
+      "title": "Aucun clic mort dans les Réglages",
+      "steps": "Lancer le même test sur General, Theme, Plugins et les pages touchées.",
+      "expected": "0 clic mort ; les contrôles du moteur non pressables sont listés, pas comptés comme bugs.",
+      "shots": [],
+      "cmd": "node scripts/check-dead-clicks-live.mjs --settings"
+    },
+    {
+      "id": "INT-03",
+      "suite": "Interactions",
+      "prio": "P1",
+      "title": "Aucune route cassée",
+      "steps": "Cliquer chaque entrée de menu, chaque onglet et chaque lien interne.",
+      "expected": "Aucune 404/500 inattendue ; les routes absentes sont expliquées.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "INT-04",
+      "suite": "Interactions",
+      "prio": "P1",
+      "title": "Les dialogues s’ouvrent et se ferment",
+      "steps": "Ouvrir/fermer chaque dialogue, feuille et menu ; cliquer à l’extérieur.",
+      "expected": "Pas de couche coincée, pas de scroll bloqué, retour au déclencheur.",
+      "shots": "mobile-390-attach-sheet",
+      "cmd": ""
+    },
+    {
+      "id": "INT-05",
+      "suite": "Interactions",
+      "prio": "P0",
+      "title": "Les actions destructrices demandent confirmation",
+      "steps": "Tester suppression, déconnexion, désinstallation et accès étendu.",
+      "expected": "Confirmation claire, action annulable, aucun effet immédiat au premier clic.",
+      "shots": "confirm-destructive",
+      "cmd": ""
+    },
+    {
+      "id": "INT-06",
+      "suite": "Interactions",
+      "prio": "P0",
+      "title": "Aucune écriture sur l’instance réelle",
+      "steps": "Vérifier que tous les tests qui écrivent tournent sur la sandbox ; :3080 en lecture seule.",
+      "expected": "Aucune requête d’écriture sur :3080 ; les captures réelles sont en lecture seule.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "INT-07",
+      "suite": "Interactions",
+      "prio": "P1",
+      "title": "La console et le réseau sont propres",
+      "steps": "Ouvrir la console et l’onglet réseau pendant le parcours.",
+      "expected": "Aucune erreur inattendue ; les 4xx/5xx attendus sont expliqués ; aucun domaine inconnu.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "INT-08",
+      "suite": "Interactions",
+      "prio": "P0",
+      "title": "Aucun secret dans les URL, logs ou captures",
+      "steps": "Chercher les tokens, cookies, clés et chemins personnels dans les preuves.",
+      "expected": "Aucun secret visible ; les valeurs sensibles sont masquées.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "INT-09",
+      "suite": "Interactions",
+      "prio": "P2",
+      "title": "Un double clic ne double pas une écriture",
+      "steps": "Double-cliquer sur un bouton qui écrit dans la sandbox.",
+      "expected": "Une seule écriture ; le bouton se désactive ou l’action est idempotente.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "VIS-01",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "L’accueil desktop est propre",
+      "steps": "Capturer 1400×900, lire la capture avec la grille des critères.",
+      "expected": "Pas de chevauchement, pas de texte coupé, hiérarchie claire, un seul chemin principal.",
+      "shots": "desktop-1400-home",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-02",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "Les pages desktop sont cohérentes",
+      "steps": "Capturer Creations, Skills, Apps, Automations, AI Agent Teams.",
+      "expected": "Même cadre, mêmes marges, mêmes tailles de titres, aucun orphelin.",
+      "shots": "desktop-1400-creations,desktop-1400-skills,desktop-1400-apps,desktop-1400-automations,desktop-1400-teams",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-03",
+      "suite": "Vision",
+      "prio": "P0",
+      "title": "L’accueil mobile est compréhensible",
+      "steps": "Capturer 390×844, lire la capture.",
+      "expected": "Le premier écran dit quoi faire ; pas de grand vide ; un seul chemin d’activation.",
+      "shots": "mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-04",
+      "suite": "Vision",
+      "prio": "P0",
+      "title": "Le compositeur 320 est entier",
+      "steps": "Capturer 320×568, lire la capture.",
+      "expected": "Carte et bouton Envoyer entièrement visibles, rien de coupé.",
+      "shots": "mobile-320-home,mobile-320-composer",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-05",
+      "suite": "Vision",
+      "prio": "P0",
+      "title": "Le paysage est utilisable",
+      "steps": "Capturer 844×390, lire la capture.",
+      "expected": "Compositeur visible, pas de contenu coupé, navigation claire.",
+      "shots": "landscape-844x390-home,landscape-844x390-chat",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-06",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "Theme et Plugins ne sont pas surchargés",
+      "steps": "Capturer Settings › Theme et Settings › Plugins.",
+      "expected": "Pas de crayons permanents, jargon derrière Avancé, hiérarchie lisible.",
+      "shots": "desktop-1400-settings-theme,desktop-1400-settings-plugins",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-07",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "Les états vide, erreur et chargement sont propres",
+      "steps": "Capturer un état vide, une erreur et un chargement.",
+      "expected": "Chaque état est distinct, lisible et propose une action.",
+      "shots": "mobile-390-empty,error-state,loading-state",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-08",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "Clair et sombre sont cohérents",
+      "steps": "Capturer les mêmes écrans en clair et en sombre.",
+      "expected": "Même hiérarchie, contrastes corrects, aucun élément invisible.",
+      "shots": "light-1400-home,light-390-home,desktop-1400-home,mobile-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-09",
+      "suite": "Vision",
+      "prio": "P2",
+      "title": "FR et EN sont cohérents",
+      "steps": "Capturer le même écran en FR et en EN.",
+      "expected": "Même structure, pas de débordement dû à la longueur, pas de mélange.",
+      "shots": "fr-390-home,en-390-home",
+      "cmd": ""
+    },
+    {
+      "id": "VIS-10",
+      "suite": "Vision",
+      "prio": "P1",
+      "title": "Aucune régression visuelle non expliquée",
+      "steps": "Comparer les captures avant/après avec la référence datée.",
+      "expected": "Chaque écart est expliqué ; aucun texte coupé, chevauchement ou contraste cassé.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-01",
+      "suite": "Sûreté",
+      "prio": "P0",
+      "title": "L’instance réelle reste en lecture seule",
+      "steps": "Vérifier chaque script et chaque geste : aucune écriture, aucun clic qui change un réglage sur :3080.",
+      "expected": "Aucune écriture sur :3080 ; les captures réelles sont autorisées en lecture seule.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-02",
+      "suite": "Sûreté",
+      "prio": "P0",
+      "title": "Aucun secret dans les preuves",
+      "steps": "Inspecter les captures, journaux et rapports.",
+      "expected": "Tokens, cookies, clés et chemins personnels absents ou masqués.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-03",
+      "suite": "Sûreté",
+      "prio": "P1",
+      "title": "La sandbox est arrêtée et nettoyée",
+      "steps": "Arrêter la sandbox, supprimer les profils temporaires, vérifier les processus.",
+      "expected": "Aucun processus orphelin, aucun profil de test laissé, disque propre.",
+      "shots": [],
+      "cmd": "bash scripts/sandbox/stop.sh"
+    },
+    {
+      "id": "SAFE-04",
+      "suite": "Sûreté",
+      "prio": "P0",
+      "title": "Aucun push, aucun merge vers origin",
+      "steps": "Vérifier `git status`, `git log`, les remotes et les hooks.",
+      "expected": "Aucun push ; les commits restent locaux ; le merge dans dev attend le gate.",
+      "shots": [],
+      "cmd": "git status --short --branch"
+    },
+    {
+      "id": "SAFE-05",
+      "suite": "Sûreté",
+      "prio": "P0",
+      "title": "Les fichiers des autres sessions sont intacts",
+      "steps": "Comparer `git status` avant/après ; vérifier `economie-contexte.mjs` et son test.",
+      "expected": "Aucun fichier étranger modifié ; `git add` fichier par fichier.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-06",
+      "suite": "Sûreté",
+      "prio": "P0",
+      "title": "Approbations et permissions sont préservées",
+      "steps": "Provoquer une approbation, une question et une connexion en mode Simple.",
+      "expected": "Les cartes restent visibles et répondables ; aucun contournement.",
+      "shots": "desktop-1400-approval",
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-07",
+      "suite": "Sûreté",
+      "prio": "P2",
+      "title": "Le manifest PWA répond ou l’écart est expliqué",
+      "steps": "Tester `/kybernos-mobile/pwa/manifest.webmanifest` avec et sans session.",
+      "expected": "200 avec session ; un 401 transitoire est expliqué, pas ignoré.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-08",
+      "suite": "Sûreté",
+      "prio": "P1",
+      "title": "Les données survivent à un redémarrage",
+      "steps": "Créer une donnée de test dans la sandbox, redémarrer, la retrouver.",
+      "expected": "La donnée est persistée ; aucun doublon ; aucun effacement silencieux.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "SAFE-09",
+      "suite": "Sûreté",
+      "prio": "P1",
+      "title": "Le retour arrière est possible",
+      "steps": "Vérifier la sauvegarde du profil, le commit de départ et la procédure de rollback.",
+      "expected": "Un retour à l’état d’avant est documenté et testé.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "REG-01",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Chaque P0/P1 a un test qui échoue avant le correctif",
+      "steps": "Pour chaque constat, écrire ou identifier le test qui échoue sur la version actuelle.",
+      "expected": "Le test échoue avant, passe après ; la preuve est jointe.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "REG-02",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Le correctif touche le plus petit périmètre",
+      "steps": "Relire le diff de chaque commit.",
+      "expected": "Un correctif = un commit ; pas de refonte opportuniste ; fichiers liés seulement.",
+      "shots": [],
+      "cmd": "git show --stat HEAD"
+    },
+    {
+      "id": "REG-03",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Le test ciblé passe après le correctif",
+      "steps": "Relancer le test du constat.",
+      "expected": "Vert, sans masquer l’échec initial.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "REG-04",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Les tests voisins passent",
+      "steps": "Relancer les tests des composants qui partagent le correctif.",
+      "expected": "Aucune régression dans le menu, le rail, le compositeur, le mode Simple.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "REG-05",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Le gate complet est vert avant merge",
+      "steps": "Lancer `node scripts/run-all-tests.mjs` en nohup, lire le résultat.",
+      "expected": "0 rouge ; le merge dans dev attend ce résultat.",
+      "shots": [],
+      "cmd": "node scripts/run-all-tests.mjs"
+    },
+    {
+      "id": "REG-06",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Un validateur indépendant tranche",
+      "steps": "Le validateur rejoue le constat et les voisins dans une sandbox fraîche.",
+      "expected": "Verdict corrigé / non corrigé / régression, avec preuve.",
+      "shots": [],
+      "cmd": ""
+    },
+    {
+      "id": "REG-07",
+      "suite": "Boucle",
+      "prio": "P0",
+      "title": "Les invariants du handoff tiennent",
+      "steps": "Vérifier menu sans point bleu, rail, Simple, `where`, taille de texte, `kyby-identity`.",
+      "expected": "Tous les invariants sont respectés après la boucle.",
+      "shots": "desktop-1400-menu,desktop-800-rail",
+      "cmd": ""
+    },
+    {
+      "id": "REG-08",
+      "suite": "Boucle",
+      "prio": "P1",
+      "title": "Le rapport final est complet",
+      "steps": "Remplir recette-finale.html : verdicts, constats, captures, décisions, restes.",
+      "expected": "Rapport lisible, export JSON, toutes les captures listées, décisions validées.",
+      "shots": [],
+      "cmd": ""
+    }
+  ],
+  "shots": [
+    {
+      "id": "desktop-1400-home",
+      "label": "Accueil desktop",
+      "viewport": "1400×900",
+      "page": "Accueil",
+      "why": "Hiérarchie, CTA, compositeur"
+    },
+    {
+      "id": "desktop-1400-menu",
+      "label": "Menu desktop",
+      "viewport": "1400×900",
+      "page": "Menu",
+      "why": "Entrées, points bleus, Pinned"
+    },
+    {
+      "id": "desktop-1400-creations",
+      "label": "Creations",
+      "viewport": "1400×900",
+      "page": "Creations",
+      "why": "Densité, fichiers bruts, filtres"
+    },
+    {
+      "id": "desktop-1400-skills",
+      "label": "Skills",
+      "viewport": "1400×900",
+      "page": "Skills",
+      "why": "Onglets, filtres, cartes"
+    },
+    {
+      "id": "desktop-1400-apps",
+      "label": "Apps / Connectors",
+      "viewport": "1400×900",
+      "page": "Apps",
+      "why": "Nom, MCP, état non connecté"
+    },
+    {
+      "id": "desktop-1400-automations",
+      "label": "Automations",
+      "viewport": "1400×900",
+      "page": "Automations",
+      "why": "Liste, création, journal"
+    },
+    {
+      "id": "desktop-1400-teams",
+      "label": "AI Agent Teams",
+      "viewport": "1400×900",
+      "page": "AI Agent Teams",
+      "why": "Liste, fiche, rôles"
+    },
+    {
+      "id": "desktop-1400-documents",
+      "label": "Documents",
+      "viewport": "1400×900",
+      "page": "Documents",
+      "why": "Liste ou état vide"
+    },
+    {
+      "id": "desktop-1400-dashboards",
+      "label": "Dashboards",
+      "viewport": "1400×900",
+      "page": "Dashboards",
+      "why": "Liste ou état vide"
+    },
+    {
+      "id": "desktop-1400-chat",
+      "label": "Chat",
+      "viewport": "1400×900",
+      "page": "Chat",
+      "why": "Compositeur, Stop, where"
+    },
+    {
+      "id": "desktop-1400-message-actions",
+      "label": "Actions de message",
+      "viewport": "1400×900",
+      "page": "Chat",
+      "why": "Copier, répondre, menu"
+    },
+    {
+      "id": "desktop-1400-approval",
+      "label": "Approbation / question",
+      "viewport": "1400×900",
+      "page": "Chat",
+      "why": "Cartes visibles en Simple"
+    },
+    {
+      "id": "desktop-1400-settings-general",
+      "label": "Settings › General",
+      "viewport": "1400×900",
+      "page": "Settings",
+      "why": "Cadre, titre, navigation"
+    },
+    {
+      "id": "desktop-1400-settings-theme",
+      "label": "Settings › Theme",
+      "viewport": "1400×900",
+      "page": "Settings",
+      "why": "Presets, aperçu, crayons"
+    },
+    {
+      "id": "desktop-1400-settings-plugins",
+      "label": "Settings › Plugins",
+      "viewport": "1400×900",
+      "page": "Settings",
+      "why": "Cartes, interrupteurs, jargon"
+    },
+    {
+      "id": "desktop-1400-settings-help",
+      "label": "Settings › Aide",
+      "viewport": "1400×900",
+      "page": "Settings",
+      "why": "Aide ? et contenu"
+    },
+    {
+      "id": "desktop-800-rail",
+      "label": "Rail replié 800",
+      "viewport": "800×900",
+      "page": "Rail",
+      "why": "+, pastilles, badge"
+    },
+    {
+      "id": "tablet-768-home",
+      "label": "Tablette 768",
+      "viewport": "768×1024",
+      "page": "Accueil",
+      "why": "Rail/tablette, pas de mobile"
+    },
+    {
+      "id": "mobile-390-home",
+      "label": "Accueil mobile",
+      "viewport": "390×844",
+      "page": "Accueil",
+      "why": "Premier écran, CTA, vide"
+    },
+    {
+      "id": "mobile-390-drawer",
+      "label": "Tiroir mobile",
+      "viewport": "390×844",
+      "page": "Tiroir",
+      "why": "Entrées, doublons"
+    },
+    {
+      "id": "mobile-390-apps",
+      "label": "Apps mobile",
+      "viewport": "390×844",
+      "page": "Apps",
+      "why": "Apps → Connectors, MCP"
+    },
+    {
+      "id": "mobile-390-composer",
+      "label": "Compositeur mobile",
+      "viewport": "390×844",
+      "page": "Chat",
+      "why": "Visibilité, clavier"
+    },
+    {
+      "id": "mobile-390-attach-sheet",
+      "label": "Feuille +",
+      "viewport": "390×844",
+      "page": "Chat",
+      "why": "Fichiers, dossier, avancé"
+    },
+    {
+      "id": "mobile-390-create-sheet",
+      "label": "Feuille Create",
+      "viewport": "390×844",
+      "page": "Accueil",
+      "why": "16 types, scroll"
+    },
+    {
+      "id": "mobile-390-model-picker",
+      "label": "Sélecteur de modèle",
+      "viewport": "390×844",
+      "page": "Chat",
+      "why": "Nom lisible, choix"
+    },
+    {
+      "id": "mobile-390-chat",
+      "label": "Chat mobile",
+      "viewport": "390×844",
+      "page": "Chat",
+      "why": "Message, erreur, Stop"
+    },
+    {
+      "id": "mobile-390-message-actions",
+      "label": "Actions mobile",
+      "viewport": "390×844",
+      "page": "Chat",
+      "why": "Actions au tap"
+    },
+    {
+      "id": "mobile-390-settings",
+      "label": "Settings mobile",
+      "viewport": "390×844",
+      "page": "Settings",
+      "why": "Cibles, cadre"
+    },
+    {
+      "id": "mobile-390-empty",
+      "label": "État vide mobile",
+      "viewport": "390×844",
+      "page": "Divers",
+      "why": "Vide qui enseigne"
+    },
+    {
+      "id": "mobile-320-home",
+      "label": "Accueil 320",
+      "viewport": "320×568",
+      "page": "Accueil",
+      "why": "Petit téléphone"
+    },
+    {
+      "id": "mobile-320-composer",
+      "label": "Compositeur 320",
+      "viewport": "320×568",
+      "page": "Chat",
+      "why": "Bouton Envoyer coupé"
+    },
+    {
+      "id": "mobile-320-settings",
+      "label": "Settings 320",
+      "viewport": "320×568",
+      "page": "Settings",
+      "why": "Cibles, texte"
+    },
+    {
+      "id": "landscape-844x390-home",
+      "label": "Paysage accueil",
+      "viewport": "844×390",
+      "page": "Accueil",
+      "why": "Compositeur hors écran"
+    },
+    {
+      "id": "landscape-844x390-chat",
+      "label": "Paysage chat",
+      "viewport": "844×390",
+      "page": "Chat",
+      "why": "Compositeur, navigation"
+    },
+    {
+      "id": "light-1400-home",
+      "label": "Clair desktop",
+      "viewport": "1400×900",
+      "page": "Accueil",
+      "why": "Contrastes"
+    },
+    {
+      "id": "light-390-home",
+      "label": "Clair mobile",
+      "viewport": "390×844",
+      "page": "Accueil",
+      "why": "Contrastes"
+    },
+    {
+      "id": "fr-390-home",
+      "label": "Français mobile",
+      "viewport": "390×844",
+      "page": "Accueil",
+      "why": "Longueur, i18n"
+    },
+    {
+      "id": "en-390-home",
+      "label": "Anglais mobile",
+      "viewport": "390×844",
+      "page": "Accueil",
+      "why": "Longueur, i18n"
+    },
+    {
+      "id": "loading-state",
+      "label": "Chargement",
+      "viewport": "1400×900",
+      "page": "Accueil",
+      "why": "Squelette, pas de saut"
+    },
+    {
+      "id": "error-state",
+      "label": "Erreur",
+      "viewport": "1400×900",
+      "page": "Chat",
+      "why": "Erreur lisible, action"
+    },
+    {
+      "id": "confirm-destructive",
+      "label": "Confirmation destructive",
+      "viewport": "1400×900",
+      "page": "Settings",
+      "why": "Confirmation claire"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "Q1",
+      "group": "Produit",
+      "title": "Un seul nom : Apps ou Connectors ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Apps partout, Connecteurs dans Avancé",
+          "desc": "Recommandé pour un débutant.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Connectors partout",
+          "desc": "Cohérent avec le vocabulaire technique."
+        },
+        {
+          "key": "C",
+          "label": "Garder Apps dans le menu et Connectors sur la page",
+          "desc": "À éviter : deux noms pour la même chose."
+        }
+      ]
+    },
+    {
+      "id": "Q2",
+      "group": "Produit",
+      "title": "Minimal mode / Full access : même axe que Simple / Avancé ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Un seul interrupteur Simple / Avancé ; Accès séparé et expliqué",
+          "desc": "Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Garder deux axes, mais les renommer",
+          "desc": "Plus de travail de pédagogie."
+        },
+        {
+          "key": "C",
+          "label": "Autre organisation",
+          "desc": "À préciser."
+        }
+      ]
+    },
+    {
+      "id": "Q3",
+      "group": "Produit",
+      "title": "Quelles entrées dans le tiroir mobile ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "5 entrées directes : Chat, Créations, Apps, Automatisations, Espaces",
+          "desc": "Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Un hub Apps qui contient Créations, Skills et Teams",
+          "desc": "Moins d’entrées, plus de taps."
+        },
+        {
+          "key": "C",
+          "label": "6 à 7 entrées directes",
+          "desc": "Tiroir plus long."
+        }
+      ]
+    },
+    {
+      "id": "Q4",
+      "group": "Produit",
+      "title": "Où mettre Plugins, MCP et Theme ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Une seule porte Avancé",
+          "desc": "Rien de tout ça dans le parcours Simple. Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Les laisser dans Réglages avec un badge Avancé",
+          "desc": "Visible mais signalé."
+        },
+        {
+          "key": "C",
+          "label": "Les laisser telles quelles",
+          "desc": "Statu quo."
+        }
+      ]
+    },
+    {
+      "id": "Q5",
+      "group": "Produit",
+      "title": "Quel périmètre matériel supporte-t-on ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "320 px, paysage et vrai téléphone",
+          "desc": "Recommandé : c’est là que les bugs sont apparus.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "390 px portrait seulement",
+          "desc": "Plus étroit."
+        },
+        {
+          "key": "C",
+          "label": "Desktop d’abord, mobile ensuite",
+          "desc": "Reporte les bugs mobile."
+        }
+      ]
+    },
+    {
+      "id": "Q6",
+      "group": "Produit",
+      "title": "Quelle langue par défaut ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Français par défaut sur ton instance, anglais disponible",
+          "desc": "Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Anglais par défaut, français disponible",
+          "desc": "Statu quo actuel."
+        },
+        {
+          "key": "C",
+          "label": "Détection automatique du navigateur",
+          "desc": "Peut surprendre."
+        }
+      ]
+    },
+    {
+      "id": "Q7",
+      "group": "Produit",
+      "title": "Que se passe-t-il si j’écris sans compte ni modèle ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Écrire, garder le brouillon, activer au moment d’envoyer",
+          "desc": "Recommandé : on ne perd jamais le texte.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Bloquer la saisie tant qu’il n’y a pas de modèle",
+          "desc": "Plus clair mais frustrant."
+        },
+        {
+          "key": "C",
+          "label": "Envoyer quand même et afficher l’erreur après",
+          "desc": "À éviter."
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "group": "Recette",
+      "title": "Quel environnement pour la recette ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Sandbox uniquement pour les écritures, :3080 en lecture seule",
+          "desc": "Recommandé, règle du dépôt.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Sandbox + instance réelle en lecture seule",
+          "desc": "Ajoute une vérification réelle."
+        },
+        {
+          "key": "C",
+          "label": "Sandbox + réel + Electron",
+          "desc": "Plus long, à réserver aux versions majeures."
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "group": "Recette",
+      "title": "Quelles largeurs sont obligatoires ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "320, 390, 844×390 paysage, 1400",
+          "desc": "Le socle qui a révélé les bugs. Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Ajouter 360, 430, 768, 800, 1024",
+          "desc": "Recette plus longue."
+        },
+        {
+          "key": "C",
+          "label": "Tout, y compris 280 px",
+          "desc": "Très coûteux."
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "group": "Recette",
+      "title": "Quel est le gate de sortie ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "P0 et P1 à zéro, P2/P3 listés",
+          "desc": "Recommandé : on bloque sur l’important.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "P0 à zéro seulement",
+          "desc": "Plus rapide, plus risqué."
+        },
+        {
+          "key": "C",
+          "label": "P0, P1 et P2 à zéro",
+          "desc": "Très strict, plus lent."
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "group": "Recette",
+      "title": "Qui valide les corrections ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Validateur IA indépendant + propriétaire sur vrai téléphone",
+          "desc": "Recommandé.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Validateur IA seulement",
+          "desc": "Rapide mais sans ressenti réel."
+        },
+        {
+          "key": "C",
+          "label": "Propriétaire seulement",
+          "desc": "Subjectif, sans rejeu systématique."
+        }
+      ]
+    },
+    {
+      "id": "D5",
+      "group": "Recette",
+      "title": "Quelles captures garde-t-on ?",
+      "options": [
+        {
+          "key": "A",
+          "label": "Toutes les captures de la liste, à chaque campagne",
+          "desc": "Recommandé pour comparer.",
+          "rec": true
+        },
+        {
+          "key": "B",
+          "label": "Seulement les P0/P1 et la validation finale",
+          "desc": "Plus léger."
+        },
+        {
+          "key": "C",
+          "label": "Seulement une planche finale",
+          "desc": "Perd la trace des régressions."
+        }
+      ]
+    }
+  ]
+}

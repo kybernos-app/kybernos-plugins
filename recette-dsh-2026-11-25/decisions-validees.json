@@ -1,0 +1,66 @@
+{
+ "decidedAt": "2026-11-25",
+ "decidedBy": "proprietaire (chat)",
+ "answers": {
+  "Q1": {
+   "key": "A",
+   "label": "Apps partout, Connecteurs dans Avancé",
+   "question": "Un seul nom : Apps ou Connectors ?"
+  },
+  "Q2": {
+   "key": "A",
+   "label": "Un seul interrupteur Simple / Avancé ; Accès séparé et expliqué",
+   "question": "Minimal mode / Full access : même axe que Simple / Avancé ?"
+  },
+  "Q3": {
+   "key": "A",
+   "label": "5 entrées directes : Chat, Créations, Apps, Automatisations, Espaces",
+   "question": "Quelles entrées dans le tiroir mobile ?"
+  },
+  "Q4": {
+   "key": "A",
+   "label": "Une seule porte Avancé",
+   "question": "Où mettre Plugins, MCP et Theme ?"
+  },
+  "Q5": {
+   "key": "A",
+   "label": "320 px, paysage et vrai téléphone",
+   "question": "Quel périmètre matériel supporte-t-on ?"
+  },
+  "Q6": {
+   "key": "B",
+   "label": "Anglais par défaut, français disponible",
+   "question": "Quelle langue par défaut ?"
+  },
+  "Q7": {
+   "key": "A",
+   "label": "Écrire, garder le brouillon, activer au moment d’envoyer",
+   "question": "Que se passe-t-il si j’écris sans compte ni modèle ?"
+  },
+  "D1": {
+   "key": "A",
+   "label": "Sandbox uniquement pour les écritures, :3080 en lecture seule",
+   "question": "Quel environnement pour la recette ?"
+  },
+  "D2": {
+   "key": "A",
+   "label": "320, 390, 844×390 paysage, 1400",
+   "question": "Quelles largeurs sont obligatoires ?"
+  },
+  "D3": {
+   "key": "A",
+   "label": "P0 et P1 à zéro, P2/P3 listés",
+   "question": "Quel est le gate de sortie ?"
+  },
+  "D4": {
+   "key": "A",
+   "label": "Validateur IA indépendant + propriétaire sur vrai téléphone",
+   "question": "Qui valide les corrections ?"
+  },
+  "D5": {
+   "key": "A",
+   "label": "Toutes les captures de la liste, à chaque campagne",
+   "question": "Quelles captures garde-t-on ?"
+  }
+ }
+}

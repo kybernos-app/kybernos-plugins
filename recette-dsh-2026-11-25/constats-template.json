@@ -1,0 +1,30 @@
+{
+  "campaign": {
+    "date": "2026-11-25",
+    "dshVersion": "0.2.3-alpha.2",
+    "kybernosCommit": "e5935499",
+    "environment": "sandbox:3098; :3080 read-only",
+    "browser": "Chrome",
+    "os": "macOS",
+    "operator": ""
+  },
+  "findings": [
+    {
+      "id": "P-001",
+      "case": "COMP-02",
+      "suite": "Compositeur",
+      "gravity": "P0",
+      "expected": "Bouton Envoyer entièrement dans le viewport à 320×568.",
+      "observed": "Bas du bouton à 582 px pour un viewport de 568 px ; la page ne défile pas.",
+      "proof": "captures/mobile-320-composer.png ; rect 534→582 ; window.scrollTo reste à 0.",
+      "environment": "DSH 0.2.3-alpha.2, commit e5935499, Chrome, 320×568, sombre, EN",
+      "reproduction": [
+        "Ouvrir l'accueil dans la sandbox.",
+        "Émuler 320×568.",
+        "Mesurer [data-composer-input] et le bouton Send message.",
+        "Tenter de faire défiler la page."
+      ],
+      "status": "open"
+    }
+  ]
+}

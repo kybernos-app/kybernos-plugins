@@ -1,0 +1,3 @@
+# Campaign screenshots are evidence, not source: never commit them.
+*.png
+captures/*.png
