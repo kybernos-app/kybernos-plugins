@@ -90,6 +90,14 @@ async function taskPreset () {
   } catch (e) { return null }
 }
 
+/**
+ * Whether the task waits on a question another bundle holds itself (kybernos-cloud, `kybernos.connectorAsks`): a sub-agent's step after web content is asked that way, in the task's
+ * conversation, and the engine's `pendingInput` does not list it. Without this the assistant would be told « running » while the person is awaited.
+ */
+function askedElsewhere (sessionId) {
+  try { return globalThis[Symbol.for('kybernos.connectorAsks')]?.waits?.(sessionId) === true } catch (e) { return false }
+}
+
 /** The few things the door needs from the engine's `sessionController`, in the plain words of tools.mjs. `get(service)` is read at each call: the engine may not have it yet. */
 export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
   return () => {
@@ -156,7 +164,8 @@ export function sessionsFacade (get, { folder = () => taskDir() } = {}) {
             if (child !== null && (child.running || child.queue.length > 0)) background += 1
           } catch (e) { /* a conversation that is gone runs nothing */ }
         }
-        return { ...own, background }
+        const pendingInput = askedElsewhere(sessionId) && !own.pendingInput.includes('approval') ? [...own.pendingInput, 'approval'] : own.pendingInput
+        return { ...own, pendingInput, background }
       },
     }
   }

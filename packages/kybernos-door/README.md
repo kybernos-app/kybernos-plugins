@@ -69,6 +69,9 @@ Connecting an assistant is the whole permission: nothing else has to be switched
   `kybernos-plugin`): a new tool that acts outside the folder has to be added to it.
 - **It cannot approve anything.** The door only reads that a task is waiting. In a sub-agent, which the engine never lets ask, such a step is
   refused.
+- **After web content.** Once a task has searched or read the web, the Kybernos protection for that case (`kybernos-cloud`,
+  `untrusted-turn.mjs`) asks before a command, a write outside the folder or a fetch of an address nobody gave. In a sub-agent that question is
+  not refused: it waits on the screen, in the task's conversation, and the task says `waiting_approval` (`kybernos.connectorAsks`).
 - **What the folder does not hold.** A task reads files and reaches the network as any chat with Kaby does, and it uses Kaby's own data:
   memory, lessons, tables, dashboards, commands and skills (which keep their own cards where they have one). That is the point of the door, and
   the reason it is off until you switch it on.

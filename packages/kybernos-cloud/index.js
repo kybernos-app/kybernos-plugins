@@ -6022,7 +6022,11 @@ const toolGate = (ctx) => {
   const native = nativeGate(ctx)
   return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx) }
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+const publishPendingAsks = () => {
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+}
+const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
