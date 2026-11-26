@@ -5,7 +5,7 @@
 //
 // What it plays, on the sandbox (never :3080), with the phone's user agent (`KabyMode/1` and `KybernosCaps/…`) and a stub of the shell's `ReactNativeWebView`:
 //   A  the real drawer opens with the burger and lists the preset's two rows (Automations, Apps = the real pages) under « New chat »; the account line at its foot opens the REAL
-//      account menu, filtered; Settings is the real dialog with the five pages of the preset (no group header without a page, the search offers nothing of a hidden page); About carries the
+//      account menu, filtered; Settings is the real dialog with the seven pages of the preset (no group header without a page, the search offers nothing of a hidden page); About carries the
 //      phone's own sections (what the shell does goes out as messages; « The Kybernos app » was a page until item 28) and « Need more? » is the way out; Back and the close button work; no Kaby bar, menu or sheet.
 //   B  the fallback: a preset that cannot be read (a seam of another version, defined before the Theme plugin) leaves the drawer, the account menu and Settings UNFILTERED.
 //   C  the full app on the same phone (no `KabyMode` token): the same drawer shows every row; a Settings page a person hid in the Menu panel stays hidden in the flat list.
@@ -93,9 +93,9 @@ const drawerRows = () => ev(`[...document.querySelectorAll('[data-kb-row]')].fil
 /** The entries of the account menu that are drawn. */
 const menuItems = () => ev(`[...document.querySelectorAll('[data-kb^="menu-"]')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).map((e) => e.getAttribute('data-kb'))`)
 
-// The six pages of the locked Simple preset (`locked-simple` of the Theme plugin), by the hook of their cell. General, Usage and Connectors are hidden (step 6 part 2): a person's own
+// The seven pages of the locked Simple preset (`locked-simple` of the Theme plugin), by the hook of their cell. General, Usage and Connectors are hidden (step 6 part 2): a person's own
 // arrangement can never hide General, only this preset can.
-const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby']
+const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby', 'my account', 'referral']
 const KABY_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KabyMode/1 KybernosCaps/account,plans,referral,where,signout'
 const FULL_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KybernosCaps/account,plans,referral,where,signout,mode'
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -195,7 +195,7 @@ try {
   check('it is drawn, the whole phone screen wide', !!box && box.display !== 'none' && box.w >= 388 && box.h >= 780, box)
   await shot('06-settings-list')
   const pages = await shownPages()
-  check('the list shows the five pages of the preset and nothing else (« The Kybernos app » is no page any more: item 28)', Array.isArray(pages) && pages.length === ALLOWED.length && ALLOWED.every((p) => pages.indexOf(p) >= 0), pages)
+  check('the list shows the seven pages of the preset and nothing else (« The Kybernos app » is no page any more: item 28)', Array.isArray(pages) && pages.length === ALLOWED.length && ALLOWED.every((p) => pages.indexOf(p) >= 0), pages)
   const cells = await ev(`document.querySelectorAll('${DIALOG} [class*="navList"] [data-kb-t]').length`)
   check('(the other pages are there but hidden: the engine has ' + cells + ' cells)', typeof cells === 'number' && cells > ALLOWED.length)
   const heads = await ev(`(() => { const list = document.querySelector('${DIALOG} [class*="navList"]'); const vis = (e) => getComputedStyle(e).display !== 'none'; const cellG = new Set([...list.querySelectorAll('[data-kb-t][data-kb-g]')].filter(vis).map((c) => c.getAttribute('data-kb-g'))); const heads = [...list.querySelectorAll('[data-kb="settings-group"]')].filter(vis).map((h) => h.getAttribute('data-kb-g')); return { heads, orphans: heads.filter((g) => g !== 'general' && !cellG.has(g)) } })()`)
@@ -282,7 +282,7 @@ try {
   await sleep(600)
   await click('[data-kb="menu-settings"]')
   const again = await waitFor(page, `!!document.querySelector('${DIALOG}') && document.querySelectorAll('${DIALOG} [data-kb-t]').length > 8`, 8000)
-  check('the avatar opens Settings again, with the same five pages', again !== null && ((await shownPages()) || []).length === ALLOWED.length)
+  check('the avatar opens Settings again, with the same seven pages', again !== null && ((await shownPages()) || []).length === ALLOWED.length)
   await click(`${DIALOG} .kbsb`)
   await sleep(700)
 
@@ -304,7 +304,7 @@ try {
   await shot('11-fallback-account-menu')
   await click('[data-kb="menu-settings"]')
   const fbOpen = await waitFor(page, `!!document.querySelector('${DIALOG}') && document.querySelectorAll('${DIALOG} [data-kb-t]').length > 8`, 10000)
-  check('Settings opens, and shows far more than six pages', fbOpen !== null && ((await shownPages()) || []).length > 20, await shownPages())
+  check('Settings opens, and shows far more than seven pages', fbOpen !== null && ((await shownPages()) || []).length > 20, await shownPages())
   await shot('12-fallback-settings')
   check('the chat-level hiding is still Kaby mode\'s own (no right bar in the fallback either)', (await visible('[data-rightbar-col]')) === false)
   await click(`${DIALOG} .kbsb`)

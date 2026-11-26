@@ -1411,10 +1411,10 @@ window.__ModuleLoader__.load({
         // rule of mobile.css draws from the bottom (a layer: scrim, Back, swipe down). ──
         const accountCard = () => document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="workspace-card"] .kbfp-cardmain, [data-slot="sidebar.footer.action"] [data-kb="signin-card"] .kbfp-cardmain')
         const closeAccountMenu = () => { try { const card = accountCard(); if (card !== null && card !== undefined && card.getAttribute('aria-expanded') === 'true') card.click() } catch (err) { /* gone */ } }
-        // Rows of that menu the shell draws natively, only when it lists the screen: Account, Referral, Sign out, and the plan screen (Upgrade and the plan card's buttons). kybernos-cloud
-        // does not draw a row in the app when its screen is missing. Help leaves the app by a browser link; Settings and Send feedback open the page they open on the web. A row that opens a
-        // page also puts the drawer away; Appearance and Display (controls) and the space header (it lists the spaces) do not.
-        const NATIVE_ROWS = { 'menu-account': 'account', 'menu-referral': 'referral', 'menu-logout': 'signout', 'menu-upgrade': 'plans', 'menu-plan-cta': 'plans', 'menu-plan-credits': 'plans' }
+        // Rows of that menu the shell draws natively, only when it lists the screen: Sign out, and the plan screen (Upgrade and the plan card's buttons). kybernos-cloud does not draw a plan row
+        // in the app when that screen is missing. Account and Referral are NOT here: they open the pages of the chat's Settings, as on the web. Help leaves the app by a browser link; Settings and
+        // Send feedback open the page they open on the web. A row that opens a page also puts the drawer away; Appearance and Display (controls) and the space header (it lists the spaces) do not.
+        const NATIVE_ROWS = { 'menu-logout': 'signout', 'menu-upgrade': 'plans', 'menu-plan-cta': 'plans', 'menu-plan-credits': 'plans' }
         const onAccountMenuTap = (e) => {
           try {
             if (!c2On()) return

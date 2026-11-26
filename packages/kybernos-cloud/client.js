@@ -1059,9 +1059,8 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
 html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
 html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-phone"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
-html.kb-app:not([data-kbmob-caps~="account"]) .kbfp-menu [data-kb="menu-account"],html.kb-app:not([data-kbmob-caps~="referral"]) .kbfp-menu [data-kb="menu-referral"],
 html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"]),
-html.kb-app .kbfp-menu :is([data-kb="menu-account"],[data-kb="menu-referral"],[data-kb="menu-upgrade"]) > .kbfp-mext{display:none!important}
+html.kb-app .kbfp-menu [data-kb="menu-upgrade"] > .kbfp-mext{display:none!important}
 html.kb-app .kbfp-menu [data-kb="menu-referral"] > svg{color:inherit}
 html.kb-app .kbfp-menu .kbfp-mitems:empty{display:none}
 html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:50px!important;gap:16px!important;padding-inline:16px!important;border-radius:20px;font-size:var(--kbmob-t-row,21px)!important}
