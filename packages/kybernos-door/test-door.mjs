@@ -296,6 +296,47 @@ const toolsOf = (w, file) => {
     ok('stopping again is harmless and does not cancel twice', again.data.status === 'canceled' && w.stops.length === 1)
     ok('an unknown task id is refused', (await t.run('kaby_stop', { task_id: '99999999-9999-4999-8999-999999999999' })).isError === true)
 
+    // « done » only when the work is really over: Kaby's own turn may end while something it started still runs.
+    const idle = (background = 0) => ({ running: false, queue: [], pendingInput: [], background })
+    const going = { running: true, queue: [], pendingInput: [], background: 0 }
+    {
+      let phase = 'background'
+      const wb = fakeWorld()
+      wb.state = () => (phase === 'background' ? idle(1) : idle())
+      wb.events.sess_1 = [msg('I started the build, I will tell you.')]
+      const tb = toolsOf(wb, kd(20))
+      const early = await tb.run('kaby_do', { task: 'build it', wait_seconds: 5 })
+      ok('with something still running in the background the task is not done', early.data.status === 'running' && early.data.answer === undefined, JSON.stringify(early.data))
+      ok('...it says what is going on, and gives the words said so far without calling them the answer', has(early.data.next, /background/) && early.data.answer_so_far === 'I started the build, I will tell you.', JSON.stringify(early.data))
+      ok('list_tasks shows it running', (await tb.run('list_tasks', {})).data.tasks[0].status === 'running')
+      phase = 'over'
+      wb.events.sess_1 = [msg('I started the build, I will tell you.'), toolEv, msg('The build passed.')]
+      const late = await tb.run('kaby_do', { task_id: early.data.task_id, wait_seconds: 0 })
+      ok('once everything is over, asking again gives the final answer', late.data.status === 'done' && late.data.answer === 'The build passed.', JSON.stringify(late.data))
+      const before = wb.clock
+      ok('a task that is over answers a wait of 0 after one short check', (await tb.run('kaby_do', { task_id: early.data.task_id, wait_seconds: 0 })).data.status === 'done' && wb.clock - before <= 2000)
+
+      const wg = fakeWorld()
+      wg.state = (sid, w) => (w.clock < 1000 ? going : (w.clock < 1400 ? idle() : (w.clock < 3000 ? going : idle())))
+      wg.events.sess_1 = [msg('final')]
+      const g = await toolsOf(wg, kd(21)).run('kaby_do', { task: 'x', wait_seconds: 20 })
+      ok('a pause between a background result and the turn it wakes is not the end', g.data.status === 'done' && wg.clock >= 3000, String(wg.clock))
+
+      const wk = fakeWorld()
+      wk.state = (sid, w) => (w.stops !== undefined ? idle() : idle(1))
+      const tk = toolsOf(wk, kd(22))
+      const bg = await tk.run('kaby_do', { task: 'x', wait_seconds: 0 })
+      const killed = await tk.run('kaby_stop', { task_id: bg.data.task_id })
+      ok('a task whose turn ended while its background work runs can be stopped', bg.data.status === 'running' && killed.data.status === 'canceled' && wk.stops?.length === 1, JSON.stringify(killed.data))
+
+      const ww = fakeWorld()
+      ww.state = (sid, w) => ((w.stops ?? []).length < 2 ? going : idle())
+      const tw = toolsOf(ww, kd(23))
+      const woke = await tw.run('kaby_do', { task: 'x', wait_seconds: 0 })
+      const final = await tw.run('kaby_stop', { task_id: woke.data.task_id })
+      ok('a task that wakes up again after the stop is stopped again', final.data.status === 'canceled' && final.data.stopping === undefined && ww.stops.length === 2, JSON.stringify([final.data, ww.stops]))
+    }
+
     // A task that is already over is not stopped: its answer stays.
     const wd = fakeWorld()
     wd.events.sess_1 = [msg('All done.')]
@@ -342,15 +383,17 @@ const toolsOf = (w, file) => {
   ok('kaby_stop takes exactly a task id', bad('kaby_stop', {}) && bad('kaby_stop', { task_id: 'abc' }) && bad('kaby_stop', { task_id: '11111111-1111-4111-8111-111111111111', force: true }) && !bad('kaby_stop', { task_id: '11111111-1111-4111-8111-111111111111' }))
   ok('all three tools have a title, a description and an object schema', Object.values(T.by).every((t) => t.title !== '' && t.description.length > 40 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false))
   ok('kaby_do says in its description that it cannot approve', has(T.by.kaby_do.description, /cannot approve/))
+  ok('...and that the task works in a folder of its own, with no outside worker', has(T.by.kaby_do.description, /folder of its own/) && has(T.by.kaby_do.description, /no outside worker/))
 }
 
 console.log('the whole door, through HTTP, over a fake engine')
 {
   const sessions = new Map()
   let nextSession = 0
+  const createdWith = []
   const engine = {
     sessionController: {
-      create: async () => { const id = 'sess_' + (++nextSession); sessions.set(id, { running: false, events: [] }); return { ok: true, value: { sessionId: id } } },
+      create: async (req) => { createdWith.push(req); const id = 'sess_' + (++nextSession); sessions.set(id, { running: false, events: [] }); return { ok: true, value: { sessionId: id } } },
       prompt: async (req) => {
         const s = sessions.get(req.sessionId)
         if (req.mode !== 'queue' || !Array.isArray(req.content) || typeof req.requestId !== 'string') return { ok: false }
@@ -370,7 +413,9 @@ console.log('the whole door, through HTTP, over a fake engine')
   const srv = await listen(built.handler)
   const h = { authorization: 'Bearer ' + secret, 'content-type': 'application/json' }
   const rpc = (id, method, params) => call(srv.port, { headers: h, body: { jsonrpc: '2.0', id, method, params } })
-  ok('initialize works through HTTP', (await rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).json.result.serverInfo.name === 'kaby-mcp')
+  const initialised = (await rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).json.result
+  ok('initialize works through HTTP', initialised.serverInfo.name === 'kaby-mcp')
+  ok('the assistant is told that Kaby works alone, in a folder of its own', has(initialised.instructions, /folder of its own/) && has(initialised.instructions, /no outside worker/))
   ok('tools/list shows kaby_do, list_tasks and kaby_stop', (await rpc(2, 'tools/list')).json.result.tools.map((t) => t.name).join() === 'kaby_do,list_tasks,kaby_stop')
   const started = await rpc(3, 'tools/call', { name: 'kaby_do', arguments: { task: 'say hi', wait_seconds: 10 } })
   const out = started.json.result.structuredContent
@@ -380,6 +425,7 @@ console.log('the whole door, through HTTP, over a fake engine')
   ok('the answer can be read again by task id', again.json.result.structuredContent.answer === 'Done: say hi')
   ok('the answer text a model reads is JSON of the same data', JSON.parse(again.json.result.content[0].text).task_id === out.task_id)
   ok('the core plugin\'s ask-first seam was asked for that session, worded as a task of an outside assistant', asked.length === 1 && asked[0][0] === 'sess_1' && asked[0][1].door === true)
+  ok('the conversation is opened in the folder of the tasks', createdWith.length === 1 && createdWith[0].cwd === join(home, 'kybernos', 'kaby-mcp') && existsSync(createdWith[0].cwd), JSON.stringify(createdWith))
   globalThis[Symbol.for('kybernos.askSessions')] = { begin: () => ({ ok: false, error: 'no_asking_preset' }) }
   const refusedOut = (await rpc(5, 'tools/call', { name: 'kaby_do', arguments: { task: 'second' } })).json.result
   ok('when the seam refuses, the task is not started and the assistant is told why', refusedOut.isError === true && refusedOut.structuredContent.error === 'approvals_unavailable' && sessions.get('sess_2').events.length === 0 && sessions.get('sess_2').running === false)
@@ -547,6 +593,60 @@ console.log('the plugin')
   console.log = realLog
   ok('apply never throws, whatever the host gives it (a bundle must not stop DSH from starting)', bad === false)
   ok('dshHome follows DSH_HOME, with ~ expanded', door.dshHome({ DSH_HOME: '~/x' }, () => '/home/u') === '/home/u/x' && door.dshHome({}, () => '/home/u') === '/home/u/.dsh' && door.dshHome({ DSH_HOME: '  ' }, () => '/h') === '/h/.dsh')
+}
+
+console.log('the folder of the tasks, and what still runs')
+{
+  const home = join(TMP, 'folder')
+  const dir = door.taskDir(home)
+  ok('the folder of the tasks is its own, beside the door\'s (never the one that holds the token)', dir === join(home, 'kybernos', 'kaby-mcp') && !door.doorDir(home).startsWith(dir) && !dir.startsWith(door.doorDir(home)))
+  const asked = []
+  const spaces = []
+  const made = new Map()
+  let landsIn = null
+  const engine = {
+    sessionController: {
+      create: async (req) => { asked.push(req); const id = 's' + asked.length; made.set(id, { id, header: { cwd: landsIn ?? req.cwd ?? dir } }); return { ok: true, value: { sessionId: id } } },
+      prompt: async () => ({ ok: true }),
+      state: async () => ({ ok: true, value: { running: false, queue: [], pendingInput: [] } }),
+    },
+    sessions: { get: (id) => made.get(id), list: () => [] },
+    workspaceRegistry: { create: async (path, title) => { spaces.push([path, title]); return { id: 'ws-1', path } } },
+  }
+  const opener = door.sessionsFacade((s) => engine[s], { folder: () => dir })()
+  ok('a task opens in the « Kaby MCP » space of that folder, which is made', (await opener.create()) === 's1' && asked[0].workspaceId === 'ws-1' && asked[0].cwd === undefined && spaces[0].join() === dir + ',Kaby MCP' && existsSync(dir), JSON.stringify([asked, spaces]))
+  engine.workspaceRegistry = { create: async () => { throw new Error('no') } }
+  ok('without a space the conversation is opened in the folder itself, never wherever DSH stands', (await opener.create()) === 's2' && asked[1].cwd === dir && asked[1].workspaceId === undefined)
+  delete engine.workspaceRegistry
+  ok('...also on an engine with no spaces at all', (await opener.create()) === 's3' && asked[2].cwd === dir)
+  landsIn = '/'
+  ok('a conversation the engine opened somewhere else is not used', (await opener.create()) === null)
+  const unmade = door.sessionsFacade((s) => engine[s], { folder: () => '/dev/null/kaby' })()
+  ok('with no folder there is no conversation at all', (await unmade.create()) === null && asked.length === 4)
+
+  const states = { p: {}, kid: { running: true }, grandkid: { queue: [{ id: 'q1' }] }, done: {}, other: { running: true } }
+  const jobs = [
+    { id: 'bash-1', owner: 'p', status: 'running' }, { id: 'bash-2', owner: 'kid', status: 'stopping' }, { id: 'bash-3', owner: 'p', status: 'completed' },
+    { id: 'bash-4', owner: 'other', status: 'running' }, { id: 'bash-5', status: 'running' },
+  ]
+  const killed = []
+  const busy = {
+    sessionController: {
+      create: async () => ({ ok: false }), prompt: async () => ({ ok: true }), cancel: async () => ({ ok: true }),
+      state: async ({ sessionId }) => ({ ok: true, value: { running: states[sessionId].running === true, queue: states[sessionId].queue ?? [], pendingInput: [] } }),
+    },
+    sessions: { list: () => [{ id: 'kid', header: { parentSession: 'p' } }, { id: 'grandkid', header: { parentSession: 'kid' } }, { id: 'done', header: { parentSession: 'p' } }, { id: 'other', header: {} }] },
+    jobs: { list: (owner) => jobs.filter((j) => j.owner === owner || j.owner === undefined), kill: (id, owner) => { killed.push(id + '@' + owner); return 'requested' } },
+  }
+  const watcher = door.sessionsFacade((s) => busy[s])()
+  const seen = await watcher.state('p')
+  ok('what still runs below a task is counted: its sub-agents and the background commands that are theirs', seen.running === false && seen.background === 4, JSON.stringify(seen))
+  await watcher.stop('p')
+  ok('a stop ends those background commands too, and nobody else\'s', killed.sort().join() === 'bash-1@p,bash-2@kid', killed.join())
+  busy.jobs = { list: () => { throw new Error('boom') }, kill: () => { throw new Error('boom') } }
+  ok('a job registry that cannot be read breaks neither the look nor the stop', (await watcher.state('p')).background === 2 && (await watcher.stop('p')).ok === true)
+  delete busy.jobs
+  ok('...nor does an engine without one', (await watcher.state('p')).background === 2)
 }
 
 console.log('the stop module')

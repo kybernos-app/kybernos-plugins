@@ -278,7 +278,11 @@ export function apply (ctx) {
     }
     if (ctx.get('webServer') !== undefined) monter(ctx.get('webServer'))
     else ctx.inject(['webServer'], (hote) => monter(hote.webServer))
-    // Inject active Composer worker delegation directive on top-level turns only (never child subagent sessions).
+    // Inject active Composer worker delegation directive on top-level turns only (never child subagent sessions), and never on a task of an outside assistant (kybernos-door): such a task stays
+    // with Kaby, and the core plugin refuses it the workers (its `kybernos.askSessions` seam says which sessions those are).
+    const isDoorSession = (agent) => {
+      try { return globalThis[Symbol.for('kybernos.askSessions')]?.isDoor?.(agent?.session?.id ?? agent?.sessionId ?? agent?.id) === true } catch { return false }
+    }
     const isChildSession = (agent) => {
       try {
         const sid = agent?.session?.id ?? agent?.sessionId ?? ''
@@ -297,7 +301,7 @@ export function apply (ctx) {
         required: true,
         text: (context) => {
           try {
-            if (isChildSession(context?.agent)) return ''
+            if (isChildSession(context?.agent) || isDoorSession(context?.agent)) return ''
             return formatActiveWorkerPrompt(deps.lireActiveWorker())
           } catch { return '' }
         }

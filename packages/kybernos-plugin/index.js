@@ -27,6 +27,7 @@ import { stableStreak as autoSkillStreak, skillSlug as autoSkillSlug, skillParts
 import { chooseWorkspace as autoWsChoose, idOf as autoWsIdOf, creationsFolder as autoWsCreationsFolder, DEDICATED_TITLE as AUTO_WS_TITLE, DEDICATED_DIR as AUTO_WS_DIR } from './automation-workspace.mjs'
 import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { doorVerdict } from './door-gate.mjs'
 import { deriveStory } from './journal-story.mjs'
 import { createRecorder, readDecisions } from './journal-decisions.mjs'
 import { loadSealKey, sealEvidence, verifyDecisions } from './journal-seal.mjs'
@@ -3347,31 +3348,42 @@ function boot(ctx) {
     // Kept in memory: a run does not outlive a restart. Capped so a long-lived host cannot grow it without end.
     const kbAskSessions = new Set()
     const kbRememberAskSession = (id) => { kbAskSessions.add(id); if (kbAskSessions.size > 500) kbAskSessions.delete(kbAskSessions.values().next().value) }
-    // The ask-first session an agent belongs to (itself, or the session it was started under): its id, or null.
-    const kbAskRoot = (agent) => {
-      if (agent === undefined || agent === null) return null
+    // The session of `set` an agent belongs to (itself, or one it was started under): its id, or null.
+    const kbRootIn = (set, agent) => {
+      if (agent === undefined || agent === null || set.size === 0) return null
       const store = ctx.get('sessions')
       let id = agent.id
       for (let i = 0; i < 8 && typeof id === 'string'; i += 1) {
-        if (kbAskSessions.has(id) === true) return id
+        if (set.has(id) === true) return id
         const session = store !== undefined && store !== null && typeof store.get === 'function' ? store.get(id) : undefined
         id = session !== undefined && session !== null && session.header !== undefined && session.header !== null ? session.header.parentSession : undefined
       }
       return null
     }
-    // The sessions the local door (kybernos-door) started for an outside assistant on this computer: the card says whose task it is, not « automation ».
+    // The sessions the local door (kybernos-door) started for an outside assistant on this computer. Each stays with Kaby and in its folder (door-gate.mjs), and its cards say whose task it is.
+    // Their set is far larger than the one above: a task that fell out of it would lose those rules.
     const kbDoorSessions = new Set()
     try {
       if (typeof ctx.on === 'function') {
         ctx.on('tools/pre-execute', async (exec, next) => {
           let gate = null
           let door = false
+          let verdict = null
           try {
-            if (kbAskSessions.size > 0 && exec !== null && typeof exec === 'object') {
-              const root = kbAskRoot(exec.agent)
-              if (root !== null) { gate = kbMcpGate(exec.name, exec.arguments); door = kbDoorSessions.has(root) }
+            if (exec !== null && typeof exec === 'object') {
+              door = kbRootIn(kbDoorSessions, exec.agent) !== null
+              if (door === true) verdict = doorVerdict(exec.name, exec.arguments)
+              if (verdict === null && (door === true || kbRootIn(kbAskSessions, exec.agent) !== null)) gate = kbMcpGate(exec.name, exec.arguments)
             }
           } catch (e) { gate = null }
+          if (verdict !== null) {
+            if (typeof verdict.deny === 'string') return { kind: 'deny', reason: verdict.deny }
+            // A later gate that refuses or asks about this very call knows more about it: its words win over these.
+            const later = await next()
+            if (later !== null && typeof later === 'object' && (later.kind === 'deny' || later.kind === 'ask')) return later
+            const en = 'Task from an outside assistant: it wants to ' + verdict.ask.en + '. Allow it?'
+            return { kind: 'ask', reason: en, displayReason: kbPair('Tâche d’un assistant extérieur : elle veut ' + verdict.ask.fr + '. Autoriser ?', en) }
+          }
           if (gate === null) return next()
           const who = door === true ? 'Task from an outside assistant' : 'Automation run'
           return {
@@ -3384,12 +3396,14 @@ function boot(ctx) {
       }
     } catch (e) { console.error('[kybers] automations: MCP approval gate not installed (' + String((e && e.message) || e) + ')') }
     // « Ask first » for a session another plugin starts on behalf of an outside assistant (kybernos-door): the same two things an automation set to `ask` gets, the asking preset for the engine's
-    // own tools and the by-name gate above for MCP tools. The profile's default permission may be one that never asks (`danger-full-access` on this machine), so a task that came in through the
-    // door must not be left on it: `begin` answers `{ ok: false, error }` when it cannot apply the preset, and the caller then does not start the task.
+    // own tools and the by-name gate above for MCP tools, plus the rules of door-gate.mjs. The profile's default permission may be one that never asks (`danger-full-access` on this machine), so a
+    // task that came in through the door must not be left on it: `begin` answers `{ ok: false, error }` when it cannot apply the preset, and the caller then does not start the task.
     try {
       globalThis[Symbol.for('kybernos.askSessions')] = Object.freeze({
         version: 1,
-        /** Puts the session under « ask first »; `{ ok: true, preset }` or `{ ok: false, error }` with a code. `options.door` words the approval card as a task of an outside assistant. */
+        /** Whether a session is a task of an outside assistant, or one started under it: a bundle that would hand its work elsewhere leaves it alone. */
+        isDoor: (sessionId) => { try { return typeof sessionId === 'string' && kbRootIn(kbDoorSessions, { id: sessionId }) !== null } catch (e) { return false } },
+        /** Puts the session under « ask first »; `{ ok: true, preset }` or `{ ok: false, error }` with a code. `options.door` makes it a task of an outside assistant (its rules, its cards). */
         begin: (sessionId, options) => {
           try {
             if (typeof sessionId !== 'string' || sessionId === '') return { ok: false, error: 'bad_session' }
@@ -3402,7 +3416,7 @@ function boot(ctx) {
             if (liveSession === undefined || liveSession === null) return { ok: false, error: 'session_not_found' }
             presetsSvc.set(liveSession, askPreset)
             kbRememberAskSession(sessionId)
-            if (options !== null && typeof options === 'object' && options.door === true) { kbDoorSessions.add(sessionId); if (kbDoorSessions.size > 500) kbDoorSessions.delete(kbDoorSessions.values().next().value) }
+            if (options !== null && typeof options === 'object' && options.door === true) { kbDoorSessions.add(sessionId); if (kbDoorSessions.size > 5000) kbDoorSessions.delete(kbDoorSessions.values().next().value) }
             return { ok: true, preset: askPreset }
           } catch (e) { return { ok: false, error: 'failed' } }
         },

@@ -571,6 +571,22 @@ console.log('── real I/O ──')
     apply({ get: () => undefined, effect: (fn) => fn(), inject: (list, cb) => { deferred.push([list, cb]) } })
     ok('apply: otherwise waits for the webServer and systemPrompt services', deferred.some((d) => d[0].join() === 'webServer') && deferred.some((d) => d[0].join() === 'systemPrompt'))
     ok('apply: never throws, even with a broken context', (() => { try { apply({ get: () => { throw new Error('x') } }); return true } catch { return false } })())
+
+    // A task from an outside assistant (the local door) stays with Kaby: no « delegate to the worker » order for it.
+    mkdirSync(join(home, 'kybernos-workers'), { recursive: true })
+    writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({ workerId: 'claude-code', driverId: 'claude-code' }))
+    const contexts = []
+    process.env.DSH_HOME = home
+    apply({ get: (n) => (n === 'systemPrompt' ? { context: (c) => contexts.push(c) } : undefined), effect: (fn) => fn(), inject: () => {} })
+    if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome
+    const order = (id) => contexts[0].text({ agent: { session: { id } } })
+    const SEAM = Symbol.for('kybernos.askSessions')
+    ok('a chat of the person gets the order to delegate to the active worker', /MANDATORY/.test(order('chat-1')))
+    globalThis[SEAM] = { isDoor: (id) => id === 'door-1' }
+    ok('a task from an outside assistant does not get it', order('door-1') === '' && /MANDATORY/.test(order('chat-1')))
+    globalThis[SEAM] = { isDoor: () => { throw new Error('boom') } }
+    ok('a seam that throws changes nothing', /MANDATORY/.test(order('chat-1')))
+    delete globalThis[SEAM]
   } finally { rmSync(dossier, { recursive: true, force: true }) }
 }
 
