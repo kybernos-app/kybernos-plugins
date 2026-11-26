@@ -1328,6 +1328,8 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 p.kbl-rowdesc{margin:0}
 h3.kbl-subtitle{margin:0}
 @media (max-width:560px){.kbl-row{flex-direction:column;align-items:stretch;gap:8px}.kbl-rowctl{justify-content:flex-start}}
+/* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
+@media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,17px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,15.5px)}}
 ${PADLOCK_CSS}
 `
 
