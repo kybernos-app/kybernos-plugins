@@ -357,6 +357,12 @@
   [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
     padding-bottom: 156px !important;
   }
+  /* The engine's seat of the composer asks for `will-change: transform`, which makes the seat, not the screen, the box a fixed card is placed in: the card then sat above the room kept
+   * below it, with a 172 px blank strip under it on a 406 x 880 phone (2026-11-26). The seat is no such box on a phone. */
+  [data-slot="root"] div:has(> [data-slot="conversation.composer"]) {
+    will-change: auto !important;
+    transform: none !important;
+  }
 
   /* 5. The line under an answer is ONE quiet line of flat icons (round 5, the owner: « c'est moche »: a bordered 46 px pill for the star between flat icons, an underlined « Report » above).
    * Copy, Read aloud, Branch, the answer's usage icon and the rest are 36 px, no box, no border, one grey; the five stars are in that same line (round 8, the owner: five stars inline,
