@@ -19,7 +19,7 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/delete', '/kybernos-cloud/memory/index/run', '/kybernos-cloud/memory/no-expiry', '/kybernos-cloud/memory/wipe',
   '/kybernos-cloud/memory/settings/set', '/kybernos-cloud/memory/tidy/apply', '/kybernos-cloud/memory/tidy/dismiss',
   '/kybernos-cloud/memory/tidy/scan', '/kybernos-cloud/memory/tidy/settings', '/kybernos-cloud/memory/tidy/undo', '/kybernos-cloud/memory/update',
-  '/kybernos-cloud/models/sync', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
+  '/kybernos-cloud/models/sync', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/server/apply', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
   // The Publish button of the Creations: the person's click puts a page online, so the signed session is what proves it is a person in a browser.
   '/kybernos-cloud/sites/plan', '/kybernos-cloud/sites/publish', '/kybernos-cloud/sites/remove',
   '/kybernos-cloud/space/active', '/kybernos-cloud/space/applied', '/kybernos-cloud/space/create', '/kybernos-cloud/space/folder',
@@ -38,15 +38,10 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop',
 ])
 
-/** The write routes that need a strict same-origin request but not the cookie, because a caller that is not a browser reaches them too, and that a test
- *  dresses with the page's Origin (`asBrowser`). The turn routes and `computer/claimed` are in STRICT_ONLY_EXCEPTIONS only: their tests send their own headers. */
-export const STRICT_WRITE_PATHS = new Set(['/kybernos-cloud/server/apply'])
-
 /** Every POST route that may stay at the strict Origin alone, with the caller that makes it so. ROUTES marks the same paths `noSession` and writes the
  *  reason; test-write-guard.mjs checks that the two lists are the same, so a route cannot be left out of the cookie rule, or put back to the Origin
- *  alone, without a reason written down in both places. */
+ *  alone, without a reason written down in both places. Their tests send their own headers. */
 export const STRICT_ONLY_EXCEPTIONS = new Map([
-  ['/kybernos-cloud/server/apply', 'kybernos-servers host'],
   ['/kybernos-cloud/turn', "computer's own runner"],
   ['/kybernos-cloud/turn/answer', "computer's own runner"],
   ['/kybernos-cloud/turn/continue', "computer's own runner"],
@@ -55,12 +50,10 @@ export const STRICT_ONLY_EXCEPTIONS = new Map([
   ['/kybernos-cloud/computer/claimed', 'computer image claimer'],
 ])
 
-/** `req` as the person's own browser sends it to `path`: the page's Origin and (under the rule) DSH's session cookie. The cookie is signed for
- *  the authority the request reports on its socket (a test that moves the listener's port gets a cookie for that port, as DSH does). */
+/** `req` as the person's own browser sends it to `path`: the page's Origin and DSH's session cookie. The cookie is signed for the authority
+ *  the request reports on its socket (a test that moves the listener's port gets a cookie for that port, as DSH does). */
 export const asBrowser = (path, req) => {
-  const p = String(path).split('?')[0]
-  const session = SESSION_WRITE_PATHS.has(p)
-  if (session !== true && STRICT_WRITE_PATHS.has(p) !== true) return req
+  if (SESSION_WRITE_PATHS.has(String(path).split('?')[0]) !== true) return req
   const socket = req.socket !== undefined ? req.socket : { localPort: 3080, remoteAddress: '127.0.0.1' }
   const authority = '127.0.0.1:' + (typeof socket.localPort === 'number' ? socket.localPort : 3080)
   return {
@@ -69,7 +62,7 @@ export const asBrowser = (path, req) => {
     headers: {
       ...req.headers,
       origin: req.headers.origin !== undefined ? req.headers.origin : 'http://' + authority,
-      ...(session === true ? { cookie: sessionCookie(authority) } : {}),
+      cookie: sessionCookie(authority),
     },
   }
 }

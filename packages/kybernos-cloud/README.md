@@ -372,7 +372,7 @@ door from personal to team is the explicit « Propose to team » action (below, 
 - **What a team keeps**: `kybernos:team-lessons`, `kybernos:workspace-instructions` (per folder, another bundle), « Propose to team » and the
   account's own pages. The human's last message is still noted in memory (`noteUserTurn`): it writes nothing, and the team lessons block ranks
   its lessons with it.
-- **The routes a shell could use** (the model has one, and plugin routes are served before DSH's login): `memory/add`, `memory/update`,
+- **The routes a shell could use** (the model has one, and DSH before 0.2.3 serves plugin routes before its login): `memory/add`, `memory/update`,
   `team/lessons/add`, `space/active` and `kyby/native/set` need DSH's signed browser-session cookie besides the Origin
   (`session: true`, as the deletes do). A shell that reads the machine secret can still forge that cookie: this raises the bar from a bare `curl`,
   it is not a sandbox (`docs/dev/route-origin-rule.md`).

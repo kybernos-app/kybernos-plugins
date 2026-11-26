@@ -149,9 +149,14 @@ Code, comments and docs are English (AGENTS rule 6).
 ### Host routes
 
 - Mount with `webServer.register({ kind: 'exact', path: '/<dir>/…', handler })`.
-- **Plugin routes are served before DSH's own auth**, so a route that changes anything must check
+- **DSH before 0.2.3 serves plugin routes before its own auth**, so a route that changes anything must check
   the request origin is the page's own (`sameOriginStrict`; see `kybernos-hub/hub-host.mjs`) and
   must never read or write outside what it owns.
+- **From DSH 0.2.3 every route asks for the browser session** unless it declares `auth`. A route a program calls
+  (script, skill, webhook, another service) answers `401 unauthorized` there until it does: declare `auth: localProgram`
+  (programs of this computer, `route-auth.mjs`) or `auth: 'anonymous'` (anyone) only when the handler has its own check,
+  and write it in `scripts/route-auth-table.mjs` (`node scripts/test-route-auth.mjs`). A host that calls a sibling
+  route sends the session cookie.
 - GET for reads, POST for actions; validate every field of the body; answer `{ ok, … }`.
 - Keep the pure logic in its own `*.mjs` file (no `ctx`, no disk) and inject the I/O: that is what
   makes it testable without DSH (`kybernos-hub/hub-host.mjs` + `test-host.mjs` is the model).

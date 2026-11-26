@@ -36,7 +36,7 @@ export function createHealth ({ store, services, call, fetch: doFetch = (...a) =
       return { status: 'bad', code: code === 'no-key' || code === 'no-address' || code === 'unknown-model' ? code : 'failed', provider: 'models-asr', detail: out !== null && out.error ? String(out.error).slice(0, 200) : 'none of the known ways of listening works with ' + chosen }
     }
     if (settings.use.listen === 'app-dictation') {
-      const res = await doFetch(base + '/kybernos/voice/config', { signal: AbortSignal.timeout(10000) })
+      const res = await doFetch(base + '/kybernos/voice/config', { headers: asPage(base, cookie), signal: AbortSignal.timeout(10000) })
       let out = null
       try { out = await res.json() } catch (e) { out = null }
       if (out !== null && out.ok === true && out.asr && out.asr.ready === true) return { status: 'ok', code: 'ok', provider: 'app-dictation' }

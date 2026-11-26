@@ -1,4 +1,4 @@
-// The routes of the front-desk plugin, all under /kybernos-front-desk/. DSH serves plugin routes BEFORE its own sign-in, so every route here (reads
+// The routes of the front-desk plugin, all under /kybernos-front-desk/. DSH before 0.2.3 serves plugin routes BEFORE its own sign-in, so every route here (reads
 // included: they show a shop's conversations) is behind the host fence and DSH's signed session cookie (session-guard.mjs, the shared copy):
 //
 //   GET  /kybernos-front-desk/state              the service's state, the settings (never a secret), what is missing to start

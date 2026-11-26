@@ -1,6 +1,6 @@
 // ── Every route of the Office editors that opens, writes or restores a file needs the signed session, not only an Origin ──────────────
 //
-// docs/dev/route-origin-rule.md: DSH serves plugin routes before its own login, so a route that writes (or hands out the token a page reads a
+// docs/dev/route-origin-rule.md: DSH before 0.2.3 serves plugin routes before its own login, so a route that writes (or hands out the token a page reads a
 // file by) takes a strict same-origin request AND DSH's signed session cookie. Its caller is the DSH page of the person, a same-origin
 // fetch, so the browser sends the cookie itself. The reads keep the Host fence alone.
 //

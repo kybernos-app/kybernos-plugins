@@ -1,6 +1,6 @@
 // ── The routes that DELETE need DSH's signed session as well as the right Origin ───────────────────────────────────────
 //
-// DSH serves plugin routes BEFORE its own authentication and an Origin header is forgeable by any local program: before this rule
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication and an Origin header is forgeable by any local program: before this rule
 // `curl -X POST http://127.0.0.1:<port>/kybernos-cloud/memory/delete -d '{"id":"..."}'` deleted a memory of the account, with no header at
 // all (the same for a team lesson, a team skill, a connection and a member). Those five routes are the ones the origin-rule audit names.
 // The same rule covers six more, because the model has a shell: writing or editing a memory, pushing the lessons, choosing the active space (which decides whether the

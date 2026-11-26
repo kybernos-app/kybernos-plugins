@@ -136,11 +136,11 @@ needs nothing: it is the one chosen on its card. A voice made from a recording n
 | `clone` | POST | same origin **and the signed session cookie**; `{ rootId, voiceId, name }` creates, `{ action: 'delete', voiceId }` deletes |
 | `preset` | POST | same origin **and the signed session cookie**; `{ id }` fills the slots at once (a preset that is not available is 400) |
 | `avatars` | POST | same origin **and the signed session cookie** (it asks the face provider); the faces it offers (names and ids; the account's own first) |
-| `health` | POST | same origin **and the signed session cookie** (it makes the voice speak and probes the listening model with the owner's keys, through core routes that want the session: the page's own cookie is handed on); checks every slot and answers `{ checks: [{ id, status, code, detail?, ms }] }`; the voice is asked through this DSH's own engine, at the socket's address |
+| `health` | POST | same origin **and the signed session cookie** (it makes the voice speak and probes the listening model with the owner's keys, through core routes that want the session: the page's own cookie is handed on, or, for a page opened under another name such as `localhost`, a two-minute one the host signs for `127.0.0.1`, since DSH judges a cookie against the name it is called by); checks every slot and answers `{ checks: [{ id, status, code, detail?, ms }] }`; the voice is asked through this DSH's own engine, at the socket's address |
 | `engine` | POST | same origin **and the signed session cookie** (it installs software); `{ action: 'status' \| 'install' }`: the one-click install of the call engine, read back from its own log |
 | `vendor/livekit-client.js` | GET, HEAD | the SDK, served as is |
 
-DSH serves plugin routes before its own sign-in, and an Origin header is something any local program can send, so no route of this bundle rests
+DSH before 0.2.3 serves plugin routes before its own sign-in, and an Origin header is something any local program can send, so no route of this bundle rests
 on it alone. A request must come from the page's own origin (checked against the socket's real port, never the `Host` header) **and** carry proof
 of who it is: DSH's signed session cookie (a page), or, on `utterance` and `speech` only, the **worker's one-run secret** (the worker is a
 program and has no cookie). Anything else is refused: a forged Origin alone, a wrong or old secret, a secret relayed by the phone tunnel.

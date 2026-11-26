@@ -1,6 +1,7 @@
 // ── The table of every host route the bundles mount ──────────────────────────────────────────────────────────────────
 //
-// DSH serves plugin routes BEFORE its own authentication (measured), so each bundle's guard is the only fence of its routes. This script
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication (measured), and later engines still do for a route that declares `auth`, so a
+// bundle's own guard can be the only fence of a route. This script
 // builds the table that says, for every route, which methods it answers, how strongly each one is guarded, and who calls it. It is the
 // evidence behind the origin rule (docs/dev/route-origin-rule.md): what was changed, and what was left open and why.
 //
@@ -14,6 +15,9 @@
 //   node scripts/audit-routes.mjs --bundle NAME    only the routes of one bundle
 //   node scripts/audit-routes.mjs --root DIR       judge another checkout (a `git archive` of an earlier commit gives the "before" column)
 //   node scripts/audit-routes.mjs --tunnel-probes JSON   for the routes it names, also send bodies with the phone-link marker (see scripts/test-tunnel-routes.mjs, which owns the table)
+//
+// A route that declares `auth` (DSH 0.2.3-alpha.2 and later: no browser session asked) also gets, in --json, what its rule answers to three callers and what its
+// handler answers to an outsider (scripts/test-route-auth.mjs judges both against scripts/route-auth-table.mjs).
 //
 // Needs Node 22.13 or later (`--permission`). It is read-only and offline by construction, not by promise: the worker runs under Node's permission model (`--permission`), which
 // denies spawning a process, every network call, and every write outside a throw-away folder, and it can read only the checkout and that
@@ -203,6 +207,26 @@ const probeRoute = async (route) => {
   return methods
 }
 
+// ── The `auth` a route declares (DSH 0.2.3-alpha.2 and later; undefined = a browser session is asked) ───────────────────────
+// Three callers, as the engine hands them to a rule: a program of this computer; a machine of the network; a proxy of this computer that kept the public Host.
+const AUTH_CALLERS = {
+  local: { host: HOST, peer: '127.0.0.1' },
+  remote: { host: 'dsh.example.com', peer: '203.0.113.7' },
+  proxied: { host: 'dsh.example.com', peer: '127.0.0.1' },
+}
+const AUTH_METHODS = [...METHODS, 'HEAD', 'OPTIONS']
+const declaredAuth = async (route) => {
+  if (route.auth === undefined || route.auth === 'required') return undefined
+  const policy = (method, { host, peer }) => {
+    if (typeof route.auth !== 'function') return String(route.auth)
+    try { return String(route.auth({ headers: { host }, method, url: new URL(route.path, 'http://' + host), transport: 'http', socket: { remoteAddress: peer, destroyed: false } })) } catch (e) { return 'threw' }
+  }
+  const rule = Object.fromEntries(AUTH_METHODS.map((m) => [m, Object.fromEntries(Object.entries(AUTH_CALLERS).map(([who, c]) => [who, policy(m, c)]))]))
+  // An outsider: another site's page that names another host, with no cookie and no token.
+  const outsider = Object.fromEntries(await Promise.all(METHODS.map(async (m) => [m, (await ask(route, m, FOREIGN, false, { host: 'evil.example' })).status])))
+  return { rule, outsider }
+}
+
 // ── Where a route is defined, and who calls it ─────────────────────────────────────────────────────────────────
 const SKIP_DIR = new Set(['node_modules', '.git', '.claude', 'vendor'])
 const TEXT = /\.(m?js|cjs|json|md|ya?ml|sh|html)$/
@@ -276,7 +300,8 @@ for (const bundle of bundles) {
       const wanted = tunnelProbes.find((p) => p.path === route.path && (p.bundle === undefined || p.bundle === bundle))
       const marker = { [TUNNEL_HEADER]: '1' }
       const tunnel = wanted === undefined ? undefined : { read: await ask(route, 'POST', 'http://' + HOST, true, marker, JSON.stringify(wanted.read)), writes: await Promise.all(wanted.writes.map((w) => ask(route, 'POST', 'http://' + HOST, true, marker, JSON.stringify(w)))) }
-      rows.push({ bundle, path: route.path, kind: route.kind, methods, ...(tunnel === undefined ? {} : { tunnel }), ...def, callers: callers(bundle, route.path, def.where.replace(/:\d+$/, '')) })
+      const auth = await declaredAuth(route)
+      rows.push({ bundle, path: route.path, kind: route.kind, methods, ...(auth === undefined ? {} : { auth }), ...(tunnel === undefined ? {} : { tunnel }), ...def, callers: callers(bundle, route.path, def.where.replace(/:\d+$/, '')) })
     }))
   }
 }

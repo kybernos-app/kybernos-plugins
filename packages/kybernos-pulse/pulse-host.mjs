@@ -1,6 +1,6 @@
 // kybernos-pulse — host: the store, the watcher and the three routes. Nothing here may stop DSH from starting.
 //
-// Routes (all under /kybernos-pulse/, served BEFORE DSH's own authentication, so each one fences the origin):
+// Routes (all under /kybernos-pulse/, open without DSH's browser session to a program of this computer, so each one fences the origin):
 //   GET  state      the settings, the inbox, the runs being followed, the unread count and which items deserve a banner
 //   POST settings   a patch of the settings (level, banners, badge, muted, mute, unmute)         — write: strict origin AND the session cookie
 //   POST inbox      { action: read | read-all | dismiss | banner-shown, id?, ids? }               — write: strict origin AND the session cookie
@@ -10,6 +10,7 @@
 // `createPulse` holds the file's content and takes its I/O as arguments, so the whole thing runs in a test without DSH or a disk.
 import { timingSafeEqual } from 'node:crypto'
 import { applySettings, emptyState, inboxAction, normalizeSettings, normalizeState, publicView, SETTINGS_VERSION, watchStep } from './pulse-core.mjs'
+import { localProgram } from './route-auth.mjs'
 
 const normalizeData = (raw) => {
   const r = raw !== null && typeof raw === 'object' ? raw : {}
@@ -102,7 +103,7 @@ export function createWatcher ({ pulse, readTasks, readRunOf, now = () => Date.n
 
 const str = (v) => (typeof v === 'string' && v.length > 0 ? v : null)
 // DNS rebinding: a page on another name whose DNS answer was switched to 127.0.0.1 reaches this route with its own name as `Host`.
-// Plugin routes are served before DSH's authentication, so the Host header must be this machine's own authority, on every route.
+// No browser session guards these routes for a program of this computer, so the Host header must be this machine's own authority, on every route.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 const localHosts = (req) => {
   const port = typeof (req && req.socket && req.socket.localPort) === 'number' ? ':' + req.socket.localPort : ''
@@ -171,7 +172,7 @@ export function mountRoutes (webServer, pulse, guard, opts = {}) {
   const clock = typeof opts.now === 'function' ? opts.now : Date.now
   // The page of the Mac menu-bar app: a string built once (panel-page.mjs), with the policy it is served under. No page, no route.
   if (typeof opts.panelPage === 'string' && opts.panelPage !== '') {
-    webServer.register({ kind: 'exact', path: '/kybernos-pulse/panel', handler: (req, res) => {
+    webServer.register({ kind: 'exact', path: '/kybernos-pulse/panel', auth: localProgram, handler: (req, res) => {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
       if (originOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -179,7 +180,7 @@ export function mountRoutes (webServer, pulse, guard, opts = {}) {
     } })
   }
   let helper = { at: 0, banners: false }
-  webServer.register({ kind: 'exact', path: '/kybernos-pulse/state', handler: (req, res) => {
+  webServer.register({ kind: 'exact', path: '/kybernos-pulse/state', auth: localProgram, handler: (req, res) => {
     if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
     if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
     if (originOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -189,7 +190,7 @@ export function mountRoutes (webServer, pulse, guard, opts = {}) {
     const seen = helper.at > 0 && now - helper.at < HELPER_FRESH_MS
     return send(res, 200, { ok: true, ...pulse.view(), helper: { seen, banners: seen && helper.banners } })
   } })
-  const post = (path, run) => webServer.register({ kind: 'exact', path, handler: async (req, res) => {
+  const post = (path, run) => webServer.register({ kind: 'exact', path, auth: localProgram, handler: async (req, res) => {
     if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
     if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method-not-allowed' })
     const refused = guard(req)

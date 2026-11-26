@@ -1,6 +1,6 @@
 // The write routes that an Origin alone lets through, written down with the reason (docs/dev/route-origin-rule.md, « What stays open »).
 //
-// DSH serves plugin routes before its own login and an Origin header is forgeable by any local program, so a write route is meant to need DSH's signed session cookie as well
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program, so a write route is meant to need DSH's signed session cookie as well
 // (session-guard.mjs). `node scripts/audit-routes.mjs --check` (and scripts/test-route-guards.mjs, which CI runs) FAILS on a write route that an Origin alone lets through and that
 // is not in one of the two lists below, and on an entry that no longer matches such a route. Adding a route here is a decision, and it is reviewed as one: the reason says which caller
 // cannot send the cookie, or why the route is public.
@@ -21,8 +21,6 @@ export const EXCEPTIONS = [
     reason: 'The cloud computer\'s own runner starts, answers, continues, stops and asks the Journal page of a turn here with no browser session; the handlers add the runner\'s own check (turnAuthorized).' },
   { bundle: 'kybernos-cloud', path: '/kybernos-cloud/computer/claimed', methods: ['POST'],
     reason: 'The claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session; the request carries nothing and the identity is read from the volume.' },
-  { bundle: 'kybernos-cloud', path: '/kybernos-cloud/server/apply', methods: ['POST'],
-    reason: 'kybernos-servers\' host applies the active server over loopback with this listener\'s Origin and no cookie. It joins the rule the day that loopback call signs a cookie (docs/dev/route-origin-rule.md).' },
   // ── public by design ───────────────────────────────────────────────────────────────────────────────────────────
   { bundle: 'kybernos-plugin', paths: ['/kybernos/widget/api/message', '/kybernos/widget/api/account'], methods: ['POST'],
     reason: 'A website\'s widget: the visitor is on another site and has no DSH session; their own message is the whole exchange (the conversation\'s history-delete token is its fence).' },

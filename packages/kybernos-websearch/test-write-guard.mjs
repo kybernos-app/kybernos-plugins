@@ -3,7 +3,7 @@
 //   /settings  names the search address (a SearXNG, a custom engine) every search of the agent will be sent to, with the key as a bearer token for the custom one;
 //   /test      makes this computer call the engine it names, and answers the start of what came back (an internal service's page, for one that is not a 2xx);
 //   /seam      runs one search through DSH's web seam.
-// DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-websearch/key
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-websearch/key
 // -d '{"clear":true,"ref":"BRAVE_API_KEY"}'` cleared the person's key and `/settings` sent every search to the caller's address.
 //
 // The table is enumerated from what the real mount function registers: a POST route that is neither in GUARDED nor in EXCEPTIONS (with its reason) fails the test. Per guarded route: no header ·

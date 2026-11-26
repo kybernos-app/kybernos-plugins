@@ -230,7 +230,7 @@ console.log('the routes, with a fake llm service')
   maintenant += 6000
   const avantNomme = appels.length
   r = await appelle('POST', '/kybernos-auto/probe', { models: ['ollama-local/llama3', 'evil-provider/anything'] })
-  check('a probe can be limited to named models, and ONLY whitelist models are ever probed (the routes need no login)', r.ok === true && appels.slice(avantNomme).join() === 'ollama-local/llama3', appels.slice(avantNomme))
+  check('a probe can be limited to named models, and ONLY whitelist models are ever probed (on DSH before 0.2.3 the route needs no login)', r.ok === true && appels.slice(avantNomme).join() === 'ollama-local/llama3', appels.slice(avantNomme))
   const avantRepete = appels.length
   r = await appelle('POST', '/kybernos-auto/probe', {})
   check('asking again within five seconds does not probe again (it cannot be used to burn tokens), and still answers', r.ok === true && appels.length === avantRepete)

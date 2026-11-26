@@ -1,6 +1,6 @@
 // The three POST routes of the free models panel and the first-run wizard (enable, disable, auto-enable) change where the person's model traffic goes: they write the `opencode-free`
 // provider into DSH's settings, store its marker key, and what the person then types leaves for opencode.ai. They need DSH's signed session as well as the right Origin (recette
-// 2026-10-25, L3-21): DSH serves plugin routes before its own login, an Origin header is forgeable by any local program, and the body's `acknowledged` flag attests nothing. Before this,
+// 2026-10-25, L3-21): DSH before 0.2.3 serves plugin routes before its own login, an Origin header is forgeable by any local program, and the body's `acknowledged` flag attests nothing. Before this,
 // `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../free-llms/enable -d '{"acknowledged":true,"auto":true}'` plugged the route in without the person having read the notice about
 // prompt retention.
 //

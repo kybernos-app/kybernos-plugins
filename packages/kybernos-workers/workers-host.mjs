@@ -727,7 +727,7 @@ const vueJob = (job) => (job === undefined ? null : {
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -919,7 +919,7 @@ export function monterWorkers (webServer, deps, liens = {}) {
   }
   // Every POST here runs or writes something on the machine (it starts the install of a coding agent with « curl … | bash », mounts a package in the profile's cordis.patch.yml,
   // rewrites that patch, runs the agents' own binaries), so it needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-15):
-  // plugin routes are served before DSH's own login and an Origin header is forgeable by any local program. The only caller is the Workers page, which carries the cookie by itself;
+  // DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program. The only caller is the Workers page, which carries the cookie by itself;
   // a paired phone is refused (`refused_on_phone`).
   const corpsJson = async (req, res) => {
     if (req.method !== 'POST') { envoyer(res, 405, { ok: false, error: 'method-not-allowed' }); return undefined }

@@ -142,7 +142,7 @@ and that its LaunchAgent path is right; `node packages/kybernos-sessions/garde.m
 
 ## Known limits
 
-- DSH serves plugin routes before its own auth (core comment; measured on 0.2.0-rc.2). `origineOK` therefore requires an `Origin`
+- DSH before 0.2.3 serves plugin routes before its own auth (core comment; measured on 0.2.0-rc.2). `origineOK` therefore requires an `Origin`
   (or a `Referer`) from this machine on every request that changes state, compared with the socket's real listening address, and
   refuses a foreign origin on reads too; a read without one still passes. An `Origin` alone is forgeable by any local process, so every POST also needs
   **DSH's signed session cookie** (`session-guard.mjs`, `test-write-guard.mjs`, L3-18): 401 without it, 403 `refused_on_phone` through the phone link. The callers are pages and

@@ -31,8 +31,8 @@ stale copy, never a lost profile. Revision conflicts reload once and retry once.
 The saved copy lives in `$DSH_HOME/kybernos-models/providers-parked.json` (mode 0600). It
 holds an env-var *name* (`apiKeyEnv`), never a key, but a profile may carry `headers`, so the
 list route (`GET …/providers/parked`) returns slugs, model ids and a date only — never the
-profile. Every write route requires a strict same-origin check (plugin routes are served
-before DSH's own auth).
+profile. Every write route requires a strict same-origin check (DSH before 0.2.3 serves plugin
+routes before its own auth).
 
 ## What cannot be disabled here
 

@@ -920,7 +920,7 @@ derivation, widget bridge, gateway watcher, voice and TTS, tools catalog, preset
   The request names the action and never carries the arguments (they can hold personal data). The run then **waits** in its session until
   someone answers (the DSH sidebar shows "Waiting for approval"; Reject makes the agent see "the user rejected tool"); nothing times it out.
   Not covered: built-in tools (the sandbox owns them), and any tool whose name hides what it does.
-- **Public surface.** DSH serves plugin routes before its own auth (comment in `index.js`). `widget.js`, `widget/api/config`
+- **Public surface.** DSH before 0.2.3 serves plugin routes before its own auth (comment in `index.js`). `widget.js`, `widget/api/config`
   (GET), `message`, `account` and `history-delete` are public with CORS `*`; with a widget enabled, visitor text becomes a
   `session/prompt` in a live DSH session (5 s bridge tick). The webhook secret travels in the query string. (The `ws-console-key` route, which handed
   `wsAdminKey` to the page for an iframe, is gone with the account frame: `docs/dev/frame-removal.md`; the field is no longer read by anything.)

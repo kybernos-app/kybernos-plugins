@@ -81,6 +81,7 @@ import { readJson, writeJson } from './kyby-files.mjs'
 import { UNREADABLE, spaceKind, publishSpaceSeam } from './team-space.mjs'
 import { documentsDir, ensureTeamFolder, isChildOf, rootOf } from './team-folder.mjs'
 import { activeAutomationsIn, createTeamInstances, personalHomeOf, personalOnlyRoute, shouldExit, teamOfEnv } from './team-instances.mjs'
+import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -1872,7 +1873,7 @@ const listenerAuthority = (req) => {
   return (authority) => ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port].indexOf(authority) >= 0 || kbTrusted(authority)
 }
 /** False when the Host header names an authority that is not this listener's: a page that rebinds its own name to this machine (DNS rebinding) reaches the
- *  routes with Host = its own name. DSH serves plugin routes BEFORE its own authentication and its `/api` Host fence does not cover them, so this is the
+ *  routes with Host = its own name. DSH before 0.2.3 serves plugin routes BEFORE its own authentication and its `/api` Host fence does not cover them, so this is the
  *  fence. Applied to every route, the open ones (status, server, models) included. */
 const hostAllowed = (req) => {
   try {
@@ -6428,15 +6429,17 @@ const mountKybyNative = (ctx) => {
 }
 
 // `session: true` is a route that WRITES on the person's behalf: besides the same-origin rule it needs DSH's signed browser-session cookie
-// (session-guard.mjs, the terminal's rule). Plugin routes are served before DSH's own login and an Origin header is forgeable by any local
+// (session-guard.mjs, the terminal's rule). DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local
 // program, so a `curl -X POST ...` with no header at all used to reach them. A-16 (audit 2026-10-20) counted 31 of them here: they are all
 // under the rule now, because their caller is a page (Memory, Skills, Connectors, Team console, Share card, the servers page, the phone link
 // — the phone's tunnel replays the machine's Origin and cookie). L3-04 and L3-05 (recette 2026-10-25) found fifteen more that had stayed at the
 // Origin alone and that a page drives too: the Account page's instructions (the file every agent reads), the Telegram and WhatsApp pairing
 // and unlinking, Kaby's computer, the Home computer's actions, the console link and the two payment pages.
 // A POST row is either `session: true`, or it says in `noSession` which caller that is not a browser keeps it at the strict Origin alone
-// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, seven: `server/apply`, `turn`,
-// `turn/answer`, `turn/continue`, `turn/journal`, `turn/stop` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
+// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, six: `turn`, `turn/answer`,
+// `turn/continue`, `turn/journal`, `turn/stop` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
+// `auth: localProgram` (route-auth.mjs) marks the rows a program of this computer calls with no browser session: DSH 0.2.3-alpha.2 and later
+// ask for one on every other route.
 const ROUTES = [
   { path: '/kybernos-cloud/kyber', method: 'GET', guarded: true, run: kyberRoute },
   // A pairing creates a link that, once opened in Telegram and confirmed there, connects the chat to the account's Kaby: same origin, strictly, and the signed session (L3-05).
@@ -6507,20 +6510,19 @@ const ROUTES = [
   // A pooled computer has just been handed its identity (see computerClaimed): loopback, same origin, nothing in the request.
   // Strict only: its caller is the claim step of the cloud computer's image (services/computer-image/claimer.mjs), a process with an Origin and no browser session. The request carries nothing
   // and the identity comes from the volume (computer-identity.mjs), so a program that sends it can only ask DSH to read what the platform wrote there.
-  { path: '/kybernos-cloud/computer/claimed', method: 'POST', strict: true, noSession: 'the claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session', run: computerClaimed },
-  { path: '/kybernos-cloud/computer/route', method: 'GET', guarded: true, run: computerRoute },
+  { path: '/kybernos-cloud/computer/claimed', method: 'POST', auth: localProgram, strict: true, noSession: 'the claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session', run: computerClaimed },
+  { path: '/kybernos-cloud/computer/route', method: 'GET', auth: localProgram, guarded: true, run: computerRoute },
   // Strict only: the computer's own runner is the caller, a process with no browser session. The handlers add the runner's own check (`turnAuthorized`), so the Origin is not their only fence.
-  { path: '/kybernos-cloud/turn', method: 'POST', strict: true, noSession: "the cloud computer's own runner starts a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 200000, run: turnStart },
-  { path: '/kybernos-cloud/turn/answer', method: 'POST', strict: true, noSession: "the cloud computer's own runner answers a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 4096, run: turnAnswer },
-  { path: '/kybernos-cloud/turn/continue', method: 'POST', strict: true, noSession: "the cloud computer's own runner continues a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 8192, run: turnContinue },
-  { path: '/kybernos-cloud/turn/stop', method: 'POST', strict: true, noSession: "the cloud computer's own runner stops a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnStop },
-  { path: '/kybernos-cloud/turn/journal', method: 'POST', strict: true, noSession: "the cloud computer's own runner asks for the Journal page of a finished turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnJournal },
+  { path: '/kybernos-cloud/turn', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner starts a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 200000, run: turnStart },
+  { path: '/kybernos-cloud/turn/answer', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner answers a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 4096, run: turnAnswer },
+  { path: '/kybernos-cloud/turn/continue', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner continues a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 8192, run: turnContinue },
+  { path: '/kybernos-cloud/turn/stop', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner stops a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnStop },
+  { path: '/kybernos-cloud/turn/journal', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner asks for the Journal page of a finished turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnJournal },
   // The terms and privacy addresses of the active server (public document, no token).
   { path: '/kybernos-cloud/legal', method: 'GET', guarded: true, run: legalRoute },
-  // Strict only: the servers page drives it too, but kybernos-servers' host (packages/kybernos-servers/host.mjs) calls it over loopback with this listener's Origin and no cookie when it
-  // applies the active server. The loopback call must learn to send the session cookie before this row can join the rule.
-  { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, noSession: "kybernos-servers' host applies the active server over loopback with an Origin and no browser session", run: serverApply },
-  { path: '/kybernos-cloud/models', method: 'GET', guarded: false, run: modelsRoute },
+  // Called by the host of kybernos-servers (packages/kybernos-servers/host.mjs) when it applies the active server: that loopback call carries the session of the page that asked.
+  { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
+  { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
   // Referral code of the linked account (sidebar footer invitation card):
   // the card is served by the same origin, hence `guarded` — a third-party tab
@@ -6669,7 +6671,7 @@ const mountWebRoutes = (ctx, webServer) => {
         sendJson(res, 500, { ok: false, error: 'internal error' })
       }
     }
-    ctx.effect(() => webServer.register({ kind: 'exact', path: route.path, handler }), 'kybernos-cloud: route ' + route.path)
+    ctx.effect(() => webServer.register({ kind: 'exact', path: route.path, ...(route.auth === undefined ? {} : { auth: route.auth }), handler }), 'kybernos-cloud: route ' + route.path)
   }
   console.log('[kybernos-cloud] routes /kybernos-cloud/* enregistrees (start, poll, status, refresh, disconnect, models, models/sync, referral, artifacts, memory/*)')
 }

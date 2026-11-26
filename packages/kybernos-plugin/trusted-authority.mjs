@@ -1,6 +1,6 @@
 // ── Trusted authorities: let the route guards accept a hosted instance's public address ──
 //
-// Every bundle that serves a plugin route guards it itself (DSH serves plugin routes BEFORE its
+// Every bundle that serves a plugin route guards it itself (DSH before 0.2.3 serves plugin routes BEFORE its
 // own authentication), and each guard compares the request's Origin with the REAL listening
 // address of the socket: `127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`. Behind a reverse
 // proxy (a VPS template, Coolify, any TLS front) the browser's Origin is the public address

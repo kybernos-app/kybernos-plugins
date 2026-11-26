@@ -17,7 +17,7 @@
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)
 //
-// EVERY data route, reads included, needs DSH's signed session (session-guard.mjs): the records are personal data and plugin routes are served before DSH's own
+// EVERY data route, reads included, needs DSH's signed session (session-guard.mjs): the records are personal data and DSH before 0.2.3 serves plugin routes before its own
 // sign-in. The actor of a write is `person`, never read from the request. The core files are public (they are this repository's own open code and hold no data),
 // but only the files that sit in core/, by name, and only to a request whose Host is this listener's.
 //
@@ -43,7 +43,7 @@ const CORE_FILE = /^[a-z]+\.mjs$/
 
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host (published by the core bundle); absent or failing, loopback only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs): DSH serves plugin routes BEFORE its own sign-in, and a page that rebinds its own name to this machine reaches
+// Host fence (scripts/test-route-hosts.mjs): DSH before 0.2.3 serves plugin routes BEFORE its own sign-in, and a page that rebinds its own name to this machine reaches
 // them with its own name as Host. Every route refuses a Host that is not this listener's before its own guard runs. A request with no socket (a test) is not judged.
 export const hostOk = (req) => {
   try {

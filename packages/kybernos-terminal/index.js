@@ -7,7 +7,7 @@
  * what the page sends).
  *
  * Guards:
- * - DSH serves plugin routes BEFORE its own authentication, and an Origin header
+ * - DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and an Origin header
  *   is forgeable by any local program, so a same-origin check alone is not a
  *   login. The route needs the same two things as the automations route of
  *   `@local/kybernos`: a strict same-origin request AND DSH's signed

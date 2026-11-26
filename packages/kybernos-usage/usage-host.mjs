@@ -1,6 +1,6 @@
 // kybernos-usage — host: the store and the three routes.
 //
-// Routes (all under /kybernos-usage/, served BEFORE DSH's own authentication, so each one fences the origin):
+// Routes (all under /kybernos-usage/; DSH before 0.2.3 serves them BEFORE its own authentication, so each one fences the origin):
 //   GET  summary?days=N   the ledger in tokens (page and chip price it themselves)
 //   POST observe          { sessionId, provider, model, title?, usage } cumulative counters of one session
 //   POST budget           { usd: number|null, alert: boolean }
@@ -35,7 +35,7 @@ export function createStore ({ read, write, now = () => new Date() }) {
 
 const str = (v) => (typeof v === 'string' && v.length > 0 ? v : null)
 // DNS rebinding: a page on another name whose DNS answer was switched to 127.0.0.1 reaches this route with its own name as `Host`.
-// Plugin routes are served before DSH's authentication, so the Host header must be this machine's own authority, on every route.
+// DSH before 0.2.3 serves plugin routes before its authentication, so the Host header must be this machine's own authority, on every route.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 const localHosts = (req) => {
   const port = typeof (req && req.socket && req.socket.localPort) === 'number' ? ':' + req.socket.localPort : ''

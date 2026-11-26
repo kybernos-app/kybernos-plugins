@@ -235,6 +235,19 @@ res = await run(ROUTES.health, makeReq('POST', { origin: 'http://127.0.0.1:3099'
 assert.equal(res.status, 200)
 assert.deepEqual(adminCalls.pop(), ['health', 'http://127.0.0.1:3099', { cookie: healthCookie }])
 ok('the health check asks this DSH\'s own voice engine, at the address of the socket the request came in on, and hands the page\'s own cookie on (the core\'s voice routes want it)')
+// A page open on `localhost` holds a cookie named for that address; the engine (0.2.3-alpha.2 and later) judges the cookie against the address that is called.
+const signedFor = []
+fakeCall.sessionCookie = async (authority) => { signedFor.push(authority); return { cookie: 'dsh-auth-loopback=signed', base: 'http://' + authority } }
+const asLocalhost = (cookie) => { const req = makeReq('POST', { origin: 'http://localhost:3099', port: 3099, cookie, body: {} }); req.headers.host = 'localhost:3099'; return req }
+res = await run(ROUTES.health, asLocalhost(undefined))
+assert.equal(res.status, 401)
+assert.equal(signedFor.length, 0, 'no session is signed for a caller that has none')
+res = await run(ROUTES.health, asLocalhost(sessionCookie('localhost:3099')))
+assert.equal(res.status, 200)
+assert.deepEqual(adminCalls.pop(), ['health', 'http://127.0.0.1:3099', { cookie: 'dsh-auth-loopback=signed' }])
+assert.deepEqual(signedFor, ['127.0.0.1:3099'])
+delete fakeCall.sessionCookie
+ok('a signed-in page open on localhost: the internal calls get a cookie signed for the loopback address')
 
 console.log('kybernos-call: the speech route')
 feed.register('room-speak', 'session-aaaaaaaa')

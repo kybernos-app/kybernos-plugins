@@ -241,7 +241,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   ok('GET state strict: another chat never borrows a dashboard (so a page edit never opens its tab)', (await call('GET', 'state', { query: '?session=nobody&strict=1' })).body.current === null && (await call('GET', 'state', { query: '?session=nobody' })).body.current !== null)
   ok('GET revisions and POST restore', (await call('GET', 'revisions', { query: '?id=teams' })).body.revisions.length === 2 && (await call('POST', 'restore', { body: { id: 'teams', rev: 1 }, headers: page })).body.rev === 3)
 
-  // guards: routes are served before DSH's own authentication
+  // guards: engines before 0.2.3 serve these routes before DSH's own authentication
   ok('guard: a foreign Host (DNS rebinding) is refused on a read', (await call('GET', 'list', { host: 'evil.example:3080' })).status === 403)
   ok('guard: a foreign Host is refused on a write', (await call('POST', 'flags', { body: { id: 'teams', hidden: true }, host: 'evil.example:3080', headers: page })).status === 403)
   ok('guard: a foreign Origin is refused on a read', (await call('GET', 'list', { headers: { origin: 'http://evil.example' } })).status === 403)

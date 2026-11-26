@@ -1,8 +1,9 @@
 // The five POST routes of the Servers page decide where the person's account token and model traffic go, so they need DSH's signed session as well as the right Origin
 // (recette 2026-10-25, L3-16). A server is an address: `add` reads that address's profile and, with `activate`, writes it into servers.json and applies it, so the messages of the
-// person's chats are sent to the llm address the stranger's profile names; `check` makes this computer call any address it is given. DSH serves plugin routes before its own login
-// and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-servers/add -d '{"address":"…","activate":true}'`
+// person's chats are sent to the llm address the stranger's profile names; `check` makes this computer call any address it is given. DSH before 0.2.3 serves plugin routes before
+// its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin: http://127.0.0.1:<port>' .../kybernos-servers/add -d '{"address":"…","activate":true}'`
 // reached the discovery and the registry.
+// Later engines ask for their session on the sibling routes this host calls back over loopback too: the test also checks what those internal calls carry.
 //
 // The table is enumerated from the real ROUTES: a POST row that is neither in GUARDED nor in EXCEPTIONS fails the test. Per guarded route: no header · a foreign Origin (even
 // with the real cookie) · the right Origin and no cookie · a forged cookie · an expired one · the real pair through the phone link, each with an ARMED body (it really does the work
@@ -15,7 +16,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ROUTES, mount } from './host.mjs'
-import { sessionSource } from './session-guard.mjs'
+import { cookieSessionValide, sessionSource } from './session-guard.mjs'
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 
 sessionSource.secret = () => SESSION_SECRET
@@ -60,11 +61,13 @@ const EXCEPTIONS = {}
 const HARMLESS = { id: 'x', name: '', address: '' } // every route answers « bad id » or « bad address » and touches nothing
 
 // Real handlers (through the plugin's own mount) and the two routes of the cloud half that the host calls back, played here.
+const internal = [] // what the host's own loopback calls carried
 const handlers = new Map()
 mount({ effect: (fn) => { fn() } }, { register: ({ path, handler }) => { handlers.set(path, handler); return () => {} } })
 const dsh = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname
   const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
+  if (path.startsWith('/kybernos-servers/') === false) internal.push({ path, cookie: req.headers.cookie })
   if (path === '/kybernos-maintenance/state') return json(200, { global: '0.2.1' })
   if (path === '/kybernos-cloud/server') {
     const stored = JSON.parse(readRegistry()).servers
@@ -120,6 +123,16 @@ try {
     const real = await send(path, 'POST', REAL, armed)
     check(path + ': the real pair with the armed body does the work (' + real.status + ', ' + moves + ' ' + before + ' -> ' + moved[moves] + ')', real.status === 200 && moved[moves] > before, real.status + ' ' + real.text.slice(0, 100))
   }
+
+  // ── what the host's own calls carry: DSH 0.2.3-alpha.2 and later answer 401 to them without a session ────────
+  const signed = (c) => cookieSessionValide(c.cookie, ['127.0.0.1:' + port], SESSION_SECRET)
+  check('the internal calls of a signed-in request carry a session signed for the loopback address', internal.some((c) => c.path === '/kybernos-cloud/server/apply') && internal.filter((c) => c.path === '/kybernos-cloud/server/apply').every(signed))
+  internal.length = 0
+  await send('/kybernos-servers/status', 'GET', { origin: 'http://localhost:' + port, cookie: sessionCookie('localhost:' + port) })
+  check('...also when the page is open on localhost (its own cookie is named for another address)', internal.length > 0 && internal.every(signed), JSON.stringify(internal))
+  internal.length = 0
+  await send('/kybernos-servers/status', 'GET', { origin: base })
+  check('a caller with no session is lent none', internal.length > 0 && internal.every((c) => c.cookie === undefined), JSON.stringify(internal))
 } finally {
   dsh.close()
   stranger.close()

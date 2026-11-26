@@ -5,10 +5,11 @@ import { noterCasse, noterChargement, noterDemarrage, noterSante, normaliser, no
 import { basculer, charge, etatDistant, evaluerCache, installer, mettreAJour, rafraichir, versionDansZone } from './suite-host.mjs'
 import { catalogueEffectif } from './catalogue-distant.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -86,7 +87,7 @@ export function creerHub (io) {
   }
 }
 
-// ── Origin guard. DSH serves plugin routes BEFORE its own auth, so each route
+// ── Origin guard. DSH before 0.2.3 serves plugin routes BEFORE its own auth, so each route
 // guards itself. Same rule as the other bundles: compare with the REAL socket
 // address, so a forged Host header does not get through.
 const str = (v) => (typeof v === 'string' && v.length > 0 ? v : null)
@@ -143,7 +144,8 @@ export function monterRoutes (webServer, hub, liens = {}) {
   // (a reload of the bundle used to meet « duplicate exact route » because nothing had been removed).
   const enregistrer = () => {
     const retraits = [
-      webServer.register({ kind: 'exact', path: '/kybernos-hub/state', handler: etat }),
+      // The start and « open » scripts ask this to know DSH is up, with no browser session (route-auth.mjs).
+      webServer.register({ kind: 'exact', path: '/kybernos-hub/state', auth: localProgram, handler: etat }),
       webServer.register({ kind: 'exact', path: '/kybernos-hub/beacon', handler: balise })
     ]
     return () => { for (const retrait of retraits) { try { if (typeof retrait === 'function') retrait() } catch { /* already gone */ } } }
@@ -208,8 +210,8 @@ export function monterSuite (webServer, deps, liens = {}) {
     return envoyer(res, 200, charge({ catalogue: deps.catalogue, brut: lire(), etatHub: deps.hub.etat(), effectif: catalogueEffectif({ embarque: deps.catalogue, evaluation: ev }), distant: distant(ev) }))
   }
   // Every POST of the Suite panel changes the machine (a module installed, the engine replaced, DSH restarted, the signed catalogue fetched), so
-  // it needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-14): plugin routes are served
-  // before DSH's own login and an Origin header is forgeable by any local program. The callers are pages (the Suite panel and Maintenance), which
+  // it needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-14): DSH before 0.2.3 serves plugin routes
+  // before its own login and an Origin header is forgeable by any local program. The callers are pages (the Suite panel and Maintenance), which
   // carry the cookie by themselves; a paired phone is refused (`refused_on_phone`). The boot beacon is the one POST that stays at the Origin alone.
   const corpsJson = async (req, res) => {
     if (req.method !== 'POST') { envoyer(res, 405, { ok: false, error: 'method-not-allowed' }); return undefined }

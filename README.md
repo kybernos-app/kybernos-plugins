@@ -26,8 +26,8 @@ The full guide (Windows, update, rollback, safe mode, the welcome pages) is [`do
 
 On your own computer, `./kybernos-install` above is all you need. To run Kybernos on a **server** other people or your own
 devices reach over the internet, put the [Kybernos Gate](packages/kybernos-gate/README.md) in front of DSH: a sign-in page
-(username and password, one login) with a reverse proxy. DSH refuses to listen on the network by itself, and it serves plugin
-routes before its own authentication, so a hosted instance should never be exposed without it.
+(username and password, one login) with a reverse proxy. DSH refuses to listen on the network by itself, and its own sign-in is
+not a login for other people (DSH before 0.2.3 serves plugin routes before it), so a hosted instance should never be exposed without the gate.
 
 **With Docker** (one image: DSH, the plugins and the gate):
 
