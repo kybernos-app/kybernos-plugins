@@ -1198,26 +1198,25 @@
     background: var(--kbmob-card) !important;
     box-shadow: 0 6px 24px var(--kbmob-shadow) !important;
   }
-  /* HOME, calmer (owner, 2026-11-08: the logo, the headline, the hint and the model name were too big). The same elements stay, only smaller. The sizes are CSS px: this layer
-   * already enlarges text by 118 % and the owner's phone adds its own font scale (about x1.357 in all), so 24 px reads as about 32 px there (the card's 11 and 10 px as about 15 and 14, the model name's 12 as about 16, the hint's 14 as about 19). The text typed in the field stays at
-   * 16 px (below it iOS zooms the page on focus), only its hint (the placeholder) is smaller. The model name has the same look on Home and in a conversation. */
+  /* HOME, calmer (owner, 2026-11-08), then the sizes of the mock-up of 2026-11-26: every size is the one seen on the screen (written divided by the app's text zoom), nothing under
+   * 15.5 px. The hint of the message box is as large as the text typed in it, and the model name has the same look on Home and in a conversation. */
   [data-slot="conversation.hero.brand.mark"] svg {
-    width: 20px !important;
-    height: 22px !important;
+    width: 24px !important;
+    height: 26px !important;
   }
   *:has(> [data-kb-hero]) {
     row-gap: 6px !important;
-    column-gap: 8px !important;
+    column-gap: 10px !important;
   }
-  /* The small K and a headline of three words at most (« A blank page », the owner's mock-up of 2026-11-24): 20 px / 600. */
+  /* The K and a headline of three words at most (« A blank page »): 26 px / 500 as seen (mock-up of 2026-11-26), and no « Beta » badge beside it. */
   [data-kb-hero],
   [data-kb-hero] * {
-    font-size: 20px !important;
-    font-weight: 600 !important;
-    line-height: 1.2 !important;
+    font-size: calc(26px / var(--kbmob-zoom, 1)) !important;
+    font-weight: 500 !important;
+    line-height: 1.25 !important;
   }
-  [data-slot="conversation.composer"]:has([data-slot^="conversation.hero."]) [data-composer-placeholder] {
-    font-size: 14px !important;
+  [data-kb-beta] {
+    display: none !important;
   }
   [data-composer-card] [data-kb="model-seat"],
   [data-composer-card] [data-kb="model-seat"] > span {
@@ -1267,16 +1266,32 @@
     background: none !important;
     border: 0 !important;
     font: inherit !important;
-    font-size: 14px !important;
+    font-size: var(--kbmob-t-min) !important;
     line-height: 1.4 !important;
     text-align: start !important;
     color: var(--dsw-alias-label-secondary, gray) !important;
   }
   .kb8-nc-main .kb8-nc-t {
-    font-size: 11px !important;
+    font-size: var(--kbmob-t-sub) !important;
   }
   .kb8-nc-main .kb8-nc-d {
-    font-size: 10px !important;
+    font-size: var(--kbmob-t-min) !important;
+  }
+  /* « See all » is a sheet from edge to edge (the rule « nothing leaves the screen » above left 16 px empty at its end). What a picked card brings under the headline, and the
+   * « no model » notice: nothing under 15.5 px either. */
+  html [data-kb="ncs-sheet"] {
+    max-width: 100% !important;
+  }
+  [data-kb="no-model"] .kbnm-t {
+    font-size: var(--kbmob-t-sub) !important;
+  }
+  [data-kb="no-model"] .kbnm-s,
+  [data-kb="no-model"] .kbnm-btn,
+  .kb8-sh-h span,
+  .kb8-sh-ptag,
+  .kb8-sh-sum,
+  .kb8-sh-prev {
+    font-size: var(--kbmob-t-min) !important;
   }
 
   /* MENU: the drawer is the whole page. */
@@ -2582,7 +2597,7 @@
     min-height: 62px !important;
     padding: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px))) 108px 8px 62px !important;
   }
-  html[data-kbmob-view="chat"] .kbmob-menu {
+  html:is([data-kbmob-view="chat"], [data-kbmob-view="home"]) .kbmob-menu {
     top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));
     left: 8px;
     width: 46px;
@@ -2629,7 +2644,22 @@
     font-weight: 500 !important;
     line-height: 1.4 !important;
   }
-  html[data-kbmob-view="chat"] .kbmob-chatbar {
+  /* Home has no chat title: the bar writes « New chat » in its place (`data-kbmob-title`, client.js). */
+  html[data-kbmob-view="home"] .kbmob-chatbar[data-kbmob-title]::before {
+    content: attr(data-kbmob-title);
+    position: fixed;
+    top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));
+    left: 68px;
+    right: 62px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--dsw-alias-label-primary, currentColor);
+    font-size: var(--kbmob-t-row);
+    font-weight: 500;
+    line-height: 46px;
+  }
+  html:is([data-kbmob-view="chat"], [data-kbmob-view="home"]) .kbmob-chatbar {
     position: fixed;
     top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));
     right: 8px;

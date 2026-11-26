@@ -1211,17 +1211,20 @@ window.__ModuleLoader__.load({
           document.body.appendChild(el)
           return el
         }
-        /** The bar is there in a conversation on a phone (not Kaby's own page, not Home, not a page of the menu). */
+        /** The bar is there in a conversation and on Home, in Simple (Kaby mode) as in Complete (a preset, not another app); not on a page of the menu. Home writes « New chat » where a chat has its title, and has no « … ». */
         const syncChatBar = (view) => {
           try {
-            if (view !== 'chat' || inKaby()) { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } return }
+            if (view !== 'chat' && view !== 'home') { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } return }
             if (chatBar === null) chatBar = buildChatBar()
             const nc = chatBar.firstChild
             const more = chatBar.lastChild
             mark(nc, 'aria-label', kt('Nouveau chat', 'New chat'))
             mark(more, 'aria-label', kt('Actions du chat', 'Chat actions'))
+            const home = view === 'home'
+            mark(chatBar, 'data-kbmob-title', home ? kt('Nouveau chat', 'New chat') : null)
+            if (home) closeChatMenu()
             // without the web's buttons there is nothing to list: no « … »
-            const none = foldButton('pin') === null && foldButton('rename') === null
+            const none = home || (foldButton('pin') === null && foldButton('rename') === null)
             if (more.hidden !== none) more.hidden = none
           } catch (err) { /* the engine's header stays */ }
         }

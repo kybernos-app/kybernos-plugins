@@ -464,15 +464,16 @@ ok('Home: the line the app writes above a dead composer is a 44 px button in the
   assert.ok(cssSrc.indexOf('data-kbmob-pick-line') > lookStart, 'only written in the phone look block')
 })
 
-ok('Home: on a phone the logo (20 x 22), the headline (20 px / 600, three words at most), the hint, the model name and the Cloud card are smaller and quieter, the typed text keeps 16 px, nothing is hidden, and a computer keeps its Home', () => {
-  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 20px !important;\s*height: 22px !important;/)
-  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: 20px !important;\s*font-weight: 600 !important;/)
-  assert.match(css, /\[data-composer-placeholder\] \{\s*font-size: 14px !important;/)
+ok('Home on a phone (mock-up of 2026-11-26): the K and the headline at 26 px / 500, the hint as large as the typed text, the model name and the Cloud card at 15.5 px or more, only the « Beta » badge is not drawn, and a computer keeps its Home', () => {
+  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 24px !important;\s*height: 26px !important;/)
+  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: calc\(26px \/ var\(--kbmob-zoom, 1\)\) !important;\s*font-weight: 500 !important;/)
+  assert.ok(!/conversation\.hero\.[^{]*\[data-composer-placeholder\][^{]*\{/.test(css), 'Home gives its hint no size of its own')
+  assert.match(css, /\[data-kb-beta\] \{\s*display: none !important;/)
   assert.match(css, /\[data-composer-card\] \[data-kb="model-seat"\] > span \{\s*font-size: var\(--kbmob-t-min\) !important;/)
   assert.match(css, /\[data-composer-card\] \[data-kb="model-seat"\] \{[^}]*max-width: 100% !important;[^}]*min-height: 36px !important;/, 'the pill of the mock-up, the whole name, cut only when the row is too short')
   assert.match(css, /\[data-kb="model-seat"\]::after \{[^}]*inset: -4px 0;/, 'the touch target stays 44 px')
-  assert.match(css, /\.kb8-nc-main \.kb8-nc-t \{\s*font-size: 11px !important;/)
-  assert.match(css, /\.kb8-nc-main \.kb8-nc-d \{\s*font-size: 10px !important;/)
+  assert.match(css, /\.kb8-nc-main \.kb8-nc-t \{\s*font-size: var\(--kbmob-t-sub\) !important;/)
+  assert.match(css, /\.kb8-nc-main \.kb8-nc-d \{\s*font-size: var\(--kbmob-t-min\) !important;/)
   assert.ok(!/data-composer-input\][^{]*\{[^}]*font-size: (?:1[0-5]|[0-9])(?:\.\d+)?px/.test(css), 'the typed text is not made smaller than 16 px (iOS zooms the page below it)')
   assert.ok(!/model-seat"\](?:::after)?\s*\{[^}]*display: none/.test(css) && !/kb-hero\][^{]*\{[^}]*display: none/.test(css), 'nothing of Home is hidden')
   const home = css.slice(css.indexOf('HOME, calmer'), css.indexOf('HOME, calmer') + 3000)
@@ -507,6 +508,8 @@ ok('the pinned composer sits at the bottom of the screen: the engine\'s composer
 
 ok('the phone chat header (mock-up of 2026-11-26): title on one line, « New chat » and « … »; what the web header also carries is not drawn, a view other than Chat keeps its tabs, a call keeps its hang-up', () => {
   assert.match(cssSrc, /\n\.kbmob-chatbar,\s*\.kbmob-chatmask,\s*\.kbmob-chatmenu \{\s*display: none;\s*\}/, 'off by default, at every width')
+  assert.match(look, /html:is\(\[data-kbmob-view="chat"\], \[data-kbmob-view="home"\]\) \.kbmob-chatbar \{\s*position: fixed;/, 'the bar is on Home too')
+  assert.match(look, /\.kbmob-chatbar\[data-kbmob-title\]::before \{\s*content: attr\(data-kbmob-title\);/, 'Home writes « New chat » where a chat has its title')
   assert.match(look, /html\[data-kbmob-view="chat"\] \[data-slot="conversation\.header"\] > header \{\s*min-height: 62px !important;/)
   assert.match(look, /> div:has\(\[role="tab"\]:first-child\[aria-selected="true"\]\),/, 'the tabs go only while Chat is the view')
   assert.match(look, /\[data-slot="conversation\.session\.header\.actions"\] > :not\(\[data-kb="chat-fold"\]\):not\(\[data-act="hangup-header"\]\):not\(:has\(\[data-act="hangup-header"\]\)\) \{\s*display: none !important;/)
