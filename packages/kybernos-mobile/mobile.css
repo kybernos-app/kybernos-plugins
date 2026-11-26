@@ -1635,6 +1635,11 @@
   [data-composer-card][data-kbmob-lift] {
     z-index: 1001 !important;
   }
+  /* The engine's « + » list: its section titles and the line under each command at 15.5 px or more as seen, like the rest of the chat. */
+  [data-slot="conversation.input.overlay"] [role="listbox"] [role="presentation"],
+  [data-slot="conversation.input.overlay"] [role="listbox"] [role="option"] > span ~ span ~ span {
+    font-size: var(--kbmob-t-min) !important;
+  }
   /* a row's menu opened by a long press is drawn at the point by the engine: the same full-width sheet as the others */
   [role="menu"][data-context-menu] {
     width: 100% !important;
