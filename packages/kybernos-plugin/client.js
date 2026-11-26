@@ -2567,6 +2567,14 @@ const KB_FR_EN = {
   'La conversation elle-même': 'The chat itself',
   'Attente de personnes': 'Waiting for people',
   'Passages de main': 'Handovers',
+  // Delegated workers (the Journal's rows, facts, filters and charts).
+  'Worker': 'Worker',
+  'Workers': 'Workers',
+  'Workers au travail': 'Workers running',
+  'Tâche déléguée': 'Delegated task',
+  'Routage': 'Routing',
+  'Cache': 'Cache',
+  'Taux de cache': 'Cache hit',
   'Sorties': 'Outputs',
   'Compétences': 'Skills',
   'Modèles': 'Models',
@@ -44950,9 +44958,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const wkSvg = (did) => {
         const s = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' }
-        if (did === 'kybernos') return h('svg', s, h('circle', { cx: 12, cy: 12, r: 9.5, fill: '#e67a2e' }), h('path', { d: 'M8.5 8v8M15.5 8l-5 4 5 4', stroke: '#fff', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+        // Brand colours sit behind a named token: no engine token has these two hues, the fallback is the mark's own.
+        if (did === 'kybernos') return h('svg', s, h('circle', { cx: 12, cy: 12, r: 9.5, style: { fill: 'var(--kb-brand-kybernos,#e67a2e)' } }), h('path',{ d: 'M8.5 8v8M15.5 8l-5 4 5 4', stroke: '#fff', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }))
         if (did === 'codex') return h('svg', s, h('rect', { x: 2.5, y: 2.5, width: 19, height: 19, rx: 5, fill: '#1f2937' }), h('path', { d: 'M8 9.2l3.4 2.8L8 14.8M12.8 14.8H16', stroke: '#fff', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }))
-        if (did === 'claude-code') return h('svg', s, h('path', { d: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', stroke: '#e07a5f', strokeWidth: 2.3, strokeLinecap: 'round' }))
+        if (did === 'claude-code') return h('svg', s, h('path', { d: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', style: { stroke: 'var(--kb-brand-claude,#e07a5f)' }, strokeWidth: 2.3, strokeLinecap: 'round' }))
         if (did === 'gemini') return h('svg', s, h('path', { d: 'M12 2.5C12.9 7.8 16.2 11.1 21.5 12c-5.3.9-8.6 4.2-9.5 9.5-.9-5.3-4.2-8.6-9.5-9.5 5.3-.9 8.6-4.2 9.5-9.5Z', fill: '#a78bfa' }))
         if (did === 'antigravity') return h('svg', s, h('path', { d: 'M12 3.2L20 19.5h-3.6l-4.4-9.2-4.4 9.2H4L12 3.2Z', fill: '#38bdf8' }), h('circle', { cx: 12, cy: 15.8, r: 2.2, fill: '#fff' }))
         if (did === 'qwen') return h('svg', s, h('polygon', { points: '12,2.5 20.5,7.4 20.5,16.6 12,21.5 3.5,16.6 3.5,7.4', fill: '#615ced' }), h('circle', { cx: 12, cy: 12, r: 3.4, fill: '#fff' }))
@@ -45046,8 +45055,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           { id: 'tools', label: say(['Outils', 'Tools']), color: '#f59e0b', on: hasTools },
           { id: 'vision', label: say(['Vision', 'Vision']), color: '#38bdf8', on: hasVision },
           { id: 'reasoning', label: say(['Raisonnement', 'Reasoning']), color: '#a78bfa', on: hasReason },
-          { id: 'structured', label: say(['Structuré', 'Structured']), color: '#22c55e', on: hasStruct },
-          { id: 'code', label: say(['Code', 'Code']), color: '#fb7185', on: hasCode }
+          { id: 'structured', label: say(['Structuré', 'Structured']), color: 'var(--dsw-static-green-500,#22c55e)', on: hasStruct },
+          { id: 'code', label: say(['Code', 'Code']), color: 'var(--dsw-static-red-400,#f25a5a)', on: hasCode }
         ]
         const parts = []
         if (ctxStr !== '') parts.push(ctxStr)
@@ -45102,7 +45111,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               onClick: () => selectRail('kybernos')
             },
             wkSvg('kybernos'),
-            rail === 'kybernos' ? h('span', { className: 'kbmsl-rbar', style: { background: '#e67a2e' } }) : null),
+            rail === 'kybernos' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--kb-brand-kybernos,#e67a2e)' } }) : null),
             workerInstances.length > 0 ? h('span', { className: 'kbmsl-rdiv' }) : null,
             workerInstances.map((wi) => {
               const mc = kbGroupWorkerModels(wi.models).length
