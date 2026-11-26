@@ -2578,6 +2578,9 @@
     font-size: var(--kbmob-t-sub) !important;
     font-weight: 500 !important;
   }
+  [data-slot="sidebar"] [data-row-key^="overflow:"] {
+    font-size: var(--kbmob-t-sub) !important;
+  }
   [data-composer-card] [data-composer-input],
   [data-composer-card] [data-composer-placeholder],
   [data-composer-card] [data-composer-placeholder] *,
