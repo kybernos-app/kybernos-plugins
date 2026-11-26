@@ -3212,8 +3212,8 @@
           "page": true
         },
         "good": {
-          "fr": "Une étape qui demande ton accord attend sur l’écran de Kybernos : l’assistant ne peut jamais l’accepter à ta place. Les tâches qu’il donne apparaissent comme des conversations dans ta liste.",
-          "en": "A step that needs your approval waits on the Kybernos screen: the assistant can never accept it for you. The tasks it gives show up as conversations in your list."
+          "fr": "Kaby fait la tâche lui-même et écrit ses fichiers dans son dossier « Kaby MCP ». Aller plus loin attend ton accord sur l’écran de Kybernos : l’assistant ne peut jamais l’accepter à ta place.",
+          "en": "Kaby does the task itself and writes its files in its own folder, “Kaby MCP”. Going further waits for your approval on the Kybernos screen: the assistant can never accept it for you."
         }
       }
     },
