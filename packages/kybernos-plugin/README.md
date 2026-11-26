@@ -638,14 +638,16 @@ DSH does not keep the assembled prompt anywhere. Host code: loads at the next DS
 ## Chat header toggle
 
 A chat's header is busy: tags (Agent Team, Teams), the call button, the **Chat tools** menu, Journal / Trajectory tabs and a
-status line under the composer. Three buttons now sit right after the title: **pin / unpin**, **rename** and a
-**toggle** that folds all of that away. Folded (the default) shows the title, those three buttons, the header menu and
-the sidebar button; unfolded is DSH's own header. The state is kept per browser (`localStorage`, key
-`kybernos.chat-tools`).
+status line under the composer. The chat folds all of that away by default; unfolded is DSH's own header. Three actions go with
+it: **pin / unpin**, **rename** and **Show / Hide chat tools**. On an engine with a context menu they are the first rows of the
+header's « … » menu (`sessionHeader`, order 10) and the title keeps no button; without one they are three buttons right after the
+title. The state is kept per browser (`localStorage`, key `kybernos.chat-tools`).
 
 - Pin and rename make the same calls as the sidebar rows (`kbPinsToggle`, `session.rename`).
 - Folding from the Journal or Trajectory tab goes back to Chat first.
-- Never hidden: a call in progress (hang-up button) and a save problem (the « not saved » chip).
+- Never hidden: a call in progress (hang-up button), the question of a connected app (`connector-ask`), the plan limit warning
+  (`limit-strip`) and the team-space cue (`space-cue`).
+- Hidden under the composer while folded: every other chip, « files to save » included, and DSH's context ring.
 - Wide screens only: on a phone the header actions are parked by `kybernos-mobile`.
 
 ### Chat tools (the « + » of the header)
