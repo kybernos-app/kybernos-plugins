@@ -1076,6 +1076,11 @@
 .kbmob-where {
   display: none;
 }
+.kbmob-chatbar,
+.kbmob-chatmask,
+.kbmob-chatmenu {
+  display: none;
+}
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   .kbmob-sheet-mask {
     position: fixed;
@@ -1954,7 +1959,7 @@
    * which does nothing when tapped), the shell draws the sheet it opens */
   html.kb-app[data-kbmob-view="chat"] .kbmob-where {
     position: fixed;
-    top: calc(var(--kb-sat, env(safe-area-inset-top, 0px)) + 26px);
+    top: calc(var(--kb-sat, env(safe-area-inset-top, 0px)) + 34px);
     left: calc(var(--kbmob-where-left, 56px) - 10px);
     z-index: 44;
     display: inline-flex;
@@ -2336,5 +2341,174 @@
   [data-composer-card] input::placeholder,
   [data-composer-card] textarea::placeholder {
     font-size: var(--kbmob-t-row) !important;
+  }
+
+  /* THE CHAT'S HEADER (mock-up of 2026-11-26): the menu button, the title on one line, « New chat » and « … » (client.js). What the web's header also carries (the tabs, the session panel,
+   * « More actions », the right sidebar's button, the chips) is not drawn; on a view other than Chat the tabs stay, so that the way back stays; a call that is on keeps its hang-up. */
+  html[data-kbmob-view="chat"] [data-slot="conversation.header"] > header {
+    min-height: 62px !important;
+    padding: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px))) 108px 8px 62px !important;
+  }
+  html[data-kbmob-view="chat"] .kbmob-menu {
+    top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));
+    left: 8px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    corner-shape: round;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] > div:first-child {
+    min-height: 46px;
+    padding-inline-start: 0 !important;
+    align-items: center;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] > div:first-child > div:first-child,
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] {
+    flex: 1 1 0 !important;
+    justify-content: flex-start !important;
+    max-width: none !important;
+    margin-inline: 0 !important;
+    gap: 0 !important;
+    text-align: start;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] > div:first-child > div:first-child {
+    padding-inline: 6px 0 !important;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"]),
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"]),
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"]),
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"])) {
+    display: none !important;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] span {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--kbmob-t-row) !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+  }
+  html[data-kbmob-view="chat"] .kbmob-chatbar {
+    position: fixed;
+    top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));
+    right: 8px;
+    z-index: 45;
+    display: flex;
+  }
+  .kbmob-chatbar > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    corner-shape: round;
+    background: transparent;
+    color: var(--dsw-alias-label-primary, currentColor);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .kbmob-chatbar > button[hidden] {
+    display: none;
+  }
+  .kbmob-chatbar > button:active {
+    background: var(--dsw-alias-bg-layer-2, var(--kbmob-shadow));
+  }
+  .kbmob-chatbar [data-kb="mobile-chat-more"] svg {
+    stroke-width: 2.8;
+  }
+  body:has([data-slot="root"] > div:not([data-sidebar-collapsed])) .kbmob-chatbar,
+  body:has([data-slot="root"] > div[data-rightbar-fullscreen]) .kbmob-chatbar {
+    display: none;
+  }
+  /* its « … » menu: a small card under the button, not a sheet */
+  .kbmob-chatmask {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: block;
+    -webkit-tap-highlight-color: transparent;
+  }
+  div[role="menu"].kbmob-chatmenu {
+    position: fixed !important;
+    inset: calc(62px + var(--kb-sat, env(safe-area-inset-top, 0px))) 12px auto auto !important;
+    z-index: 1001 !important;
+    display: flex !important;
+    flex-direction: column;
+    width: 240px !important;
+    max-width: calc(100vw - 24px) !important;
+    padding: 8px !important;
+    border-radius: 22px !important;
+    background: var(--kbmob-sheet) !important;
+    box-shadow: 0 10px 40px var(--kbmob-shadow), 0 0 0 1px var(--kbmob-shadow) !important;
+    transform: none !important;
+  }
+  div[role="menu"].kbmob-chatmenu::before {
+    display: none;
+  }
+  div[role="menu"].kbmob-chatmenu > button[role="menuitem"] {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 58px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--dsw-alias-label-primary, currentColor);
+    font: inherit;
+    font-size: var(--kbmob-t-row);
+    text-align: start;
+    cursor: pointer;
+  }
+  div[role="menu"].kbmob-chatmenu > button[role="menuitem"] svg {
+    flex: none;
+  }
+  div[role="menu"].kbmob-chatmenu > button[role="menuitem"]:active {
+    background: var(--dsw-alias-bg-layer-2, var(--kbmob-shadow));
+  }
+  /* « Rename » is the web's own card (Enter saves, Escape or a tap outside closes): its other buttons stay out of sight */
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > [data-kb="chat-fold"]:has(> form) {
+    display: block !important;
+  }
+  html[data-kbmob-view="chat"] [data-kb="chat-fold"] > button {
+    display: none !important;
+  }
+  html[data-kbmob-view="chat"] [data-kb="chat-fold"] > form[role="dialog"] {
+    position: fixed !important;
+    inset: calc(70px + var(--kb-sat, env(safe-area-inset-top, 0px))) 12px auto 12px !important;
+    z-index: 1001 !important;
+    gap: 12px !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 16px !important;
+    border-radius: 22px !important;
+    background: var(--kbmob-sheet) !important;
+  }
+  html[data-kbmob-view="chat"] [data-kb="chat-fold"] > form[role="dialog"] > input {
+    flex: 1 0 100% !important;
+    height: 52px !important;
+    font-size: var(--kbmob-t-row) !important;
+  }
+  html[data-kbmob-view="chat"] [data-kb="chat-fold"] > form > button {
+    height: 46px !important;
+    margin-inline-start: auto;
+    padding: 0 24px !important;
+    border-radius: 23px !important;
+    font-size: var(--kbmob-t-sub) !important;
+  }
+  html[data-kbmob-view="chat"] [data-kb="chat-fold"] > form > [role="alert"] {
+    font-size: var(--kbmob-t-min) !important;
   }
 }

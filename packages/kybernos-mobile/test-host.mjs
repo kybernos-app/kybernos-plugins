@@ -48,7 +48,7 @@ console.log('the stylesheet')
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
   // Every rule that is not the button's own default lives under a media query: nothing applies on a desktop.
   const topLevel = withoutComments.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
-  check('the only rules outside a media query are the hidden buttons, the sheet, the drawer\'s dock and the where pill', topLevel.replace(/\s+/g, ' ').trim() === '.kbmob-menu { display: none; } .kbmob-sheet-mask, .kbmob-sheet, .kbmob-dock, .kbmob-where { display: none; }', topLevel.trim())
+  check('the only rules outside a media query are the hidden buttons, the sheet, the drawer\'s dock, the where pill and the chat header', topLevel.replace(/\s+/g, ' ').trim() === '.kbmob-menu { display: none; } .kbmob-sheet-mask, .kbmob-sheet, .kbmob-dock, .kbmob-where { display: none; } .kbmob-chatbar, .kbmob-chatmask, .kbmob-chatmenu { display: none; }', topLevel.trim())
   // a phone: at most 700 px wide, or lying down (at most 500 px high with a coarse pointer); a very narrow phone is a phone
   const phoneQuery = (q) => /max-width:\s*(700|600)px/.test(q) || (/max-height:\s*500px\)\s*and\s*\(pointer:\s*coarse/.test(q)) || /^\(max-width:\s*360px\)\s*$/.test(q.trim())
   check('every media query is a phone one', [...withoutComments.matchAll(/@media\s*([^{]+)\{/g)].every((m) => phoneQuery(m[1])))

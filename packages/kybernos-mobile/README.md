@@ -126,12 +126,13 @@ drew under the iPhone's home indicator.
   and after a turn of the screen, unless the person opened it.
 - A page's **title** is moved down when it would start under the menu button (the title row is marked
   `data-kbmob-lead`; the title is the page's `h1`, else the largest text of its first 110 px).
-- **Header**: one row of 56 px (DSH gives it 76 px for two rows): the title and the page-level actions (Teams, voice
-  call, "More actions", right bar). The tab row (Chat, Journal, Trajectory) is parked while Chat is the view shown, and
-  comes back on the other views; the sheet below lists the views. Agent Team, share,
-  chat ID, video call and call settings are **parked** (rendered, invisible, one pixel: DSH's popovers keep an anchor):
-  a tap on "More actions" opens a bottom sheet that lists them, with the composer's parked "/" , artifact and
-  execution-environment buttons, in DSH's own labels; its last row opens DSH's own menu. "Open in Finder" is dropped.
+- **Header** (700 px and below): one row of 56 px (DSH gives it 76 px for two rows). Agent Team, share, chat ID, video call and call
+  settings are **parked** (rendered, invisible, one pixel: DSH's popovers keep an anchor); "Open in Finder" is dropped.
+- **Chat header on a phone** (600 px and below, mock-up of 2026-11-26): the menu button, the title on one line, « New chat »
+  and « … » (drawn by `client.js`). « … » holds **Pin / Unpin** and **Rename**, done by the web's own buttons (the core
+  plugin's chat tools, kept in the page). No « Delete » (the engine deletes no chat; Archive stays in the drawer's row menu)
+  and no « Share chat » (public links need a server that does not offer them). The tabs (while Chat is the view), the session
+  panel, « More actions », the right sidebar's button and the chips are not drawn; a call that is on keeps its hang-up.
 - **Composer**: the field, then one row: add, **model (the name is readable)**, access, dictate, send. The "/" button,
   the artifact button and the default execution environment are parked (the sheet lists them; type "/" in the field);
   the input-device list is dropped; the environment shows in the row when it is not the default. The stats strip under

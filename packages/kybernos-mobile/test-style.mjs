@@ -496,4 +496,15 @@ ok('the pinned composer sits at the bottom of the screen: the engine\'s composer
   assert.ok(m !== null && m.index > cssSrc.indexOf('@media (max-width: 700px)') && m.index < lookStart, 'inside the phone block, beside the pinned card')
 })
 
+ok('the phone chat header (mock-up of 2026-11-26): title on one line, « New chat » and « … »; what the web header also carries is not drawn, a view other than Chat keeps its tabs, a call keeps its hang-up', () => {
+  assert.match(cssSrc, /\n\.kbmob-chatbar,\s*\.kbmob-chatmask,\s*\.kbmob-chatmenu \{\s*display: none;\s*\}/, 'off by default, at every width')
+  assert.match(look, /html\[data-kbmob-view="chat"\] \[data-slot="conversation\.header"\] > header \{\s*min-height: 62px !important;/)
+  assert.match(look, /> div:has\(\[role="tab"\]:first-child\[aria-selected="true"\]\),/, 'the tabs go only while Chat is the view')
+  assert.match(look, /\[data-slot="conversation\.session\.header\.actions"\] > :not\(\[data-kb="chat-fold"\]\):not\(\[data-act="hangup-header"\]\):not\(:has\(\[data-act="hangup-header"\]\)\) \{\s*display: none !important;/)
+  assert.match(look, /nav\[aria-label\] span \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'one line, cut with an ellipsis')
+  assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-chatbar,\s*body:has\(\[data-slot="root"\] > div\[data-rightbar-fullscreen\]\) \.kbmob-chatbar \{\s*display: none;/, 'not over the drawer nor over the right panel')
+  assert.match(look, /div\[role="menu"\]\.kbmob-chatmenu \{\s*position: fixed !important;\s*inset: calc\(62px[^}]*\) 12px auto auto !important;/, 'a card under the button, not a bottom sheet')
+  assert.match(look, /\[data-kb="chat-fold"\] > form\[role="dialog"\] > input \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'Rename is the web card, drawn at the phone size')
+})
+
 console.log(`\n${count} tests passed`)

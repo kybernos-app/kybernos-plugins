@@ -179,6 +179,14 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // The line icons of the chat's header and of its « … » menu (24 x 24, stroked).
+      const CHAT_ICONS = Object.freeze({
+        compose: ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z'],
+        more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+        pin: ['M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'],
+        rename: ['M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z', 'M15 5l4 4'],
+      })
+
       // ── what the shell can open: `KybernosCaps/<list>` in the user agent (docs/dev/kaby-mode-shell-contract.md §1b) ──
       const CAPS_RE = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/
       // `mode` (2026-11-20): the shell can switch between Simple and Advanced (the `set-mode` message, docs/dev/kaby-mode-shell-contract.md §9); only then does the page draw the line that asks for it.
@@ -329,7 +337,7 @@ window.__ModuleLoader__.load({
           try {
             const want = new Map()
             for (const l of layers) {
-              if (l.kind !== 'sheet' || l.el.matches('.kbmob-sheet')) continue
+              if (l.kind !== 'sheet' || l.el.matches('.kbmob-sheet, .kbmob-chatmenu')) continue
               let a = l.el.parentElement
               while (a !== null && a !== undefined && a !== doc.body) {
                 if (lifted.has(a)) want.set(a, lifted.get(a)) // a box already lifted reads `auto` (and `relative`): it stays in the set while the sheet is open
@@ -368,7 +376,7 @@ window.__ModuleLoader__.load({
           const layers = list()
           const depth = layers.length
           const top = depth > 0 ? layers[0].kind : ''
-          const dim = hooks.phone() && layers.some((l) => l.kind === 'sheet' && !l.el.matches('.kbmob-sheet'))
+          const dim = hooks.phone() && layers.some((l) => l.kind === 'sheet' && !l.el.matches('.kbmob-sheet, .kbmob-chatmenu'))
           showScrim(dim)
           lift(dim ? layers : [])
           syncHistory(depth)
@@ -1150,6 +1158,90 @@ window.__ModuleLoader__.load({
           // the engine reuses the blank chat that is already open and focuses nothing then (and a page under the drawer is inert): the field is given the focus here (see giveComposerFocus)
           try { giveComposerFocus(document, (fn, ms) => setTimeout(fn, ms)) } catch (err) { /* the engine's own focus, if any, stays the only one */ }
         }
+        // ── The chat's header on a phone (mock-up of 2026-11-26): the title on one line (mobile.css), then « New chat » and « … ». The « … » menu does what the web's header does, through the web's own buttons
+        // (the Kybernos plugin's chat tools, kept in the page and not drawn on a phone): Pin and Rename. The engine cannot delete a chat and a public link needs a server that does not offer it, so neither is listed.
+        let chatBar = null
+        let chatMenu = null
+        const foldButton = (act) => document.querySelector('[data-slot="conversation.session.header.actions"] [data-kb="chat-fold"] [data-act="' + act + '"]')
+        const closeChatMenu = () => {
+          if (chatMenu === null) return
+          const open = chatMenu
+          chatMenu = null
+          try { document.removeEventListener('keydown', open.onKey, true) } catch (err) { /* gone */ }
+          try { open.mask.remove(); open.menu.remove() } catch (err) { /* gone */ }
+          try { if (chatBar !== null) chatBar.lastChild.setAttribute('aria-expanded', 'false') } catch (err) { /* gone */ }
+        }
+        const openChatMenu = () => {
+          closeChatMenu()
+          const pin = foldButton('pin')
+          const rename = foldButton('rename')
+          if (pin === null && rename === null) return
+          const mask = document.createElement('div')
+          mask.className = 'kbmob-chatmask'
+          const menu = document.createElement('div')
+          menu.className = 'kbmob-chatmenu'
+          menu.setAttribute('role', 'menu')
+          menu.setAttribute('data-kb', 'mobile-chatmenu')
+          // the web's button is looked up again at the tap: the header is redrawn while the menu is open
+          const item = (act, paths, label) => {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.setAttribute('role', 'menuitem')
+            b.setAttribute('data-act', act)
+            b.appendChild(svgOf(paths, 24))
+            const t = document.createElement('span'); t.textContent = label; b.appendChild(t)
+            b.addEventListener('click', (e) => {
+              try { e.stopPropagation() } catch (err) { /* synthetic */ }
+              closeChatMenu()
+              try { const web = foldButton(act); if (web !== null) web.click() } catch (err) { /* the header went away */ }
+            })
+            menu.appendChild(b)
+          }
+          if (pin !== null) item('pin', CHAT_ICONS.pin, pin.getAttribute('aria-pressed') === 'true' ? kt('Désépingler', 'Unpin') : kt('Épingler', 'Pin'))
+          if (rename !== null) item('rename', CHAT_ICONS.rename, kt('Renommer', 'Rename'))
+          mask.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeChatMenu() })
+          // Escape closes it, which is also what Back does (the layers press it)
+          const onKey = (e) => { if (e !== null && e.key === 'Escape') { try { e.preventDefault(); e.stopPropagation() } catch (err) { /* synthetic */ } closeChatMenu() } }
+          document.addEventListener('keydown', onKey, true)
+          document.body.appendChild(mask)
+          document.body.appendChild(menu)
+          chatMenu = { mask, menu, onKey }
+          try { chatBar.lastChild.setAttribute('aria-expanded', 'true') } catch (err) { /* gone */ }
+        }
+        const buildChatBar = () => {
+          const el = document.createElement('div')
+          el.className = 'kbmob-chatbar'
+          el.setAttribute('data-kb', 'mobile-chatbar')
+          const make = (key, paths, run) => {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.setAttribute('data-kb', key)
+            if (key === 'mobile-chat-new') b.setAttribute('data-kb-keyboard', '') // the person asks to write: the field it opens keeps the focus and the keyboard rises
+            b.appendChild(svgOf(paths, 24))
+            b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } run() })
+            el.appendChild(b)
+            return b
+          }
+          make('mobile-chat-new', CHAT_ICONS.compose, () => { closeChatMenu(); startNewChat() })
+          make('mobile-chat-more', CHAT_ICONS.more, () => { if (chatMenu !== null) closeChatMenu(); else openChatMenu() }).setAttribute('aria-haspopup', 'menu')
+          document.body.appendChild(el)
+          return el
+        }
+        /** The bar is there in a conversation on a phone (not Kaby's own page, not Home, not a page of the menu). */
+        const syncChatBar = (view) => {
+          try {
+            if (view !== 'chat' || inKaby()) { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } return }
+            if (chatBar === null) chatBar = buildChatBar()
+            const nc = chatBar.firstChild
+            const more = chatBar.lastChild
+            mark(nc, 'aria-label', kt('Nouveau chat', 'New chat'))
+            mark(more, 'aria-label', kt('Actions du chat', 'Chat actions'))
+            // without the web's buttons there is nothing to list: no « … »
+            const none = foldButton('pin') === null && foldButton('rename') === null
+            if (more.hidden !== none) more.hidden = none
+          } catch (err) { /* the engine's header stays */ }
+        }
+        undo.push(() => { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } })
         /** The avatar: the web's account menu (below) opens from it. */
         let openAccountMenu = () => {}
         const buildDock = () => {
@@ -1235,12 +1327,13 @@ window.__ModuleLoader__.load({
         undo.push(() => { document.removeEventListener('click', onWorkspaceTap, true); if (dockEl !== null) { dockEl.remove(); dockEl = null } if (segOff !== null) { segOff(); segOff = null } if (segEl !== null) { segEl.el.remove(); segEl = null; mark(document.documentElement, 'data-kbmob-modeseg', null) } })
         const tick = () => {
           const root = document.documentElement
-          if (!phone()) { if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
+          if (!phone()) { syncChatBar(''); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
           syncMenu()
           const view = document.querySelector(HOME_MODE_SLOT) !== null ? 'home'
             : (document.querySelector('[data-composer-card]') !== null ? 'chat'
               : (document.querySelector('[data-slot="main"] .kb6-headrow') !== null ? 'page' : 'other'))
           if (root.getAttribute('data-kbmob-view') !== view) { root.setAttribute('data-kbmob-view', view); relabel() }
+          syncChatBar(view)
           syncWhere()
         }
         // ── « Where Kybernos runs » (menu C2): a pill under the chat's title, « ● On Kaby's computer ˅ », drawn here and only when the shell lists `where` (it lists it when more than one place exists)
