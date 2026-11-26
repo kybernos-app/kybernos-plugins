@@ -51,7 +51,7 @@ change it). A click on a choice changes the appearance at once.
     brackets in the tab title and the badge on the app icon, both drawn by `kybernos-pulse`. The Theme only publishes the value, as `data-kbth-counters="shown|hidden"` on `<html>` (set with the other `data-kbth-*` marks
     by `appliquerEffets`, so it is always there); `kybernos-pulse` reads it and is told of a change by the window event `kb-counters-change` (no DOM observer, so no `ui.dom` permission for pulse). Banners and the floating window are not part of it (Settings › Widget). The locked phone preset does not mention it.
   - `autoHideBars` (*Sidebar* panel, « Bars on hover », ON by default since 2026-10-22, owner's call; personal like the pills: never in a theme, a vibe or the dice): the collapsed
-    rail and the top bar of a chat slide out to an 8 px / 6 px sliver and come back when the pointer or the keyboard is in them, or while a popup
+    rail and the top bar of a chat slide out to an 8 px / 6 px sliver and come back when the pointer or the keyboard is in them (never in a window under 601 px wide: that is the phone's layout, whose header stays), or while a popup
     they opened is open (an open section of the rail is `aria-expanded` too, so only a popup trigger counts). Only under a pointer that can hover.
     The three columns of the shell grid are placed by hand while it is on so the chat takes the rail's column back without a reflow; no engine patch.
   - Your bubble is DSH's own token `--dsw-specific-bubble` (declared on `body` and `body[data-ds-dark-theme]`), through the same token layer
