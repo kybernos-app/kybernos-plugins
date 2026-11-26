@@ -1300,7 +1300,6 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-acc,.kbl-acc *{box-sizing:border-box}
 .kbl-acc .kbl-head{margin:0}
 .kbl-hero{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 16px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));border-radius:14px;background:var(--dsw-alias-bg-layer-1,transparent)}
-.kbl-hero[data-active="true"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 55%,transparent)}
 .kbl-tile{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;font-size:16px;font-weight:700;background:var(--dsw-alias-brand-primary,currentColor);color:var(--dsw-alias-label-primary-inverted,#fff)}
 .kbl-tile svg{width:20px;height:20px}
 .kbl-who{flex:1;min-width:190px;display:flex;flex-direction:column;gap:2px}
@@ -1310,7 +1309,7 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-tag{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap;background:var(--dsw-alias-interactive-bg-active,rgba(0,0,0,.08));color:var(--dsw-alias-label-secondary,inherit)}
 .kbl-tag.on{background:var(--dsw-alias-state-success-tertiary,rgba(34,197,94,.14));color:var(--dsw-alias-state-success-primary,#22c55e)}
 body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
-.kbl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap}
+.kbl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;font-weight:600;line-height:18px;cursor:pointer;white-space:nowrap}
 .kbl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .kbl-btn:disabled{cursor:not-allowed;opacity:.4}
 .kbl-btn.primary,.kbl-btn.primary:hover:not(:disabled){border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#4f7cff));color:var(--dsw-alias-label-primary-foreground,#fff)}
@@ -4673,8 +4672,8 @@ ${PADLOCK_CSS}
         const accSection = (key, title, text, ...rows) => h('section', { className: 'kbl-sec', 'data-kb': key },
           h('h3', { className: 'kbl-subtitle' }, title), h('p', { className: 'kbl-subtext' }, text), ...rows)
         const accTag = (text, on, kb) => h('span', { key: text, className: on === true ? 'kbl-tag on' : 'kbl-tag', 'data-kb': kb }, text)
-        /** The card of the Servers page: a mark, a name and a line, tags, one action. `lit`: the green edge of what is current. */
-        const accCard = ({ kb, mark, name, text, tags, action, lit, state }) => h('div', { className: 'kbl-hero', 'data-kb': kb, 'data-active': lit === true ? 'true' : undefined, 'data-state': state },
+        /** The card of the Servers page: a mark, a name and a line, tags, one action. */
+        const accCard = ({ kb, mark, name, text, tags, action, state }) => h('div', { className: 'kbl-hero', 'data-kb': kb, 'data-state': state },
           h('span', { className: 'kbl-tile', 'aria-hidden': 'true' }, mark),
           h('div', { className: 'kbl-who' },
             h('div', { className: 'kbl-name' }, name),
@@ -4875,7 +4874,7 @@ ${PADLOCK_CSS}
           // Always there, so that what appears in it is announced.
           const outcome = h('div', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-answer' },
             !top ? null : (answer.done === true
-              ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text, lit: true })
+              ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text })
               : accSmall('rfp-refused', answer.text)))
           const waiting = accStateCard(data, again, { loading: t('rfpLoading'), signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
           if (waiting !== null) return page(waiting, outcome)
@@ -4896,7 +4895,7 @@ ${PADLOCK_CSS}
             const ends = accDay(card.offer.ends_at, true)
             const left = card.people_left
             return accCard({
-              kb: 'rfp-offer', state: 'offer', mark: gift(), lit: true,
+              kb: 'rfp-offer', state: 'offer', mark: gift(),
               name: quotaFill(t('rfpOffer'), { amount: accMoney(card.offer.amount_usd) }),
               text: ends === null ? valid : valid + ' ' + quotaFill(t('rfpEnds'), { date: ends }),
               tags: [accTag(t('rfpRunning'), true), left === null ? null : accTag(left === 1 ? t('rfpCap1') : quotaFill(t('rfpCap'), { n: left }), false, 'rfp-capacity')].filter((tag) => tag !== null),
