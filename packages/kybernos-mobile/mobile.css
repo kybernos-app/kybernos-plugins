@@ -564,6 +564,10 @@
   [data-shortcut-modal="settings"] {
     flex-direction: column !important;
   }
+  /* A full page, on the chat's own background (mock-up of 2026-11-26): the cards are a tone above it. The engine's panel tone is the cards' own in the warm dark scheme, and they vanished. */
+  :root [data-shortcut-modal="settings"] {
+    background: var(--kbmob-bg) !important;
+  }
   /* the header row of a page (a button, the close cross) is 54 px high, its button 40 px lower than its top */
   [data-shortcut-modal="settings"] > div:nth-child(2) > div:first-child {
     height: auto !important;
