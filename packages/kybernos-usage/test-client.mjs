@@ -366,6 +366,25 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     globalThis.window.__KB_LANG_RESOLVE__ = prevLang
   }
 
+  // a window of nothing (a limit of zero): told in words, never as a share used, and nothing to wait for
+  {
+    const nothing = view(2592000, 100, { exhausted: true, empty: true })
+    const onCredit = view(2592000, 100, { empty: true, lifted: true })
+    ok('empty: the window carries it, and whether a team\'s cap set it', nothing.empty === true && nothing.cap === false && view(86400, 100, { exhausted: true, empty: true, scope: 'team' }).cap === true && view(18000, 10).empty === false)
+    ok('empty: refused calls are named by it, before a window that will open again', T.bindingWindow([usedUp(18000, 3), nothing]).empty === true && T.limitState(planOf([nothing])) === 'out')
+    ok('empty: paid from the credit, there is nothing to warn about', T.limitState(planOf([onCredit])) === null && T.bindingWindow([onCredit]) === null && T.limitState(planOf([onCredit, view(18000, 40)])) === 'ok')
+    globalThis.window.__KB_LANG_RESOLVE__ = () => 'fr'
+    const strip = (() => { T.planStore.value = planOf([nothing]); T.pitchStore.value = null; return T.LimitStrip({ useProjection: (k) => (k === 'modelSelection' ? { lastUsed: { provider: 'kybernos', model: 'glm' } } : undefined) }) })()
+    const flat = (n) => (n === null || n === undefined || n === false ? '' : typeof n !== 'object' ? String(n) : (n.kids || []).flat().map(flat).join(' '))
+    ok('empty: the strip says the plan has no allowance, never « used up » nor a time of return', strip !== null && /Ton plan n’a pas de quota propre\./.test(flat(strip)) && !/épuisée|Retour/.test(flat(strip)), flat(strip))
+    const list = JSON.stringify(T.LimitRows({ windows: [nothing, view(18000, 40)] }))
+    ok('empty: the list says « aucun quota » for it and draws one bar only, for the other window', list.includes('aucun quota') && !list.includes('100') && list.split('kybernos-usage-window').length === 2, list)
+    ok('empty: nothing is said of older use dropping out when no window can fill, and it stays when one does', T.RollingNote({ windows: [nothing] }) === null && T.RollingNote({ windows: [onCredit, nothing] }) === null
+      && /glissantes/.test(flat(T.RollingNote({ windows: [nothing, view(18000, 40)] }))) && /glissantes/.test(flat(T.RollingNote({ windows: [] }))) && src.split('h(RollingNote, ').length === 3)
+    T.planStore.value = undefined; T.pitchStore.value = undefined
+    globalThis.window.__KB_LANG_RESOLVE__ = prevLang
+  }
+
   // the next level of the plan comes from the cloud bundle (`window.__KB_UPGRADE__.pitch()`, tested there); the strip only words it
   const plus = { name: 'Plus', key: 'solo', price: '19 $', monthPrice: '24 $', yearly: true, times: 20, credits: 20000, fromCredits: 1000, alwaysOn: true, amount: 19, monthAmount: 24, currency: 'USD' }
   {

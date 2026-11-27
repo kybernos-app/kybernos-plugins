@@ -421,7 +421,7 @@
     "src": "dashboard_shop.webp",
     "width": 720,
     "height": 450,
-    "alt": "An online-shop dashboard: revenue, orders to ship, low stock and customers as cards, orders by status, products by category, the next orders to ship and the stock to reorder.",
+    "alt": "An online-shop dashboard: cards for revenue, orders to ship, low stock and customers, orders by status, products by category, next orders and stock to reorder.",
     "large": "large/dashboard_shop.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -439,7 +439,7 @@
     "src": "dashboard_hiring.webp",
     "width": 720,
     "height": 450,
-    "alt": "A recruitment dashboard: open jobs, candidates in play and placed, the oldest open job, candidates and missions by stage, where candidates come from and the next interviews.",
+    "alt": "A recruitment dashboard: open jobs, candidates in play and placed, oldest open job, candidates and missions by stage, candidate sources and next interviews.",
     "large": "large/dashboard_hiring.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -457,7 +457,7 @@
     "src": "dashboard_usage.webp",
     "width": 720,
     "height": 450,
-    "alt": "A usage dashboard: tokens over 14 days, models used, cache read and sessions as cards, a stacked chart of tokens per day by model, a donut by provider, tokens by model and the busiest sessions.",
+    "alt": "A usage dashboard: cards for 14-day tokens, models, cache read and sessions, daily tokens stacked by model, a provider donut, model totals and busiest sessions.",
     "large": "large/dashboard_usage.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -475,7 +475,7 @@
     "src": "dashboard_heatmap.webp",
     "width": 720,
     "height": 450,
-    "alt": "A usage overview: sessions, total tokens, active days, models used, tokens served from cache and the favourite model as cards, a calendar heatmap of 120 days of tokens, and a comparison with a short novel.",
+    "alt": "A usage overview: cards for sessions, tokens, active days, models, cached tokens and favourite model, a 120-day calendar heatmap and a short-novel comparison.",
     "large": "large/dashboard_heatmap.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -493,7 +493,7 @@
     "src": "dashboard_automations.webp",
     "width": 720,
     "height": 450,
-    "alt": "An automations dashboard: runs in 14 days, automations, failing now and never run as cards, runs per day with the failed ones in red, a donut of runs by automation, the week as a calendar and the latest runs.",
+    "alt": "An automations dashboard: cards for runs, automations, failing and never run, daily runs, failures in red, a donut by automation, a week calendar, latest runs.",
     "large": "large/dashboard_automations.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -511,7 +511,7 @@
     "src": "dashboard_pipeline.webp",
     "width": 720,
     "height": 450,
-    "alt": "A flow dashboard: a diagram from the schedule to the run, its success or failure and the files made, a live number on every step, a diagram of which automations fail and a chart of the hours they run.",
+    "alt": "A flow dashboard: a diagram from schedule to run, success or failure and files made, live numbers on every step, which automations fail and the hours they run.",
     "large": "large/dashboard_pipeline.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -529,7 +529,7 @@
     "src": "dashboard_teams.webp",
     "width": 720,
     "height": 450,
-    "alt": "An Agent Teams dashboard: teams defined, lessons recorded, skills installed and roles as cards, lessons per team and declared skills per team as bar charts, and the list of teams with what each does.",
+    "alt": "An Agent Teams dashboard: cards for teams, lessons, installed skills and roles, bar charts of lessons and declared skills per team, and what each team does.",
     "large": "large/dashboard_teams.webp",
     "largeWidth": 1280,
     "largeHeight": 800
@@ -763,7 +763,7 @@
     "src": "video_property_flythrough_r3.webp",
     "width": 720,
     "height": 450,
-    "alt": "A white villa with an infinity pool above a bay at golden hour, the villa name over it, a small floor plan at the top left and a list of features at the bottom right.",
+    "alt": "A white villa with an infinity pool above a bay at golden hour, the villa name over it and a small floor plan at the top left.",
     "large": "large/video_property_flythrough_r3.webp",
     "largeWidth": 1280,
     "largeHeight": 800

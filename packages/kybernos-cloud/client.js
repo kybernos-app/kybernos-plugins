@@ -199,6 +199,7 @@ window.__ModuleLoader__.load({
         quotaPaymentMember: ' Demande à un propriétaire ou à un admin de {name}.',
         quotaUsedUp: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé — il revient {when}.',
         quotaNoAllowance: 'Ton crédit est utilisé — cette offre n\'a pas de quota propre.',
+        quotaNoAllowanceCap: 'Un plafond fixé dans {name} ne te laisse aucun quota.',
         quotaUsedUpTeam: '{pct}\u00a0% du quota de {window} de {name} est utilisé — il revient {when}.',
         quotaNear: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé.',
         quotaNearTeam: '{pct}\u00a0% du quota de {window} de {name} est utilisé.',
@@ -264,6 +265,7 @@ window.__ModuleLoader__.load({
         winLast: 'Sur {window}',
         winBack: 'Revient {when}',
         winFull: 'Épuisé',
+        winNone: 'Aucun quota',
         winPayment: 'Paiement échoué',
         winUsed: '{pct}\u00a0% utilisé',
         planManage: 'Gérer',
@@ -643,6 +645,7 @@ window.__ModuleLoader__.load({
         quotaPaymentMember: ' Ask an owner or admin of {name}.',
         quotaUsedUp: '{pct}% of your {window} allowance{cap} is used — it comes back {when}.',
         quotaNoAllowance: 'Your credit is used up — this plan has no allowance of its own.',
+        quotaNoAllowanceCap: 'A cap set in {name} gives you no allowance.',
         quotaUsedUpTeam: '{pct}% of the {window} allowance of {name} is used — it comes back {when}.',
         quotaNear: '{pct}% of your {window} allowance{cap} is used.',
         quotaNearTeam: '{pct}% of the {window} allowance of {name} is used.',
@@ -708,6 +711,7 @@ window.__ModuleLoader__.load({
         winLast: 'Last {window}',
         winBack: 'Back {when}',
         winFull: 'Used up',
+        winNone: 'No allowance',
         winPayment: 'Payment failed',
         winUsed: '{pct}% used',
         planManage: 'Manage',
@@ -1342,7 +1346,6 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-acc,.kbl-acc *{box-sizing:border-box}
 .kbl-acc .kbl-head{margin:0}
 .kbl-hero{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 16px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));border-radius:14px;background:var(--dsw-alias-bg-layer-1,transparent)}
-.kbl-hero[data-active="true"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 55%,transparent)}
 .kbl-tile{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;font-size:16px;font-weight:700;background:var(--dsw-alias-brand-primary,currentColor);color:var(--dsw-alias-label-primary-inverted,#fff)}
 .kbl-tile svg{width:20px;height:20px}
 .kbl-who{flex:1;min-width:190px;display:flex;flex-direction:column;gap:2px}
@@ -1352,7 +1355,7 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-tag{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap;background:var(--dsw-alias-interactive-bg-active,rgba(0,0,0,.08));color:var(--dsw-alias-label-secondary,inherit)}
 .kbl-tag.on{background:var(--dsw-alias-state-success-tertiary,rgba(34,197,94,.14));color:var(--dsw-alias-state-success-primary,#22c55e)}
 body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
-.kbl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap}
+.kbl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;font-weight:600;line-height:18px;cursor:pointer;white-space:nowrap}
 .kbl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .kbl-btn:disabled{cursor:not-allowed;opacity:.4}
 .kbl-btn.primary,.kbl-btn.primary:hover:not(:disabled){border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#4f7cff));color:var(--dsw-alias-label-primary-foreground,#fff)}
@@ -1780,7 +1783,7 @@ ${PADLOCK_CSS}
       const cap = !team && w.scope === 'team' ? quotaFill(t('quotaCap'), { name }) : ''
       if (w.exhausted !== true) return quotaFill(t(team ? 'quotaNearTeam' : 'quotaNear'), { pct: w.used_percent, window, cap, name })
       // A window with a limit of zero never fills back (a Free space whose credit is spent): saying it « comes back » would promise what does not happen.
-      if (w.empty === true && !team) return t('quotaNoAllowance')
+      if (w.empty === true && !team) return w.scope === 'team' ? quotaFill(t('quotaNoAllowanceCap'), { name }) : t('quotaNoAllowance')
       const when = quotaWhen(w.resets_at, now, t) || quotaFill(t('quotaBackUnknown'), { window })
       return quotaFill(t(team ? 'quotaUsedUpTeam' : 'quotaUsedUp'), { pct: 100, window, cap, name, when })
     }
@@ -1805,7 +1808,7 @@ ${PADLOCK_CSS}
       const windows = quotaWindows(info)
       const out = quotaBlocking(windows)
       // Nothing used up: a gentle word when one window is close to it, nothing at all otherwise (the failing provider is another one).
-      const w = out !== null ? out : quotaMostUsed(windows.filter((x) => x.used_percent >= QUOTA_NEAR_PERCENT))
+      const w = out !== null ? out : quotaMostUsed(windows.filter((x) => x.empty !== true && x.used_percent >= QUOTA_NEAR_PERCENT))
       if (w === null) return null
       // How to go on. A balance of credits lifts the 30-day window only: the short ones (5 hours, 24 hours, 7 days) always apply (the terms, 7.2; budget-figures.ts on the server), so
       // a short window never promises credits (recette L2-38, decision DL-02) and says the two things that are true: change the plan (or the cap), or wait.
@@ -1825,7 +1828,8 @@ ${PADLOCK_CSS}
       const name = typeof ws.name === 'string' && ws.name !== '' ? ws.name : t('quotaWorkspace')
       const admin = ws.role === 'owner' || ws.role === 'admin'
       if (info.payment_blocked === true) return { percent: 100, level: 'full', title: quotaPaymentText(name, admin, t, ws.personal === true) }
-      const windows = quotaWindows(info)
+      // A window of nothing (a limit of zero) has no share to draw: « 100 % » there would say something was used up. The notice and the menu's card say it in words.
+      const windows = quotaWindows(info).filter((x) => x.empty !== true)
       const poolFirst = ws.personal !== true && admin
       const pool = windows.filter((x) => x.kind === 'pool')
       const own = windows.filter((x) => x.kind === 'member')
@@ -1865,6 +1869,8 @@ ${PADLOCK_CSS}
       const window = quotaWindowLabel(w.window_seconds, t)
       const when = full ? quotaWhen(w.resets_at, now, t) : null
       const cap = w.kind === 'member' && w.scope === 'team' ? quotaFill(t('quotaCap'), { name }) : ''
+      // Nothing to fill: no percent, no bar and no time of return.
+      if (w.empty === true) return { key, label, percent: null, level: full ? 'full' : 'ok', note: t('winNone') + cap, full, title: t('winNone') + cap }
       const note = (full ? (when !== null ? quotaFill(t('winBack'), { when }) : t('winFull')) : quotaFill(t('winLast'), { window })) + cap
       const percent = full ? 100 : Math.max(0, Math.min(100, Math.round(w.used_percent)))
       return { key, label, percent, level: winLevel(w), note, full, title: full && when === null ? quotaFill(t('quotaBackUnknown'), { window }) : note }
@@ -3342,9 +3348,9 @@ ${PADLOCK_CSS}
               ? h('span', { className: 'kbfp-use kbfp-pbar', 'data-level': meter.level },
                 h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': meter.percent, 'aria-label': card.title + ' · ' + quotaFill(t('accountRowUsed'), { pct: meter.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: meter.percent + '%' } })))
               : null,
-            card.rows.map((r, i) => h('div', { key: r.key + String(i), className: 'kbfp-mwin', 'data-kb': 'menu-plan-window', 'data-win': r.key, 'data-level': r.level, 'data-percent': String(r.percent), title: r.title },
-              h('div', { className: 'kbfp-mwinhead' }, h('span', null, r.label), h('span', { className: 'kbfp-usepct' }, r.percent + '%')),
-              barGardee
+            card.rows.map((r, i) => h('div', { key: r.key + String(i), className: 'kbfp-mwin', 'data-kb': 'menu-plan-window', 'data-win': r.key, 'data-level': r.level, 'data-percent': r.percent !== null ? String(r.percent) : undefined, title: r.title },
+              h('div', { className: 'kbfp-mwinhead' }, h('span', null, r.label), r.percent !== null ? h('span', { className: 'kbfp-usepct' }, r.percent + '%') : null),
+              barGardee && r.percent !== null
                 ? h('span', { className: 'kbfp-use', 'data-level': r.level },
                   h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': r.percent, 'aria-label': r.label + ' · ' + quotaFill(t('winUsed'), { pct: r.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: r.percent + '%' } })))
                 : null,
@@ -4859,8 +4865,8 @@ ${PADLOCK_CSS}
         const accSection = (key, title, text, ...rows) => h('section', { className: 'kbl-sec', 'data-kb': key },
           h('h3', { className: 'kbl-subtitle' }, title), h('p', { className: 'kbl-subtext' }, text), ...rows)
         const accTag = (text, on, kb) => h('span', { key: text, className: on === true ? 'kbl-tag on' : 'kbl-tag', 'data-kb': kb }, text)
-        /** The card of the Servers page: a mark, a name and a line, tags, one action. `lit`: the green edge of what is current. */
-        const accCard = ({ kb, mark, name, text, tags, action, lit, state }) => h('div', { className: 'kbl-hero', 'data-kb': kb, 'data-active': lit === true ? 'true' : undefined, 'data-state': state },
+        /** The card of the Servers page: a mark, a name and a line, tags, one action. */
+        const accCard = ({ kb, mark, name, text, tags, action, state }) => h('div', { className: 'kbl-hero', 'data-kb': kb, 'data-state': state },
           h('span', { className: 'kbl-tile', 'aria-hidden': 'true' }, mark),
           h('div', { className: 'kbl-who' },
             h('div', { className: 'kbl-name' }, name),
@@ -5061,7 +5067,7 @@ ${PADLOCK_CSS}
           // Always there, so that what appears in it is announced.
           const outcome = h('div', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-answer' },
             !top ? null : (answer.done === true
-              ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text, lit: true })
+              ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text })
               : accSmall('rfp-refused', answer.text)))
           const waiting = accStateCard(data, again, { loading: t('rfpLoading'), signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
           if (waiting !== null) return page(waiting, outcome)
@@ -5082,7 +5088,7 @@ ${PADLOCK_CSS}
             const ends = accDay(card.offer.ends_at, true)
             const left = card.people_left
             return accCard({
-              kb: 'rfp-offer', state: 'offer', mark: gift(), lit: true,
+              kb: 'rfp-offer', state: 'offer', mark: gift(),
               name: quotaFill(t('rfpOffer'), { amount: accMoney(card.offer.amount_usd) }),
               text: ends === null ? valid : valid + ' ' + quotaFill(t('rfpEnds'), { date: ends }),
               tags: [accTag(t('rfpRunning'), true), left === null ? null : accTag(left === 1 ? t('rfpCap1') : quotaFill(t('rfpCap'), { n: left }), false, 'rfp-capacity')].filter((tag) => tag !== null),

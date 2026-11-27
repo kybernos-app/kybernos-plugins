@@ -97,6 +97,11 @@ window.__ModuleLoader__.load({
         ownWeek: ['{cost} sur les 7 derniers jours', '{cost} in the last 7 days'],
         ownPartial: ['Les modèles sans prix ne sont pas comptés.', 'Models without a price are not counted.'],
         details: ['Détails', 'Details'],
+        noAllowance: ['aucun quota', 'no allowance'],
+        onCredit: ['crédit', 'credit'],
+        onCreditLine: ['Les appels sont payés sur ton crédit.', 'Calls are paid from your credit.'],
+        limitNone: ['Ton plan n’a pas de quota propre.', 'Your plan has no allowance of its own.'],
+        limitNoneCap: ['Un plafond fixé dans cette équipe ne te laisse aucun quota.', 'A cap set in this team gives you no allowance.'],
         planConnect: ['Connecte un compte Kybernos pour voir ton plan', 'Sign in to a Kybernos account to see your plan'],
         planConnectLine: ['Les limites, les crédits et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, credits and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
         planUnavailable: ['Le serveur ne répond pas. Les chiffres du plan reviendront avec lui.', 'The server is not answering. The plan’s figures will come back with it.'],
@@ -285,7 +290,8 @@ window.__ModuleLoader__.load({
             backAt = Date.now() + (at - now)
           }
         }
-        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), back, backAt, exhausted: w.exhausted === true, kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
+        // `empty`: a limit of zero. Nothing fills and nothing comes back: such a window is told in words, never as a share used. `cap`: a team's admin set it.
+        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), back, backAt, exhausted: w.exhausted === true, empty: w.empty === true, cap: w.scope === 'team', kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
       }
       /** A window named in a sentence: « 5 h », « 24 h », « 7 jours ». */
       const windowShort = (secs) => (secs <= 48 * 3600 ? L('windowHours', { n: Math.round(secs / 3600) }) : L('windowDays', { n: Math.round(secs / 86400) }))
@@ -298,15 +304,18 @@ window.__ModuleLoader__.load({
       // From this share of a window on, the chip turns amber and the strip under the composer says so (the same 75 % as the account menu and the quota notice).
       const LIMIT_NEAR = 75
       const tone = (pct) => (pct >= 100 ? 'err' : (pct >= LIMIT_NEAR ? 'warn' : 'ok'))
+      /** The windows that have something in them: the only ones with a share to tell. */
+      const filled = (windows) => windows.filter((w) => w.empty !== true)
       /**
        * The window that counts now. Calls are turned away until EVERY used-up window has room again, so among the used-up ones it is the one that opens LAST
        * (the web console and the quota notice name it the same way); with none used up, the busiest (the longer on a tie).
        */
       const bindingWindow = (windows) => {
         if (!Array.isArray(windows) || windows.length === 0) return null
-        const out = windows.filter((w) => w.exhausted === true).sort((a, b) => (b.backAt === null ? 0 : b.backAt) - (a.backAt === null ? 0 : a.backAt) || b.seconds - a.seconds)
+        // A used-up window of nothing never opens, so it comes before any that will.
+        const out = windows.filter((w) => w.exhausted === true).sort((a, b) => (b.empty === true ? 1 : 0) - (a.empty === true ? 1 : 0) || (b.backAt === null ? 0 : b.backAt) - (a.backAt === null ? 0 : a.backAt) || b.seconds - a.seconds)
         if (out.length > 0) return out[0]
-        return windows.slice().sort((a, b) => b.pct - a.pct || b.seconds - a.seconds)[0]
+        return filled(windows).sort((a, b) => b.pct - a.pct || b.seconds - a.seconds)[0] || null
       }
       /** 'out' while calls are turned away, 'near' from LIMIT_NEAR, 'ok' otherwise; null when there is nothing to say (signed out, no plan, payment, no figure). */
       const limitState = (plan) => {
@@ -600,9 +609,11 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           return () => window.removeEventListener('kybernos-lang-change', f)
         }, [])
       }
+      /** « Older use drops out » is true of a window that fills: with windows of nothing only, nothing ever comes back. */
+      const RollingNote = ({ windows }) => (windows.length > 0 && windows.every((w) => w.empty === true) ? null : h('p', { className: 'kbus-line' }, L('rolling')))
       const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => h('div', { key: i },
-        h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.pct + NB + '%'), w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
-        h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
+        h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
+        w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
       const dollars = (n) => { try { return new Intl.NumberFormat(lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n) } catch (e) { return '$' + n.toFixed(2) } }
       const BalanceRow = ({ usd }) => (usd === null ? null : h('div', { className: 'kbus-lim' },
         h('div', { className: 'kbus-r' }, h('span', null, L('balance')), h('span', { className: 'kbus-v' }, h('b', null, dollars(usd))))))
@@ -780,14 +791,17 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
 
         const tokens = isObj(usage) ? { u: usage.uncachedInputTokens | 0, o: usage.outputTokens | 0, cr: usage.cacheReadTokens | 0, cw: usage.cacheWriteTokens | 0 } : null
         const windows = isObj(plan) ? plan.windows : []
-        const worst = windows.length > 0 ? Math.max.apply(null, windows.map((w) => w.pct)) : null
+        const worst = filled(windows).length > 0 ? Math.max.apply(null, filled(windows).map((w) => w.pct)) : null
+        const nothing = windows.some((w) => w.empty === true && w.exhausted === true) // calls are refused and nothing will come back
         const kind = key === null ? null : kindOf(key, price === undefined ? null : price)
         const cost = kind === 'priced' && tokens !== null ? costOf(tokens, price) : null
         const overBudget = month !== null && month.budget && month.budget.usd !== null && month.spent >= month.budget.usd
 
         // What the chip says: the plan's busiest window on a Kybernos model, the session's cost on a key of one's own.
         let label = null; let cls = ''; let aria = ''
-        if (onPlan && worst !== null) { label = worst + NB + '%'; cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : ''); aria = L('pillPlan', { pct: label }) }
+        if (onPlan && nothing) { label = L('noAllowance'); cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; aria = L('pillPlan', { pct: label }) }
+        else if (onPlan && worst !== null) { label = worst + NB + '%'; cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : ''); aria = L('pillPlan', { pct: label }) }
+        else if (onPlan && windows.length > 0) { label = L('onCredit'); cls = 'is-muted'; aria = L('onCreditLine') }
         else if (!onPlan && key !== null && tokens !== null) {
           if (kind === 'free') { label = L('gratis'); cls = 'is-muted'; aria = L('free') }
           else if (kind === 'unknown') { label = L('unknownChip'); cls = 'is-muted'; aria = L('priceUnknown') }
@@ -812,14 +826,14 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               : h('div', null,
                 h('div', { className: 'kbus-hd' }, h('span', null, plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName'))),
                 h(LimitRows, { windows }),
-                h('p', { className: 'kbus-line' }, L('rolling')),
+                h(RollingNote, { windows }),
                 plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { usd: plan.usd })) : null),
           onPlan ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
           h('p', { className: 'kbus-line' }, L('detailHint')))
 
         return h('span', { className: 'kbus-wrap', ref: wrap, 'data-kb': 'usage-chip' },
           h('button', { type: 'button', className: 'kbus-pill ' + cls, 'aria-expanded': open ? 'true' : 'false', 'aria-haspopup': 'dialog', 'data-kb': 'kybernos-usage-pill', 'data-act': 'toggle', title: aria, onClick: () => setOpen(!open) },
-            h('span', { className: 'kbus-ico' }, onPlan ? h(Ring, { pct: worst }) : svg(ICON.coin)),
+            h('span', { className: 'kbus-ico' }, onPlan ? h(Ring, { pct: nothing || worst === null ? 0 : worst }) : svg(ICON.coin)),
             h('span', { className: 'kbus-n' }, label)),
           card)
       }
@@ -964,9 +978,10 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
             plan.windows.map((w, i) => {
               const back = opensSentence(w, Date.now())
               return h('div', { key: i, className: 'kbus-card' },
-                h('div', { className: 'kbus-r' }, h('span', null, windowName(w)), h('span', { className: 'kbus-v' }, L('used', { pct: w.pct + (isFrench() ? NB : '') + '%' }))),
-                h('div', { className: 'kbus-meter ' + (w.exhausted || w.pct >= 100 ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : '')), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })),
-                back !== null ? h('p', { className: 'kbus-line' }, back) : null)
+                h('div', { className: 'kbus-r' }, h('span', null, windowName(w)), h('span', { className: 'kbus-v' }, w.empty === true ? L('noAllowance') : L('used', { pct: w.pct + (isFrench() ? NB : '') + '%' }))),
+                // a window of nothing: no bar, and nothing comes back
+                w.empty === true ? null : h('div', { className: 'kbus-meter ' + (w.exhausted || w.pct >= 100 ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : '')), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })),
+                w.empty !== true && back !== null ? h('p', { className: 'kbus-line' }, back) : null)
             }),
             h('div', { className: 'kbus-card kbus-need' }, canBuy
               ? [h('h4', { key: 't' }, L('needMore')), h('button', { key: 'b', type: 'button', className: 'kbus-btn', 'data-act': 'see-plans', onClick: () => openPlans(plan) }, L('seePlans'))]
@@ -1081,7 +1096,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('div', { className: 'kbus-cards' }, planCards(), ownCard()),
           h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
             h('summary', null, L('details')),
-            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { usd: plan.usd }), h('p', { className: 'kbus-line' }, L('rolling')))) : null,
+            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { usd: plan.usd }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
             h('div', { className: 'kbus-sec' },
               h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
@@ -1165,7 +1180,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         return h('div', { className: 'kbus-strip out', role: 'status', 'data-kb': 'limit-strip', 'data-state': 'out' },
           h('div', { className: 'kbus-strip-row' },
             h(Ring, { pct: 100 }),
-            h('span', { className: 'kbus-strip-t' }, h('b', null, L('limitOut', { window: w.short })), back !== null ? ' ' + back : '')),
+            h('span', { className: 'kbus-strip-t' }, h('b', null, w.empty !== true ? L('limitOut', { window: w.short }) : (w.cap === true ? L('limitNoneCap') : L('limitNone'))), w.empty !== true && back !== null ? ' ' + back : '')),
           h('div', { className: 'kbus-paths' },
             offer !== null ? h('button', { type: 'button', className: 'kbus-path primary', 'data-kb': 'limit-upgrade', onClick: () => openPlans(plan) },
               h('b', null, L('limitUpgrade', { name: offer.name })), upgradeSub !== null ? h('small', null, upgradeSub) : null) : null,
@@ -1179,7 +1194,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.
