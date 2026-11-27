@@ -43,6 +43,7 @@ const IMAGE = /^(?:large\/)?[a-z0-9][a-z0-9_-]{0,63}\.webp$/
 const VIDEO = /^(?:video\/[a-z0-9][a-z0-9_-]{0,63}\.mp4|audio\/[a-z0-9][a-z0-9_-]{0,63}\.mp3)$/
 const KINDS = ['template', 'start', 'prompt']   // `prompt`: a card made of text only (the summary of a ready-made prompt in `line`, the prompt itself in `prompt`): a click puts the prompt in the composer
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/
+const PLAY_MAX = 300
 
 const obj = (v) => (v !== null && v !== undefined && typeof v === 'object' && !Array.isArray(v) ? v : null)
 /** A short plain text: control characters and the line separators out, clipped. */
@@ -54,6 +55,15 @@ export const shelfImageName = (v) => (typeof v === 'string' && IMAGE.test(v) ? v
 
 /** A sample file name the catalogue may carry: `video/<id>.mp4` (a clip) or `audio/<id>.mp3` (a spoken or musical sample), nothing that climbs out of the folder. */
 export const shelfVideoName = (v) => (typeof v === 'string' && VIDEO.test(v) ? v : '')
+
+/** The address where an example can be tried (a game's own page): https, no user name or password, no space or control character, at most `PLAY_MAX` characters; anything else is left out. */
+export const shelfPlayUrl = (v) => {
+  if (typeof v !== 'string' || !v.startsWith('https://') || /[\u0000-\u0020\u007f-\u009f\u2028\u2029\\]/.test(v)) return ''
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && u.username === '' && u.password === '' && u.href.length <= PLAY_MAX ? u.href : ''
+  } catch (e) { return '' }
+}
 
 const cleanImage = (v) => {
   const i = obj(v)
@@ -128,6 +138,8 @@ const cleanTemplate = (t, typeIds) => {
   if (audio !== null) out.audio = audio
   const made = cleanMade(e.made)
   if (made !== null) out.made = made
+  const play = shelfPlayUrl(e.play)
+  if (play !== '') out.play = play
   if (Array.isArray(e.tables)) {
     const tables = e.tables.slice(0, 12).map((x) => text(x, 30)).filter((x) => x !== '')
     if (tables.length > 0) {

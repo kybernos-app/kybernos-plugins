@@ -7114,6 +7114,14 @@ const kbNcAudio = (e) => {
 }
 /** The address of an audio example's sample sound on this machine: the host route that serves the clips serves it too, and keeps it once someone has played it. */
 const kbNcAudioUrl = (e) => { const a = kbNcAudio(e); return a === null ? '' : '/kybernos/templates-video?f=' + encodeURIComponent(a.src) }
+/** Where an example can be tried (a game's page), or ''. https only, the host's own rule again. '' too in the Kybernos app's full mode on the phone's engine: that app only opens a new window
+ *  on the product's own addresses (the app's `decideWindow`), so the button would do nothing there. `ua` is the browser's user agent. */
+const kbNcPlayUrl = (e, ua) => {
+  const p = kbNcObj(e) === null ? '' : e.play
+  if (typeof p !== 'string' || !p.startsWith('https://') || p.length > 300) return ''
+  const a = typeof ua === 'string' ? ua : ''
+  return /KybernosHost\//.test(a) && !/KabyMode\/|KybernosPlace\/cloud/.test(a) ? '' : p
+}
 /** A generated PICTURE example: its `prompt` is exactly what the model was given, so « Use this prompt » and « Remix » make sense. A video example's `prompt` is the request that
  *  starts its skill (the sample's own prompt is `made.prompt`), so it keeps « Use this request ». */
 const kbNcPromptMode = (e) => kbNcObj(e) !== null && kbNcObj(e.made) !== null && kbNcObj(e.video) === null && kbNcObj(e.audio) === null
@@ -30362,7 +30370,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const trap = (ev) => {
         if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); try { ev.nativeEvent.stopImmediatePropagation() } catch (x) { /* synthetic only */ } dp.onClose(); return }
         if (ev.key !== 'Tab') return
-        const f = Array.from(ev.currentTarget.querySelectorAll('button:not([disabled])'))
+        const f = Array.from(ev.currentTarget.querySelectorAll('button:not([disabled]),a[href]'))
         if (f.length === 0) return
         if (ev.shiftKey === true && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus() }
         else if (ev.shiftKey !== true && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus() }
@@ -30372,6 +30380,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const made = kbNcObj(e.made)
       const madeLine = kbNcMadeLine(made, kbt('kbnc.sh.madewith'), kbt('kbnc.sh.seed'))
       const promptMode = kbNcPromptMode(e)
+      const playUrl = kbNcPlayUrl(e, typeof navigator === 'object' && navigator !== null ? navigator.userAgent : '')
       const clip = kbNcVideoUrl(e)
       const wave = kbNcAudio(e)
       const media = clip !== '' || wave !== null
@@ -30410,6 +30419,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               h('ul', { className: 'kb8-sh-list' }, inside.map((x, i) => h('li', { key: i }, h('b', null, x.t), h('span', null, x.d)))),
               h('div', { className: 'kb8-sh-acts' },
                 h('button', { type: 'button', className: 'kb8-sh-btn pri', 'data-kb': 'newchat-example-use', disabled: st.phase === 'busy', onClick: primary }, label),
+                playUrl === '' ? null : h('a', { className: 'kb8-sh-btn', href: playUrl, target: '_blank', rel: 'noopener noreferrer', title: playUrl, 'data-kb': 'newchat-example-playlink' }, kbt('kbnc.sh.playgame')),
                 promptMode && isApp === false ? h('button', { type: 'button', className: 'kb8-sh-btn', 'data-kb': 'newchat-example-remix', onClick: () => dp.onFill(e.type, kbNcRemixText(kbt('kbnc.sh.remixpre'), e, kbt('kbnc.sh.remixpost'))) }, kbt('kbnc.sh.remix')) : null,
                 isApp ? h('button', { type: 'button', className: 'kb8-sh-btn', 'data-kb': 'newchat-example-adapt', disabled: st.phase === 'busy', onClick: () => dp.onFill(e.type, kbNcAdaptText(kbt('kbnc.sh.adaptpre'), e, kbt('kbnc.sh.adaptpost'))) }, kbt('kbnc.sh.adapt')) : null),
               status === '' ? null : h('p', { className: 'kb8-sh-status' + (st.phase === 'fail' ? ' bad' : ''), role: st.phase === 'fail' ? 'alert' : 'status' }, status),
@@ -30805,6 +30815,8 @@ html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !importan
 .kb8-sh-btn.pri{border-color:transparent;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .kb8-sh-btn.pri:hover{background:var(--dsw-alias-brand-primary);filter:brightness(1.08)}
 .kb8-sh-btn:disabled{opacity:.55;cursor:default}
+a.kb8-sh-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+a.kb8-sh-btn:visited{color:var(--dsw-alias-label-primary)}
 .kb8-sh-status{margin:0;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kb8-sh-status.bad{color:var(--dsw-alias-state-error-primary)}
 .kb8-sh-note{margin:0;font-size:12px;color:var(--dsw-alias-label-secondary)}

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SHELF_PUBLIC_BASE, SHELF_SCHEMA, createShelf, shelfBundled, shelfImageName, shelfValidate, shelfVideoAnswer, shelfVideoName } from './templates-shelf.mjs'
+import { SHELF_PUBLIC_BASE, SHELF_SCHEMA, createShelf, shelfBundled, shelfImageName, shelfPlayUrl, shelfValidate, shelfVideoAnswer, shelfVideoName } from './templates-shelf.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -486,6 +486,28 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   const idx = readFileSync(join(here, 'index.js'), 'utf8')
   assert.ok(idx.includes('publicBase: typeof process.env.KYBERNOS_TEMPLATES_BASE') && idx.includes('SHELF_PUBLIC_BASE'))
   ok('the public bucket is asked first (a path in its address is kept), the server second; a 404 or a silent bucket falls through; only https or the loopback is asked')
+}
+
+// 8. `play`: where an example can be tried. https only, bounded, no user name; a bad address costs the field, never the example
+{
+  const base = JSON.parse(readFileSync(join(here, 'templates-fallback.json'), 'utf8'))
+  const one = (play) => shelfValidate(Object.assign({}, base, { templates: [Object.assign({}, base.templates[0], { play })] })).templates
+  const good = 'https://games.example.test/games/ember-isle?level=2#start'
+  assert.equal(one(good)[0].play, good, 'an https address is kept as it is')
+  assert.equal(shelfPlayUrl('https://games.example.test'), 'https://games.example.test/')
+  const bad = [undefined, null, 7, ['https://a.test/'], '', 'http://games.example.test/g', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', '//games.example.test/g', 'https:games.example.test', 'HTTPS://games.example.test/',
+    'https://', 'https://user:pw@games.example.test/', 'https://user@games.example.test/', ' https://games.example.test/', 'https://games.example.test/a b', 'https://games.example.test/\n', 'https://games.example.test\\@evil.test/',
+    'https://games.example.test/' + 'a'.repeat(300), 'https://games.example.test/' + '\u00e9'.repeat(120)]
+  for (const v of bad) {
+    const list = one(v)
+    assert.equal(list.length, 1, 'the example stays: ' + JSON.stringify(v))
+    assert.equal(list[0].play, undefined, 'no address: ' + JSON.stringify(v))
+  }
+  // the plan of the game lot: every cell has an address the host keeps, and a still
+  const plan = JSON.parse(readFileSync(join(here, '..', '..', 'docs', 'dev', 'templates-lots', 'game-1.json'), 'utf8'))
+  assert.equal(plan.type, 'game')
+  assert.ok(plan.cells.length > 0 && plan.cells.every((c) => typeof c.still === 'string' && shelfPlayUrl(c.play) === c.play && c.request.length <= 700))
+  ok('an example\'s play address is https only and bounded; a bad one is left out and the example stays; the game plan\'s addresses pass')
 }
 
 console.log('\n' + pass + ' groups passed')

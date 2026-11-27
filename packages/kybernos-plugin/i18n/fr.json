@@ -1198,6 +1198,7 @@
   "kbnc.sh.madewith": "Fait avec",
   "kbnc.sh.seed": "graine",
   "kbnc.sh.play": "Lire l’exemple",
+  "kbnc.sh.playgame": "Jouer",
   "kbnc.sh.pause": "Pause",
   "kbnc.sh.noclip": "Cet exemple ne peut pas être lu pour l’instant.",
   "kbnc.sh.sample": "Prompt de l’exemple",

@@ -159,6 +159,10 @@ Eight real dashboards replace the nine placeholders of the type (cash flow, supp
 - **The request starts the skill `dashboard-builder`** and names only what a widget can show; the template ones ask which table holds the data and fall back to the sample rows, said to be a sample.
 - Build: `node scripts/templates-lot.mjs docs/dev/templates-lots/dashboard-1.json --from <dir with stills/> --base <the public catalogue.json> --fallback --install` (public base, like every lot).
 
+### A still lot: the games (`game-1.json`)
+
+The Game examples are captures of games that are online. An example may carry `play`, the address where it can be tried: https only, no user name, at most 300 characters (anything else is left out, the example stays). The dialog then shows « Play » beside « Use this request » and opens the address in a new tab (`noopener noreferrer`); the Kybernos app in full mode on the phone's own engine shows no button, because it only opens a new window on the product's own addresses. Only a still lot copies `play` from its plan.
+
 ### The audio lot (`audio-2.json`): a wave player, and two films
 
 Six cards fill the type: **three sounds** played by a wave player (no picture, no video), **two films** that were kept from the first audio lot (guided breathing, bedtime story: a voice and music over a scrolling wave or watercolours, played by the Play button like any clip) and **a card of text**.

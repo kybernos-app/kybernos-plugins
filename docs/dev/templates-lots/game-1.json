@@ -1,0 +1,42 @@
+{
+  "name": "game-1",
+  "type": "game",
+  "note": "The Game examples of the shelf: a STILL lot of the real games published on the Kybernos arcade (https://arcade-xi-ten.vercel.app). Every picture is the arcade's own thumbnail (a capture of the game), never a generated image. `play` is the live address of the game.",
+  "cells": [
+    {
+      "id": "game_ember_isle",
+      "still": "ember-isle.jpg",
+      "play": "https://arcade-xi-ten.vercel.app/games/ember-isle",
+      "request": "Make a 3D turn-based strategy game on a floating island at sunset: two armies of five on hexes, take three beacons before the computer does; knight beats archer, archer beats mage, mage beats knight. Tap or click, phone first, with a start card, a help panel and step-by-step hints.",
+      "entry": { "name": "Ember Isle", "tag": "Strategy", "line": "Take three beacons before the computer does.", "meta": "Playable", "alt": "A floating island at sunset with two small armies on hexes" }
+    },
+    {
+      "id": "game_neon_drift",
+      "still": "neon-drift.jpg",
+      "play": "https://arcade-xi-ten.vercel.app/games/neon-drift",
+      "request": "Make a 3D endless neon racing game that runs in the browser: dodge the traffic, drift for points, keyboard and touch controls, with a start card and a help panel.",
+      "entry": { "name": "Neon Drift", "tag": "Racing", "line": "An endless neon race: dodge, drift and score.", "meta": "Playable", "alt": "A car racing on a neon road at night" }
+    },
+    {
+      "id": "game_night_shift",
+      "still": "night-shift.jpg",
+      "play": "https://arcade-xi-ten.vercel.app/games/night-shift",
+      "request": "Make a 3D open-city night driving game: get out on foot, take a car, deliver the parcels before the timer ends and shake off the police, with a minimap and traffic.",
+      "entry": { "name": "Night Shift", "tag": "Open city", "line": "Deliver the parcels at night and shake off the police.", "meta": "Playable", "alt": "A car in an open city at night with a minimap" }
+    },
+    {
+      "id": "game_dock_9",
+      "still": "dock-9.jpg",
+      "play": "https://arcade-xi-ten.vercel.app/games/dock-9",
+      "request": "Make a 3D warehouse game with robots: I set the team, the restock threshold and the priorities for a five-minute shift, then a debrief computed from my own run shows what my rules cost.",
+      "entry": { "name": "Dock 9", "tag": "Business", "line": "Set the rules of a robot warehouse, then see their cost.", "meta": "Playable", "alt": "A daylight warehouse with robots and live figures" }
+    },
+    {
+      "id": "game_slingshot",
+      "still": "slingshot.jpg",
+      "play": "https://arcade-xi-ten.vercel.app/games/slingshot",
+      "request": "Make a 3D learning game where I raise a probe to a higher orbit with as little fuel as possible: the dotted path is the one the physics will fly, and the score compares me with the textbook solution.",
+      "entry": { "name": "Slingshot", "tag": "Learning", "line": "Raise your orbit with as little fuel as possible.", "meta": "Playable", "alt": "A probe orbiting a planet with its dotted predicted path" }
+    }
+  ]
+}

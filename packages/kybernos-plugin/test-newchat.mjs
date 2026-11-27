@@ -21,7 +21,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
 const a = src.indexOf('// KB-NEWCHAT-BEGIN')
 const b = src.indexOf('// KB-NEWCHAT-END')
 assert.ok(a > 0 && b > a, 'the KB-NEWCHAT block exists')
-const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMPLATES, KB_NC_ART, kbNcCols, KB_NC_WORDS, kbNcTemplates, kbNcChapters, KB_NC_PHONE_SLIDER, KB_NC_PHONE_ORDER, KB_NC_PHONE_ADVANCED, KB_NC_PHONE_COUNT, kbNcPhoneCards, kbNcDetect, kbNcFill, kbNcSuggest, kbNcAccentSource, kbNcCloud, kbNcDot, kbNcActions, kbNcRefusalKey, kbNcIsNativeSchedules, kbNcHideNative, KB_NC_HERO_COUNT, kbNcPickLine, kbNcCat, kbNcKits, kbNcExamples, kbNcPicUrl, kbNcStructure, kbNcAdaptText, kbNcRemixText, kbNcMadeLine, kbNcVideoUrl, kbNcPromptMode, KB_NC_DB_SEL })')
+const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMPLATES, KB_NC_ART, kbNcCols, KB_NC_WORDS, kbNcTemplates, kbNcChapters, KB_NC_PHONE_SLIDER, KB_NC_PHONE_ORDER, KB_NC_PHONE_ADVANCED, KB_NC_PHONE_COUNT, kbNcPhoneCards, kbNcDetect, kbNcFill, kbNcSuggest, kbNcAccentSource, kbNcCloud, kbNcDot, kbNcActions, kbNcRefusalKey, kbNcIsNativeSchedules, kbNcHideNative, KB_NC_HERO_COUNT, kbNcPickLine, kbNcCat, kbNcKits, kbNcExamples, kbNcPicUrl, kbNcStructure, kbNcAdaptText, kbNcRemixText, kbNcMadeLine, kbNcPlayUrl, kbNcVideoUrl, kbNcPromptMode, KB_NC_DB_SEL })')
 
 // 1. the 16 types, in the four chapters of the shelf; each is offered only when the bundle it needs is installed
 {
@@ -538,6 +538,12 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.equal(api.kbNcMadeLine(undefined, 'Made with', 'seed'), '', 'an example that was not generated has no such line')
   assert.equal(api.kbNcMadeLine({ label: 'x' }, 'Made with', 'seed'), '')
   // a video example: its clip is asked of the host by name; its prompt is a request (no « Use this prompt » / Remix), unlike a generated picture's
+  const game = { play: 'https://games.example.test/g' }
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 (Macintosh) Safari'), game.play, 'a browser, computer or phone')
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KabyMode/1 KybernosPlace/local'), game.play, 'the app in Simple sends a new window to the system browser')
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/cloud'), game.play, 'a cloud computer in the app too')
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/local'), '', 'the app in full mode refuses that window: no dead button')
+  for (const e of [{}, null, { play: '' }, { play: 'http://games.example.test/' }, { play: 'javascript:alert(1)' }, { play: 7 }, { play: 'https://a.test/' + 'a'.repeat(300) }]) assert.equal(api.kbNcPlayUrl(e, ''), '')
   assert.equal(api.kbNcVideoUrl({ video: { src: 'video/video_a.mp4' } }), '/kybernos/templates-video?f=video%2Fvideo_a.mp4')
   assert.equal(api.kbNcVideoUrl({ image: { src: 'a.webp' } }), '')
   assert.equal(api.kbNcVideoUrl({ video: { src: '' } }), '')
@@ -558,6 +564,8 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.ok(/seam\.add\(kit\.id, \{ sample: true, kit: true \}\)/.test(d), 'a template with a kit is made through the Apps seam, with its sample rows and its kit, as the Apps page does')
   assert.ok(!/setDraft|submit/.test(d), 'the dialog never touches the composer or sends: the page does, through kbNcFill')
   assert.ok(/e\.kind === 'template'/.test(d) && /kit\.have === true/.test(d), 'an app that already exists is opened, not made twice')
+  assert.ok(/playUrl === '' \? null : h\('a', \{[^\n]*href: playUrl, target: '_blank', rel: 'noopener noreferrer'[^\n]*'data-kb': 'newchat-example-playlink' \}, kbt\('kbnc\.sh\.playgame'\)\)/.test(d), 'Play is a link that opens a new tab with no way back to this page')
+  for (const [lang, word] of [['en', 'Play'], ['fr', 'Jouer']]) assert.equal(JSON.parse(readFileSync(join(I18N_DIR, lang + '.json'), 'utf8'))['kbnc.sh.playgame'], word)
   assert.ok(/kbNcVideoUrl\(e\)/.test(d) && /'data-kb': 'newchat-example-play'/.test(d) && /playPair\[1\]\('playing'\)/.test(d), 'a clip is only asked of the host once someone presses Play')
   assert.ok(/h\('video',/.test(d) && /onError: \(\) => playPair\[1\]\('failed'\)/.test(d) && /kbnc\.sh\.noclip/.test(d), 'a clip that cannot be read says so, and the first frame comes back')
   ok('the examples: only what this install can serve, pictures from the host, the structure of an App, the dialog is a modal that never sends and opens the Apps page on the app it made')
