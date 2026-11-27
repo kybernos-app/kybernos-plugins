@@ -3737,7 +3737,7 @@ body:not([data-ds-dark-theme]) .kbth-pill.ok{color:var(--dsw-alias-label-primary
    having to guess it or to redraw. Every ink exceeds 5:1 on layer 1 of its scheme (tested). */
 .kbth-gr-ok{--kbth-ink:#4ED17E}
 .kbth-gr-warn{--kbth-ink:#F7AD31}
-.kbth-gr-err{--kbth-ink:#F25A5A}
+.kbth-gr-err{--kbth-ink:#F56C6C}
 body:not([data-ds-dark-theme]) .kbth-gr-ok{--kbth-ink:#15803D}
 body:not([data-ds-dark-theme]) .kbth-gr-warn{--kbth-ink:#B45309}
 body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B91C1C}
