@@ -94,4 +94,15 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
   ok('« Show N more sessions » reads « chats »; « Show less » and other languages are left alone')
 }
 
+// The sentences of the phone menu's chat list are in the packs shipped ready (seen mixed with English in a Spanish preview, 2026-11-27)
+{
+  const here = dirname(fileURLToPath(import.meta.url))
+  const english = { 'menu.newchat': 'New chat', 'menu.projects': 'Workspaces', 'kbui.projects': 'Workspaces', 'Afficher {n} chats de plus': 'Show {n} more chats', 'Afficher 1 chat de plus': 'Show 1 more chat' }
+  for (const lang of ['es', 'ar']) {
+    const pack = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', lang + '.pack.json'), 'utf8'))
+    for (const [key, en] of Object.entries(english)) assert.ok(typeof pack.kb[key] === 'string' && pack.kb[key] !== '' && pack.kb[key] !== en, lang + ' says « ' + key + ' » in its own words: ' + pack.kb[key])
+  }
+  ok('the phone menu\'s « New chat », « Workspaces » and « Show more chats » are translated in the shipped es and ar packs')
+}
+
 console.log('\n' + pass + ' checks passed')
