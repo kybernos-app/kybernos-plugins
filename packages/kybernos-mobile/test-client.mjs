@@ -118,12 +118,13 @@ console.log('mounting')
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  const effects = []; let disposer = null
-  plugin.apply({ effect: (fn, label) => { effects.push(label); disposer = fn(); return disposer } })
+  const effects = []; const disposers = []
+  plugin.apply({ effect: (fn, label) => { effects.push(label); const d = fn(); disposers.push(d); return d } })
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   check('a menu button is added to the page', button !== undefined && button.attrs['data-kb'] === 'mobile-menu' && button.type === 'button')
   check('labelled in the page language', button.attrs['aria-label'] === 'Open the menu')
-  check('one effect, with a label', effects.length === 1 && /kybernos-mobile/.test(effects[0]))
+  // Two effects since 2026-11-25: the menu button and the watcher that folds Settings › Plugins' technical groups behind « Avancé ».
+  check('one effect per job, each with its label', effects.length === 2 && effects.every((l) => /kybernos-mobile/.test(l)) && effects[0] !== effects[1])
   check('no link is added when DSH already delivered the stylesheet', dom.head.children.length === 0)
   const click = button.listeners.find((l) => l.ev === 'click')
   click.fn({ stopPropagation () {} })
@@ -135,8 +136,8 @@ console.log('mounting')
   let stopped = false
   doc.fn({ target: dom.frame, stopPropagation () { stopped = true } })
   check('a tap on the mask clicks the toggle and goes no further', dom.toggleClicks.length === 2 && stopped === true)
-  disposer()
-  check('the effect\'s cleanup removes the button and the watcher', button.removed === true && dom.listeners.length === 0)
+  for (const d of disposers) d()
+  check('each effect\'s cleanup removes the button and the watcher', button.removed === true && dom.listeners.length === 0)
 }
 
 console.log('the menu button is named in the language of the page (A1-23): English until the language is known, then it follows')
@@ -187,8 +188,8 @@ console.log('when the shortcut was rebound')
   dom.toggle.getBoundingClientRect = () => rectOf(-52, 6, 44, 44)
   dom.doc.querySelectorAll = (sel) => (/data-slot="sidebar"\] button/.test(sel) ? [dom.firstInSidebar, dom.toggle] : [])
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   let threw = null
   try { button.listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} }) } catch (e) { threw = e }
@@ -395,7 +396,7 @@ console.log('the phone link, mounted apart from the layout')
   check('the « Phone and channels » window is published: it opens itself (`open`), for the account menu and Kaby\'s strip', typeof globalThis.window.__KB_MOBILE__ === 'object' && typeof globalThis.window.__KB_MOBILE__.open === 'function' && typeof globalThis.window.__KB_MOBILE__.Dialog === 'function' && globalThis.window.__KB_MOBILE__.version === 3 && globalThis.window.__KB_MOBILE__.Panel === undefined)
   check('the Settings section is « Phone and channels »', full.registered.length === 1 && full.registered[0].name === 'settings.section' && full.registered[0].id === 'kybernos-mobile' && full.registered[0].label === 'Phone and channels', full.registered)
   check('its styles are its own, under a prefix nobody else uses', full.styles.length === 1 && /\.kbmr-/.test(full.styles[0].textContent) && !/\.kbmob-/.test(full.styles[0].textContent))
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 4, full.effects)
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 5, full.effects) // 5 since 2026-11-25: the « Avancé » fold of Settings › Plugins
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
   check('the cleanups take the seam and the styles away', globalThis.window.__KB_MOBILE__ === undefined && full.styles[0].removed === true)
 
@@ -550,42 +551,42 @@ console.log('a phone lying down')
   // DSH leaves its sidebar open above its own breakpoint: on a phone in landscape that is an open drawer over the chat
   const dom = makeDom({ collapsed: false })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('an open sidebar the person did not ask for is closed once the shell is there', dom.toggleClicks.length === 1 && dom.toggleClicks[0] === dom.toggle, dom.toggleClicks.length)
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('a closed drawer is left alone', dom.toggleClicks.length === 0, dom.toggleClicks.length)
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   button.listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} })
   dom.frame.attrs = {}
   check('the menu button opened it', dom.toggleClicks.length === 1)
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   check('the viewport lets the page draw under the notch (env() safe areas)', /viewport-fit=cover/.test(dom.meta.attrs.content) && /width=device-width/.test(dom.meta.attrs.content), dom.meta.attrs.content)
-  disposer()
+  for (const d of disposers) d()
   check('and the viewport is put back when the plugin leaves', dom.meta.attrs.content === 'width=device-width, initial-scale=1', dom.meta.attrs.content)
 }
 {
   const dom = makeDom({ collapsed: false })
   const plugin = load(dom, { narrow: false }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('on a wide screen the sidebar is never closed for the person', dom.toggleClicks.length === 0, dom.toggleClicks.length)
-  disposer()
+  for (const d of disposers) d()
 }
 
 
@@ -625,9 +626,9 @@ console.log('the "..." sheet: what a phone parked')
   dom.doc.querySelectorAll = (sel) => (/conversation\.session\.header\.actions/.test(sel) ? [parked] : [])
   dom.body.removeChild = undefined
   const plugin = load(dom).factory()
-  let disposer = null
+  const disposers = []
   globalThis.window.getComputedStyle = (e) => e.st
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const watcher = dom.listeners.filter((l) => l.ev === 'click' && l.cap === true)
   let prevented = false; let stopped = false
   const ev = { target: more, preventDefault () { prevented = true }, stopPropagation () { stopped = true } }
@@ -646,33 +647,33 @@ console.log('the "..." sheet: what a phone parked')
   await new Promise((r) => { rows2[rows2.length - 1].listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} }); setTimeout(r, 120) })
   check('the last row clicks DSH\'s own "More actions" button', clicks.indexOf('more') >= 0, clicks)
   void realQuery
-  disposer()
+  for (const d of disposers) d()
 }
 {
   // nothing parked (a page without a conversation): DSH's menu is left alone
   const dom = makeDom({ collapsed: true })
   dom.doc.querySelectorAll = () => []
   const plugin = load(dom).factory()
-  let disposer = null
+  const disposers = []
   globalThis.window.getComputedStyle = (e) => e.st
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const more = { closest: (sel) => (/utilities/.test(sel) ? more : null) }
   let prevented = false
   dom.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: more, preventDefault () { prevented = true }, stopPropagation () {} }))
   check('with nothing parked the tap goes through to DSH', prevented === false && dom.body.children.every((c) => c.className !== 'kbmob-sheet'))
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   dom.doc.querySelectorAll = () => []
   const plugin = load(dom, { narrow: false }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   let prevented = false
   const more = { closest: (sel) => (/utilities/.test(sel) ? more : null) }
   dom.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: more, preventDefault () { prevented = true }, stopPropagation () {} }))
   check('on a wide screen the sheet never opens', prevented === false)
-  disposer()
+  for (const d of disposers) d()
 }
 
 
@@ -704,14 +705,14 @@ console.log('a swipe closes the drawer')
   const run = (collapsed, from, to) => {
     const dom = makeDom({ collapsed })
     const plugin = load(dom).factory()
-    let disposer = null
-    plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+    const disposers = []
+    plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
     const start = dom.listeners.find((l) => l.ev === 'touchstart')
     const end = dom.listeners.find((l) => l.ev === 'touchend')
     if (start !== undefined) start.fn({ touches: [{ clientX: from.x, clientY: from.y }] })
     if (end !== undefined) end.fn({ changedTouches: [{ clientX: to.x, clientY: to.y }] })
     const out = { registered: start !== undefined && end !== undefined, clicks: dom.toggleClicks.length }
-    disposer()
+    for (const d of disposers) d()
     out.removed = dom.listeners.filter((l) => l.ev === 'touchstart' || l.ev === 'touchend').length === 0
     return out
   }
@@ -748,13 +749,13 @@ console.log('the toggle of a phone: DSH draws no keyboard shortcut there')
   check('closed and nothing narrow in the sidebar: nothing is clicked (the wide button would start a chat)', load(withButtons(true, [btn('brand', rect(-390, 6, 331, 44))])).factory().__test.toggle() === null)
   // a tap on the dimmed chat reaches DSH's collapse button even with no shortcut
   const plugin = load(open).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const clicked = []
   header.forEach((b) => { b.click = () => clicked.push(b.name) })
   open.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: open.frame, stopPropagation () {}, preventDefault () {} }))
   check('a tap on the dimmed chat clicks that collapse button', clicked.length === 1 && clicked[0] === 'collapse', clicked)
-  disposer()
+  for (const d of disposers) d()
   const none = withButtons(false, [])
   check('with no sidebar button at all, nothing is clicked and nothing throws', load(none).factory().__test.toggle() === null)
 }
@@ -849,8 +850,8 @@ console.log('Settings on a phone: a list of pages, then a page under a back bar'
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const modalAttrs = {}
   const pageAttrs = {}
   const page = { setAttribute: (k, v) => { pageAttrs[k] = v }, getBoundingClientRect: () => ({ top: 0 }) }
@@ -865,15 +866,15 @@ console.log('Settings on a phone: a list of pages, then a page under a back bar'
   check('a tap in the page is the page\'s own', 'data-kbmob-page' in modalAttrs)
   fire(Object.assign(page, { closest: (sel) => (sel === '[data-shortcut-modal="settings"]' ? modal : null) }), 20)
   check('a tap on the back bar goes back to the list', !('data-kbmob-page' in modalAttrs), modalAttrs)
-  disposer()
+  for (const d of disposers) d()
 }
 
 console.log('Settings on a phone, DSH 0.2.2 (the panel is drawn flat: title strip, nav, header, page): the back bar is the title strip')
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const modalAttrs = {}
   const stripAttrs = {}
   const kids = []
@@ -898,7 +899,7 @@ console.log('Settings on a phone, DSH 0.2.2 (the panel is drawn flat: title stri
   }
   fire(Object.assign(strip, { closest: (sel) => (sel === '[data-shortcut-modal="settings"]' ? modal : null) }), 60)
   check('a tap on the title strip goes back to the list', !('data-kbmob-page' in modalAttrs), modalAttrs)
-  disposer()
+  for (const d of disposers) d()
 }
 
 console.log('a new chat on the phone never stays dead (the engine greys the composer when the chat on screen has no workspace)')

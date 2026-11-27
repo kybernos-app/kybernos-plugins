@@ -953,7 +953,7 @@
   "kbui.close": "Close",
   "kbui.team": "Team",
   "kbui.comingsoon": "Coming soon",
-  "kbui.connecteurs": "Connectors",
+  "kbui.connecteurs": "Apps",
   "kbui.conn.team.declared": "What this AI Agent Team claims",
   "kbui.conn.team.none": "No tool claimed in the roles’ tools: field. The connectors below are still usable by the team.",
   "kbui.conn.enable": "Enable",

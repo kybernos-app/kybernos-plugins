@@ -838,6 +838,13 @@ window.__ModuleLoader__.load({
               const sep = document.createElement('div')
               sep.className = 'kbmob-sheet-sep'
               panel.appendChild(sep)
+            } else if (typeof en.head === 'string') {
+              // a section's name, in small capitals: the sheet holds two kinds of thing since 2026-11-25 (what you add to the message, and this
+              // conversation's own settings), and without a name the four rows read as one list of four unrelated buttons.
+              const head = document.createElement('div')
+              head.className = 'kbmob-sheet-head'
+              head.textContent = en.head
+              panel.appendChild(head)
             } else panel.appendChild(row(en.label, en.icon, en.run, en.value))
           }
           const onKey = (e) => { if (e && e.key === 'Escape') closeSheet() }
@@ -887,13 +894,8 @@ window.__ModuleLoader__.load({
           if (chips === null) return false
           const entries = []
           const add = (label, el, value) => { if (el !== null && el !== undefined) entries.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
-          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
-          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
-          // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
-          let access = ''
-          try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
-          add(kt('Accès', 'Access'), chips.access, access)
-          entries.push({ sep: true })
+          // The sheet answers the « + » first (what the person came for), then this conversation's own settings, under their own name.
+          entries.push({ head: kt('Ajouter au message', 'Add to the message') })
           entries.push({
             label: kt('Fichiers et commandes', 'Files and commands'),
             icon: iconOf(plusButton),
@@ -902,9 +904,15 @@ window.__ModuleLoader__.load({
               try { plusButton.click() } catch (err) { /* the button went away */ } finally { bypass = false }
             }
           })
-          let beta = ''
-          try { const b = document.querySelector('[data-kb-beta]'); beta = b !== null ? chipText(b) : '' } catch (err) { beta = '' }
-          openRows(kt('Nouvelle conversation', 'New chat'), entries, beta)
+          entries.push({ sep: true })
+          entries.push({ head: kt('Cette conversation', 'This conversation') })
+          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
+          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
+          // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
+          let access = ''
+          try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
+          add(kt('Accès', 'Access'), chips.access, access)
+          openRows(kt('Nouvelle conversation', 'New chat'), entries)
           return true
         }
         const onPlus = (e) => {
@@ -2919,6 +2927,67 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         return { run, stop () { try { if (mo !== null) mo.disconnect() } catch (e) { /* gone */ } try { if (timer !== null) win.clearInterval(timer) } catch (e) { /* gone */ } } }
       }
 
+      /**
+       * Settings › Plugins, on a phone: the engine's own technical groups (its built-in settings, its experimental plugins) fold behind ONE
+       * « Avancé » line (owner's decision Q4, 2026-11-25: nothing technical at the first level of the simple path). The cards stay in the page,
+       * untouched, and the line opens them again. Idempotent: a pass after another changes nothing visible.
+       */
+      const startPluginsAdvanced = (win, doc) => {
+        const GROUPS = [/built-in plugin settings/i, /experimental plugins/i]
+        let open = false
+        let btn = null
+        let mo = null
+        let queued = false
+        const headingOf = (section) => {
+          try {
+            const h = section.querySelector('h1, h2, h3, h4, [role="heading"]')
+            return h === null ? '' : String(h.textContent || '')
+          } catch (e) { return '' }
+        }
+        // The groups are found by their own name, not by what they hold: « Experimental plugins » draws its cards with other components than
+        // « Built-in plugin settings », and both must fold (measured: the first pass left the experimental ones in the page).
+        const sections = () => {
+          const out = []
+          try {
+            if (doc.querySelector('[data-slot^="plugins"]') === null) return out
+            for (const sec of Array.prototype.slice.call(doc.querySelectorAll('section'))) {
+              if (GROUPS.some((re) => re.test(headingOf(sec)))) out.push(sec)
+            }
+          } catch (e) { /* nothing yet */ }
+          return out
+        }
+        const label = () => { try { return kt('Avancé', 'Advanced') } catch (e) { return 'Advanced' } }
+        const apply = () => {
+          const list = sections()
+          const host = list.length > 0 ? list[0].parentElement : null
+          if (host === null) { if (btn !== null) { try { btn.remove() } catch (e) { /* gone */ } btn = null } return }
+          if (btn === null || btn.parentElement !== host) {
+            btn = doc.createElement('button')
+            btn.type = 'button'
+            btn.className = 'kbmob-adv'
+            btn.setAttribute('data-kb', 'plugins-advanced')
+            btn.addEventListener('click', () => { open = !open; apply() })
+            host.insertBefore(btn, list[0])
+          }
+          // Every write is guarded: this pass runs from a MutationObserver, and writing the same text again would wake it for ever (the page froze).
+          const want = open ? kt('Masquer les réglages avancés', 'Hide the advanced settings') : label()
+          if (btn.textContent !== want) btn.textContent = want
+          const expanded = open ? 'true' : 'false'
+          if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
+          for (const sec of list) {
+            try { const shown = open ? '' : 'none'; if (sec.style.display !== shown) sec.style.display = shown } catch (e) { /* gone */ }
+          }
+        }
+        const run = () => { queued = false; try { if (narrow()) apply() } catch (e) { /* cosmetic */ } }
+        try {
+          mo = new win.MutationObserver(() => { if (!queued) { queued = true; Promise.resolve().then(run) } })
+          mo.observe(doc.body || doc.documentElement, { childList: true, subtree: true })
+        } catch (e) { mo = null }
+        const timer = typeof win.setInterval === 'function' ? win.setInterval(run, 3000) : null
+        run()
+        return { run, stop () { try { if (mo !== null) mo.disconnect() } catch (e) { /* gone */ } try { if (timer !== null) win.clearInterval(timer) } catch (e) { /* gone */ } } }
+      }
+
       const buildKabyUi = (React, roots, host, kaby, bridge, flow, appUi) => {
         const h = React.createElement
         const kyber = () => { try { const k = window.__KB_KYBER__; return k !== undefined && k !== null ? k : null } catch (e) { return null } }
@@ -3336,6 +3405,9 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             ctx.effect(() => {
               try { return mount() } catch (e) { try { console.warn('[kybernos-mobile] not mounted:', e) } catch (e2) { /* no console */ } return () => {} }
             }, 'kybernos-mobile: menu button and drawer taps')
+            // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
+            // every installation, and does nothing until that page is open.
+            ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
           }
           // The body may not exist yet when the bundle activates.
           if (document.body) start()
