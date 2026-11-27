@@ -927,10 +927,21 @@ window.__ModuleLoader__.load({
         try { return k === null ? null : k.profile() } catch (e) { return null }
       }
       const openKabySettings = () => { try { const k = kabySeam(); if (k !== null && typeof k.open === 'function') k.open() } catch (e) { /* the page is optional */ } }
-      /** The round picture of Kaby: the portrait, or the first letter of its name. */
-      const KabyAv = (props) => (props.me.portrait !== null
-        ? h('img', { className: 'kbky-av', src: props.me.portrait.url, alt: '', 'data-kb': 'kybernos-kyber-portrait' })
-        : h('svg', { className: 'kbky-av', viewBox: '0 0 100 100', 'aria-hidden': 'true' }, h('circle', { cx: 50, cy: 50, r: 50 }), h('text', { x: 50, y: 67, textAnchor: 'middle', fontSize: 52, fontWeight: 700 }, (props.me.name.trim().charAt(0) || 'K').toUpperCase())))
+      /** Kaby's drawn character, from the one component of the Suite's first run (`__KB_KABY_FACE__`), or null where it is not there. */
+      const kabyDrawing = (face) => {
+        try {
+          const f = window.__KB_KABY_FACE__
+          if (f === undefined || f === null || typeof f.svg !== 'function') return null
+          return h('span', { className: 'kbky-face', 'aria-hidden': 'true', 'data-kb': 'kybernos-kyber-face', 'data-face': face, dangerouslySetInnerHTML: { __html: String(f.svg(document, { face: face, portrait: null }).outerHTML) } })
+        } catch (e) { return null }
+      }
+      /** The picture of Kaby: the person's own, else the character they chose, else (nothing draws it) the first letter of its name. */
+      const KabyAv = (props) => {
+        if (props.me.portrait !== null) return h('img', { className: 'kbky-av', src: props.me.portrait.url, alt: '', 'data-kb': 'kybernos-kyber-portrait' })
+        const drawn = kabyDrawing(typeof props.me.character === 'string' ? props.me.character : 'kaby')
+        if (drawn !== null) return drawn
+        return h('svg', { className: 'kbky-av', viewBox: '0 0 100 100', 'aria-hidden': 'true' }, h('circle', { cx: 50, cy: 50, r: 50 }), h('text', { x: 50, y: 67, textAnchor: 'middle', fontSize: 52, fontWeight: 700 }, (props.me.name.trim().charAt(0) || 'K').toUpperCase()))
+      }
 
       const useStore = () => {
         const [, setTick] = React.useState(0)
@@ -981,7 +992,7 @@ window.__ModuleLoader__.load({
         const tgCls = tg === null ? '' : (tg[1] === 'stOff' ? 'warn' : tg[0])
         return h('div', { className: 'kbky-strip', 'data-kb': 'kybernos-kyber-strip', ref: root },
           me === null
-            ? h('span', { className: 'kbky-who' }, Ic('kyby', 16), h('b', null, L('title')))
+            ? h('span', { className: 'kbky-who' }, kabyDrawing('kaby') || Ic('kyby', 16), h('b', null, L('title')))
             // With the customisation bundle: the portrait and the name the person gave, and a click that opens Settings › Kaby.
             : h('button', { type: 'button', className: 'kbky-who kbky-whob', 'data-kb': 'kybernos-kyber-customise', title: L('customise', { name: me.name }), 'aria-label': L('customise', { name: me.name }), onClick: openKabySettings }, h(KabyAv, { me: me }), h('b', null, me.name)),
           rm === null ? null : chip('remote', rm.cls, Ic('phone', 13), rm.chip, 'kybernos-kyber-remote-chip'),
@@ -1004,13 +1015,15 @@ window.__ModuleLoader__.load({
       /** The page the menu row used to open, and the new-chat card still opens: what Kaby is, the way into its conversation, the strip. */
       const Page = () => {
         useStore()
+        const me = useKaby()
+        const face = me === null ? kabyDrawing('kaby') : h(KabyAv, { me: me })
         const v = state.view
         const three = h('div', { className: 'kbky-three' },
           [['phone', 'b1h', 'b1p'], ['cloud', 'b2h', 'b2p'], ['shield', 'b3h', 'b3p']].map((b) => h('div', { key: b[0] }, Ic(b[0], 20), h('b', null, L(b[1])), h('span', null, L(b[2])))))
         const chip = statusOf(v)
         return h('div', { className: 'kbky-page', 'data-kb': 'kybernos-kyber-page' },
           h('div', { className: 'kbky-hero' },
-            h('div', { className: 'kbky-herot' }, h('span', { className: 'kbky-glyph' }, Ic('kyby', 22)), h('div', { className: 'kbky-row wrap' }, h('b', { className: 'kbky-name' }, L('title')), h('span', { className: 'kbky-chip ' + chip[0] }, L(chip[1])))),
+            h('div', { className: 'kbky-herot' }, face === null ? h('span', { className: 'kbky-glyph' }, Ic('kyby', 22)) : h('span', { className: 'kbky-heroface' }, face), h('div', { className: 'kbky-row wrap' }, h('b', { className: 'kbky-name' }, me === null ? L('title') : me.name), h('span', { className: 'kbky-chip ' + chip[0] }, L(chip[1])))),
             h('h1', null, L('heroH')), h('p', { className: 'kbky-lead' }, L('intro')),
             h('div', { className: 'kbky-actions' }, h(Btn, { primary: true, kb: 'kybernos-kyber-openchat', disabled: state.opening, onClick: () => { void openChat() } }, L('openChat'))),
             h('p', { className: 'kbky-sub left' }, L('openChatHint')),
@@ -1078,6 +1091,7 @@ window.__ModuleLoader__.load({
         '.kbky-hero{display:flex;flex-direction:column;gap:10px}',
         '.kbky-herot{display:flex;align-items:center;gap:12px}',
         '.kbky-glyph{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--dsw-alias-button-primary-fill,#0f1115);color:var(--dsw-alias-label-primary-foreground,#fff)}',
+        '.kbky-heroface{display:block;flex:none;width:44px;height:44px}.kbky-heroface>.kbky-face,.kbky-heroface>.kbky-av{width:44px;height:44px}',
         '.kbky-name{font-size:16px}',
         '.kbky-row{display:flex;align-items:center;gap:8px}.kbky-row.wrap{flex-wrap:wrap}',
         '.kbky-page h1{margin:0;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}',
@@ -1092,6 +1106,7 @@ window.__ModuleLoader__.load({
         // the strip: ONE line (2026-10-22): the name, three chips, « Set up… », and a small list that opens above it
         '.kbky-strip{box-sizing:border-box;width:100%;max-width:var(--dsh-composer-card-max-width,none);margin-inline:auto;position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 10px 5px 12px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));border-radius:28px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.06));color:var(--dsw-alias-label-primary,#222);font-size:var(--dsh-content-font-size-secondary,13.5px);line-height:1.5}',
         '.kbky-who{display:inline-flex;align-items:center;gap:8px;margin-inline-end:4px}',
+        '.kbky-face{display:block;flex:none;width:28px;height:28px}.kbky-face>svg{display:block;width:100%;height:100%}',
         '.kbky-whob{border:0;background:none;padding:0;color:inherit;font:inherit;cursor:pointer;border-radius:99px}',
         '.kbky-whob:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:2px}',
         '.kbky-av{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;display:block}',

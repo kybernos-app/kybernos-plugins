@@ -3023,7 +3023,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // ── The Assistant display's chat (stored `simple`, at any width; owner, 2026-11-26) ──
       // The reasoning is not shown, and while the answer is being written a small Kaby moves where the engine said « Deep diving for 6s ». Everything is
       // behind `html[data-kb-mode="simple"]`: Cowork keeps the engine's chat. Approval requests and errors have their own boxes (they are not reasoning),
-      // and a turn that used tools keeps its summary line, so what was done stays readable. The Kaby is an SVG drawn here: no media file.
+      // and a turn that used tools keeps its summary line, so what was done stays readable. The Kaby is an inline SVG: no media file.
       const ASSIST = 'html[data-kb-mode="simple"] '
       const ASSIST_CHAT_CSS = [
         ASSIST + '[data-chat-flow-kind="context"],' + ASSIST + '[data-chat-group-part="reasoning"]{display:none!important}',
@@ -3035,18 +3035,25 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         ASSIST + '[data-chat-running] > :not(.kb-kaby-writing){display:none!important}',
         ASSIST + '[data-chat-running] > .kb-kaby-writing{display:flex;align-items:center;min-height:48px}',
         '.kb-kaby-writing svg{display:block;overflow:visible;color:var(--dsw-alias-label-primary,currentColor)}',
-        '.kbk-face{fill:var(--dsw-alias-bg-base,white)}',
-        '.kbk-smile{fill:none;stroke:var(--dsw-alias-bg-base,white);stroke-width:2.2;stroke-linecap:round}',
-        '.kbk-mark{fill:var(--dsw-alias-brand-primary,royalblue)}',
+        '.kb-kaby-writing .kb-ob-k-shadow{display:none}',
         '.kbk-head{animation:kbk-wbob 1.6s ease-in-out infinite}',
-        '.kbk-eye{transform-box:fill-box;transform-origin:center;animation:kbk-wblink 3.2s linear infinite}',
+        '.kb-kaby-writing .kb-ob-k-eye{transform-box:fill-box;transform-origin:center;animation:kbk-wblink 3.2s linear infinite}',
+        '.kb-kaby-writing .kb-k-ring{animation:kbk-wring 1.6s ease-in-out infinite}',
         '.kbk-dot{animation:kbk-wdot 1.2s ease-in-out infinite}',
         '.kbk-dot2{animation-delay:.18s}.kbk-dot3{animation-delay:.36s}',
         '@keyframes kbk-wbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
         '@keyframes kbk-wblink{0%,88%,100%{transform:scaleY(1)}93%{transform:scaleY(.12)}}',
+        '@keyframes kbk-wring{0%,100%{stroke-opacity:.25}50%{stroke-opacity:1}}',
         '@keyframes kbk-wdot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-5px)}}',
         '@media (prefers-reduced-motion:reduce){.kb-kaby-writing *{animation:none!important}.kbk-dot{opacity:.6}}'
       ].join('\n')
+      /** The name the person gave Kaby (kybernos-kaby-customisation, `__KB_KABY__`), else the product's. */
+      const kabyName = () => {
+        try {
+          const p = window.__KB_KABY__.profile()
+          return typeof p.name === 'string' && p.name !== '' ? p.name : 'Kaby'
+        } catch (e) { return 'Kaby' }
+      }
       const kabyWritingNode = (doc) => {
         const NS = 'http://www.w3.org/2000/svg'
         const s = (tag, attrs, kids) => { const el = doc.createElementNS(NS, tag); for (const k of Object.keys(attrs)) el.setAttribute(k, String(attrs[k])); for (const c of kids || []) el.appendChild(c); return el }
@@ -3054,18 +3061,14 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         box.className = 'kb-kaby-writing'
         box.setAttribute('data-kb', 'kaby-writing')
         box.setAttribute('role', 'status')
-        box.setAttribute('aria-label', kt('Kaby écrit', 'Kaby is writing'))
-        box.appendChild(s('svg', { viewBox: '0 0 80 40', width: 80, height: 40, 'aria-hidden': 'true', focusable: 'false' }, [
-          s('g', { class: 'kbk-head' }, [
-            s('rect', { x: 2, y: 3, width: 36, height: 34, rx: 14, fill: 'currentColor' }),
-            s('circle', { class: 'kbk-mark', cx: 8, cy: 15, r: 1.4 }), s('circle', { class: 'kbk-mark', cx: 8, cy: 20, r: 1.4, opacity: 0.72 }), s('circle', { class: 'kbk-mark', cx: 8, cy: 25, r: 1.4, opacity: 0.44 }),
-            s('rect', { class: 'kbk-face kbk-eye', x: 15, y: 13, width: 4, height: 7, rx: 2 }), s('rect', { class: 'kbk-face kbk-eye', x: 26, y: 13, width: 4, height: 7, rx: 2 }),
-            s('path', { class: 'kbk-smile', d: 'M17 26c3 3 8 3 11 0' })
-          ]),
-          s('circle', { class: 'kbk-dot', cx: 51, cy: 23, r: 3.2, fill: 'currentColor' }),
-          s('circle', { class: 'kbk-dot kbk-dot2', cx: 63, cy: 23, r: 3.2, fill: 'currentColor' }),
-          s('circle', { class: 'kbk-dot kbk-dot3', cx: 75, cy: 23, r: 3.2, fill: 'currentColor' })
-        ]))
+        box.setAttribute('aria-label', kt('{name} écrit', '{name} is writing').split('{name}').join(kabyName()))
+        // The head is the Suite's one drawing of Kaby (the character the person chose, or their own picture: `__KB_KABY_FACE__`): it bobs, and blinks (a picture: its ring breathes). The three
+        // dots beside it say that something is being written; with nothing to draw the head, they say it alone.
+        let head = null
+        try { head = window.__KB_KABY_FACE__.group(doc, 20, 20, 40 / 92) } catch (e) { head = null }
+        const dots = [51, 63, 75].map((cx, i) => s('circle', { class: 'kbk-dot' + (i === 0 ? '' : ' kbk-dot' + (i + 1)), cx: cx, cy: 23, r: 3.2, fill: 'currentColor' }))
+        box.appendChild(s('svg', { viewBox: head === null ? '44 0 36 40' : '0 0 80 40', width: head === null ? 36 : 80, height: 40, 'aria-hidden': 'true', focusable: 'false' },
+          (head === null ? [] : [s('g', { class: 'kbk-head' }, [head])]).concat(dots)))
         return box
       }
       /** Mounts the rules and keeps a Kaby in the engine's « running » row. Idempotent; returns `{ stop }`. */
@@ -3087,8 +3090,12 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           watch = new win.MutationObserver(() => { if (!queued) { queued = true; Promise.resolve().then(pass) } })
           watch.observe(doc.body, { childList: true, subtree: true })
         } catch (e) { watch = null }
+        const clear = () => { for (const n of doc.querySelectorAll('.kb-kaby-writing')) n.remove() }
+        // A new name or face (Settings › Kaby) is drawn at once.
+        const redraw = () => { try { clear() } catch (e) { /* gone */ } pass() }
+        try { win.addEventListener('kb-kaby-profile', redraw) } catch (e) { /* no window events */ }
         pass()
-        return { stop: () => { try { if (watch !== null) watch.disconnect(); style.remove(); for (const n of doc.querySelectorAll('.kb-kaby-writing')) n.remove() } catch (e) { /* gone */ } } }
+        return { stop: () => { try { if (watch !== null) watch.disconnect(); win.removeEventListener('kb-kaby-profile', redraw) } catch (e) { /* gone */ } try { style.remove(); clear() } catch (e) { /* gone */ } } }
       }
 
       // ── Simple's small helper of its own: the composer's sentence. Everything else of Simple is the full app's screens, filtered by the locked preset
@@ -3098,7 +3105,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // key. Simple draws its own sentence instead. It touches the engine's nodes without changing their structure: the value of the placeholder's text node, and the field's `data-placeholder` and
       // accessible name. A field that is not editable (the engine says « Session unavailable ») keeps the engine's sentence. React writes its own text back when the engine changes it (the blank page
       // becomes a chat), so a watch puts ours back in the same microtask, before the next paint.
-      const kabyAsk = () => kt('Demande à Kaby', 'Ask Kaby')
+      const kabyAsk = () => { const name = kabyName(); return name === 'Kaby' ? kt('Demande à Kaby', 'Ask Kaby') : kt('Demande à {name}', 'Ask {name}').split('{name}').join(name) }
       const placeholderPass = (doc, text) => {
         try {
           if (typeof text !== 'string' || text === '') return false

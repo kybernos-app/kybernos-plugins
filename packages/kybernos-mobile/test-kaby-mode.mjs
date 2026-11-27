@@ -830,6 +830,39 @@ console.log('what the person reads')
   }
   check('the page mounts that watch for Kaby mode, and removes it', /startPlaceholder\(window, document, kabyAsk\)/.test(SOURCE) && /kaby composer sentence/.test(SOURCE))
 
+  // ── Kaby's face and name, as the person set them (Settings › Kaby), while an answer is being written ──
+  console.log('the writing animation')
+  {
+    const page = runPage({ ua: IOS, lang: 'en' })
+    const mk = (tag) => ({ tag, attrs: {}, kids: [], className: '', textContent: '', removed: false, setAttribute (k, v) { this.attrs[k] = String(v) }, appendChild (c) { this.kids.push(c); return c }, remove () { this.removed = true } })
+    const row = mk('div')
+    const boxes = () => row.kids.filter((k) => k.className === 'kb-kaby-writing' && !k.removed)
+    row.querySelector = () => boxes()[0] || null
+    const doc = { createElement: mk, createElementNS: (ns, tag) => mk(tag), head: mk('head'), body: mk('body'), documentElement: { getAttribute: () => 'simple' }, querySelectorAll: (sel) => (sel === '[data-chat-running]' ? [row] : (sel === '.kb-kaby-writing' ? boxes() : [])) }
+    const heard = []
+    const win = { addEventListener: (ev, fn) => heard.push({ ev, fn }), removeEventListener: (ev, fn) => { const i = heard.findIndex((x) => x.fn === fn); if (i >= 0) heard.splice(i, 1) } }
+    let face = 'night'
+    let asked = null
+    page.win.__KB_KABY__ = { profile: () => ({ name: 'Léa' }) }
+    page.win.__KB_KABY_FACE__ = { group: (d, x, y, scale) => { asked = [x, y, scale]; const g = d.createElementNS('', 'g'); g.attrs['data-face'] = face; return g } }
+    check('the composer asks the name the person gave Kaby', page.test.kabyAsk() === 'Ask Léa', page.test.kabyAsk())
+    const watch = page.test.startAssistantChat(win, doc)
+    const svg = () => boxes()[0].kids[0]
+    const head = () => svg().kids.find((k) => k.attrs.class === 'kbk-head')
+    check('while an answer is written: the chosen face, bobbing, then the three dots, and the name said aloud', boxes().length === 1 && head().kids[0].attrs['data-face'] === 'night' && svg().kids.filter((k) => /^kbk-dot/.test(k.attrs.class)).length === 3 && boxes()[0].attrs['aria-label'] === 'Léa is writing' && svg().attrs.viewBox === '0 0 80 40' && asked[0] === 20 && asked[1] === 20 && Math.abs(asked[2] * 92 - 40) < 1e-9)
+    face = 'own'
+    page.win.__KB_KABY__ = { profile: () => ({ name: 'Max' }) }
+    heard.filter((x) => x.ev === 'kb-kaby-profile').forEach((x) => x.fn())
+    check('a new face or name is drawn at once (kb-kaby-profile), one box only', boxes().length === 1 && head().kids[0].attrs['data-face'] === 'own' && boxes()[0].attrs['aria-label'] === 'Max is writing')
+    delete page.win.__KB_KABY_FACE__
+    delete page.win.__KB_KABY__
+    heard.forEach((x) => x.fn())
+    check('with nothing to draw a head, the dots say it alone, in the product\'s name', boxes().length === 1 && head() === undefined && svg().kids.length === 3 && svg().attrs.viewBox === '44 0 36 40' && boxes()[0].attrs['aria-label'] === 'Kaby is writing' && page.test.kabyAsk() === 'Ask Kaby')
+    check('the head blinks and a picture\'s ring breathes, nothing moves for who asked for less motion', /\.kb-kaby-writing \.kb-ob-k-eye\{[^}]*kbk-wblink/.test(doc.head.kids[0].textContent) && /\.kb-kaby-writing \.kb-k-ring\{animation:kbk-wring/.test(doc.head.kids[0].textContent) && /prefers-reduced-motion:reduce\)\{\.kb-kaby-writing \*\{animation:none!important\}/.test(doc.head.kids[0].textContent))
+    watch.stop()
+    check('stopping takes the box and the listener away', boxes().length === 0 && heard.length === 0)
+  }
+
   // ── the phone's own words: « this computer » is « this phone » on the phone's own engine ──
   console.log('the phone\'s own words')
   {

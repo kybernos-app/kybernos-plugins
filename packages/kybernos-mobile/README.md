@@ -97,7 +97,7 @@ The web on a computer is **not** a mobile preset: with no choice it is Cowork wh
 Behind `html[data-kb-mode="simple"]`; the first two at any width, the third on a phone (and in Kaby mode):
 
 - the model's **reasoning is not drawn**; approval requests, questions and errors are separate blocks and stay;
-- while an answer is being written, a small **animated Kaby** (inline SVG) stands where the engine's running line was; it is still with `prefers-reduced-motion`;
+- while an answer is being written, a small **animated Kaby** (inline SVG) stands where the engine's running line was; it is still with `prefers-reduced-motion`. Its head is the face the person chose in Settings › Kaby (a drawn character or their picture, from kybernos-plugin's one component, `window.__KB_KABY_FACE__`), drawn again at once on `kb-kaby-profile`; a screen reader hears « <name> is writing », and the composer says « Ask <name> »;
 - the composer's **« + » offers three rows only: Photo, Camera, File**, driving the engine's own file field, and raises no keyboard. The engine's commands stay in Cowork, and typing « / » still shows them. « Camera » on a real phone needs the app build to declare the camera query (Android) and its usage sentence (iOS).
 
 ## Phone runtime prompt (`index.js`, `onPhoneHost`)

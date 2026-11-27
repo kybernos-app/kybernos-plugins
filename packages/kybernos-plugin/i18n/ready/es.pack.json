@@ -689,6 +689,8 @@
     "Menu complet, toutes les étapes.": "Menú completo, todos los pasos.",
     "Menu court, avec les créations.": "Menú corto, con Creaciones.",
     "Menu court, sans le raisonnement.": "Menú corto, sin mostrar el razonamiento.",
+    "{name} écrit": "{name} está escribiendo",
+    "Demande à {name}": "Pregunta a {name}",
     "Nouveau chat": "Nuevo chat",
     "Nouveau chat ouvert avec le pré-message.": "Nuevo chat abierto con el pre-mensaje.",
     "Nouvelle conversation": "Nuevo chat",

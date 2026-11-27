@@ -3019,6 +3019,15 @@ const kbKabyMe = () => {
     return p !== null && p !== undefined && typeof p.name === 'string' && p.name !== '' ? p : null
   } catch (e) { return null }
 }
+/** Kaby's chosen character as the menu row's icon (the one component of the first-run section, lent through `__KB_KABY_FACE__`), or null: the icon stays. */
+const kbKabyRowFace = () => {
+  try {
+    const f = window.__KB_KABY_FACE__
+    if (f === undefined || f === null || typeof f.svg !== 'function') return null
+    const who = f.who()
+    return h('span', { className: 'kb4-kabyface', 'data-kb': 'kb-kaby-row-face', 'data-face': who.face, dangerouslySetInnerHTML: { __html: f.svg(document, who).outerHTML } })
+  } catch (e) { return null }
+}
 const kbMenuIcon = (rowKey, fallback, on) => {
   try {
     const reg = (typeof window !== 'undefined') ? window.__KB_ICONSETS__ : null
@@ -7411,6 +7420,7 @@ const CSS = `
 .kb4-isvg{display:inline-flex;width:1.25em;height:1.25em;color:var(--dsw-alias-label-secondary)}
 .kb4-isvg svg{display:block}
 .kb4-kabyav{width:1.25em;height:1.25em;border-radius:50%;object-fit:cover;display:block}
+.kb4-kabyface{display:inline-flex;align-items:center;justify-content:center;width:1.25em;height:1.25em}.kb4-kabyface>svg{width:100%;height:100%}
 .kb4-lab{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb4-end{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:16px;min-height:16px;margin-inline-start:auto}
 .kb4-end .kb-rowstate{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-inline-start:0}
@@ -29504,11 +29514,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const prefs = kbSurfaceDoc()
       const prefsLang = kbDomainLang()
       const row = (id, ico, badge, active, onClick, extra) => {
-        // Kaby's row carries what the person gave it (kybernos-kaby-customisation): its portrait over the icon.
+        // Kaby's row carries what the person gave it (kybernos-kaby-customisation): their picture, else the chosen character, in place of the icon.
         const kabyOwn = id === 'kyber' && kabyMe !== null
         const mine = kbMenuLabelOf(prefs, id, prefsLang)
         const label = mine !== null ? mine : kbMenuDefaultName(id)
-        const iconNode = kabyOwn && kabyMe.portrait !== null ? h('img', { className: 'kb4-kabyav', src: kabyMe.portrait.url, alt: '', 'data-kb': 'kb-kaby-row-portrait' }) : kbMenuIcon(id, ico, active === true)
+        const faceNode = kabyOwn && kabyMe.portrait === null ? kbKabyRowFace() : null
+        const iconNode = kabyOwn && kabyMe.portrait !== null ? h('img', { className: 'kb4-kabyav', src: kabyMe.portrait.url, alt: '', 'data-kb': 'kb-kaby-row-portrait' }) : (faceNode !== null ? faceNode : kbMenuIcon(id, ico, active === true))
         return h('button', { type: 'button', key: id, className: 'kb4-item' + (active === true ? ' on' : ''), 'aria-label': label, title: label, 'data-kb-row': id, onClick },
         h('span', { className: 'kb4-ico' }, iconNode), h('span', { className: 'kb4-lab' }, label),
         (badge !== null && badge !== undefined && (typeof badge === 'string' ? badge !== '' : badge > 0)) ? h('span', { className: 'kb4-badge' }, String(badge)) : null,
@@ -41986,23 +41997,97 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       for (const c of kids || []) if (c !== null) el.appendChild(c)
       return el
     }
-    /** Kaby, born from the three dots of the mark: the one drawing of the character, coloured by classes. */
-    const kbObKaby = (doc, x, y, scale) => {
+    // <kb-kaby-faces>
+    // Kaby's face (owner, 2026-11-27: « l'icône de Kaby devrait être paramétrable »): ONE component, inline SVG, no media file. `kaby` is the character born from the three dots of the mark;
+    // the others are variants of it a person picks in Settings › Kaby (their ids are the host's list: kybernos-kaby-customisation kaby-host.mjs KABY_FACES, a test keeps the two equal), and a
+    // person's own picture takes their place. Every variant keeps the three dots, fading downwards, on its left. The classic one takes the theme's colours (KB_OB_CSS, `.kb-kaby-classic`); a variant
+    // keeps its own, read on a light and on a dark ground. Colours are attributes of the nodes, so a face reads even where the stylesheet is not.
+    const KB_KABY_FACES = Object.freeze(['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar'])
+    const KB_KABY_LOOK = Object.freeze({
+      kaby: { body: '#1c1b19', ink: '#ffffff', mark: 'var(--dsw-alias-brand-kybernos,#f2372a)' },
+      pebble: { body: '#0f8073', ink: '#ffffff', mark: '#ffffff' },
+      spark: { body: '#c85a14', ink: '#ffffff', mark: '#ffffff' },
+      night: { body: '#5b4bc4', ink: '#ffffff', mark: '#ffffff', extra: '#a89cf0' },
+      sprout: { body: '#237a46', ink: '#ffffff', mark: '#ffffff', extra: '#7ccf8e' },
+      scholar: { body: '#2360bd', ink: '#ffffff', mark: '#ffffff' },
+    })
+    /** The nodes of a drawn character, centred on 0 0 in a box of 92 (-46 to 46). An unknown id is the classic one. */
+    const kbKabyDraw = (doc, face) => {
       const s = (tag, attrs, kids) => kbObSvg(doc, tag, attrs, kids)
-      return s('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + scale + ')' }, [
-        s('g', { class: 'kb-ob-bob' }, [
-          s('ellipse', { class: 'kb-ob-k-shadow', cx: 0, cy: 48, rx: 38, ry: 8 }),
-          s('rect', { class: 'kb-ob-k-body', x: -40, y: -38, width: 80, height: 76, rx: 32 }),
-          s('path', { class: 'kb-ob-k-gloss', d: 'M-22 -29c13-5 31-5 44 0' }),
-          s('circle', { class: 'kb-ob-k-dot', cx: -28, cy: -12, r: 2.7 }), s('circle', { class: 'kb-ob-k-dot', cx: -28, cy: 0, r: 2.7, opacity: 0.72 }), s('circle', { class: 'kb-ob-k-dot', cx: -28, cy: 12, r: 2.7, opacity: 0.44 }),
-          s('g', { transform: 'translate(4 0)' }, [
-            s('ellipse', { class: 'kb-ob-k-cheek', cx: -16, cy: 5, rx: 5, ry: 3 }), s('ellipse', { class: 'kb-ob-k-cheek', cx: 16, cy: 5, rx: 5, ry: 3 }),
-            s('rect', { class: 'kb-ob-k-eye', x: -15, y: -9, width: 7, height: 11, rx: 3.5 }), s('rect', { class: 'kb-ob-k-eye', x: 8, y: -9, width: 7, height: 11, rx: 3.5 }),
-            s('path', { class: 'kb-ob-k-smile', d: 'M-7 10c4 5 10 5 14 0' }),
-          ]),
-        ]),
-      ])
+      const id = KB_KABY_FACES.indexOf(face) >= 0 ? face : 'kaby'
+      const L = KB_KABY_LOOK[id]
+      const fill = (c, more) => Object.assign({ fill: c }, more)
+      const line = (c, w, more) => Object.assign({ fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, more)
+      const shape = (tag, cls, at, paint) => s(tag, Object.assign({ class: cls }, at, paint))
+      const path = (cls, d, paint) => shape('path', cls, { d }, paint)
+      const rect = (cls, x, y, width, height, rx, paint) => shape('rect', cls, { x, y, width, height, rx }, paint)
+      const round = (cls, cx, cy, r, paint) => shape('circle', cls, { cx, cy, r }, paint)
+      const eye = (x, y, w, h) => rect('kb-ob-k-eye', x, y, w, h, Math.min(w, h) / 2, fill(L.ink))
+      const smile = (d) => path('kb-ob-k-smile', d, line(L.ink, 3))
+      const cheeks = (colour, o) => [-16, 16].map((cx) => shape('ellipse', 'kb-ob-k-cheek', { cx, cy: 5, rx: 5, ry: 3 }, fill(colour, { opacity: o })))
+      const dots = [[-12, 1], [0, 0.72], [12, 0.44]].map((d) => round('kb-ob-k-dot', -28, d[0], 2.7, fill(L.mark, { opacity: d[1] })))
+      const shadow = shape('ellipse', 'kb-ob-k-shadow', { cx: 0, cy: 48, rx: 38, ry: 8 }, fill('#1c1b19', { opacity: 0.1 }))
+      let back = []
+      let body = rect('kb-ob-k-body', -40, -38, 80, 76, 32, fill(L.body))
+      let front = []
+      let face_ = []
+      if (id === 'pebble') {
+        body = round('kb-ob-k-body', 0, 0, 39, fill(L.body))
+        face_ = cheeks(L.ink, 0.3).concat([round('kb-ob-k-eye', -11, -5, 5, fill(L.ink)), round('kb-ob-k-eye', 11, -5, 5, fill(L.ink)), path('kb-ob-k-smile', 'M-10 8c1 13 19 13 20 0z', fill(L.ink))])
+      } else if (id === 'spark') {
+        back = [path('kb-k-extra', 'M0 -31v-8', line(L.body, 4)), round('kb-k-extra', 0, -40.5, 5, fill(L.body))]
+        body = rect('kb-ob-k-body', -39, -32, 78, 70, 28, fill(L.body))
+        face_ = cheeks(L.ink, 0.3).concat([path('kb-ob-k-eye', 'M-16 -2c2-8 9-8 11 0', line(L.ink, 4)), path('kb-ob-k-eye', 'M5 -2c2-8 9-8 11 0', line(L.ink, 4)), smile('M-7 10c4 6 10 6 14 0')])
+      } else if (id === 'night') {
+        back = [path('kb-k-extra', 'M-40 -6C-40 -50 40 -50 40 -6', line(L.extra, 4))]
+        body = rect('kb-ob-k-body', -37, -33, 74, 70, 30, fill(L.body))
+        front = [rect('kb-k-extra', -45, -13, 9, 25, 4.5, fill(L.extra)), rect('kb-k-extra', 36, -13, 9, 25, 4.5, fill(L.extra))]
+        face_ = [eye(-14, -7, 8, 8), eye(7, -7, 8, 8), smile('M-5 10c3 3 7 3 10 0')]
+      } else if (id === 'sprout') {
+        back = [path('kb-k-extra', 'M0 -31v-8', line(L.extra, 3)), path('kb-k-extra', 'M0 -37c3-9 13-11 20-7-4 8-13 11-20 7z', fill(L.extra)), path('kb-k-extra', 'M0 -36c-3-6-10-8-16-6 3 6 10 9 16 6z', fill(L.extra))]
+        body = path('kb-ob-k-body', 'M0 -33C24 -33 39 -9 39 11C39 29 22 38 0 38C-22 38 -39 29 -39 11C-39 -9 -24 -33 0 -33Z', fill(L.body))
+        face_ = cheeks(L.extra, 0.6).concat([eye(-15, -6, 7, 11), path('kb-k-extra', 'M7 1c2-6 10-6 12 0', line(L.ink, 3.5)), smile('M-7 11c4 5 10 5 14 0')])
+      } else if (id === 'scholar') {
+        body = rect('kb-ob-k-body', -39, -36, 78, 74, 20, fill(L.body))
+        face_ = [round('kb-k-extra', -12, -3, 10, line(L.ink, 3)), round('kb-k-extra', 12, -3, 10, line(L.ink, 3)), path('kb-k-extra', 'M-2 -5h4', line(L.ink, 3)), round('kb-ob-k-eye', -12, -3, 3, fill(L.ink)), round('kb-ob-k-eye', 12, -3, 3, fill(L.ink)), smile('M-6 13c3 4 9 4 12 0')]
+      } else {
+        body = rect('kb-ob-k-body', -40, -38, 80, 76, 32, fill(L.body, { stroke: L.mark, 'stroke-opacity': 0.35, 'stroke-width': 3 }))
+        front = [path('kb-ob-k-gloss', 'M-22 -29c13-5 31-5 44 0', line(L.ink, 3, { 'stroke-opacity': 0.28 }))]
+        face_ = cheeks(L.mark, 0.45).concat([eye(-15, -9, 7, 11), eye(8, -9, 7, 11), smile('M-7 10c4 5 10 5 14 0')])
+      }
+      return [shadow].concat(back, [body], front, dots, [s('g', { transform: 'translate(4 0)' }, face_)])
     }
+    /** Kaby as the person set it up: `{ name, face, portrait }` (portrait = the address of their own picture, or null). With nothing set, or no such bundle, the classic character called Kaby. */
+    const kbKabyWho = () => {
+      const p = typeof kbKabyMe === 'function' ? kbKabyMe() : null
+      const url = p !== null && p.portrait !== null && typeof p.portrait === 'object' && typeof p.portrait.url === 'string' ? p.portrait.url : null
+      return { name: p === null ? 'Kaby' : p.name, face: p !== null && KB_KABY_FACES.indexOf(p.character) >= 0 ? p.character : 'kaby', portrait: url }
+    }
+    let kbKabyClips = 0
+    /** Kaby at (x, y): the person's own picture in a round, else the drawn character. `who` = { face, portrait }; left out, the person's Kaby now. */
+    const kbObKaby = (doc, x, y, scale, who) => {
+      const s = (tag, attrs, kids) => kbObSvg(doc, tag, attrs, kids)
+      const w = who !== undefined && who !== null ? who : kbKabyWho()
+      let inner
+      let kind = ''
+      if (typeof w.portrait === 'string' && w.portrait !== '') {
+        const clip = 'kb-kaby-clip-' + (++kbKabyClips)
+        inner = [s('defs', {}, [s('clipPath', { id: clip }, [s('circle', { cx: 0, cy: 0, r: 40 })])]),
+          s('image', { class: 'kb-k-picture', href: w.portrait, x: -40, y: -40, width: 80, height: 80, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#' + clip + ')' }),
+          s('circle', { class: 'kb-k-ring', cx: 0, cy: 0, r: 41.5, fill: 'none', stroke: 'var(--dsw-alias-brand-kybernos,#f2372a)', 'stroke-opacity': 0.55, 'stroke-width': 3 })]
+      } else {
+        inner = kbKabyDraw(doc, w.face)
+        kind = KB_KABY_FACES.indexOf(w.face) > 0 ? '' : ' kb-kaby-classic'
+      }
+      return s('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + scale + ')' }, [s('g', { class: 'kb-ob-bob' + kind }, inner)])
+    }
+    /** An <svg> of Kaby, `size` px square (left out, it fills its box). */
+    const kbKabySvg = (doc, who, size) => kbObSvg(doc, 'svg', Object.assign({ class: 'kb-kaby-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, typeof size === 'number' ? { width: size, height: size } : {}), [kbObKaby(doc, 0, 0, 1, who)])
+    // The other bundles show the same face (the chat's strip, the writing animation, Settings › Kaby): they re-read it on `kb-kaby-profile`.
+    try {
+      if (typeof window !== 'undefined') window.__KB_KABY_FACE__ = Object.freeze({ v: 1, ids: () => KB_KABY_FACES.slice(), who: kbKabyWho, group: kbObKaby, svg: kbKabySvg })
+    } catch (e) { /* outside a browser */ }
+    // </kb-kaby-faces>
     /** The scene of a moment: Kaby, and for a field its icon on a card with one line of its own. `icon` is the pack's icon, or null. */
     const kbObScene = (doc, icon) => {
       const s = (tag, attrs, kids) => kbObSvg(doc, tag, attrs, kids)
@@ -42035,6 +42120,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       let finished = false
       const timers = { poll: null, job: null, pace: null, splash: null, copy: null }
       let keyHandler = null
+      let faceHandler = null
       const stop = (name) => { if (timers[name] !== null) { win.clearTimeout(timers[name]); timers[name] = null } }
       const later = (name, fn, ms) => { stop(name); timers[name] = win.setTimeout(() => { timers[name] = null; fn() }, ms) }
       const wait = (ms) => new Promise((resolve) => win.setTimeout(resolve, ms))
@@ -42093,7 +42179,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
 
       /* ── the host ── */
-      const T = (key, vars) => kbObText(S.lang, key, vars)
+      /** The sentence, with the name the person gave Kaby in its place. */
+      const T = (key, vars) => { const said = kbObText(S.lang, key, vars); const mine = kbKabyWho().name; return typeof said === 'string' && mine !== 'Kaby' ? said.split('Kaby').join(mine) : said }
       const P = (t) => kbObPackText(S.lang, t)
       const call = async (path, method, body) => {
         try {
@@ -42820,12 +42907,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const sec = h('section', 'kb-ob-turn' + (S.drawn.has(id) ? '' : ' kb-ob-in'))
           sec.setAttribute('data-turn', id)
           const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', 'Kaby')), waiting(T('typing')))); return }
+          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), waiting(T('typing')))); return }
           S.drawn.add(id)
           const prose = h('div', 'kb-ob-prose')
           if (turn.say[0] !== null && turn.say[0] !== '') add(prose, h(i === 0 ? 'h1' : 'h2', '', turn.say[0]))
           add(prose, h('p', '', turn.say[1]))
-          add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', 'Kaby')), prose)
+          add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), prose)
           if (last) add(sec, add(h('div', 'kb-ob-choices'), turn.choices()))
           else if (typeof turn.reply === 'string' && turn.reply !== '') {
             const pill = button('kb-ob-reply', turn.reply, () => editTurn(id))
@@ -42866,7 +42953,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           add(ol, li)
         }
         const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-        return add(nav, ol, add(h('div', 'kb-ob-card'), face, add(h('div', ''), h('b', '', 'Kaby'), h('small', '', T('side.kaby')))))
+        return add(nav, ol, add(h('div', 'kb-ob-card'), face, add(h('div', ''), h('b', '', kbKabyWho().name), h('small', '', T('side.kaby')))))
       }
       const scene = () => {
         const aside = h('aside', 'kb-ob-scene')
@@ -42947,6 +43034,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         for (const name of Object.keys(timers)) stop(name)
         S.keyDraft = ''
         if (keyHandler !== null) { try { doc.removeEventListener('keydown', keyHandler, true) } catch (e) { /* gone */ } keyHandler = null }
+        if (faceHandler !== null) { try { win.removeEventListener('kb-kaby-profile', faceHandler) } catch (e) { /* gone */ } faceHandler = null }
         const el = root
         root = null
         if (el !== null) {
@@ -43004,6 +43092,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           else if (S.history.length > 1) editTurn(S.history[S.history.length - 2])
         }
         doc.addEventListener('keydown', keyHandler, true)
+        // Kaby's name and face, read after the page opened or changed while it shows: drawn again.
+        faceHandler = () => { if (root !== null && !S.splash) render(false) }
+        try { win.addEventListener('kb-kaby-profile', faceHandler) } catch (e) { faceHandler = null }
         try { doc.body.appendChild(root) } catch (e) { root = null; return false }
         if (S.splash) later('splash', endSplash, KB_OB_SPLASH_MS)
         render(true)
@@ -43252,8 +43343,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // skipped: « Where to start? »
       // Kaby and the scene
       '.kb-ob-art{width:100%;max-width:360px}.kb-ob-a-soft{fill:var(--ob-accent);opacity:.1}.kb-ob-a-line{fill:none;stroke:var(--ob-ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.kb-ob-a-dash{fill:none;stroke:var(--ob-accent);stroke-width:2;stroke-dasharray:4 7;stroke-linecap:round;opacity:.75}.kb-ob-s-card{fill:var(--ob-card);stroke:var(--ob-line)}',
-      '.kb-ob-k-shadow{fill:var(--ob-text);opacity:.1}.kb-ob-k-body{fill:var(--ob-text);stroke:var(--ob-accent);stroke-opacity:.35;stroke-width:3}.kb-ob-k-gloss{fill:none;stroke:var(--ob-bg);stroke-opacity:.28;stroke-width:3;stroke-linecap:round}.kb-ob-k-dot{fill:var(--ob-accent)}.kb-ob-k-cheek{fill:var(--ob-accent);opacity:.45}.kb-ob-k-eye{fill:var(--ob-bg)}.kb-ob-k-smile{fill:none;stroke:var(--ob-bg);stroke-width:3;stroke-linecap:round}',
-      '.kb-ob-bob{animation:kb-ob-bob 4s ease-in-out infinite}.kb-ob-face .kb-ob-bob{animation:none}.kb-ob-prop{animation:kb-ob-rise .45s ease-out both}',
+      '.kb-kaby-classic .kb-ob-k-body{fill:var(--ob-text,var(--dsw-alias-label-primary,#1c1b19));stroke:var(--ob-accent,var(--dsw-alias-brand-kybernos,#f2372a))}.kb-kaby-classic .kb-ob-k-eye{fill:var(--ob-bg,var(--dsw-alias-bg-base,#fff))}.kb-kaby-classic .kb-ob-k-gloss,.kb-kaby-classic .kb-ob-k-smile{stroke:var(--ob-bg,var(--dsw-alias-bg-base,#fff))}.kb-kaby-classic .kb-ob-k-dot,.kb-kaby-classic .kb-ob-k-cheek{fill:var(--ob-accent,var(--dsw-alias-brand-kybernos,#f2372a))}',
+      '.kb-kaby-classic .kb-ob-k-shadow{fill:var(--ob-text,var(--dsw-alias-label-primary,#1c1b19))}.kb-k-ring{stroke:var(--ob-accent,var(--dsw-alias-brand-kybernos,#f2372a))}',
+      '.kb-ob .kb-ob-bob{animation:kb-ob-bob 4s ease-in-out infinite}.kb-ob .kb-ob-face .kb-ob-bob{animation:none}.kb-ob-prop{animation:kb-ob-rise .45s ease-out both}',
       // splash
       '.kb-ob-splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:0;background:transparent}.kb-ob-splash>b{font-size:28px}.kb-ob-meet{color:var(--ob-sec)}',
       '.kb-ob-mark{display:grid;place-items:center;width:76px;height:76px;border-radius:24px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-mark .kb-ob-brand{width:36px;height:40px}.kb-ob-dots-brand i{width:9px;height:9px;background:var(--dsw-alias-brand-kybernos,#f2372a)}.kb-ob-splash .kb-ob-btn{min-width:160px}',
