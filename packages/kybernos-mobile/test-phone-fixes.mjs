@@ -105,4 +105,19 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
   ok('the phone menu\'s « New chat », « Workspaces » and « Show more chats » are translated in the shipped es and ar packs')
 }
 
+// The page and the menu give the teams one name (point 33: the Spanish menu said « Agent Teams » while its page said « Kybers »). File names (kyber.yml, kybers/quality) stay.
+{
+  const here = dirname(fileURLToPath(import.meta.url))
+  const OLD_NAME = /(?<![\w/`.\-])kybers?(?!\.yml|[\w/\-])|كايبر/i
+  for (const lang of ['es', 'ar']) {
+    const pack = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', lang + '.pack.json'), 'utf8'))
+    const left = ['kb', 'dsh'].flatMap((sec) => Object.entries(pack[sec]).filter(([, v]) => OLD_NAME.test(v)).map(([k]) => k))
+    assert.deepEqual(left, [], lang + ' still says « Kyber » for an Agent Team: ' + left.slice(0, 8).join(', '))
+  }
+  const es = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', 'es.pack.json'), 'utf8')).kb
+  for (const key of ['menu.aiteams', 'kbui.kybers', 'kbtg.kybers']) assert.equal(es[key], 'Agent Teams', 'es ' + key)
+  assert.ok(es['kbui.no.kyber'].includes(es['kbui.new.kyber']), 'es: the empty list names its button')
+  ok('no shipped es or ar text calls an Agent Team « Kyber »; the Spanish menu, page title and tab say « Agent Teams »')
+}
+
 console.log('\n' + pass + ' checks passed')
