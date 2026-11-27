@@ -1070,6 +1070,12 @@ window.__ModuleLoader__.load({
         }
         // Settings on a phone: a list of pages, then the page. A pick sets data-kbmob-page (mobile.css hides the list and
         // shows the page under a "back" bar, a pseudo-element of the page); a tap on that bar clears it.
+        // A page of Settings opens at its top: the engine keeps one scrolling box for all of them, and the next page opened half-way down (seen on a phone, on Kaby).
+        const settingsTop = (modal) => {
+          const up = () => { try { for (const e of modal.querySelectorAll('*')) if (e.scrollTop > 0 && e.closest('nav') === null) e.scrollTop = 0 } catch (err) { /* gone */ } }
+          setTimeout(up, 0)
+          setTimeout(up, 150)
+        }
         const onSettings = (e) => {
           try {
             if (!narrow()) return
@@ -1077,6 +1083,7 @@ window.__ModuleLoader__.load({
             if (t === null || t === undefined || typeof t.closest !== 'function') return
             const modal = t.closest('[data-shortcut-modal="settings"]')
             if (modal === null) return
+            if (t.closest('[role="tab"], nav > div:last-child > button, .kbth-navback') !== null) settingsTop(modal)
             // The box that carries the "back" bar: the title strip when DSH draws the panel flat (0.2.2: strip, nav, header, page), the page next to the nav before.
             const first = modal.children !== undefined ? modal.children[0] : null
             const flat = first !== undefined && first !== null && first.tagName === 'DIV'
@@ -1268,8 +1275,8 @@ window.__ModuleLoader__.load({
         const syncNames = () => {
           try {
             for (const el of document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"] span, [data-slot="conversation.session.header"] nav[aria-label] span')) {
-              const node = el.firstChild
-              if (node !== null && node.nodeType === 3 && el.childNodes.length === 1 && ENGINE_NEW_CHAT.indexOf(node.nodeValue) >= 0) node.nodeValue = kt('Nouveau chat', 'New chat')
+              // any text of the title itself: the Sessions plugin draws its icon in the same span, so the name is not its only child (seen on a phone: « New Session » stayed)
+              for (const node of el.childNodes) if (node.nodeType === 3 && ENGINE_NEW_CHAT.indexOf(node.nodeValue) >= 0) node.nodeValue = kt('Nouveau chat', 'New chat')
             }
             syncMoreChats()
           } catch (err) { /* the engine's own title */ }

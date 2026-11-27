@@ -1107,6 +1107,8 @@ html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"] > svg{width:24px!i
 html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
 html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,15.5px)}
 html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:14px 16px;border-radius:20px}
+/* the card pads its rows already: its « Usage limits » row sat 16 px right of every other row (seen on a phone) */
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mplan .kbfp-mitem[role="menuitem"]{padding-inline:0!important}
 html.kb-app .kbfp-menu .kbfp-mplanline{flex-wrap:wrap;gap:8px 10px}
 html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,21px)}
 .kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,17px);font-variant-numeric:tabular-nums}

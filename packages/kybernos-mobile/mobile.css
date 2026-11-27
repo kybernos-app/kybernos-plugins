@@ -859,6 +859,34 @@
   [role="menu"], [role="listbox"] {
     max-width: calc(100vw - 16px) !important;
   }
+  /* Settings › General. « Manage languages » was drawn across the Language row's divider (a phone gives the link a 44 px target): the divider moves under it. */
+  [role="dialog"] div:has(+ .kbln-gl) {
+    border-bottom: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  [role="dialog"] .kbln-gl {
+    height: auto !important;
+    top: 0 !important;
+    padding-bottom: 4px;
+    border-bottom: var(--dsh-hairline-width, 1px) solid var(--dsw-alias-border-l2, rgba(127, 127, 127, .2));
+  }
+  /* ...the lone chevron after « px » (code and terminal sizes) and the keyboard shortcuts have no use on a phone */
+  html.kb-app [role="dialog"] div:has(> div:first-child > span > button + button) > span + button,
+  html.kb-app [role="dialog"] [data-slot="settings.general.item"] > div:has(> button[aria-keyshortcuts]) {
+    display: none !important;
+  }
+  /* A long placeholder (the engine's « choose a workspace » in Spanish) stays on one line with an ellipsis: it wrapped and was cut in half (seen on a phone). */
+  [data-composer-card] [data-composer-placeholder] {
+    right: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap !important;
+    text-overflow: ellipsis;
+  }
+  /* One back sign in Settings: the list's « Back to workspace » arrow is drawn as the chevron the pages use (seen on a phone: three different ones). */
+  [data-shortcut-modal="settings"] button.kbsb[data-kbmob-title] > svg path + path {
+    display: none;
+  }
   /* Settings is a page, not a dialog box: edge to edge (the rule above left a gap of 8 px each side, 17 on 0.2.1's wider panel) */
   html [data-shortcut-modal="settings"] {
     width: 100% !important;
@@ -1730,6 +1758,10 @@
     max-width: none !important;
     max-height: 78dvh !important;
     margin: 0 !important;
+    /* the engine pins a menu to its button's side (`justify-self: end` on 0.2.2-rc.5): the language list rose as a narrow column on the right (seen on a phone) */
+    justify-self: stretch !important;
+    align-self: end !important;
+    position-try-fallbacks: none !important;
     padding: 0 12px calc(16px + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
     overflow-y: auto !important;
     transform: translateY(var(--kbmob-drag, 0px)) !important;
@@ -2054,6 +2086,15 @@
   html.kb-app [data-slot="sidebar"] .kb4-menu .kb4-newchat .kb4-nct {
     font-size: var(--kbmob-t-row) !important;
     font-weight: 500 !important;
+  }
+  /* « New chat » stands on the same two lines as the rows under it: its « + » centred on their icons, its word on their words (seen on a phone: 4 px to the right in
+   * Cowork, 8 in the Assistant display, where the Theme's larger menu — an id in its selector, hence this one's — draws a wider « + »). */
+  html.kb-app:not(#kb-none) [data-slot="sidebar"] .kb4-menu .kb4-newchat.kb4-newchat {
+    gap: 14px !important;
+  }
+  html.kb-app:not(#kb-none) [data-slot="sidebar"] .kb4-menu .kb4-newchat.kb4-newchat .kb4-plus {
+    width: 32px !important;
+    height: 32px !important;
   }
   html.kb-app [data-slot="sidebar"] .kb4-menu [data-kb-row] {
     padding: 0 14px !important;

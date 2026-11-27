@@ -542,8 +542,17 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 (Macintosh) Safari'), game.play, 'a browser, computer or phone')
   assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KabyMode/1 KybernosPlace/local'), game.play, 'the app in Simple sends a new window to the system browser')
   assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/cloud'), game.play, 'a cloud computer in the app too')
-  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/local'), '', 'the app in full mode refuses that window: no dead button')
+  const full = 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/local'
+  assert.equal(api.kbNcPlayUrl(game, full), '', 'the app in full mode refuses a window on a host it does not know: no dead button')
+  const ours = 'https://arcade-xi-ten.vercel.app/games/breakout/'
+  assert.equal(api.kbNcPlayUrl({ play: ours }, full), ours, 'a game page the app opens outside the page keeps its button')
+  assert.equal(api.kbNcPlayUrl({ play: ours + '?level=2' }, full), ours + '?level=2')
+  for (const u of ['https://arcade-xi-ten.vercel.app/', 'https://arcade-xi-ten.vercel.app/games', 'https://arcade-xi-ten.vercel.app/games/../admin', 'https://arcade-xi-ten.vercel.app/?next=/games/x', 'https://arcade-xi-ten.vercel.app.evil.test/games/x', 'https://evil.test@arcade-xi-ten.vercel.app/games/x', 'https://arcade-xi-ten.vercel.app:8443/games/x', 'https://evil.test/arcade-xi-ten.vercel.app/games/x']) assert.equal(api.kbNcPlayUrl({ play: u }, full), '', u)
   for (const e of [{}, null, { play: '' }, { play: 'http://games.example.test/' }, { play: 'javascript:alert(1)' }, { play: 7 }, { play: 'https://a.test/' + 'a'.repeat(300) }]) assert.equal(api.kbNcPlayUrl(e, ''), '')
+  const lot = JSON.parse(readFileSync(join(here, '../../docs/dev/templates-lots/game-1.json'), 'utf8'))
+  const published = [...JSON.stringify(lot).matchAll(/"play":"([^"]+)"/g)].map((x) => x[1])
+  assert.ok(published.length >= 5, 'the games lot names where each game is played')
+  for (const u of published) assert.equal(api.kbNcPlayUrl({ play: u }, full), u, 'the app opens every published game: ' + u)
   assert.equal(api.kbNcVideoUrl({ video: { src: 'video/video_a.mp4' } }), '/kybernos/templates-video?f=video%2Fvideo_a.mp4')
   assert.equal(api.kbNcVideoUrl({ image: { src: 'a.webp' } }), '')
   assert.equal(api.kbNcVideoUrl({ video: { src: '' } }), '')

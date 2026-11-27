@@ -325,8 +325,10 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   // What Kybernos should become to match DSH's active language, or null to leave it.
   //  - one of our languages, or any other non-English DSH language (zh, the
   //    « kybernos » entry): follow it;
-  //  - English: follow it only away from one of OUR languages — « kybernos »
-  //    (French) keeps DSH in English by design, so English there is no change.
+  //  - English: follow it away from one of OUR languages, and from one DSH ships
+  //    itself (Spanish, German… from 0.2.2-rc.5: Kybernos only got there by
+  //    following DSH, so leaving it is a choice) — « kybernos » (French) keeps
+  //    DSH in English by design, so English there is no change.
   //  - DSH's OWN French (`fr`, shipped by the engine since 0.2.2-rc.5) is the French of Kybernos
   //    (`kybernos`): never copied as the id `fr`, which Kybernos has no table for (it would read English);
   //    from another Kybernos language it follows to French, from French or nothing it changes nothing;
@@ -340,7 +342,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     if (active === 'fr') return cur === null || isFrench(cur) ? null : 'kybernos'
     if (active !== 'en') return active
     if (cur === null) return null
-    if (ours.has(cur)) return 'en'
+    if (ours.has(cur) || (!isFrench(cur) && dshNative(cur))) return 'en'
     return phoneOnFr && isFrench(cur) && kaby() ? 'en' : null
   }
   const follow = (target) => {
@@ -7126,13 +7128,17 @@ const kbNcAudio = (e) => {
 }
 /** The address of an audio example's sample sound on this machine: the host route that serves the clips serves it too, and keeps it once someone has played it. */
 const kbNcAudioUrl = (e) => { const a = kbNcAudio(e); return a === null ? '' : '/kybernos/templates-video?f=' + encodeURIComponent(a.src) }
-/** Where an example can be tried (a game's page), or ''. https only, the host's own rule again. '' too in the Kybernos app's full mode on the phone's engine: that app only opens a new window
- *  on the product's own addresses (the app's `decideWindow`), so the button would do nothing there. `ua` is the browser's user agent. */
+/** The hosts whose game pages the Kybernos app opens outside the page in its full mode (the app's own rule, `PLAY_HOSTS` of its src/links.ts). */
+const KB_NC_APP_PLAY = ['arcade-xi-ten.vercel.app']
+/** Where an example can be tried (a game's page), or ''. https only, the host's own rule again. In the Kybernos app's full mode on the phone's engine a new window reaches only a short list
+ *  of addresses, so there the button is drawn for the game pages the app opens (`KB_NC_APP_PLAY`, /games/…) and for nothing else: never a button that does nothing. `ua` is the browser's user agent. */
 const kbNcPlayUrl = (e, ua) => {
   const p = kbNcObj(e) === null ? '' : e.play
   if (typeof p !== 'string' || !p.startsWith('https://') || p.length > 300) return ''
   const a = typeof ua === 'string' ? ua : ''
-  return /KybernosHost\//.test(a) && !/KabyMode\/|KybernosPlace\/cloud/.test(a) ? '' : p
+  if (!(/KybernosHost\//.test(a) && !/KabyMode\/|KybernosPlace\/cloud/.test(a))) return p
+  const m = /^https:\/\/([a-z0-9.-]+)(\/[^?#\\]*)/i.exec(p)   // no user name, no port: the host alone, then a plain path
+  return m !== null && KB_NC_APP_PLAY.includes(m[1].toLowerCase()) && m[2].startsWith('/games/') && !/\/\.\.?(\/|$)/.test(m[2]) ? p : ''
 }
 /** A generated PICTURE example: its `prompt` is exactly what the model was given, so « Use this prompt » and « Remix » make sense. A video example's `prompt` is the request that
  *  starts its skill (the sample's own prompt is `made.prompt`), so it keeps « Use this request ». */
@@ -29069,6 +29075,17 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         return all.map((x) => x.id).filter((id) => never.indexOf(id) < 0 && (listed.has(id) ? listed.get(id) === false : s.unlisted === 'hide'))
       } catch (e) { return [] }
     }
+    /** In the Kybernos app whose build has a server (user agent `KybernosCaps/…where…`), an Assistant arrangement keeps Settings › Servers: it is the way to point the app's assistant at another
+     *  server (a test server). The shipped preset is untouched: on a computer and in a browser it stays as it is. `doc` is a cleaned MENU DOC or null. Pure. */
+    const kbSurfaceForApp = (doc, userAgent) => {
+      try {
+        const ua = String(userAgent === undefined || userAgent === null ? '' : userAgent)
+        if (!/\bKybernosHost\/\S+ \((ios|android)\)/.test(ua) || !/(?:^|\s)KybernosCaps\/(?:[a-z0-9-]+,)*where(?=,|\s|$)/.test(ua)) return doc
+        const s = doc.surfaces.settings
+        const entries = s.entries.filter((e) => e.id !== 'servers').concat([{ id: 'servers', shown: true, order: s.entries.length }])
+        return Object.assign({}, doc, { surfaces: Object.assign({}, doc.surfaces, { settings: Object.assign({}, s, { entries: entries }) }) })
+      } catch (e) { return doc }
+    }
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
@@ -29291,7 +29308,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       try {
         if (kbSimpleMode()) {
           const lock = window.__KB_THEME_LOCKED__
-          return kbMenuPrefsPlain(lock) && lock.v === 1 && typeof lock.get === 'function' ? kbMenuPrefsClean(kbSimplePreset(lock), true) : null
+          return kbMenuPrefsPlain(lock) && lock.v === 1 && typeof lock.get === 'function' ? kbSurfaceForApp(kbMenuPrefsClean(kbSimplePreset(lock), true), typeof navigator === 'undefined' ? '' : navigator.userAgent) : null
         }
       } catch (e) { return null }
       return kbMenuPrefsRead()
@@ -39116,7 +39133,10 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
       ctx.effect(() => {
         let dLang = null
         let dDict = null
-        // Listed in DSH's own General › Language selector: named for what it does (Kybernos in French; DSH itself has no French).
+        // Listed in DSH's own General › Language selector: named for what it does (Kybernos in French; DSH had no French before 0.2.2-rc.5).
+        // Not in the phone app over an engine that ships its own French: the list then showed « Français » twice (seen on a phone).
+        const second = (() => { try { return /KybernosHost\//.test(navigator.userAgent) && localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
+        if (second) return () => {}
         try { dLang = localeSvc.addLanguage({ id: 'kybernos', label: 'Français', fallback: 'en' }) } catch (e) { /* already registered (update race) */ }
         try { dDict = localeSvc.register('conversation', 'kybernos', {
           'hero.headline': kbt('kbui.kybernos'),
@@ -41456,6 +41476,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'si.nocloud': ['Accounts aren’t available on this install.', 'Les comptes ne sont pas disponibles sur cette installation.', 'Las cuentas no están disponibles en esta instalación.', 'الحسابات غير متاحة في هذا التثبيت.'],
       'si.other': ['Other ways to start', 'Autres façons de commencer', 'Otras formas de empezar', 'طرق أخرى للبدء'],
       'si.browser': ['You finish signing in in your browser.', 'La connexion se termine dans ton navigateur.', 'El acceso se completa en tu navegador.', 'يكتمل تسجيل الدخول في متصفحك.'],
+      // the phone app already holds the account (it could not hand it to this host): only the assistant's own approval is left
+      'si.step': ['The assistant needs your approval once.', 'L’assistant a besoin de ton accord, une seule fois.', 'El asistente necesita tu aprobación una vez.', 'يحتاج المساعد إلى موافقتك مرة واحدة.'],
+      'si.approve': ['Approve in the browser', 'Approuver dans le navigateur', 'Aprobar en el navegador', 'وافق في المتصفح'],
+      'hi.step': ['One more step and we start.', 'Encore une étape et on commence.', 'Un paso más y empezamos.', 'خطوة أخرى ونبدأ.'],
       'wait.t': ['Finish in your browser', 'Termine dans ton navigateur', 'Termina en tu navegador', 'أكمل في متصفحك'],
       'wait.s': ['Check that the code matches, then approve.', 'Vérifie que le code est le même, puis approuve.', 'Comprueba que el código coincide y aprueba.', 'تأكد من تطابق الرمز ثم وافق.'],
       'wait.code': ['Your code', 'Ton code', 'Tu código', 'رمزك'],
@@ -41595,6 +41619,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'nm.none.s': ['Nothing here can answer until you sign in to Kybernos or add a model.', 'Rien ici ne peut répondre tant que tu ne te connectes pas à Kybernos ou que tu n’ajoutes pas un modèle.', 'Aquí nada puede responder hasta que inicies sesión en Kybernos o añadas un modelo.', 'لا شيء هنا يمكنه الإجابة حتى تسجّل الدخول إلى Kybernos أو تضيف نموذجًا.'],
       'nm.none.s.in': ['You are signed in, but no model is available to answer. Add one to start.', 'Tu es connecté, mais aucun modèle n’est disponible pour répondre. Ajoutes-en un pour commencer.', 'Has iniciado sesión, pero no hay ningún modelo disponible para responder. Añade uno para empezar.', 'لقد سجّلت الدخول، لكن لا يتوفر أي نموذج للإجابة. أضف نموذجًا للبدء.'],
       'nm.none.signin': ['Sign in to Kybernos', 'Me connecter à Kybernos', 'Iniciar sesión en Kybernos', 'تسجيل الدخول إلى Kybernos'],
+      'nm.none.link': ['Connect the assistant', 'Relier l’assistant', 'Conectar el asistente', 'ربط المساعد'],
       'nm.none.add': ['Add a model', 'Ajouter un modèle', 'Añadir un modelo', 'إضافة نموذج'],
       'nm.down.t.down': ['The model isn’t answering right now', 'Le modèle ne répond pas pour le moment', 'El modelo no responde en este momento', 'النموذج لا يستجيب في الوقت الحالي'],
       'nm.down.s.down': ['Your message wasn’t answered. Try again in a moment, or pick another model in the selector below.', 'Ton message n’a pas reçu de réponse. Réessaie dans un instant, ou choisis un autre modèle dans le sélecteur ci-dessous.', 'Tu mensaje no recibió respuesta. Vuelve a intentarlo en un momento o elige otro modelo en el selector de abajo.', 'لم تتلقَّ رسالتك ردًا. حاول مجددًا بعد قليل، أو اختر نموذجًا آخر من المحدد أدناه.'],
@@ -42123,7 +42148,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const S = {
         lang: 'en', dark: false, phone: false, standalone: false, kitOnly: false, firstRun: false, splash: false,
         history: [], view: null, typing: false, drawn: new Set(),
-        ready: null, hasCloud: false, hasLocal: false, machine: null, social: null, siNote: null,
+        ready: null, hasCloud: false, hasLocal: false, machine: null, social: null, siNote: null, appAccount: false,
         model: null, conn: null, accountEmail: null, accountModels: null, memoryId: null, saved: {},
         packs: [], field: null, customField: '', fieldAnswered: false, confAnswered: false, confChoice: null,
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
@@ -42619,6 +42644,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       /* ── the views of « a way to a model » (under the sign-in, the confidential warning, or the kit) ── */
       const signinView = () => {
         const box = h('div', 'kb-ob-stack')
+        // the app holds the person's account already: one button, not three doors that all open the same page
+        if (S.appAccount && S.hasCloud) {
+          const a = primary(T('si.approve'), () => signIn('email'), 'account')
+          a.setAttribute('data-ob-first', 'approve')
+          return add(box, a, note(T('si.step')), link(T('si.other'), () => show('other')))
+        }
         const g = primary(T('si.google'), () => signIn('google'), 'google')
         g.setAttribute('data-ob-first', 'google')
         add(box, g, second(T('si.apple'), () => signIn('apple'), 'apple'), second(T('si.email'), () => signIn('email'), 'mail'))
@@ -42788,9 +42819,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           add(grid, row)
         }
         add(box, grid)
-        const line = add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) }))
-        if (!S.standalone) add(line, button('kb-ob-chip', T('skip'), skipAll))
-        add(box, line)
+        // one « Skip » a screen: the header's (below), the same place on every question
+        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) })))
         if (S.ownField) add(box, inline('fieldDraft', T('field.own'), T('field.own.ph'), T('cont'), ownField, 60))
         return box
       }
@@ -42909,7 +42939,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
       /* ── the thread ── */
       const turnOf = (id) => {
-        if (id === 'signin') return { say: [T('hi.t'), T('hi.s')], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
+        if (id === 'signin') return { say: [T('hi.t'), T(S.appAccount && S.hasCloud ? 'hi.step' : 'hi.s')], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
         if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
         if (id === 'conf') return { say: [T('conf.t'), T('conf.s')], reply: S.confChoice, choices: () => (S.view === null ? confChoices() : modelView()) }
         if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
@@ -43067,6 +43097,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.hasLocal = init.hasLocal === true
         S.machine = init.machine !== undefined ? init.machine : null
         S.social = init.social !== undefined ? init.social : null
+        S.appAccount = init.appAccount === true
         S.packs = Array.isArray(init.packs) ? init.packs : []
         S.accountEmail = typeof init.accountEmail === 'string' ? init.accountEmail : null
         S.accountModels = typeof init.accountModels === 'number' ? init.accountModels : null
@@ -43244,7 +43275,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const opened = wizard.open({
             ...probe, packs: packs, saved: saved, lang: language(saved.lang, saved.firstRun === true && opts.standalone !== true), dark: isDark(), phone: phoneApp(),
             memoryId: typeof saved.memoryId === 'string' ? saved.memoryId : null,
-            standalone: opts.standalone === true, kitOnly: opts.kitOnly === true,
+            standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, appAccount: kbSelShellCap(win.navigator.userAgent, 'account'),
             // Opened for a model alone, a model that already works is not a reason to skip the question.
             ...(opts.standalone === true && opts.kitOnly !== true ? { ready: null } : {}),
           })
@@ -43591,7 +43622,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         h('div', { className: 'kbnm-t' }, T('nm.none.t')),
         h('div', { className: 'kbnm-s' }, signedIn === true ? T('nm.none.s.in') : T('nm.none.s')),
         h('div', { className: 'kbnm-row' },
-          signedIn === true ? null : h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'no-model-signin', onClick: signIn }, T('nm.none.signin')),
+          signedIn === true ? null : h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'no-model-signin', onClick: signIn }, T(kbSelShellCap(typeof navigator === 'undefined' ? '' : navigator.userAgent, 'account') ? 'nm.none.link' : 'nm.none.signin')),
           h('button', { type: 'button', className: 'kbnm-btn' + (signedIn === true ? ' kbnm-primary' : ''), 'data-kb': 'no-model-add', onClick: addModel }, T('nm.none.add'))),
         h(KbFreeOffer, { lang: lang }))
     }

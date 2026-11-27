@@ -1153,6 +1153,11 @@ window.__ModuleLoader__.load({
         // variables, inherited here; without them (an engine that has none) the strip keeps the full width, as before.
         '.kbky-dock{margin:0 0 8px;padding:0 var(--dsh-composer-side-clearance,16px)}',
         '.kbky-chip.err{border-color:transparent;background:var(--dsw-alias-state-error-bg,rgba(236,19,19,.12));color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#b91c1c) 55%,var(--dsw-alias-label-primary,#222))}',
+        // The phone app: the name and « ? » on the first line, the states on the second — never a chip wrapped alone with « ? » in a corner (seen on a phone).
+        'html.kb-app .kbky-strip{row-gap:6px}',
+        'html.kb-app .kbky-strip > .kbky-pillwrap{order:1;margin-inline-start:auto}',
+        'html.kb-app .kbky-strip > .kbky-spacer{order:2;flex:0 0 100%;height:0;margin-top:-6px}',
+        'html.kb-app .kbky-strip > :not(.kbky-who):not(.kbky-pillwrap):not(.kbky-spacer):not(.kbky-pop){order:3}',
         // the two tiles: one grid, one padding, one radius, one anatomy (mark and name on top, the body, one action at the bottom)
         '.kbky-tile{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border-radius:16px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}',
         '.kbky-th{display:flex;align-items:center;gap:10px;min-height:32px}.kbky-th b{font-size:14px;font-weight:600}',

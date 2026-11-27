@@ -384,6 +384,8 @@ const readWake = async () => {
       '.kbkc-panel[hidden]{display:none}',
       '.kbkc-card{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}',
       '.kbkc-cap{font-size:12px;font-weight:700;color:var(--dsw-alias-label-secondary,#666)}',
+      // A phone page that is already named « Identity » or « Permissions » does not repeat the word over its first card.
+      '[data-kb-nav="page"] [data-kb="kaby-custom-identity"] > .kbkc-cap,[data-kb-nav="page"] #kbkc-mandate-title{display:none}',
       '.kbkc-id{display:flex;gap:20px;align-items:flex-start}',
       '.kbkc-tile{position:relative;width:176px;height:176px;border-radius:14px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.16));display:grid;place-items:center}',
       '.kbkc-tile img{width:100%;height:100%;object-fit:cover;display:block}',

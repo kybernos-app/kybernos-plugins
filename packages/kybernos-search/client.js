@@ -737,7 +737,10 @@ window.__ModuleLoader__.load({
       // ── the top icon: at the very top of the sidebar, beside « Collapse sidebar » ────────────────────────────────
       // It replaces the menu row. Found by the label of the collapse button (the sidebar's own), borrowing its class so it looks like
       // DSH's own icon buttons; only while the sidebar is open (a collapsed one has no such button, and no room).
+      // The engine marks its toggle `data-sidebar-toggle` and the frame of a folded sidebar `data-sidebar-collapsed`: that is read first, in every language (the label alone lost the icon in Spanish).
+      const sidebarFolded = () => { try { const f = document.querySelector('[data-slot="root"] > div'); return f !== null && f !== undefined && typeof f.hasAttribute === 'function' && f.hasAttribute('data-sidebar-collapsed') } catch (e) { return false } }
       const isCollapseBtn = (b) => {
+        if (typeof b.hasAttribute === 'function' && b.hasAttribute('data-sidebar-toggle')) return !sidebarFolded()
         const label = String((b.getAttribute && (b.getAttribute('aria-label') || b.title)) || '')
         return /collapse|réduire|replier|masquer/i.test(label) && /sidebar|barre|panneau/i.test(label)
       }

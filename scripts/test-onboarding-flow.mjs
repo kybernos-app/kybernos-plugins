@@ -79,7 +79,7 @@ const run = async (opts = {}) => {
   win.__KB_SEND__ = (task, done) => { sent.push(task); done('s1') }
   const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
   const wizard = api.kbObMount(env)
-  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true })
+  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true })
   const S = wizard.state
   const $ = (sel) => win.document.querySelector(sel)
   const $$ = (sel) => Array.from(win.document.querySelectorAll(sel))
@@ -234,6 +234,22 @@ const run = async (opts = {}) => {
   eq('Google and Apple are drawn', [r.text().includes(r.T('si.google')), r.text().includes(r.T('si.apple'))], [true, true])
   await r.click(r.byText(r.T('si.google')))
   eq('a way the server does not offer says so and starts nothing', [r.text().includes(r.T('si.na', { name: 'Google' })), r.calls.filter((c) => c.path === '/kybernos-cloud/start').length], [true, 0])
+}
+
+/* ── 8. The phone app already holds the account: one approval is asked, not a second sign-in with three doors ── */
+{
+  const r = await run({ appAccount: true })
+  eq('one button, in the person\'s words, and the line that says why', [r.text().includes(r.T('si.approve')), r.text().includes(r.T('si.step')), r.text().includes(r.T('hi.step'))], [true, true, true])
+  eq('no Google, Apple or e-mail door, and no « Sign in and we start »', [r.text().includes(r.T('si.google')), r.text().includes(r.T('si.apple')), r.text().includes(r.T('si.email')), r.text().includes(r.T('hi.s'))], [false, false, false, false])
+  eq('the other ways stay', r.byText(r.T('si.other')) !== undefined, true)
+  await r.click(r.$('[data-ob-first="approve"]'))
+  eq('the button starts the pairing', r.calls.filter((c) => c.path === '/kybernos-cloud/start').length, 1)
+}
+
+/* ── 9. One « Skip » a screen ── */
+{
+  const r = await run({ ready: 'cloud' })
+  eq('the question about the field draws one « Skip », the header\'s', r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('skip')).map((b) => b.className), ['kb-ob-top-btn'])
 }
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')

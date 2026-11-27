@@ -3387,7 +3387,7 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
    Appearance section of this page (same preference via themeSvc.setTheme):
    marked data-kbth-own by the observer below, it disappears — one single
    place sets the appearance. */
-[data-kbth-own="appearance"]{display:none}
+[data-kbth-own="appearance"]{display:none !important}
 .kbth-sec{display:flex;flex-direction:column;gap:12px}
 .kbth-sec-h{display:flex;flex-direction:column;gap:3px}
 .kbth-sec-t{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -6127,11 +6127,17 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           // (29/09) The “Appearance” block of General ▸ (DSH) is hidden: the
           // Appearance section of the Theme page sets the SAME preference through
           // themeSvc.setTheme — two places for one setting is one
-          // too many. The shell classes are hashed: we spot the block by
-          // its text (“Appearance” title + Light/Dark/System buttons) and we
-          // mark it data-kbth-own (the CSS rule above hides it).
+          // too many. The shell classes are hashed, but each keeps its own name
+          // (`<hash>_cubeRow`): the block is the parent of that row of three
+          // cubes, in every language; the English text is the fallback for an
+          // engine that names it otherwise. Marked data-kbth-own, the CSS rule
+          // above hides it.
           try {
             const marquer = () => {
+              document.querySelectorAll('[role="dialog"] [class*="cubeRow"]').forEach((row) => {
+                const d = row.parentElement
+                if (d !== null && d.getAttribute('data-kbth-own') === null && row.querySelectorAll('button[aria-pressed]').length === 3) d.setAttribute('data-kbth-own', 'appearance')
+              })
               document.querySelectorAll('[role="dialog"] div').forEach((d) => {
                 if (d.getAttribute('data-kbth-own') !== null) return
                 const t = d.textContent || ''
