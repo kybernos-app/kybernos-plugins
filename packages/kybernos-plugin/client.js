@@ -7693,6 +7693,10 @@ body{--kb-u:var(--dsh-content-font-size,13px)}
 [class*="panelRow"]:has(.kb4-menu):hover{background:transparent !important}
 [class*="panelRow"]:has(.kb4-menu) > [class*="panelGlyph"]{display:contents}
 [class*="panelRow"]:has(.kb4-menu) > [class*="panelTitle"]{display:none !important}
+/* The box around our menu is one panel entry of the shell: its hover and « current page » tones painted a block behind every row, and its empty
+   trailing box kept room at the right of them under a mouse. Our rows paint their own tones and take the full width. */
+[class*="panelEntry"]:has(.kb4-menu){background:transparent !important}
+[class*="panelRow"]:has(.kb4-menu) > [class*="panelTrailing"]:not(:has([data-slot] > *)){display:none !important}
 .kb6-note{margin-top:16px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kb6-link{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:12.5px;color:var(--dsw-alias-brand-primary);text-decoration:none}
 .kb6-link:hover{text-decoration:underline}

@@ -1453,8 +1453,8 @@ window.__ModuleLoader__.load({
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:var(--kbmob-t-body,22px)'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
-        // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, their labels and the chats at 70 px
-        ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:70px'],
+        // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, the workspace names and the chats at 56 px
+        ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:56px'],
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:var(--kbmob-t-row,21px);font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;max-width:none'],

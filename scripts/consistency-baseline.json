@@ -87,6 +87,7 @@
     ],
     "kbm": [
       "kybernos-free-llms",
+      "kybernos-mobile",
       "kybernos-modeles-locaux",
       "kybernos-models",
       "kybernos-plugin"

@@ -1201,6 +1201,87 @@
 }
 
 
+/* DRAWN SMALL, TOUCHED LARGE (2026-11-27) — a segment inside its track, a tab shown as a pill, a template chip, a page number and the load strip are drawn at their own size. The minimums above grew the
+ * drawing itself: the chosen segment spilled out of its track and the chosen tab became a rounded square against its word. They keep the drawing, and a transparent pseudo-element gives the finger its
+ * 44 px, as for the switches. Same in Settings for the arrows of the font size, the filter pills and a status tag; two boxes that spilled there are held back too. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kb6-utab, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button) {
+    position: relative;
+    min-height: 36px !important;
+  }
+  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kb6-utab, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  /* a segment fills its track and no more */
+  [data-slot="main"] button.kb6-tb-vbtn {
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+  /* the chosen tab of a page is a pill with room on both sides of its word */
+  [data-slot="main"] .kb6-utabs {
+    gap: 4px;
+  }
+  [data-slot="main"] button.kb6-utab {
+    min-width: 0 !important;
+    margin-bottom: 0;
+    padding: 6px 14px;
+    border-bottom-width: 0;
+  }
+  /* the font size's arrows keep the shell's 17 x 12 inside their 36 px field (at 44 x 44 they spilled over the lines around), each reaching further out on its own side */
+  [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button {
+    position: relative;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+  [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button::before {
+    content: "";
+    position: absolute;
+    inset: -16px -14px 0;
+  }
+  [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button + button::before {
+    inset: 0 -14px -16px;
+  }
+  /* a link's preview stays as wide as its card (a column allowed to wrap sized it to the whole address, and the page slid sideways) */
+  [data-shortcut-modal="settings"] div:has(> code:only-child) {
+    max-width: 100%;
+  }
+  /* a filter pill and a status tag of a settings page keep their shape (at 44 x 44 the chosen pill was a square against its word, the « Wired » tag a blob) */
+  [data-shortcut-modal="settings"] button:is(.kbm-pill, .kbm-resync) {
+    position: relative;
+    min-width: 0 !important;
+    min-height: 32px !important;
+  }
+  [data-shortcut-modal="settings"] button.kbm-resync {
+    min-height: 0 !important;
+  }
+  [data-shortcut-modal="settings"] button:is(.kbm-pill, .kbm-resync)::before {
+    content: "";
+    position: absolute;
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  /* a search field is as tall as the input a finger gets inside it */
+  [data-shortcut-modal="settings"] :is(.kbm-in-wrap, .kbsl-search):has(> input) {
+    min-height: 44px;
+  }
+}
+/* a finger has no pointer to bring the arrows out: they show */
+@media (max-width: 700px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) {
+    opacity: 1;
+  }
+}
+
 /* The phone's look, slice 1 (2026-11-07): the layer above, brought to the mockup's scale below 600 px (601 to 700 px keeps the layer above
  * as it is). Same app, same pages: tokens, the home, the menu as a page, Settings as one flat list, the title of a page on the menu
  * button's line. Colours come from the engine's own tokens (--dsw-alias-*), so dark, light and the theme packs keep working; nothing here
@@ -2629,15 +2710,61 @@
     font-size: var(--kbmob-t-row) !important;
   }
 
+  /* ONE LIST (2026-11-27) — « New chat », the menu's rows and the shell's own pinned pages (« Code review ») share the chats' width, one left edge and one scale. The shell draws a panel entry
+   * 3 px narrower than a chat row on each side (transparent side borders), and its panel row at 17 px with a 22 px mark. The entry and its row are found by what they hold (the `sidebar.panellist`
+   * slot). The app's drawer says its own sizes (above). `:where()` keeps the sizes light: the Theme's large menu says its own. */
+  /* one rhythm: no space between the shell's boxes (a hidden entry left 2 px of it twice before « Code review ») */
+  html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) {
+    gap: 0 !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div {
+    border-inline-width: 0 !important;
+    border-radius: var(--kbmob-r-sm) !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] .kb4-menu [data-kb-row] {
+    padding-inline-start: calc(var(--kbmob-list-icon) - 9px) !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] .kb4-menu .kb4-newchat {
+    padding-inline-start: calc(var(--kbmob-list-icon) - 14px) !important;
+  }
+  :where(html:not(.kb-app)) [data-slot="sidebar"] .kb4-menu .kb4-newchat .kb4-nct {
+    font-size: var(--kbmob-t-row) !important;
+  }
+  /* the Theme's large menu draws a larger « + »: its word stays on the rows' words */
+  :is(html, #kb-pres)[data-kb-pres~="drawer-large"]:not(.kb-app) [data-slot="sidebar"] .kb4-menu .kb4-newchat {
+    gap: 13px !important;
+  }
+  :where(html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div) > button:where(:has(> span > [data-slot="sidebar.panellist"]):not(:has(.kb4-menu))) {
+    min-height: 50px !important;
+    gap: 18px !important;
+    padding-inline-start: calc(var(--kbmob-list-icon) - 9px) !important;
+    font-size: var(--kbmob-t-row) !important;
+  }
+  :where(html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div > button) > span:where(:has(> [data-slot="sidebar.panellist"]):not(:has(.kb4-menu))) {
+    display: inline-flex !important;
+    flex: none !important;
+    align-items: center;
+    justify-content: center;
+    width: 26px !important;
+    height: 26px !important;
+  }
+  :where(html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div > button > span:has(> [data-slot="sidebar.panellist"]):not(:has(.kb4-menu))) svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  :where(html:not(.kb-app) [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div > button > span:has(> [data-slot="sidebar.panellist"]):not(:has(.kb4-menu))) + span {
+    font-size: inherit !important;
+    line-height: 1.3 !important;
+  }
+
   /* THE CHAT LIST (owner, 2026-11-27: « bien alignée ») — one text scale (the section names and « Show more chats » at the chats' size; colour and space say which is which), no category
    * bubble before a title, and fixed left edges: the folder icons under the menu's icons, the section names on the icons' left edge, the workspace names after their icon, and the chats,
-   * pinned or not, and « Show more chats » one step further, on the menu labels' edge (`--kbmob-list-*`, the Theme's large menu moves them with its larger icons). In the app, where the
-   * chats are one flat « Recents » list, they sit under the workspace names. A chat that runs, waits for the person or has something not read keeps the engine's own mark, moved to the
+   * pinned or not, and « Show more chats » on that same edge, under the names (`--kbmob-list-*`, the Theme's large menu moves them with its larger icons), in the app as on the web. A chat that runs, waits for the person or has something not read keeps the engine's own mark, moved to the
    * END of its line (the mark carries its words for a screen reader); an idle chat has none. */
   [data-slot="sidebar"] {
     --kbmob-list-icon: 25px;
     --kbmob-list-name: 55px;
-    --kbmob-list-chat: 68px;
+    --kbmob-list-chat: var(--kbmob-list-name);
     --kbmob-list-head: calc(var(--kbmob-list-icon) - 8px);
     --kbmob-list-folder: calc(var(--kbmob-list-name) - 8px);
   }
