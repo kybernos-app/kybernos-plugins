@@ -1271,7 +1271,21 @@ window.__ModuleLoader__.load({
               const node = el.firstChild
               if (node !== null && node.nodeType === 3 && el.childNodes.length === 1 && ENGINE_NEW_CHAT.indexOf(node.nodeValue) >= 0) node.nodeValue = kt('Nouveau chat', 'New chat')
             }
+            syncMoreChats()
           } catch (err) { /* the engine's own title */ }
+        }
+        // The engine's « Show 8 more sessions » under a workspace's chats says « chats » too (owner, 2026-11-27): the number is the engine's, the sentence ours, in the languages this
+        // interface speaks (another keeps the engine's own words). « Show less » says no number and stays.
+        const syncMoreChats = () => {
+          if (!/^(en|fr|es|ar)\b|^kybernos$/.test(lang())) return
+          for (const el of document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="overflow:"]')) {
+            const node = el.firstChild
+            if (node === null || node.nodeType !== 3 || el.childNodes.length !== 1) continue
+            const n = /\d+/.exec(node.nodeValue)
+            if (n === null) continue
+            const said = n[0] === '1' ? kt('Afficher 1 chat de plus', 'Show 1 more chat') : kt('Afficher {n} chats de plus', 'Show {n} more chats').replace('{n}', n[0])
+            if (node.nodeValue !== said) node.nodeValue = said
+          }
         }
         /** The bar is there in a conversation and on Home, in Simple (Kaby mode) as in Complete (a preset, not another app); not on a page of the menu. Home writes « New chat » where a chat has its title, and has no « … ». */
         const syncChatBar = (view) => {

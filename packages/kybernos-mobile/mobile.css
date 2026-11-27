@@ -2156,7 +2156,7 @@
     min-height: 44px !important;
     padding: 20px 14px 6px !important;
     color: var(--kbmob-dim) !important;
-    font-size: var(--kbmob-t-sub) !important;
+    font-size: var(--kbmob-t-row) !important;
     font-weight: 500 !important;
     line-height: 1.4 !important;
   }
@@ -2168,7 +2168,7 @@
     content: attr(data-kbmob-recents);
     padding: 20px 14px 6px !important;
     color: var(--kbmob-dim);
-    font-size: var(--kbmob-t-sub);
+    font-size: var(--kbmob-t-row);
     font-weight: 500;
     line-height: 1.4;
   }
@@ -2206,18 +2206,6 @@
     flex: 1 1 auto;
     min-width: 0;
     margin: 0 !important;
-  }
-  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] span[role="img"][data-mot],
-  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_open span[role="img"][data-mot] {
-    width: 24px !important;
-    height: 24px !important;
-    margin-inline-end: 18px !important;
-    vertical-align: middle;
-  }
-  html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] span[role="img"][data-mot] svg,
-  html.kb-app [data-slot="sidebar.workspaces"] .kbpin_open span[role="img"][data-mot] svg {
-    width: 24px !important;
-    height: 24px !important;
   }
   /* one line per item: no « … », no « + » on a row (a long press opens its menu) */
   html.kb-app [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:last-child:has(button),
@@ -2633,11 +2621,119 @@
   [data-slot="sidebar"] [data-sidebar-workspace-header] > span,
   [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="tree"]::after,
   [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_header {
-    font-size: var(--kbmob-t-sub) !important;
+    font-size: var(--kbmob-t-row) !important;
     font-weight: 500 !important;
   }
   [data-slot="sidebar"] [data-row-key^="overflow:"] {
-    font-size: var(--kbmob-t-sub) !important;
+    min-height: 50px !important;
+    font-size: var(--kbmob-t-row) !important;
+  }
+
+  /* THE CHAT LIST (owner, 2026-11-27: « bien alignée ») — one text scale (the section names and « Show more chats » at the chats' size; colour and space say which is which), no category
+   * bubble before a title, and fixed left edges: the folder icons under the menu's icons, the section names on the icons' left edge, the workspace names after their icon, and the chats,
+   * pinned or not, and « Show more chats » one step further, on the menu labels' edge (`--kbmob-list-*`, the Theme's large menu moves them with its larger icons). In the app, where the
+   * chats are one flat « Recents » list, they sit under the workspace names. A chat that runs, waits for the person or has something not read keeps the engine's own mark, moved to the
+   * END of its line (the mark carries its words for a screen reader); an idle chat has none. */
+  [data-slot="sidebar"] {
+    --kbmob-list-icon: 25px;
+    --kbmob-list-name: 55px;
+    --kbmob-list-chat: 68px;
+    --kbmob-list-head: calc(var(--kbmob-list-icon) - 8px);
+    --kbmob-list-folder: calc(var(--kbmob-list-name) - 8px);
+  }
+  html.kb-app [data-slot="sidebar"] {
+    --kbmob-list-head: 14px;
+    --kbmob-list-folder: 56px;
+  }
+  [data-slot="sidebar"] [data-row-key^="session:"] span[role="img"][data-mot],
+  [data-slot="sidebar"] .kbpin_open span[role="img"][data-mot] {
+    display: none !important;
+  }
+  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:first-child {
+    order: 1;
+  }
+  /* an idle chat's mark box holds only the engine's empty slot wrapper: it takes no room, so the title runs to the « … » */
+  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:first-child:not(:has(*:not([data-slot]))) {
+    display: none !important;
+  }
+  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(n + 3) {
+    order: 2;
+  }
+  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(2) {
+    margin-inline: 0 8px !important;
+  }
+  /* on the web the rows start 8 px from the screen's edge, with a 3 px drag mark before their padding */
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="workspace:"] {
+    padding-inline-start: calc(var(--kbmob-list-icon) - 11px) !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="workspace:"] > span:first-child {
+    display: flex;
+    justify-content: center;
+    width: 24px !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] {
+    padding-inline-start: calc(var(--kbmob-list-chat) - 11px) !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [data-row-key^="overflow:"] {
+    padding-inline-start: calc(var(--kbmob-list-chat) - 8px) !important;
+  }
+  [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [data-sidebar-workspace-header],
+  [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_header {
+    padding-inline-start: var(--kbmob-list-head) !important;
+  }
+  [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_folder {
+    padding-inline-start: var(--kbmob-list-folder) !important;
+  }
+  /* the small folder drawn before « Workspaces » sat on neither edge: the name stands alone, as « Recents » does */
+  [data-slot="sidebar"] [data-sidebar-workspace-header] > span::before {
+    display: none !important;
+  }
+  /* the app draws no time on a row: the empty box it sat in kept its 18 px gap and cut the titles short */
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(3):not(:has([data-slot] > *)) {
+    display: none !important;
+  }
+  /* the app: the same edge for the « Recents » chats, the pinned ones and « Show more chats » as for the workspace names */
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"],
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [data-row-key^="overflow:"],
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_open {
+    padding-inline-start: 56px !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_open {
+    padding-inline-start: calc(var(--kbmob-list-chat) - 8px) !important;
+  }
+  /* the folding chevron of « Pinned » takes the folder icons' place, so its name sits on the workspace names' edge */
+  [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_header {
+    gap: 6px !important;
+    width: 100% !important;
+    text-align: start !important;
+  }
+  [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_header .kbpin_chevron {
+    display: inline-flex;
+    justify-content: center;
+    width: 24px;
+  }
+  /* the pinned rows are as wide as the chats': their « … » and their mark stand where a chat's do */
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_rows {
+    margin-inline-end: 0 !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_actions {
+    inset-inline-end: 11px !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row .kbpin_open {
+    padding-inline-end: 63px !important;
+  }
+  /* a pinned chat's mark: at the end of its line too, before its « … » (the app's rows have none: a long press) */
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row > .kbpin_state {
+    inset-inline: auto 57px !important;
+  }
+  html:not(.kb-app) [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row:has(> .kbpin_state) .kbpin_open {
+    padding-inline-end: 80px !important;
+  }
+  html.kb-app [data-slot="sidebar"] .kbpin_row > .kbpin_state {
+    inset-inline: auto 14px !important;
+  }
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] .kbpin_row:has(> .kbpin_state) .kbpin_open {
+    padding-inline-end: 38px !important;
   }
   [data-composer-card] [data-composer-input],
   [data-composer-card] [data-composer-placeholder],

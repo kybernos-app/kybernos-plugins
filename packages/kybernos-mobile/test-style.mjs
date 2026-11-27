@@ -276,13 +276,13 @@ ok('a pinned chat keeps ONE « … » of 44 x 44 at the end of its row (a phone 
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /kbpin_more|kbpin_act/, 'a computer keeps the hover buttons as they are')
 })
 
-ok('a pinned row is a Recents row on the phone (round 3): the title and the folder are 48 px at 15 px (the Complete rows of the engine), the rename field 40 px, the chevron 16 px, the notice at the caption size; the spinner slot is left alone', () => {
+ok('a pinned row is a Recents row on the phone (round 3): the title and the folder are 48 px at 15 px (the Complete rows of the engine), the rename field 40 px, the chevron 16 px, the notice at the caption size; its state mark moved to the end of the line', () => {
   assert.match(look, /--kbmob-fs-row: calc\(15px \/ var\(--kbmob-tsa\)\)/, 'the size follows the phone scale like the other sizes of the layer')
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_row \.kbpin_open \{\s*height: 48px !important;\s*line-height: 48px !important;\s*font-size: var\(--kbmob-fs-row\) !important;/)
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_folder \{\s*height: 48px !important;[^}]*font-size: var\(--kbmob-fs-row\) !important;/)
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_row \.kbpin_edit \{\s*height: 40px !important;\s*font-size: var\(--kbmob-fs-row\) !important;/)
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_header \.kbpin_chevron svg \{\s*width: 16px !important;\s*height: 16px !important;/)
-  assert.doesNotMatch(look, /\.kbpin_state\s*[{,]/, 'the spinner slot belongs to another session: no rule of ours styles it')
+  assert.match(look, /\.kbpin_row > \.kbpin_state \{\s*inset-inline: auto 57px !important;/, 'its state mark stands at the end of the line, after the title (2026-11-27)')
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /kbpin_folder|kbpin_edit/, 'a computer keeps the pinned rows as they are')
 })
 

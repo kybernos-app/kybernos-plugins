@@ -1437,7 +1437,7 @@ window.__ModuleLoader__.load({
         // each group often being one page, read as a list of boxes, and drew one above the first row)
         ['groups-hidden', [PRES_PAGE + ' [data-kb-settings] [data-kb-fold-toggle]'], 'visibility:hidden;height:0;min-height:0;margin:16px 0 0;padding:0;overflow:hidden;border:0;font-size:0;line-height:0;background:none'],
         // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents) and the button that opens it, made to use the space (owner, 2026-11-26): menu rows 58 px at 22 px with
-        // 27 px icons, folder, chat and pinned rows 56 px at 21 px, section names 17 px as seen on the screen (`--kbmob-t-*`, mobile.css, already divided by the app's text zoom), the round buttons 46 px. The phone layer
+        // 27 px icons, folder, chat and pinned rows and the section names at 21 px (one scale, 2026-11-27), rows 56 px as seen on the screen (`--kbmob-t-*`, mobile.css, already divided by the app's text zoom), the round buttons 46 px. The phone layer
         // (`kybernos-mobile/mobile.css`, the app's drawer) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both.
         ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
@@ -1453,9 +1453,11 @@ window.__ModuleLoader__.load({
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:var(--kbmob-t-body,22px)'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding:20px 14px 6px;font-size:var(--kbmob-t-sub,17px);font-weight:500'],
+        // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, their labels and the chats at 70 px
+        ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:70px'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:var(--kbmob-t-row,21px);font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;max-width:none'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;max-width:none'],
         // the header's three buttons (options, import, add) do nothing on the phone (the phone layer makes them untouchable and invisible): they only fill the line
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] button'], 'display:none'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:56px;font-size:var(--kbmob-t-row,21px)'],
@@ -1463,13 +1465,13 @@ window.__ModuleLoader__.load({
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:44px;min-height:44px'],
-        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:20px 14px 6px'],
+        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;padding:20px 14px 6px'],
         // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same size, weight and padding; mobile.css gives it the 44 px tap height
-        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-sub,17px);font-weight:500;padding:20px 14px 6px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px'],
         // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' size, the row at their 56 px, the « … » and the chevron at the sizes the rows of the
         // drawer use.
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:56px;line-height:56px;font-size:var(--kbmob-t-row,21px)'],
-        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:56px;font-size:var(--kbmob-t-row,21px);padding:0 14px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:56px;font-size:var(--kbmob-t-row,21px);padding-block:0;padding-inline:var(--kbmob-list-folder,14px) 14px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:var(--kbmob-t-row,21px)'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
