@@ -3145,9 +3145,11 @@ window.__ModuleLoader__.load({
         '.kbpv-logo{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--dsw-alias-bg-layer-1)}',
         // On a card the logo is the first thing read: a 46 px tile with a 30 px drawing (the drawers' headers keep the small one).
         '.kbpv-card>.kbpv-logo{width:46px;height:46px;border-radius:12px}',
-        '.kbpv-search{flex:0 1 320px;min-width:160px}',
+        // Scoped to the head: the Models list's rule further down (« .kbmp-search », the search takes a line of its own) has the same weight and came later, so it won, the field took the whole row and « Add provider » was squeezed onto two lines.
+        '.kbpv-head .kbpv-search{flex:0 1 320px;min-width:160px}',
+        '.kbpv-head>.kbm-btn{flex:none;white-space:nowrap}',
         // On a phone the search (232 px at its narrowest), « Add provider » and the page's « … » do not fit one row (12 px too wide at 390, 57 px at 360: a sideways scroll of the Settings page): the search takes a row, the two buttons the next.
-        '@media (max-width:600px){.kbpv-head{flex-wrap:wrap}.kbpv-search{flex:1 1 100%}}',
+        '@media (max-width:600px){.kbpv-head{flex-wrap:wrap}.kbpv-head .kbpv-search{flex:1 1 100%}}',
         '.kbpv-cbody{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}',
         '.kbpv-cbody .kbmp-free{position:relative;z-index:1;align-self:flex-start;margin-top:3px}',
         '.kbpv-nm{display:flex;align-items:center;min-width:0;font-family:ui-monospace,monospace;font-size:13px;color:var(--dsw-alias-label-primary)}',

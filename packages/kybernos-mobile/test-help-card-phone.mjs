@@ -147,8 +147,10 @@ ok('the five pills are 44 x 44 and drawn in the same card tone on a phone')
 // 9 + 10. two Settings pages the sideways scan found with a « ? »: a row that does not fit a phone must wrap or scroll in its own box, never push the page
 {
   const models = read('kybernos-models/client.js')
-  const m = /\.kbpv-search\{[^}]*\}',\s*(?:\/\/[^\n]*\n\s*)?'@media \(max-width:600px\)\{\.kbpv-head\{flex-wrap:wrap\}\.kbpv-search\{flex:1 1 100%\}\}'/.exec(models)
-  assert.ok(m !== null, 'on a phone the providers page\'s head (search, « Add provider », « … ») wraps: it was 12 px too wide at 390 and 57 px at 360, a sideways scroll of the Settings page')
+  // The phone rule has the same weight as the desktop one, so it has to come after it to win.
+  const wide = models.indexOf("'.kbpv-head .kbpv-search{flex:0 1 320px;min-width:160px}'")
+  const phone = models.indexOf("'@media (max-width:600px){.kbpv-head{flex-wrap:wrap}.kbpv-head .kbpv-search{flex:1 1 100%}}'")
+  assert.ok(wide !== -1 && phone > wide, 'on a phone the providers page\'s head (search, « Add provider », « … ») wraps: it was 12 px too wide at 390 and 57 px at 360, a sideways scroll of the Settings page')
   const theme = ruleOf(read('kybernos-theme/client.js'), '.kbth-seg')
   assert.match(theme, /max-width:100%/, 'a segmented control of the Theme page (Surfaces, Text, States, Brand: 379 px) never grows past its row')
   assert.match(theme, /overflow-x:auto/, '…it scrolls in its own box instead')
