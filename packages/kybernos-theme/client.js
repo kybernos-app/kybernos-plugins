@@ -2875,8 +2875,7 @@ window.__ModuleLoader__.load({
        *   6. nothing about the chat's own wording or look (the gear, the time): that stays in Kaby mode; a preset shows or hides entries and, through `options`, turns a behaviour on (touch comfort, the padlock,
        *      `messageActions`: the row under an answer appears on a tap).
        */
-      const LOCKED_PRESETS = {
-        'locked-simple': {
+      const LOCKED_SIMPLE = {
           name: { fr: 'Assistant', en: 'Assistant' },
           // Options are settings of THIS plugin that the preset turns on while the app is in Kaby mode (never stored, never in the person's settings): `touch` is touch comfort (TOUCH_RULES).
           // `appPage` is read by kybernos-mobile (through `window.__KB_THEME_LOCKED__.options`) for the app’s parts that Simple draws inside About (they were the page « The Kybernos app » until item 28): `log: false` does not draw the engine-log card (a developer's card),
@@ -2911,15 +2910,24 @@ window.__ModuleLoader__.load({
               }
             }
           }
+      }
+      /** `locked-creator` (owner, 2026-11-27: « un preset creator qui active dans le menu Creations ») is Assistant with « Creations » in the menu: the same options, pages and account menu, one row more. */
+      const LOCKED_PRESETS = {
+        'locked-simple': LOCKED_SIMPLE,
+        'locked-creator': {
+          name: { fr: 'Creator', en: 'Creator' },
+          options: LOCKED_SIMPLE.options,
+          menu: Object.assign({}, LOCKED_SIMPLE.menu, { entries: LOCKED_SIMPLE.menu.entries.concat([{ id: 'deliverables', shown: true, order: 3 }]) })
         }
       }
       /**
        * What the « Display » choice offers, in order (owner, 2026-11-26): one entry per preset, `mode` being the value kept (the former « Simple » and « Complete », so nobody's
-       * choice moves). Read through `window.__KB_THEME_LOCKED__.display()`; a preset added here appears in every Display choice.
+       * choice moves; `creator`, 2026-11-27, is a Simple page with its own menu: kybernos-mobile mode.mjs). Read through `window.__KB_THEME_LOCKED__.display()`; a preset added here appears in every Display choice.
        */
       const DISPLAY_PRESETS = Object.freeze([
         Object.freeze({ mode: 'simple', id: 'locked-simple', name: 'Assistant' }),
-        Object.freeze({ mode: 'complete', id: null, name: 'Cowork' })
+        Object.freeze({ mode: 'complete', id: null, name: 'Cowork' }),
+        Object.freeze({ mode: 'creator', id: 'locked-creator', name: 'Creator' })
       ])
       /** A locked preset's options (a fresh copy; `{}` for an id this build does not ship). */
       const lockedOptions = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? JSON.parse(JSON.stringify(LOCKED_PRESETS[id].options)) : {})

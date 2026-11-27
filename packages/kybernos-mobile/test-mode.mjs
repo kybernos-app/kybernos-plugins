@@ -45,7 +45,8 @@ const pref = (p) => JSON.stringify({ v: 1, pref: p, at: 1 })
 
 console.log('what a person can choose')
 {
-  check('three choices, Auto first', MODE_PREFS.join() === 'auto,simple,complete')
+  check('four choices, Auto first', MODE_PREFS.join() === 'auto,simple,complete,creator')
+  check('« creator » is a choice of its own, in any case', cleanPref(' Creator ') === 'creator' && cleanDoc({ pref: 'creator', at: 4 }).pref === 'creator')
   check('the shell\'s word for Complete is accepted, anything else is not a choice', cleanPref('advanced') === 'complete' && cleanPref(' Simple ') === 'simple' && cleanPref('AUTO') === 'auto' && cleanPref('kaby') === null && cleanPref(3) === null && cleanPref(null) === null)
   check('a stored document is {v, pref, at}; a bad one is nothing', JSON.stringify(cleanDoc({ pref: 'simple', at: 12.9, extra: 1 })) === '{"v":1,"pref":"simple","at":12}' && cleanDoc({ pref: 'x' }) === null && cleanDoc([]) === null && cleanDoc(null) === null && cleanDoc({ pref: 'auto', at: -3 }).at === 0 && cleanDoc({ pref: 'auto', at: 1e99 }).at === 0)
 }
@@ -64,6 +65,8 @@ console.log('the order: an explicit choice, the shell\'s word, a touch device, C
     ['Simple chosen on a computer: Simple', { ua: DESKTOP, stored: pref('simple') }, 'simple', 'choice'],
     ['Complete chosen on a touch phone: Complete', { ua: BROWSER_PHONE, touch: true, stored: pref('complete') }, 'complete', 'choice'],
     ['Complete chosen inside the app whose shell says Simple: Complete', { ua: SHELL_SIMPLE, touch: true, stored: pref('complete') }, 'complete', 'choice'],
+    ['Creator chosen on a computer: a Simple page', { ua: DESKTOP, stored: pref('creator') }, 'simple', 'choice'],
+    ['Creator chosen inside the app whose shell says Advanced: a Simple page', { ua: APP, touch: true, stored: pref('creator') }, 'simple', 'choice'],
     ['Simple chosen inside the app whose shell says nothing: Simple', { ua: APP, touch: true, stored: pref('simple') }, 'simple', 'choice'],
     ['Auto chosen is the same as nothing chosen: touch phone', { ua: BROWSER_PHONE, touch: true, stored: pref('auto') }, 'simple', 'touch'],
     ['« advanced » stored by an older shell reads as Complete', { ua: SHELL_SIMPLE, stored: JSON.stringify({ v: 1, pref: 'advanced', at: 1 }) }, 'complete', 'choice'],
@@ -90,6 +93,7 @@ console.log('the order: an explicit choice, the shell\'s word, a touch device, C
   for (const [name, o, mode, source] of hostCases) { const { r } = run(o); check(name, r.mode === mode && r.source === source, r) }
   const a = run({ ua: DESKTOP, stored: pref('simple') })
   check('the chosen word is written on <html> too (data-kb-mode-pref), so that a page can say « Auto » when it is Auto', a.w.attrs.get(MODE_PREF_ATTR) === 'simple' && run({ ua: DESKTOP }).w.attrs.get(MODE_PREF_ATTR) === 'auto')
+  check('Creator keeps its own word on <html> while the page is Simple (what the menu reads to add « Creations »)', (() => { const c = run({ ua: DESKTOP, stored: pref('creator') }); return c.w.attrs.get(MODE_PREF_ATTR) === 'creator' && c.w.attrs.get(MODE_ATTR) === 'simple' && c.w.classes.has(MODE_CLASS) })())
   const w = fakeWindow({ ua: DESKTOP, stored: pref('complete') }); w.classes.add(MODE_CLASS); bootMode(w)
   check('resolving again takes the class off when the answer is Complete', !w.classes.has(MODE_CLASS))
   check('a window with no document does not throw and answers Complete', (() => { try { const r = bootMode({}); return r.mode === 'complete' && r.source === 'default' } catch (e) { return false } })())
@@ -114,7 +118,7 @@ console.log('the head script')
     return JSON.stringify([r1.mode, [...w1.classes], [...w1.attrs]]) === JSON.stringify([r1.mode, [...w2.classes], [...w2.attrs]])
   }
   const matrix = []
-  for (const ua of [DESKTOP, BROWSER_PHONE, APP, SHELL_SIMPLE]) for (const touch of [false, true]) for (const stored of [undefined, pref('auto'), pref('simple'), pref('complete')]) matrix.push({ ua, touch, stored })
+  for (const ua of [DESKTOP, BROWSER_PHONE, APP, SHELL_SIMPLE]) for (const touch of [false, true]) for (const stored of [undefined, pref('auto'), pref('simple'), pref('complete'), pref('creator')]) matrix.push({ ua, touch, stored })
   check('the script in the head does exactly what the function does, on every user agent, touch and choice (' + matrix.length + ' cases)', matrix.every(same), matrix.filter((o) => !same(o)).slice(0, 2))
   const MARKED = /\/\/ <kb-mode-boot>\n([\s\S]*?)\n\s*\/\/ <\/kb-mode-boot>/.exec(CLIENT)
   const norm = (t) => t.replace(/\s+/g, ' ').replace(/ ?([{}();,=:?|&<>!+]) ?/g, '$1').trim()

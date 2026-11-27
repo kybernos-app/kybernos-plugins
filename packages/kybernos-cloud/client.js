@@ -2727,7 +2727,7 @@ ${PADLOCK_CSS}
           try {
             const l = window.__KB_THEME_LOCKED__
             const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
-            const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete') && typeof x.name === 'string' && x.name !== '') : []
+            const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
             if (ok.length > 0) return ok.map((x) => [x.mode, x.name])
           } catch (e) { /* no Theme bundle */ }
           return [['simple', 'Assistant'], ['complete', 'Cowork']]
@@ -2740,7 +2740,8 @@ ${PADLOCK_CSS}
             if (typeof appScreens === 'function' && appScreens() !== null) return h(AppDisplayRow, null)
             const seam = window.__KB_MODE__
             if (seam === undefined || seam === null || typeof seam.openSheet !== 'function' || typeof seam.state !== 'function') return null
-            const mode = seam.state().mode
+            const now = seam.state()
+            const mode = now.pref === 'creator' ? 'creator' : now.mode
             const word = (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
@@ -2848,7 +2849,7 @@ ${PADLOCK_CSS}
         }
         // The presets, in the menu itself: the choice goes to kybernos-mobile's seam, which reloads when the look changes. Without the seam there is no row.
         const AppDisplayRow = () => {
-          const read = () => { try { return window.__KB_MODE__.state().mode } catch (e) { return null } }
+          const read = () => { try { const s = window.__KB_MODE__.state(); return s.pref === 'creator' ? 'creator' : s.mode } catch (e) { return null } }
           const pair = React.useState(read)
           React.useEffect(() => {
             const sur = () => pair[1](read())

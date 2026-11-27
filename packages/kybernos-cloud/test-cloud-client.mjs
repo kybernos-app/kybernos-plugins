@@ -135,6 +135,10 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     assert.equal(seen[1][4].tail, 'Cowork', 'the other preset')
     makeRow({ __KB_MODE__: seam('simple'), __KB_THEME_LOCKED__: { display: () => [{ mode: 'simple', name: 'Asistente' }, { mode: 'complete', name: 'Cowork' }] } })(entree)
     assert.equal(seen[2][4].tail, 'Asistente', 'the Theme plugin’s own list wins')
+    const three = { display: () => [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }, { mode: 'creator', name: 'Creator' }] }
+    makeRow({ __KB_MODE__: { state: () => ({ mode: 'simple', pref: 'creator' }), openSheet: () => true }, __KB_THEME_LOCKED__: three })(entree)
+    assert.equal(seen[3][4].tail, 'Creator', 'a page chosen as Creator says Creator, not Assistant, whose mode it shares')
+    assert.ok(/const read = \(\) => \{ try \{ const s = window\.__KB_MODE__\.state\(\); return s\.pref === 'creator' \? 'creator' : s\.mode \}/.test(clientSource), 'the row of choices in the app marks the same preset')
   }
   assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
   assert.ok(/menuPhone: 'Phone and channels'/.test(clientSource) && /menuPhone: 'Téléphone et canaux'/.test(clientSource), 'fr/en')

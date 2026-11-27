@@ -2381,13 +2381,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
           var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
           if (pref === 'advanced') pref = 'complete'
-          if (pref !== 'simple' && pref !== 'complete') pref = 'auto'
+          if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
           out.pref = pref
           var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
           var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
           var touch = false
           try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
-          if (pref !== 'auto') { out.mode = pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
+          if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
           if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
           root.setAttribute('data-kb-mode', out.mode)
           root.setAttribute('data-kb-mode-pref', out.pref)
@@ -2398,24 +2398,27 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // </kb-mode-boot>
       const MODE_STORE_KEY = 'kybernos.mode.v1'
       const MODE_PATH = '/kybernos-mobile/mode'
-      const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete'])
+      const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
       const MODE_WORD = (v) => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; const x = w === 'advanced' ? 'complete' : w; return MODE_PREFS.indexOf(x) >= 0 ? x : null }
-      /** The presets « Display » offers: the Theme's list (`window.__KB_THEME_LOCKED__.display()`), else the two it ships. `mode` is the value kept. */
+      /** The preset on screen, from a state: `creator` is a Simple page chosen as Creator, else the page's mode. */
+      const displayOf = (s) => (s.pref === 'creator' ? 'creator' : s.mode)
+      /** The presets « Display » offers: the Theme's list (`window.__KB_THEME_LOCKED__.display()`), else the two every build has. `mode` is the value kept. */
       const displayList = () => {
         try {
           const l = window.__KB_THEME_LOCKED__
           const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
-          const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete') && typeof x.name === 'string' && x.name !== '') : []
+          const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
           if (ok.length > 0) return ok
         } catch (e) { /* no Theme bundle */ }
         return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }]
       }
-      const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : mode }
+      const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : (mode === 'creator' ? 'Creator' : mode) }
       /** What the person reads, in the page's language: the name of a preset and the line under it. */
       const modeText = (id) => ({
         display: kt('Affichage', 'Display'),
         simpleSub: kt('Menu court, sans le raisonnement.', 'Short menu, no thinking shown.'),
         completeSub: kt('Menu complet, toutes les étapes.', 'Full menu, all steps.'),
+        creatorSub: kt('Menu court, avec les créations.', 'Short menu, with Creations.'),
         now: (m) => kt('Actuellement : ', 'Currently: ') + displayName(m),
         note: kt('Changer d’affichage ne fait rien perdre.', 'Switching display loses nothing.'),
         reloading: kt('Rechargement…', 'Reloading…')
@@ -2475,6 +2478,12 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const wait = Promise.race([post, new Promise((r) => { waitTimer = later(r, 1500) })])
           return wait.then(() => {
             try { clearTimeout(waitTimer) } catch (e) { /* gone */ }
+            if (after.mode === before.mode && displayOf(after) !== displayOf(before)) {
+              // the same mode under another preset (Assistant ↔ Creator): the menu changes, so the page is drawn again; the shell's word does not move
+              try { hooks.shellMode(shellWord(pref)) } catch (e) { /* the shell keeps its own word */ }
+              try { hooks.reload() } catch (e) { /* the next load */ }
+              return true
+            }
             if (after.mode === before.mode) {
               // nothing to reload: the same mode, another word for it (Auto → Simple on a phone that is already Simple)
               try { const r = root(); r.setAttribute('data-kb-mode-pref', pref); r.setAttribute('data-kb-mode-source', after.source) } catch (e) { /* no root */ }
@@ -2532,7 +2541,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           // A choice kept as « auto » shows the preset it gives on this device.
           for (const d of displayList()) {
             const id = d.mode
-            const checked = s.mode === id
+            const checked = displayOf(s) === id
             const b = doc.createElement('button')
             b.type = 'button'; b.className = 'kbmob-modeopt'; b.setAttribute('role', 'radio'); b.setAttribute('data-act', 'mode-' + id)
             b.setAttribute('aria-checked', checked ? 'true' : 'false'); b.disabled = s.busy
@@ -2574,9 +2583,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       }
       /** The commands of the palette (⌘K's box, kybernos-search): « Display… » opens the sheet, one command per choice sets it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet) => {
-        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'simple', 'complete', 'complet']
-        const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(seam.state().mode), run: () => { sheet.open() } }]
-        for (const id of ['simple', 'complete']) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
+        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
+        const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(displayOf(seam.state())), run: () => { sheet.open() } }]
+        for (const id of ['simple', 'complete', 'creator']) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
         return list
       }
       let modeSeam = null

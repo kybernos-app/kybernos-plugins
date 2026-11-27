@@ -29259,12 +29259,17 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         return root.classList.contains('kb-simple') || root.classList.contains('kb-kaby')
       } catch (e) { return false }
     }
+    /** The locked preset a Simple page follows: Creator's when the person chose Creator (Assistant's menu plus « Creations »), else Assistant's (also when the Theme ships no Creator). */
+    const kbSimplePreset = (lock) => {
+      const creator = document.documentElement.getAttribute('data-kb-mode-pref') === 'creator' ? lock.get('locked-creator') : null
+      return creator !== null && creator !== undefined ? creator : lock.get('locked-simple')
+    }
     /** The arrangement the surfaces follow now (a cleaned MENU DOC) or null. */
     const kbSurfaceDoc = () => {
       try {
         if (kbSimpleMode()) {
           const lock = window.__KB_THEME_LOCKED__
-          return kbMenuPrefsPlain(lock) && lock.v === 1 && typeof lock.get === 'function' ? kbMenuPrefsClean(lock.get('locked-simple'), true) : null
+          return kbMenuPrefsPlain(lock) && lock.v === 1 && typeof lock.get === 'function' ? kbMenuPrefsClean(kbSimplePreset(lock), true) : null
         }
       } catch (e) { return null }
       return kbMenuPrefsRead()
