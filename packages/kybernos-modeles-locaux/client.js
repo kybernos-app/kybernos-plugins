@@ -206,7 +206,7 @@ window.__ModuleLoader__.load({
       // Language page's French and reads « kybernos » under DSH's own selector).
       const kbLocaleRead = () => {
         try {
-          const l = String(window.__KB_LANG_RESOLVE__())
+          const l = String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : localStorage.getItem('kybernos.theme.lang')) // the stored choice when the resolver is not there yet (this bundle may load first)
           return l === 'kybernos' || l.split(/[-_]/)[0] === 'fr' ? 'fr' : 'en'
         } catch (e) { return 'en' }
       }

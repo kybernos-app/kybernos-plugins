@@ -13,8 +13,7 @@
 // not by its label, which is translated). Nothing of the layout runs above 700 px, except on a touch device lying down
 // (a phone in landscape is wider than 700 px but at most 500 px high).
 //
-// The second half of the file is the « Phone and channels » screen (a window the account menu opens, and Settings › Phone and channels): the
-// phone LINK on its left, Kaby's messaging apps on its right (kybernos-kyber draws those). See buildRemoteUi.
+// The second half of the file is Settings › Remote control: the phone link of this computer. See buildRemoteUi. (Kaby's messaging apps are a page of their own, kybernos-kyber's.)
 // It is mounted apart, in its own try/catch, and only when DSH offers the `slots` service: whatever happens there, the
 // layout above is already in place.
 //
@@ -43,7 +42,7 @@ window.__ModuleLoader__.load({
       // ── language: French is the source, English the pair; French only for a French UI, a translated language is looked up by its
       // French text, and every other language (and a language not known yet) reads English ──
       const lang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (document.documentElement.lang || 'en')) } catch (e) { return 'en' }
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
       }
       const kt = (fr, en) => {
         const l = lang()
@@ -1574,14 +1573,10 @@ window.__ModuleLoader__.load({
       }
 
 
-      // ── the « Phone and channels » screen ────────────────────────────────────────────────────────────────────────────────
-      // ONE screen, drawn in two places: a window (`window.__KB_MOBILE__.open()`: the account menu's entry and Kaby's strip ask for it) and
-      // Settings › Phone and channels. Two columns:
-      //   · left, this bundle's: the phone link — a QR code, a 4-digit check, the phones linked. It gives a phone the CONTROL OF THIS
-      //     computer, and the card says so in a sentence of its own;
-      //   · right, Kaby's (kybernos-kyber draws it, through `window.__KB_KYBER__.ChannelsColumn`): the messaging apps Kaby answers from,
-      //     which never give control of the computer. Without that bundle the card says it is not there.
-      // What the left column shows is decided by the host half (GET /kybernos-mobile/remote/status): this is only a view and a few
+      // ── Settings › Remote control ──────────────────────────────────────────────────────────────────
+      // The phone link: a QR code, a 4-digit check, the phones linked. It gives a phone the CONTROL OF THIS computer, and the page says so
+      // in a sentence of its own.
+      // What the page shows is decided by the host half (GET /kybernos-mobile/remote/status): this is only a view and a few
       // buttons. The QR code is drawn from the modules the host computed; it is black on white on purpose, whatever the theme (a
       // scanner needs the contrast), the only colours this file names.
       const buildRemoteUi = (React, roots) => {
@@ -1826,7 +1821,7 @@ window.__ModuleLoader__.load({
                 switchable === true ? h('button', { type: 'button', className: 'kbmr-link', 'data-kb': 'mobile-switch-server', onClick: typeof props.onSwitchServer === 'function' ? props.onSwitchServer : switchServer }, kt('Changer de serveur', 'Switch server')) : null)
               : null,
             h('div', { className: 'kbpc-state', 'data-kb': 'mobile-state', 'data-face': face },
-              h('div', { className: 'kbmr-row kbmr-start' }, h(Chip, { kind: chip[0], face, kb: 'mobile-chip' }, chip[1])),
+              props.quiet === true ? null : h('div', { className: 'kbmr-row kbmr-start' }, h(Chip, { kind: chip[0], face, kb: 'mobile-chip' }, chip[1])),
               face === 'none' && s.pairing == null ? h('div', { className: 'kbmr-sub', 'data-kb': 'mobile-none-note' }, kt('Aucun téléphone n’est relié : rien ne peut atteindre cet ordinateur.', 'No phone is linked yet, so nothing can reach this computer.')) : null,
               s.pairing != null
                 ? h(Pairing, { pairing: s.pairing, busy, onApprove: () => run('pair/approve'), onDeny: () => run('pair/deny'), onNew: () => run('pair'), onStop: () => run('pair/cancel') })
@@ -1843,20 +1838,6 @@ window.__ModuleLoader__.load({
                 ? kt('1 demande refusée depuis un téléphone (réglages, identifiants, extensions).', '1 request refused from a phone (settings, credentials, plugins).')
                 : kt(s.refused + ' demandes refusées depuis un téléphone (réglages, identifiants, extensions).', s.refused + ' requests refused from a phone (settings, credentials, plugins).'))) : null))
         }
-
-        // ── the two cards ──
-        // The assistant's name is kybernos-kyber's (one constant there); this bundle asks for it, and says « Kaby » when that bundle is not there.
-        const kyberSeam = () => { try { const k = window.__KB_KYBER__; return k !== undefined && k !== null && typeof k.ChannelsColumn === 'function' ? k : null } catch (e) { return null } }
-        const assistantName = () => { const k = kyberSeam(); return k !== null && typeof k.name === 'string' && k.name !== '' ? k.name : 'Kaby' }
-        // A column that fails to draw must not take the window with it: a boundary around the right-hand one (a stub React without classes draws it bare).
-        const Guard = typeof React.Component === 'function'
-          ? class Guard extends React.Component {
-            constructor (p) { super(p); this.state = { failed: false } }
-            static getDerivedStateFromError () { return { failed: true } }
-            componentDidCatch (e) { try { console.warn('[kybernos-mobile] the channels column failed to draw:', e) } catch (e2) { /* no console */ } }
-            render () { return this.state.failed ? this.props.fallback : this.props.children }
-          }
-          : null
 
         /** The one switch of the phone link. A button with a role, a name and a state: it is what a screen reader and the keyboard use. */
         const Switch = (props) => h('button', {
@@ -1884,8 +1865,13 @@ window.__ModuleLoader__.load({
             setError(j !== null && j !== undefined && j.ok === false ? errorText(j.error, j.server) : null)
           }
           const linked = s !== null && Array.isArray(s.devices) ? s.devices : []
+          // Where the link stands, in the card of the switch: the phone link's own word when it has one to say (the same the body would have drawn).
+          const ready = enabled && s !== null && s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
+          const word = ready ? FACE_CHIP[faceOf(s, Date.now())](s) : null
+          const state = word !== null ? h(Chip, { kind: word[0], face: faceOf(s, Date.now()), kb: 'mobile-chip' }, word[1])
+            : h('span', { className: 'kbmr-sub', 'data-kb': 'phone-remote-state' }, s === null ? kt('Chargement…', 'Loading…') : !enabled ? kt('Désactivé', 'Off') : locked ? kt('Non inclus dans ton offre', 'Not included in your plan') : kt('Pas encore prêt', 'Not ready yet'))
           const body = enabled
-            ? h(Body, { r: props.r, web: props.web, onSwitchServer: props.onSwitchServer })
+            ? h(Body, { r: props.r, web: props.web, onSwitchServer: props.onSwitchServer, quiet: ready })
             : h('div', { className: 'kbmr-body', 'data-kb': 'phone-remote-off' },
               h('div', { className: 'kbpc-state' },
                 h('div', { className: 'kbmr-row kbmr-start' }, h(Chip, { kind: '', kb: 'mobile-chip', face: 'off' }, kt('Désactivé : aucun téléphone ne peut se connecter à cet ordinateur.', 'Off. No phone can connect to this computer.'))),
@@ -1896,12 +1882,8 @@ window.__ModuleLoader__.load({
                   h(Devices, { devices: linked, onRevoke: (id) => { void props.r.act('devices/revoke', { id }) } }))
                 : null)
           return h('section', { className: 'kbpc-card', 'data-kb': 'phone-remote', 'data-enabled': enabled ? 'true' : 'false' },
-            h('h2', { className: 'kbpc-h' },
-              h('span', { className: 'kbpc-hico', 'aria-hidden': 'true' }, h(PhoneIcon)),
-              h('span', null, kt('Contrôle à distance', 'Remote control')),
-              h('span', { className: 'kbpc-tag warn', 'data-kb': 'phone-remote-tag' }, kt('Contrôle complet', 'Full control'))),
             h('div', { className: 'kbpc-swrow' },
-              h('span', { className: 'kbmr-sub', 'data-kb': 'phone-remote-lead' }, kt('Ouvrir cet ordinateur sur ton téléphone.', 'Open this computer on your phone.')),
+              h('div', { className: 'kbpc-swtext' }, h('b', null, kt('Lien avec le téléphone', 'Phone link')), state),
               h(Switch, { on: enabled && !locked, disabled: busy || !reachable || locked, kb: 'phone-remote-switch', label: kt('Contrôle à distance', 'Remote control'), title: locked ? kt('Non inclus dans ton offre', 'Not included in your plan') : undefined, onClick: () => { void turn(!enabled) } })),
             error !== null ? h('div', { className: 'kbmr-error', role: 'alert', 'data-kb': 'phone-remote-error' }, error) : null,
             body,
@@ -1911,108 +1893,20 @@ window.__ModuleLoader__.load({
               h('b', { 'data-kb': 'phone-remote-rights' }, kt('Attention', 'Be careful')), h('span', null, h('b', null, kt('Contrôle complet', 'Full control')), ' ',
                 kt('de cet ordinateur' + (computer !== '' ? ' (' + computer + ')' : '') + '. À utiliser seulement sur un téléphone à toi.', 'of this computer' + (computer !== '' ? ' (' + computer + ')' : '') + '. Use it only on a phone that is yours.'))))
         }
-        /** Right: the messaging apps Kaby answers from (kybernos-kyber's column), or the line that says why it is not there. */
-        const ChannelsCard = () => {
-          const k = kyberSeam()
-          if (k === null) {
-            return h('section', { className: 'kbpc-card', 'data-kb': 'phone-channels-off' },
-              h('h2', { className: 'kbpc-h' }, h('span', null, assistantName())),
-              h('p', { className: 'kbmr-sub' }, kt('Les messageries ne sont pas disponibles : le module ' + assistantName() + ' n’est pas actif.', 'Messaging apps are not available: the ' + assistantName() + ' module is not active.')))
-          }
-          const column = h(k.ChannelsColumn, null)
-          return h('section', { className: 'kbpc-card', 'data-kb': 'phone-channels-card' }, Guard === null ? column : h(Guard, { fallback: h('p', { className: 'kbmr-sub' }, kt('Les messageries ne peuvent pas s’afficher pour l’instant.', 'Messaging apps cannot be shown right now.')) }, column))
-        }
-        const columns = (r, web, onSwitchServer) => h('div', { className: 'kbpc-cols', 'data-kb': 'phone-channels-cols' }, h(RemoteCard, { r, web, onSwitchServer }), h(ChannelsCard))
-
-        const TITLE = () => kt('Téléphone et canaux', 'Phone and channels')
-        // The one sentence the screen says about itself. It lives in the « ? » card (`lead`); it is drawn under the title only where the Suite's Help does not exist.
-        const LEAD = () => kt('Ouvre cet ordinateur depuis ton téléphone, et joins ' + assistantName() + ' depuis tes messageries.', 'Open this computer from your phone, and reach ' + assistantName() + ' from your messaging apps.')
-        // The « ? How it works » button of this bundle (the Suite publishes it; without the Suite there is none). The card it opens is
-        // help.json, with the screen's own sentence first: the same card in the window and on the Settings page.
-        const helpButton = () => (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-mobile', lead: LEAD(), title: TITLE() }) : null)
-        // True where that button does not exist (no Suite): only then is the sentence drawn under the title. Read at render time, never at load.
+        const TITLE = () => kt('Contrôle à distance', 'Remote control')
+        // The one sentence the page says about itself. It lives in the « ? » card (`lead`); it is drawn under the title only where the Suite's Help does not exist.
+        const LEAD = () => kt('Ouvre cet ordinateur depuis ton téléphone.', 'Open this computer from your phone.')
+        // True where the Suite's « ? » does not exist (no Suite): only then is the sentence drawn under the title. Read at render time, never at load.
         const helpAbsent = () => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } }
         /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title, the button right after the text); the bare title where the Suite is not there. */
         const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
-        const PhoneIcon = () => h('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
-          h('rect', { x: 3, y: 4, width: 12, height: 9, rx: 1.5 }), h('path', { d: 'M6 17h6' }), h('rect', { x: 16, y: 9, width: 5, height: 10, rx: 1.2 }))
-        /** The title row, the same in both places: the mark, the name, and (window) the cross or (page) the plan chip, with the help button which carries the one sentence the
-         *  screen says about itself. On the Settings page the name and the button are one head (pageHead: the page title style, the button right after the text); the window,
-         *  which is no page of Settings, keeps its own title and its button in a column of the row. Only without the Suite is that sentence drawn under the title (a second
-         *  grid row), so the row is one line high when the card has it. */
-        const head = (o) => {
-          const card = !helpAbsent()
-          const page = o.page === true
-          // `data-kbmob-fit` is the phone's fit script's own mark (it skips a box that already has one): the open « ? » card hangs from this grid and runs past its box, which the
-          // script would read as a grid too wide for the phone and re-lay out (the title one word per line) while the card is open. The head is built for the phone already.
-          return h('div', { className: 'kbpc-head' + (card ? ' kbpc-head-solo' : '') + (page ? ' kbpc-head-page' : ''), 'data-kbmob-fit': '' },
-            h('span', { className: 'kbpc-ic' }, h(PhoneIcon)),
-            page ? h('div', { className: 'kbpc-ttl' }, pageHead({ id: 'kybernos-mobile', lead: LEAD(), title: TITLE(), as: 'h1', className: 'kbpc-page-title' })) : h('h1', { className: 'kbpc-title', id: o.titleId }, TITLE()),
-            card ? null : h('p', { className: 'kbmr-sub kbpc-lead' }, LEAD()),
-            o.chip ? h('span', { className: 'kbmr-chip kbpc-chip2' }, o.chip) : null,
-            page ? null : h('span', { className: 'kbpc-help' }, helpButton()),
-            typeof o.onClose === 'function' ? h('button', { type: 'button', className: 'kbpc-x', 'data-kb': 'phone-channels-close', 'aria-label': kt('Fermer', 'Close'), onClick: o.onClose }, '×') : null)
-        }
-
-        /** The window the account menu opens (kybernos-cloud mounts it). Closing it withdraws a code nobody scanned; it does not withdraw one a phone is waiting on. */
-        const Dialog = (props) => {
-          const r = useRemote()
-          const web = useWeb(props.web)
-          const card = React.useRef(null)
-          const latest = React.useRef(null)
-          latest.current = r.s
-          const closeRef = React.useRef(props.onClose)
-          closeRef.current = props.onClose
-          const close = () => { try { if (typeof closeRef.current === 'function') closeRef.current() } catch (e) { /* closed already */ } }
-          React.useEffect(() => {
-            let before = null
-            try { before = document.activeElement } catch (e) { before = null }
-            try { if (card.current !== null && card.current !== undefined && typeof card.current.focus === 'function') card.current.focus() } catch (e) { /* not focusable */ }
-            // Captured, because DSH's own dialogs underneath also close on Escape.
-            const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close() } }
-            window.addEventListener('keydown', onKey, true)
-            // Anything on this screen that asks for Settings › Servers (« Switch server », here or on Telegram's row) must not leave the window over the page it opens.
-            window.addEventListener('kybernos-cloud:servers', close)
-            return () => {
-              window.removeEventListener('keydown', onKey, true)
-              window.removeEventListener('kybernos-cloud:servers', close)
-              const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null
-              if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {})
-              try { if (before !== null && before !== undefined && typeof before.focus === 'function') before.focus() } catch (e) { /* gone */ }
-            }
-          }, [])
-          return h('div', { className: 'kbpc-scrim', 'data-kb': 'phone-channels-scrim', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) close() } },
-            h('div', { className: 'kbpc-dialog', ref: card, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbpc-title', tabIndex: -1, 'data-kb': 'phone-channels' },
-              head({ titleId: 'kbpc-title', onClose: close }),
-              columns(r, web, () => { close(); switchServer() })))
-        }
-
-        // The window opens itself, in a React root of its own on <body>: it does not depend on the account menu, on the sidebar's footer or on the drawer the footer lives in (a fixed
-        // box inside a parent that slides with a transform is placed in that parent: measured, the window sat 354 px off to the left of the screen, and it would slide away with the
-        // drawer). Anyone may ask for it (the account menu's entry, Kaby's strip); one window at a time; false when this DSH offers no React root to draw it in.
-        let shown = null
-        const openWindow = () => {
-          if (shown !== null) return true
-          try {
-            if (roots === null || roots === undefined || typeof roots.createRoot !== 'function' || !document.body) return false
-            const node = document.createElement('div')
-            node.setAttribute('data-kb', 'phone-channels-root')
-            document.body.appendChild(node)
-            const mine = { node, root: roots.createRoot(node) }
-            shown = mine
-            const onClose = () => {
-              if (shown === mine) shown = null
-              // Not from inside the render that asked for it: a root is taken down on the next turn.
-              setTimeout(() => { try { mine.root.unmount() } catch (e) { /* gone */ } try { mine.node.remove() } catch (e) { /* gone */ } }, 0)
-            }
-            mine.root.render(h(Dialog, { onClose }))
-            return true
-          } catch (e) {
-            shown = null
-            try { console.warn('[kybernos-mobile] the phone and channels window could not open:', e) } catch (e2) { /* no console */ }
-            return false
-          }
-        }
+        /** Title, then the two chips that qualify the page: what a linked phone gets (« Full control »), and the plan when it includes the link. */
+        const head = (o) => h('div', { className: 'kbpc-head', 'data-kbmob-fit': '' },
+          pageHead({ id: 'kybernos-mobile', lead: LEAD(), title: TITLE(), as: 'h1', className: 'kbpc-page-title' }),
+          helpAbsent() ? h('p', { className: 'kbmr-sub kbpc-lead' }, LEAD()) : null,
+          h('div', { className: 'kbpc-tags' },
+            h('span', { className: 'kbpc-tag warn', 'data-kb': 'phone-remote-tag' }, kt('Contrôle complet', 'Full control')),
+            o.chip ? h('span', { className: 'kbmr-chip kbpc-chip2' }, o.chip) : null))
 
         // The animated help of the Settings page (the Suite publishes it): opens the first time the page is visited, and the card of the
         // « ? How it works » button can bring it back. The words are the ones of the real screen.
@@ -2022,65 +1916,43 @@ window.__ModuleLoader__.load({
             title: kt('Relier un téléphone en trois étapes', 'Link a phone in three steps'),
             caption: kt('Le code QR est affiché sur l’ordinateur, scanné avec le téléphone, puis autorisé sur l’ordinateur.', 'The QR code is shown on the computer, scanned with the phone, then allowed on the computer.'),
             steps: [
-              { t: kt('Affiche le code', 'Show the code'), b: kt('Sur l’ordinateur, ouvre le menu du compte › « Téléphone et canaux » et touche « Ajouter un téléphone » : un code QR s’affiche.', 'On the computer, open the account menu › “Phone and channels” and click “Add a phone”: a QR code appears.') },
+              { t: kt('Affiche le code', 'Show the code'), b: kt('Sur l’ordinateur, ouvre Réglages › Contrôle à distance et touche « Ajouter un téléphone » : un code QR s’affiche.', 'On the computer, open Settings › Remote control and click “Add a phone”: a QR code appears.') },
               { t: kt('Scanne-le', 'Scan it'), b: kt('Sur le téléphone, scanne le code avec l’appareil photo et ouvre le lien : un code à 4 chiffres s’affiche.', 'On the phone, scan the code with the camera and open the link: a 4-digit code appears.') },
               { t: kt('Autorise', 'Allow'), b: kt('Sur l’ordinateur, vérifie que le code est le même et touche Autoriser : ton téléphone pilote cet ordinateur.', 'On the computer, check the code is the same and click Allow: your phone now drives this computer.') }
             ],
-            mock: { bar: 'Phone and channels', rows: [kt('Cet ordinateur', 'This computer')], hot: kt('Ton téléphone', 'Your phone'), states: [kt('Pas lié', 'Not linked'), kt('Code : 4821', 'Code: 4821'), kt('Lié', 'Linked')], actions: [kt('Afficher le QR', 'Show the QR'), kt('Scan…', 'Scanning…'), kt('Autoriser', 'Allow')] }
+            mock: { bar: 'Remote control', rows: [kt('Cet ordinateur', 'This computer')], hot: kt('Ton téléphone', 'Your phone'), states: [kt('Pas lié', 'Not linked'), kt('Code : 4821', 'Code: 4821'), kt('Lié', 'Linked')], actions: [kt('Afficher le QR', 'Show the QR'), kt('Scan…', 'Scanning…'), kt('Autoriser', 'Allow')] }
           })
           : null)
 
-        // Settings › Phone and channels.
+        // Settings › Remote control.
         const Page = () => {
           const r = useRemote()
           const web = useWeb('')
+          const latest = React.useRef(null)
+          latest.current = r.s
+          // Leaving the page withdraws a code nobody scanned (a code is a way into this computer); one a phone is waiting on stays, so its check can still be approved.
+          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
           const planChip = r.s !== null && r.s.entitled === true ? kt('Inclus dans ton offre', 'Included in your plan') : null
           return h('div', { className: 'kbmr-page kbpc-page', 'data-kb': 'mobile-page' },
-            head({ page: true, chip: planChip }),
+            head({ chip: planChip }),
             introNode(),
-            columns(r, web, switchServer))
+            h(RemoteCard, { r, web, onSwitchServer: switchServer }))
         }
 
         const CSS = `
 .kbmr-page{display:flex;flex-direction:column;gap:20px;padding:0;max-width:1040px}
 [data-slot="settings.section"]:has(.kbpc-page){width:100%;max-width:none}
-/* The title row is a grid so that on a phone the sentence drops under the title and takes the whole width, instead of a column of five words. */
-.kbpc-head{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto auto;grid-template-areas:"ic ttl chip help x" "ic lead chip help x";column-gap:12px;align-items:start}
-.kbpc-ic{grid-area:ic}
-.kbpc-dialog .kbpc-title{grid-area:ttl;align-self:end}
-.kbpc-ttl{grid-area:ttl;align-self:end;min-width:0}
-.kbpc-lead{grid-area:lead}
-.kbpc-chip2{grid-area:chip}
-.kbpc-help{grid-area:help;display:flex}
-.kbpc-x{grid-area:x}
-/* The window is no page of Settings: its title keeps its own size. The page's title takes the Settings frame's (kbhp-title). */
-.kbpc-dialog .kbpc-title{margin:0;font-size:20px;font-weight:650;line-height:1.25;color:var(--dsw-alias-label-primary, rgb(243,243,245))}
-.kbpc-ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--dsw-alias-border-l2, rgb(46,46,52));background:var(--dsw-alias-bg-layer-1, rgb(27,27,31));color:var(--dsw-alias-label-primary, rgb(243,243,245))}
-.kbpc-head .kbmr-sub{margin-top:2px}
-/* The sentence is in the « ? » card (Suite present): the row is one line, no empty second grid row (and no row-gap under it on a phone). The doubled class outranks the narrow rule below. */
-.kbpc-head.kbpc-head-solo{grid-template-areas:"ic ttl chip help x";align-items:center}
-.kbpc-head.kbpc-head-solo .kbpc-title,.kbpc-head.kbpc-head-solo .kbpc-ttl{align-self:center}
-/* The page has no help column and no cross: the « ? » is inside its title. */
-.kbpc-head.kbpc-head-page .kbpc-ic{box-sizing:border-box;width:30px;height:30px;border-radius:9px}
-.kbpc-head.kbpc-head-page .kbpc-ic svg{width:16px;height:16px}
-.kbpc-head.kbpc-head-page{grid-template-columns:30px minmax(0,1fr) auto;grid-template-areas:"ic ttl chip" "ic lead chip"}
-.kbpc-head.kbpc-head-page.kbpc-head-solo{grid-template-areas:"ic ttl chip"}
-@media (max-width:520px){.kbpc-head.kbpc-head-page{grid-template-columns:30px minmax(0,1fr);grid-template-areas:"ic ttl" "lead lead"}.kbpc-head.kbpc-head-page.kbpc-head-solo{grid-template-areas:"ic ttl"}}
-@media (max-width:520px){.kbpc-head.kbpc-head-solo{grid-template-areas:"ic ttl help x";row-gap:0}}
-.kbpc-cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
-@media (max-width:760px){.kbpc-cols{grid-template-columns:minmax(0,1fr)}}
-.kbpc-card{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1, rgb(46,46,52));background:var(--dsw-alias-bg-layer-2, rgb(27,27,31))}
-.kbpc-h{margin:0;font-size:15px;font-weight:650;line-height:1.3;color:var(--dsw-alias-label-primary, rgb(243,243,245))}
-.kbpc-h{display:flex;align-items:center;gap:8px}
-.kbpc-hico{display:inline-flex;color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
-.kbpc-hico svg{width:18px;height:18px}
-.kbpc-tag{margin-inline-start:auto;flex:none;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.kbpc-head{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.kbpc-tags{display:flex;gap:8px;flex-wrap:wrap}
+.kbpc-card{display:flex;flex-direction:column;gap:14px;min-width:0}
+.kbpc-tag{flex:none;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .kbpc-tag.warn{background:var(--dsw-alias-state-warn-bg, rgba(245,158,11,.18));color:color-mix(in srgb,var(--dsw-alias-state-warn-label, rgb(168,83,10)) 60%,var(--dsw-alias-label-primary, rgb(243,243,245)))}
 .kbpc-tag.ok{background:var(--dsw-alias-state-success-bg, rgba(34,197,94,.16));color:color-mix(in srgb,var(--dsw-alias-state-success-primary, rgb(21,128,61)) 60%,var(--dsw-alias-label-primary, rgb(243,243,245)))}
-.kbpc-swrow{display:flex;align-items:center;gap:12px}
-.kbpc-swrow .kbmr-sub{flex:1;margin:0}
+.kbpc-swrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;border-radius:16px;border:1px solid var(--dsw-alias-border-l1, rgb(46,46,52));background:var(--dsw-alias-bg-layer-2, rgb(27,27,31))}
+.kbpc-swtext{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:var(--dsw-alias-label-primary, rgb(243,243,245))}.kbpc-swtext b{font-weight:500}.kbpc-swtext .kbmr-sub{margin:0}
 .kbpc-sw{position:relative;flex:none;width:36px;height:20px;padding:0;border:0;border-radius:10px;background:var(--dsw-alias-border-l3, rgba(127,127,127,.45));cursor:pointer}
 .kbpc-sw::before{content:"";position:absolute;inset:-2px 0}
+@media (max-width:700px),(pointer:coarse){.kbpc-sw::before{inset:-12px -4px}}
 .kbpc-sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground, rgb(255,255,255));box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .12s ease}
 .kbpc-sw[aria-checked="true"]{background:var(--dsw-alias-state-success-primary, rgb(31,157,85))}
 .kbpc-sw[aria-checked="true"]::after{left:18px}
@@ -2088,22 +1960,17 @@ window.__ModuleLoader__.load({
 .kbpc-sw:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, rgb(76,110,245));outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.kbpc-sw::after{transition:none}}
 /* « It does / It needs / Be careful »: three short lines under each block, the same on both sides of the screen. */
-.kbpc-does{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary, rgb(243,243,245)) 5%,transparent);font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
-.kbpc-does>b{color:var(--dsw-alias-label-primary, rgb(243,243,245));font-weight:600;white-space:nowrap}
+.kbpc-does{display:block;padding:4px 12px;line-height:1.6;font-size:13px;color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
+.kbpc-does>b{color:var(--dsw-alias-label-primary, rgb(243,243,245));font-weight:600}.kbpc-does>b::after{content:" · "}.kbpc-does>span::after{content:"\\A";white-space:pre}
 .kbpc-does span b{color:var(--dsw-alias-label-primary, rgb(243,243,245));font-weight:600}
-.kbpc-state{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary, rgb(243,243,245)) 5%,transparent)}
+.kbpc-state{display:flex;flex-direction:column;gap:12px;padding:0 4px}
+@media (max-width:760px){.kbpc-page [data-kb="mobile-pair"]{width:100%;min-height:48px}.kbpc-state .kbmr-row.kbmr-start{align-items:stretch}.kbpc-page .kbpc-state>.kbmr-row>[data-kb="mobile-pair"]{flex:1}}
 .kbpc-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;white-space:nowrap;border:1px solid var(--dsw-alias-border-l2, rgb(46,46,52));color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
 /* The text of a status chip leans toward the theme's own ink, so it reads on its tinted fill in light and in dark (measured: the bare state colours gave 2.2:1 and 4.05:1). */
 .kbpc-chip.ok{border-color:transparent;background:var(--dsw-alias-state-success-bg, rgba(34,197,94,.16));color:color-mix(in srgb,var(--dsw-alias-state-success-primary, rgb(21,128,61)) 55%,var(--dsw-alias-label-primary, rgb(243,243,245)))}
 .kbpc-chip.warn{border-color:transparent;background:var(--dsw-alias-state-warn-bg, rgba(245,158,11,.18));color:color-mix(in srgb,var(--dsw-alias-state-warn-label, rgb(168,83,10)) 55%,var(--dsw-alias-label-primary, rgb(243,243,245)))}
 .kbpc-chip.err{border-color:transparent;background:var(--dsw-alias-state-error-bg, rgba(236,19,19,.12));color:color-mix(in srgb,var(--dsw-alias-state-error-primary, rgb(185,28,28)) 55%,var(--dsw-alias-label-primary, rgb(243,243,245)))}
 .kbpc-dot{flex:none;width:7px;height:7px;border-radius:999px;background:currentColor}
-.kbpc-scrim{position:fixed;inset:0;z-index:9998;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(16px,var(--kb-sat,env(safe-area-inset-top))) 16px 16px;background:rgba(0,0,0,.45)}
-.kbpc-dialog{position:relative;width:100%;max-width:1040px;margin:auto;display:flex;flex-direction:column;gap:20px;padding:24px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2, rgb(46,46,52));background:var(--dsw-alias-bg-base, rgb(21,21,23));color:var(--dsw-alias-label-primary, rgb(243,243,245));box-shadow:0 18px 50px rgba(0,0,0,.35);outline:none}
-.kbpc-x{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary, rgb(161,161,171));font-size:20px;line-height:1;cursor:pointer}
-.kbpc-x:hover{background:var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.22))}
-.kbpc-x:focus-visible,.kbmr-btn:focus-visible,.kbmr-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, rgb(76,110,245));outline-offset:2px}
-@media (max-width:520px){.kbpc-dialog{padding:16px;border-radius:20px}.kbpc-scrim{padding:8px}.kbpc-head{grid-template-columns:44px minmax(0,1fr) auto auto;grid-template-areas:"ic ttl help x" "lead lead lead lead";row-gap:10px;align-items:center}.kbpc-chip2{display:none}}
 .kbmr-sub{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
 .kbmr-h{font-size:15px;font-weight:650;color:var(--dsw-alias-label-primary, rgb(243,243,245))}
 .kbmr-center{text-align:center}
@@ -2139,7 +2006,7 @@ window.__ModuleLoader__.load({
 .kbmr-lockbox{color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
 .kbmr-paywall .kbmr-sub{text-align:center;max-width:440px}
 `
-        return { Dialog, Page, CSS, open: openWindow }
+        return { Page, CSS }
       }
 
       // ── Report an AI answer (store rules: kybernos-host/STORES.md item 4) ──
@@ -3782,21 +3649,15 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                 try {
                   const slots = scope !== undefined && scope !== null ? scope.slots : null
                   ctx.effect(() => {
-                    // `open()` draws the window (the account menu's entry in kybernos-cloud and Kaby's strip call it); the entry is offered only while this is there.
-                    const mine = { version: 3, Dialog: ui.Dialog, open: ui.open }
-                    try { window.__KB_MOBILE__ = mine } catch (e) { /* frozen window */ }
-                    return () => { try { if (window.__KB_MOBILE__ === mine) delete window.__KB_MOBILE__ } catch (e) { /* gone */ } }
-                  }, 'kybernos-mobile: phone and channels window for the account menu')
-                  ctx.effect(() => {
                     const style = document.createElement('style')
                     style.dataset.plugin = '@local/kybernos-mobile'
                     style.textContent = ui.CSS
                     document.head.appendChild(style)
                     return () => style.remove()
-                  }, 'kybernos-mobile: phone and channels styles')
+                  }, 'kybernos-mobile: remote control styles')
                   if (slots !== null && slots !== undefined && typeof slots.inject === 'function') {
                     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-                      { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: kt('Téléphone et canaux', 'Phone and channels') },
+                      { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: kt('Contrôle à distance', 'Remote control') },
                       () => React.createElement(ui.Page))), 'kybernos-mobile: settings section')
                   }
                 } catch (e) { try { console.warn('[kybernos-mobile] phone link not mounted:', e) } catch (e2) { /* no console */ } }

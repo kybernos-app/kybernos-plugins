@@ -6,7 +6,6 @@
  *   1. the touch layer's « every dialog is a bottom sheet » rule (`width:100%`) hit the help card (`role="dialog"`), which hangs inside a wrapper as wide as its 44 px button;
  *   2. the pill is an `inline-flex` WITHOUT `justify-content:center`, so the phone layer's 44 px minimum widened the box and left the « ? » at its start; the pill has five copies;
  *   3. inside a Settings page the touch layer zooms by 1.14: a card sized from the screen (358 px, placed from its button's rectangle) came out 408 px, off the right edge, its ✕ half out;
- *   4. the chat strip's phone sheet (`inset-inline:16px`) lost to the inline offset the Suite computes for a card that hangs from a button: the card sat 296 px left of the screen;
  *   5. the ✕ was 26 px and the card's foot (the article link, « Watch the animation », a page's action) 20-40 px high: under a thumb.
  *
  *  And five more, found by the sweep of every page that has a guide (a scan of what sticks out of the screen or of the box that clips it):
@@ -107,13 +106,6 @@ ok('the five pills are 44 x 44 and drawn in the same card tone on a phone')
   assert.match(body, /width:min\(420px,calc\(100vw - 32px\)\)/)
   assert.match(body, /max-width:calc\(100vw - 32px\)/, 'an ancestor\'s `max-width:100%` (the phone layer\'s) cannot shrink it to its wrapper\'s width')
   ok('the card states its own width bounds (min 420 px, screen − 32 px)')
-}
-
-// 4. the chat strip's phone sheet wins over the inline offset the Suite computes
-{
-  const kyber = read('kybernos-kyber/client.js')
-  assert.match(kyber, /@media \(max-width:520px\)\{\.kbky-strip \.kbky-pillwrap \[data-kb="help-panel"\][^}]*position:fixed;inset-inline:16px!important;/, 'the strip\'s sheet keeps its 16 px sides against an inline `inset-inline-start`')
-  ok('the chat strip\'s help sheet keeps its 16 px sides (an inline offset cannot push it off the screen)')
 }
 
 // 6 + 8. the Agent Teams guide: each row of its two tables is a small block on a phone, the cell carries its column's name, and the guide's ✕ is a thumb's size

@@ -14,9 +14,8 @@ A failure in the second part never touches the first, and neither can stop DSH f
 The Kybernos phone app (`kybernos-host/app`) runs the engine ON the phone and shows this same interface in a WebView, whose user agent ends with `KybernosHost/<version> (ios|android)`. There the layout above is exactly what makes the interface usable (the app's payload carries this bundle for that), and the phone link has no meaning: the phone is the device. So, and only there:
 
 - the host half mounts no link routes and starts no relay (it recognises the app by the platform of the embedded engine, `ios` or `android`);
-- the browser half registers a Settings page called « The Kybernos app » (in the same place of the list, under Devices & cloud) instead of « Phone and channels » (**in Simple the page is not registered: the same content is drawn inside About**, item 28): the model key (opens the app's secure key screen through `kybernos://settings`; **not drawn in Simple**: the models come from Kybernos Models, a phone in Simple has no key of its own to keep), the engine log (`kybernos://log`), and what a phone changes for automations (they run while the app is open or was just used; a suspended app runs what came due as soon as you come back; for a fixed time with the phone locked, use a cloud computer);
+- the browser half registers a Settings page called « The Kybernos app » (in the place « Remote control » has on a computer) instead of it (**in Simple the page is not registered: the same content is drawn inside About**, item 28): the model key (opens the app's secure key screen through `kybernos://settings`; **not drawn in Simple**: the models come from Kybernos Models, a phone in Simple has no key of its own to keep), the engine log (`kybernos://log`), and what a phone changes for automations (they run while the app is open or was just used; a suspended app runs what came due as soon as you come back; for a fixed time with the phone locked, use a cloud computer);
 - `window.__KB_APP__ = { version, platform, appVersion, openSettings, openLog }` is there for the other bundles, `<html>` gets the classes `kb-app` and `kb-app-ios` / `kb-app-android`, and the app is told once (`ReactNativeWebView.postMessage`, `{ kybernos: 'app-entry' }`) that the interface has its entry, so it drops the small gear button it shows until then;
-- the phone link window (`window.__KB_MOBILE__`) is not published, so the account menu and Kaby's strip do not offer it.
 - store rules (`kybernos-host/STORES.md` items 1, 5, 6): under `html.kb-app` the controls that buy a plan, create an account or add a plugin are hidden by their `data-kb` hooks (`STORE_HIDDEN` in `client.js`; the test checks every hook still exists in the bundle that draws it). The desktop and the browser keep them.
 - a « Report » link under each finished answer (slot `conversation.chat.turnTail`, id `kybernos-mobile-report`): reason, optional comment, optional answer text (ticked by the person, editable). It saves the report in the core feedback box, then sends it with the signed-in account; signed out or offline, it offers an e-mail to the product's address. Nothing is added in a browser.
 
@@ -314,7 +313,7 @@ Everything is the engine's own tree re-ordered by CSS plus a few nodes of ours (
 - **At the foot, the account line** (`data-kb="account-row"`: avatar, name, plan and share used), drawn by kybernos-cloud in its own footer card, or the sign-in card. No dock, no display selector (it stays in the account menu's Display row).
 - **The account menu** is the web's own, opened by that line: on a phone it is drawn on `<body>` as a bottom sheet (`railBox`), so no ancestor of the drawer has to be lifted; Back closes the sheet and leaves the drawer.
   Inside the app it holds: the plan card with the share used, Upgrade, Account, Referral, Appearance (Light, Dark, System) and Display (Assistant, Cowork, Creator) as rows of choices, Settings, Help, Send feedback, Sign out.
-  Team settings, Website, Phone and channels, « create » and « join » a team and the signed-out web rows are not drawn; the spaces are listed only when there is more than one.
+  Team settings, Website, « create » and « join » a team and the signed-out web rows are not drawn; the spaces are listed only when there is more than one.
   **Account and Referral** open the pages of the chat's Settings, as on the web. **Sign out and the plan rows** are drawn by the shell when it lists `signout` / `plans`: the page stops the web's act (capture phase), closes the menu and opens `kybernos://…`; a plan row whose screen is not listed is not drawn. A row that opens a page puts the drawer away.
   A locked preset still hides what it hides (the phone's Simple leaves Upgrade out).
 - **« Where Kybernos runs »** left the drawer: a pill under the chat title (« ● On this phone ˅ » or « On Kaby's computer »), drawn only when the shell lists `where` **and the connection is a cloud one** (`KybernosPlace/cloud`, where several places exist). On the phone's own connection there is one place, so the page draws no pill; the web app's own « execution environment » control in the composer is the choice there. A tap opens `kybernos://where` and the shell draws the native sheet.
@@ -379,17 +378,12 @@ icon and no iOS tag: measured on an iPhone simulator (2026-10-24), « Add to Hom
 
 Not covered: a real iPhone, notifications, a service worker for the main app (the phone-link PWAs have their own).
 
-### Phone and channels (one screen)
+### Settings › Remote control
 
-One screen, two blocks, shown in two places (decision of 2026-10-19; the old « Remote control » entry, its popover and the duplicated panel are gone; reorganised on 2026-10-22: the remote control is walled off from Kaby, which now holds its messaging apps AND its computer):
+The phone link has a Settings page of its own (section id `kybernos-mobile`, since 2026-11-27). The former « Phone and channels » window, its account-menu entry and its right-hand block are gone;
+Kaby's messaging apps and computer are on **Settings › Kaby Connect** (`kybernos-kyber`).
 
-- **A window**, from the account menu's **« Phone and channels »** entry (just before « Settings ») or from the **« Set up… »** button of Kaby's strip. It opens itself:
-  `window.__KB_MOBILE__.open()` draws it in a React root of its own on `<body>` (`react-dom/client`, else `react-dom` when it still has `createRoot`; one window at a time;
-  `false` when there is no root to draw in), so it depends on neither the account menu nor the footer nor the phone layout's sliding drawer (a fixed box inside that drawer sits
-  off-screen). `kybernos-cloud` only offers the entry while `open` is published. Escape, the dim, the cross and any request for Settings › Servers close it; closing withdraws a
-  code nobody scanned (never one a phone is waiting on). It asks for no code by itself: « Add a phone » does.
-- **Settings › Phone and channels** (section id `kybernos-mobile`), the same two blocks with the animated help and the plan chip above them.
-- **Left, « Remote control »** (this bundle), tagged **« Full control »**: the only thing on the screen that gives a phone control of this computer. It has **one switch**
+- Tagged **« Full control »**: the only page that gives a phone control of this computer. It has **one switch**
   (`phone-remote-switch`, a `role="switch"` button), **ON by default, which means « ready to pair »**: no phone can reach the computer until one is linked (a QR code, a 4-digit check,
   the person's OK), and the card says so (« No phone is linked yet, so nothing can reach this computer »). Switched **off** it cuts every link, withdraws a pairing in progress and refuses a
   new one (`POST /kybernos-mobile/remote/enable { on }`; the host keeps the choice in `<remote dir>/settings.json`, 0600, and a restart keeps it; the linked phones stay listed, offline, and come back
@@ -397,12 +391,8 @@ One screen, two blocks, shown in two places (decision of 2026-10-19; the old « 
   server does not offer the phone link yet (the card then says, in the same box as every other state — a chip and one sentence —, that nothing can be linked for now; it is greyed only on a DSH that cannot do the phone link at all). Below: the phone link in its states
   (ready to pair, a code to scan, a phone asking for the 4-digit check, a code that ran out, a phone connected, a plan without the link) and the linked phones (when each was seen, disconnect one
   or all; no empty « Linked phones (0) » section). A chip says which state it is. When the plan does not include the link the block says « Not included in your plan » and offers the plans.
-  At the foot, three short lines (the same look as Kaby's): **It does** (shows this computer's Kybernos on the phone through a relay that reads nothing), **It needs** (this computer on and online),
-  **Be careful** (full control of this computer, named; only on a phone that is yours). Every gesture tells the rest of the page with a `kybernos-mobile:changed` window event (Kaby's strip listens).
-- **Right, « Kaby »** (drawn by `kybernos-kyber`, which publishes `window.__KB_KYBER__.ChannelsColumn`; without that bundle the card says the Kaby module is not active), tagged **« Always asks first »**,
-  in two sub-blocks: **Messaging apps** (Telegram with the real switch and pairing code, WhatsApp a beta that says « not available on this server yet » until a server announces it, WeChat and
-  iMessage « soon »; « It does / Never »: a messaging app reaches Kaby only, never this computer) and **Kaby's computer** (this computer or a cloud computer, with its state; it used to be set
-  only in the chat's strip).
+  At the foot, three short lines (the same look as Kaby Connect's): **It does** (shows this computer's Kybernos on the phone through a relay that reads nothing), **It needs** (this computer on and online),
+  **Be careful** (full control of this computer, named; only on a phone that is yours). Every gesture tells the rest of the app with a `kybernos-mobile:changed` window event (Kaby's pages listen).
 - On the phone: scan, open the link, a 4-digit code appears; on the computer the same code and an **Allow** button.
   Nothing is served to the phone before that. From then on the phone reconnects by itself.
 - Everything the person does is a gesture on the computer: a phone can never add, approve or remove a phone.
@@ -416,7 +406,7 @@ One screen, two blocks, shown in two places (decision of 2026-10-19; the old « 
 | `mobile.css` | data | the whole layout, in one `@media (max-width: 700px)` block, then the look below 600 px (one more block); keyed on DSH's stable hooks (`data-slot`, `data-sidebar-collapsed`, `data-rightbar-*`, `data-shell-*`, `role`), never on its hashed class names |
 | `boot.css` | data | the loading card (the K instead of the word, no hint; the failure text stays): a head row of its own, no media query, because the engine's boot card is not a phone-only thing |
 | `index.js` | host | puts `mobile.css` in every index render (`webserver/index-inject`), serves it at `GET /kybernos-mobile/mobile.css`, and registers the phone link's routes behind the Host and Origin fences |
-| `client.js` | browser | the menu button, the drawer taps and swipe, closing a drawer DSH left open, the "..." sheet, Settings' list and back bar, the rating star, the page measures (`fitKinds`), `viewport-fit=cover`; the « Phone and channels » screen: the window (`window.__KB_MOBILE__.Dialog`, opened from the account menu's entry) and the Settings › Phone and channels page |
+| `client.js` | browser | the menu button, the drawer taps and swipe, closing a drawer DSH left open, the "..." sheet, Settings' list and back bar, the rating star, the page measures (`fitKinds`), `viewport-fit=cover`; the Settings › Remote control page |
 | `remote-mount.mjs` | host | loaded lazily and in its own try/catch: builds the link manager from this DSH's surroundings |
 | `remote-host.mjs` | host | pairing, paired phones, one outbound relay connection per phone, and the replay of a phone's requests against this DSH |
 | `remote-local.mjs` | host | the DSH home, DSH's own port, and the session cookie the replay needs |
@@ -466,4 +456,4 @@ and
 `scripts/check-mobile-remote-live.mjs` (the QR code decoded by Chrome, a second browser as the phone, approval,
 revocation, a plan without the feature).
 
-On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-phone-channels-live.mjs` plays the screen in a sandbox DSH (the account and the doors faked): the menu entry, both columns in every state, light and dark, a 390 px phone, closing, and the Settings page.
+On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-phone-channels-live.mjs` was written for the former window and has not been ported to the two Settings pages.

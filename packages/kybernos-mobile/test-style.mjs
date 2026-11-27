@@ -52,11 +52,11 @@ ok('a page title and its "How it works" pill wrap instead of squeezing the title
   assert.match(core, /\.kb6-titlerow\{display:flex;flex-wrap:wrap;/)
   assert.doesNotMatch(css, /\.kb6-titlerow/)
 })
-ok('the empty field of a phone holds the short sentence at the message box’s size (23 px shown, owner’s point 23): no rule shrinks it, and none reserves a second line for it', () => {
+ok('the empty field of a phone holds the short sentence at the message box’s size (16 px shown, mock-up of 2026-11-27): no rule shrinks it, and none reserves a second line for it', () => {
   assert.doesNotMatch(css, /\[data-composer-placeholder\][^{]*\{\s*font-size: 1[0-5](\.\d+)?px/)
   assert.doesNotMatch(css, /min-height: calc\(2lh/)
   assert.match(css, /\[data-composer-card\] \[data-composer-placeholder\],[^}]*font-size: var\(--kbmob-t-composer\) !important;/)
-  assert.match(css, /--kbmob-t-composer: calc\(23px \/ var\(--kbmob-zoom, 1\)\);/)
+  assert.match(css, /--kbmob-t-composer: calc\(16px \/ var\(--kbmob-zoom, 1\)\);/)
 })
 ok('the new-chat screen starts at the top when its content is taller than the area (`safe center`): the headline is never cut above the scroll start', () => {
   assert.match(css, /\[data-content-phase="hero"\] > \[data-conversation-scroll\] \{\s*justify-content: safe center !important;/)
@@ -70,7 +70,7 @@ const look = cssSrc.slice(lookStart, lookEnd + 3)
 ok('the look below 600 px is ONE block after the 700 px layer, so deleting it gives the layer back unchanged', () => {
   assert.ok(lookStart > cssSrc.lastIndexOf('@media (max-width: 700px)'), 'after the last 700 px block')
   assert.equal(cssSrc.split('@media (max-width: 600px) {').length - 1, 1, 'one block')
-  assert.match(look, /--kbmob-row: 52px;[\s\S]*--kbmob-head: 56px;/, 'the mockup scale is in tokens')
+  assert.match(look, /--kbmob-row: 52px;[\s\S]*--kbmob-head: 52px;/, 'the mockup scale is in tokens')
 })
 ok('the look has no colour of its own: the engine\'s tokens only, no hex, no rgb()', () => {
   assert.doesNotMatch(look, /#[0-9a-fA-F]{3,8}\b/)
@@ -119,7 +119,7 @@ ok('the look names only stable hooks: no hashed class of the engine, no [class*=
 })
 ok('a small control keeps a 44 px hit area (the glyph can stay small)', () => {
   assert.match(look, /\.kbhp-btn, \.kb6-helpbtn, \.kbln-help-btn, \.kbat-help, \.kbcl-hl, \.kb6-tb-ghost, \.kb6-tb-vbtn, \.kb6-utab, \.kb8-chip, \.kbsf-seg button, button\.kb-seg, \.kb7-subtabs button \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
-  assert.match(look, /\[data-composer-card\] button:has\(svg\[data-icon\*="microphone"\]\),\s*\[data-composer-card\] button\[aria-haspopup\]:not\(\[data-kb="model-seat"\]\),\s*\[data-shortcut-modal="sidebar"\] button\[aria-label\] \{\s*min-width: 44px !important;\s*\}/, 'the microphone and the composer\'s popup chips (access mode...) reach 44 px wide')
+  assert.match(look, /\[data-composer-card\] button:has\(svg\[data-icon\*="microphone"\]\),\s*\[data-composer-card\] button\[aria-haspopup\]:not\(\[data-kb="model-seat"\], \[aria-haspopup="listbox"\]\),\s*\[data-shortcut-modal="sidebar"\] button\[aria-label\] \{\s*min-width: 44px !important;\s*\}/, 'the microphone and the composer\'s popup chips (access mode...) reach 44 px wide')
 })
 ok('the home parks its chips (kept in the page for the engine\'s menus), the "+" sheet holds them', () => {
   assert.match(look, /:has\(> \[data-slot="conversation\.hero\.agentPreset"\]\),[\s\S]*?position: fixed !important;[\s\S]*?opacity: 0 !important;[\s\S]*?pointer-events: none !important;/)
@@ -151,8 +151,8 @@ ok('the app\'s drawer: the whole width, the wordmark, the search and a cross, «
   assert.doesNotMatch(look, /--kbmob-drawer-w|--kbmob-dock-h|kbmob-dock|kbmob-modeseg|kbmob-avatar|kbmob-newchat/, 'no 88 % drawer, no dock, no mode segment')
   assert.match(look, /\[data-window-drag\] \[data-sidebar-toggle\] \{\s*position: absolute;[^}]*opacity: 0;[^}]*pointer-events: none;/)
   assert.match(cssSrc, /\n\.kbmob-sheet-mask,\s*\.kbmob-sheet,\s*\.kbmob-drawerclose,\s*\.kbmob-where \{\s*display: none;\s*\}/, 'the cross is off by default, at every width')
-  assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-drawerclose \{[^}]*position: fixed;[^}]*width: 46px;[^}]*height: 46px;/, 'drawn only while the drawer is open')
-  assert.match(look, /\.kb4-menu \.kb4-newchat \{[^}]*height: 54px;[^}]*border-radius: 20px !important;/)
+  assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-drawerclose \{[^}]*position: fixed;[^}]*width: 44px;[^}]*height: 44px;/, 'drawn only while the drawer is open')
+  assert.match(look, /\.kb4-menu \.kb4-newchat \{[^}]*height: 44px;[^}]*border-radius: 14px !important;/)
   assert.doesNotMatch(look, /\.kb4-ncwrap \{\s*display: none/, '« New chat » is drawn')
   assert.match(look, /nav:has\(\[data-slot="sidebar\.panellist"\]\):has\(\.kb4-menu\) > :not\(:has\(\.kb4-menu\)\):not\(\.kb4-menu\) \{\s*display: none !important;/, '« Code review » and the engine\'s other pinned panels')
   assert.match(look, /\[data-row-key\^="session:"\] > span:last-child:has\(button\),[^{]*\[data-row-key\^="workspace:"\] > span:last-child:has\(button\),[^{]*\.kbpin_row \.kbpin_actions \{\s*display: none !important;/, 'no « … » and no « + » on a row (a long press opens its menu)')
@@ -167,7 +167,7 @@ ok('the drawer\'s foot is the web\'s account card drawn as one row (avatar, name
   assert.match(look, /\[data-slot="sidebar\.settings"\] \{\s*display: none !important;/, 'the engine\'s Settings trigger is not drawn')
   assert.match(look, /\[data-slot="sidebar\.footer\.action"\] > :not\(:has\(\[data-kb="workspace-card"\], \[data-kb="signin-card"\]\)\),[^{]*\[data-kb="bell"\] \{\s*display: none !important;/, 'the web footer\'s icon row is not drawn')
   assert.match(look, /\[data-kb="workspace-card"\] button\[aria-haspopup="menu"\] > :not\(\[data-kb="account-row"\]\):not\(\[data-kb="account-chev"\]\) \{\s*display: none !important;/)
-  assert.match(look, /\[data-kb="account-avatar"\],[^{]*\{[^}]*width: 46px !important;[^}]*border-radius: 50% !important;/)
+  assert.match(look, /\[data-kb="account-avatar"\],[^{]*\{[^}]*width: 36px !important;[^}]*border-radius: 50% !important;/)
   const cloud = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../kybernos-cloud/client.js'), 'utf8')
   assert.match(cloud, /\.kbfp-phone\{display:none\}/, 'the card\'s phone row is not drawn anywhere else')
   assert.match(cloud, /'data-kb': 'account-row'/)
@@ -197,7 +197,7 @@ ok('menu C2: « Where Kybernos runs » is a line under the chat title, only in a
   assert.match(look, /html\.kb-app\[data-kbmob-view="chat"\] \.kbmob-where \{\s*position: fixed;[^}]*min-height: 44px;[^}]*padding: 14px 10px;/)
   assert.match(look, /\.kbmob-where\[data-place="cloud"\] \.kbmob-where-dot \{/)
   // round 5 on the real phone: the header's bottom line (56 px) crossed the pill's text; the header is taller while the pill is there, the title stays where it was
-  assert.match(look, /\[data-kbmob-view="chat"\]:has\(\.kbmob-where\) \[data-slot="conversation\.header"\] > header \{\s*min-height: 66px !important;\s*padding-bottom: 16px !important;/)
+  assert.match(look, /\[data-kbmob-view="chat"\]:has\(\.kbmob-where\) \[data-slot="conversation\.header"\] > header \{\s*min-height: 58px !important;\s*padding-bottom: 10px !important;/)
 })
 ok('the composer\'s model-chip rules do not reach the rows of the model menu drawn inside the same slot (the tick took half the row, the names looked centred)', () => {
   assert.match(cssSrc, /\[data-slot="conversation\.input\.model"\] button:not\(\[role="menu"\] \*\) \{\s*width: 100%;/)
@@ -236,13 +236,13 @@ ok('menu C2: the search icon the search plugin puts in the Workspaces heading is
 })
 
 // The drawer's rows (2026-11-07, measured on a real phone: at 54 px per row the chats were pushed off the screen).
-ok('the menu\'s rows are 46 px, 17 px text, a 14 px gap and a 22 px icon (the mockup\'s 54 px pushed the chats off the screen); no row goes below 44 px', () => {
+ok('the menu\'s rows are 44 px, text at the row size (16), a 12 px gap and a 20 px icon (mock-up of 2026-11-27); no row goes below 44 px', () => {
   const m = /\[data-slot="sidebar"\] nav:has\(\[data-slot="sidebar\.panellist"\]\) button \{([^}]*)\}/.exec(look)
   assert.ok(m !== null, 'the rule')
-  assert.match(m[1], /min-height: 46px;/)
-  assert.match(m[1], /font-size: var\(--kbmob-fs-body\);/)
-  assert.match(m[1], /gap: 14px;/)
-  assert.match(look, /nav:has\(\[data-slot="sidebar\.panellist"\]\) button svg \{\s*width: 22px;\s*height: 22px;/)
+  assert.match(m[1], /min-height: 44px;/)
+  assert.match(m[1], /font-size: var\(--kbmob-t-row\);/)
+  assert.match(m[1], /gap: 12px;/)
+  assert.match(look, /nav:has\(\[data-slot="sidebar\.panellist"\]\) button svg \{\s*width: 20px;\s*height: 20px;/)
   const px = Number(/min-height: (\d+)px/.exec(m[1])[1])
   assert.ok(px >= 44, 'a touch target')
 })
@@ -276,10 +276,10 @@ ok('a pinned chat keeps ONE « … » of 44 x 44 at the end of its row (a phone 
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /kbpin_more|kbpin_act/, 'a computer keeps the hover buttons as they are')
 })
 
-ok('a pinned row is a Recents row on the phone (round 3): the title and the folder are 48 px at 15 px (the Complete rows of the engine), the rename field 40 px, the chevron 16 px, the notice at the caption size; its state mark moved to the end of the line', () => {
+ok('a pinned row is a Recents row on the phone (round 3): the title and the folder are 44 px (the older layer says 15 px, the scale below says the row size), the rename field 40 px, the chevron 16 px, the notice at the caption size; its state mark moved to the end of the line', () => {
   assert.match(look, /--kbmob-fs-row: calc\(15px \/ var\(--kbmob-tsa\)\)/, 'the size follows the phone scale like the other sizes of the layer')
-  assert.match(look, /\[data-slot="sidebar"\] \.kbpin_row \.kbpin_open \{\s*height: 48px !important;\s*line-height: 48px !important;\s*font-size: var\(--kbmob-fs-row\) !important;/)
-  assert.match(look, /\[data-slot="sidebar"\] \.kbpin_folder \{\s*height: 48px !important;[^}]*font-size: var\(--kbmob-fs-row\) !important;/)
+  assert.match(look, /\[data-slot="sidebar"\] \.kbpin_row \.kbpin_open \{\s*height: 44px !important;\s*line-height: 44px !important;\s*font-size: var\(--kbmob-fs-row\) !important;/)
+  assert.match(look, /\[data-slot="sidebar"\] \.kbpin_folder \{\s*height: 44px !important;[^}]*font-size: var\(--kbmob-fs-row\) !important;/)
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_row \.kbpin_edit \{\s*height: 40px !important;\s*font-size: var\(--kbmob-fs-row\) !important;/)
   assert.match(look, /\[data-slot="sidebar"\] \.kbpin_header \.kbpin_chevron svg \{\s*width: 16px !important;\s*height: 16px !important;/)
   assert.match(look, /\.kbpin_row > \.kbpin_state \{\s*inset-inline: auto 57px !important;/, 'its state mark stands at the end of the line, after the title (2026-11-27)')
@@ -310,7 +310,7 @@ ok('the two columns that stay in the flow are PLACED by the look (page in the mi
 })
 
 ok('a global page starts below the fixed title band whatever the engine pads above it: the page\'s own container carries the whole clearance (band + 4 px, at 0 engine padding in the Android app it sat at y 12 under the band), the engine\'s panel padding is taken off where it exists, a page with a title of its own keeps the engine\'s 48 px', () => {
-  assert.match(look, /html \*:has\(> \.kb6-headrow\) \{\s*padding-top: calc\(var\(--kbmob-head, 56px\) \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\) \+ 4px\) !important;/)
+  assert.match(look, /html \*:has\(> \.kb6-headrow\) \{\s*padding-top: calc\(var\(--kbmob-head, 52px\) \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\) \+ 4px\) !important;/)
   assert.match(look, /:where\(\[data-global-panel\]\):has\(\.kb6-headrow\) \{\s*padding-top: 0 !important;/)
   assert.match(look, /\[data-global-panel\]:not\(:has\(\.kb6-headrow\)\) \{\s*padding-top: calc\(48px \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\)\) !important;/)
 })
@@ -329,7 +329,7 @@ ok('Settings, on a phone: the page head has no « Open configuration file » (fo
   assert.match(look, /\[data-shortcut-modal="settings"\] button:has\(\[data-slot="settings\.close"\]\) \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
   assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::before \{\s*content: "\\2039";[^}]*font-size: calc\(var\(--kbmob-fs-title\) \* 1\.5\);/, 'the chevron is the size of a title and a half (a token, not a new literal)')
   assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::after \{\s*content: attr\(data-kbmob-back\);/, 'the label follows it')
-  assert.match(cssSrc, /padding: calc\(24px \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\)\) 16px 8px 16px !important;/, 'the list leaves room above its first row')
+  assert.match(cssSrc, /padding: calc\(4px \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\)\) 8px 4px 8px !important;/, 'the list leaves room above its first row')
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /settings\.action|settings\.close/, 'a computer keeps the button')
 })
 
@@ -507,16 +507,16 @@ ok('the pinned composer sits at the bottom of the screen: the engine\'s composer
   assert.ok(m !== null && m.index > cssSrc.indexOf('@media (max-width: 700px)') && m.index < lookStart, 'inside the phone block, beside the pinned card')
 })
 
-ok('the phone chat header (mock-up of 2026-11-26): title on one line, « New chat » and « … »; what the web header also carries is not drawn, a view other than Chat keeps its tabs, a call keeps its hang-up', () => {
+ok('the phone chat header (mock-up of 2026-11-26, 52 px since 2026-11-27): title on one line, « New chat » and « … »; what the web header also carries is not drawn, a view other than Chat keeps its tabs, a call keeps its hang-up', () => {
   assert.match(cssSrc, /\n\.kbmob-chatbar,\s*\.kbmob-chatmask,\s*\.kbmob-chatmenu \{\s*display: none;\s*\}/, 'off by default, at every width')
   assert.match(look, /html:is\(\[data-kbmob-view="chat"\], \[data-kbmob-view="home"\]\) \.kbmob-chatbar \{\s*position: fixed;/, 'the bar is on Home too')
   assert.match(look, /\.kbmob-chatbar\[data-kbmob-title\]::before \{\s*content: attr\(data-kbmob-title\);/, 'Home writes « New chat » where a chat has its title')
-  assert.match(look, /html\[data-kbmob-view="chat"\] \[data-slot="conversation\.header"\] > header \{\s*min-height: 62px !important;/)
+  assert.match(look, /html\[data-kbmob-view="chat"\] \[data-slot="conversation\.header"\] > header \{\s*min-height: 52px !important;/)
   assert.match(look, /> div:has\(\[role="tab"\]:first-child\[aria-selected="true"\]\),/, 'the tabs go only while Chat is the view')
   assert.match(look, /\[data-slot="conversation\.session\.header\.actions"\] > :not\(\[data-kb="chat-fold"\]\):not\(\[data-act="hangup-header"\]\):not\(:has\(\[data-act="hangup-header"\]\)\) \{\s*display: none !important;/)
-  assert.match(look, /nav\[aria-label\] span \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'one line, cut with an ellipsis')
+  assert.match(look, /nav\[aria-label\] span \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;[^}]*font-size: var\(--kbmob-t-title\) !important;/, 'one line, cut with an ellipsis, at the title size')
   assert.match(look, /body:has\(\[data-slot="root"\] > div:not\(\[data-sidebar-collapsed\]\)\) \.kbmob-chatbar,\s*body:has\(\[data-slot="root"\] > div\[data-rightbar-fullscreen\]\) \.kbmob-chatbar \{\s*display: none;/, 'not over the drawer nor over the right panel')
-  assert.match(look, /div\[role="menu"\]\.kbmob-chatmenu \{\s*position: fixed !important;\s*inset: calc\(62px[^}]*\) 12px auto auto !important;/, 'a card under the button, not a bottom sheet')
+  assert.match(look, /div\[role="menu"\]\.kbmob-chatmenu \{\s*position: fixed !important;\s*inset: calc\(52px[^}]*\) 12px auto auto !important;/, 'a card under the button, not a bottom sheet')
   assert.match(look, /\[data-kb="chat-fold"\] > form\[role="dialog"\] > input \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'Rename is the web card, drawn at the phone size')
 })
 
@@ -531,8 +531,10 @@ ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons 
   assert.match(look, /> \[data-clock="end"\]::after \{\s*content: "";\s*flex: 1 1 0;\s*order: 8;/, 'a column left free for the flag')
   assert.match(look, /width: calc\(\(100% \+ 16px\) \/ 6\) !important;/)
 })
-ok('the phone message box (mock-up of 2026-11-26): « + » and Send 46 px, no microphone, the access shield parked for the « + » sheet', () => {
-  assert.match(look, /\[data-composer-card\] button\[aria-haspopup="listbox"\],\s*\[data-composer-card\] > div:last-child > div:last-child > button:last-child \{\s*width: 46px !important;\s*height: 46px !important;/)
+ok('the phone message box (compact since 2026-11-27): a 22 px card, « + » and Send drawn at 40 px with a 44 px target, no microphone, the access shield parked for the « + » sheet', () => {
+  assert.match(look, /\[data-composer-card\] \{\s*border-radius: 22px !important;/)
+  assert.match(look, /\[data-composer-card\] button\[aria-haspopup="listbox"\],\s*\[data-composer-card\] > div:last-child > div:last-child > button:last-child \{\s*position: relative;\s*width: 40px !important;\s*height: 40px !important;/)
+  assert.match(look, /\[data-composer-card\] button\[aria-haspopup="listbox"\]::after,\s*\[data-composer-card\] > div:last-child > div:last-child > button:last-child::after \{\s*content: "";\s*position: absolute;\s*inset: -2px;/, '40 + 2 + 2 = 44')
   assert.match(look, /\[data-composer-card\] \[data-slot="conversation\.input\.activity"\] button \{\s*display: none !important;/)
   assert.match(look, /\[data-composer-card\] \[data-slot="conversation\.input\.permission"\] button \{\s*position: fixed !important;[^}]*opacity: 0 !important;/)
 })

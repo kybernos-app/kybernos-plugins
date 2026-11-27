@@ -88,25 +88,23 @@ assert.ok(clientSource.includes("onSpace: ouvrirAppli('plan')"), 'Team settings 
 assert.ok(clientSource.includes("onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview')") && clientSource.includes("onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral')"), 'Account et Referral ouvrent leurs pages des Reglages (2026-11-26)')
 // Where Settings cannot show the page, the app's own page opens in the browser, as before.
 assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenuOpen\(false\)\s*ouvrirReglagesCompte\(nom, id, ouvrirAppli\(section\)\)/.test(clientSource), 'repli sur la page web quand les Reglages ne montrent pas la page')
-// « Phone and channels » (decision of 2026-10-19): ONE entry of the connected menu, just before « Settings », that opens kybernos-mobile's window (the phone link on the left,
-// Kaby's messaging apps on the right). It replaced « Remote control », its popover (MobilePanel, with its fake QR code) and the 60-second poll of the phone link's status the
-// old entry needed to decide whether to show itself: the window says by itself what this server and this plan allow. The window draws itself in a root of its own
-// (`window.__KB_MOBILE__.open()`): this footer mounts nothing (a window drawn inside the footer slides away with a phone's drawer, which moves with a transform).
+// No « Phone and channels » entry any more (2026-11-27): the phone link and Kaby's messaging apps are two Settings pages (Remote control, Kaby Connect), reached from
+// Settings. The footer offers no way to a window that no longer exists, mounts nothing and polls nothing for it.
 {
   // V1-07 (video review): the menu was one block mixing three families, and the entries that OPEN THE SERVER'S CONSOLE
   // (Account, Referral, Team settings) had no arrow while Upgrade/Website/Help did. Now: three blocks in that order
-  // (account · appearance · console), the console block keeping « Phone and channels » right before « Settings ».
+  // (account · appearance · console), the console block holding « Settings ».
   assert.ok(
     clientSource.indexOf("'data-kb': 'menu-block-account'") > 0 &&
     clientSource.indexOf("'data-kb': 'menu-block-account'") < clientSource.indexOf("'data-kb': 'menu-block-appearance'") &&
     clientSource.indexOf("'data-kb': 'menu-block-appearance'") < clientSource.indexOf("'data-kb': 'menu-block-console'") &&
-    /'data-kb': 'menu-block-console'[\s\S]{0,900}?entree\('phone'[\s\S]{0,420}?entree\('settings'/.test(clientSource),
-    'trois blocs (compte · apparence · console), « Phone and channels » juste avant Settings')
+    /'data-kb': 'menu-block-console'[\s\S]{0,420}?entree\('settings'/.test(clientSource),
+    'trois blocs (compte · apparence · console), Settings dans le dernier')
   // Display (Auto · Simple · Complete): one row beside Appearance, in the signed-in menu and in the signed-out one, drawn only while kybernos-mobile's seam (`window.__KB_MODE__`) is there; it opens that bundle's sheet.
-  assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\)\)/.test(clientSource), 'Display sits beside Appearance in both menus')
+  assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*h\(LanguageRow, \{ onClose: props\.onClose \}\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\), h\(LanguageRow, \{ onClose: props\.onClose \}\)\)/.test(clientSource), 'Display and Language sit beside Appearance in both menus')
   assert.ok(/menuDisplay: 'Affichage'/.test(clientSource) && /menuDisplay: 'Display'/.test(clientSource) && !/displayAuto|displaySimple|displayComplete/.test(clientSource), 'fr/en: the row’s label here, the presets’ names from the Theme plugin')
   // The phone app's account menu (mock-up of 2026-11-26): the web's rows, minus what the app does not offer, and no row that would open a web page without the shell's screen.
-  for (const hook of ['menu-space-settings', 'menu-website', 'menu-phone', 'menu-signup', 'menu-plans', 'menu-plan-manage']) assert.ok(clientSource.includes('html.kb-app .kbfp-menu :is(') && clientSource.includes('[data-kb="' + hook + '"]'), hook + ' is left out in the app')
+  for (const hook of ['menu-space-settings', 'menu-website', 'menu-signup', 'menu-plans', 'menu-plan-manage']) assert.ok(clientSource.includes('html.kb-app .kbfp-menu :is(') && clientSource.includes('[data-kb="' + hook + '"]'), hook + ' is left out in the app')
   assert.ok(!/data-kbmob-caps~="(account|referral)"/.test(clientSource) && clientSource.includes('html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"])'), 'a plan row whose native screen the shell does not list is not drawn; Account and Referral are the web\'s own rows, drawn in every app')
   assert.ok(/choiceRow\('menu-appearance'/.test(clientSource) && /choiceRow\('menu-display'/.test(clientSource) && /themeSystem: 'System'/.test(clientSource) && /themeSystem: 'Système'/.test(clientSource), 'Appearance (Light, Dark, System) and Display (Auto, Simple, Complete) are rows of choices in the app')
   {
@@ -141,23 +139,11 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     assert.ok(/const read = \(\) => \{ try \{ const s = window\.__KB_MODE__\.state\(\); return s\.pref === 'creator' \? 'creator' : s\.mode \}/.test(clientSource), 'the row of choices in the app marks the same preset')
   }
   assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
-  assert.ok(/menuPhone: 'Phone and channels'/.test(clientSource) && /menuPhone: 'Téléphone et canaux'/.test(clientSource), 'fr/en')
+  assert.ok(!/menuPhone|menu-phone|phoneOpener|__KB_MOBILE__|PhoneIcon/.test(clientSource), 'no entry, no opener and no icon left for the former window')
   assert.ok(!/MobilePanel|menuRemote|menu-remote|remoteOffer|kbf-qr|kbf-popcenter|mobTitle|mobScan|mobSoon|mobHelp|setMobileOpen|mobileOpen|\\bphoneOpen\\b|setPhoneOpen|phoneDialog/.test(clientSource), 'plus de panneau telephone, de faux QR code, de sondage du statut du lien, ni de fenetre montee dans le pied')
-  assert.ok(!clientSource.includes("'kybernos-mobile/remote/status'"), 'le pied ne lit plus le statut du lien telephone : la fenetre le dit elle-meme')
-  assert.ok(/phone: phoneOpener\(\) !== null,\s*onPhone: \(\) => \{ setMenuOpen\(false\); setNotifOpen\(false\); const open = phoneOpener\(\); if \(open !== null\) open\(\) \}/.test(clientSource), 'le menu se ferme et demande la fenetre quand le paquet qui la dessine est la')
+  assert.ok(!clientSource.includes("'kybernos-mobile/remote/status'"), 'le pied ne lit pas le statut du lien telephone : la page le dit elle-meme')
   assert.ok(/const ouvrirServeurs = \(\) => \{ setMenuOpen\(false\); setNotifOpen\(false\); openServersPage\(\) \}/.test(clientSource), 'Switch server ouvre Settings › Servers')
-  const m = clientSource.match(/const phoneOpener = \(\) => \{[\s\S]*?\n        \}\n/)
-  assert.ok(m !== null, 'phoneOpener est la ou le test l attend')
-  const phoneOpener = (win) => new Function('window', 'return ' + m[0].replace('const phoneOpener = ', '').trim())(win)()
-  const asked = []
-  const open = phoneOpener({ __KB_MOBILE__: { version: 3, open () { asked.push('open'); return true } } })
-  assert.equal(typeof open, 'function', 'the bundle publishes open: the entry is offered')
-  open()
-  assert.deepEqual(asked, ['open'], 'and it asks that bundle for the window')
-  for (const none of [{}, { __KB_MOBILE__: null }, { __KB_MOBILE__: { version: 2, Dialog () {} } }, { __KB_MOBILE__: { open: 'x' } }])
-    assert.equal(phoneOpener(none), null, 'no window to open, no entry: ' + JSON.stringify(none))
-  assert.equal(phoneOpener({ get __KB_MOBILE__ () { throw new Error('frozen') } }), null, 'a seam that throws offers nothing')
-  sok('Phone and channels : une entree avant Settings, qui demande sa fenetre a kybernos-mobile (open) quand elle existe ; le pied ne monte plus rien, plus de panneau telephone ni de sondage')
+  sok('account menu : plus d’entree « Phone and channels » ; les deux pages sont dans Settings')
 }
 // A1-29: both footer menus (signed out, and the profile's) work with the keyboard. The focus moves INTO the menu when it opens, ArrowUp/ArrowDown (round the ends), Home and
 // End move between its buttons, Tab and Escape close it and give the focus back to the button that opened it. The signed-out menu is a portal on <body> (the last thing the
@@ -187,6 +173,19 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
   }
   assert.ok(/toggleRef: cardRef/.test(clientSource) && /ref: cardRef/.test(clientSource), 'the profile menu knows its button')
   sok('menus du pied : le focus entre dans le menu, fleches/Home/End, Tab et Echap le ferment et rendent le focus au bouton')
+}
+// The Language submenu: beside the account menu, bottom edges level, to the left when the right has no room, never outside the window.
+{
+  const m = clientSource.match(/\/\/ <side-box:begin>[\s\S]*?\/\/ <side-box:end>/)
+  assert.ok(m !== null, 'where the submenu sits is a marked block')
+  const side = new Function(m[0] + '\nreturn subPanelSide')()
+  assert.deepEqual(side({ left: 8, right: 256, bottom: 700 }, 1400, 800), { left: '262px', bottom: '100px', width: '250px', maxHeight: '692px' }, 'to the right of the menu')
+  assert.equal(side({ left: 500, right: 748, bottom: 700 }, 800, 800).left, '244px', 'to its left when the right has no room')
+  assert.equal(side({ left: 8, right: 256, bottom: 900 }, 300, 800).left, '8px', 'never outside the window')
+  assert.equal(side({ left: 8, right: 256, bottom: 900 }, 1400, 800).bottom, '8px', 'nor below it')
+  assert.ok(/c\.closest\('\.kbfp-menu, \.kbfp-sub'\) !== null\) return\s+const gear/.test(clientSource), 'a press inside the submenu does not close the signed-out menu')
+  assert.ok(/menuLanguage: 'Langue'/.test(clientSource) && /menuLanguage: 'Language'/.test(clientSource), 'fr/en: the row’s label')
+  sok('menus du pied : le sous-menu Language se place a cote du menu, sans sortir de la fenetre')
 }
 // The words: a shared space is a Team, creating one says so (docs/vocabulary.md in the app repo: workspace = the container incl. the personal one).
 for (const [needle, why] of [["wsNewTitle: 'Create a team'", 'en: Create a team'], ["wsNewName: 'Team name'", 'en: Team name'],
@@ -1806,7 +1805,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   globalThis.window.clearTimeout = clearTimeout
   // The menu measures itself to place its side panel, and takes focus: the minimal DOM gets the few methods that need.
   const realCreate = doc.createElement
-  doc.createElement = () => Object.assign(realCreate(), { getBoundingClientRect: () => ({ left: 0, top: 0, right: 220, width: 220, height: 300 }), getClientRects: () => [], contains: () => false, focus () {}, querySelectorAll: () => [] })
+  doc.createElement = () => Object.assign(realCreate(), { getBoundingClientRect: () => ({ left: 0, top: 0, right: 220, width: 220, height: 300, bottom: 300 }), getClientRects: () => [], contains: () => false, focus () {}, querySelectorAll: () => [] })
   globalThis.window.innerWidth = 1400
   const settle = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
   const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
@@ -1963,6 +1962,62 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     await act(async () => { await press(find(fm, byKb('menu-plan-cta'))) })
     await act(async () => { free.root.unmount() })
     ok('carte du plan par role : membre = barre Equipe + les siennes (5 h, 7 j), admin = + Manage, + Add credits quand le pot est plein ; perso gratuit = Upgrade, ni ligne de quota ni jauge ; ambre des 75 %, heure de retour seulement quand c\'est plein')
+  }
+
+  // 2 bis. The Language row: the current language by its own name; a submenu beside the menu on a wide screen, the Language plugin's sheet on a narrow one; no row without that plugin.
+  {
+    const FakeList = (props) => createElement('button', { type: 'button', 'data-kb': 'fake-languages', 'data-wide': String(props.wide), onClick: props.onClose })
+    const asked = []
+    const seam = { version: 1, current: () => ({ id: 'en', name: 'English' }), List: FakeList, open: (page) => { asked.push(page); return true } }
+    const kept = globalThis.window.matchMedia
+    for (const [who, status] of [['signed in', stateOf(1, 'admin', 'p')], ['signed out', { ok: true, connected: false, status: 'none' }]]) {
+      world.status = status
+      world.quota = null
+      world.summary = null
+      doc.body.childNodes.length = 0
+      const inPage = (el, kb) => find(el, byKb(kb)) || find(doc.body, byKb(kb))
+      delete globalThis.window.__KB_LANG_PICKER__
+      let foot = await draw()
+      await open(foot.el)
+      assert.ok(inPage(foot.el, 'menu-settings') !== null, who + ': the menu is open')
+      assert.equal(inPage(foot.el, 'menu-language'), null, who + ': no Language plugin, no row')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+      // a wide screen
+      globalThis.window.__KB_LANG_PICKER__ = seam
+      globalThis.window.matchMedia = () => ({ matches: false, addEventListener () {}, removeEventListener () {} })
+      foot = await draw()
+      await open(foot.el)
+      let row = inPage(foot.el, 'menu-language')
+      assert.ok(row !== null && htmlDe(row).includes('>Language<') && htmlDe(row).includes('>English<'), who + ': the row says the language in use')
+      await press(row)
+      await settle()
+      const list = inPage(foot.el, 'fake-languages')
+      assert.ok(inPage(foot.el, 'language-submenu') !== null && list !== null && list.attributes['data-wide'] === 'true', who + ': a submenu with the plugin’s list')
+      assert.deepEqual(asked, [], who + ': no sheet on a wide screen')
+      await press(list)
+      await settle()
+      assert.equal(inPage(foot.el, 'language-submenu'), null, who + ': a choice shuts it')
+      assert.equal(inPage(foot.el, 'menu-settings'), null, who + ': and the menu with it')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+      // a narrow one
+      globalThis.window.matchMedia = () => ({ matches: true, addEventListener () {}, removeEventListener () {} })
+      foot = await draw()
+      await open(foot.el)
+      row = inPage(foot.el, 'menu-language')
+      await press(row)
+      await settle()
+      assert.deepEqual(asked.splice(0), ['list'], who + ': the sheet, on its list')
+      assert.equal(inPage(foot.el, 'language-submenu'), null)
+      assert.equal(inPage(foot.el, 'menu-settings'), null, who + ': the menu is closed first')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+    }
+    delete globalThis.window.__KB_LANG_PICKER__
+    if (kept === undefined) delete globalThis.window.matchMedia
+    else globalThis.window.matchMedia = kept
+    ok('menu du compte : la ligne Language dit la langue en cours ; sous-menu sur grand ecran, feuille sur petit ecran ; pas de ligne sans le plugin Language (connecte et non connecte)')
   }
 
   // 3. Choosing a team opens that team's own DSH in a window of its own (docs/dev/team-profiles-cadrage.md): the card says « Starting… » while it starts, the window is named after the team,

@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
       // French is the source, English the pair; French only for a French UI, a translated language is looked up by its French text,
       // and every other language (and a language not known yet) reads English (scripts/test-no-french-literals.mjs).
       const lang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (document.documentElement.lang || 'en')) } catch (e) { return 'en' }
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
       }
       const kt = (fr, en) => {
         const l = lang()

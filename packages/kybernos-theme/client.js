@@ -1276,7 +1276,7 @@ window.__ModuleLoader__.load({
        * the phone's Simple turns it on). It is a static stylesheet keyed on `html[data-kb-touch="on"]` and a 480 px media query, so switching it is an attribute flip, and it only uses the
        * STABLE hooks of the app: ARIA roles, `data-slot`, `data-kb*` and the Kybernos plugins' own classes (never a hashed class, but the engine's `_danger_` marker, matched as a substring).
        * Groups, in order: sheets (every menu and popover spans the screen's width, every dialog but Settings sits at the bottom edge, edge to edge: the engine anchors them to their button with `justify-self`, which is what left the workspace menu 168 px wide
-       * and the view options on the right half), rows (46 px rows of 13 px text become 54 px rows of 16 px text with 22 px icons), the account sheet's Appearance switch, the drawer's rows and icons,
+       * and the view options on the right half), rows (46 px rows of 13 px text become 48 px rows of 16 px text with 20 px icons), the account sheet's Appearance switch, the drawer's rows and icons,
        * Settings (the list, then every page at 1.14 times its size), the search palette (a full-width sheet that hangs from the TOP edge: the keyboard opens at once and leaves 513 px of 813, a bottom sheet would sit under it; no keyboard hints, the scopes on one scrolling line, bigger rows), and section tabs as a list.
        */
       const TOUCH_ATTR = 'data-kb-touch'
@@ -1293,27 +1293,27 @@ window.__ModuleLoader__.load({
       const TOUCH_RULES = [
         [['[role="menu"]', '[role="listbox"]', '[data-trigger-menu]'], 'justify-self:stretch'],
         [['[role="menu"]'], 'border-radius:22px 22px 0 0'],
-        [['[role="menu"] [role^="menuitem"]', '[role="listbox"] [role="option"]'], 'min-height:54px;padding-inline:14px;gap:14px;font-size:16px'],
-        [['[role="menu"] [role^="menuitem"] svg'], 'width:22px;height:22px;flex:none'],
+        [['[role="menu"] [role^="menuitem"]', '[role="listbox"] [role="option"]'], 'min-height:48px;padding-inline:14px;gap:14px;font-size:16px'],
+        [['[role="menu"] [role^="menuitem"] svg'], 'width:20px;height:20px;flex:none'],
         [['[role="menu"] [class*="_danger_"]'], 'margin-top:8px'],
-        [['[data-kb="menu-appearance"]'], 'min-height:58px;font-size:16px'],
-        [['[data-kb="menu-appearance"] > svg'], 'width:22px;height:22px'],
+        [['[data-kb="menu-appearance"]'], 'min-height:48px;font-size:16px'],
+        [['[data-kb="menu-appearance"] > svg'], 'width:20px;height:20px'],
         [['[data-kb="menu-appearance"] .kbfp-mlab'], 'font-size:16px'],
-        [['[data-kb="menu-appearance"] .kbfp-seg'], 'height:46px;padding:3px;gap:4px;border-radius:23px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.16))'],
+        [['[data-kb="menu-appearance"] .kbfp-seg'], 'height:44px;padding:2px;gap:4px;border-radius:22px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.16))'],
         [['[data-kb="menu-appearance"] .kbfp-seg button.on'], 'background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 4px rgba(0,0,0,.25)'],
-        [['[data-kb="menu-appearance"] .kbfp-seg button'], 'width:54px;height:40px;border-radius:20px'],
-        [['[data-kb="menu-appearance"] .kbfp-seg svg'], 'width:24px;height:24px'],
-        [['[data-kb-row]'], 'min-height:58px;font-size:18px'],
-        [['[data-kb-row] svg'], 'width:26px;height:26px'],
-        [['[data-slot="sidebar"] [data-row-key]'], 'min-height:56px;font-size:16px'],
+        [['[data-kb="menu-appearance"] .kbfp-seg button'], 'width:52px;height:40px;border-radius:20px'],
+        [['[data-kb="menu-appearance"] .kbfp-seg svg'], 'width:20px;height:20px'],
+        [['[data-kb-row]'], 'min-height:44px;font-size:16px'],
+        [['[data-kb-row] svg'], 'width:20px;height:20px'],
+        [['[data-slot="sidebar"] [data-row-key]'], 'min-height:44px;font-size:16px'],
         [['[data-slot="sidebar"] [data-row-key] button'], 'min-width:44px;min-height:44px'],
-        [['[data-slot="sidebar"] [data-row-key] svg'], 'width:22px;height:22px'],
-        [[SETTINGS + ' [class*="navList"] [data-kb-t]'], 'min-height:62px;font-size:18px'],
-        [[SETTINGS + ' [class*="navList"] [data-kb-t] svg'], 'width:26px;height:26px'],
+        [['[data-slot="sidebar"] [data-row-key] svg'], 'width:20px;height:20px'],
+        [[SETTINGS + ' [class*="navList"] [data-kb-t]'], 'min-height:48px;font-size:16px'],
+        [[SETTINGS + ' [class*="navList"] [data-kb-t] svg'], 'width:20px;height:20px'],
         // « Back to workspace » (the Settings header, `.kbsb`): 14 px text and a 15 px arrow in a 22 px line were the smallest thing on a screen of 18 px rows (owner's phone, 2026-11-23). It reads like a row's title
-        // (18 px, the arrow at 24 px) and its tap zone is 48 px high with room on each side.
-        [[SETTINGS + ' .kbsb'], 'min-height:48px;max-width:100%;gap:10px;padding:0 14px 0 0;font-size:18px;font-weight:600;line-height:24px'],
-        [[SETTINGS + ' .kbsb svg'], 'width:24px;height:24px;flex:none'],
+        // (16 px, the arrow at 20 px) and its tap zone is 44 px high with room on each side.
+        [[SETTINGS + ' .kbsb'], 'min-height:44px;max-width:100%;gap:10px;padding:0 14px 0 0;font-size:16px;font-weight:600;line-height:22px'],
+        [[SETTINGS + ' .kbsb svg'], 'width:20px;height:20px;flex:none'],
         [[SETTINGS + ' .kbsb-label'], 'min-width:0;overflow:hidden;text-overflow:ellipsis'],
         [[SETTINGS + ' [data-slot="settings.section"]'], 'zoom:' + TOUCH_ZOOM],
         [[SETTINGS + ' [data-slot="settings.section"] [data-kb="help-panel"]'], 'zoom:' + (Math.round(1e4 / TOUCH_ZOOM) / 1e4)],
@@ -1332,17 +1332,17 @@ window.__ModuleLoader__.load({
         [['.kbsr-dlg'], 'width:100%;max-width:none;max-height:58dvh;border-radius:0 0 22px 22px;border-top-width:0'],
         [['.kbsr-top .kbsr-kbd', '.kbsr-hh'], 'display:none'],
         [['.kbsr-foot > span:has(> .kbsr-kbd)'], 'display:none'],
-        // the search on a phone: the field 52 px high at 18 px, a ✕ of 52 px where a computer has the « Esc » key, the scopes on ONE line that scrolls (44 px chips at 16 px, the right edge fading to say there is more)
-        [['.kbsr-top'], 'min-height:64px;padding:6px 6px 6px 16px;gap:12px'],
-        // the field: 18 px (the phone layer's `input:not(…)` rule makes every field 16 px with a heavier selector, so this one names the tag and the hook too)
-        [['input.kbsr-in[data-kb="search-input"]'], 'height:52px;font-size:18px'],
-        [['.kbsr-x'], 'display:flex;align-items:center;justify-content:center;flex:none;width:52px;height:52px;padding:0;border:0;border-radius:26px;background:transparent;color:inherit;cursor:pointer'],
-        [['.kbsr-x svg'], 'width:24px;height:24px'],
+        // the search on a phone: the field 44 px high at 16 px, a ✕ of 44 px where a computer has the « Esc » key, the scopes on ONE line that scrolls (44 px chips at 16 px, the right edge fading to say there is more)
+        [['.kbsr-top'], 'min-height:52px;padding:4px 6px 4px 16px;gap:12px'],
+        // the field: 16 px (the phone layer's `input:not(…)` rule makes every field 16 px with a heavier selector, so this one names the tag and the hook too)
+        [['input.kbsr-in[data-kb="search-input"]'], 'height:44px;font-size:16px'],
+        [['.kbsr-x'], 'display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:22px;background:transparent;color:inherit;cursor:pointer'],
+        [['.kbsr-x svg'], 'width:20px;height:20px'],
         [['.kbsr-scopes'], 'flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 14px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)'],
         [['.kbsr-chip'], 'flex:none;height:44px;padding:0 14px 0 12px;font-size:16px'],
         [['.kbsr-it'], 'padding:12px 10px'],
         [TOUCH_TABS, 'display:flex;flex-direction:column;align-items:stretch;gap:6px;overflow:visible;position:static;width:100%;padding:0;border:0;border-radius:0;background:transparent'],
-        [TOUCH_TABS.map((x) => x + ' > *'), 'justify-content:flex-start;text-align:start;width:100%;min-height:52px;padding:0 16px;font-size:16px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-radius:12px;box-shadow:none;background:transparent'],
+        [TOUCH_TABS.map((x) => x + ' > *'), 'justify-content:flex-start;text-align:start;width:100%;min-height:48px;padding:0 16px;font-size:16px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-radius:12px;box-shadow:none;background:transparent'],
         [TOUCH_TABS.map((x) => x + ' > [aria-selected="true"]'), 'background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.12));border-color:var(--dsw-alias-brand-primary,currentColor);font-weight:600'],
         [TOUCH_TABS.map((x) => x + ' > *::after'), 'display:none']
       ]
@@ -1382,7 +1382,7 @@ window.__ModuleLoader__.load({
         // tabsNav = list: the Kaby page is a menu (one row per section), then the section alone with a back row at the top (`.kbth-navback`, put by `presWalk`; the title says the section)
         ['tabs-list', [PRES_KABY + '[data-kb-nav="menu"] > .kbkc-panel', PRES_KABY + '[data-kb-nav="page"] > .kbkc-tabs'], 'display:none'],
         ['tabs-list', [PRES_KABY + ' > .kbkc-tabs'], 'display:flex;flex-direction:column;gap:0;margin:0 -8px;padding:0;border:0;overflow:visible;position:static;width:auto;border-radius:0;background:transparent'],
-        ['tabs-list', [PRES_TAB], 'display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:62px;margin:0;padding:0 8px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));border-radius:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-primary,inherit);font-size:18px;font-weight:500;text-align:start;white-space:normal'],
+        ['tabs-list', [PRES_TAB], 'display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:48px;margin:0;padding:0 8px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));border-radius:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-primary,inherit);font-size:16px;font-weight:500;text-align:start;white-space:normal'],
         ['tabs-list', [PRES_TAB + ':last-child'], 'border-bottom:0'],
         ['tabs-list', [PRES_TAB + '[aria-selected="true"]'], 'background:transparent;font-weight:500;border-color:var(--dsw-alias-border-l1,rgba(128,128,128,.25))'],
         ['tabs-list', [PRES_TAB + ':last-child[aria-selected="true"]'], 'border-bottom-color:transparent'],
@@ -1390,12 +1390,12 @@ window.__ModuleLoader__.load({
         ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] > .kbth-navback::before'], 'content:"";display:block;flex:none;width:8px;height:8px;margin-inline:8px 2px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)'],
         ['tabs-list', ['[dir="rtl"] ' + PRES_KABY + '[data-kb-nav="page"] > .kbth-navback::before'], 'transform:rotate(-135deg)'],
         ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]'], 'font-size:0;line-height:0'],
-        ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]::before'], 'content:attr(data-kb-section);font-size:18px;line-height:1.3'],
+        ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]::before'], 'content:attr(data-kb-section);font-size:17px;line-height:1.3'],
         // rowsLayout = inline: the label and its text on the left, the switch or the small button opposite (a segmented choice or two buttons stay under the text)
-        ['rows-inline', [PRES_MEM_INLINE], 'flex-wrap:nowrap;align-items:center;gap:14px;padding:10px 0;min-height:56px'],
+        ['rows-inline', [PRES_MEM_INLINE], 'flex-wrap:nowrap;align-items:center;gap:14px;padding:8px 0;min-height:48px'],
         ['rows-inline', [PRES_MEM_INLINE + ' > div:first-child'], 'flex:1 1 0;min-width:0'],
         ['rows-inline', [PRES_MEM_INLINE + ' > .ctl'], 'width:auto;flex:none'],
-        ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw)'], 'flex-direction:row;flex-wrap:nowrap;align-items:center;gap:14px;min-height:56px'],
+        ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw)'], 'flex-direction:row;flex-wrap:nowrap;align-items:center;gap:14px;min-height:48px'],
         ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw) > .kbln-set-txt'], 'flex:1 1 0;min-width:0'],
         ['rows-inline', [PRES_PAGE + ' .kbkc-mrow'], 'align-items:flex-start;gap:6px 14px;padding-inline:0'],
         ['rows-inline', [PRES_PAGE + ' .kbkc-mrow > .kbkc-mtext'], 'flex:1 1 0;min-width:0'],
@@ -1436,43 +1436,43 @@ window.__ModuleLoader__.load({
         // (`visibility:hidden`); the header keeps a gap (16 px, no height) so the groups do not run into one another: a group is told from the next by space alone (a line between nearly every row,
         // each group often being one page, read as a list of boxes, and drew one above the first row)
         ['groups-hidden', [PRES_PAGE + ' [data-kb-settings] [data-kb-fold-toggle]'], 'visibility:hidden;height:0;min-height:0;margin:16px 0 0;padding:0;overflow:hidden;border:0;font-size:0;line-height:0;background:none'],
-        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents) and the button that opens it, made to use the space (owner, 2026-11-26): menu rows 58 px at 22 px with
-        // 27 px icons, folder, chat and pinned rows and the section names at 21 px (one scale, 2026-11-27), rows 56 px as seen on the screen (`--kbmob-t-*`, mobile.css, already divided by the app's text zoom), the round buttons 46 px. The phone layer
-        // (`kybernos-mobile/mobile.css`, the app's drawer) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both.
+        // drawerSize = large: a person's own choice (the Theme page). The larger drawer of 2026-11-26: the phone app's search, rows, workspaces, Recents and the button that opens it, menu rows 58 px at 22 px
+        // with 27 px icons, folder, chat and pinned rows and the section names at 21 px, rows 56 px as seen on the screen (divided by the app's text zoom), the round buttons 46 px. Simple no longer asks for
+        // it (owner, 2026-11-27: sizes « as an app », which are the phone layer's own, `kybernos-mobile/mobile.css`).
         ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:28px;height:28px'],
         // « New chat » and the menu's rows fill the width and the height there is (owner, 2026-11-26: « use the space »)
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat'], 'height:60px;min-height:60px;gap:16px'],
-        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-nct'], 'font-size:var(--kbmob-t-body,22px);font-weight:500'],
+        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-nct'], 'font-size:calc(22px / var(--kbmob-zoom,1));font-weight:500'],
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-plus'], 'width:38px;height:38px'],
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat svg'], 'width:24px;height:24px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:58px;gap:18px;font-size:var(--kbmob-t-body,22px)'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:var(--kbmob-t-body,22px)'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:58px;gap:18px;font-size:calc(22px / var(--kbmob-zoom,1))'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:calc(22px / var(--kbmob-zoom,1))'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] svg'], 'width:27px;height:27px'],
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
-        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:var(--kbmob-t-body,22px)'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:calc(22px / var(--kbmob-zoom,1))'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
         // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, the workspace names and the chats at 56 px
         ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:56px'],
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:var(--kbmob-t-row,21px);font-weight:500'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:calc(21px / var(--kbmob-zoom,1));font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;max-width:none'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:calc(21px / var(--kbmob-zoom,1));font-weight:500;max-width:none'],
         // the header's three buttons (options, import, add) do nothing on the phone (the phone layer makes them untouchable and invisible): they only fill the line
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] button'], 'display:none'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:56px;font-size:var(--kbmob-t-row,21px)'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:56px;font-size:var(--kbmob-t-row,21px)'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:56px;font-size:calc(21px / var(--kbmob-zoom,1))'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:56px;font-size:calc(21px / var(--kbmob-zoom,1))'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:calc(21px / var(--kbmob-zoom,1))'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:44px;min-height:44px'],
-        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;padding:20px 14px 6px'],
+        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:calc(21px / var(--kbmob-zoom,1));font-weight:500;padding:20px 14px 6px'],
         // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same size, weight and padding; mobile.css gives it the 44 px tap height
-        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:var(--kbmob-t-row,21px);font-weight:500;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:calc(21px / var(--kbmob-zoom,1));font-weight:500;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px'],
         // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' size, the row at their 56 px, the « … » and the chevron at the sizes the rows of the
         // drawer use.
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:56px;line-height:56px;font-size:var(--kbmob-t-row,21px)'],
-        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:56px;font-size:var(--kbmob-t-row,21px);padding-block:0;padding-inline:var(--kbmob-list-folder,14px) 14px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:var(--kbmob-t-row,21px)'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:56px;line-height:56px;font-size:calc(21px / var(--kbmob-zoom,1))'],
+        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:56px;font-size:calc(21px / var(--kbmob-zoom,1));padding-block:0;padding-inline:var(--kbmob-list-folder,14px) 14px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:calc(21px / var(--kbmob-zoom,1))'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
@@ -1482,18 +1482,18 @@ window.__ModuleLoader__.load({
         // their unpin buttons, and its « More » launcher) are left out. No word is read: the engine translates their names, so a rule keyed on one language left the other with extra rows. A row is the engine's
         // when it is a `panelEntry` of the sidebar's nav that does not hold the Kybernos menu (`.kb4-menu`); `moreAnchor` is the launcher's own box. A row the Kybernos menu draws is never one of them.
         ['panels-hidden', [PRES_SIDEBAR + ' nav > [class*="panelEntry"]:not(:has(.kb4-menu))', PRES_SIDEBAR + ' nav > [class*="moreAnchor"]'], 'display:none'],
-        // composerSize = large: the message box's text is 23 px as seen on the screen (`--kbmob-t-composer`).
+        // composerSize = large: a person's own choice too: the message box's text is 23 px as seen on the screen.
         // EVERY empty-field sentence of the box is that size, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
         // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
-        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:var(--kbmob-t-composer,23px);line-height:1.4'],
-        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:var(--kbmob-t-composer,23px)'],
+        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:calc(23px / var(--kbmob-zoom,1));line-height:1.4'],
+        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:calc(23px / var(--kbmob-zoom,1))'],
         ['composer-large', [PRES_CARD + ' [data-composer-input]'], 'min-height:60px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:46px;height:46px;min-width:46px;min-height:46px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"] svg', PRES_CARD + ' button[class*="_primary"] svg'], 'width:24px;height:24px'],
-        // The model chip (mock-up of 2026-11-26): 15.5 px as seen on the screen in a 36 px pill, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
+        // The model chip in it: 15.5 px as seen on the screen in a 36 px pill, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
         // overflowing one ends in an ellipsis (the chip gives way before the send button does: it shrinks, the buttons never do).
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:36px;min-height:36px;padding:0 12px;gap:6px;font-size:var(--kbmob-t-min,15.5px);line-height:1.2;border:0;border-radius:18px'],
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:var(--kbmob-t-min,15.5px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:36px;min-height:36px;padding:0 12px;gap:6px;font-size:calc(15.5px / var(--kbmob-zoom,1));line-height:1.2;border:0;border-radius:18px'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:calc(15.5px / var(--kbmob-zoom,1));min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
         // The two icons never give way to a long name (a build of the engine lets every span of the seat shrink: measured at 6 px with an overflowing name, the icons were cut).
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-ic', PRES_CARD + ' [data-kb="model-seat"] .kbmsl-chev'], 'flex:none;overflow:visible'],
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] svg'], 'width:16px;height:16px;flex:none'],
@@ -1518,12 +1518,12 @@ window.__ModuleLoader__.load({
         // after a thumbs-up the share box is shown, ticked as it was sent: a 44 px line, its box big enough for a thumb
         ['rating-thumbs', ['.kbq-rating-partage-apres'], 'min-height:44px;gap:10px;font-size:14px'],
         ['rating-thumbs', ['.kbq-rating-partage-apres input'], 'width:22px;height:22px;margin:0;flex:none'],
-        // messageSize (list item 33): the engine keeps the size of the chat's text in --dsh-content-font-size (on <body>, set by General › Font size, 12 to 17 px); the phone's stylesheet gives the chat 20 px
+        // messageSize (list item 33): the engine keeps the size of the chat's text in --dsh-content-font-size (on <body>, set by General › Font size, 12 to 17 px); the phone's stylesheet gives the chat 17 px
         // as seen on the screen (`standard`, no token), uses that variable for the answer's text and derives the size of the code from it. The three other sizes are this variable on the chat itself, two
-        // pixels apart (18, 22, 24), divided by the app's text zoom like the standard one (the menu is not touched).
-        ['msg-compact', [PRES_FLOW], '--dsh-content-font-size:calc(20px / var(--kbmob-zoom,1))'],
-        ['msg-large', [PRES_FLOW], '--dsh-content-font-size:calc(24px / var(--kbmob-zoom,1))'],
-        ['msg-xlarge', [PRES_FLOW], '--dsh-content-font-size:calc(26px / var(--kbmob-zoom,1))']
+        // pixels apart (15, 19, 21), divided by the app's text zoom like the standard one (the menu is not touched).
+        ['msg-compact', [PRES_FLOW], '--dsh-content-font-size:calc(15px / var(--kbmob-zoom,1))'],
+        ['msg-large', [PRES_FLOW], '--dsh-content-font-size:calc(19px / var(--kbmob-zoom,1))'],
+        ['msg-xlarge', [PRES_FLOW], '--dsh-content-font-size:calc(21px / var(--kbmob-zoom,1))']
       ]
       /** The base of the presentation sheet, outside the media query: what `presWalk` adds stays out of sight until a token asks for it. */
       const PRES_BASE = '.kbth-info,.kbth-navback{display:none}'
@@ -2866,7 +2866,7 @@ window.__ModuleLoader__.load({
        *      (`window.__KB_MENU_ENTRIES__`), never a Simple-only id;
        *   2. Referral stays in the account menu, locked (it is in the surface's `never`: it cannot even be listed);
        *   3. Help and Send feedback stay;
-       *   4. Phone and channels is hidden, and so are the entries that open the web or a team (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
+       *   4. Remote control and Kaby Connect are Settings pages it shows (since 2026-11-27; « The Kybernos app » stays out), while the entries that open the web or a team are hidden (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
        *      embedded engine cannot start a team's engine (`dsh_not_found`), so no row of the phone may offer one (the toast of kybernos-cloud stays as the fallback for a path that still opens a team);
        *   5. Settings keeps eight pages, in the web's order: My account and Referral (the pages of the chat's Settings, 2026-11-26: the account menu opens them), Usage (the « Usage limits » screen of
        *      the mock-up of 2026-11-26, opened from the account menu too), Kaby, Memory & Lessons, Theme, Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn
@@ -2886,7 +2886,7 @@ window.__ModuleLoader__.load({
           // `messageActions` is read by the Kybernos plugin (the one that draws the row): `'tap'` hides the row under the agent's answers (copy, read aloud, stars, branch, usage, report) until a tap on the answer,
           // and puts its buttons at 44 px (kybernos-mobile). Absent or another word = the row is drawn as in the full app (shown on a phone, on hover on a computer).
           // `presentation` is the layout of the Settings pages (PRES_RULES): menu of rows for the Kaby page, rows opposite their label, « ? Help » named, cards on the page, chips as text, descriptions a page marks behind an « i ».
-          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
+          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'standard', drawerPanels: 'hidden', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
           menu: {
             entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2 }],
             unlisted: 'hide',
@@ -2895,17 +2895,17 @@ window.__ModuleLoader__.load({
               secondary: {
                 entries: [
                   { id: 'spaces', shown: false, order: 0 }, { id: 'create-team', shown: false, order: 1 }, { id: 'join-team', shown: false, order: 2 }, { id: 'plan', shown: true, order: 3 },
-                  { id: 'upgrade', shown: false, order: 4 }, { id: 'team-settings', shown: false, order: 5 }, { id: 'appearance', shown: true, order: 6 }, { id: 'phone', shown: false, order: 7 },
-                  { id: 'website', shown: false, order: 8 }, { id: 'help', shown: true, order: 9 }, { id: 'feedback', shown: true, order: 10 },
+                  { id: 'upgrade', shown: false, order: 4 }, { id: 'team-settings', shown: false, order: 5 }, { id: 'appearance', shown: true, order: 6 },
+                  { id: 'website', shown: false, order: 7 }, { id: 'help', shown: true, order: 8 }, { id: 'feedback', shown: true, order: 9 },
                   // signed out (the account menu's own rows): « Create an account » and « See plans » open the server's web pages (the phone app offers no sign-up, and offers are not for a person with no account); « Sign in » is never hidden
-                  { id: 'signup', shown: false, order: 11 }, { id: 'plans', shown: false, order: 12 }
+                  { id: 'signup', shown: false, order: 10 }, { id: 'plans', shown: false, order: 11 }
                 ],
                 unlisted: 'show'
               },
               settings: {
                 // General is hidden too (a locked preset is the one reader the surface's `never` does not bind: see `trustedNever`); the phone's Settings opens on the list, and every General setting is
                 // one tap away in the full app (« Need more? »), the language and the look have their own pages.
-                entries: [{ id: 'general', shown: false, order: 0 }].concat(['my-account', 'referral', 'usage', 'kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
+                entries: [{ id: 'general', shown: false, order: 0 }].concat(['my-account', 'referral', 'remote-control', 'kaby-connect', 'usage', 'kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
                 unlisted: 'hide'
               }
             }

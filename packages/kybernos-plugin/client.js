@@ -852,7 +852,9 @@ const KB_NAV_KEYS = {
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands', 'kybernos-ollama': 'ollama local models',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
-  'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors', 'kybernos-free-llms': 'free llms', 'kybernos-mobile': 'phone and channels',
+  'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors', 'kybernos-free-llms': 'free llms',
+  // Remote control (kybernos-mobile) and Kaby Connect (kybernos-kyber), one page each.
+  'kybernos-mobile': 'remote control', 'kybernos-kyber': 'kaby connect',
   // The themes listing's Settings entrance (A7, M2): « Modèles » / « Templates » is drawn from the label; the title the menu knows is 'templates' (the icon and the search index read it).
   'kybernos-themes-market': 'templates',
   // What stays on this computer (custom instructions, models re-import, DSH chats): kybernos-cloud's section.
@@ -866,6 +868,9 @@ const KB_NAV_KEYS = {
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
   'remote-connection': 'remote connection',
 }
+// Inside the phone app the Mobile bundle draws « The Kybernos app » under the key of « Remote control ».
+const KB_NAV_KEYS_APP = { 'kybernos-mobile': 'kybernos app' }
+const kbNavInApp = () => { try { return /\bKybernosHost\/\S+ \((?:ios|android)\)/.test(String(navigator.userAgent)) } catch (e) { return false } }
 /** The React key of a nav cell, or null (never throws: the internals are not ours). */
 const kbNavKeyOf = (el) => {
   try {
@@ -877,7 +882,9 @@ const kbNavKeyOf = (el) => {
 /** texts: the normalised titles as drawn now; keys: the cells' React keys (null when unreadable). */
 const kbNavTitles = (texts, keys) => texts.map((t, i) => {
   const key = keys[i]
-  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(KB_NAV_KEYS, key) ? KB_NAV_KEYS[key] : t
+  if (typeof key !== 'string') return t
+  if (Object.prototype.hasOwnProperty.call(KB_NAV_KEYS_APP, key) && kbNavInApp()) return KB_NAV_KEYS_APP[key]
+  return Object.prototype.hasOwnProperty.call(KB_NAV_KEYS, key) ? KB_NAV_KEYS[key] : t
 })
 // </kb-nav-titles>
 
@@ -987,9 +994,10 @@ const KB_SS_INDEX = [
   ['calls', '', 'Calls', 'Talk live to your assistant, or to a team member, out loud, from any session.', 'check everything', 'appel telephone vocal visio conversation orale llamada'],
 
   ['servers', '', 'Add a server', '', '', 'serveur servidor equipe team entreprise self hosted reseau adresse address ajouter connecter'],
-  ['phone and channels', '', 'Remote control', '', 'add a phone show the qr allow', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance'],
-  ['phone and channels', '', 'Kaby', '', 'telegram whatsapp wechat imessage messaging apps', 'messagerie canal bot assistant kaby mensajeria'],
-  ['phone and channels', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
+  ['remote control', '', 'Remote control', '', 'add a phone show the qr allow', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance'],
+  ['remote control', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
+  ['kaby connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
+  ['kaby connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
   ['remote connection', '', 'Sign in another browser', '', '', 'connexion a distance navigateur qr code lien prive appairage conexion remota login'],
   ['learned skills', '', 'How much may Kaby do on its own?', 'Three levels: ask me every time, improve its own skills, create and improve.', 'ask me every time improve its own skills create and improve', 'autonomie niveau validation automatique creer ameliorer competences apprises'],
   ['learned skills', '', 'Confidence threshold', 'Kaby acts on its own only when the score reaches this line.', '', 'seuil confiance score ligne arrets durs'],
@@ -1031,7 +1039,7 @@ const KB_SS_PAGE_KW = {
   calls: 'appels telephone visio call video sound camera speaker live',
   theme: 'couleurs palette fond police colors style skin import export share reset apparence aspecto mode sombre clair look dark light night system', language: 'langue idioma traduction translate locale french spanish',
   servers: 'serveurs equipe reseau server team enterprise',
-  'phone and channels': 'telephone mobile qr telecommande messagerie telegram whatsapp phone remote messaging', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
+  'remote control': 'telephone mobile qr telecommande phone remote controle a distance', 'kaby connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
   'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
   'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
@@ -1112,9 +1120,10 @@ const KB_SS_FR = {
   'voice|Voice engines': ['Moteurs de voix', '', 'Apple say'],
   'calls|Calls': ['Appels', 'Parler en direct à ton assistant ou à un membre de ton équipe, à voix haute, depuis n’importe quelle session.'],
   'servers|Add a server': ['Ajouter un serveur', ''],
-  'phone and channels|Remote control': ['Contrôle à distance', ''],
-  'phone and channels|Kaby': ['Kaby', ''],
-  'phone and channels|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
+  'remote control|Remote control': ['Contrôle à distance', ''],
+  'remote control|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
+  'kaby connect|Messaging apps': ['Messageries', ''],
+  'kaby connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
   'remote connection|Sign in another browser': ['Connecter un autre navigateur', ''],
   'learned skills|How much may Kaby do on its own?': ['Que peut faire Kaby tout seul ?', 'Trois niveaux : me demander à chaque fois, améliorer ses propres skills, créer et améliorer.'],
   'learned skills|Confidence threshold': ['Seuil de confiance', 'Kaby n’agit seul que si le score atteint cette ligne.'],
@@ -1405,6 +1414,8 @@ const kbOpenSettingsPage = (names) => {
     window.setTimeout(tick, 150)
   } catch (e) { /* the shell moved: the person opens Settings by hand */ }
 }
+// The other bundles that point at a Settings page (kybernos-kyber's « Open Remote control » / « Kaby Connect ») use this seam; without it their line stays plain text.
+if (typeof window !== 'undefined') window.__KB_SETTINGS_PAGE__ = kbOpenSettingsPage
 
 // ── Phrase table (French source → English) ─────────────────────────────────
 // The inner views (Projects, the kyber editor, the quiz/cards/summary/sheet players, the Composio panel, dictation) say their sentences through
@@ -29012,7 +29023,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'appearance', hooks: ['[data-kb="menu-appearance"]'] },
       // Display (Auto · Simple · Complete): the way out of Simple, drawn by kybernos-cloud while kybernos-mobile's seam is there; never hidden (`never`)
       { id: 'display', hooks: ['[data-kb="menu-display"]'] },
-      { id: 'phone', hooks: ['[data-kb="menu-phone"]'] },
+      // Language, drawn by kybernos-cloud while the Language plugin publishes its choices
+      { id: 'language', hooks: ['[data-kb="menu-language"]'] },
       { id: 'settings', hooks: ['[data-kb="menu-settings"]'] },
       { id: 'website', hooks: ['[data-kb="menu-website"]'] },
       { id: 'help', hooks: ['[data-kb="menu-help"]'] },
@@ -29024,6 +29036,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'general', title: 'general', group: 'general' },
       { id: 'my-account', title: 'my account', group: 'account' },
       { id: 'referral', title: 'referral', group: 'account' },
+      { id: 'remote-control', title: 'remote control', group: 'connect' },
+      { id: 'kaby-connect', title: 'kaby connect', group: 'connect' },
+      { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai provider and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
       { id: 'free-llms', title: 'free llms', group: 'models' },
@@ -29050,7 +29065,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'templates', title: 'templates', group: 'look' },
       { id: 'language', title: 'language', group: 'look' },
       { id: 'servers', title: 'servers', group: 'devices' },
-      { id: 'phone-channels', title: 'phone and channels', group: 'devices' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
@@ -30758,13 +30772,13 @@ html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !importan
 .kb8-ncs-card.is-on{box-shadow:0 0 0 1.5px var(--dsw-alias-label-primary)}
 .kb8-ncs-card .kb8-ncs-art{flex:none;width:100%;height:62px}
 .kb8-ncs-card .kb8-ncs-art svg{width:62px;height:43px}
-.kb8-ncs-lbl{flex:1;display:flex;align-items:center;justify-content:center;max-width:100%;padding:0 4px;font-size:var(--kbmob-t-min,15.5px);font-weight:400;line-height:1.15;overflow-wrap:break-word}
+.kb8-ncs-lbl{flex:1;display:flex;align-items:center;justify-content:center;max-width:100%;padding:0 4px;font-size:var(--kbmob-t-min,13px);font-weight:400;line-height:1.15;overflow-wrap:break-word}
 .kb8-ncs-pick{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
 .kb8-ncs-pick::-webkit-scrollbar{display:none}
-.kb8-ncs-pick .kb8-nc-chip{flex:none;height:36px;padding:0 0 0 7px;font-size:var(--kbmob-t-min,15.5px);font-weight:600;color:var(--dsw-alias-label-primary)}
+.kb8-ncs-pick .kb8-nc-chip{flex:none;height:36px;padding:0 0 0 7px;font-size:var(--kbmob-t-min,13px);font-weight:600;color:var(--dsw-alias-label-primary)}
 .kb8-ncs-pick .kb8-nc-chip-x{width:44px;height:44px;margin:-4px 0 -4px -6px;border-radius:50%}
-.kb8-ncs-try{flex:none;font-size:var(--kbmob-t-min,15.5px);font-weight:600;color:var(--dsw-alias-label-secondary)}
-.kb8-ncs-sug{flex:none;height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--dsw-alias-border-l2);background:transparent;font:inherit;font-size:var(--kbmob-t-min,15.5px);color:var(--dsw-alias-label-primary);white-space:nowrap;cursor:pointer}
+.kb8-ncs-try{flex:none;font-size:var(--kbmob-t-min,13px);font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kb8-ncs-sug{flex:none;height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--dsw-alias-border-l2);background:transparent;font:inherit;font-size:var(--kbmob-t-min,13px);color:var(--dsw-alias-label-primary);white-space:nowrap;cursor:pointer}
 .kb8-ncs-layer{display:block;position:fixed;inset:0;z-index:60}
 .kb8-ncs-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .kb8-ncs-sheet{box-sizing:border-box;position:absolute;left:0;right:0;bottom:0;max-height:min(690px,88dvh);display:flex;flex-direction:column;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--dsw-alias-bg-layer-1);border-radius:22px 22px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.4);color:var(--dsw-alias-label-primary)}
@@ -38837,6 +38851,8 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
       const GROUPES = [
         { id: 'general', titre: null, mots: ['general', 'mon espace', 'my workspace'] },
         { id: 'account', titre: kbt('settings.group.account'), pliable: true, icone: 'account group', mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
+        // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
+        { id: 'connect', titre: null, mots: ['remote control', 'kaby connect', 'kybernos app'] },
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai provider and models',
           'auto routing',
@@ -38849,7 +38865,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'kybernos', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'calls', 'appels'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['serveurs', 'servers', 'phone and channels', 'remote connection', 'widget'] },
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['serveurs', 'servers', 'remote connection', 'widget'] },
         { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
@@ -38927,7 +38943,9 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'connectors': '<path d="M12 22v-5M9 8V2M15 8V2" ' + trait + '/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z" ' + trait + '/>',
         'widget': '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z" ' + trait + '/><path d="M10 20.5a2 2 0 0 0 4 0" ' + trait + '/>',
         'free llms': '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z" ' + trait + '/><path d="M13 5v2M13 11v2M13 17v2" ' + trait + '/>',
-        'phone and channels': '<rect x="5" y="2" width="14" height="20" rx="2" ry="2" ' + trait + '/><path d="M12 18h.01" ' + trait + '/>',
+        'remote control': '<rect x="5" y="2" width="14" height="20" rx="2" ry="2" ' + trait + '/><path d="M12 18h.01" ' + trait + '/>',
+        'kaby connect': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z" ' + trait + '/>',
+        'kybernos app': '<rect x="6" y="3" width="12" height="18" rx="3" ' + trait + '/><path d="M10 6.5h4M9.5 12.5l2 2 3.5-4" ' + trait + '/>',
         'remote connection': '<rect width="5" height="5" x="3" y="3" rx="1" ' + trait + '/><rect width="5" height="5" x="16" y="3" rx="1" ' + trait + '/><rect width="5" height="5" x="3" y="16" rx="1" ' + trait + '/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1" ' + trait + '/>',
         'calls': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" ' + trait + '/>',
       }
@@ -39110,7 +39128,7 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 [class*="navList"] [data-kb="settings-group"] .kb-nav-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [class*="navList"] [data-kb="settings-group"] .kb-cz-chev{color:var(--dsw-alias-label-tertiary)}
 /* The phone layout draws the shell's rows at 56px and 20px text (measured): the headers follow, or they would read as small print over the pages. */
-@media (max-width:700px),(pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:56px;padding:0 14px;gap:14px;font-size:20px}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:22px;height:22px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
+@media (max-width:700px),(pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:48px;padding:0 16px;gap:14px;font-size:16px}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:20px;height:20px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
 /* While a search runs: a count on each group and page with a match, a quiet look on the others. */
 .kb-nav-cnt{display:none;flex:none;min-width:20px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-label-primary);font-size:11.5px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 [class*="navList"] [data-kb-hits] .kb-nav-cnt{display:inline-block}
@@ -44700,7 +44718,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kbmsl-chip.is-on{border-color:transparent;background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}',
       '@media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}',
       // A phone: every word of the picker at 15.5 px or more as seen (names at 17), and no keyboard key to hint (mock-up of 2026-11-26).
-      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,17px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,15.5px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
+      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,14px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,13px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
     ].join(String.fromCharCode(10))), 'kybers: styles of the model seat')
 
   },

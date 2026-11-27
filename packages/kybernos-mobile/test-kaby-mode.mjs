@@ -1042,7 +1042,8 @@ console.log('the written contract')
   check('it says a notification never carries anyone\'s words, and which side asks for the permission', /never carr/i.test(doc) && /permission/i.test(doc) && /rate-limit|rate limit/i.test(doc))
   check('the README lists every hidden row and every shown row of the list by id', KABY_HIDE.every((r) => README.includes('`' + r.id + '`')) && KABY_SHOW.every((r) => README.includes('`' + r.id + '`')), [...KABY_HIDE, ...KABY_SHOW].filter((r) => !README.includes('`' + r.id + '`')).map((r) => r.id))
   check('the README says how to turn it on and that the full app is unchanged', /KabyMode\/1/.test(README) && /full app/i.test(README))
-  const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '') // the display mode's own block keeps the person's choice (mode.mjs, test-mode.mjs)
+  const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '').replace("localStorage.getItem('kybernos.theme.lang')", '') // the display mode's own block keeps the person's choice (mode.mjs, test-mode.mjs)
+  // One read is allowed, once: the person's language choice, for the page name this bundle registers before the one that resolves the language is there.
   check('the browser half keeps no state and no colour of its own beyond the page tokens', !/localStorage|sessionStorage|indexedDB/.test(NO_MODE) && !/#[0-9a-fA-F]{3,8}\b/.test(SOURCE))
 }
 
