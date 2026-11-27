@@ -769,7 +769,8 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   again, and the run does not end behind it. What is already there is marked, so a replay installs nothing twice. The tap runs
   the task in a new chat (`window.__KB_SEND__`). Without a model the kit says the chat cannot answer yet and offers the free
   models, another way, or « Continue ».
-- **Skip** (after the sign-in turn) asks « Where to start? »: six kinds of work and a box; nothing is installed.
+- **Skip** (after the sign-in turn) ends the welcome and opens a new chat; nothing is installed. **The app does not change while the welcome runs:** a field's colour and shapes are applied only when it ends (Skip applies nothing), a field never renames the menu, and the person's light or dark and font stay theirs.
+- **Replay** is also a row under Settings › About (« Replay welcome »), found by a search for « replay »: About is the one page every display shows.
 - **After the first answer** (slot `conversation.input.dock`, `kybernos-first-answer`): « Tell Kaby about you » (all optional),
   then, with an account and outside the phone app, one card about the plans. Each is shown once (`kybernos.ob.after` in the
   page's storage, tied to that chat).

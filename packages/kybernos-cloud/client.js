@@ -145,9 +145,6 @@ window.__ModuleLoader__.load({
         profParrain: 'Parrainage',
         profApparence: 'Apparence',
         menuDisplay: 'Affichage',
-        displayAuto: 'Auto',
-        displaySimple: 'Simple',
-        displayComplete: 'Complet',
         profLogout: 'Se déconnecter',
         spaceMark: 'actif',
         spaceUnknown: 'Équipe inconnue — rien n\'a été changé.',
@@ -593,9 +590,6 @@ window.__ModuleLoader__.load({
         profParrain: 'Referral',
         profApparence: 'Appearance',
         menuDisplay: 'Display',
-        displayAuto: 'Auto',
-        displaySimple: 'Simple',
-        displayComplete: 'Complete',
         profLogout: 'Sign out',
         spaceMark: 'active',
         spaceUnknown: 'Unknown team — nothing was changed.',
@@ -1089,7 +1083,7 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbfp-psw-lab{flex:0 0 96px;color:var(--dsw-alias-label-tertiary);font-size:var(--kbmob-t-sub,17px)}
 .kbfp-pseg{flex:1 1 224px;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;border-radius:26px;corner-shape:round;background:var(--dsw-alias-bg-layer-3)}
 .kbfp-pseg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:22px;corner-shape:round;background:transparent;color:inherit;font:inherit;font-size:var(--kbmob-t-min,15.5px);cursor:pointer}
-.kbfp-pseg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-1);font-weight:600}
+.kbfp-pseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 14%,var(--dsw-alias-bg-layer-1,transparent));font-weight:600}
 .kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
 html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
 html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-phone"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
@@ -1097,14 +1091,20 @@ html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrad
 html.kb-app .kbfp-menu [data-kb="menu-upgrade"] > .kbfp-mext{display:none!important}
 html.kb-app .kbfp-menu [data-kb="menu-referral"] > svg{color:inherit}
 html.kb-app .kbfp-menu .kbfp-mitems:empty{display:none}
-html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:50px!important;gap:16px!important;padding-inline:16px!important;border-radius:20px;font-size:var(--kbmob-t-row,21px)!important}
+/* The same large rows in the Assistant display on a narrow web page (the phone app has its own rules below). */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:16px;font-size:var(--kbmob-t-row,21px)!important}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem > svg{width:24px!important;height:24px!important;flex:none}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-sub,17px)}
+}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:20px;font-size:var(--kbmob-t-row,21px)!important}
 html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"] > svg{width:24px!important;height:24px!important;flex:none}
 html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
 html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,15.5px)}
 html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:14px 16px;border-radius:20px}
 html.kb-app .kbfp-menu .kbfp-mplanline{flex-wrap:wrap;gap:8px 10px}
 html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,21px)}
-html.kb-app .kbfp-menu .kbfp-mlimits{min-height:44px;padding:8px 0 0;font-size:var(--kbmob-t-sub,17px)}
 .kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,17px);font-variant-numeric:tabular-nums}
 .kbfp-pbar{display:flex;margin-top:10px}
 html.kb-app .kbfp-menu .kbfp-pbar .kbfp-usebar{height:6px;border-radius:3px}
@@ -1229,9 +1229,6 @@ html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,15.5px)}
 .kbfp-mtail{flex:none;margin-inline-start:auto;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .kbfp-mplan{margin:3px 0;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--dsw-alias-interactive-bg-hover)}
 .kbfp-mplanline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
-.kbfp-mlimits{display:block;width:100%;padding:2px 0 8px;border:0;background:transparent;text-align:left;font:inherit;font-size:12px;color:var(--dsw-alias-label-tertiary);cursor:pointer}
-.kbfp-mlimits:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
-.kbfp-mlimits:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:1px;border-radius:4px}
 .kbfp-mplanname{font-size:14px;font-weight:600;text-transform:capitalize}
 .kbfp-mplanname[data-plan="none"]{text-transform:none}
 .kbfp-mcta{flex:none;height:26px;padding:0 12px;border:none;border-radius:10px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
@@ -1497,7 +1494,13 @@ ${PADLOCK_CSS}
       h('path', { key: 'b', d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
     ], props)
 
-    // Display (the mode: Auto, Simple, Complete): two sliders.
+    // Usage limits: a gauge.
+    const UsageIcon = (props) => svgIcon(() => [
+      h('path', { key: 'a', d: 'M4.5 17a8.5 8.5 0 1 1 15 0', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
+      h('path', { key: 'b', d: 'M12 13.5 15.5 9.5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
+      h('circle', { key: 'c', cx: 12, cy: 14, r: 1.6, stroke: 'currentColor', strokeWidth: 1.75 }),
+    ], props)
+    // Display (the preset: Assistant, Cowork): two sliders.
     const DisplayIcon = (props) => svgIcon(() => [
       h('path', { key: 'a', d: 'M4 8h8M18 8h2M4 16h2M12 16h8', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
       h('circle', { key: 'b', cx: 15, cy: 8, r: 3, stroke: 'currentColor', strokeWidth: 1.75 }),
@@ -2719,16 +2722,26 @@ ${PADLOCK_CSS}
           opts !== undefined && opts.ext === true ? h('span', { className: 'kbfp-mext', 'aria-hidden': 'true' }, h(ExtIcon, { size: 16 })) : null)
         // The light/dark segment of the menus. It follows the scheme the core plugin publishes (attribute + window event) and a
         // choice applies at once, the menu staying open.
-        // The Display row (Auto, Simple, Complete): next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
-        // The tail says the person's choice. The menu is closed first, like any entry.
+        /** The presets « Display » offers (the Theme's list, else the two it ships). `mode` is the value kept. */
+        const displayChoices = () => {
+          try {
+            const l = window.__KB_THEME_LOCKED__
+            const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
+            const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete') && typeof x.name === 'string' && x.name !== '') : []
+            if (ok.length > 0) return ok.map((x) => [x.mode, x.name])
+          } catch (e) { /* no Theme bundle */ }
+          return [['simple', 'Assistant'], ['complete', 'Cowork']]
+        }
+        // The Display row: next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
+        // The tail names the preset on screen. The menu is closed first, like any entry.
         // In the phone app both settings are rows of choices (AppAppearanceRow, AppDisplayRow below).
         const displayRow = (entree) => {
           try {
             if (typeof appScreens === 'function' && appScreens() !== null) return h(AppDisplayRow, null)
             const seam = window.__KB_MODE__
             if (seam === undefined || seam === null || typeof seam.openSheet !== 'function' || typeof seam.state !== 'function') return null
-            const pref = seam.state().pref
-            const word = pref === 'simple' ? t('displaySimple') : (pref === 'complete' ? t('displayComplete') : t('displayAuto'))
+            const mode = seam.state().mode
+            const word = (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
@@ -2833,9 +2846,9 @@ ${PADLOCK_CSS}
           const items = [['light', t('themeLight')], ['dark', t('themeDark')]].concat(seam ? [['system', t('themeSystem')]] : [])
           return choiceRow('menu-appearance', t('profApparence'), items, pair[0], pick)
         }
-        // Auto, Simple, Complete, in the menu itself: the choice goes to kybernos-mobile's seam, which reloads when the look changes. Without the seam there is no row.
+        // The presets, in the menu itself: the choice goes to kybernos-mobile's seam, which reloads when the look changes. Without the seam there is no row.
         const AppDisplayRow = () => {
-          const read = () => { try { return window.__KB_MODE__.state().pref } catch (e) { return null } }
+          const read = () => { try { return window.__KB_MODE__.state().mode } catch (e) { return null } }
           const pair = React.useState(read)
           React.useEffect(() => {
             const sur = () => pair[1](read())
@@ -2845,7 +2858,7 @@ ${PADLOCK_CSS}
           const seam = window.__KB_MODE__
           if (seam === undefined || seam === null || typeof seam.set !== 'function' || pair[0] === null) return null
           const pick = (to) => { pair[1](to); try { seam.set(to) } catch (e) { /* the mode layer is gone */ } }
-          return choiceRow('menu-display', t('menuDisplay'), [['auto', t('displayAuto')], ['simple', t('displaySimple')], ['complete', t('displayComplete')]], pair[0], pick)
+          return choiceRow('menu-display', t('menuDisplay'), displayChoices(), pair[0], pick)
         }
         // ── The footer's menu while NO account is connected (or while a pairing waits) ──
         // The row's gear opens it. Same structure as the connected menu: sign in (OUR device-code flow, never DSH's own « Sign
@@ -3337,7 +3350,7 @@ ${PADLOCK_CSS}
               h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))),
             // The plan's windows in full: the Usage page of Settings (mock-up of 2026-11-26), never a page of the server.
             typeof props.onUsage === 'function' && props.quota !== null && props.quota !== undefined && props.quota.ok === true
-              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, t('menuUsageLimits'))
+              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mitem kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, h(UsageIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, t('menuUsageLimits')))
               : null)
 
           // Blocks separated by a rule: Teams (spaces, plan, team settings) ·

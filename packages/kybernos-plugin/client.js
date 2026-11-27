@@ -999,6 +999,7 @@ const KB_SS_INDEX = [
   ['atlas', '', 'Update', 'The Atlas reads your files and plugins only when you ask.', '', 'carte graphe relations projets cartographie mapa'],
   ['kybernos suite', '', 'Check for updates', '', '', 'plugins modules extensions installer catalogue'],
   ['built-in plugins', '', 'Session plugins', 'Inspect the plugins this deployment ships.', '', 'plugins integres extensions moteur'],
+  ['about', '', 'Replay welcome', 'Redo your field, your goal and your starter kit.', 'replay', 'rejouer accueil bienvenue premiers pas onboarding tutoriel profession bienvenida repetir'],
   ['about', '', 'Check for updates automatically', '', '', 'mise a jour version reseau github npm verification actualizacion'],
   ['about', '', 'Version', '', '', 'licence apache marque numero build', '', 'Engine'],
   // The themes listing (A7): one row, because test-settings-search.mjs:39 requires a row for every page of the menu. The listing itself
@@ -1037,6 +1038,7 @@ const KB_SS_PAGE_KW = {
 // English (DSH's own rows of General, Agent presets, Built-in plugins) is not listed: it keeps its English text, which is what the page shows. A
 // description left empty is one we have not seen drawn in French: never paraphrased. The related words stay French/English/Spanish for every language.
 const KB_SS_FR = {
+  'about|Replay welcome': ['Rejouer l’accueil', 'Refais ton domaine, ton objectif et ton kit de départ.'],
   'general|Onboarding': ['Premiers pas', 'Les pages d’accueil sont passées à l’installation du plugin. Rejoue-les pour refaire ton domaine, ton objectif et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
   'general|Study model': ['Modèle d’étude', ''],
@@ -3474,7 +3476,8 @@ const kbSkillSourceLabel = (src) => {
   return k
 }
 // The display name of an app: the catalogue's (« Google Calendar »), made from the slug when the catalogue does not know it (« Microsoft Teams »).
-const kbPrettySlug = (slug) => String(slug === undefined || slug === null ? '' : slug).replace(/^(google|microsoft|amazon|adobe|zoho)(?=[a-z])/i, '$1 ').split(/[-_.\s]+/).filter((w) => w !== '').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+const KB_APP_CASE = { hubspot: 'HubSpot', github: 'GitHub', gitlab: 'GitLab', linkedin: 'LinkedIn', youtube: 'YouTube', whatsapp: 'WhatsApp', quickbooks: 'QuickBooks', clickup: 'ClickUp', docusign: 'DocuSign', paypal: 'PayPal' }
+const kbPrettySlug = (slug) => KB_APP_CASE[String(slug).toLowerCase()] || String(slug === undefined || slug === null ? '' : slug).replace(/^(google|microsoft|amazon|adobe|zoho)(?=[a-z])/i, '$1 ').split(/[-_.\s]+/).filter((w) => w !== '').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 const kbAppName = (slug) => {
   let n = null
   try { const s = window.__KB_APP_LOGOS__; if (s !== undefined && s !== null && typeof s.name === 'function') n = s.name(slug) } catch (e) { n = null }
@@ -35831,10 +35834,10 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
    exactement sa place : le bouton ne saute jamais d'un côté à l'autre. */
 .kb6-titlerow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
 /* The « ? How it works » pill: the same look as the Suite's pill (kybernos-hub), so every page has one form of the button. */
-.kb6-helpbtn{flex:0 0 auto;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.kb6-helpbtn:hover,.kb6-helpbtn.on{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
-.kb6-helpbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kb6-helpq{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.kb6-helpbtn{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
+.kb6-helpbtn:hover,.kb6-helpbtn.on{color:var(--dsw-alias-label-primary)}
+.kb6-helpbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.kb6-helpq{font-size:16px;font-weight:600;line-height:1}
 .kb6-headacts{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;padding-top:6px}
 /* No wrap: the search field shrinks (min-width:0) instead of dropping the view switch and the menu to a second line, which pushed the whole page down when the magnifier was pressed. */
 /* The tools stay on one line, the search field shrinking first (opening it at 1400 px made the whole toolbar wrap: UJ-135), and wrap only in a window narrow enough for them not to fit (UJ-55: at 768 px with the sidebar open the Automations toolbar was 479 px in a 432 px column and its « Create » button was cut by the window) */
@@ -38534,6 +38537,7 @@ body:not([data-ds-dark-theme]) [data-kbld-level]{--kbld-t:color-mix(in srgb,var(
 .kbld-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px}
 .kbld-row .kba-sub{margin:0}
 .kbld{position:relative;max-width:100%}
+html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
 .kbld-btn{display:flex;flex-direction:column;gap:5px;box-sizing:border-box;width:460px;max-width:100%;padding:8px 12px 8px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;text-align:start;cursor:pointer}
 .kbld-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .kbld-l1{display:flex;align-items:center;gap:10px}
@@ -38865,7 +38869,8 @@ body:not([data-ds-dark-theme]) [data-kbld-level]{--kbld-t:color-mix(in srgb,var(
         // The pages the Suite's plugins add under « Third party plugins »: each its own picture instead of the shell's gear.
         'auto routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
         'kybernos suite': '<path d="M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57c.47.47.7 1.09.7 1.7s-.23 1.23-.7 1.7l-1.61 1.61a.98.98 0 0 1-.84.28c-.47-.07-.8-.48-.97-.93a2.5 2.5 0 1 0-3.21 3.21c.45.17.86.5.93.97a.98.98 0 0 1-.28.84l-1.61 1.61a2.4 2.4 0 0 1-1.7.7 2.4 2.4 0 0 1-1.7-.7l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.46-.18.89-.53.97-1.02a1.03 1.03 0 0 0-.29-.88l-1.57-1.57A2.4 2.4 0 0 1 2 12c0-.62.24-1.23.7-1.7l1.53-1.53c.24-.24.58-.35.92-.3.52.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53A2.4 2.4 0 0 1 12 2c.62 0 1.23.24 1.7.7l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.46.18-.89.53-.97 1.02z" ' + trait + '/>',
-        'kaby': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c1-4.2 4-6.5 8-6.5s7 2.3 8 6.5" ' + trait + '/>',
+        // Kaby's own face (it wore « My account »'s person until 2026-11-26), the one of the welcome: a rounded square, two tall eyes, a smile.
+        'kaby': '<rect x="3" y="3.5" width="18" height="17" rx="7" ' + trait + '/><path d="M9.3 9.2v2.6M14.7 9.2v2.6" ' + trait + '/><path d="M9.2 15.2c1.7 1.5 3.9 1.5 5.6 0" ' + trait + '/>',
         'workers': '<rect x="4" y="4" width="16" height="16" rx="2" ' + trait + '/><rect x="9" y="9" width="6" height="6" rx="1" ' + trait + '/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" ' + trait + '/>',
         'automations': '<path d="M13 2 4 14h7l-1 8 9-12h-7z" ' + trait + '/>',
         'skills': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" ' + trait + '/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" ' + trait + '/>',
@@ -41502,8 +41507,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'kit.title': ['{name} kit', 'Kit {name}', 'Kit de {name}', 'حزمة {name}'],
       'kit.title0': ['Starter kit', 'Kit de départ', 'Kit inicial', 'حزمة البداية'],
       'kit.see': ['See what I’ll add', 'Voir ce que j’ajouterai', 'Ver lo que añadiré', 'اعرض ما سأضيفه'],
+      'kit.hide': ['Hide', 'Masquer', 'Ocultar', 'إخفاء'],
       'kit.load': ['Checking what you already have…', 'Je vérifie ce que tu as déjà…', 'Comprobando lo que ya tienes…', 'أتحقق مما لديك…'],
       'kit.skill': ['Skill from {src}', 'Compétence de {src}', 'Habilidad de {src}', 'مهارة من {src}'],
+      'kit.skill0': ['Skill', 'Compétence', 'Habilidad', 'مهارة'],
       'kit.team': ['Agent team', 'Équipe d’agents', 'Equipo de agentes', 'فريق وكلاء'],
       'kit.auto': ['Automation, {when}. Off until you switch it on.', 'Automatisation, {when}. Éteinte tant que tu ne l’actives pas.', 'Automatización, {when}. Apagada hasta que la actives.', 'أتمتة، {when}. متوقفة حتى تفعّلها.'],
       'kit.have': ['Already installed', 'Déjà installé', 'Ya instalado', 'مثبّت مسبقًا'],
@@ -41523,21 +41530,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'nomodel.t': ['This chat can’t answer yet.', 'Ce chat ne peut pas encore répondre.', 'Este chat aún no puede responder.', 'لا يمكن لهذه المحادثة الرد بعد.'],
       'nomodel.free': ['Use free models', 'Utiliser les modèles gratuits', 'Usar modelos gratuitos', 'استخدم النماذج المجانية'],
       'nomodel.other': ['Other ways', 'Autres solutions', 'Otras opciones', 'طرق أخرى'],
-      'where.t': ['Where to start?', 'Par où commencer ?', '¿Por dónde empezar?', 'من أين تبدأ؟'],
-      'where.doc': ['Document', 'Document', 'Documento', 'مستند'],
-      'where.image': ['Image', 'Image', 'Imagen', 'صورة'],
-      'where.slides': ['Slides', 'Diaporama', 'Diapositivas', 'شرائح'],
-      'where.sheet': ['Spreadsheet', 'Tableur', 'Hoja de cálculo', 'جدول بيانات'],
-      'where.dash': ['Dashboard', 'Tableau de bord', 'Panel', 'لوحة متابعة'],
-      'where.video': ['Video', 'Vidéo', 'Vídeo', 'فيديو'],
-      'where.all': ['See all', 'Tout voir', 'Ver todo', 'عرض الكل'],
-      'where.ph': ['Ask Kaby anything', 'Demande ce que tu veux à Kaby', 'Pregunta lo que quieras a Kaby', 'اسأل Kaby عن أي شيء'],
-      'where.p.doc': ['Write a document about ', 'Rédige un document sur ', 'Redacta un documento sobre ', 'اكتب مستندًا عن '],
-      'where.p.image': ['Create an image of ', 'Crée une image de ', 'Crea una imagen de ', 'أنشئ صورة لـ '],
-      'where.p.slides': ['Build slides about ', 'Prépare un diaporama sur ', 'Crea diapositivas sobre ', 'أعدّ شرائح عن '],
-      'where.p.sheet': ['Build a spreadsheet for ', 'Construis un tableur pour ', 'Crea una hoja de cálculo para ', 'أنشئ جدول بيانات لـ '],
-      'where.p.dash': ['Build a dashboard for ', 'Construis un tableau de bord pour ', 'Crea un panel para ', 'أنشئ لوحة متابعة لـ '],
-      'where.p.video': ['Make a video about ', 'Fais une vidéo sur ', 'Haz un vídeo sobre ', 'أنشئ فيديو عن '],
       'about.t': ['Tell Kaby about you', 'Parle de toi à Kaby', 'Cuéntale a Kaby sobre ti', 'أخبر Kaby عنك'],
       'about.s': ['All optional.', 'Tout est facultatif.', 'Todo es opcional.', 'كل ذلك اختياري.'],
       'about.site': ['Your website', 'Ton site web', 'Tu sitio web', 'موقعك الإلكتروني'],
@@ -41625,6 +41617,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     const KB_OB_LEARN_ID = 'learn-my-business'
     const KB_OB_LEARN_NAMES = { en: 'Learn my business', fr: 'Apprendre mon métier' }
     const KB_OB_SENSITIVE = ['droit', 'sante']
+    /** A skill's name as a person reads it: « draft-outreach » → « Draft outreach ». */
+    const kbObSkillName = (name) => { const s = String(name === undefined || name === null ? '' : name).replace(/[-_]+/g, ' ').trim(); return s === '' ? '' : s.charAt(0).toUpperCase() + s.slice(1) }
     /** The kit of a field for some goals: their skills and teams, each once, in the goals' order, and what is planned. Empty for no pack or no goal. */
     const kbObKitOf = (pack, goalIds, hasOwnGoal) => {
       const kit = { skills: [], teams: [], autos: [], soon: [], learn: null }
@@ -41663,7 +41657,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fn = kbObThemeSeam(w)
       if (fn === null) return false
       try {
-        const r = await fn(id)
+        // The person's light or dark and font stay theirs: a field only brings its colour and shapes.
+        const r = await fn(id, { keep: ['mode', 'fontText'] })
         return r !== null && r !== undefined && typeof r === 'object' && r.ok === true
       } catch (e) { return false }
     }
@@ -41687,14 +41682,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       return best
     }
     /**
-     * What a pack does to the Kybernos menu in a language: the labels it gives, only in a language the pack writes (another language keeps its own words,
-     * never a mix), and the rows it hides.
+     * What a pack does to the Kybernos menu: the rows it hides. A field never renames the menu (owner, 2026-11-26: « Automations » had become
+     * « Follow-ups »), so `labels` stays empty whatever the pack writes.
      */
     const kbObMenuOverlay = (pack, lang) => {
       const out = { labels: {}, hide: [] }
       if (pack === null || typeof pack !== 'object' || pack.menu === null || typeof pack.menu !== 'object') return out
-      const labels = pack.menu.labels !== null && typeof pack.menu.labels === 'object' ? pack.menu.labels : {}
-      for (const id of Object.keys(labels)) if (labels[id] !== null && typeof labels[id] === 'object' && typeof labels[id][lang] === 'string') out.labels[id] = labels[id][lang]
       if (Array.isArray(pack.menu.hide)) out.hide = pack.menu.hide.filter((x) => typeof x === 'string')
       return out
     }
@@ -42029,7 +42022,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         packs: [], field: null, customField: '', fieldAnswered: false, confAnswered: false, confChoice: null,
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
-        ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '', whereDraft: '',
+        ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
         freeAck: false, freeFail: false, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
@@ -42117,7 +42110,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const kit = () => kbObKitOf(kitPack(), kitGoals(), false)
       const rows = () => kbObKitRows(kit(), S.installed, typeof KB_MARKET_TEAMS !== 'undefined' ? KB_MARKET_TEAMS : [])
-      const rowName = (r) => (r.kind === 'skill' ? r.item.name : (r.kind === 'team' ? r.item.name : P(r.item.name)))
+      const rowName = (r) => (r.kind === 'skill' ? kbObSkillName(r.item.name) : (r.kind === 'team' ? r.item.name : P(r.item.name)))
+      const assistantNow = () => { try { return doc.documentElement.getAttribute('data-kb-mode') === 'simple' } catch (e) { return false } }
       const fieldName = () => (S.customField !== '' ? S.customField : (pack() !== null ? P(pack().name) : ''))
       const goalName = () => (S.customGoal !== '' ? S.customGoal : kbObGoalsOf(pack(), S.goals).map((g) => P(g.title)).join(', '))
       const canAnswer = () => kbObCanAnswer(S)
@@ -42727,7 +42721,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.installed === null) return add(card, waiting(T('kit.load')))
         if (list.length === 0) add(card, note(T('kit.empty')))
         add(card, add(h('div', 'kb-ob-pills'), ...list.map((r) => h('span', 'kb-ob-pill' + (S.off.has(r.key) && !r.done ? ' kb-ob-off' : ''), rowName(r)))))
-        const toggle = button('kb-ob-link', T('kit.see'), () => { S.kitOpen = !S.kitOpen; render(false) })
+        const toggle = button('kb-ob-link', T(S.kitOpen ? 'kit.hide' : 'kit.see'), () => { S.kitOpen = !S.kitOpen; render(false) })
         toggle.setAttribute('aria-expanded', S.kitOpen ? 'true' : 'false')
         toggle.setAttribute('data-ob-keep', 'see')
         add(card, toggle)
@@ -42735,7 +42729,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const drawer = h('div', 'kb-ob-drawer')
         for (const r of list) {
           const on = r.done || !S.off.has(r.key)
-          const sub = r.done ? T('kit.have') : (r.kind === 'skill' ? T('kit.skill', { src: r.item.source === 'kybernos' ? 'Kybernos' : r.item.source }) : (r.kind === 'team' ? T('kit.team') : T('kit.auto', { when: kbObCronLabel(S.lang, r.item.cron) })))
+          const sub = r.done ? T('kit.have') : (r.kind === 'skill' ? (assistantNow() ? T('kit.skill0') : T('kit.skill', { src: r.item.source === 'kybernos' ? 'Kybernos' : r.item.source })) : (r.kind === 'team' ? T('kit.team') : T('kit.auto', { when: kbObCronLabel(S.lang, r.item.cron) })))
           const sw = h('button', 'kb-ob-switch')
           sw.type = 'button'
           sw.setAttribute('role', 'switch')
@@ -42749,7 +42743,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           add(drawer, add(h('div', 'kb-ob-item'), add(h('div', ''), h('b', '', rowName(r)), what !== '' ? h('small', '', what) : null, h('small', 'kb-ob-src', sub)), sw))
         }
         const apps = p !== null ? kbObFieldConnectors(p, kitGoals(), S.lang, 6).filter((x) => x.ticked).map((x) => x.app) : []
-        if (apps.length > 0) add(drawer, add(h('div', 'kb-ob-extra'), h('b', '', T('kit.apps')), add(h('div', 'kb-ob-pills'), ...apps.map((a) => h('span', 'kb-ob-pill kb-ob-off', a)))))
+        if (apps.length > 0) add(drawer, add(h('div', 'kb-ob-extra'), h('b', '', T('kit.apps')), add(h('div', 'kb-ob-pills'), ...apps.map((a) => h('span', 'kb-ob-pill kb-ob-off', typeof kbAppName === 'function' ? kbAppName(a) : a)))))
         const guid = typeof S.guidance === 'string' ? S.guidance : (p !== null && p.ai !== null && p.ai !== undefined ? p.ai.guidance : null)
         if (typeof guid === 'string' && guid !== '') {
           const text = h('p', 'kb-ob-guid', guid)
@@ -42838,17 +42832,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         })
         return list
       }
-      const skipAll = () => { stop('poll'); stop('pace'); dropPairing(); S.typing = false; S.where = true; render(true) }
-      const whereScreen = () => {
-        const box = h('div', 'kb-ob-where')
-        add(box, brand(), h('h1', '', T('where.t')))
-        if (S.opening === true) return add(box, waiting(T('opening')))
-        const cards = h('div', 'kb-ob-slider')
-        for (const id of ['doc', 'image', 'slides', 'sheet', 'dash', 'video']) add(cards, button('kb-ob-type', T('where.' + id), () => finalize(null, T('where.p.' + id)), id))
-        add(box, cards, link(T('where.all'), () => finalize(null, '')))
-        const form = inline('whereDraft', T('where.ph'), T('where.ph'), T('send'), (v) => (canAnswer() ? finalize(v, null) : finalize(null, v)), 1000)
-        return add(box, form)
-      }
+      /** « Skip » goes straight to the real new chat; the field picked on the way is neither applied nor kept (owner, 2026-11-26). */
+      const skipAll = () => { stop('poll'); stop('pace'); dropPairing(); S.typing = false; S.field = null; S.fieldAnswered = false; finalize(null, '') }
       const header = () => {
         const top = h('header', 'kb-ob-top')
         add(top, add(h('div', 'kb-ob-name'), brand(), h('b', '', 'Kybernos')))
@@ -42860,8 +42845,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         sel.addEventListener('change', () => { S.lang = sel.value; S.task = S.customGoal !== '' ? S.task : kbObStarterOf(S.lang, pack(), S.goals, ''); render(false) })
         add(right, sel)
         if (S.standalone) add(right, button('kb-ob-top-btn', T('close'), () => { dropPairing(); close() }))
-        else if (!S.where && S.fieldAnswered === false && current() === 'signin') add(right, null)
-        else if (!S.where) add(right, button('kb-ob-top-btn', T('skip'), skipAll))
+        else if (S.fieldAnswered === true || current() !== 'signin') add(right, button('kb-ob-top-btn', T('skip'), skipAll))
         return add(top, right)
       }
       const side = () => {
@@ -42924,10 +42908,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         add(root, header())
         const body = h('div', 'kb-ob-body')
         const main = h('main', 'kb-ob-main')
-        const alone = S.standalone || S.where === true
+        const alone = S.standalone
         if (!alone) add(body, side())
         if (!alone) add(main, add(h('div', 'kb-ob-hero'), scene()))
-        add(main, S.where === true ? whereScreen() : thread())
+        add(main, thread())
         add(body, main)
         if (!alone) add(body, scene())
         add(root, body)
@@ -42935,7 +42919,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         live.setAttribute('aria-live', 'polite')
         add(root, live)
         const turn = current() !== null ? turnOf(current()) : null
-        if (turn !== null && !S.typing && S.where !== true && focus === true) win.setTimeout(() => { live.textContent = [turn.say[0], turn.say[1]].filter((x) => typeof x === 'string').join(' ') }, 30)
+        if (turn !== null && !S.typing && focus === true) win.setTimeout(() => { live.textContent = [turn.say[0], turn.say[1]].filter((x) => typeof x === 'string').join(' ') }, 30)
         // The newest message and its choices stay in view; a redraw of the same one does not move the page.
         if (focus === true) {
           const sections = main.querySelectorAll('.kb-ob-turn')
@@ -43064,6 +43048,38 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
     // The way to open « a way to a model » on its own (the chat's cards call it); set by the boot below.
     let kbObStandaloneOpen = null
+    // ── « Replay welcome » under About (owner, 2026-11-26: in Assistant nothing led back to the welcome) ──
+    // About is the one Settings page every preset shows; the row goes through its seam (`__KB_ABOUT_EXTRA__`, kybernos-maintenance).
+    // KB-OB-ABOUT-START
+    const KB_OB_ABOUT = {
+      en: ['Replay welcome', 'Redo your field, your goal and your starter kit.', 'Replay'],
+      fr: ['Rejouer l’accueil', 'Refais ton domaine, ton objectif et ton kit de départ.', 'Rejouer'],
+      es: ['Repetir la bienvenida', 'Vuelve a elegir tu ámbito, tu objetivo y tu kit inicial.', 'Repetir'],
+      ar: ['إعادة الترحيب', 'اختر مجالك وهدفك وحزمة البداية من جديد.', 'إعادة'],
+    }
+    const kbObAboutWords = (lang) => { const l = String(lang).split(/[-_]/)[0]; return KB_OB_ABOUT[l === 'kybernos' ? 'fr' : l] || KB_OB_ABOUT.en }
+    /** Shuts Settings (the new chat « Skip » opens would stay behind the dialog), then asks the boot below for the welcome. */
+    const kbObReplayFromAbout = (win) => {
+      try { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) } catch (e) { /* no dialog to shut */ }
+      try { win.dispatchEvent(new win.CustomEvent('kybernos:onboarding', { detail: { action: 'replay' } })) } catch (e) { /* no events */ }
+    }
+    const KbReplayWelcome = () => {
+      const words = kbObAboutWords(kbLangResolve())
+      return h('div', { className: 'kbmz-auto', 'data-kb': 'about-replay', style: { alignItems: 'center' } },
+        h('div', { className: 'kbmz-auto-txt' }, h('span', { className: 'kbmz-auto-t' }, words[0]), h('span', { className: 'kbmz-auto-d' }, words[1])),
+        h('button', { type: 'button', className: 'kbmz-bouton', 'data-kb': 'about-replay-btn', style: { flex: 'none', minHeight: '44px' }, onClick: () => kbObReplayFromAbout(window) }, words[2]))
+    }
+    // KB-OB-ABOUT-END
+    ;(() => {
+      try {
+        if (!Array.isArray(window.__KB_ABOUT_EXTRA__)) window.__KB_ABOUT_EXTRA__ = []
+        const list = window.__KB_ABOUT_EXTRA__
+        for (let i = list.length - 1; i >= 0; i -= 1) if (list[i] !== null && typeof list[i] === 'object' && list[i].id === 'kybernos-welcome') list.splice(i, 1)
+        list.push({ id: 'kybernos-welcome', order: 5, component: KbReplayWelcome })
+        window.dispatchEvent(new Event('kb-about-extra'))
+      } catch (e) { /* no window (test harness) */ }
+    })()
+
     // ── boot: open on a fresh install, and on « Replay » ──
     ;(() => {
       let busy = false
@@ -43086,8 +43102,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const deviceLanguage = () => { try { return String(win.navigator.language) } catch (e) { return null } }
       // Picked on the phone app's own first screen, which it tells every page before it loads.
       const phoneChoice = () => { try { const v = win.__KB_FIRST_LANG__; return typeof v === 'string' && v !== '' ? v : null } catch (e) { return null } }
-      // The first run's saved language, else the phone's first screen, else the one picked in the app, else the device's, else the shell's.
-      const language = (saved) => kbObPickLang(typeof saved === 'string' && saved !== '' ? saved : (phoneChoice() || appLanguage() || deviceLanguage()), shellLanguage())
+      // The language the app is written in (the one picked on the Language page, else the shell's).
+      const uiLanguage = () => { try { const l = String(kbLangResolve()).split(/[-_]/)[0]; return l === 'kybernos' ? 'fr' : l } catch (e) { return null } }
+      // A true first run keeps what was picked on the way (saved, then the phone app's first screen); a replay follows the app's language.
+      const language = (saved, firstRun) => {
+        const picked = firstRun === true ? ((typeof saved === 'string' && saved !== '' ? saved : null) || phoneChoice()) : null
+        return kbObPickLang(picked || uiLanguage() || appLanguage() || deviceLanguage(), shellLanguage())
+      }
       const isDark = () => {
         try {
           const a = kbObIsDark(win.getComputedStyle(document.body).backgroundColor)
@@ -43109,7 +43130,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const [probe, packs] = await Promise.all([kbObProbe(env), kbObLoadPacks(env)])
           const wizard = kbObMount({ ...env, onClose: () => { busy = false }, onConnected: opts.onConnected, sessionId: opts.sessionId })
           const opened = wizard.open({
-            ...probe, packs: packs, saved: saved, lang: language(saved.lang), dark: isDark(), phone: phoneApp(),
+            ...probe, packs: packs, saved: saved, lang: language(saved.lang, saved.firstRun === true && opts.standalone !== true), dark: isDark(), phone: phoneApp(),
             memoryId: typeof saved.memoryId === 'string' ? saved.memoryId : null,
             standalone: opts.standalone === true, kitOnly: opts.kitOnly === true,
             // Opened for a model alone, a model that already works is not a reason to skip the question.
@@ -43166,7 +43187,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob :focus-visible{outline:2px solid var(--ob-ink);outline-offset:2px}',
       '.kb-ob-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}',
       // top bar
-      '.kb-ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding-block:max(8px,env(safe-area-inset-top)) 8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));border-block-end:1px solid var(--ob-line)}',
+      '.kb-ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding-block:max(8px,var(--kb-sat,env(safe-area-inset-top,0px))) 8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));border-block-end:1px solid var(--ob-line)}',
       '.kb-ob-name{display:flex;align-items:center;gap:8px;font-size:16px}.kb-ob-brand{display:inline-flex;width:22px;height:24px;flex:none}.kb-ob-brand svg{width:100%;height:100%;fill:currentColor}',
       '.kb-ob-actions{display:flex;align-items:center;gap:8px}',
       '.kb-ob-lang{min-height:44px;padding-inline:12px;border:1px solid var(--ob-line);border-radius:12px;background:var(--ob-bg);font-size:15px}',
@@ -43176,7 +43197,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-side,.kb-ob-scene{display:none}',
       '.kb-ob-main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-block:16px calc(32px + env(safe-area-inset-bottom));padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}',
       '.kb-ob-hero{max-width:720px;margin-inline:auto}.kb-ob-hero .kb-ob-scene{display:flex;flex-direction:column;align-items:center;gap:4px;height:152px}.kb-ob-hero .kb-ob-art{height:128px}.kb-ob-hero .kb-ob-caption{display:none}',
-      '.kb-ob-thread,.kb-ob-where{max-width:720px;margin-inline:auto;display:flex;flex-direction:column;gap:20px}',
+      '.kb-ob-thread{max-width:720px;margin-inline:auto;display:flex;flex-direction:column;gap:20px}',
       '.kb-ob-turn{display:flex;flex-direction:column;gap:10px;scroll-margin-block-start:12px}',
       '.kb-ob-who{display:flex;align-items:center;gap:10px;font-size:15px}.kb-ob-face{width:28px;height:28px;flex:none}',
       '.kb-ob-prose{display:flex;flex-direction:column;gap:4px}.kb-ob-prose h1{font-size:24px;line-height:1.25}.kb-ob-prose h2{font-size:19px;line-height:1.3}.kb-ob-prose p{color:var(--ob-sec)}',
@@ -43224,9 +43245,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-task{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--ob-ink);border-radius:18px;background:color-mix(in srgb,var(--ob-accent) 10%,transparent)}.kb-ob-task p{font-size:17px;overflow-wrap:anywhere}',
       '.kb-ob-failed{display:flex;flex-direction:column;gap:4px}.kb-ob-failed li{font-weight:600}',
       // skipped: « Where to start? »
-      '.kb-ob-where{align-items:stretch;justify-content:center;min-height:100%;text-align:center}.kb-ob-where>.kb-ob-brand{align-self:center;width:36px;height:40px}.kb-ob-where h1{font-size:28px}.kb-ob-where .kb-ob-inline{text-align:start}',
-      '.kb-ob-slider{display:flex;gap:10px;overflow-x:auto;padding-block:4px;scroll-snap-type:x proximity}',
-      '.kb-ob-type{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:112px;height:98px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);scroll-snap-align:start}.kb-ob-type:hover{background:var(--ob-raised)}.kb-ob-type .kb-ob-ic{width:28px;height:28px;color:var(--ob-ink)}',
       // Kaby and the scene
       '.kb-ob-art{width:100%;max-width:360px}.kb-ob-a-soft{fill:var(--ob-accent);opacity:.1}.kb-ob-a-line{fill:none;stroke:var(--ob-ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.kb-ob-a-dash{fill:none;stroke:var(--ob-accent);stroke-width:2;stroke-dasharray:4 7;stroke-linecap:round;opacity:.75}.kb-ob-s-card{fill:var(--ob-card);stroke:var(--ob-line)}',
       '.kb-ob-k-shadow{fill:var(--ob-text);opacity:.1}.kb-ob-k-body{fill:var(--ob-text);stroke:var(--ob-accent);stroke-opacity:.35;stroke-width:3}.kb-ob-k-gloss{fill:none;stroke:var(--ob-bg);stroke-opacity:.28;stroke-width:3;stroke-linecap:round}.kb-ob-k-dot{fill:var(--ob-accent)}.kb-ob-k-cheek{fill:var(--ob-accent);opacity:.45}.kb-ob-k-eye{fill:var(--ob-bg)}.kb-ob-k-smile{fill:none;stroke:var(--ob-bg);stroke-width:3;stroke-linecap:round}',
@@ -43670,6 +43688,35 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /** Le nom d'un groupe tel qu'il se lit (`Kybernos Cloud` pour la route). Pure. */
     const kbSelGroupName = (group, lang) => group.id === KB_SEL_KYBERNOS ? kbSelSay(['Kybernos Cloud', 'Kybernos Cloud'], lang) : String(group.name || group.id)
+    /** « $0.80 / $4 »: what a Cloud model costs per million tokens, read then written, from the server's own two figures; '' unless both read. Pure. */
+    const kbSelPrice = (pair) => {
+      if (!Array.isArray(pair) || pair.length !== 2) return ''
+      const money = (v) => {
+        const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : (typeof v === 'number' ? v : NaN)
+        if (!Number.isFinite(n) || n < 0) return ''
+        return '$' + (Number.isInteger(n) ? String(n) : (n >= 0.1 ? n.toFixed(2) : String(Number(n.toPrecision(2)))))
+      }
+      const read = money(pair[0])
+      const written = money(pair[1])
+      return read !== '' && written !== '' ? read + ' / ' + written : ''
+    }
+    /** The list as it shows without a search: the model in use and the recommended one first, each in a group of its own with no title (`pinned`),
+     *  then the other models, none twice. Without a Kybernos group (nothing long to dig through) the list stays as it is. Pure. */
+    const kbSelPinned = (groups, current, recommended) => {
+      const list = Array.isArray(groups) ? groups : []
+      if (!list.some((g) => g.id === KB_SEL_KYBERNOS)) return list
+      const top = []
+      const pin = (provider, id) => {
+        const group = list.find((g) => g.id === provider)
+        const model = group === undefined ? undefined : group.models.find((m) => m !== null && typeof m === 'object' && m.id === id)
+        if (model !== undefined && !top.some((t) => t.id === provider && t.models[0] === model)) top.push(Object.assign({}, group, { models: [model], pinned: true }))
+      }
+      if (current !== null && current !== undefined && typeof current === 'object') pin(current.provider, current.model)
+      if (typeof recommended === 'string' && recommended !== '') pin(KB_SEL_KYBERNOS, recommended)
+      if (top.length === 0) return list
+      const rest = list.map((g) => Object.assign({}, g, { models: g.models.filter((m) => !top.some((t) => t.id === g.id && t.models[0] === m)) })).filter((g) => g.models.length > 0)
+      return top.concat(rest)
+    }
     const KB_EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']
     const KB_EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max', ultra: 'Ultra' }
     const KB_EFFORT_RE = /-(low|medium|high|xhigh|max|ultra)$/i
@@ -44094,8 +44141,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (favs.indexOf(kind + '|' + ownerId + '|' + modelId) >= 0) return true
         return harness !== null && Array.isArray(harness.favorites) && harness.favorites.some((f) => f.ownerId === ownerId && f.modelId === modelId)
       }
+      // The Cloud catalogue the host imported: what each model costs and the cheapest one, the one recommended (the first run starts a person on it).
+      const catalogue = cloud !== null && cloud.models !== null && typeof cloud.models === 'object' ? cloud.models : {}
+      const prices = catalogue.prices !== null && typeof catalogue.prices === 'object' ? catalogue.prices : {}
+      const recommended = typeof catalogue.cheapest === 'string' ? catalogue.cheapest : ''
+      const priced = shown.some((g) => g.id === KB_SEL_KYBERNOS && g.models.some((m) => kbSelPrice(prices[m.id]) !== ''))
       const railGroups = open !== true ? [] : (
-        rail === 'kybernos' ? shown
+        rail === 'kybernos' ? (query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown)
           : (rail === 'fav'
             ? shown.map((g) => Object.assign({}, g, { models: g.models.filter((m) => isFav('llm', g.id, m.id)) })).filter((g) => g.models.length > 0)
             : [])
@@ -44307,8 +44359,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                       h('button', { type: 'button', className: 'kbmsl-fav is-fav', 'data-kb': 'model-seat-fav', 'aria-label': say(['Favori', 'Favorite']), onClick: (ev) => toggleSeatFav('worker', entry.worker.id, entry.model.id, ev) }, '★'),
                       rowNum <= 9 ? h('span', { className: 'kbmsl-kbd' }, '⌘' + rowNum) : null)
                     })) : null,
-                  railGroups.map((group) => h('div', { className: 'kbmsl-group', key: group.id, 'data-group': group.id },
-                    h('div', { className: 'kbmsl-g' },
+                  priced && rail === 'kybernos' ? h('div', { className: 'kbmsl-unit', 'data-kb': 'model-seat-unit' }, say(['Prix par million de jetons : lecture / écriture', 'Price per million tokens: reading / writing'])) : null,
+                  railGroups.map((group, gi) => h('div', { className: 'kbmsl-group' + (group.pinned === true ? ' is-pinned' : ''), key: group.pinned === true ? 'pin:' + gi : group.id, 'data-group': group.id },
+                    group.pinned === true ? null : h('div', { className: 'kbmsl-g' },
                       h('span', null, kbSelGroupName(group, lang)),
                       group.id === KB_SEL_KYBERNOS ? h('span', { className: 'kbmsl-badge' }, 'Cloud') : null),
                     (Array.isArray(group.models) ? group.models : []).map((model) => {
@@ -44327,7 +44380,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                         onClick: () => { pick(group.id, model.id) },
                       },
                       h('span', { className: 'kbmsl-tick', 'aria-hidden': 'true' }, isCurrent ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : null),
-                      h('span', { className: 'kbmsl-name' }, typeof model.name === 'string' && model.name !== '' ? model.name : model.id)),
+                      // under the name, not beside it: a tag and a price on one line left « Clau… » of the recommended model on a phone
+                      h('span', { className: 'kbmsl-name' }, typeof model.name === 'string' && model.name !== '' ? model.name : model.id,
+                        group.id === KB_SEL_KYBERNOS && model.id === recommended ? h('span', { className: 'kbmsl-sub', 'data-kb': 'model-seat-recommended' }, say(['Conseillé', 'Recommended'])) : null),
+                      group.id === KB_SEL_KYBERNOS && kbSelPrice(prices[model.id]) !== '' ? h('span', { className: 'kbmsl-price', 'data-kb': 'model-seat-price' }, kbSelPrice(prices[model.id])) : null),
                       h('button', {
                         type: 'button', className: 'kbmsl-fav' + (fav ? ' is-fav' : ''), 'data-kb': 'model-seat-fav',
                         title: fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Pin to favorites']),
@@ -44487,13 +44543,20 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kbmsl-row:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}',
       '.kbmsl-tick{flex:0 0 16px;display:grid;place-items:center;color:var(--dsw-alias-label-primary)}',
       '.kbmsl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.kbmsl-price{flex:none;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);direction:ltr}',
+      '.kbmsl-unit{padding:6px 8px 0;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.kbmsl-sub{display:block;font-size:11px;font-weight:400;line-height:1.3;color:var(--dsw-alias-label-secondary)}',
+      // the model in use and the recommended one, set apart by a line from the rest
+      '.kbmsl-group.is-pinned:has(+ .kbmsl-group:not(.is-pinned)){border-bottom:.5px solid var(--dsw-alias-border-l2);padding-bottom:4px;margin-bottom:2px}',
+      // the names start where the group titles start: the tick of a model sits after its name and price (a worker keeps its mark in front)
+      '.kbmsl-row:not([data-kbmsl-row^="wk:"]) .kbmsl-tick{order:2}',
       '.kbmsl-efforts{display:flex;flex-direction:column;gap:2px;padding:0 0 4px}',
       '.kbmsl-el{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
       '.kbmsl-chip{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}',
       '.kbmsl-chip.is-on{border-color:transparent;background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}',
       '@media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}',
       // A phone: every word of the picker at 15.5 px or more as seen (names at 17), and no keyboard key to hint (mock-up of 2026-11-26).
-      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,17px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip){font-size:var(--kbmob-t-min,15.5px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
+      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,17px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,15.5px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
     ].join(String.fromCharCode(10))), 'kybers: styles of the model seat')
 
   },

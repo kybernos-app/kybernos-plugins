@@ -168,6 +168,10 @@ window.__ModuleLoader__.load({
 
     // ── catalog helpers ───────────────────────────────────────────────────────
     // CAT_BY_SLUG is (re)built when the catalog arrives (kbCpCatalog).
+    // A category as a person reads it: « developer-tools » → « Developer tools ».
+    const kbCpCat = (c) => { const s = String(c === undefined || c === null ? '' : c).replace(/[-_]+/g, ' ').trim(); return s === '' ? 'App' : (s.charAt(0).toUpperCase() + s.slice(1)).replace(/\b(ai|api|crm|erp|hr|seo|sms)\b/gi, (w) => w.toUpperCase()) }
+    // The Assistant display (stored `simple`): MCP servers are for Cowork (owner, 2026-11-26).
+    const kbCpAssistant = () => { try { return document.documentElement.getAttribute('data-kb-mode') === 'simple' } catch (e) { return false } }
     const catOf = (slug) => CAT_BY_SLUG[slug] || null
     const nameOf = (slug) => { const c = catOf(slug); return c ? c.n : (KB_CP_NAMES[slug] || slug) }
     const logoOf = (slug) => { const c = catOf(slug); return c ? c.l : null }
@@ -2536,7 +2540,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // Discover comes first (list item 26); « Yours » opens by default only when it holds something (the kept list tells at once,
       // the answers of the host and the cloud half confirm it a moment later, once, unless the person already chose a tab).
       const p15 = React.useState(kbCpFirstTab(kept !== null && kbCpYoursHas(kept.conns, kept.kc)))
-      const vtab = p15[0]
+      const assistant = kbCpAssistant()
+      const vtab = assistant && p15[0] === 'mcp' ? 'discover' : p15[0]
       const tabPicked = React.useRef(false)
       // The page follows what the watcher publishes (an app got connected, a suggestion needs one).
       const needBump = React.useState(0)[1]
@@ -2972,7 +2977,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           h('div', { className: 'kb7-lr' }, AppLogo(a.s, 42),
             h('div', { style: { minWidth: 0 } },
               h('div', { className: 'kb7-name' }, a.n),
-              h('div', { className: 'kb7-cat' }, (a.c || [])[0] || 'App'))),
+              h('div', { className: 'kb7-cat' }, kbCpCat((a.c || [])[0])))),
           // V1-12 (video review): `kb7-desc` clamps to two lines (-webkit-line-clamp:2) and carried no title — the rest of
           // the description was unreachable. Same for the single-line list row below.
           h('div', { className: 'kb7-desc', title: a.d || undefined }, a.d || ''),
@@ -3014,7 +3019,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         const accs = accOf(a.s)
         return h('button', { type: 'button', className: 'kb7-row', key: a.s, onClick: () => openApp(a) },
           AppLogo(a.s, 30),
-          h('div', { className: 'kb7-rowid' }, h('div', { className: 'kb7-name' }, a.n), h('div', { className: 'kb7-cat' }, (a.c || [])[0] || 'App')),
+          h('div', { className: 'kb7-rowid' }, h('div', { className: 'kb7-name' }, a.n), h('div', { className: 'kb7-cat' }, kbCpCat((a.c || [])[0]))),
           h('div', { className: 'kb7-rowdesc', title: a.d || undefined }, a.d || ''),
           h('div', { className: 'kb7-rowend' },
             st !== null ? h('span', { className: 'kb7-pill' + (st === 'ACTIVE' ? '' : ' pend') }, st === 'ACTIVE' ? kbt('kb.cp.connected') : kbt('kb.cp.pend')) : null,
@@ -3028,7 +3033,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ? h('span', { className: 'kbcp-sess' + (kcReady === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(kcReady === true ? 'kb.cp.sess.kc' : 'kb.cp.sess.anon'))
         : (hostCfg === null ? null : h('span', { className: 'kbcp-sess' + (hostCfg === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(hostCfg === true ? 'kb.cp.sess.key' : 'kb.cp.sess.anon')))
       // The add menu is the page's primary action: a value, so the header can put it where the template wants it.
-      const addWrap = h('div', { className: 'kbcp-addwrap' },
+      // It adds an MCP server (or an API of your own): not offered in the Assistant display.
+      const addWrap = assistant ? null : h('div', { className: 'kbcp-addwrap' },
               h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'connector-create', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', style: { flex: 'none', height: 38, padding: '0 14px', fontSize: 13, borderRadius: 10 }, disabled: hostOld, onClick: () => setMenuOpen(!menuOpen) }, Icon('plus', 16), kbt('kb.cp.add'), Icon('chev', 14)),
               menuOpen ? h('div', { className: 'kbcp-menu', role: 'menu' },
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-form', onClick: () => { setMenuOpen(false); setCxForm({ initial: null }) } }, Icon('form', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.form'), h('small', null, kbt('kb.cp.add.formhint')))),
@@ -3092,7 +3098,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
               kbt('kb.cp.tab.discover'), apps.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(apps.length)) : null),
             h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'yours' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'yours' ? ' on' : ''), 'data-kb': 'subtab-yours', onClick: () => setVtab('yours') },
               kbt('kb.cp.tab.yours'), (kcMode ? kc.count : totalConn) > 0 ? h('span', { className: 'kb7-cxcount' }, String(kcMode ? kc.count : totalConn)) : null),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
+            assistant ? null : h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
               kbt('kb.cp.tab.mcp'), cx.length + apis.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(cx.length + apis.length)) : null)),
           // Refresh and « load the full catalog » belong to Discover: on the tabs' row, so the bar stays the same on every tab.
           vtab === 'discover' && kbTb !== null ? h('div', { className: 'kb7-discact' },

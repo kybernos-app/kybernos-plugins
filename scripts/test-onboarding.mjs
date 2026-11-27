@@ -42,7 +42,8 @@ eq('no raw HTML or script marker in any text', keys.filter((k) => mod.KB_OB_T[k]
 /* ── 2. The families of keys the UI builds by concatenation ──────────────── */
 eq('the display mode ids are the ones the previous wizard stored', mod.KB_OB_MODES, ['code', 'bureau'])
 const family = (list) => list.filter((k) => mod.KB_OB_T[k] === undefined)
-eq('every card of the skipped screen has its name and its first sentence', family(['doc', 'image', 'slides', 'sheet', 'dash', 'video'].flatMap((id) => ['where.' + id, 'where.p.' + id])), [])
+// « Skip » opens a real new chat since 2026-11-26: the « Where to start? » screen and its texts are gone.
+eq('no text is left of the screen « Skip » used to open', [Object.keys(mod.KB_OB_T).filter((k) => /^where\./.test(k)), /whereScreen|kb-ob-where/.test(ui[1])], [[], false])
 eq('every step of the side list has a name', family(['signin', 'field', 'goal', 'kit'].map((id) => 'step.' + id)), [])
 eq('every message of the key form and every refusal of a local install has a text', family(['format', 'invalid', 'denied', 'unreach', 'fail'].map((k) => 'key.err.' + k).concat(['noengine', 'busy', 'fail', 'connect'].map((k) => 'loc.' + k))), [])
 const ownBlock = ui[1] + src.slice(src.indexOf('const KbFreeOffer'), src.indexOf("id: 'kybernos-first-answer'"))
@@ -67,7 +68,7 @@ eq('rubbish is English', [pick(42, {}), pick(undefined, undefined)], ['en', 'en'
 /* ── 4. Texts ────────────────────────────────────────────────────────────── */
 const T = mod.kbObText
 eq('the first words, in the four languages', ids.map((l) => T(l, 'hi.t')), [mod.KB_OB_T['hi.t'][0], mod.KB_OB_T['hi.t'][1], mod.KB_OB_T['hi.t'][2], mod.KB_OB_T['hi.t'][3]])
-eq('the words the brief fixes', [T('en', 'hi.t'), T('en', 'hi.s'), T('en', 'free.s'), T('en', 'free.ack'), T('en', 'nomodel.t'), T('en', 'where.t')], ['Hi, I’m Kaby.', 'Sign in and we start.', 'Your prompts may be kept to improve them.', 'I understand', 'This chat can’t answer yet.', 'Where to start?'])
+eq('the words the brief fixes', [T('en', 'hi.t'), T('en', 'hi.s'), T('en', 'free.s'), T('en', 'free.ack'), T('en', 'nomodel.t')], ['Hi, I’m Kaby.', 'Sign in and we start.', 'Your prompts may be kept to improve them.', 'I understand', 'This chat can’t answer yet.'])
 eq('placeholders are filled', T('en', 'si.na', { name: 'Apple' }).includes('Apple'), true)
 eq('an unknown language reads English', T('de', 'start'), 'Start')
 eq('an unknown key answers itself', T('en', 'nope.nothing'), 'nope.nothing')
@@ -177,12 +178,11 @@ eq('kit theme: the seam is read in try/catch and applied only when it accepts',
 
 /* ── 5c. The menu wording a pack gives ───────────────────────────────────── */
 const health = pack('sante')
-eq('the labels come in the language of the page, never a mix: a language the pack does not write keeps the menu\'s own words',
-  [mod.kbObMenuOverlay(health, 'fr').labels.dashboards, mod.kbObMenuOverlay(health, 'en').labels.dashboards, mod.kbObMenuOverlay(health, 'es').labels, mod.kbObMenuOverlay(health, 'ar').labels], ['Mon activité', 'My activity', {}, {}])
+eq('a field never renames the menu, in any language (owner, 2026-11-26)', ['fr', 'en', 'es', 'ar'].map((l) => mod.kbObMenuOverlay(health, l).labels), [{}, {}, {}, {}])
 eq('a pack hides the rows it names', [mod.kbObMenuOverlay(health, 'en').hide, mod.kbObMenuOverlay(pack('dev'), 'en')], [['documents'], { labels: {}, hide: [] }])
 eq('no pack, a pack without a menu or a pack with odd values: the menu is left as it is',
   [mod.kbObMenuOverlay(null, 'en'), mod.kbObMenuOverlay({}, 'en'), mod.kbObMenuOverlay({ menu: { labels: { dashboards: 3, aiteams: { en: 'Team' } }, hide: [1, 'documents'] } }, 'en')],
-  [{ labels: {}, hide: [] }, { labels: {}, hide: [] }, { labels: { aiteams: 'Team' }, hide: ['documents'] }])
+  [{ labels: {}, hide: [] }, { labels: {}, hide: [] }, { labels: {}, hide: ['documents'] }])
 
 /* ── 5d. What a field puts forward on the pages ──────────────────────────── */
 const law = pack('droit')

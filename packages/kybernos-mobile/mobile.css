@@ -14,12 +14,13 @@
  */
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
 
-  /* The scale of 2026-11-26 (the owner's mock-up « Kybernos mobile, cleaner »): the text sizes a phone SHOWS. Menu rows and chat titles 21 px, the text of a message 20 px, section names
+  /* The scale of 2026-11-26 (the owner's mock-up « Kybernos mobile, cleaner »): the text sizes a phone SHOWS. Menu rows and chat titles 21 px, the text of a message 22 px, of the message box 23 px, section names
    * 17 px, nothing under 15.5 px. Android's WebView multiplies every font size by the system's font scale, up to the 115 % the app allows (`--kbmob-zoom`, measured by the phone's
    * script; 1 anywhere else), but no height, icon or gap: the sizes are written divided by it. The Theme's phone presentation reads the same variables. */
   :root {
     --kbmob-t-row: calc(21px / var(--kbmob-zoom, 1));
-    --kbmob-t-body: calc(20px / var(--kbmob-zoom, 1));
+    --kbmob-t-body: calc(22px / var(--kbmob-zoom, 1));
+    --kbmob-t-composer: calc(23px / var(--kbmob-zoom, 1));
     --kbmob-t-sub: calc(17px / var(--kbmob-zoom, 1));
     --kbmob-t-min: calc(15.5px / var(--kbmob-zoom, 1));
   }
@@ -851,7 +852,7 @@
   }
 
   /* 8. Nothing leaves the screen. */
-  [role="dialog"]:not(.kb-ob) {
+  [role="dialog"]:where(:not(.kb-ob)) {
     max-width: calc(100vw - 16px) !important;
     max-height: 100dvh;
   }
@@ -2564,8 +2565,8 @@
   }
 
   /* The text of the messages (list item 33). The engine draws the chat in --dsh-content-font-size (set on <body> by General > Font size, 12 to 17 px, 15 by default), which a phone reads small, and bakes
-   * the same number into its markdown font tokens (a `font:` shorthand with 15px in it), so changing the variable alone moves the bubble and not the answer. Here the chat takes 20 px by default
-   * (`--kbmob-t-body`, see « The scale of 2026-11-26 » below; the Theme's « Message text » setting gives 18, 22 and 24 by changing the same variable on the same element, which wins by specificity) and the
+   * the same number into its markdown font tokens (a `font:` shorthand with 15px in it), so changing the variable alone moves the bubble and not the answer. Here the chat takes 22 px by default
+   * (`--kbmob-t-body`, see « The scale of 2026-11-26 » below; the Theme's « Message text » setting gives 20, 24 and 26 by changing the same variable on the same element, which wins by specificity) and the
    * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings and tables keep
    * their own sizes. Code follows the size: 15.5 to 17 px; a block scrolls sideways, it never wraps. The menu is not touched: the variable is set on the chat, not on the page.
    * These are the sizes that SHOW: in the app they are divided by the text zoom of the WebView (`--kbmob-zoom`), which `text-size-adjust` does not stop. */
@@ -2574,10 +2575,13 @@
     text-size-adjust: 100%;
     --dsh-content-font-size: var(--kbmob-t-body) !important;
   }
+  /* (an answer still being written carries no interaction mark yet: it was drawn small, then jumped to the size when it ended) */
+  [data-slot="conversation.chat.flow"] [data-streaming="true"] div:has(> :is(p, ul, ol, blockquote)),
   [data-slot="conversation.chat.flow"] [data-text-interaction-source] {
     font-size: var(--dsh-content-font-size) !important;
     line-height: 1.45 !important;
   }
+  [data-slot="conversation.chat.flow"] [data-streaming="true"] :is(p, li, strong, b, em, i, a, blockquote, dd, dt, del),
   [data-slot="conversation.chat.flow"] [data-text-interaction-source] :is(p, li, strong, b, em, i, a, blockquote, dd, dt, del) {
     font-size: inherit !important;
   }
@@ -2585,6 +2589,7 @@
   [data-slot="conversation.chat.flow"] pre code {
     font-size: clamp(var(--kbmob-t-min), calc(var(--dsh-content-font-size) - 4px), var(--kbmob-t-sub)) !important;
   }
+  [data-slot="conversation.chat.flow"] [data-streaming="true"] :not(pre) > code,
   [data-slot="conversation.chat.flow"] [data-text-interaction-source] :not(pre) > code {
     font-size: clamp(var(--kbmob-t-min), calc(var(--dsh-content-font-size) - 3px), var(--kbmob-t-sub)) !important;
   }
@@ -2639,19 +2644,19 @@
   [data-composer-card] [data-composer-placeholder] *,
   [data-composer-card] [data-slot="conversation.input.placeholder"],
   [data-composer-card] [data-slot="conversation.input.placeholder"] * {
-    font-size: var(--kbmob-t-row) !important;
+    font-size: var(--kbmob-t-composer) !important;
     line-height: 1.4 !important;
   }
   [data-composer-card] input::placeholder,
   [data-composer-card] textarea::placeholder {
-    font-size: var(--kbmob-t-row) !important;
+    font-size: var(--kbmob-t-composer) !important;
   }
 
-  /* THE CHAT'S HEADER (mock-up of 2026-11-26): the menu button, the title on one line, « New chat » and « … » (client.js). What the web's header also carries (the tabs, the session panel,
+  /* THE CHAT'S HEADER (mock-up of 2026-11-26): the menu button, the title on one line and « … » (client.js). What the web's header also carries (the tabs, the session panel,
    * « More actions », the right sidebar's button, the chips) is not drawn; on a view other than Chat the tabs stay, so that the way back stays; a call that is on keeps its hang-up. */
   html[data-kbmob-view="chat"] [data-slot="conversation.header"] > header {
     min-height: 62px !important;
-    padding: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px))) 108px 8px 62px !important;
+    padding: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px))) 62px 8px 62px !important;
   }
   html:is([data-kbmob-view="chat"], [data-kbmob-view="home"]) .kbmob-menu {
     top: calc(8px + var(--kb-sat, env(safe-area-inset-top, 0px)));

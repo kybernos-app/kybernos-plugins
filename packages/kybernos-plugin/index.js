@@ -77,7 +77,7 @@ import { poserForceProposition } from './agents-proposition.mjs'
 import { translateBatch as i18nTranslateBatch, modelList as i18nModelList } from './i18n-translate.mjs'
 import { createI18nStore, serveI18nStore } from './i18n-store.mjs'
 import { createJobRunner, serveJobs } from './i18n-job.mjs'
-import { loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
+import { installReady as installReadyLanguages, loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
 // ── Le plafond de retries (29/09/2026) ──────────────────────────────────────
 // Un subagent « ne répondait plus » des heures : maxRetries 500 × backoff 30 s.
 // Le moteur donne déjà un défaut sain (5 essais) aux fournisseurs sans
@@ -12861,6 +12861,15 @@ function boot(ctx) {
           home: dshHomeOrNull, sameOriginStrict, sameOriginLax, readJson: readJsonBody, query: queryOf, send: sendJson,
         })
       } }), 'kybernos: route i18n-store')
+      // The languages shipped ready with the plugin (./i18n/ready/) are written into the on-disk store, so they are there at once. i18n-packs.mjs.
+      ctx.effect(() => {
+        dshHomeOrNull().then((home) => {
+          if (home === null || home === undefined || home === '') return
+          const added = installReadyLanguages(createI18nStore({ dir: joinPath(joinPath(home, 'kybernos'), 'i18n') }), joinPath(joinPath(pluginDir, 'i18n'), 'ready'), () => Date.now())
+          if (added.length > 0) console.log('[kybers] languages ready: ' + added.join(', '))
+        }).catch((e) => console.log('[kybers] ready languages: ' + (e && e.message ? e.message : String(e))))
+        return () => {}
+      }, 'kybernos: ready languages')
       // Ready-made translations (signed language packs): which exist, refresh, install one into the on-disk store. i18n-packs.mjs.
       // Recette 2026-10-25: a POST asks the network for the signed index (`refresh`) and installs a pack into the on-disk store (`install`): the signed session is needed too. Its only caller is the Language page.
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/i18n-packs', handler: (req, res) => {

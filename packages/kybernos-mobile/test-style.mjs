@@ -52,10 +52,11 @@ ok('a page title and its "How it works" pill wrap instead of squeezing the title
   assert.match(core, /\.kb6-titlerow\{display:flex;flex-wrap:wrap;/)
   assert.doesNotMatch(css, /\.kb6-titlerow/)
 })
-ok('the empty field of a phone holds the short sentence at the row size: no rule shrinks it, and none reserves a second line for it', () => {
+ok('the empty field of a phone holds the short sentence at the message box’s size (23 px shown, owner’s point 23): no rule shrinks it, and none reserves a second line for it', () => {
   assert.doesNotMatch(css, /\[data-composer-placeholder\][^{]*\{\s*font-size: 1[0-5](\.\d+)?px/)
   assert.doesNotMatch(css, /min-height: calc\(2lh/)
-  assert.match(css, /\[data-composer-card\] \[data-composer-placeholder\],[^}]*font-size: var\(--kbmob-t-row\) !important;/)
+  assert.match(css, /\[data-composer-card\] \[data-composer-placeholder\],[^}]*font-size: var\(--kbmob-t-composer\) !important;/)
+  assert.match(css, /--kbmob-t-composer: calc\(23px \/ var\(--kbmob-zoom, 1\)\);/)
 })
 ok('the new-chat screen starts at the top when its content is taller than the area (`safe center`): the headline is never cut above the scroll start', () => {
   assert.match(css, /\[data-content-phase="hero"\] > \[data-conversation-scroll\] \{\s*justify-content: safe center !important;/)

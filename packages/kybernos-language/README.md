@@ -119,6 +119,7 @@ they need a signed-in DSH, the first two switch DSH's language and restore Engli
   since. The pack is checked against a signed index (Ed25519, key `languages-pubkey.json`; empty until the maintainer generates
   one, and then the network is never asked); a pack whose hash is not the index's is refused before it is parsed. Maintainer side:
   `scripts/language-packs.mjs` (`export` from a language the job produced, `index`, `sign`, `verify`, `keygen`).
+- **Languages shipped with the plugin** (2026-11-26): English and French are built in; `kybernos-plugin/i18n/ready/es.pack.json` and `ar.pack.json` are written into the on-disk store at start (`installReady`), with no network and no model, never over an existing translation and never a language the person removed. They are **partial and not reviewed by a person** (model translations of 2026-10-19: Spanish about 63 %, Arabic about 62 %); the rest is translated like any other language.
 - For each text it writes, the host keeps a hash of the source text it translated (`src` in `<DSH home>/kybernos/i18n/<lang>.json`).
   After an update of Kybernos or DSH that changed some texts, a complete language shows « N texts changed since this
   translation » with an « Update translation » button: only those texts are translated again. A text translated before the

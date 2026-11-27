@@ -181,7 +181,6 @@ window.__ModuleLoader__.load({
 
       // The line icons of the chat's header and of its « … » menu (24 x 24, stroked).
       const CHAT_ICONS = Object.freeze({
-        compose: ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z'],
         more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
         pin: ['M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'],
         rename: ['M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z', 'M15 5l4 4'],
@@ -761,7 +760,12 @@ window.__ModuleLoader__.load({
         const onHome = () => { try { return !inKaby() && document.querySelector(HOME_MODE_SLOT) !== null } catch (err) { return false } }
         // In a chat on a phone the access shield is not drawn (mock-up of 2026-11-26): its « + » answers with our sheet too, files and commands first, then this chat's access.
         const chatAccess = () => { try { return inKaby() || !phone() ? null : document.querySelector('[data-composer-card] [data-slot="conversation.input.permission"] button') } catch (err) { return null } }
-        const plusOpensSheet = () => onHome() || chatAccess() !== null
+        // Assistant (the Simple preset on the web, Kaby's mode in the app) adds three things to a message and nothing else: a photo, a photo taken now, a file. The engine's list also holds
+        // its commands (Compact, Permission, Export): Cowork keeps them. The three rows drive the engine's own file field, beside its « + », so what is picked lands in the message as before.
+        const inAssistant = () => { try { const root = document.documentElement; return root.getAttribute('data-kb-mode') === 'simple' || inKaby() } catch (err) { return false } }
+        const fileField = (plusButton) => { try { const box = plusButton === null ? null : plusButton.parentElement; return box === null || box === undefined ? null : box.querySelector('input[type="file"]') } catch (err) { return null } }
+        const attachOnly = () => { try { return phone() && inAssistant() && fileField(document.querySelector(PLUS_BUTTON)) !== null } catch (err) { return false } }
+        const plusOpensSheet = () => attachOnly() || onHome() || chatAccess() !== null
         const isPlus = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest(PLUS_BUTTON) !== null } catch (err) { return false } }
         // The composer does not take the focus by itself on a touch screen: the engine focuses it when Home or a new chat opens, and the on-screen
         // keyboard rises at once (and the caret stays there after Back lowers it). It keeps the focus when the person tapped the field (not a button of the card: sending does not call the keyboard back),
@@ -869,7 +873,7 @@ window.__ModuleLoader__.load({
           const again = [800, 2500].map((ms) => setTimeout(() => letGo(document.activeElement), ms))   // a layout that is not a phone's yet at the first look
           undo.push(() => again.forEach((id) => clearTimeout(id)))
         }
-        const row = (label, icon, run, value) => {
+        const row = (label, icon, run, value, now) => {
           const b = document.createElement('button')
           b.type = 'button'
           b.className = 'kbmob-sheet-row'
@@ -884,7 +888,8 @@ window.__ModuleLoader__.load({
             v.textContent = value
             b.appendChild(v)
           }
-          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeSheet(); setTimeout(run, 60) })
+          // `now`: run inside the tap itself (a file picker only opens from the person's own gesture)
+          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeSheet(); if (now === true) run(); else setTimeout(run, 60) })
           return b
         }
         /** A bottom sheet of rows: `entries` are `{ label, icon, run, value }` or `{ sep: true }`; `tag` is a small word after the title. */
@@ -920,7 +925,7 @@ window.__ModuleLoader__.load({
               head.className = 'kbmob-sheet-head'
               head.textContent = en.head
               panel.appendChild(head)
-            } else panel.appendChild(row(en.label, en.icon, en.run, en.value))
+            } else panel.appendChild(row(en.label, en.icon, en.run, en.value, en.now))
           }
           const onKey = (e) => { if (e && e.key === 'Escape') closeSheet() }
           // the engine hands the focus back to the composer after the tap that opened the sheet: it is taken away again, whenever it happens
@@ -964,7 +969,31 @@ window.__ModuleLoader__.load({
           } catch (err) { return null }
         }
         const chipText = (b) => { try { return String(b.textContent || '').replace(/\s+/g, ' ').trim() } catch (err) { return '' } }
+        const ATTACH_ICONS = Object.freeze({
+          photo: ['M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M9 8.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 1 0 0-2.8z', 'M5 18l5-5 3.5 3.5L16 14l4 4'],
+          camera: ['M4 8h3.2L9 5.5h6L16.8 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 10a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8z'],
+          file: ['M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3'],
+        })
+        const openAttach = (plusButton) => {
+          const field = fileField(plusButton)
+          if (field === null) return false
+          const pick = (accept, capture) => () => {
+            try {
+              const set = (name, value) => { if (value === '') field.removeAttribute(name); else field.setAttribute(name, value) }
+              set('accept', accept); set('capture', capture)
+              field.click()
+            } catch (err) { /* the field went away */ }
+          }
+          const entry = (label, icon, accept, capture) => ({ label, icon: svgOf(ATTACH_ICONS[icon], 22), run: pick(accept, capture), now: true })
+          openRows(kt('Ajouter au message', 'Add to the message'), [
+            entry(kt('Photo', 'Photo'), 'photo', 'image/*', ''),
+            entry(kt('Appareil photo', 'Camera'), 'camera', 'image/*', 'environment'),
+            entry(kt('Fichier', 'File'), 'file', '', ''),
+          ])
+          return true
+        }
         const openPlus = (plusButton) => {
+          if (attachOnly()) return openAttach(plusButton)
           const home = onHome()
           const chips = home ? homeChips() : { mode: null, folder: null, access: chatAccess() }
           if (chips === null) return false
@@ -1167,16 +1196,7 @@ window.__ModuleLoader__.load({
           for (const d of paths) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.appendChild(path) }
           return svg
         }
-        /** « + New chat »: the Kybernos menu's own button does it (it keeps the chat's state), found by its class; the engine's brand button is the way when that plugin is not there. */
-        const startNewChat = () => {
-          try {
-            const b = document.querySelector('[data-slot="sidebar"] .kb4-newchat') || document.querySelector('[data-slot="sidebar"] [data-window-drag] > button')
-            if (b !== null && b !== undefined) b.click()
-          } catch (err) { /* no menu: nothing starts */ }
-          // the engine reuses the blank chat that is already open and focuses nothing then (and a page under the drawer is inert): the field is given the focus here (see giveComposerFocus)
-          try { giveComposerFocus(document, (fn, ms) => setTimeout(fn, ms)) } catch (err) { /* the engine's own focus, if any, stays the only one */ }
-        }
-        // ── The chat's header on a phone (mock-up of 2026-11-26): the title on one line (mobile.css), then « New chat » and « … ». The « … » menu does what the web's header does, through the web's own buttons
+        // ── The chat's header on a phone (mock-up of 2026-11-26): the title on one line (mobile.css), then « … » (« New chat » left it on 2026-11-26: it is in the menu). The « … » menu does what the web's header does, through the web's own buttons
         // (the Kybernos plugin's chat tools, kept in the page and not drawn on a phone): Pin and Rename. The engine cannot delete a chat and a public link needs a server that does not offer it, so neither is listed.
         let chatBar = null
         let chatMenu = null
@@ -1234,25 +1254,31 @@ window.__ModuleLoader__.load({
             const b = document.createElement('button')
             b.type = 'button'
             b.setAttribute('data-kb', key)
-            if (key === 'mobile-chat-new') b.setAttribute('data-kb-keyboard', '') // the person asks to write: the field it opens keeps the focus and the keyboard rises
             b.appendChild(svgOf(paths, 24))
             b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } run() })
             el.appendChild(b)
             return b
           }
-          make('mobile-chat-new', CHAT_ICONS.compose, () => { closeChatMenu(); startNewChat() })
           make('mobile-chat-more', CHAT_ICONS.more, () => { if (chatMenu !== null) closeChatMenu(); else openChatMenu() }).setAttribute('aria-haspopup', 'menu')
           document.body.appendChild(el)
           return el
+        }
+        // The engine names a chat with no message « New Session », in each of its languages: a person reads « New chat ».
+        const ENGINE_NEW_CHAT = Object.freeze(Object.values({ en: 'New Session', fr: 'Nouvelle séance', es: 'Nueva sesión', zh: '新会话', ja: '新しいセッション', de: 'Neue Sitzung', ru: 'Новая сессия', pt: 'Nova sessão' }))
+        const syncNames = () => {
+          try {
+            for (const el of document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"] span, [data-slot="conversation.session.header"] nav[aria-label] span')) {
+              const node = el.firstChild
+              if (node !== null && node.nodeType === 3 && el.childNodes.length === 1 && ENGINE_NEW_CHAT.indexOf(node.nodeValue) >= 0) node.nodeValue = kt('Nouveau chat', 'New chat')
+            }
+          } catch (err) { /* the engine's own title */ }
         }
         /** The bar is there in a conversation and on Home, in Simple (Kaby mode) as in Complete (a preset, not another app); not on a page of the menu. Home writes « New chat » where a chat has its title, and has no « … ». */
         const syncChatBar = (view) => {
           try {
             if (view !== 'chat' && view !== 'home') { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } return }
             if (chatBar === null) chatBar = buildChatBar()
-            const nc = chatBar.firstChild
             const more = chatBar.lastChild
-            mark(nc, 'aria-label', kt('Nouveau chat', 'New chat'))
             mark(more, 'aria-label', kt('Actions du chat', 'Chat actions'))
             const home = view === 'home'
             mark(chatBar, 'data-kbmob-title', home ? kt('Nouveau chat', 'New chat') : null)
@@ -1384,6 +1410,7 @@ window.__ModuleLoader__.load({
               : (document.querySelector('[data-slot="main"] .kb6-headrow') !== null ? 'page' : 'other'))
           if (root.getAttribute('data-kbmob-view') !== view) { root.setAttribute('data-kbmob-view', view); relabel() }
           syncChatBar(view)
+          syncNames()
           syncWhere()
         }
         // ── « Where Kybernos runs » (menu C2): a pill under the chat's title, « ● On Kaby's computer ˅ », drawn here and only when the shell lists `where` (it lists it when more than one place exists)
@@ -2202,9 +2229,10 @@ window.__ModuleLoader__.load({
           props !== undefined && props !== null && props.simple === true ? null : h('p', { className: 'kbapp-sub' }, kt('Le moteur de Kybernos tourne sur ce téléphone, dans l’app. Version ' + host.version + ' · ' + where() + '.', 'The Kybernos engine runs on this phone, inside the app. Version ' + host.version + ' · ' + where() + '.')),
           props !== undefined && props !== null && props.simple === true ? props.lead : (caps().indexOf('mode') >= 0 ? h(ModeCard, null) : null),
           // The model key is bring-your-own-key (the person's own Anthropic key): in Simple the models come from Kybernos Models, so the key card has no use there (owner, 2026-11-22). The full app on a phone keeps it.
-          // But the card's button is ALSO the only way from the Simple page to the app's own Settings screen (language, the agreement, models on this phone, the account server: `kybernos://settings`), now that the
-          // shell's floating gear is gone in Simple (native request, PAGE-REQUESTS.md §2): in Simple ONE row replaces it, with no word of a key.
-          props !== undefined && props !== null && props.simple === true ? h(Card, { kb: 'mobile-app-settings', title: kt('Réglages de l’app', 'App settings'), text: kt('Les réglages de l’app elle-même, que ce menu n’a pas : langue, accord d’utilisation, modèles sur ce téléphone, serveur du compte.', 'The settings of the app itself, which this menu does not have: language, the agreement, models on this phone, the account server.'), act: 'open-app-settings', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }) : h(Card, { kb: 'mobile-app-key', title: kt('Clé du modèle', 'Model key'), text: kt('Ta clé Anthropic est gardée dans le coffre sécurisé du téléphone (Trousseau sur iPhone, Keystore sur Android), jamais dans un fichier. Un changement de clé demande de fermer puis rouvrir l’app.', 'Your Anthropic key is kept in the phone’s secure storage (Keychain on iPhone, Keystore on Android), never in a file. A changed key needs the app closed and opened again.'), act: 'open-key', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
+          // The shell draws no floating gear over a page, in Simple or in the full app (native request, PAGE-REQUESTS.md §2; owner, rc5x): « App settings » is the way from the page to the app's own Settings
+          // screen (the agreement, models on this phone, background activity: `kybernos://settings`), in both.
+          h(Card, { kb: 'mobile-app-settings', title: kt('Réglages de l’app', 'App settings'), text: kt('Les réglages de l’app elle-même, que ce menu n’a pas : langue, accord d’utilisation, modèles sur ce téléphone, serveur du compte.', 'The settings of the app itself, which this menu does not have: language, the agreement, models on this phone, the account server.'), act: 'open-app-settings', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
+          props !== undefined && props !== null && props.simple === true ? null : h(Card, { kb: 'mobile-app-key', title: kt('Clé du modèle', 'Model key'), text: kt('Ta clé Anthropic est gardée dans le coffre sécurisé du téléphone (Trousseau sur iPhone, Keystore sur Android), jamais dans un fichier. Un changement de clé demande de fermer puis rouvrir l’app.', 'Your Anthropic key is kept in the phone’s secure storage (Keychain on iPhone, Keystore on Android), never in a file. A changed key needs the app closed and opened again.'), act: 'open-key', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
           props !== undefined && props !== null && props.simple === true && presetAppPage().log === false ? null : h(Card, { kb: 'mobile-app-log', title: kt('Journal du moteur', 'Engine log'), text: kt('Ce que dit le moteur, avec les clés masquées : utile pour comprendre un souci ou le partager.', 'What the engine says, with keys hidden: useful to understand a problem or to share it.'), act: 'open-log', button: kt('Afficher', 'Show'), onClick: () => open('log') }),
           h(Notices, null),
           h(Card, { kb: 'mobile-app-auto', title: kt('Automatisations sur le téléphone', 'Automations on this phone'), text: kt('Elles tournent pendant que l’app est ouverte ou vient d’être utilisée. Si le téléphone a suspendu l’app, une tâche arrivée à échéance attend et s’exécute dès que tu reviens. Pour une tâche à heure fixe, téléphone verrouillé, utilise un ordinateur cloud.', 'They run while the app is open or was just used. If the phone has suspended the app, a task that came due waits and runs as soon as you come back. For a task at a fixed time with the phone locked, use a cloud computer.') }))
@@ -2358,15 +2386,24 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const MODE_PATH = '/kybernos-mobile/mode'
       const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete'])
       const MODE_WORD = (v) => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; const x = w === 'advanced' ? 'complete' : w; return MODE_PREFS.indexOf(x) >= 0 ? x : null }
-      /** What the person reads, in the page's language: the name of a choice and the line under it. */
+      /** The presets « Display » offers: the Theme's list (`window.__KB_THEME_LOCKED__.display()`), else the two it ships. `mode` is the value kept. */
+      const displayList = () => {
+        try {
+          const l = window.__KB_THEME_LOCKED__
+          const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
+          const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete') && typeof x.name === 'string' && x.name !== '') : []
+          if (ok.length > 0) return ok
+        } catch (e) { /* no Theme bundle */ }
+        return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }]
+      }
+      const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : mode }
+      /** What the person reads, in the page's language: the name of a preset and the line under it. */
       const modeText = (id) => ({
         display: kt('Affichage', 'Display'),
-        auto: kt('Auto', 'Auto'), simple: kt('Simple', 'Simple'), complete: kt('Complet', 'Complete'),
-        autoSub: kt('Simple sur un téléphone tactile, Complet ailleurs.', 'Simple on a touch phone, Complete elsewhere.'),
-        simpleSub: kt('Menu court, étapes repliées.', 'Short menu, folded steps.'),
+        simpleSub: kt('Menu court, sans le raisonnement.', 'Short menu, no thinking shown.'),
         completeSub: kt('Menu complet, toutes les étapes.', 'Full menu, all steps.'),
-        now: (m) => kt('Actuellement : ', 'Currently: ') + (m === 'simple' ? kt('Simple', 'Simple') : kt('Complet', 'Complete')),
-        note: kt('Changer de mode ne fait rien perdre.', 'Switching modes loses nothing.'),
+        now: (m) => kt('Actuellement : ', 'Currently: ') + displayName(m),
+        note: kt('Changer d’affichage ne fait rien perdre.', 'Switching display loses nothing.'),
         reloading: kt('Rechargement…', 'Reloading…')
       })[id]
       /**
@@ -2444,7 +2481,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           openSheet: () => { try { return typeof hooks.openSheet === 'function' ? hooks.openSheet() : false } catch (e) { return false } }
         })
       }
-      /** The sheet « Display »: the three choices with a line each, what Auto means now, the note, and the way to the Theme page. A bottom sheet on a phone, a dialog elsewhere. */
+      /** The sheet « Display »: one choice per preset with a line each, the note, and the way to the Theme page. A bottom sheet on a phone, a dialog elsewhere. */
       const buildModeSheet = (doc, win, seam, openTheme) => {
         let box = null
         let off = null
@@ -2478,15 +2515,17 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const grab = doc.createElement('div'); grab.className = 'kbmob-modegrab'; panel.appendChild(grab)
           const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('display'); panel.appendChild(h)
           const group = doc.createElement('div'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'kbmob-mode-title'); panel.appendChild(group)
-          for (const id of MODE_PREFS) {
+          // A choice kept as « auto » shows the preset it gives on this device.
+          for (const d of displayList()) {
+            const id = d.mode
+            const checked = s.mode === id
             const b = doc.createElement('button')
             b.type = 'button'; b.className = 'kbmob-modeopt'; b.setAttribute('role', 'radio'); b.setAttribute('data-act', 'mode-' + id)
-            b.setAttribute('aria-checked', s.pref === id ? 'true' : 'false'); b.disabled = s.busy
-            b.tabIndex = s.pref === id ? 0 : -1
+            b.setAttribute('aria-checked', checked ? 'true' : 'false'); b.disabled = s.busy
+            b.tabIndex = checked ? 0 : -1
             const t = doc.createElement('span'); t.className = 'kbmob-modeopt-t'
-            const name = doc.createElement('b'); name.textContent = modeText(id); t.appendChild(name)
+            const name = doc.createElement('b'); name.textContent = d.name; t.appendChild(name)
             const sub = doc.createElement('span'); sub.textContent = modeText(id + 'Sub'); t.appendChild(sub)
-            if (id === 'auto' && s.pref === 'auto') { const now = doc.createElement('span'); now.className = 'kbmob-modenow'; now.setAttribute('data-kb', 'mode-now'); now.textContent = modeText('now')(s.mode); t.appendChild(now) }
             b.appendChild(t)
             const dot = doc.createElement('span'); dot.className = 'kbmob-modedot'; dot.setAttribute('aria-hidden', 'true'); b.appendChild(dot)
             b.addEventListener('click', () => { if (id === s.pref) { close(); return } seam.set(id).then(() => { if (box !== null && !seam.state().busy) close() }) })
@@ -2521,9 +2560,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       }
       /** The commands of the palette (⌘K's box, kybernos-search): « Display… » opens the sheet, one command per choice sets it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet) => {
-        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'simple', 'complete', 'complet', 'auto']
+        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'simple', 'complete', 'complet']
         const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(seam.state().mode), run: () => { sheet.open() } }]
-        for (const id of MODE_PREFS) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + modeText(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
+        for (const id of ['simple', 'complete']) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
         return list
       }
       let modeSeam = null
@@ -2956,6 +2995,77 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         let n = 0
         const run = () => { n += 1; if (composerFocusStep(doc) === 'done' || n >= COMPOSER_TRIES.max) return; later(run, COMPOSER_TRIES.every) }
         later(run, COMPOSER_TRIES.first)
+      }
+
+      // ── The Assistant display's chat (stored `simple`, at any width; owner, 2026-11-26) ──
+      // The reasoning is not shown, and while the answer is being written a small Kaby moves where the engine said « Deep diving for 6s ». Everything is
+      // behind `html[data-kb-mode="simple"]`: Cowork keeps the engine's chat. Approval requests and errors have their own boxes (they are not reasoning),
+      // and a turn that used tools keeps its summary line, so what was done stays readable. The Kaby is an SVG drawn here: no media file.
+      const ASSIST = 'html[data-kb-mode="simple"] '
+      const ASSIST_CHAT_CSS = [
+        ASSIST + '[data-chat-flow-kind="context"],' + ASSIST + '[data-chat-group-part="reasoning"]{display:none!important}',
+        // a group of steps that holds nothing but the context and the reasoning is not drawn at all; inside the others, the header that quotes the reasoning is not
+        ASSIST + '[data-step-process]:not(:has([data-chat-flow-kind]:not([data-chat-flow-kind="context"]):not([data-chat-group-part="reasoning"]))){display:none!important}',
+        ASSIST + '[data-step-process] [data-process-activity="thinking"]{display:none!important}',
+        ASSIST + '[data-chat-flow-kind="turn-process"]:has([data-turn-process-tool-calls="0"][data-turn-process-subagents="0"]){display:none!important}',
+        '.kb-kaby-writing{display:none}',
+        ASSIST + '[data-chat-running] > :not(.kb-kaby-writing){display:none!important}',
+        ASSIST + '[data-chat-running] > .kb-kaby-writing{display:flex;align-items:center;min-height:48px}',
+        '.kb-kaby-writing svg{display:block;overflow:visible;color:var(--dsw-alias-label-primary,currentColor)}',
+        '.kbk-face{fill:var(--dsw-alias-bg-base,white)}',
+        '.kbk-smile{fill:none;stroke:var(--dsw-alias-bg-base,white);stroke-width:2.2;stroke-linecap:round}',
+        '.kbk-mark{fill:var(--dsw-alias-brand-primary,royalblue)}',
+        '.kbk-head{animation:kbk-wbob 1.6s ease-in-out infinite}',
+        '.kbk-eye{transform-box:fill-box;transform-origin:center;animation:kbk-wblink 3.2s linear infinite}',
+        '.kbk-dot{animation:kbk-wdot 1.2s ease-in-out infinite}',
+        '.kbk-dot2{animation-delay:.18s}.kbk-dot3{animation-delay:.36s}',
+        '@keyframes kbk-wbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
+        '@keyframes kbk-wblink{0%,88%,100%{transform:scaleY(1)}93%{transform:scaleY(.12)}}',
+        '@keyframes kbk-wdot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-5px)}}',
+        '@media (prefers-reduced-motion:reduce){.kb-kaby-writing *{animation:none!important}.kbk-dot{opacity:.6}}'
+      ].join('\n')
+      const kabyWritingNode = (doc) => {
+        const NS = 'http://www.w3.org/2000/svg'
+        const s = (tag, attrs, kids) => { const el = doc.createElementNS(NS, tag); for (const k of Object.keys(attrs)) el.setAttribute(k, String(attrs[k])); for (const c of kids || []) el.appendChild(c); return el }
+        const box = doc.createElement('span')
+        box.className = 'kb-kaby-writing'
+        box.setAttribute('data-kb', 'kaby-writing')
+        box.setAttribute('role', 'status')
+        box.setAttribute('aria-label', kt('Kaby écrit', 'Kaby is writing'))
+        box.appendChild(s('svg', { viewBox: '0 0 80 40', width: 80, height: 40, 'aria-hidden': 'true', focusable: 'false' }, [
+          s('g', { class: 'kbk-head' }, [
+            s('rect', { x: 2, y: 3, width: 36, height: 34, rx: 14, fill: 'currentColor' }),
+            s('circle', { class: 'kbk-mark', cx: 8, cy: 15, r: 1.4 }), s('circle', { class: 'kbk-mark', cx: 8, cy: 20, r: 1.4, opacity: 0.72 }), s('circle', { class: 'kbk-mark', cx: 8, cy: 25, r: 1.4, opacity: 0.44 }),
+            s('rect', { class: 'kbk-face kbk-eye', x: 15, y: 13, width: 4, height: 7, rx: 2 }), s('rect', { class: 'kbk-face kbk-eye', x: 26, y: 13, width: 4, height: 7, rx: 2 }),
+            s('path', { class: 'kbk-smile', d: 'M17 26c3 3 8 3 11 0' })
+          ]),
+          s('circle', { class: 'kbk-dot', cx: 51, cy: 23, r: 3.2, fill: 'currentColor' }),
+          s('circle', { class: 'kbk-dot kbk-dot2', cx: 63, cy: 23, r: 3.2, fill: 'currentColor' }),
+          s('circle', { class: 'kbk-dot kbk-dot3', cx: 75, cy: 23, r: 3.2, fill: 'currentColor' })
+        ]))
+        return box
+      }
+      /** Mounts the rules and keeps a Kaby in the engine's « running » row. Idempotent; returns `{ stop }`. */
+      const startAssistantChat = (win, doc) => {
+        const style = doc.createElement('style')
+        style.setAttribute('data-kb', 'assistant-chat')
+        style.textContent = ASSIST_CHAT_CSS
+        doc.head.appendChild(style)
+        let queued = false
+        const pass = () => {
+          queued = false
+          try {
+            if (doc.documentElement.getAttribute('data-kb-mode') !== 'simple') return
+            for (const row of doc.querySelectorAll('[data-chat-running]')) if (row.querySelector(':scope > .kb-kaby-writing') === null) row.appendChild(kabyWritingNode(doc))
+          } catch (e) { /* the engine's own row stays */ }
+        }
+        let watch = null
+        try {
+          watch = new win.MutationObserver(() => { if (!queued) { queued = true; Promise.resolve().then(pass) } })
+          watch.observe(doc.body, { childList: true, subtree: true })
+        } catch (e) { watch = null }
+        pass()
+        return { stop: () => { try { if (watch !== null) watch.disconnect(); style.remove(); for (const n of doc.querySelectorAll('.kb-kaby-writing')) n.remove() } catch (e) { /* gone */ } } }
       }
 
       // ── Simple's small helper of its own: the composer's sentence. Everything else of Simple is the full app's screens, filtered by the locked preset
@@ -3551,6 +3661,8 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
             // every installation, and does nothing until that page is open.
             ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
+            // The Assistant display's chat, in a browser and in the app.
+            ctx.effect(() => { try { const w = startAssistantChat(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the Assistant chat')
           }
           // The body may not exist yet when the bundle activates.
           if (document.body) start()
@@ -3655,7 +3767,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
+        __test: { buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }

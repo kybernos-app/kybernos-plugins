@@ -440,7 +440,10 @@ const readWake = async () => {
       '@keyframes kbkc-spin{to{transform:rotate(360deg)}}',
       '@media (prefers-reduced-motion:reduce){.kbkc-spin{animation:none}}',
       '@media (max-width:760px){.kbkc-id,.kbkc-grid{flex-direction:column}.kbkc-provnav{width:auto}}',
-      '@media (max-width:560px){.kbkc-tabs{gap:0}.kbkc-tab{padding:0 6px;font-size:12.5px}}'
+      '@media (max-width:560px){.kbkc-tabs{gap:0}.kbkc-tab{padding:0 6px;font-size:12.5px}}',
+      // Video calls do not work on a phone: the section is not offered at phone width, nor in the phone app (the rank beats the list presentation's).
+      '@media (max-width:700px),(max-height:500px) and (pointer:coarse){:is(html,#kb-kc) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}}',
+      ':is(html.kb-app,#kb-kc.kb-app) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}'
     ].join('\n')
 
     // ── icons (inline, current colour) ─────────────────────────────────────────────────────────────────────────────────

@@ -104,31 +104,37 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     'trois blocs (compte · apparence · console), « Phone and channels » juste avant Settings')
   // Display (Auto · Simple · Complete): one row beside Appearance, in the signed-in menu and in the signed-out one, drawn only while kybernos-mobile's seam (`window.__KB_MODE__`) is there; it opens that bundle's sheet.
   assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\)\)/.test(clientSource), 'Display sits beside Appearance in both menus')
-  assert.ok(/menuDisplay: 'Affichage'/.test(clientSource) && /menuDisplay: 'Display'/.test(clientSource) && /displayComplete: 'Complet'/.test(clientSource) && /displayComplete: 'Complete'/.test(clientSource), 'fr/en')
+  assert.ok(/menuDisplay: 'Affichage'/.test(clientSource) && /menuDisplay: 'Display'/.test(clientSource) && !/displayAuto|displaySimple|displayComplete/.test(clientSource), 'fr/en: the row’s label here, the presets’ names from the Theme plugin')
   // The phone app's account menu (mock-up of 2026-11-26): the web's rows, minus what the app does not offer, and no row that would open a web page without the shell's screen.
   for (const hook of ['menu-space-settings', 'menu-website', 'menu-phone', 'menu-signup', 'menu-plans', 'menu-plan-manage']) assert.ok(clientSource.includes('html.kb-app .kbfp-menu :is(') && clientSource.includes('[data-kb="' + hook + '"]'), hook + ' is left out in the app')
   assert.ok(!/data-kbmob-caps~="(account|referral)"/.test(clientSource) && clientSource.includes('html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"])'), 'a plan row whose native screen the shell does not list is not drawn; Account and Referral are the web\'s own rows, drawn in every app')
   assert.ok(/choiceRow\('menu-appearance'/.test(clientSource) && /choiceRow\('menu-display'/.test(clientSource) && /themeSystem: 'System'/.test(clientSource) && /themeSystem: 'Système'/.test(clientSource), 'Appearance (Light, Dark, System) and Display (Auto, Simple, Complete) are rows of choices in the app')
   {
     const dm = clientSource.match(/const displayRow = \(entree\) => \{[\s\S]*?\n        \}\n/)
-    assert.ok(dm !== null, 'displayRow is where the test expects it')
-    const makeRow = (win) => new Function('window', 'h', 't', 'DisplayIcon', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null)
+    const cm = clientSource.match(/const displayChoices = \(\) => \{[\s\S]*?\n        \}\n/)
+    assert.ok(dm !== null && cm !== null, 'displayRow and displayChoices are where the test expects them')
+    const makeRow = (win) => {
+      const choices = new Function('window', 'return ' + cm[0].replace('const displayChoices = ', '').trim())(win)
+      return new Function('window', 'h', 't', 'DisplayIcon', 'displayChoices', 'appScreens', 'AppDisplayRow', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null, choices, () => null, () => null)
+    }
     const seen = []
     const entree = (...args) => { seen.push(args); return { row: args[0] } }
     const opened = []
-    const seam = (pref) => ({ state: () => ({ pref }), openSheet: () => { opened.push(pref); return true } })
+    const seam = (mode) => ({ state: () => ({ mode }), openSheet: () => { opened.push(mode); return true } })
     assert.equal(makeRow({})(entree), null, 'no seam (the Mobile bundle is off): no row')
-    assert.equal(makeRow({ __KB_MODE__: { state: () => ({ pref: 'auto' }) } })(entree), null, 'a seam that cannot open the sheet: no row')
+    assert.equal(makeRow({ __KB_MODE__: { state: () => ({ mode: 'simple' }) } })(entree), null, 'a seam that cannot open the sheet: no row')
     assert.equal(makeRow({ __KB_MODE__: { openSheet () {}, state: () => { throw new Error('boom') } } })(entree), null, 'a seam that throws: no row, no error')
     assert.deepEqual(seen, [], 'nothing was drawn by those')
     const row = makeRow({ __KB_MODE__: seam('simple') })(entree)
     assert.equal(row.row, 'display', 'the row is the entry « display » (the data-kb hook the menus\' arrangement knows)')
     assert.equal(seen[0][2], 'menuDisplay', 'its label')
-    assert.equal(seen[0][4].tail, 'displaySimple', 'its tail says the choice')
+    assert.equal(seen[0][4].tail, 'Assistant', 'its tail names the preset on screen')
     seen[0][3]()
     assert.deepEqual(opened, ['simple'], 'a tap opens the sheet')
-    makeRow({ __KB_MODE__: seam('complete') })(entree); makeRow({ __KB_MODE__: seam('auto') })(entree)
-    assert.deepEqual([seen[1][4].tail, seen[2][4].tail], ['displayComplete', 'displayAuto'], 'Complete and Auto too')
+    makeRow({ __KB_MODE__: seam('complete') })(entree)
+    assert.equal(seen[1][4].tail, 'Cowork', 'the other preset')
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEME_LOCKED__: { display: () => [{ mode: 'simple', name: 'Asistente' }, { mode: 'complete', name: 'Cowork' }] } })(entree)
+    assert.equal(seen[2][4].tail, 'Asistente', 'the Theme plugin’s own list wins')
   }
   assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
   assert.ok(/menuPhone: 'Phone and channels'/.test(clientSource) && /menuPhone: 'Téléphone et canaux'/.test(clientSource), 'fr/en')

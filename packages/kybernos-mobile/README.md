@@ -33,7 +33,7 @@ What Kaby mode itself adds is **one declarative list**, `kaby-mode.mjs` (`KABY_S
 Shown (`KABY_SHOW`):
 
 - `conversation`: Kaby's chat, opened with no tap (the kyber bundle recognises the switch);
-- `chat-header`: the chat's title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), the same header as in the full app (mock-up of 2026-11-26; until then Simple drew no header at all);
+- `chat-header`: the chat's title on one line; on a phone, beside it « … » (Pin, Rename; « New chat » left the header on 2026-11-26, it is in the menu), the same header as in the full app (mock-up of 2026-11-26; until then Simple drew no header at all);
 - `composer`: the message field, attach and send;
 - `answers`: the answers, with copy and the rating;
 - `approval`: DSH's own approval card, answered in the page;
@@ -76,7 +76,9 @@ The connection card, the notification triggers and the messages to the shell are
 
 Checks: `node packages/kybernos-mobile/test-kaby-mode.mjs` (the list, the switch, the messages, the card, the triggers, on a fake DOM) and `source scripts/sandbox/env.sh && node scripts/check-kaby-mode-live.mjs --out <dir>` (a real DSH in the sandbox at 390 px with a stub model, the shell played by the script; screenshots in `<dir>/shots`).
 
-## The display mode: Simple or Complete (2026-11-24)
+## The display: Assistant or Cowork (2026-11-24, renamed 2026-11-26)
+
+A person sees two presets, **Assistant** (kept as `simple`) and **Cowork** (kept as `complete`), listed by the Theme plugin (`window.__KB_THEME_LOCKED__.display()`); the code and the stored values below keep the words « Simple » and « Complete ». There is no « Auto » choice any more: a person who never chose gets the preset the device gives, and an old stored `auto` is still read.
 
 **One mode, two effects.** Simple or Complete drives (1) the navigation preset (the locked « Simple » arrangement of the main menu, the account menu and the Settings pages: the Kybernos plugin follows `kb-simple`) and (2) the technical view (the agent's thinking, commands and tool calls, folded: the `kaby-mode.mjs` rows whose `scope` is `mode`). It is **stored per account** (the DSH folder: `mobile-mode.json`, route `/kybernos-mobile/mode`: a read needs the Origin, a write also needs DSH's signed browser session, and one made through the phone link is refused), not per device.
 
@@ -88,15 +90,23 @@ Checks: `node packages/kybernos-mobile/test-kaby-mode.mjs` (the list, the switch
 | Host | where the page runs: the Kybernos app's WebView (`KybernosHost/<v> (ios\|android)`, class `kb-kaby` when it carries `KabyMode/<n>`), a phone browser, a computer | the user agent |
 | Mode | Simple or Complete | `mode.mjs`, class `kb-simple`, `data-kb-mode`, `data-kb-mode-pref`, `data-kb-mode-source` |
 
-The web on a computer is **not** a mobile preset: under Auto it is Complete whatever the width of its window.
+The web on a computer is **not** a mobile preset: with no choice it is Cowork whatever the width of its window.
+
+### What the Assistant display changes in a chat (2026-11-26)
+
+Behind `html[data-kb-mode="simple"]`; the first two at any width, the third on a phone (and in Kaby mode):
+
+- the model's **reasoning is not drawn**; approval requests, questions and errors are separate blocks and stay;
+- while an answer is being written, a small **animated Kaby** (inline SVG) stands where the engine's running line was; it is still with `prefers-reduced-motion`;
+- the composer's **« + » offers three rows only: Photo, Camera, File**, driving the engine's own file field, and raises no keyboard. The engine's commands stay in Cowork, and typing « / » still shows them. « Camera » on a real phone needs the app build to declare the camera query (Android) and its usage sentence (iOS).
 
 ## Phone runtime prompt (`index.js`, `onPhoneHost`)
 
 Strictly when the engine runs on the phone (`ios` or `android`, checked by `onPhoneHost()`), the host registers a `systemPrompt.context` chunk (`kybernos:phone-runtime`, order `115`, fail-open if the seam is absent) for every chat on the phone engine. It tells the model that it is running on a phone where external programs, subprocesses and standalone CLIs (such as Node) cannot start, not to propose or retry external CLI commands, to explain plainly that a remote or cloud Kybernos computer is needed, and never to promise automatic routing. Nothing is registered on desktop (`darwin`, `linux`, `win32`).
 
-**Auto, once per load, in this order** (`bootMode` in `mode.mjs`, written in the head before the first paint, never re-evaluated, the width never read): an explicit choice, then inside the app the shell's word (` KabyMode/<n>` = Simple, none = Complete), then a touch device (touch points and a coarse primary pointer) = Simple, else Complete. `data-kb-mode-source` says which one answered (`choice`, `shell`, `touch`, `default`).
+**With no choice, once per load, in this order** (`bootMode` in `mode.mjs`, written in the head before the first paint, never re-evaluated, the width never read): an explicit choice, then inside the app the shell's word (` KabyMode/<n>` = Simple, none = Complete), then a touch device (touch points and a coarse primary pointer) = Simple, else Complete. `data-kb-mode-source` says which one answered (`choice`, `shell`, `touch`, `default`).
 
-**Where to switch** (both go through the seam `window.__KB_MODE__`: `state()`, `set(pref)`, `subscribe()`, `wouldBe(pref)`, `openSheet()`, the window event `kb-mode-change`): a **Display row** in the account menu next to Appearance (kybernos-cloud), and a **command** in the ⌘K palette (kybernos-search, through `window.__KB_COMMANDS__`). The row and the commands open the **sheet « Display »** (three choices, what Auto means now, a link to Settings › Theme): a bottom sheet on a phone, a dialog on a computer. A choice that changes the mode keeps the choice (the page's copy at once, the account's store right after, at most 1.5 s), tells the shell (`set-mode`, contract section 9b) and reloads; a choice that leaves the mode as it is changes nothing on screen.
+**Where to switch** (both go through the seam `window.__KB_MODE__`: `state()`, `set(pref)`, `subscribe()`, `wouldBe(pref)`, `openSheet()`, the window event `kb-mode-change`): a **Display row** in the account menu next to Appearance (kybernos-cloud), and a **command** in the ⌘K palette (kybernos-search, through `window.__KB_COMMANDS__`). The row opens the **sheet « Display »** (one choice per preset with a line each, a link to Settings › Theme); the palette has one command per preset: a bottom sheet on a phone, a dialog on a computer. A choice that changes the mode keeps the choice (the page's copy at once, the account's store right after, at most 1.5 s), tells the shell (`set-mode`, contract section 9b) and reloads; a choice that leaves the mode as it is changes nothing on screen.
 
 The sheet's rules come from the host in the head (`mode.mjs`, not `mobile.css`, which is the phone's alone), with system colours as the fallback, so it reads in light and dark at any width.
 
@@ -129,8 +139,8 @@ drew under the iPhone's home indicator.
   `data-kbmob-lead`; the title is the page's `h1`, else the largest text of its first 110 px).
 - **Header** (700 px and below): one row of 56 px (DSH gives it 76 px for two rows). Agent Team, share, chat ID, video call and call
   settings are **parked** (rendered, invisible, one pixel: DSH's popovers keep an anchor); "Open in Finder" is dropped.
-- **Chat header on a phone** (600 px and below, mock-up of 2026-11-26): the menu button, the title on one line, « New chat »
-  and « … » (drawn by `client.js`). « … » holds **Pin / Unpin** and **Rename**, done by the web's own buttons (the core
+- **Chat header on a phone** (600 px and below, mock-up of 2026-11-26): the menu button, the title on one line and « … »
+  (drawn by `client.js`; no « New chat » there since 2026-11-26: it is the first row of the menu). « … » holds **Pin / Unpin** and **Rename**, done by the web's own buttons (the core
   plugin's chat tools, kept in the page). No « Delete » (the engine deletes no chat; Archive stays in the drawer's row menu)
   and no « Share chat » (public links need a server that does not offer them). The tabs (while Chat is the view), the session
   panel, « More actions », the right sidebar's button and the chips are not drawn; a call that is on keeps its hang-up.
@@ -300,9 +310,9 @@ Everything is the engine's own tree re-ordered by CSS plus a few nodes of ours (
 - **The drawer** is the whole screen. Head: the wordmark, the search icon and a cross of our own (`.kbmob-drawerclose`). Then, in **one scrolling area**: the web's « New chat » button (`.kb4-newchat`) first, then the destinations of the preset
   (Automations, Apps, and in Complete Skills, AI Agent Teams, Creations), « Workspaces » (a tap filters the chats below, a second tap clears it), « Pinned » and « Recents ». Every item is one line, icons kept: no « … » or « + » on a row, a **long press**
   opens its menu as a bottom sheet (the engine's own context menu; the pins have theirs). The workspace header's buttons and the engine's pinned panels are not drawn. Code review is not listed.
-- **At the foot, the account line** (`data-kb="account-row"`: avatar, name, plan and share used), drawn by kybernos-cloud in its own footer card, or the sign-in card. No dock, no Auto / Simple / Complete selector (it stays in the account menu's Display row).
+- **At the foot, the account line** (`data-kb="account-row"`: avatar, name, plan and share used), drawn by kybernos-cloud in its own footer card, or the sign-in card. No dock, no display selector (it stays in the account menu's Display row).
 - **The account menu** is the web's own, opened by that line: on a phone it is drawn on `<body>` as a bottom sheet (`railBox`), so no ancestor of the drawer has to be lifted; Back closes the sheet and leaves the drawer.
-  Inside the app it holds: the plan card with the share used, Upgrade, Account, Referral, Appearance (Light, Dark, System) and Display (Auto, Simple, Complete) as rows of choices, Settings, Help, Send feedback, Sign out.
+  Inside the app it holds: the plan card with the share used, Upgrade, Account, Referral, Appearance (Light, Dark, System) and Display (Assistant, Cowork) as rows of choices, Settings, Help, Send feedback, Sign out.
   Team settings, Website, Phone and channels, « create » and « join » a team and the signed-out web rows are not drawn; the spaces are listed only when there is more than one.
   **Account and Referral** open the pages of the chat's Settings, as on the web. **Sign out and the plan rows** are drawn by the shell when it lists `signout` / `plans`: the page stops the web's act (capture phase), closes the menu and opens `kybernos://…`; a plan row whose screen is not listed is not drawn. A row that opens a page puts the drawer away.
   A locked preset still hides what it hides (the phone's Simple leaves Upgrade out).

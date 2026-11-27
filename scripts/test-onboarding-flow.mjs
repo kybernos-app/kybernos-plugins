@@ -32,6 +32,9 @@ const eq = (label, got, want) => {
   if (!ok) { fails++; console.log('FAIL', label, '| got', JSON.stringify(got), '| want', JSON.stringify(want)) } else console.log('ok  ', label)
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15))
+// What a person reads for a skill (« draft-outreach » → « Draft outreach »): the switches are labelled with it, the install calls carry the raw name.
+const readable = (name) => { const s = String(name || '').replace(/[-_]+/g, ' ').trim(); return s === '' ? '' : s.charAt(0).toUpperCase() + s.slice(1) }
+const rawName = (c) => c.body.name || (c.body.task && c.body.task.name) || c.body.id
 
 /** One run: a page, a host that records every call, and the controls a person has. */
 const run = async (opts = {}) => {
@@ -123,7 +126,7 @@ const run = async (opts = {}) => {
   await settle(); await settle()
   const done = r.installs()
   eq('the tap on the first task installs the rest', done.length, switches.length - 1)
-  eq('the switched-off item is not installed', done.some((c) => (c.body.name || (c.body.task && c.body.task.name)) === offName), false)
+  eq('the switched-off item is not installed', [offName !== null && offName !== '', done.some((c) => readable(rawName(c)) === offName)], [true, false])
   eq('automations are created switched off, approvals « ask »', done.filter((c) => c.path === '/kybernos/tasks').every((c) => c.body.task.active === false && c.body.task.approvals === 'ask'), true)
   eq('the first run is saved once, with the field', r.posted.filter((p) => p.action === 'complete').map((p) => p.profil), ['edu'])
   eq('a new person gets the low-cost starting model', r.calls.filter((c) => c.path === '/kybernos/model/auto').map((c) => c.body.starter === true), [true])
@@ -136,7 +139,10 @@ const run = async (opts = {}) => {
   const probe = await run({ ready: 'cloud' })
   await probe.field('edu'); await probe.goal(); await probe.click(probe.byText(probe.T('kit.see')))
   const first = probe.$$('button[role="switch"]')[0].getAttribute('aria-label')
-  const r = await run({ ready: 'cloud', failing: [first] })
+  await probe.click(probe.$('[data-ob-first="run"]')); await settle(); await settle()
+  const firstRaw = probe.installs().map(rawName).find((n) => readable(n) === first)
+  eq('the first row of the kit is an install, named for a person', [typeof firstRaw, firstRaw !== first], ['string', true])
+  const r = await run({ ready: 'cloud', failing: [firstRaw] })
   await r.field('edu'); await r.goal()
   await r.click(r.$('[data-ob-first="run"]'))
   await settle(); await settle()

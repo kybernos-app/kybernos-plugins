@@ -198,10 +198,10 @@ html[dir="rtl"] .kbln-sw input:checked+i::after{transform:translateX(-16px)}
    The mock is pure CSS on a 12 s loop; the BASE style of every animated part is the
    final state (language ready and in use), which is also what reduced motion shows. */
 /* The « ? How it works » pill: the same look as the Suite's (kybernos-hub), so every page has one form of the button; the panel it opens is this page's own. */
-.kbln-help-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.kbln-help-btn:hover,.kbln-help-btn[aria-expanded="true"]{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
-.kbln-help-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kbln-help-q{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.kbln-help-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
+.kbln-help-btn:hover,.kbln-help-btn[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}
+.kbln-help-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.kbln-help-q{font-size:16px;font-weight:600;line-height:1}
 .kbln-help{display:flex;flex-wrap:wrap;gap:20px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);align-items:center}
 .kbln-help-text{display:flex;flex-direction:column;gap:12px;min-width:0;flex:1 1 260px}
 .kbln-help-h{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -294,6 +294,15 @@ html[dir="rtl"] .kbln-sl-vl,html[dir="rtl"] .kbln-fsmeta,html[dir="rtl"] .kbln-p
 html[dir="rtl"] code,html[dir="rtl"] pre{direction:ltr;unicode-bidi:isolate;text-align:left}
 html[dir="rtl"] .kbln-page{direction:rtl}
 @media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:46px}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:1fr 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
+/* A phone (owner, 2026-11-26, « responsiveness »): the page's type follows the phone's, the tabs and « Add a language » take the width, a row's buttons share it at a finger's height, and a list with no frame around it. */
+@media (max-width:600px){
+.kbln-page{gap:16px}.kbln-bar-row{gap:10px}.kbln-tabs{flex:1}.kbln-tab{flex:1;height:40px;font-size:var(--kbmob-t-min,15.5px)}
+.kbln-bar-row>.kbln-btn{flex:1 1 100%}
+.kbln-btn{height:44px;padding:0 14px;border-radius:12px;font-size:var(--kbmob-t-min,15.5px)}.kbln-btn.icon{width:44px;padding:0}
+.kbln-langs{border:0;background:transparent}.kbln-lang{padding:14px 0}.kbln-lang.on{padding-inline-start:12px}
+.kbln-lang-name{font-size:var(--kbmob-t-sub,17px)}.kbln-lang-en,.kbln-lang-meta,.kbln-hint,.kbln-al,.kbln-state,.kbln-prog-line{font-size:var(--kbmob-t-min,15.5px)}.kbln-state{height:32px}
+.kbln-lang-act{flex-wrap:wrap;padding-inline-start:46px}.kbln-lang-act>.kbln-btn:not(.icon){flex:1 1 auto}
+}
 `
 
       // ══════════════════════════════════════════════════════════════════════
