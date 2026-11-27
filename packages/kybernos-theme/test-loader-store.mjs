@@ -13,7 +13,7 @@ import {
   createLoaderStore, handleLoaderStore, serveLoaderStore, sanitizeLoader, sanitizeSettings, sanitizeWords, svgProblem, decodeEntities,
   LIMITS, MAX_BODY_BYTES, DEFAULT_SETTINGS,
 } from './loader-store.mjs'
-import { apply, bootSheetRows, resetBootSheet, resolveDshHome, sameOriginLax, sameOriginStrict, serveLottie, LOTTIE_FILE, ROUTES, SEEDED_SKILLS, SKILLS_DIR } from './index.js'
+import { apply, bootSheetRows, resetBootSheet, resolveDshHome, sameOriginLax, sameOriginStrict, serveLottie, serveFont, FIGTREE_ROUTES, LOTTIE_FILE, ROUTES, SEEDED_SKILLS, SKILLS_DIR } from './index.js'
 import { writeBoot } from './boot-store.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -646,9 +646,9 @@ console.log('host plugin (index.js) with a fake ctx')
     try { apply(ctx) } catch (e) { threw = e }
     check('apply does not throw', threw === null)
     check('it waits for the webServer service (ctx.inject([\'webServer\']))', JSON.stringify(ctx.injected) === JSON.stringify(['webServer']))
-    check('it registers exactly five exact routes (loader store, theme library, gallery, boot sheet, Lottie)', registered.length === 5 && registered.every((r) => r.kind === 'exact' && typeof r.handler === 'function') && registered.map((r) => r.path).sort().join() === [ROUTES.boot, ROUTES.gallery, ROUTES.lottie, ROUTES.presets, ROUTES.store].sort().join(), JSON.stringify(registered.map((r) => r.path)))
+    check('it registers exactly nine exact routes (loader store, theme library, gallery, boot sheet, Lottie, the four files of the default font)', registered.length === 9 && registered.every((r) => r.kind === 'exact' && typeof r.handler === 'function') && registered.map((r) => r.path).sort().join() === [ROUTES.boot, ROUTES.gallery, ROUTES.lottie, ROUTES.presets, ROUTES.store, ...FIGTREE_ROUTES.map((f) => f.path)].sort().join(), JSON.stringify(registered.map((r) => r.path)))
     check('the paths are the documented ones', ROUTES.store === '/kybernos-theme/loader-store' && ROUTES.presets === '/kybernos-theme/preset-store' && ROUTES.gallery === '/kybernos-theme/gallery' && ROUTES.boot === '/kybernos-theme/boot' && ROUTES.lottie === '/kybernos-theme/vendor/lottie.js')
-    check('each registration goes through ctx.effect, with a label (five routes and the boot sheet)', effects.length === 6 && effects.every((l) => typeof l === 'string' && l.startsWith('kybernos-theme:')), effects.join())
+    check('each registration goes through ctx.effect, with a label (nine routes and the boot sheet)', effects.length === 10 && effects.every((l) => typeof l === 'string' && l.startsWith('kybernos-theme:')), effects.join())
 
     const store = registered.find((r) => r.path === ROUTES.store).handler
     let res = await send(store, { method: 'POST', headers: sameOrigin, body: { op: 'put-loader', loader: rec({ id: 'host1' }) } })
@@ -697,6 +697,25 @@ console.log('host plugin (index.js) with a fake ctx')
     check('a missing runtime file is a 404 JSON', missing.status === 404 && JSON.parse(missing.body).ok === false)
     check('the vendored file is Lottie 5.12.2 light, and NOTICES.md pins its hash', bytes.length > 100_000 && bytes.length < 250_000 && bytes.toString('utf8').includes('5.12.2') && readFileSync(join(HERE, 'vendor', 'NOTICES.md'), 'utf8').includes(createHash('sha256').update(bytes).digest('hex')))
     check('lottie_light has no expression engine to abuse', !/\beval\(|new Function/.test(bytes.toString('utf8')))
+
+    // the default font: four files of the plugin, served by the machine (no font service)
+    const notices = readFileSync(join(HERE, 'vendor', 'NOTICES.md'), 'utf8')
+    for (const font of FIGTREE_ROUTES) {
+      const handler = registered.find((r) => r.path === font.path).handler
+      const data = readFileSync(font.file)
+      res = await send(handler, { method: 'GET', headers: sameOrigin })
+      check('the font route serves ' + font.name + ' byte for byte, as a WOFF2, cached with an ETag', res.status === 200 && Buffer.compare(res.body, data) === 0 && res.headers['content-type'] === 'font/woff2' && res.headers['content-length'] === String(data.length) && /max-age=\d{6,}/.test(res.headers['cache-control']) && /^"[0-9a-f]{32}"$/.test(res.headers.etag) && res.headers['x-content-type-options'] === 'nosniff', JSON.stringify(res.headers))
+      check('… a WOFF2 whose hash NOTICES.md pins', data.toString('latin1', 0, 4) === 'wOF2' && notices.includes(createHash('sha256').update(data).digest('hex')))
+    }
+    const aFont = registered.find((r) => r.path === FIGTREE_ROUTES[0].path).handler
+    res = await send(aFont, { method: 'GET', headers: { origin: 'http://evil.example' } })
+    check('a font read from a foreign origin is refused: 403', res.status === 403)
+    res = await send(aFont, { method: 'POST', headers: sameOrigin })
+    check('POST on a font is 405', res.status === 405)
+    const noFont = fakeRes()
+    serveFont(fakeReq({ method: 'GET' }), noFont, join(root, 'nope', 'x.woff2'))
+    check('a missing font file is a 404 JSON', noFont.status === 404 && JSON.parse(noFont.body).ok === false)
+    check('the licence ships beside the files', /SIL OPEN FONT LICENSE Version 1\.1/i.test(readFileSync(join(HERE, 'vendor', 'figtree', 'OFL.txt'), 'utf8')))
 
     // seeding
     check('apply seeded the shipped skills into <DSH_HOME>/skills/<name>/SKILL.md', SEEDED_SKILLS.every((n) => existsSync(join(hostHome, 'skills', n, 'SKILL.md')) && readFileSync(join(hostHome, 'skills', n, 'SKILL.md'), 'utf8') === readFileSync(join(SKILLS_DIR, n, 'SKILL.md'), 'utf8')), SEEDED_SKILLS.join())
@@ -753,11 +772,11 @@ console.log('host plugin (index.js) with a fake ctx')
     threw = null
     try { apply(boom.ctx) } catch (e) { threw = e }
     check('a register that throws does not escape apply', threw === null && errors.length >= 1, errors.join(' | '))
-    check('… each route is tried on its own (all five reported)', errors.filter((e) => /not mounted/.test(e)).length === 5, errors.join(' | '))
+    check('… each route is tried on its own (all nine reported)', errors.filter((e) => /not mounted/.test(e)).length === 9, errors.join(' | '))
     const first = fakeCtx({ throwOn: (r) => r.path === ROUTES.store })
     threw = null
     try { apply(first.ctx) } catch (e) { threw = e }
-    check('one failing route does not stop the others', threw === null && first.registered.length === 4 && first.registered.every((r) => r.path !== ROUTES.store) && first.registered.some((r) => r.path === ROUTES.lottie))
+    check('one failing route does not stop the others', threw === null && first.registered.length === 8 && first.registered.every((r) => r.path !== ROUTES.store) && first.registered.some((r) => r.path === ROUTES.lottie))
     threw = null
     try { apply(fakeCtx({ injectThrows: true }).ctx) } catch (e) { threw = e }
     check('ctx.inject throwing does not escape apply', threw === null)

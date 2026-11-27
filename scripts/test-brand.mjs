@@ -108,7 +108,7 @@ eq('same brand: null against a brand', mod.kbBrandSame(null, { name: 'A', logo: 
 /* ── 6. The client really wires the block in (static) ─────────────────────── */
 eq('the old circle logo is gone', src.includes('KB_LOGO_RED') || src.includes('KybernosLogo'), false)
 eq('the old bubble pastille is gone (one K in the product)', /rx="8" fill="' \+ KB_BRAND_RED|9\.5,61 24,56\.5/.test(src), false)
-eq('the wizard draws the brand\'s K, not a copy of its own', /KB_BRAND_VIEWBOX \+ '" style="height:/.test(src) && !src.includes('KB_OB_MARK'), true)
+eq('the wizard draws the brand\'s K, not a copy of its own', /<svg viewBox="' \+ KB_BRAND_VIEWBOX \+ '" aria-hidden="true">' \+ KB_BRAND_INNER/.test(src) && !src.includes('KB_OB_MARK'), true)
 eq('the sidebar mark slot is shadowed', /name: 'sidebar\.brand\.mark', priority: -1 \}, KybernosSidebarMark/.test(src), true)
 eq('the sidebar name slot is shadowed', /name: 'sidebar\.brand\.name', priority: -1 \}, KybernosSidebarName/.test(src), true)
 eq('the contract for other bundles is published', src.includes('window.__KB_BRAND__ = {'), true)

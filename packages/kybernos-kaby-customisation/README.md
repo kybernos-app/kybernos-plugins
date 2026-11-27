@@ -4,7 +4,7 @@
 
 ## Where to find it
 
-- **Settings › Kaby.** The same page opens from the portrait that heads the strip above Kaby's chat.
+- **Settings › Kaby.** The same page opens from the face that heads the strip above Kaby's chat.
 
 ## Five tabs, so the page is never long
 
@@ -15,9 +15,15 @@ person comes back. Nothing is stored about the open tab. The live check (`script
 
 ## What it does, in six blocks (the first three the way Agent Teams draws a member)
 
-1. **Identity.** The name (an alias: the product stays Kaby elsewhere; 24 characters, letters, digits, spaces and apostrophes, no reserved word such
-   as Kybernos or Claude), the words that describe the look, and a portrait: **Generate** (the image model of the person's Models, through the core's
-   `POST /kybernos/image/generate`, about $0.04) or **Import** (PNG, JPEG or WebP, 4.5 MB, with a « I have the right to use this image » tick). **Use the K** goes back to the monogram (the default; « K in use » when it already is): three avatars, one explicit choice each.
+1. **Identity.** **Character** (owner, 2026-11-27): one face at a time, picked in a row of buttons: **Classic** (the character born from the three dots of the mark, the default), **Pebble**,
+   **Spark**, **Night**, **Sprout**, **Scholar** (drawn variants, inline SVG, no media file, each keeping the three dots), and **Your image**. The name (an alias: the product stays Kaby
+   elsewhere; 24 characters, letters, digits, spaces and apostrophes, no reserved word such as Kybernos or Claude). To make **Your image**: the words that describe the look, then **Generate**
+   (the image model of the person's Models, through the core's `POST /kybernos/image/generate`, about $0.04) or **Import** (PNG, JPEG or WebP, 4.5 MB, with a « I have the right to use this
+   image » tick). A picture just kept becomes the face; picking a drawn character keeps the picture for later; **Remove image** deletes it.
+
+   The drawings are ONE component, in kybernos-plugin's first-run section (`KB_KABY_FACES`, published as `window.__KB_KABY_FACE__ = { ids(), who(), group(doc, x, y, scale, who), svg(doc, who, size) }`);
+   the host's list (`KABY_FACES` in `kaby-host.mjs`, which checks what is saved) and this page's (`FACE_IDS`) name the same ids, and a test keeps the three equal. Adding a face: one id in the three
+   lists, one branch in `kbKabyDraw`, one label here.
 2. **Voice** (two cards, item 17 of the mobile list). **Kybernos voices**: the app voice, then a short list of the voices the app's engines offer
    (`GET /kybernos/tts/voices`): the person's language first, five at most (`PILLS_SHOWN`), the Mac's novelty voices (Bells, Bubbles… `NOVELTY_VOICES`) left out
    unless nothing else speaks the language, each row with the language said in words and its own **Listen** (`POST /kybernos/tts/speak`). Every other voice sits
@@ -53,13 +59,15 @@ person comes back. Nothing is stored about the open tab. The live check (`script
 
 ## What it stores and where
 
-`<DSH home>/kybernos/kybernos-kaby-customisation/` (folder 0700, files 0600): `profile.json` (name, look, voice pick, face choice and the records of the
-portrait and the custom voice), `portrait.bin` (the picture), `voice-sample.bin` (the sample). No key is stored yet (no provider is available).
+`<DSH home>/kybernos/kybernos-kaby-customisation/` (folder 0700, files 0600): `profile.json` (name, the face shown (`character`: a drawn id, `own`, or null for « not chosen »), look, voice pick,
+video-call face choice and the records of the portrait and the custom voice), `portrait.bin` (the picture), `voice-sample.bin` (the sample). No key is stored yet (no provider is available).
+A profile written before the choice existed shows its picture, as before.
 
 ## For the other bundles
 
-- **Client seam**: `window.__KB_KABY__ = { profile(), subscribe(fn), refresh(), open() }`. `profile()` is the public profile (name, look, `portrait.url`,
-  voice, face) or `null` until it is read; `open()` shows Settings › Kaby.
+- **Client seam**: `window.__KB_KABY__ = { profile(), subscribe(fn), refresh(), open() }`. `profile()` is the public profile (name, `character`, look, `portrait.url`, `ownPortrait`,
+  voice, face) or `null` until it is read; `open()` shows Settings › Kaby. `portrait` is the picture ONLY when it is the face shown (what every place that draws Kaby reads); `ownPortrait` is
+  the picture kept, shown or not.
 - **Host seam**: `globalThis[Symbol.for('kybernos.kabyProfile')]()` returns the same public profile, for a host-side reader (Kaby's identity text, the
   call worker's dispatch). No bundle imports another.
 - **Routes** (`/kybernos-kaby-customisation/`): `GET profile`, `POST profile` `{ patch }`, `GET portrait`, `POST portrait`, `POST portrait/remove`,
@@ -67,8 +75,10 @@ portrait and the custom voice), `portrait.bin` (the picture), `voice-sample.bin`
 
 ## Where what you choose shows up
 
-- **The sidebar row and the strip above Kaby's chat** show the name and the portrait (the client seam above and the window event `kb-kaby-profile`); a click on the
+- **The sidebar row, the strip above Kaby's chat and the Kaby page** show the name and the face chosen here (the client seams above and the window event `kb-kaby-profile`); a click on the
   strip opens this page. The row still opens Kaby's chat.
+- **While an answer is written** on the Assistant display, that face bobs and blinks (a picture: its ring breathes) beside three dots, and the composer says « Ask <name> » (kybernos-mobile).
+- **The first run**, replayed, draws that face and calls Kaby by that name (kybernos-plugin). The very first one draws the classic character: nothing is chosen yet.
 - **Kaby's identity text** (the native DSH chat on this computer) says the name: « You are Léa (the product is called Kaby), the person's own assistant… », read from the host
   seam at each request, so a new name is heard at the next message. The name is checked again where it enters the prompt (`aliasOf` in kybernos-cloud's
   `kyby-identity.mjs`: letters, digits, spaces and a few marks, 24 characters, never the product's own name).

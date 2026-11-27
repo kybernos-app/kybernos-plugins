@@ -135,7 +135,7 @@ plus `.json`. Known keys only; anything else makes the pack refused:
 The rules, all checked when the plugin is read:
 
 - `order` is 50 to 98 for a plugin (a lower or higher number is held inside that range). `accent` is `#rrggbb`.
-  `icon` is one of `cap heart house scales trend bag mega code wand`. Pick the icon and a calm accent yourself.
+  `icon` is one of `cap heart house scales trend bag mega code wand users`. Pick the icon and a calm accent yourself.
 - Every text is `{ "en": "…", "fr": "…" }`: `en` required, 160 characters at most, no `<` or `>`. A goal's
   `desc` and a skill's `d` are texts too.
 - `keywords`: up to 40 lower-case words without accents, each at most 24 characters. They point a sentence

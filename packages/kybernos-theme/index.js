@@ -21,6 +21,8 @@
 //   GET      /kybernos-theme/vendor/lottie.js   the vendored Lottie runtime
 //        (vendor/lottie_light.min.js, MIT, see vendor/NOTICES.md), served locally so
 //        nothing is fetched from a CDN
+//   GET      /kybernos-theme/vendor/figtree/<file>.woff2   the four files of Figtree, the default
+//        font (vendor/figtree/, SIL OFL 1.1), served locally: no request to a font service
 //   (at start) the `loader` and `loading-text` skills are copied into
 //        <dsh home>/skills (see seed-skills.mjs)
 //
@@ -41,6 +43,7 @@ import { THEME_POINT } from './themes-catalogue.mjs'
 import { seedSkills } from './seed-skills.mjs'
 import { BOOT_ID, readBoot, renderBootCss, serveBoot } from './boot-store.mjs'
 import { holdRows } from './theme-hold.mjs'
+import { FIGTREE_FILES, FIGTREE_ROUTE } from './figtree.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -80,6 +83,9 @@ export const GALLERY_FILE = join(here, 'gallery.json')
 export const THEMES_KEYS_FILE = join(here, 'themes-pubkey.json')
 export const SEEDED_SKILLS = ['loader', 'loading-text']
 export const ROUTES = { store: '/kybernos-theme/loader-store', presets: '/kybernos-theme/preset-store', gallery: '/kybernos-theme/gallery', boot: '/kybernos-theme/boot', lottie: '/kybernos-theme/vendor/lottie.js' }
+export const FIGTREE_DIR = join(here, 'vendor', 'figtree')
+/** The font routes, one exact route per file (the names are the route table: nothing else of the folder is reachable). */
+export const FIGTREE_ROUTES = FIGTREE_FILES.map((name) => ({ name, path: FIGTREE_ROUTE + name, file: join(FIGTREE_DIR, name) }))
 
 const logError = (what, e) => { try { if (e === undefined) console.error('[kybernos-theme] ' + what); else console.error('[kybernos-theme] ' + what, e) } catch (e2) { /* console unavailable */ } }
 const str = (v) => (typeof v === 'string' && v.length > 0 ? v : null)
@@ -158,27 +164,28 @@ const registrySeam = () => { try { const r = globalThis[Symbol.for('kybernos.reg
 /** Tells the registry what `kybernos/theme#theme` is. A missing registry, or a throwing one, is never a reason not to serve. */
 export const tellThemePoint = () => { try { const r = registrySeam(); if (r !== null) r.definePoint(THEME_POINT) } catch (e) { logError('theme point not declared', e) } }
 
-// ── the Lottie runtime ───────────────────────────────────────────────────────────
-let lottieCache = { key: '', body: null, etag: '' }
+// ── the vendored files: the Lottie runtime and the default font ──────────────────
+const vendorCache = new Map()
 const etagMatches = (header, etag) => typeof header === 'string' && header.split(',').some((t) => {
   const v = t.trim().replace(/^W\//, '')
   return v === '*' || v === etag
 })
-export function serveLottie(req, res, file = LOTTIE_FILE) {
+function serveVendor(req, res, file, type, missing) {
   if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
   if (sameOriginLax(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
   let cached = null
   try {
     const st = statSync(file)
-    const key = file + ':' + st.mtimeMs + ':' + st.size
-    if (lottieCache.key !== key) {
+    const key = st.mtimeMs + ':' + st.size
+    cached = vendorCache.get(file)
+    if (cached === undefined || cached.key !== key) {
       const body = readFileSync(file)
-      lottieCache = { key, body, etag: '"' + createHash('sha256').update(body).digest('hex').slice(0, 32) + '"' }
+      cached = { key, body, etag: '"' + createHash('sha256').update(body).digest('hex').slice(0, 32) + '"' }
+      vendorCache.set(file, cached)
     }
-    cached = lottieCache
-  } catch (e) { return sendJson(res, 404, { ok: false, error: 'lottie runtime not found' }) }
-  // Revalidated by ETag after a week: the URL carries no version, so an immutable year would pin an old runtime.
-  const headers = { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800', etag: cached.etag, 'x-content-type-options': 'nosniff' }
+  } catch (e) { return sendJson(res, 404, { ok: false, error: missing }) }
+  // Revalidated by ETag after a week: the URL carries no version, so an immutable year would pin an old file.
+  const headers = { 'content-type': type, 'cache-control': 'public, max-age=604800', etag: cached.etag, 'x-content-type-options': 'nosniff' }
   try {
     if (etagMatches(req.headers && req.headers['if-none-match'], cached.etag)) {
       res.writeHead(304, headers)
@@ -189,6 +196,8 @@ export function serveLottie(req, res, file = LOTTIE_FILE) {
     res.end(cached.body)
   } catch (e) { /* socket closed */ }
 }
+export const serveLottie = (req, res, file = LOTTIE_FILE) => serveVendor(req, res, file, 'application/javascript; charset=utf-8', 'lottie runtime not found')
+export const serveFont = (req, res, file) => serveVendor(req, res, file, 'font/woff2', 'font file not found')
 
 // ── the boot sheet ─────────────────────────────────────────────────────────────
 // The CSS text of the last snapshot the browser half posted (read from disk on the first index render, then kept).
@@ -248,6 +257,7 @@ function mountRoutes(ctx, webServerSvc) {
     home: dshHomeOrNull, sameOriginStrict, readJson: readJsonBody, send: sendJson, changed: (css) => { bootCss = css },
   }), 'kybernos-theme: route boot')
   mount(ROUTES.lottie, (req, res) => serveLottie(req, res), 'kybernos-theme: route vendor lottie')
+  for (const font of FIGTREE_ROUTES) mount(font.path, (req, res) => serveFont(req, res, font.file), 'kybernos-theme: route font ' + font.name)
 }
 
 function seedOwnSkills() {

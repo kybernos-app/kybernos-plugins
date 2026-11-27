@@ -62,4 +62,62 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
   ok('the failed-turn row uses the whole width of the screen on a phone (R-A5-05)')
 }
 
+// The chat list of the menu (owner, 2026-11-27: « bien alignée »): no category bubble, one text scale, fixed left edges, the engine's state mark at the end of the line
+{
+  const at = css.indexOf('THE CHAT LIST (owner, 2026-11-27')
+  assert.ok(at > 0 && css.slice(css.lastIndexOf('@media', at), at).includes('(max-width: 600px)'), 'it sits in the phone block')
+  const block = css.slice(at, css.indexOf('THE CHAT\'S HEADER', at))
+  assert.match(block, /\[data-row-key\^="session:"\] span\[role="img"\]\[data-mot\],\s*\[data-slot="sidebar"\] \.kbpin_open span\[role="img"\]\[data-mot\] \{\s*display: none !important;/, 'no category bubble before a title, pinned or not')
+  assert.match(block, /> span:first-child \{\s*order: 1;/, 'the state mark goes after the title')
+  assert.match(block, /> span:first-child:not\(:has\(\*:not\(\[data-slot\]\)\)\) \{\s*display: none !important;/, 'an idle chat keeps no room for a mark')
+  assert.match(css.slice(0, at), /\[data-sidebar-workspace-header\] > span,[^{]*\.kbpin_header \{\s*font-size: var\(--kbmob-t-row\) !important;/, 'the section names read at the chats\' size')
+  assert.match(css.slice(0, at), /\[data-row-key\^="overflow:"\] \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, '« Show more chats » too')
+  assert.doesNotMatch(block, /\[class[*^$|~]?=/, 'no engine class name')
+  ok('the chat list of the menu: no category bubble, one text size, the state mark at the end of the line')
+}
+
+// « Show 8 more sessions » reads « Show 8 more chats »: the real function, on fake nodes
+{
+  const from = client.indexOf('const syncMoreChats = () => {')
+  assert.ok(from > 0, 'the function is there')
+  const src = client.slice(from, client.indexOf('\n        }\n', from) + 10)
+  const node = (text) => ({ firstChild: { nodeType: 3, nodeValue: text }, childNodes: { length: 1 } })
+  const run = (texts, lang, fr = false) => {
+    const els = texts.map(node)
+    const build = new Function('document', 'lang', 'kt', src + '; return syncMoreChats')
+    build({ querySelectorAll: (s) => (s.includes('overflow:') ? els : []) }, () => lang, (f, e) => (fr ? f : e))()
+    return els.map((e) => e.firstChild.nodeValue)
+  }
+  assert.deepEqual(run(['Show 8 more sessions', 'Show 1 more sessions', 'Show less'], 'en'), ['Show 8 more chats', 'Show 1 more chat', 'Show less'])
+  assert.deepEqual(run(['Afficher 3 séances de plus'], 'fr-FR', true), ['Afficher 3 chats de plus'])
+  assert.deepEqual(run(['展开其余 4 个会话'], 'zh'), ['展开其余 4 个会话'], 'a language this interface does not speak keeps the engine\'s words')
+  ok('« Show N more sessions » reads « chats »; « Show less » and other languages are left alone')
+}
+
+// The sentences of the phone menu's chat list are in the packs shipped ready (seen mixed with English in a Spanish preview, 2026-11-27)
+{
+  const here = dirname(fileURLToPath(import.meta.url))
+  const english = { 'menu.newchat': 'New chat', 'menu.projects': 'Workspaces', 'kbui.projects': 'Workspaces', 'Afficher {n} chats de plus': 'Show {n} more chats', 'Afficher 1 chat de plus': 'Show 1 more chat' }
+  for (const lang of ['es', 'ar']) {
+    const pack = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', lang + '.pack.json'), 'utf8'))
+    for (const [key, en] of Object.entries(english)) assert.ok(typeof pack.kb[key] === 'string' && pack.kb[key] !== '' && pack.kb[key] !== en, lang + ' says « ' + key + ' » in its own words: ' + pack.kb[key])
+  }
+  ok('the phone menu\'s « New chat », « Workspaces » and « Show more chats » are translated in the shipped es and ar packs')
+}
+
+// The page and the menu give the teams one name (point 33: the Spanish menu said « Agent Teams » while its page said « Kybers »). File names (kyber.yml, kybers/quality) stay.
+{
+  const here = dirname(fileURLToPath(import.meta.url))
+  const OLD_NAME = /(?<![\w/`.\-])kybers?(?!\.yml|[\w/\-])|كايبر/i
+  for (const lang of ['es', 'ar']) {
+    const pack = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', lang + '.pack.json'), 'utf8'))
+    const left = ['kb', 'dsh'].flatMap((sec) => Object.entries(pack[sec]).filter(([, v]) => OLD_NAME.test(v)).map(([k]) => k))
+    assert.deepEqual(left, [], lang + ' still says « Kyber » for an Agent Team: ' + left.slice(0, 8).join(', '))
+  }
+  const es = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', 'es.pack.json'), 'utf8')).kb
+  for (const key of ['menu.aiteams', 'kbui.kybers', 'kbtg.kybers']) assert.equal(es[key], 'Agent Teams', 'es ' + key)
+  assert.ok(es['kbui.no.kyber'].includes(es['kbui.new.kyber']), 'es: the empty list names its button')
+  ok('no shipped es or ar text calls an Agent Team « Kyber »; the Spanish menu, page title and tab say « Agent Teams »')
+}
+
 console.log('\n' + pass + ' checks passed')

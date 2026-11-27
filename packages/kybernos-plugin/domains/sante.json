@@ -7,11 +7,15 @@
   "icon": "heart",
   "name": {
     "en": "Health",
-    "fr": "Santé"
+    "fr": "Santé",
+    "es": "Salud",
+    "ar": "الصحة"
   },
   "tagline": {
     "en": "Practices, clinics, health students",
-    "fr": "Cabinets, cliniques, étudiants en santé"
+    "fr": "Cabinets, cliniques, étudiants en santé",
+    "es": "Consultas, clínicas, estudiantes de salud",
+    "ar": "العيادات والمراكز وطلاب التخصصات الصحية"
   },
   "keywords": [
     "kine",
@@ -75,6 +79,9 @@
       "fr": "Données de patients : tu relis tout, rien ne quitte ton ordinateur sans toi."
     }
   },
+  "ai": {
+    "guidance": "Patient information is confidential: ask only what is needed. Drafts only, never send. Do not state a diagnosis or treatment as fact; flag what a professional must check."
+  },
   "goals": [
     {
       "id": "notes",
@@ -85,7 +92,9 @@
       },
       "title": {
         "en": "Save time on consultation notes",
-        "fr": "Gagner du temps sur les comptes rendus"
+        "fr": "Gagner du temps sur les comptes rendus",
+        "es": "Ahorrar tiempo en las notas de consulta",
+        "ar": "توفير وقت تدوين الاستشارات"
       },
       "desc": {
         "en": "Read a file, write the report in your format",
@@ -126,7 +135,9 @@
           "id": "day-reports",
           "name": {
             "en": "Draft the day’s reports",
-            "fr": "Rédiger les comptes rendus du jour"
+            "fr": "Rédiger les comptes rendus du jour",
+            "es": "Borradores de los informes del día",
+            "ar": "مسودات تقارير اليوم"
           },
           "prompt": {
             "en": "Every weekday at 18:30: look in this workspace for consultation notes saved today and draft a report for each one with the consult-notes skill, in the practice’s format. Save each draft next to its notes, marked DRAFT. Never send anything and keep patient data in this workspace.",
@@ -143,7 +154,9 @@
       ],
       "starter": {
         "en": "Write the report of the 2 pm consultation",
-        "fr": "Rédige le compte rendu de la consultation de 14 h"
+        "fr": "Rédige le compte rendu de la consultation de 14 h",
+        "es": "Redacta el informe de la consulta de las 14:00",
+        "ar": "اكتب تقرير استشارة الساعة 2 ظهرًا"
       }
     },
     {
@@ -155,7 +168,9 @@
       },
       "title": {
         "en": "Cut missed appointments",
-        "fr": "Réduire les rendez-vous manqués"
+        "fr": "Réduire les rendez-vous manqués",
+        "es": "Reducir las citas perdidas",
+        "ar": "تقليل المواعيد الفائتة"
       },
       "desc": {
         "en": "Reminders the day before",
@@ -181,7 +196,9 @@
           "id": "tomorrow-reminders",
           "name": {
             "en": "Tomorrow’s appointment reminders",
-            "fr": "Rappels des rendez-vous de demain"
+            "fr": "Rappels des rendez-vous de demain",
+            "es": "Recordatorios de las citas de mañana",
+            "ar": "تذكيرات مواعيد الغد"
           },
           "prompt": {
             "en": "Every weekday at 17:00: read tomorrow’s appointments from my calendar if it is connected, or from the file I keep in this workspace. Draft one reminder per patient with the patient-reminders skill. Never send them: list them for me to check. If no source is available, say what is missing.",
@@ -192,7 +209,9 @@
       ],
       "starter": {
         "en": "Prepare tomorrow’s reminders",
-        "fr": "Prépare les rappels de demain"
+        "fr": "Prépare les rappels de demain",
+        "es": "Prepara los recordatorios de mañana",
+        "ar": "حضّر تذكيرات الغد"
       }
     },
     {
@@ -204,7 +223,9 @@
       },
       "title": {
         "en": "Answer patients faster",
-        "fr": "Répondre plus vite aux patients"
+        "fr": "Répondre plus vite aux patients",
+        "es": "Responder antes a los pacientes",
+        "ar": "الرد على المرضى أسرع"
       },
       "desc": {
         "en": "Draft replies to validate each morning",
@@ -226,7 +247,9 @@
       ],
       "starter": {
         "en": "Draft replies to this morning’s messages",
-        "fr": "Prépare les réponses aux messages de ce matin"
+        "fr": "Prépare les réponses aux messages de ce matin",
+        "es": "Redacta respuestas a los mensajes de esta mañana",
+        "ar": "حضّر ردودًا على رسائل هذا الصباح"
       }
     },
     {
@@ -238,7 +261,9 @@
       },
       "title": {
         "en": "Follow my activity",
-        "fr": "Suivre mon activité"
+        "fr": "Suivre mon activité",
+        "es": "Seguir mi actividad",
+        "ar": "متابعة نشاطي"
       },
       "desc": {
         "en": "My consultations and time at a glance",
@@ -263,7 +288,9 @@
           "id": "week-summary",
           "name": {
             "en": "Weekly summary",
-            "fr": "Résumé de la semaine"
+            "fr": "Résumé de la semaine",
+            "es": "Resumen semanal",
+            "ar": "ملخص أسبوعي"
           },
           "prompt": {
             "en": "Every Friday at 17:00: summarise my week from the files in this workspace: consultations done, reports still to finish, follow-ups to plan next week. One page, no patient name in the title.",
@@ -274,7 +301,9 @@
       ],
       "starter": {
         "en": "Summarise my week",
-        "fr": "Résume ma semaine"
+        "fr": "Résume ma semaine",
+        "es": "Resume mi semana",
+        "ar": "لخّص أسبوعي"
       }
     },
     {
@@ -286,7 +315,9 @@
       },
       "title": {
         "en": "Keep up to date",
-        "fr": "Me former, rester à jour"
+        "fr": "Me former, rester à jour",
+        "es": "Mantenerme al día",
+        "ar": "مواكبة المستجدات"
       },
       "desc": {
         "en": "A watch on my subjects",
@@ -313,7 +344,9 @@
           "id": "literature-digest",
           "name": {
             "en": "Weekly literature digest",
-            "fr": "Digest de littérature hebdomadaire"
+            "fr": "Digest de littérature hebdomadaire",
+            "es": "Resumen semanal de publicaciones",
+            "ar": "ملخص أسبوعي للمنشورات العلمية"
           },
           "prompt": {
             "en": "Every Monday at 08:00: run the literature-watch skill on the topics listed in the file named topics in this workspace (ask me once if there is none). Return the digest only.",
@@ -324,7 +357,9 @@
       ],
       "starter": {
         "en": "What is new on this subject this week?",
-        "fr": "Quoi de neuf sur ce sujet cette semaine ?"
+        "fr": "Quoi de neuf sur ce sujet cette semaine ?",
+        "es": "¿Qué hay de nuevo sobre este tema esta semana?",
+        "ar": "ما الجديد في هذا الموضوع هذا الأسبوع؟"
       }
     }
   ]

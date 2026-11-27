@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fakeHelp } from '../kybernos-hub/fake-help.mjs'
 import { FACE_PROVIDERS } from './providers.mjs'
-import { publicProfile, emptyProfile, ROUTE } from './kaby-host.mjs'
+import { publicProfile, emptyProfile, ROUTE, KABY_FACES } from './kaby-host.mjs'
 
 let failures = 0
 const ok = (name, cond, detail) => { if (cond) console.log('  ✓ ' + name); else { failures++; console.log('  ✗ ' + name + (detail !== undefined ? ' — ' + detail : '')) } }
@@ -92,6 +92,15 @@ console.log('── providers ──')
   ok('the others say « soon » and cannot be chosen', states.filter(([id]) => id !== 'none').every(([, s]) => s.chip === 'Soon' && s.usable === false))
 }
 
+console.log('── the faces ──')
+{
+  const bundle = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')
+  const drawn = /const KB_KABY_FACES = Object\.freeze\(\[([^\]]*)\]\)/.exec(bundle)
+  const here = /const FACE_IDS = \[([^\]]*)\]/.exec(source)
+  const ids = (m) => (m === null ? '' : m[1].replace(/['\s]/g, ''))
+  ok('the drawings, the page and the host name the same faces, in the same order', ids(drawn) === KABY_FACES.join() && ids(here) === KABY_FACES.join(), ids(drawn) + ' | ' + ids(here) + ' | ' + KABY_FACES.join())
+}
+
 console.log('── the page, rendered once ──')
 {
   const Panel = T.buildPanel(React)
@@ -110,9 +119,28 @@ console.log('── the page, rendered once ──')
   ok('the three blocks are there', ['kaby-custom-identity', 'kaby-custom-voice', 'kaby-custom-face'].every((k) => byKb(tree, k).length === 1))
   ok('the name and the persona are inputs, labelled', byKb(tree, 'kaby-custom-name').length === 1 && byKb(tree, 'kaby-custom-look').length === 1 && find(tree, (n) => n.props.htmlFor === 'kbkc-name' && n.type === 'label').length === 1 && find(tree, (n) => n.props.htmlFor === 'kbkc-look').length === 1)
   ok('no portrait yet: a monogram, and « Generate » is off until there are words', byKb(tree, 'kaby-custom-portrait').length === 0 && find(tree, (n) => n.props.className === 'kbkc-mono').length === 1 && byKb(tree, 'kaby-custom-generate')[0].props.disabled === true)
-  ok('no portrait: the K is the avatar in use (the choice is there, pressed and off), next to « Generate » and « Import »', byKb(tree, 'kaby-custom-use-k').length === 1 && byKb(tree, 'kaby-custom-use-k')[0].props['aria-pressed'] === 'true' && byKb(tree, 'kaby-custom-use-k')[0].props.disabled === true && /K in use/.test(text(byKb(tree, 'kaby-custom-use-k')[0])) && byKb(tree, 'kaby-custom-import').length === 1)
+  const picks = (t) => byKb(t, 'kaby-custom-face-pick')
+  const pressed = (t) => picks(t).filter((n) => n.props['aria-pressed'] === 'true').map((n) => n.props['data-face'])
+  ok('the faces: the six drawn ones and « Your image », one pressed (the classic one), each named', picks(tree).map((n) => n.props['data-face']).join() === 'kaby,pebble,spark,night,sprout,scholar,own' && pressed(tree).join() === 'kaby' && picks(tree).map((n) => text(n).replace(/^[A-Z](?=[A-Z])/, '')).join().includes('Your image') && ['Classic', 'Pebble', 'Spark', 'Night', 'Sprout', 'Scholar', 'Your image'].every((w, i) => text(picks(tree)[i]).includes(w)))
+  ok('the row is a named group of buttons, and nothing to remove while no picture is kept', byKb(tree, 'kaby-custom-faces')[0].props.role === 'group' && byKb(tree, 'kaby-custom-faces')[0].props['aria-labelledby'] === 'kbkc-faces-lab' && picks(tree).every((n) => n.type === 'button') && byKb(tree, 'kaby-custom-remove-image').length === 0 && byKb(tree, 'kaby-custom-import').length === 1)
   ok('the app voice pill is pressed by default', byKb(tree, 'kaby-custom-voice-pill').length === 1 && byKb(tree, 'kaby-custom-voice-pill')[0].props['aria-pressed'] === 'true')
-  ok('the K in use reads as chosen: a tick in the button, and a style for the pressed state that undoes the « off » look', find(byKb(tree, 'kaby-custom-use-k')[0], (n) => n.type === 'svg').length === 1 && /\.kbkc-btn\[aria-pressed="true"\]\{opacity:1/.test(T.CSS))
+  ok('a face is a target of 44 px at least, and the chosen one is marked by its border and weight', /\.kbkc-facebtn\{[^}]*min-height:44px/.test(T.CSS) && /\.kbkc-facepic\{[^}]*width:44px;height:44px/.test(T.CSS) && /\.kbkc-facebtn\[aria-pressed="true"\]\{[^}]*border-color[^}]*font-weight:600/.test(T.CSS))
+  {
+    const drawnWith = globalThis.window.__KB_KABY_FACE__
+    globalThis.window.__KB_KABY_FACE__ = { svg: (doc, who) => ({ outerHTML: '<svg data-w="' + who.face + '"></svg>' }) }
+    const had = globalThis.document
+    if (had === undefined) globalThis.document = {}
+    T.store.profile = publicProfile({ ...emptyProfile(), character: 'night' })
+    const t = Panel()
+    ok('the chosen drawing fills the tile and each button shows its own', byKb(t, 'kaby-custom-drawn')[0].props.dangerouslySetInnerHTML.__html === '<svg data-w="night"></svg>' && pressed(t).join() === 'night' && picks(t).slice(0, 6).every((n) => find(n, (x) => x.props && x.props.dangerouslySetInnerHTML !== undefined && x.props.dangerouslySetInnerHTML.__html === '<svg data-w="' + n.props['data-face'] + '"></svg>').length === 1))
+    T.store.profile = publicProfile({ ...emptyProfile(), character: 'spark', portrait: { mime: 'image/png', at: '2026-10-22T10:00:00.000Z', source: 'imported', model: null, bytes: 3 } })
+    const k = Panel()
+    ok('a drawn face over a kept picture: the drawing shows, « Your image » keeps its thumbnail, the picture can be removed', byKb(k, 'kaby-custom-portrait').length === 0 && pressed(k).join() === 'spark' && find(picks(k)[6], (x) => x.type === 'img').length === 1 && byKb(k, 'kaby-custom-remove-image').length === 1 && /Regenerate/.test(text(byKb(k, 'kaby-custom-generate')[0])))
+    globalThis.window.__KB_KABY_FACE__ = drawnWith
+    if (had === undefined) delete globalThis.document
+    T.store.profile = publicProfile(emptyProfile())
+    tree = Panel()
+  }
   ok('the recording button is the Your voice card’s one action: solid and full width; no sentence points from Voice to « Settings › Voice »', /kbkc-btn kbkc-wide/.test(source) && !/dashed', 'data-kb': 'kaby-custom-custom-voice'/.test(source) && !/speaks with the voice of Settings/.test(source))
   ok('the app voice has its own Listen, and « Record or upload » is in its own « Your voice » card (item 17)', byKb(tree, 'kaby-custom-listen').length === 1 && byKb(tree, 'kaby-custom-listen')[0].props['data-voice'] === 'default' && byKb(byKb(tree, 'kaby-custom-own-voice')[0], 'kaby-custom-custom-voice').length === 1 && byKb(byKb(tree, 'kaby-custom-voice')[0], 'kaby-custom-custom-voice').length === 0)
   ok('the two voice groups are named Kybernos voices and Your voice', /Kybernos voices/.test(text(byKb(tree, 'kaby-custom-voice')[0])) && /Your voice/.test(text(byKb(tree, 'kaby-custom-own-voice')[0])))
@@ -125,7 +153,7 @@ console.log('── the page, rendered once ──')
   tree = Panel()
   const img = byKb(tree, 'kaby-custom-portrait')[0]
   ok('with a portrait: the picture, from the host, with an alt text naming the person', img !== undefined && img.props.src === withPortrait.portrait.url && /Léa/.test(img.props.alt))
-  ok('and a way back to the K (item 27): « Use the K », on, not pressed', byKb(tree, 'kaby-custom-use-k').length === 1 && byKb(tree, 'kaby-custom-use-k')[0].props.disabled === false && byKb(tree, 'kaby-custom-use-k')[0].props['aria-pressed'] === 'false' && /Use the K/.test(text(byKb(tree, 'kaby-custom-use-k')[0])))
+  ok('with a picture shown: « Your image » is the one pressed, and it can be removed', pressed(tree).join() === 'own' && byKb(tree, 'kaby-custom-remove-image').length === 1 && /Remove image/.test(text(byKb(tree, 'kaby-custom-remove-image')[0])))
   ok('the button now offers to regenerate', /Regenerate/.test(text(byKb(tree, 'kaby-custom-generate')[0])))
 
   resolved = 'kybernos'

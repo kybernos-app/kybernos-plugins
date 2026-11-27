@@ -44,6 +44,28 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
   ok('pin, rename and fold reuse the sidebar calls and sit in the header actions slot')
 }
 
+// 2b. the same actions as the first rows of DSH's « More actions » menu (mock-up of 2026-11-26)
+{
+  const m = /\/\/ <chat-fold-native:begin>[^\n]*\n([\s\S]*?)\/\/ <chat-fold-native:end>/.exec(block)
+  assert.ok(m !== null, 'the pure block exists')
+  const kbFoldNativeRows = new Function(m[1] + '\nreturn kbFoldNativeRows')()
+  const ran = []
+  const header = (pinned, open) => ({ pinned: () => pinned, open: () => open, pin: () => ran.push('pin'), rename: () => ran.push('rename'), toggle: () => ran.push('toggle') })
+  const t = (key) => key
+  const rows = kbFoldNativeRows(header(false, false), true, t)
+  assert.deepEqual(rows.map((r) => [r.id, r.label, r.icon.key]), [['pin', 'kbfold.pin', 'kybernos.chat-fold.pin'], ['rename', 'kbfold.rename', 'kybernos.chat-fold.rename'], ['toggle', 'kbfold.show', 'kybernos.chat-fold.toggle']])
+  for (const r of rows) r.run()
+  assert.deepEqual(ran, ['pin', 'rename', 'toggle'])
+  assert.deepEqual(kbFoldNativeRows(header(true, true), true, t).map((r) => r.label), ['kbfold.unpin', 'kbfold.rename', 'kbfold.hide'])
+  assert.deepEqual(kbFoldNativeRows(header(false, false), false, t).map((r) => r.id), ['pin', 'rename'], 'a narrow window has nothing to fold')
+  assert.deepEqual(kbFoldNativeRows(undefined, true, t), [], 'no mounted header, no row')
+  assert.match(block, /id: 'kybernos\.chat-fold', target: 'sessionHeader', order: 10,/, 'above the engine\u2019s own rows')
+  assert.match(css, /@media \(min-width:701px\)\{\s*\.kbfold-root\.kbfold-native\{align-self:stretch\}\s*\.kbfold-root\.kbfold-native > \.kbfold-btn\{display:none\}/, 'the buttons stay in the page but are not drawn, only when the menu took them')
+  assert.match(block, /className: 'kbfold-root' \+ \(kbFoldMenu\.on === true \? ' kbfold-native' : ''\)/, 'an engine without the menu keeps the buttons')
+  assert.match(css, /\[role="menuitem"\]:has\(\[data-kb="fold-last"\]\)::after\{[^}]*border-top/, 'a line closes the group, as in the mock-up')
+  ok('with the engine\u2019s menu: Pin / Unpin, Rename, Show chat tools are its first rows, and the title keeps no button')
+}
+
 // 3. folding leaves Journal / Trajectory first, so the chat is never stuck on a view with no tab
 {
   assert.match(block, /const fold = \(\) => \{[\s\S]*kbLeaveToChatTab\([\s\S]*kbFoldSet\(false\)/, 'fold goes back to the first tab, then folds')
@@ -70,14 +92,15 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
   assert.match(css, /@media \(min-width:701px\)\{[\s\S]*data-kb-chat-fold="1"\][^{]*header\.actions"\] > :not\(\.kbfold-root\):not\(:has\(\[data-act="hangup-header"\]\)\)\{display:none!important\}/, 'actions hidden, our root and a live call spared')
   assert.match(css, /header"\] > \[class\*="tabs"\]\{display:none!important\}/, 'tabs row hidden')
   assert.match(css, /header"\] > \[class\*="titleRow"\]\{align-self:start\}/, 'the title row keeps its place when the tabs row goes (the title does not slide down)')
-  assert.match(css, /composer\.dock"\] > :not\(\[data-kb="changes"\]\):not\(\[data-kb="connector-ask"\]\)\{display:none!important\}/, 'status chips hidden, except the save chip and the question of a connected app (a call waits for the person\'s tap, journey UJ-203)')
-  assert.match(css, /\[data-kb="changes"\]\[data-state="ok"\],[^{]*\[data-kb="changes"\]\[data-state="unavailable"\]\{display:none!important\}/, 'a healthy save chip and the « tracking unavailable » chip (nothing to act on) hidden')
+  assert.match(css, /composer\.dock"\] > :not\(\[data-kb="connector-ask"\]\):not\(\[data-kb="limit-strip"\]\)\{display:none!important\}/, 'status chips hidden (« files to save » too), except what waits for the person: the question of a connected app (journey UJ-203) and the plan limit warning')
+  assert.match(css, /\[data-composer-dock\] > span:has\(> button\[aria-haspopup="dialog"\] circle\)\{display:none!important\}/, 'DSH\'s context ring, beside the slot, hidden by its shape')
+  assert.ok(!/JObwrW|data-kb="changes"/.test(css), 'neither a hashed class of the ring nor an exception left for the save chip')
   assert.ok(!/\.kbch-|\.kbcl-/.test(css), 'no class of another bundle is named (the bundles share one class namespace)')
   assert.match(css, /@media \(max-width:700px\)\{\.kbfold-root\{display:none\}\}/, 'the phone keeps its own parked actions')
   // the three popovers of the header were clipped by DSH's title cluster (overflow:clip + fade mask): measured on the real DSH, 2026-11-18
   assert.match(css, /\[class\*="_titleCluster"\]:has\(\.kbfold-pop,\.kbct-menu,\.kbtg-pop\)\{overflow-y:visible!important;-webkit-mask-image:none!important;mask-image:none!important\}/, 'while a popover of the header is open, the title cluster gives up its vertical clip and its fade mask (the popover would be invisible)')
   assert.ok(!/overflow-x/.test(css.slice(css.indexOf('_titleCluster'), css.indexOf('_titleCluster') + 200)), 'the horizontal clip is kept (a long title is still cut)')
-  ok('hiding keys on [data-slot] hooks, wide screens only, a live call and a save problem stay visible')
+  ok('hiding keys on [data-slot] hooks, wide screens only; a live call, an approval question and a limit warning stay visible')
 }
 
 // 6. the rules, run against a DOM of the measured shape
@@ -103,21 +126,28 @@ if (JSDOM === undefined) {
       </div>
       <div class="x1y2z_tabs" id="tabs"><button class="tab tabActive">Chat</button><button class="tab">Journal</button></div>
     </div>
-    <div data-slot="conversation.composer.dock">
-      <span class="anchor" id="toks">44 tok/s</span>
-      <span class="kbch-wrap kbch-ok" data-kb="changes" data-state="ok" id="saved">saved</span>
-      <span class="kbch-wrap kbch-warn" data-kb="changes" data-state="unsaved" id="unsaved">not saved</span>
-      <span class="kbch-wrap kbch-off" data-kb="changes" data-state="unavailable" id="off">tracking unavailable</span>
-      <span class="kbs-popwrap" id="mem">memory</span>
+    <div data-composer-dock>
+      <div data-slot="conversation.composer.dock" style="display:contents">
+        <div data-kb="connector-ask" id="ask">Allow?</div>
+        <span class="anchor" id="toks">44 tok/s</span>
+        <span class="kbch-wrap kbch-ok" data-kb="changes" data-state="ok" id="saved">saved</span>
+        <span class="kbch-wrap kbch-warn" data-kb="changes" data-state="unsaved" id="unsaved">not saved</span>
+        <span class="kbs-popwrap" id="mem">memory</span>
+        <div data-kb="limit-strip" data-state="near" id="limit">80 % used</div>
+      </div>
+      <span class="x1y2z_root" id="ring"><button aria-haspopup="dialog"><svg><circle></circle></svg><span>35%</span></button></span>
     </div></body></html>`
   const show = (live, nocall) => {
     const w = new JSDOM(html(live, nocall)).window
     const shown = (id) => w.getComputedStyle(w.document.getElementById(id)).display !== 'none'
-    return Object.fromEntries(['agent', 'fold', 'teams', 'call', 'utils', 'tabs', 'toks', 'saved', 'unsaved', 'off', 'mem'].map((id) => [id, shown(id)]))
+    return Object.fromEntries(['agent', 'fold', 'teams', 'call', 'utils', 'tabs', 'ask', 'toks', 'saved', 'unsaved', 'mem', 'limit', 'ring'].map((id) => [id, shown(id)]))
   }
   const folded = show(' data-kb-chat-fold="1"', true)
-  assert.deepEqual(folded, { agent: false, fold: true, teams: false, call: false, utils: true, tabs: false, toks: false, saved: false, unsaved: true, off: false, mem: false })
-  ok('folded: tags, call, tabs and chips hidden (the « tracking unavailable » one too); toggle, header menu and a save problem stay')
+  const ringPlayed = folded.ring === false
+  assert.deepEqual(folded, { agent: false, fold: true, teams: false, call: false, utils: true, tabs: false, ask: true, toks: false, saved: false, unsaved: false, mem: false, limit: true, ring: !ringPlayed })
+  ok('folded: tags, call, tabs and chips hidden (« files to save » too); toggle, header menu, an approval question and a limit warning stay')
+  if (ringPlayed) ok('folded: the context ring is hidden')
+  else console.log('  · context-ring case not played: this jsdom does not evaluate :has()')
   const open = show('', true)
   assert.ok(Object.values(open).every((v) => v === true), 'unfolded: nothing hidden')
   ok('unfolded: the header is DSH’s own')

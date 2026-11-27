@@ -618,10 +618,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 @keyframes kbcl-spin{to{transform:rotate(360deg)}}
 .kbcl-prov a{color:${T.brand}}
 /* The page help: the « ? How it works » pill of every other page (the Suite's pill, in kybernos-hub). */
-.kbcl-hl{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.kbcl-hl:hover,.kbcl-hl[aria-expanded="true"]{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
-.kbcl-hl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kbcl-hq{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.kbcl-hl{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
+.kbcl-hl:hover,.kbcl-hl[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}
+.kbcl-hl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.kbcl-hq{font-size:16px;font-weight:600;line-height:1}
 .kbcl-q{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:1px solid ${T.line};background:transparent;color:${T.mute};font:inherit;font-size:13px;line-height:1;cursor:pointer;flex:none;padding:0}
 .kbcl-q:hover{background:${T.hover};color:${T.text}}
 .kbcl-q:focus-visible{outline:2px solid ${T.brand};outline-offset:1px}

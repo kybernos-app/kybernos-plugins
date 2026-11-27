@@ -133,7 +133,8 @@ const visibleText = () => val('document.body.innerText')
 // the words a person can read now: text nodes that are drawn and inside the screen (the closed drawer is off-canvas, the model picker is the web app's own and names the model in use, so its words are not the page's wording)
 const screenText = () => val(`(() => { const w = innerWidth, h = innerHeight; const hidden = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden') return true } return false }; const out = []; const it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let t = it.nextNode(); t; t = it.nextNode()) { const e = t.parentElement; if (!e || !t.nodeValue.trim() || e.closest('[data-kb="model-seat"], script, style') || hidden(e)) continue; const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(); if (b.width > 0 && b.height > 0 && b.right > 0 && b.left < w && b.bottom > 0 && b.top < h) out.push(t.nodeValue.trim()) } return out.join(' ') })()`)
 const sideways = () => val('(() => ({ doc: document.documentElement.scrollWidth, body: document.body.scrollWidth, view: window.innerWidth }))()')
-const press = async (sel, ms = 6000) => { const ok = await g.press(sel, ms); await sleep(400); return ok }
+// an element below the fold (the pages are longer at the phone's text sizes) is brought into view first, like a thumb would
+const press = async (sel, ms = 6000) => { await val(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return; const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({ block: 'center' }) })()`); const ok = await g.press(sel, ms); await sleep(400); return ok }
 const waitFor = (fn, ms = 20000, step = 250) => g.until(fn, ms, step)
 
 let folder = null
@@ -214,7 +215,10 @@ try {
   const mentioned = Object.entries(hidden).filter(([, v]) => v.split('/')[0] !== '0').length
   check('and the list is not matching nothing (the page has elements for most of its selectors)', mentioned >= 5, mentioned)
   check('the access-mode shield is not drawn, and the web\'s own model picker is (step 6: Simple keeps the web app\'s picker, there is no answer chip)', (await drawnCount('[data-slot="conversation.input.permission"]')) === 0 && (await drawnCount('button[aria-label^="Select model"]')) > 0 && (await countAll('[data-kb="kaby-chip"]')) === 0)
-  const said = String(await screenText())
+  // the header shows the chat's own title (the stub model names it « Stub »): the person's words, not the engine's wording
+  const chatTitle = String(await val(`((document.querySelector('[data-slot="conversation.session.header"] nav[aria-label]') || {}).textContent || '').trim()`))
+  const everything = String(await screenText())
+  const said = chatTitle === '' ? everything : everything.split(chatTitle).join(' ')
   const forbidden = ['DeepSeek', 'Harness', 'Remote control', 'This computer', 'Telegram', 'WhatsApp', 'Add a model', 'Workspace Write', 'Creations', 'Automations', 'Connectors', 'Skills', 'Agent Teams', 'Front desk', 'Workspaces', 'Stub']
   note('B the words drawn on an empty chat', said.replace(/\s+/g, ' ').slice(0, 300))
   check('no word of the engine\'s wording is on screen (DeepSeek Harness, Remote control, This computer, Telegram, the sidebar pages, a model name)', forbidden.every((w) => said.indexOf(w) < 0), forbidden.filter((w) => said.indexOf(w) >= 0))
@@ -233,6 +237,10 @@ try {
   const answered = await waitFor(async () => ((String(await visibleText()).match(/stub answer/g) || []).length >= 2 ? true : null), 40000)
   check('a new answer comes, with a « Report » link under each answer', answered === true && (await countAll('[data-kb="report-tail"]')) >= 2, await countAll('[data-kb="report-tail"]'))
   await sleep(1200)
+  // the actions of an answer, « Report » among them, are drawn on a tap (mock-up of 2026-11-26)
+  await val(`(() => { const p = [...document.querySelectorAll('[data-slot="conversation.chat.flow"] p')].filter((e) => /stub answer/.test(e.textContent)).pop(); if (p) { p.scrollIntoView({ block: 'center' }); p.setAttribute('data-kbcheck-tap', '') } })()`)
+  await sleep(300)
+  await press('[data-kbcheck-tap]'); await sleep(600)
   const answerState = {}
   for (const row of KABY_SHOW) answerState[row.id] = await drawnCount(row.probe)
   note('B the show list once there is an answer (drawn)', answerState)
@@ -256,10 +264,15 @@ try {
 
   const askedBefore = (await out()).filter((m) => m.kybernos === 'notifications-ask').length
   let card = null
+  let ranSeen = 0
   for (const [marker, words] of [['K2', 'Please leave a note in my home folder'], ['K3', 'Please fetch an address on this computer'], ['K4', 'Please remove a folder']]) {
     if (card === true) break
+    // a command that ran earlier already wrote its line: only a new one says this command ran without asking
+    const ranLines = async () => (String(await visibleText()).match(/the command ran/g) || []).length
+    const ranBefore = await ranLines()
+    ranSeen = ranBefore
     await g.send('[' + marker + '] ' + words)
-    card = await waitFor(async () => ((await drawnCount('[data-slot*="approval"]')) > 0 ? true : (/the command ran/.test(String(await visibleText())) ? 'ran' : null)), 30000)
+    card = await waitFor(async () => ((await drawnCount('[data-slot*="approval"]')) > 0 ? true : ((await ranLines()) > ranBefore ? 'ran' : null)), 30000)
     note('B ' + marker + ' (' + words + '): did DSH ask for approval?', card)
   }
   note('B the stub model saw the bash tool take these properties, and set these', { props: probe.bash && probe.bash.properties ? Object.keys(probe.bash.properties) : null, extra: probe.extra })
@@ -286,7 +299,7 @@ try {
     check('that message carries no word of anyone\'s: only the type, the version, an id and the reason', Object.keys(asks[asks.length - 1]).sort().join() === 'id,kybernos,version,why', asks[asks.length - 1])
     const allowed = await g.pressText('Allow once')
     note('B « Allow once » pressed', allowed)
-    const done = await waitFor(async () => (/the command ran/.test(String(await visibleText())) ? true : null), 40000)
+    const done = await waitFor(async () => ((await drawnCount('[data-slot*="approval"]')) === 0 && (String(await visibleText()).match(/the command ran/g) || []).length > ranSeen ? true : null), 40000)
     check('answering the card in the page lets the turn go on to its answer', done === true && (await drawnCount('[data-slot*="approval"]')) === 0, { done })
     await shot('B5-kaby-after-approval-390')
   }
@@ -318,7 +331,7 @@ try {
   const drawerIsOpen = () => val(`(() => { const r = document.querySelector('[data-slot="root"] > div'); return r ? !r.hasAttribute('data-sidebar-collapsed') : null })()`)
   const openAppPage = async () => {
     if ((await drawerIsOpen()) !== true) { await press('[data-kb="mobile-menu"]'); await sleep(500) }
-    await press('[data-kb="mobile-avatar"]'); await sleep(500)
+    await press('[data-slot="sidebar.footer.action"] :is([data-kb="account-row"], [data-kb="signin-card"] button)'); await sleep(500)
     await press('[data-kb="menu-settings"]')
     const up = await waitFor(async () => ((await drawnCount(SETTINGS)) > 0 ? true : null), 10000)
     await press(SETTINGS + ' [data-kb-t="about"]'); await sleep(1800)

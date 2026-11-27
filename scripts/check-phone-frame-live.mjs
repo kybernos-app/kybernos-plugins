@@ -5,7 +5,7 @@
 //
 //   source scripts/sandbox/env.sh && node scripts/check-phone-frame-live.mjs
 //
-// For each way, on Home and on two global pages (Front desk: narrow content; Skills: wide content), it measures the centre column, the page and what a tap at
+// For each way, on Home and on two global pages (Apps: narrow content; Skills: wide content), it measures the centre column, the page and what a tap at
 // the middle of the screen would hit:
 //   browser   a phone browser (no shell token)
 //   app       the Android app (`KybernosHost/…`: <html class="kb-app kb-app-android">, NOT kb-kaby)
@@ -34,13 +34,13 @@ const H = 757
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; 23127PN0CC) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'
 const APP_TOKEN = ' KybernosHost/0.1.0 (android) KybernosCaps/where,account,plans'
 const WAYS = [
-  { id: 'browser', ua: ANDROID, shell: false, auto: false, pages: [null, 'Front desk', 'Skills'] },
-  { id: 'app', ua: ANDROID + APP_TOKEN, shell: true, auto: false, pages: [null, 'Front desk', 'Skills'] },
+  { id: 'browser', ua: ANDROID, shell: false, auto: false, pages: [null, 'Apps', 'Automations'] },
+  { id: 'app', ua: ANDROID + APP_TOKEN, shell: true, auto: false, pages: [null, 'Apps', 'Skills'] },
   // a signed-in account (the status of the cloud plugin answered by the page itself): the real footer card and its real menu are drawn, inside the real drawer's boxes
   { id: 'app-signed', ua: ANDROID + APP_TOKEN + ',referral,signout', shell: true, auto: false, account: true, pages: [null] },
-  { id: 'app-auto', ua: ANDROID + APP_TOKEN, shell: true, auto: true, pages: [null, 'Front desk', 'Skills'] },
+  { id: 'app-auto', ua: ANDROID + APP_TOKEN, shell: true, auto: true, pages: [null, 'Apps', 'Skills'] },
   { id: 'app-top', ua: ANDROID + APP_TOKEN, shell: true, auto: false, top: true, pages: [null, 'Creations', 'Skills'] },
-  { id: 'app-old', ua: ANDROID + APP_TOKEN, shell: true, auto: true, bare: true, top: true, sweep: true, pages: [null, 'Connectors', 'Automations', 'Agent Teams', 'Skills', 'Creations'] },
+  { id: 'app-old', ua: ANDROID + APP_TOKEN, shell: true, auto: true, bare: true, top: true, sweep: true, pages: [null, 'Apps', 'Automations', 'AI Agent Teams', 'Skills', 'Creations'] },
   { id: 'kaby', ua: ANDROID + APP_TOKEN + ' KabyMode/1', shell: true, auto: false, pages: [null] },
 ]
 const SIGNED_IN = { ok: true, connected: true, state: { user: { name: 'milou7', email: 'milou7@example.test', plan: 'free' }, workspaces: [{ id: 'ws-1', name: 'Personal', personal: true }], active_workspace_id: 'ws-1', space_plan: { key: 'free', label: 'Free', workspace_id: 'ws-1' } } }
@@ -96,7 +96,7 @@ for (const way of WAYS) {
   if (way.top) { await g.val(`document.querySelector('[data-sidebar-drawer]').style.setProperty('--dsh-frame-top-clearance', '60px')`); await sleep(500) }
   if (way.auto) { await g.val(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(AUTO_CSS)}; document.head.appendChild(s) })()`); await sleep(500) }
   const tap = async (js) => {
-    const c = await g.val(`(() => { const e = ${js}; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify([Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]) })()`)
+    const c = await g.val(`(() => { const e = ${js}; if (!e) return 'null'; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return JSON.stringify([Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]) })()`)
     const xy = typeof c === 'string' ? JSON.parse(c) : c
     if (xy === null) return false
     await g.mouse(xy[0], xy[1]); await sleep(1000); return true
@@ -128,7 +128,7 @@ for (const way of WAYS) {
       return JSON.stringify({ fabTop: Math.round(fr.top), lastBottom: Math.round(bottom) })
     })()`))
     if (fab !== null) check(`${label}: the floating button clears the last content at the end of the page (content ends at ${fab.lastBottom}, the button starts at ${fab.fabTop})`, fab.lastBottom <= fab.fabTop, fab)
-    if (label === 'Connectors') {
+    if (label === 'Apps') {
       // a secondary button (« Browse the catalog ») has a fill; its tone is the second card tone, never transparent
       await g.val(`(() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kbcp-btn'; b.id = 'kb-check-browse'; b.textContent = 'Browse the catalog'; document.querySelector('[data-slot="main"]').appendChild(b) })()`); await sleep(300)
       const br = JSON.parse(await g.val(`(() => { const b = document.getElementById('kb-check-browse'); const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); const out = { bg: cs.backgroundColor, h: Math.round(r.height) }; b.remove(); return JSON.stringify(out) })()`))
@@ -158,8 +158,11 @@ for (const way of WAYS) {
     if (page === null && way.id !== 'kaby') {
       await g.val(`document.querySelector('[data-composer-input]').focus()`); await sleep(300)
       check('Home: a composer that takes the focus by itself does not keep it (no keyboard)', (await g.val(`!(document.activeElement && document.activeElement.hasAttribute('data-composer-input'))`)) === true)
-      const small = await g.val(`JSON.stringify(Array.from(document.querySelectorAll('[data-composer-card] button')).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 2 && r.height > 2 && getComputedStyle(b).visibility !== 'hidden' && (r.width < 43.5 || r.height < 43.5) }).map((b) => (b.getAttribute('aria-label') || '').slice(0, 24) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)))`)
-      check('Home: every button of the composer card is at least 44 x 44', small === '[]', small)
+      const small = await g.val(`JSON.stringify(Array.from(document.querySelectorAll('[data-composer-card] button')).filter((b) => { const r = b.getBoundingClientRect(); if (!(r.width > 2 && r.height > 2) || getComputedStyle(b).visibility === 'hidden' || b.closest('[role="menu"]')) return false
+        if (r.width >= 43.5 && r.height >= 43.5) return false
+        // a smaller drawn button passes when a finger still reaches it 21 px above and below its middle
+        const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return !(r.width >= 43.5 && [cy - 21, cy + 21].every((y) => { const h = document.elementFromPoint(cx, y); return !!h && b.contains(h) })) }).map((b) => (b.getAttribute('aria-label') || '') + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)))`)
+      check('Home: every button of the composer card takes a finger on 44 x 44', small === '[]', small)
       // the Cloud Computer pill says its whole sentence (the core clamps it to two lines; the sentence needs three on a phone)
       const pill = await g.val(`(() => { const d = document.querySelector('.kb8-nc-d'); return d === null ? 'none' : JSON.stringify({ cut: d.scrollHeight > d.clientHeight + 1, clamp: getComputedStyle(d).webkitLineClamp }) })()`)
       check('Home: the Cloud Computer description is not cut', pill === 'none' || JSON.parse(pill).cut === false, pill)
@@ -188,6 +191,9 @@ for (const way of WAYS) {
     for (let i = 0; i < 20 && (await g.val(`typeof window.__kbOpenDshSettings`)) !== 'function'; i += 1) await sleep(700)
     await g.val(`window.__kbOpenDshSettings && window.__kbOpenDshSettings()`); await sleep(2200)
     await g.val(`(() => { const b = Array.from(document.querySelectorAll('[data-shortcut-modal="settings"] nav button')).find((x) => /^About/.test((x.innerText || '').trim())); if (b) { b.scrollIntoView({ block: 'center' }); b.click() } })()`); await sleep(2200)
+    // in Simple (a touch browser is Simple) the engine's cards, the version and « Check now » are under « Technical details », closed: open it, then measure
+    const folded = await g.val(`(() => { const t = document.querySelector('[data-kb="maintenance-details-toggle"]'); if (!document.documentElement.classList.contains('kb-simple') || !t || t.getAttribute('aria-expanded') !== 'false') return false; const hidden = !document.querySelector('[data-kb="maintenance-tiles"]') || document.querySelector('[data-kb="maintenance-tiles"]').getBoundingClientRect().height === 0; t.click(); return hidden })()`); await sleep(800)
+    if (expectShown && (await g.val(`document.documentElement.classList.contains('kb-simple')`)) === true) check(`${label}: in Simple the About page opens with its technical details closed`, folded === true, folded)
     const a = JSON.parse(await g.val(`(() => { const h = (k) => { const e = document.querySelector('[data-kb="' + k + '"]'); return e ? Math.round(e.getBoundingClientRect().height) : null }; return JSON.stringify({ tiles: h('maintenance-tiles'), auto: h('maintenance-auto-update'), refresh: h('maintenance-refresh'), version: h('maintenance-version') }) })()`))
     if (expectShown) check(`${label}: the About page shows its engine cards and the update check (a browser keeps them)`, a.tiles > 0 && a.auto > 0 && a.refresh > 0, a)
     else check(`${label}: the About page of the app has no « unknown » engine cards, no update check, and keeps its version line`, (a.tiles === null || a.tiles === 0) && (a.auto === null || a.auto === 0) && (a.refresh === null || a.refresh === 0) && a.version > 0, a)
@@ -210,90 +216,60 @@ for (const way of WAYS) {
     check('the credit notice: the button sits under the text and is 44 px high', qn.act.t >= qn.text.t + qn.text.h - 1 && qn.act.h >= 44, qn)
     check('the credit notice: the cross is a 44 px target in the top right corner', qn.x.w >= 44 && qn.x.h >= 44 && qn.x.l + qn.x.w >= qn.box.l + qn.box.w - 6 && qn.x.t <= qn.box.t + 6, qn)
     await g.val(`document.getElementById('kb-check-notice').remove()`)
-    // a chat row's « … »: the row of engine 0.2.1 (the app's: no context-menu mark on the button, the button in a wrapper span of its own, the actions box 0 x 0 until a long press)
-    // must not hide it from a finger. The sandbox's engine (0.2.2) is made to look like it, then the icon is taken off too (a button found by its place only).
-    await g.val(`(() => { document.querySelectorAll('[data-row-key^="session:"] button[data-context-menu-trigger]').forEach((b) => { b.removeAttribute('data-context-menu-trigger'); const w = document.createElement('span'); w.className = '_root_4ub78_1'; b.parentElement.insertBefore(w, b); w.appendChild(b) })
-      const s = document.createElement('style'); s.id = 'kb-check-hover-only'; s.textContent = '[class*="_rowActions"] { display: none; width: 0 } [class*="_rowActions"] button { display: none; width: 36px }'; document.head.appendChild(s) })()`)
+    // a chat row of the app's drawer is ONE line: no « … », no pin, no archive, in the sandbox engine's shape and in engine 0.2.1's (no context-menu mark on the button, a
+    // wrapper span, a time label, Archive and Pin beside the « … »). Its menu comes with a long press, as on any phone.
     await tap(`document.querySelector('.kbmob-menu')`)
-    const ROW_BTNS = `Array.from(document.querySelectorAll('[data-row-key^="session:"] [class*="_rowActions"] button')).filter((b) => b.getBoundingClientRect().width > 0)`
-    const measure = async () => JSON.parse(await g.val(`(() => { const bs = ${ROW_BTNS}; const rows = document.querySelectorAll('[data-row-key^="session:"]:has([class*="_rowActions"])').length;   /* the open, new session has no actions box */ return JSON.stringify({ rows, shown: bs.length, small: bs.filter((b) => { const r = b.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 }).length }) })()`))
-    const r1 = await measure()
-    check(`every chat row of the drawer shows ONE « … » at 44 x 44 on a touch screen, in the 0.2.1 shape of the row (${r1.shown} buttons for ${r1.rows} rows)`, r1.rows > 0 && r1.shown === r1.rows && r1.small === 0, r1)
-    // engine 0.2.1's row in full (round 5 on the real phone): a time label before the box, and beside the « … » a wrapper slot holding Archive and Pin. Nothing may overflow the row, the « … » stands alone, the time is not drawn
-    const SIM_ROW = `(() => { document.querySelectorAll('[data-row-key^="session:"]:has([class*="_rowActions"])').forEach((row) => { const box = row.querySelector('[class*="_rowActions"]'); const t = document.createElement('span'); t.className = 'x_time'; t.setAttribute('data-kb-check', 'sim'); t.textContent = '12min'; box.parentElement.insertBefore(t, box)
+    const held = JSON.parse(await g.val(`(() => { const side = document.querySelector('[data-slot="sidebar"]'); const row = Array.from(side.querySelectorAll('[data-row-key^="session:"]:has([class*="_rowActions"])')).find((e) => e.getBoundingClientRect().height > 0); if (!row) return 'null'; row.scrollIntoView({ block: 'center' }); const r = row.getBoundingClientRect(); return JSON.stringify([Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]) })()`))
+    if (held !== null) { await send('Input.synthesizeTapGesture', { x: held[0], y: held[1], duration: 900, gestureSourceType: 'touch' }); await sleep(900) }
+    const sheet = JSON.parse(await g.val(`(() => { const m = Array.from(document.querySelectorAll('[role="menu"]')).filter((e) => e.getBoundingClientRect().height > 0).pop(); if (!m) return 'null'; const r = m.getBoundingClientRect(); const rows = Array.from(m.querySelectorAll('[role="menuitem"]')).filter((x) => x.getBoundingClientRect().height > 0); return JSON.stringify({ w: Math.round(r.width), b: Math.round(r.bottom), rows: rows.length, minH: rows.reduce((a, x) => Math.min(a, Math.round(x.getBoundingClientRect().height)), 999) }) })()`))
+    check(`a long press on a chat row opens its menu as a sheet, the screen's width, rows of 46 px at least (${JSON.stringify(sheet)})`, sheet !== null && sheet.w === W && sheet.b >= H - 2 && sheet.rows >= 2 && sheet.minH >= 46)
+    await g.val(`window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(700)
+    if ((await g.val(`!!document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed')`)) === true) { await tap(`document.querySelector('.kbmob-menu')`); await sleep(700) }
+    await g.val(`(() => { document.querySelectorAll('[data-row-key^="session:"] button[data-context-menu-trigger]').forEach((b) => { b.removeAttribute('data-context-menu-trigger'); const w = document.createElement('span'); w.className = '_root_4ub78_1'; b.parentElement.insertBefore(w, b); w.appendChild(b) }) })()`)
+    const ONE_LINE = `(() => { const rows = Array.from(document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"]')).filter((r) => r.getBoundingClientRect().height > 0); const bad = []
+      for (const row of rows) { const rr = row.getBoundingClientRect(); const vis = Array.from(row.querySelectorAll('button')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(b).visibility !== 'hidden' })
+        const time = row.querySelector('[data-kb-check="sim"].x_time'); const timeShown = !!time && getComputedStyle(time).display !== 'none' && time.getBoundingClientRect().width > 0
+        if (vis.length !== 0 || timeShown || rr.height < 44 || rr.height > 64) bad.push({ buttons: vis.map((b) => b.getAttribute('aria-label')), h: Math.round(rr.height), timeShown }) }
+      return JSON.stringify({ rows: rows.length, bad }) })()`
+    const lined = JSON.parse(await g.val(ONE_LINE))
+    check(`every chat row of the drawer is one line with no button on it (${lined.rows} rows)`, lined.rows > 0 && lined.bad.length === 0, lined)
+    await g.val(`(() => { document.querySelectorAll('[data-row-key^="session:"]:has([class*="_rowActions"])').forEach((row) => { const box = row.querySelector('[class*="_rowActions"]'); const t = document.createElement('span'); t.className = 'x_time'; t.setAttribute('data-kb-check', 'sim'); t.textContent = '12min'; box.parentElement.insertBefore(t, box)
       const w = document.createElement('div'); w.setAttribute('data-slot', 'sidebar.workspaces.session.row.action'); w.setAttribute('data-kb-check', 'sim'); w.style.display = 'contents'
       for (const l of ['Archive session', 'Pin session']) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', l); b.className = 'x_iconButton'; b.style.cssText = 'width:36px;height:36px'; b.textContent = l[0]; w.appendChild(b) }
-      box.appendChild(w) }) })()`
-    await g.val(SIM_ROW)
+      box.appendChild(w) }) })()`)
     await sleep(300)
-    const FULL_EVAL = `(() => { const rows = Array.from(document.querySelectorAll('[data-row-key^="session:"]:has([class*="_rowActions"])')).filter((r) => r.getBoundingClientRect().height > 0); const bad = []
-      for (const row of rows) { const rr = row.getBoundingClientRect(); const vis = Array.from(row.querySelectorAll('button')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && q.height > 0 }); const over = vis.filter((b) => b.getBoundingClientRect().right > rr.right + 0.5)
-        const time = row.querySelector('[data-kb-check="sim"].x_time'); if (over.length > 0 || vis.length !== 1 || (time && getComputedStyle(time).display !== 'none')) bad.push({ buttons: vis.map((b) => b.getAttribute('aria-label')), over: over.length, timeShown: !!time && getComputedStyle(time).display !== 'none' }) }
-      return JSON.stringify({ rows: rows.length, bad }) })()`
-    const full = JSON.parse(await g.val(FULL_EVAL))
-    check(`a chat row in engine 0.2.1's full shape (time, « … », Archive, Pin): the « … » stands alone, nothing leaves the row, the time is not drawn (${full.rows} rows)`, full.rows > 0 && full.bad.length === 0, full)
+    const full = JSON.parse(await g.val(ONE_LINE))
+    check(`… and in engine 0.2.1's full shape (time, « … », Archive, Pin): nothing of it is drawn (${full.rows} rows)`, full.rows > 0 && full.bad.length === 0, full)
     await g.val(`document.querySelectorAll('[data-kb-check="sim"]').forEach((e) => e.remove())`)
-    // the Workspaces heading on engine 0.2.1: the search plugin's button is the heading's FIRST child there (invisible, 44 px wide): the heading stays level with the rows
-    const head = JSON.parse(await g.val(`(() => { const h = document.querySelector('[data-slot="sidebar.workspaces"] > div > :first-child'); const b = h && h.querySelector('[data-kb="search-header"]'); if (!h || !b) return JSON.stringify(null); h.insertBefore(b, h.firstChild)
-      const lab = h.querySelector('[class*="sectionLabel"]'); const side = document.querySelector('[data-slot="sidebar"]'); const sc = Array.from(side.querySelectorAll('div')).find((e) => e.querySelector(':scope > [data-slot="sidebar.workspaces"]'))
-      return JSON.stringify({ btn: getComputedStyle(b).display, labelLeft: lab ? Math.round(lab.getBoundingClientRect().left - sc.getBoundingClientRect().left) : null }) })()`))
-    check(`C2: the Workspaces heading is level with the rows even with the search button first (${head && head.labelLeft} px from the list's edge, not 45 more)`, head !== null && head.btn === 'none' && head.labelLeft !== null && head.labelLeft <= 32, head)
-    await g.val(`document.querySelectorAll('[data-row-key^="session:"] svg').forEach((v) => v.removeAttribute('data-icon'))`); await sleep(300)
-    const r2 = await measure()
-    check(`… and with no ellipsis icon to find it by, the box's first button still shows alone (${r2.shown} buttons for ${r2.rows} rows)`, r2.rows > 0 && r2.shown === r2.rows && r2.small === 0, r2)
-    // the row of the REAL engine 0.2.1 (round 9 on the Xiaomi: a titled chat showed the time and THREE 44 px buttons at rest, because no ellipsis icon could be found): no ellipsis icon, a time, the « … » in its wrapper,
-    // Archive and Pin in the slot's wrapper. At rest the row is its title and the « … » only; Archive and Pin are in the « … » menu.
-    await g.val(SIM_ROW); await sleep(300)
-    const full21 = JSON.parse(await g.val(FULL_EVAL))
-    check(`a chat row exactly as engine 0.2.1 draws it (no ellipsis icon, a time, « … », Archive, Pin): at rest only the « … » shows, 44 x 44, alone, inside the row, no time (${full21.rows} rows)`, full21.rows > 0 && full21.bad.length === 0, full21)
-    const r3 = await measure()
-    check(`… and it is still 44 x 44 (${r3.shown} buttons for ${r3.rows} rows)`, r3.rows > 0 && r3.shown === r3.rows && r3.small === 0, r3)
-    await g.val(`document.querySelectorAll('[data-kb-check="sim"]').forEach((e) => e.remove())`)
-    // the drawer's foot (4 rows) covers most of the list on a 757 px screen, so no row can be reached by a finger here: the button is clicked itself, which is what a tap on it does
-    await g.val(`(() => { const b = ${ROW_BTNS}[0]; if (b) b.click() })()`); await sleep(1000)
-    check('a row\'s « … » opens its menu', (await g.val(`!!document.querySelector('[role="menu"]')`)) === true)
-    await g.val(`document.getElementById('kb-check-hover-only').remove()`)
-    await g.key('Escape', 'Escape', 27); await sleep(700)
-    // ── menu C2 ── the drawer is still open under the menu, or the menu's close took it along: open it if it is not
-    const drawerShown = async () => (await g.val(`(() => { const d = document.querySelector('.kbmob-dock'); return !!d && d.getBoundingClientRect().width > 0 })()`)) === true
+    // the Workspaces heading is level with the rows (its buttons are not drawn in the app's drawer; search is at the head)
+    const head = JSON.parse(await g.val(`(() => { const side = document.querySelector('[data-slot="sidebar"]'); const h = side.querySelector('[data-slot="sidebar.workspaces"] > div > :first-child'); const lab = h && h.querySelector('[class*="sectionLabel"]'); const sc = Array.from(side.querySelectorAll('div')).find((e) => e.querySelector(':scope > [data-slot="sidebar.workspaces"]'))
+      return JSON.stringify(lab ? { labelLeft: Math.round(lab.getBoundingClientRect().left - sc.getBoundingClientRect().left), buttons: Array.from(h.querySelectorAll('button')).filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden').length } : null) })()`))
+    check(`C2: the Workspaces heading is level with the rows, with no button on it (${head && head.labelLeft} px from the list's edge)`, head !== null && head.buttons === 0 && head.labelLeft >= 0 && head.labelLeft <= 32, head)
+    // ── the app's drawer ── still open under the menu, or the menu's close took it along: open it if it is not
+    const drawerShown = async () => (await g.val(`(() => { const d = document.querySelector('.kbmob-drawerclose'); return !!d && d.getBoundingClientRect().width > 0 })()`)) === true
     if (!(await drawerShown())) await tap(`document.querySelector('.kbmob-menu')`)
     await sleep(800)
-    // « Where Kybernos runs »: in a chat, a line under the title (the shell lists `where` in this way's user agent); never tapped here (the link would leave the page)
-    await tap(`Array.from(document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"]')).filter((e) => /Stub/.test(e.innerText) && e.getBoundingClientRect().height > 0)[0]`)
-    await sleep(2500)
-    const wh = JSON.parse(await g.val(`(() => { const b = document.querySelector('.kbmob-where'); if (!b) return JSON.stringify(null); const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); const t = document.querySelector('[data-slot="conversation.session.header"]'); let title = null
-      // the title's letters, by a range over its first text node (the engine's box can start left of the word: the real phone's began 8 px before it)
-      if (t && t.firstElementChild) { const w = (e) => { for (const n of Array.from(e.childNodes)) if (n.nodeType === 3 && n.textContent.trim()) return n; for (const c of e.children) { const f = w(c); if (f) return f } return null }; const n = w(t.firstElementChild); if (n) { const rg = document.createRange(); rg.selectNodeContents(n); const q = rg.getBoundingClientRect(); title = { l: Math.round(q.left), b: Math.round(q.bottom) } } }
-      const head = document.querySelector('[data-slot="conversation.header"] > header'); const dot = b.querySelector('.kbmob-where-dot'); const lab = b.children[1]
-      return JSON.stringify({ text: b.innerText.trim(), place: b.getAttribute('data-place'), h: Math.round(r.height), w: Math.round(r.width), t: Math.round(r.top), l: Math.round(r.left), pos: cs.position, title,
-        dotL: dot ? Math.round(dot.getBoundingClientRect().left) : null, textBottom: lab ? Math.round(lab.getBoundingClientRect().bottom) : null, headBottom: head ? Math.round(head.getBoundingClientRect().bottom) : null, headPadB: head ? getComputedStyle(head).paddingBottom : null }) })()`))
-    check('C2: in a chat, « On this phone » is a line under the title with a 44 px target', wh !== null && wh.text === 'On this phone' && wh.place === 'local' && wh.h >= 44 && wh.pos === 'fixed' && wh.title !== null, wh)
-    check(`C2: the pill's dot starts under the title's first letter (dot at ${wh && wh.dotL}, letter at ${wh && wh.title && wh.title.l})`, wh !== null && wh.title !== null && wh.dotL !== null && Math.abs(wh.dotL - wh.title.l) <= 2, wh)
-    check(`C2: the header's bottom line (${wh && wh.headBottom}) is at least 6 px under the pill's text (${wh && wh.textBottom}): it does not cross it`, wh !== null && wh.headBottom !== null && wh.textBottom !== null && wh.headBottom - wh.textBottom >= 6 && wh.headPadB === '16px', wh)
-    // the line under the answer: one quiet line of flat icons, the five stars flat in that same line (round 8: not one star that opens them, not a sheet)
-    const act = JSON.parse(await g.val(`(() => { const cards = Array.from(document.querySelectorAll('.kbq-rating')); const card = cards[cards.length - 1]; if (!card) return JSON.stringify(null)
-      const row = card.closest('div:has(> [data-slot="conversation.chat.assistant-actions"])') || (document.querySelector('[data-slot="conversation.chat.assistant-actions"]') || {}).parentElement
-      const k = getComputedStyle(card); const cb = card.getBoundingClientRect()
-      const stars = Array.from(card.querySelectorAll('.kbq-rating-etoile')).map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), getComputedStyle(b).borderTopWidth, getComputedStyle(b).backgroundColor, Math.round(r.top), Math.round(r.right)] })
-      const q = card.querySelector('.kbq-rating-question')
-      const btns = row ? Array.from(row.querySelectorAll('button')).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.closest('.kbq-rating') }).map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), getComputedStyle(b).borderTopWidth, getComputedStyle(b).backgroundColor, Math.round(r.top)] }) : []
-      const rep = document.querySelector('[data-kb="report-tail"] > button'); const rk = rep ? getComputedStyle(rep) : null
-      return JSON.stringify({ stars, card: [Math.round(cb.left), Math.round(cb.right)], border: k.borderTopWidth, bg: k.backgroundColor, question: q ? getComputedStyle(q).display : 'none', btns, report: rk ? { deco: rk.textDecorationLine, size: rk.fontSize } : null }) })()`))
-    const flat = (bg) => /rgba\(0, 0, 0, 0\)|transparent/.test(bg)
-    check(`the line under an answer: the five stars are there at once, flat (${act && act.stars.map((x) => x.slice(0, 2).join('x')).join(' ')} px, no border, no fill, no question), inside the page (right edge ${act && act.card[1]} of ${W}), every icon button of the line is 36 x 36 and flat, « Report » is not underlined`, act !== null && act.stars.length === 5 && act.stars.every((x) => x[0] >= 30 && x[1] >= 36 && x[2] === '0px' && flat(x[3])) && act.question === 'none' && act.border === '0px' && flat(act.bg) && act.card[1] <= W && act.btns.length >= 2 && act.btns.every((b) => b[0] === 36 && b[1] === 36 && b[2] === '0px' && flat(b[3])) && (act.report === null || act.report.deco === 'none'), act)
-    check('the line under an answer: the five stars sit side by side on one line', act !== null && act.stars.every((x) => x[4] === act.stars[0][4]) && act.stars.every((x, i) => i === 0 || x[5] > act.stars[i - 1][5]), act)
-    // round 9: ONE line - the usage icon of engine 0.2.1 (a button in the end-of-line box, beside the clock) is simulated, the clock is not drawn, « Report » is a flag at the end
-    await g.val(`(() => { const acts = Array.from(document.querySelectorAll('[data-slot="conversation.chat.assistant-actions"]')); const row = acts[acts.length - 1].parentElement; const end = row.querySelector('[class*="_endInfo"]'); if (!end || end.querySelector('[data-kb-check="usage"]')) return
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-kb-check', 'usage'); b.setAttribute('aria-label', 'Usage'); b.className = '_action'; b.style.cssText = 'width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:0;background:none'; b.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>'; end.insertBefore(b, end.firstChild) })()`)
-    await sleep(300)
-    const one = JSON.parse(await g.val(`(() => { const acts = Array.from(document.querySelectorAll('[data-slot="conversation.chat.assistant-actions"]')); const row = acts[acts.length - 1].parentElement; const root = row.parentElement; const q = (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } }
-      const flag = root.querySelector('[data-kb="report-tail"] > button[data-act="report-open"]'); const usage = row.querySelector('[data-kb-check="usage"]'); const clock = row.querySelector('[class*="_endInfo"] > :not(button):not(:has(button))')
-      const icons = Array.from(row.querySelectorAll('button')).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 }).map((b) => q(b))
-      const ico = flag ? getComputedStyle(flag, '::before') : null
-      return JSON.stringify({ icons, flag: flag ? q(flag) : null, flagName: flag ? flag.getAttribute('aria-label') : null, flagIcon: ico ? [ico.width, ico.height] : null, usage: usage ? q(usage) : null, clock: clock ? getComputedStyle(clock).display : 'none', root: q(root) }) })()`))
-    check(`the line under an answer: with the usage icon there, EVERYTHING (${one.icons.length} buttons: icons, five stars, usage, flag) is on one line, the flag is 36 x 36 on the line's end (right edge ${one.flag && one.flag.r} of the message's ${one.root.r}), named « ${one.flagName} », and nothing overlaps it`, one.flag !== null && one.flag.w === 36 && one.flag.h === 36 && one.icons.every((b) => b.t === one.icons[0].t) && Math.abs(one.flag.r - one.root.r) <= 1 && one.icons.filter((b) => b.l !== one.flag.l).every((b) => b.r <= one.flag.l + 0.5) && one.usage !== null && one.usage.r <= one.flag.l + 0.5 && one.flagName !== null && /report|signaler/i.test(one.flagName) && one.flagIcon !== null && one.flagIcon[0] === '18px', one)
-    check('the line under an answer: the time of the answer is not drawn', one.clock === 'none', one)
-    await g.val(`(() => { const e = document.querySelector('[data-kb-check="usage"]'); if (e) e.remove() })()`)
+    // a chat with an answer: its row is scrolled to the middle of the list first (the foot of the drawer covers the end of it)
+    for (const title of ['Plan my week', 'Stub']) {
+      if ((await g.val(`!!document.querySelector('[data-turn-tail]')`)) === true) break
+      if (!(await drawerShown())) { await tap(`document.querySelector('.kbmob-menu')`); await sleep(500) }
+      const row = `Array.from(document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"]')).filter((e) => e.innerText.includes(${JSON.stringify(title)}) && e.getBoundingClientRect().height > 0)[0]`
+      await g.val(`(() => { const e = ${row}; if (e) e.scrollIntoView({ block: 'center' }) })()`); await sleep(400)
+      await tap(row); await sleep(2500)
+    }
+    // « Where Kybernos runs »: with the engine on this phone there is no pill over the chat (owner, 2026-11-22); never tapped here (the link would leave the page)
+    check('C2: in a chat on this phone, no « Where » pill is added over the page', (await g.val(`!document.querySelector('.kbmob-where')`)) === true)
+    // the line under an answer (mock-up of 2026-11-26): not drawn until the answer is tapped, then one line of flat icons with the two thumbs
+    const ACT = `(() => { const t = Array.from(document.querySelectorAll('[data-chat-flow-kind="turn-tail"]')).pop(); if (!t) return 'null'; const row = t.querySelector('[data-turn-tail] > [data-clock="end"]'); const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+      const btns = Array.from(t.querySelectorAll('button')).filter(shown).map((b) => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return { n: (b.getAttribute('aria-label') || b.getAttribute('data-act') || '').slice(0, 24), l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), flat: cs.borderTopWidth === '0px' && /rgba\\(0, 0, 0, 0\\)|transparent/.test(cs.backgroundColor) } }).sort((a, b) => a.l - b.l)
+      return JSON.stringify({ row: row ? getComputedStyle(row).visibility : null, btns, stars: Array.from(t.querySelectorAll('.kbq-rating-etoile')).filter(shown).length }) })()`
+    const before = JSON.parse(await g.val(ACT))
+    check('the line under an answer is not drawn until the answer is tapped', before !== null && before.row === 'hidden' && before.btns.length === 0, before)
+    await tap(`Array.from(document.querySelectorAll('[data-chat-flow-kind="turn-tail"]')).pop()?.previousElementSibling`)
+    const act = JSON.parse(await g.val(ACT))
+    const names = act === null ? '' : act.btns.map((b) => b.n).join(' | ')
+    check(`a tap on the answer shows ONE line of flat 44 px buttons inside the page, nothing overlapping (${act && act.btns.length} buttons)`, act !== null && act.btns.length >= 4 && act.btns.every((b) => b.w >= 43.5 && b.h >= 43.5 && b.flat && Math.abs(b.t - act.btns[0].t) <= 2 && b.l >= 0 && b.r <= W) && act.btns.every((b, i) => i === 0 || b.l >= act.btns[i - 1].r - 2), act)
+    check(`that line has Copy, the two thumbs and Report; no stars, no branch, no usage mark (${names})`, act !== null && /Copy/.test(names) && /Good answer/.test(names) && /Not helpful/.test(names) && /report/i.test(names) && !/branch|usage/i.test(names) && act.stars === 0, act)
     // the model menu is drawn inside the composer's model slot: the chip's own rules (spans inline, `flex: 1`) must not reach its rows (round 5: the tick took half the row, the names looked centred)
     await tap(`document.querySelector('[data-slot="conversation.input.model"] button')`); await sleep(1200)
     const ms = JSON.parse(await g.val(`(() => { const menu = document.querySelector('.kbmsl-menu'); if (!menu) return JSON.stringify(null); const grp = document.createElement('div'); grp.className = 'kbmsl-group'; grp.id = 'kb-check-models'
@@ -306,17 +282,19 @@ for (const way of WAYS) {
     await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
     const geo = JSON.parse(await g.val(`(() => { const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) } }
       const side = document.querySelector('[data-slot="sidebar"]'); const items = Array.from(side.querySelectorAll('.kb4-item')).filter((e) => e.getBoundingClientRect().height > 0)
-      const av = document.querySelector('.kbmob-avatar'); const nc = document.querySelector('.kbmob-newchat')
-      const scroller = Array.from(side.querySelectorAll('div')).find((e) => e.querySelector(':scope > [data-slot="sidebar.workspaces"]'))
-      return JSON.stringify({ drawer: r(side.parentElement), dock: r(document.querySelector('.kbmob-dock')), av: r(av), avShape: av ? getComputedStyle(av).borderRadius + '/' + getComputedStyle(av).cornerShape : null, nc: r(nc), ncText: nc ? nc.innerText.trim() : null,
-        rows: items.map((e) => ({ t: (e.innerText || '').trim(), h: Math.round(e.getBoundingClientRect().height) })), footer: (() => { const f = side.querySelector('[data-slot="sidebar.footer.action"]'); if (!f) return 'none'; const cs = getComputedStyle(f); const b = f.getBoundingClientRect(); return cs.visibility === 'hidden' && b.height === 0 ? 'none' : 'drawn' })(), settingsTrigger: getComputedStyle(side.querySelector('[data-slot="sidebar.settings"]') || document.body).display,
+      const row = side.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]') || side.querySelector('[data-kb="signin-card"] button')
+      const nc = side.querySelector('.kb4-newchat'); const cross = document.querySelector('.kbmob-drawerclose')
+      const scrolls = Array.from(side.querySelectorAll('div, nav')).filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4); const scroller = scrolls.length === 1 && scrolls[0].querySelector('[data-slot="sidebar.workspaces"]') ? scrolls[0] : null
+      return JSON.stringify({ drawer: r(side.parentElement), account: r(row), cross: r(cross), nc: r(nc), ncText: nc ? nc.innerText.trim() : null,
+        rows: items.filter((e) => !e.matches('.kb4-newchat')).map((e) => ({ t: (e.innerText || '').trim(), h: Math.round(e.getBoundingClientRect().height), top: Math.round(e.getBoundingClientRect().top) })), dock: !!document.querySelector('.kbmob-dock, .kbmob-modeseg, .kbmob-avatar'),
+        settingsTrigger: (() => { const e = side.querySelector('[data-slot="sidebar.settings"]'); return e ? getComputedStyle(e).display : 'none' })(),
         scroller: scroller ? { oy: getComputedStyle(scroller).overflowY, top: Math.round(scroller.getBoundingClientRect().top), bottom: Math.round(scroller.getBoundingClientRect().bottom) } : null,
         collapse: r(side.querySelector('[data-sidebar-toggle]')), collapseOpacity: (side.querySelector('[data-sidebar-toggle]') ? getComputedStyle(side.querySelector('[data-sidebar-toggle]')).opacity : null),
         tree: (() => { const t = side.querySelector('[role="tree"]'); return t ? { recents: t.getAttribute('data-kbmob-recents'), display: getComputedStyle(t).display } : null })() }) })()`))
-    check(`C2: the drawer is 88 % of the screen (${geo.drawer.w} of ${W} px)`, Math.abs(geo.drawer.w - Math.min(W * 0.88, 400)) <= 2, geo.drawer)
-    check('C2: six or seven destination rows, Kaby first and Creations last, each at least 44 px', geo.rows.length >= 6 && geo.rows.every((x) => x.h >= 44) && /^Kaby/i.test(geo.rows[0].t) && /^Creations/i.test(geo.rows[geo.rows.length - 1].t), geo.rows)
-    check('C2: the dock is at the foot of the drawer, avatar round 48 px on the left, « + New chat » filling the rest', geo.dock !== null && geo.dock.t + geo.dock.h >= H - 2 && geo.av.w === 48 && geo.av.h === 48 && /^50%\/(round|superellipse\(1\))$/.test(geo.avShape) && geo.nc.l > geo.av.l + geo.av.w && geo.nc.h >= 44 && /new chat|nouveau/i.test(geo.ncText), geo)
-    check('C2: the drawer\'s own footer is not drawn (the account card is there, invisible, for its menu), nor the engine\'s Settings trigger, the collapse button is in the layout but not seen', geo.footer === 'none' && geo.settingsTrigger === 'none' && geo.collapse !== null && geo.collapse.w >= 40 && Number(geo.collapseOpacity) === 0, geo)
+    check(`C2: the drawer is the whole screen (${geo.drawer.w} of ${W} px), with a 44 px cross in its top right corner`, geo.drawer.w >= W - 2 && geo.cross !== null && geo.cross.w >= 44 && geo.cross.h >= 44 && geo.cross.l + geo.cross.w >= W - 16 && geo.cross.t <= 40, geo)
+    check('C2: « New chat » is first, right under the logo, above every destination, 44 px at least', geo.nc !== null && geo.nc.h >= 44 && /new chat|nouveau/i.test(geo.ncText) && geo.rows.every((x) => x.top > geo.nc.t), geo)
+    check('C2: the destination rows are at least 44 px, Creations last', geo.rows.length >= 3 && geo.rows.every((x) => x.h >= 44) && /^Creations/i.test(geo.rows[geo.rows.length - 1].t), geo.rows)
+    check('C2: the account line (or the sign-in card) is at the foot of the drawer; no dock, no mode selector, no round avatar button, no engine Settings trigger', geo.account !== null && geo.account.t + geo.account.h >= H - 90 && geo.account.t + geo.account.h <= H + 1 && geo.dock === false && geo.settingsTrigger === 'none', geo)
     check('C2: ONE scrolling area under the rows (the engine\'s list is flattened), with a « Recents » label', geo.scroller !== null && geo.scroller.oy === 'auto' && geo.tree !== null && geo.tree.display === 'contents' && geo.tree.recents === 'Recents', geo)
     // the workspaces come first, then the chats; a tap on a workspace filters, a second one clears; the drawer stays open
     const order = JSON.parse(await g.val(`(() => { const keys = Array.from(document.querySelectorAll('[data-slot="sidebar"] [data-row-key]')).filter((e) => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => e.getAttribute('data-row-key').split(':')[0]); return JSON.stringify(keys) })()`))
@@ -327,39 +305,30 @@ for (const way of WAYS) {
     check('C2: a tap on a workspace lights it, filters the chats and keeps the drawer open', f1.filter === '1' && f1.lit === 1 && f1.open === true, f1)
     await tap(`document.querySelector('[data-slot="sidebar"] [data-row-key^="workspace:"][data-kbmob-on]')`)
     check('C2: a second tap clears the filter', (await g.val(`document.querySelector('[data-slot="sidebar"] [role="tree"]').getAttribute('data-kbmob-filter') === null && document.querySelectorAll('[data-kbmob-on]').length === 0`)) === true)
-    // the last chat can be scrolled above the dock
-    const clear = await g.val(`(() => { const side = document.querySelector('[data-slot="sidebar"]'); const sc = Array.from(side.querySelectorAll('div')).find((e) => e.querySelector(':scope > [data-slot="sidebar.workspaces"]')); sc.scrollTop = sc.scrollHeight; const rows = Array.from(side.querySelectorAll('[data-row-key]')).filter((e) => e.getBoundingClientRect().height > 0); const last = rows.reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0); const av = document.querySelector('.kbmob-avatar').getBoundingClientRect(); return last + ' <= ' + av.top + (last <= av.top + 1) })()`)
-    check(`C2: scrolled to the end, the last row clears the dock (${clear})`, /true$/.test(String(clear)), clear)
-    // the avatar opens the web's account menu (kybernos-cloud's footer card, drawn invisible; its menu is a bottom sheet)
-    await tap(`document.querySelector('.kbmob-avatar')`)
+    // the last chat can be scrolled above the account line
+    const clear = await g.val(`(() => { const side = document.querySelector('[data-slot="sidebar"]'); const sc = Array.from(side.querySelectorAll('div, nav')).find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.querySelector('[data-slot="sidebar.workspaces"]')); if (sc) sc.scrollTop = sc.scrollHeight; const rows = Array.from(side.querySelectorAll('[data-row-key]')).filter((e) => e.getBoundingClientRect().height > 0); const last = rows.reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0); const f = side.querySelector('[data-slot="sidebar.footer.action"]'); const fr = f ? f.getBoundingClientRect() : null; const foot = fr && fr.height > 0 ? fr.top : window.innerHeight; return last + ' <= ' + foot + ' ' + (last <= foot + 1) })()`)
+    check(`C2: scrolled to the end, the last row clears the account line (${clear})`, /true$/.test(String(clear)), clear)
+    // the account line opens the web's account menu (kybernos-cloud's own card and menu; on a phone the menu is a bottom sheet); signed out, the card offers to sign in
+    const accountRow = await g.val(`!!document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`)
+    if (accountRow !== true) console.log('  (signed out in this sandbox: the account menu is checked in the « app-signed » way)')
+    else {
+    await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`)
     await sleep(900)
     const menuProbe = `(() => { const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom) } }
       const shown = Array.from(document.querySelectorAll('[role="menu"]')).filter((m) => { const b = m.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(m).visibility !== 'hidden' })
       const top = shown[shown.length - 1] || null
       const rows = top ? Array.from(top.querySelectorAll('[role="menuitem"]')).filter((x) => x.getBoundingClientRect().height > 0) : []
-      const card = document.querySelector('[data-slot="sidebar.footer.action"]'); const cs = card ? getComputedStyle(card) : null
-      return JSON.stringify({ n: shown.length, box: r(top), rows: rows.map((x) => ({ k: x.getAttribute('data-kb'), h: Math.round(x.getBoundingClientRect().height) })), scrim: !!document.querySelector('.kbmob-scrim[data-on]'), cardHidden: cs ? cs.visibility === 'hidden' : null, page: !!document.querySelector('.kbmob-settings') }) })()`
+      return JSON.stringify({ n: shown.length, box: r(top), rows: rows.map((x) => ({ k: x.getAttribute('data-kb'), h: Math.round(x.getBoundingClientRect().height) })), scrim: !!document.querySelector('.kbmob-scrim[data-on]'), page: !!document.querySelector('.kbmob-settings') }) })()`
     const mn = JSON.parse(await g.val(menuProbe))
-    check(`C2: the avatar opens the account menu as a bottom sheet, the screen's width, resting on its bottom edge (${JSON.stringify(mn.box)})`, mn.n >= 1 && mn.box !== null && mn.box.w === W && mn.box.b >= H - 2 && mn.page === false, mn)
+    check(`C2: the account line opens the account menu as a bottom sheet, the screen's width, resting on its bottom edge (${JSON.stringify(mn.box)})`, mn.n >= 1 && mn.box !== null && mn.box.w === W && mn.box.b >= H - 2 && mn.page === false, mn)
     check('C2: the sheet\'s rows are at least 46 px, and the page dims behind it', mn.rows.length >= 3 && mn.rows.every((x) => x.h >= 46) && mn.scrim === true, mn)
-    check('C2: the footer card the menu belongs to is not drawn (only its menu is)', mn.cardHidden === true, mn)
     // Back (the shell's close-layer) closes the sheet
     await g.val(`window.__posted.length = 0; window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(700)
     check('C2: the shell\'s close-layer closes the sheet', JSON.parse(await g.val(menuProbe)).n === 0)
-    // a row that opens a page puts the drawer away: Settings opens DSH's own Settings, the web's page
-    await tap(`document.querySelector('.kbmob-avatar')`); await sleep(900)
-    const hasSettings = await g.val(`!!document.querySelector('[role="menu"] [data-kb="menu-settings"]')`)
-    if (hasSettings === true) {
-      await tap(`document.querySelector('[role="menu"] [data-kb="menu-settings"]')`)
-      await sleep(1500)
-      check('C2: the Settings row opens DSH\'s Settings, and the drawer is put away', (await g.val(`!!document.querySelector('[data-shortcut-modal="settings"]') && document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed')`)) === true)
-    } else {
-      console.log('  (signed out in this sandbox: no Settings row in the menu; the signed-in rows are not checked here, DSH\'s Settings is opened by its seam)')
-      await g.val(`window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(500)
-      await g.val(`(() => { try { if (typeof window.__kbOpenDshSettings === 'function') window.__kbOpenDshSettings() } catch (e) { /* the seam is not there */ } })()`)
-      await sleep(1500)
-      check('C2: DSH\'s Settings opens (the seam of the Kybernos plugin, the web\'s « Settings » row calls it)', (await g.val(`!!document.querySelector('[data-shortcut-modal="settings"]')`)) === true)
     }
+    await g.val(`(() => { try { if (typeof window.__kbOpenDshSettings === 'function') window.__kbOpenDshSettings() } catch (e) { /* the seam is not there */ } })()`)
+    await sleep(1500)
+    check('C2: DSH\'s Settings opens (the seam of the Kybernos plugin, the web\'s « Settings » row calls it)', (await g.val(`!!document.querySelector('[data-shortcut-modal="settings"]')`)) === true)
     await settingsPage(way.id)
   }
   if (way.id === 'app-signed') {
@@ -370,46 +339,39 @@ for (const way of WAYS) {
       const rows = m ? Array.from(m.querySelectorAll('[role="menuitem"]')).filter((x) => x.getBoundingClientRect().height > 0) : []
       const hitOf = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(h && h.closest('.kbfp-menu')) }
       const b = m ? m.getBoundingClientRect() : null
-      return JSON.stringify({ card: !!document.querySelector('[data-kb="workspace-card"]'), avatar: (document.querySelector('.kbmob-avatar') || {}).textContent || null,
+      return JSON.stringify({ card: !!document.querySelector('[data-kb="workspace-card"]'), avatar: ((document.querySelector('[data-kb="account-avatar"]') || {}).textContent || '').trim() || null,
         menu: b ? { l: Math.round(b.left), w: Math.round(b.width), bottom: Math.round(b.bottom), inBody: m.parentElement === document.body, n: rows.length, minH: rows.reduce((a, x) => Math.min(a, Math.round(x.getBoundingClientRect().height)), 999) } : null,
         firstHit: hitOf(rows[0]), lastVisibleHit: hitOf(rows.filter((x) => x.getBoundingClientRect().bottom <= window.innerHeight).slice(-1)[0]),
         scrim: !!document.querySelector('.kbmob-scrim[data-on]'), drawerOpen: !document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed'),
         col: col ? { z: getComputedStyle(col).zIndex, lifted: col.hasAttribute('data-kbmob-lift') } : null }) })()`
     await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
-    await tap(`document.querySelector('.kbmob-avatar')`); await sleep(1300)
+    await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
     const sg = JSON.parse(await g.val(probe))
-    check('signed in: the drawer\'s avatar is the account\'s letter and the web\'s card is in the page', sg.card === true && sg.avatar === 'M', sg)
-    check('signed in: the M opens the account menu as a sheet, full width, on the bottom edge, in <body>', sg.menu !== null && sg.menu.w === W && sg.menu.bottom >= H - 2 && sg.menu.inBody === true && sg.menu.n >= 8, sg)
+    check('signed in: the drawer\'s account line carries the account\'s letter, in the web\'s own card', sg.card === true && sg.avatar === 'M', sg)
+    check('signed in: the account line opens the account menu as a sheet, full width, on the bottom edge, in <body>', sg.menu !== null && sg.menu.w === W && sg.menu.bottom >= H - 2 && sg.menu.inBody === true && sg.menu.n >= 6, sg)
     check('signed in: a finger on a row hits the MENU, not the page\'s dim (elementFromPoint, first and last visible rows)', sg.firstHit === true && sg.lastVisibleHit === true && sg.scrim === true, sg)
     check('signed in: the rows are at least 46 px', sg.menu !== null && sg.menu.minH >= 46, sg)
     check('signed in: the drawer stays open behind the sheet (its column keeps its z-index)', sg.drawerOpen === true && sg.col !== null && sg.col.lifted === false && sg.col.z !== 'auto', sg)
     await g.val(`window.__posted.length = 0; window.__KB_APP__.receive(JSON.stringify({ kybernos: 'close-layer', version: 1 }))`); await sleep(800)
     const sc = JSON.parse(await g.val(probe))
     check('signed in: Back closes the sheet and the drawer is still there', sc.menu === null && sc.drawerOpen === true && sc.scrim === false, sc)
-    // the arrow says « leaves the app »: Account and Referral carry none (they open Settings pages, or the shell's own screens when its caps list them), Website still does
-    await tap(`document.querySelector('.kbmob-avatar')`); await sleep(1300)
-    const ar = JSON.parse(await g.val(`(() => { const w = (k) => { const e = document.querySelector('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]'); return e ? Math.round(e.getBoundingClientRect().width) : null }; return JSON.stringify({ account: w('menu-account'), referral: w('menu-referral'), website: w('menu-website') }) })()`))
-    check('signed in: no « leaves the app » arrow on Account and Referral (they open here), one on Website', ar.account === null && ar.referral === null && ar.website > 0, ar)
+    // the app's menu (mock-up of 2026-11-26): the plan card, then Account and Referral (they open pages of the chat's Settings: no « leaves the app » arrow), the two settings as rows of
+    // choices, Settings, Help (it does leave the app: arrow), Send feedback, Sign out. No web page row (Team settings, Website), nothing to create or join a team with.
+    await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
+    const ar = JSON.parse(await g.val(`(() => { const shown = (sel) => Array.from(document.querySelectorAll(sel)).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); const w = (k) => shown('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]').length
+      return JSON.stringify({ rows: shown('.kbfp-menu [data-kb^="menu-"], .kbfp-menu [data-kb^="space-"]').map((e) => e.getAttribute('data-kb')).filter((k) => !/block/.test(k)), account: w('menu-account'), referral: w('menu-referral'), help: w('menu-help'),
+        choices: ['menu-appearance', 'menu-display'].map((k) => shown('.kbfp-menu [data-kb="' + k + '"] button').filter((b) => b.getBoundingClientRect().height >= 43.5).length) }) })()`))
+    check(`signed in: the app's menu has the plan card, Account, Referral, Settings, Help, Send feedback and Sign out, and no web page row (${ar.rows.join(', ')})`, ['menu-plan-card', 'menu-account', 'menu-referral', 'menu-settings', 'menu-help', 'menu-feedback', 'menu-logout'].every((k) => ar.rows.includes(k)) && !ar.rows.some((k) => /website|space-settings|space-create|space-join|signup|menu-phone/.test(k)), ar)
+    check('signed in: no « leaves the app » arrow on Account and Referral (they open here), one on Help', ar.account === 0 && ar.referral === 0 && ar.help > 0, ar)
+    check(`signed in: Appearance and Display are rows of three choices, 44 px high (${ar.choices.join(', ')})`, ar.choices.every((n) => n === 3), ar)
     // Send feedback: the dialog's message box keeps its height (it was crushed to one line), whatever the keyboard
     await tap(`document.querySelector('.kbfp-menu [data-kb="menu-feedback"]')`); await sleep(1500)
     const fb = JSON.parse(await g.val(`(() => { const t = document.getElementById('kbfb-msg'); const c = t ? t.closest('[role="dialog"]') : null; return JSON.stringify({ open: !!t, h: t ? Math.round(t.getBoundingClientRect().height) : null, cardH: c ? Math.round(c.getBoundingClientRect().height) : null, drawerOpen: !document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed') }) })()`))
     check('signed in: the Send feedback message box is at least 100 px high and the row put the drawer away', fb.open === true && fb.h >= 100 && fb.drawerOpen === false, fb)
     await g.key('Escape', 'Escape', 27); await sleep(700)
-    // Create a team / Join a team: their dialogs were drawn inside the drawer's footer, which the phone does not show (0 x 0, hidden): the row closed the menu and nothing came. They are drawn on the page.
-    for (const [row, hook] of [['space-create', 'new-team'], ['space-join', 'join-team']]) {
-      await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
-      await tap(`document.querySelector('.kbmob-avatar')`); await sleep(1300)
-      const has = await g.val(`!!document.querySelector('.kbfp-menu [data-kb="${row}"]')`)
-      if (has !== true) { console.log(`  (the account menu of this way has no ${row} row: its dialog is not checked here)`); await g.key('Escape', 'Escape', 27); await sleep(500); continue }
-      await tap(`document.querySelector('.kbfp-menu [data-kb="${row}"]')`); await sleep(1500)
-      const dlg = JSON.parse(await g.val(`(() => { const c = document.querySelector('[data-kb="${hook}"]'); if (!c) return JSON.stringify({ open: false }); const s = c.closest('.kbc-scrim'); const r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 60)); return JSON.stringify({ open: true, inBody: !!s && s.parentElement === document.body, l: Math.round(r.left), w: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom), hit: !!(hit && hit.closest('[data-kb="${hook}"]')) }) })()`))
-      check(`signed in: « ${row} » opens its dialog, on the page (in <body>), inside the screen (${dlg.l}..${dlg.l + dlg.w} of ${W} px) and a finger hits it`, dlg.open === true && dlg.inBody === true && dlg.l >= 0 && dlg.l + dlg.w <= W && dlg.top >= 0 && dlg.bottom <= H && dlg.hit === true, dlg)
-      await g.key('Escape', 'Escape', 27); await sleep(700)
-      check(`signed in: Escape closes the « ${row} » dialog`, (await g.val(`!document.querySelector('[data-kb="${hook}"]')`)) === true)
-    }
     // a row that opens a page: Settings opens DSH's Settings and the drawer goes
     await tap(`document.querySelector('.kbmob-menu')`); await sleep(900)
-    await tap(`document.querySelector('.kbmob-avatar')`); await sleep(1300)
+    await tap(`document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]')`); await sleep(1300)
     await tap(`document.querySelector('.kbfp-menu [data-kb="menu-settings"]')`); await sleep(1700)
     check('signed in: the Settings row opens DSH\'s Settings and puts the drawer away', (await g.val(`!!document.querySelector('[data-shortcut-modal="settings"]') && document.querySelector('[data-slot="root"] > div').hasAttribute('data-sidebar-collapsed')`)) === true)
     const full = JSON.parse(await g.val(`(() => { const d = document.querySelector('[data-shortcut-modal="settings"]'); const b = d ? d.getBoundingClientRect() : null; return JSON.stringify({ l: b && Math.round(b.left), w: b && Math.round(b.width) }) })()`))

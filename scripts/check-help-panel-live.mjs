@@ -59,7 +59,7 @@ const LIB = 'kybernos.theme.presets.v1'
 const MENU = 'kybernos.theme.menu.v1'
 const DIALOG = '[data-shortcut-modal="settings"]'
 const BURGER = '[data-kb="mobile-menu"]'
-const AVATAR = '[data-kb="mobile-avatar"]'
+const AVATAR = '[data-slot="sidebar.footer.action"] [data-kb="account-row"]'
 const BTN = '.kbhp-btn, .kb6-helpbtn, .kbln-help-btn, .kbat-help, .kbcl-hl'
 
 const findings = []

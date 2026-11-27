@@ -39,7 +39,8 @@ import { sendUserFile } from './serve-user-file.mjs'
 import { kbArtKeepExt, kbArtNameOk } from './art-names.mjs'
 import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
-import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals } from './onboarding-state.mjs'
+import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
+import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
@@ -76,7 +77,7 @@ import { poserForceProposition } from './agents-proposition.mjs'
 import { translateBatch as i18nTranslateBatch, modelList as i18nModelList } from './i18n-translate.mjs'
 import { createI18nStore, serveI18nStore } from './i18n-store.mjs'
 import { createJobRunner, serveJobs } from './i18n-job.mjs'
-import { loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
+import { installReady as installReadyLanguages, loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
 // ── Le plafond de retries (29/09/2026) ──────────────────────────────────────
 // Un subagent « ne répondait plus » des heures : maxRetries 500 × backoff 30 s.
 // Le moteur donne déjà un défaut sain (5 essais) aux fournisseurs sans
@@ -12431,7 +12432,13 @@ function boot(ctx) {
           const view = onboardingView(state)
           // What the person typed about themselves comes back only to this page (strict same origin), so a replay can show it; DSH before 0.2.3 serves the route before its own sign-in.
           const about = sameOriginStrict(req) === true ? onboardingAbout(state) : undefined
-          return sendJson(res, 200, { ok: true, ...view, domain: domainOfProfil(domainPacks().packs, view.profil), ...(about !== undefined ? { about: about, customGoals: onboardingOwnGoals(state) } : {}) })
+          const domain = domainOfProfil(domainPacks().packs, view.profil)
+          const pack = domainPacks().packs.find((p) => p.id === domain)
+          // `guidance`: what Kaby is told to do in this field, as the person left it (null = the pack's own text, which comes with it).
+          const own = about !== undefined
+            ? { about: about, customGoals: onboardingOwnGoals(state), customField: onboardingCustomField(state), guidance: onboardingGuidanceChoice(state), packGuidance: pack !== undefined && pack.ai !== undefined ? pack.ai.guidance : null }
+            : {}
+          return sendJson(res, 200, { ok: true, ...view, firstRun: onboardingHasFinished(state) !== true, domain: domain, ...own })
         }
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -12454,13 +12461,40 @@ function boot(ctx) {
           const written = await onboardingWrite(chosen)
           return sendJson(res, 200, written === true ? { ok: true, profil: chosen.profil, goals: chosen.goals } : { ok: false, error: 'write failed' })
         }
-        if (action !== 'complete') return sendJson(res, 400, { ok: false, error: 'action complete, replay or domain expected' })
+        if (action === 'about' || action === 'guidance') {
+          const next = action === 'about' ? onboardingSetAbout(state, body) : onboardingSetGuidance(state, body)
+          const written = await onboardingWrite(next)
+          return sendJson(res, 200, written === true ? { ok: true } : { ok: false, error: 'write failed' })
+        }
+        if (action !== 'complete') return sendJson(res, 400, { ok: false, error: 'action complete, replay, domain, about or guidance expected' })
         const next = onboardingComplete(state, body)
         const written = await onboardingWrite(next)
         sendJson(res, 200, written === true
           ? { ok: true, completed: true, profil: next.profil, uiMode: next.uiMode, model: next.model, lang: next.lang, theme: next.theme, goals: next.goals, agents: next.agents }
           : { ok: false, error: 'write failed' })
       } }), 'kybernos: onboarding route')
+      // The person wrote their field, goal or first task in their own words: the current model may PICK a field and goals from the packs and word one
+      // task (onboarding-assist.mjs: one bounded call, every id checked). It saves and installs nothing.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/suggest', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // It spends the person's model quota, so the signed session is needed too.
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 4000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const input = onboardingSuggestInput(body)
+        if (input === null) return sendJson(res, 400, { ok: false, error: 'nothing to read' })
+        let selection = null
+        try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+        sendJson(res, 200, await onboardingSuggest({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input }))
+      } }), 'kybernos: route onboarding suggest')
+      // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
+      const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: () => guidanceBlock.text() })
+        } catch (e) { console.log('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
+      })
       // After a way to a model is connected (the first-run wizard, the chat's card): make that model the one the next
       // message uses, when the profile's default could not answer. The rules are in default-model.mjs. The engine's
       // services are read at call time: a host without one answers `services-unavailable`, never an exception.
@@ -12482,6 +12516,8 @@ function boot(ctx) {
           model: str(body.model) || undefined,
           sessionId: str(body.sessionId) || undefined,
           force: body.force === true,
+          // The starting model of a NEW person (one cheap general model): honoured only while the first run has never been finished.
+          starter: body.starter === true && onboardingHasFinished((await onboardingRead()) || {}) !== true,
         })
         sendJson(res, 200, out)
       } }), 'kybernos: model auto-select route')
@@ -12825,6 +12861,15 @@ function boot(ctx) {
           home: dshHomeOrNull, sameOriginStrict, sameOriginLax, readJson: readJsonBody, query: queryOf, send: sendJson,
         })
       } }), 'kybernos: route i18n-store')
+      // The languages shipped ready with the plugin (./i18n/ready/) are written into the on-disk store, so they are there at once. i18n-packs.mjs.
+      ctx.effect(() => {
+        dshHomeOrNull().then((home) => {
+          if (home === null || home === undefined || home === '') return
+          const added = installReadyLanguages(createI18nStore({ dir: joinPath(joinPath(home, 'kybernos'), 'i18n') }), joinPath(joinPath(pluginDir, 'i18n'), 'ready'), () => Date.now())
+          if (added.length > 0) console.log('[kybers] languages ready: ' + added.join(', '))
+        }).catch((e) => console.log('[kybers] ready languages: ' + (e && e.message ? e.message : String(e))))
+        return () => {}
+      }, 'kybernos: ready languages')
       // Ready-made translations (signed language packs): which exist, refresh, install one into the on-disk store. i18n-packs.mjs.
       // Recette 2026-10-25: a POST asks the network for the signed index (`refresh`) and installs a pack into the on-disk store (`install`): the signed session is needed too. Its only caller is the Language page.
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/i18n-packs', handler: (req, res) => {

@@ -538,6 +538,21 @@ ok('webUrl: a non-string is refused', webUrl(undefined) === null && webUrl(null)
 
   // what the page never does with the key
   const kcSrc = src.slice(src.indexOf('const KcAddModal'), src.indexOf('// ── page Connections'))
+  // « Connect an app » (owner, 2026-11-27): a name only tells two accounts of one app apart
+  {
+    const lines = ['const second = ', 'const askName = '].map((x) => { const at = kcSrc.indexOf(x); return kcSrc.slice(at, kcSrc.indexOf('\n', at)) })
+    const ask = (app, connections, preset) => new Function('app', 'props', 'preset', lines.join('\n') + '\nreturn askName')(app === null ? null : { slug: app }, { connections }, preset === undefined ? null : preset)
+    const of = (toolkit, status) => [{ id: 'c', toolkit, status }]
+    ok('the connection name is asked only when an account of that app is already there (not for another app, nor a request still pending or failed), or when a name is being kept', ask('gmail', of('gmail', 'active')) === true && ask('gmail', of('gmail', 'expired')) === true && ask('gmail', of('slack', 'active')) === false && ask('gmail', []) === false && ask('gmail', of('gmail', 'pending')) === false && ask('gmail', of('gmail', 'failed')) === false && ask('gmail', undefined) === false && ask(null, of('gmail', 'active')) === false && ask('gmail', [], { alias: 'work' }) === true && ask('gmail', [], { alias: '' }) === false)
+    ok('a name that is not asked is not sent, the two ways in say which accounts there are, and its hint is in the interface\'s language', /askName \? h\('div', null,/.test(kcSrc) && /if \(askName && alias\.trim\(\)\.length > 0\) body\.alias/.test(kcSrc) && (src.match(/count: kc\.count, connections: kc\.connections,/g) || []).length === 2 && /placeholder: kbt\('kb\.cp\.kc\.m\.alias\.ph'\)/.test(kcSrc) && /'kb\.cp\.kc\.m\.alias\.ph': \{ fr: 'pro, perso…', en: 'work, personal…' \}/.test(src))
+    const phone = [...src.matchAll(/'(kb\.cp\.[a-z0-9_.]+)\.phone': \{ fr: '((?:[^'\\]|\\.)*)', en: '((?:[^'\\]|\\.)*)' \}/g)]
+    ok('on a phone the sentences name the browser, never a tab', phone.length === 9 && phone.every((r) => /navigateur/i.test(r[2]) && /browser/i.test(r[3]) && !/onglet/i.test(r[2]) && !/\btab\b/i.test(r[3])), phone.map((r) => r[1]).join())
+    ok('every sentence that has a phone wording is read through the one that picks it, and every one it asks for has both', phone.every((r) => src.indexOf("kbtOpen('" + r[1] + "')") >= 0 && src.indexOf("kbt('" + r[1] + "')") < 0) && [...src.matchAll(/kbtOpen\('(kb\.cp\.[a-z0-9_.]+)'\)/g)].every((m) => phone.some((r) => r[1] === m[1])))
+    const at = src.indexOf('const kind = (a) => ')
+    const kindLine = src.slice(at, src.indexOf('\n', at))
+    const kindOf = (a, assistant) => new Function('kbt', 'kbCpAssistant', kindLine + '\nreturn kind')((k) => k, () => assistant)(a)
+    ok('in the Assistant display « OAuth » is not written under an app, nor on a connected account; an API key still says so', kindOf({}, true) === null && kindOf({}, false) === 'OAuth' && kindOf({ needsApiKey: true }, true) === 'kb.cp.kc.type.api_key' && /c\.accountType === 'api_key' \? h\([^\n]*: \(kbCpAssistant\(\) \? null : h\('span', \{ className: 'kb7-cxtype' \}, 'OAuth'\)\)/.test(src) && (src.match(/'OAuth'/g) || []).length === 3)
+  }
   ok('an API key is held in the add window only, sent in the one link call, and cleared once sent', /body\.api_key = apiKey/.test(kcSrc) && /setApiKey\(''\)/.test(kcSrc) && (kcSrc.match(/apiKey/g) || []).length < 20)
   ok('the key is never stored, logged or put in an address', !/localStorage[^\n]*(apiKey|api_key)|console\.[a-z]+\([^)]*(apiKey|api_key)|encodeURIComponent\(apiKey|\?[^'"\n]*apiKey/.test(src))
   ok('the key field is a password field that the browser does not remember', /type: 'password', value: apiKey, autoComplete: 'off'/.test(kcSrc))

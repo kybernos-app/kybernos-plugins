@@ -24,12 +24,13 @@ export const KABY_UA_SOURCE = 'KybernosHost\\/[0-9][0-9A-Za-z.+-]* \\((?:ios|and
 /** What the person keeps. `probe` is the hook a live check looks for; `where` says which bundle draws it. */
 export const KABY_SHOW = Object.freeze([
   { id: 'conversation', what: 'Kaby’s conversation, opened directly (no sidebar, no list of chats)', probe: '[data-slot="conversation.chat.flow"]', where: 'kybernos-kyber openChat()' },
+  { id: 'chat-header', what: 'The chat’s title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), as in the full app', probe: '[data-slot="conversation.session.header"]', where: 'DSH, kybernos-mobile' },
   { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"]', where: 'DSH' },
   { id: 'answers', what: 'The answers, with copy and the rating', probe: '[data-slot="conversation.chat.node"]', where: 'DSH' },
   { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-slot*="approval"]', where: 'DSH' },
   { id: 'report', what: 'The « Report » link under each finished answer (store rule)', probe: '[data-kb="report-tail"]', where: 'kybernos-mobile' },
-  { id: 'drawer', what: 'The phone’s own drawer, the real sidebar: its rows are the ones the locked Simple preset keeps (Kaby, Reminders, Apps), then the chats (Recents) and the dock at its foot; the burger in the corner opens it', probe: '[data-kb="mobile-menu"]', where: 'kybernos-mobile (the drawer), kybernos-plugin (the rows)' },
-  { id: 'account-menu', what: 'The avatar in the drawer’s dock: it opens the real account menu, filtered by the locked Simple preset (spaces, plan, appearance, help, feedback; Settings, Referral and Sign out always)', probe: '[data-kb="mobile-avatar"]', where: 'kybernos-mobile, kybernos-cloud (the menu), kybernos-plugin (the filter)' },
+  { id: 'drawer', what: 'The phone’s own drawer, the real sidebar: its rows are the ones the locked Simple preset keeps (Kaby, Reminders, Apps), then the chats (Recents) and the account line at its foot; the burger in the corner opens it', probe: '[data-kb="mobile-menu"]', where: 'kybernos-mobile (the drawer), kybernos-plugin (the rows)' },
+  { id: 'account-menu', what: 'The account line at the foot of the drawer: it opens the real account menu, filtered by the locked Simple preset (spaces, plan, appearance, help, feedback; Settings, Referral and Sign out always)', probe: '[data-kb="account-row"]', where: 'kybernos-mobile, kybernos-cloud (the menu), kybernos-plugin (the filter)' },
   { id: 'settings', what: 'DSH’s real Settings, reached from the avatar’s menu, filtered to the pages the locked Simple preset keeps (General, Kaby, Memory & Lessons, Connectors, Usage, Theme, Language, About); About carries the sections only the phone can offer (Notifications, Your computer, Account and plan, Help and report, Need more?, then App settings, licences, automations on this phone)', probe: '[data-shortcut-modal="settings"]', where: 'DSH, kybernos-plugin (the filter), kybernos-maintenance (About), kybernos-mobile (its parts)' },
   { id: 'mode-switch', what: '« Need more? » in About (the app’s parts): the line that asks the shell for Advanced mode (`set-mode`); drawn only when the shell says it can (`shell-state` with `capabilities.mode`), so a build that has no Advanced mode shows nothing', probe: '[data-kb="kaby-mode-switch"]', where: 'kybernos-mobile' },
   { id: 'connect-card', what: 'The card « Kaby wants to connect <app> » (Connect / Not now)', probe: '[data-kb="kaby-connect-card"]', where: 'kybernos-mobile' },
@@ -40,9 +41,15 @@ export const KABY_SHOW = Object.freeze([
  * Rows are applied in order; none of them hides a hook of KABY_SHOW (the test checks that on the text of the selectors, the live check on the real page).
  */
 export const KABY_HIDE = Object.freeze([
-  { id: 'header', what: 'DSH’s chat header (the title, Teams, the call button, « More actions », the Chat / Journal / Trajectory views, the right-bar button)',
-    why: 'A chat on the phone is Kaby’s conversation, not a workbench; the way out of it is the drawer’s burger, which is not part of the header. The phone call stays out until the owner decides about live calls.',
-    css: ['[data-slot="conversation.header"]', '[data-slot="conversation.session.header"]'] },
+  { id: 'header', what: 'The workbench parts of DSH’s chat header: Teams, the call button, « More actions » and the chips, the Chat / Journal / Trajectory views, the session panel, the right-bar button and « Show chat tools »',
+    why: 'A chat on the phone is Kaby’s conversation, not a workbench. The title stays, with the phone’s « New chat » and « … » (mock-up of 2026-11-26). The phone call stays out until the owner decides about live calls; a call that is on keeps its hang-up. The views come back as soon as another one than Chat is up, so that the way back stays.',
+    css: [
+      '[data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"])',
+      '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"])',
+      '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"])',
+      '[data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      '[data-kb="chat-fold"] [data-act="toggle"]'
+    ] },
   { id: 'rightbar', what: 'The right bar (files, changes, details, the tabs) and the empty bottom row of the shell',
     why: 'A workbench tool: no room for it on a phone, and the empty bottom row is a strip with nothing in it.',
     css: ['[data-rightbar-col]', '[data-slot="rightbar"]', '[data-slot^="rightbar."]', '[data-shell-bottom]'] },
@@ -53,7 +60,7 @@ export const KABY_HIDE = Object.freeze([
     why: 'Remote control and channels are not part of the phone app; the computer’s state is in About, under Settings.',
     css: ['[data-kb="kybernos-kyber-dock"]'] },
   { id: 'new-chat', what: 'The new-chat home’s workbench parts (the « Beta » badge, the full template shelf, the cloud-computer card, the folder and mode pickers)',
-    why: 'The new-chat home IS shown in Simple (owner’s mock-up of 2026-11-24, list items 22 and 24): the small K, the headline (« A blank page ») and the phone’s own cards (ONE slider of the shelf’s drawings with « See all », `data-kb="ncs"`, not named `newchat-…`) stay. What is a workbench’s stays out: the badge, the full shelf and the cloud-computer line (`newchat-…`), the folder and mode pickers. The folder picker has no hook of its own: it is found by its folder icon (DSH 0.2.2-rc.1), not by its translated label. A hero part that holds the composer is never hidden: on DSH 0.2.2-rc.5 `conversation.hero.frame` wraps the composer of the new-chat page (it sat beside it on 0.2.1-rc.2), so hiding it left a blank page with no way to write; nor is the brand mark (the K).',
+    why: 'The new-chat home IS shown in Simple (owner’s mock-up of 2026-11-24, list items 22 and 24): the small K, the headline (« Where to start? ») and the phone’s own cards (ONE slider of the shelf’s drawings with « See all », `data-kb="ncs"`, not named `newchat-…`) stay. What is a workbench’s stays out: the badge, the full shelf and the cloud-computer line (`newchat-…`), the folder and mode pickers. The folder picker has no hook of its own: it is found by its folder icon (DSH 0.2.2-rc.1), not by its translated label. A hero part that holds the composer is never hidden: on DSH 0.2.2-rc.5 `conversation.hero.frame` wraps the composer of the new-chat page (it sat beside it on 0.2.1-rc.2), so hiding it left a blank page with no way to write; nor is the brand mark (the K).',
     css: ['[data-slot^="conversation.hero"]:not([data-slot="conversation.hero.brand.mark"]):not(:has([data-composer-input], [contenteditable="true"], [data-slot="conversation.composer.bar"]))', '[data-kb^="newchat-"]', '[data-kb-beta]', 'div:has(> button > svg[data-icon^="dsw-icon-folder-open"])'] },
   { id: 'model-keys', what: 'The « Add a model » button of the « No model to answer with yet » notice, and « A model on this computer » of the « This chat can’t answer yet » notice (own model keys, the model wizard)',
     why: 'The person’s model comes with the account; the notices’ « Sign in » button stays. The second notice has no hook for its first button: it stays too (phone engine 0.2.1-rc.2 shows it when the chat’s model has no key).',

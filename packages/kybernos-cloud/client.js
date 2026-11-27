@@ -145,9 +145,6 @@ window.__ModuleLoader__.load({
         profParrain: 'Parrainage',
         profApparence: 'Apparence',
         menuDisplay: 'Affichage',
-        displayAuto: 'Auto',
-        displaySimple: 'Simple',
-        displayComplete: 'Complet',
         profLogout: 'Se déconnecter',
         spaceMark: 'actif',
         spaceUnknown: 'Équipe inconnue — rien n\'a été changé.',
@@ -188,6 +185,7 @@ window.__ModuleLoader__.load({
         notifClear: 'Tout effacer',
         notifDismiss: 'Écarter',
         menuPlanCta: 'Mettre à niveau',
+        menuUsageLimits: 'Limites d’usage',
         menuWebsite: 'Site web',
         menuHelp: 'Aide',
         menuUpdate: 'Mise à jour disponible',
@@ -249,6 +247,7 @@ window.__ModuleLoader__.load({
         spacePrivate: 'privé',
         spaceShared: 'partagé',
         spaceSwitching: 'Changement en cours…',
+        accountRowUsed: '{pct} % utilisés',
         teamDshStarting: 'Démarrage…',
         teamDshFailed: 'Impossible d\'ouvrir {name} pour le moment. Réessaie dans un instant.',
         teamDshPhone: 'Les équipes ne sont pas encore disponibles sur le téléphone.',
@@ -287,6 +286,7 @@ window.__ModuleLoader__.load({
         // ── « Data & privacy » tab (30/09 evening) ──
         themeLight: 'Clair',
         themeDark: 'Sombre',
+        themeSystem: 'Système',
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Se connecter / Créer un compte',
         footSyncSub: 'Sync de tes sessions',
@@ -469,6 +469,11 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
+        kyGuidTitle: 'Comment Kaby travaille pour toi',
+        kyGuidNote: 'La consigne de ton métier, ajoutée aux nouvelles conversations. Tu peux la modifier ou la retirer : c’est une consigne, pas une garantie.',
+        kyGuidReset: 'Texte du métier',
+        kyGuidRemove: 'Retirer',
+        kyGuidRemoved: 'Retirée : Kaby n’ajoute rien.',
         kyInstrTitle: 'Instructions personnalisées',
         kyInstrPh: 'Sois direct. Phrases courtes…',
         kyInstrNote: 'Gardées sur cet ordinateur : tous les agents les lisent, dans les nouvelles conversations.',
@@ -587,9 +592,6 @@ window.__ModuleLoader__.load({
         profParrain: 'Referral',
         profApparence: 'Appearance',
         menuDisplay: 'Display',
-        displayAuto: 'Auto',
-        displaySimple: 'Simple',
-        displayComplete: 'Complete',
         profLogout: 'Sign out',
         spaceMark: 'active',
         spaceUnknown: 'Unknown team — nothing was changed.',
@@ -629,6 +631,7 @@ window.__ModuleLoader__.load({
         notifClear: 'Clear all',
         notifDismiss: 'Dismiss',
         menuPlanCta: 'Upgrade',
+        menuUsageLimits: 'Usage limits',
         menuWebsite: 'Website',
         menuHelp: 'Help',
         menuUpdate: 'Update available',
@@ -690,6 +693,7 @@ window.__ModuleLoader__.load({
         spacePrivate: 'private',
         spaceShared: 'shared',
         spaceSwitching: 'Switching…',
+        accountRowUsed: '{pct}% used',
         teamDshStarting: 'Starting…',
         teamDshFailed: 'Could not open {name} right now. Try again in a moment.',
         teamDshPhone: 'Teams are not available on the phone yet.',
@@ -726,6 +730,7 @@ window.__ModuleLoader__.load({
         mfaGraceLong: '{name} asks its members for a second factor: set one up in your Kybernos account (Security) before {date}, after that the team is closed to you.',
         themeLight: 'Light',
         themeDark: 'Dark',
+        themeSystem: 'System',
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Sign in / Sign up',
         footSyncSub: 'Sync your sessions',
@@ -908,6 +913,11 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
+        kyGuidTitle: 'How Kaby works for you',
+        kyGuidNote: 'The instruction of your field, added to new chats. Edit it or remove it: it is an instruction, not a guarantee.',
+        kyGuidReset: 'Use the field’s text',
+        kyGuidRemove: 'Remove',
+        kyGuidRemoved: 'Removed: Kaby adds nothing.',
         kyInstrTitle: 'Custom instructions',
         kyInstrPh: 'Be direct. Short sentences…',
         kyInstrNote: 'Kept on this computer: every agent reads them, in new chats.',
@@ -1069,6 +1079,42 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbfp-cardmain{flex:1 1 auto;display:flex;align-items:center;gap:.75em;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
 .kbfp-tile{flex:none;width:2.5em;height:2.5em;border-radius:.75em;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base));font-family:ui-monospace,monospace;font-weight:700;font-size:.95em}
 .kbfp-cardtxt{flex:1 1 auto;min-width:0;margin-inline-start:2px}
+/* The phone's account row (who, then the plan and how much of it is used): the phone's style sheet draws it in place of the card's own lines; nowhere else. */
+.kbfp-phone{display:none}
+/* The account menu inside the phone app (mock-up of 2026-11-26): the plan card with the share used, then one list of rows as large as the drawer's, and the two settings drawn as
+   rows of choices. No rule between the blocks, no « create » or « join » a team there. The rows beat the touch layer's sizes by one more class. */
+.kbfp-psw{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;min-height:50px;padding:4px 6px 4px 16px;box-sizing:border-box}
+.kbfp-psw-lab{flex:0 0 96px;color:var(--dsw-alias-label-tertiary);font-size:var(--kbmob-t-sub,17px)}
+.kbfp-pseg{flex:1 1 224px;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;border-radius:26px;corner-shape:round;background:var(--dsw-alias-bg-layer-3)}
+.kbfp-pseg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:22px;corner-shape:round;background:transparent;color:inherit;font:inherit;font-size:var(--kbmob-t-min,15.5px);cursor:pointer}
+.kbfp-pseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 14%,var(--dsw-alias-bg-layer-1,transparent));font-weight:600}
+.kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
+html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
+html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-phone"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
+html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"]),
+html.kb-app .kbfp-menu [data-kb="menu-upgrade"] > .kbfp-mext{display:none!important}
+html.kb-app .kbfp-menu [data-kb="menu-referral"] > svg{color:inherit}
+html.kb-app .kbfp-menu .kbfp-mitems:empty{display:none}
+/* The same large rows in the Assistant display on a narrow web page (the phone app has its own rules below). */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:16px;font-size:var(--kbmob-t-row,21px)!important}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem > svg{width:24px!important;height:24px!important;flex:none}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-sub,17px)}
+}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:20px;font-size:var(--kbmob-t-row,21px)!important}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"] > svg{width:24px!important;height:24px!important;flex:none}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
+html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,15.5px)}
+html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:14px 16px;border-radius:20px}
+html.kb-app .kbfp-menu .kbfp-mplanline{flex-wrap:wrap;gap:8px 10px}
+html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,21px)}
+.kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,17px);font-variant-numeric:tabular-nums}
+.kbfp-pbar{display:flex;margin-top:10px}
+html.kb-app .kbfp-menu .kbfp-pbar .kbfp-usebar{height:6px;border-radius:3px}
+html.kb-app .kbfp-menu .kbfp-mcta{min-height:44px;font-size:var(--kbmob-t-min,15.5px)}
+html.kb-app .kbfp-menu .kbfp-mwin{font-size:var(--kbmob-t-min,15.5px)}
+html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,15.5px)}
 .kbfp-cardname{display:block;font-size:1em;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kbfp-cardsub{display:block;font-size:.9em;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The allowance meter under the plan line: a thin bar and the percent used (never tokens or money); amber from 75 %, red when used up. */
@@ -1333,6 +1379,8 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-said{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .kbl-said:empty{position:absolute;width:1px;height:1px;overflow:hidden}
 @media (max-width:560px){.kbl-acc .kbl-row{flex-wrap:wrap}.kbl-acc .kbl-rowtext{flex-basis:auto;min-width:min(100%,260px)}.kbl-acc .kbl-rowctl{justify-content:flex-start}.kbl-acc .kbl-row.short{flex-wrap:nowrap}.kbl-acc .kbl-row.short .kbl-rowtext{min-width:0}}
+/* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
+@media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,17px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,15.5px)}}
 ${PADLOCK_CSS}
 `
 
@@ -1449,7 +1497,13 @@ ${PADLOCK_CSS}
       h('path', { key: 'b', d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
     ], props)
 
-    // Display (the mode: Auto, Simple, Complete): two sliders.
+    // Usage limits: a gauge.
+    const UsageIcon = (props) => svgIcon(() => [
+      h('path', { key: 'a', d: 'M4.5 17a8.5 8.5 0 1 1 15 0', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
+      h('path', { key: 'b', d: 'M12 13.5 15.5 9.5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
+      h('circle', { key: 'c', cx: 12, cy: 14, r: 1.6, stroke: 'currentColor', strokeWidth: 1.75 }),
+    ], props)
+    // Display (the preset: Assistant, Cowork): two sliders.
     const DisplayIcon = (props) => svgIcon(() => [
       h('path', { key: 'a', d: 'M4 8h8M18 8h2M4 16h2M12 16h8', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
       h('circle', { key: 'b', cx: 15, cy: 8, r: 3, stroke: 'currentColor', strokeWidth: 1.75 }),
@@ -2674,14 +2728,27 @@ ${PADLOCK_CSS}
           opts !== undefined && opts.ext === true ? h('span', { className: 'kbfp-mext', 'aria-hidden': 'true' }, h(ExtIcon, { size: 16 })) : null)
         // The light/dark segment of the menus. It follows the scheme the core plugin publishes (attribute + window event) and a
         // choice applies at once, the menu staying open.
-        // The Display row (Auto, Simple, Complete): next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
-        // The tail says the person's choice. The menu is closed first, like any entry.
+        /** The presets « Display » offers (the Theme's list, else the two it ships). `mode` is the value kept. */
+        const displayChoices = () => {
+          try {
+            const l = window.__KB_THEME_LOCKED__
+            const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
+            const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
+            if (ok.length > 0) return ok.map((x) => [x.mode, x.name])
+          } catch (e) { /* no Theme bundle */ }
+          return [['simple', 'Assistant'], ['complete', 'Cowork']]
+        }
+        // The Display row: next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
+        // The tail names the preset on screen. The menu is closed first, like any entry.
+        // In the phone app both settings are rows of choices (AppAppearanceRow, AppDisplayRow below).
         const displayRow = (entree) => {
           try {
+            if (typeof appScreens === 'function' && appScreens() !== null) return h(AppDisplayRow, null)
             const seam = window.__KB_MODE__
             if (seam === undefined || seam === null || typeof seam.openSheet !== 'function' || typeof seam.state !== 'function') return null
-            const pref = seam.state().pref
-            const word = pref === 'simple' ? t('displaySimple') : (pref === 'complete' ? t('displayComplete') : t('displayAuto'))
+            const now = seam.state()
+            const mode = now.pref === 'creator' ? 'creator' : now.mode
+            const word = (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
@@ -2706,6 +2773,8 @@ ${PADLOCK_CSS}
             setSchema(to)
             try { window.dispatchEvent(new CustomEvent('kybernos:menu:theme', { detail: { to: to } })) } catch (e) { /* CustomEvent absent */ }
           }
+          // after the hooks: a component calls the same hooks on every render, whatever the app seam says
+          if (appScreens() !== null) return h(AppAppearanceRow, null)
           return h('div', { className: 'kbfp-mitem', role: 'group', 'aria-label': t('profApparence'), 'data-kb': 'menu-appearance' },
             h(ContrastIcon, { size: 18 }),
             h('span', { className: 'kbfp-mlab' }, t('profApparence')),
@@ -2749,6 +2818,55 @@ ${PADLOCK_CSS}
           items[to].focus()
         }
 
+        // ── The account menu inside the phone app (mock-up of 2026-11-26) ──
+        // `null` outside the app: the menu is the web's, unchanged. Inside it (`html.kb-app`, set by kybernos-mobile), the screens the shell draws natively. The rows are the web's;
+        // the style sheet below leaves out those the app does not offer, and a row that would open a web page when the shell has no screen for it (kybernos-mobile routes the others).
+        const appScreens = () => {
+          try {
+            const root = document.documentElement
+            if (root.classList === undefined || root.classList.contains('kb-app') !== true) return null
+            return String(root.getAttribute('data-kbmob-caps') || '').split(' ').filter((x) => x !== '')
+          } catch (e) { return null }
+        }
+        /** A setting drawn as a row of choices: its name, then one button per choice. */
+        const choiceRow = (kb, label, items, current, pick) => h('div', { className: 'kbfp-psw', 'data-kb': kb },
+          h('span', { className: 'kbfp-psw-lab' }, label),
+          h('span', { className: 'kbfp-pseg', role: 'group', 'aria-label': label },
+            items.map((it) => h('button', { type: 'button', key: it[0], 'data-value': it[0], 'aria-pressed': it[0] === current ? 'true' : 'false', onClick: () => pick(it[0]) }, it[1]))))
+        // Light, Dark, System: the theme's own preference (`window.__KB_THEME_MODE__`); without that seam, the two the footer's sun and moon know.
+        const AppAppearanceRow = () => {
+          const read = () => {
+            try { const m = typeof window.__KB_THEME_MODE__ === 'function' ? window.__KB_THEME_MODE__() : null; if (m === 'light' || m === 'dark' || m === 'system') return m } catch (e) { /* no theme seam */ }
+            try { return document.documentElement.getAttribute('data-kb-theme') === 'light' ? 'light' : 'dark' } catch (e) { return 'dark' }
+          }
+          const pair = React.useState(read)
+          React.useEffect(() => {
+            const sur = () => pair[1](read())
+            window.addEventListener('kybernos:theme', sur)
+            return () => window.removeEventListener('kybernos:theme', sur)
+          }, [])
+          const seam = typeof window.__KB_THEME_MODE__ === 'function'
+          const pick = (to) => {
+            pair[1](to)
+            try { if (seam) window.__KB_THEME_MODE__(to); else window.dispatchEvent(new CustomEvent('kybernos:menu:theme', { detail: { to: to } })) } catch (e) { /* the theme is not there */ }
+          }
+          const items = [['light', t('themeLight')], ['dark', t('themeDark')]].concat(seam ? [['system', t('themeSystem')]] : [])
+          return choiceRow('menu-appearance', t('profApparence'), items, pair[0], pick)
+        }
+        // The presets, in the menu itself: the choice goes to kybernos-mobile's seam, which reloads when the look changes. Without the seam there is no row.
+        const AppDisplayRow = () => {
+          const read = () => { try { const s = window.__KB_MODE__.state(); return s.pref === 'creator' ? 'creator' : s.mode } catch (e) { return null } }
+          const pair = React.useState(read)
+          React.useEffect(() => {
+            const sur = () => pair[1](read())
+            window.addEventListener('kb-mode-change', sur)
+            return () => window.removeEventListener('kb-mode-change', sur)
+          }, [])
+          const seam = window.__KB_MODE__
+          if (seam === undefined || seam === null || typeof seam.set !== 'function' || pair[0] === null) return null
+          const pick = (to) => { pair[1](to); try { seam.set(to) } catch (e) { /* the mode layer is gone */ } }
+          return choiceRow('menu-display', t('menuDisplay'), displayChoices(), pair[0], pick)
+        }
         // ── The footer's menu while NO account is connected (or while a pairing waits) ──
         // The row's gear opens it. Same structure as the connected menu: sign in (OUR device-code flow, never DSH's own « Sign
         // in »), appearance, DSH's Settings, links. DSH's Settings are reached from an entry of this menu — never from DSH's
@@ -3165,6 +3283,7 @@ ${PADLOCK_CSS}
           // « Upgrade »: a plan that is not Free (Free has its pill, with the dialog), that has something above it, where the page can open (on a hosted DSH the host is not the
           // person's machine and the single-use link refuses a page-started navigation). It opens the plan page of the app, like Team settings: nothing is bought here.
           const upgradeEntry = planInfo.free !== true && typeof props.onUpgradePage === 'function' && loopbackHost(pageHost()) && planIsTop(st.space_plan, catalogue) !== true
+          const inApp = appScreens() !== null
 
           const switchPair = React.useState(false)
           const switchOpen = switchPair[0]
@@ -3218,17 +3337,28 @@ ${PADLOCK_CSS}
           // A personal space draws no allowance here at all (see planCardModel): the footer's gauge and this card used to show the same « 89 % » twice. A team draws its
           // windows as bars: there are several, and the footer only shows one. The one row a personal card can still carry is a blocked payment, with no bar.
           const barGardee = card.team === true || card.rows.length > 1
+          // In the app the personal card says how much of the allowance is used, as the account line under it does (the footer's gauge is not drawn there).
+          const meter = inApp && card.team !== true && card.rows.length === 0 && props.quota !== null && props.quota !== undefined ? quotaMeterOf(props.quota, t) : null
           const planCard = h('div', { className: 'kbfp-mplan', 'data-kb': 'menu-plan-card', 'data-team': card.team === true ? 'true' : 'false' },
             h('div', { className: 'kbfp-mplanline' },
               h('span', { className: 'kbfp-mplanname', 'data-plan': planInfo.none === true ? 'none' : undefined }, card.title),
+              meter !== null ? h('span', { className: 'kbfp-pused', 'data-kb': 'menu-plan-used' }, quotaFill(t('accountRowUsed'), { pct: meter.percent })) : null,
               card.actions.length > 0 ? h('span', { className: 'kbfp-mplanacts' }, card.actions.map(cardAction)) : null),
+            meter !== null
+              ? h('span', { className: 'kbfp-use kbfp-pbar', 'data-level': meter.level },
+                h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': meter.percent, 'aria-label': card.title + ' · ' + quotaFill(t('accountRowUsed'), { pct: meter.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: meter.percent + '%' } })))
+              : null,
             card.rows.map((r, i) => h('div', { key: r.key + String(i), className: 'kbfp-mwin', 'data-kb': 'menu-plan-window', 'data-win': r.key, 'data-level': r.level, 'data-percent': r.percent !== null ? String(r.percent) : undefined, title: r.title },
               h('div', { className: 'kbfp-mwinhead' }, h('span', null, r.label), r.percent !== null ? h('span', { className: 'kbfp-usepct' }, r.percent + '%') : null),
               barGardee && r.percent !== null
                 ? h('span', { className: 'kbfp-use', 'data-level': r.level },
                   h('span', { className: 'kbfp-usebar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': r.percent, 'aria-label': r.label + ' · ' + quotaFill(t('winUsed'), { pct: r.percent }) }, h('span', { className: 'kbfp-usefill', style: { width: r.percent + '%' } })))
                 : null,
-              h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))))
+              h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))),
+            // The plan's windows in full: the Usage page of Settings (mock-up of 2026-11-26), never a page of the server.
+            typeof props.onUsage === 'function' && props.quota !== null && props.quota !== undefined && props.quota.ok === true
+              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mitem kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, h(UsageIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, t('menuUsageLimits')))
+              : null)
 
           // Blocks separated by a rule: Teams (spaces, plan, team settings) ·
           // Account · Links, then Log out. An available update goes first.
@@ -3244,7 +3374,8 @@ ${PADLOCK_CSS}
                   h('div', { className: 'kbfp-msep' }))
               : null,
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-teams', 'data-mode': mode },
-              mode === 'inline'
+              inApp && (Array.isArray(st.workspaces) ? st.workspaces.length : 0) < 2 ? null
+              : mode === 'inline'
                 ? h(SpaceList, { state: st, summary: summary, quota: props.quota, busy: props.busy, onPick: (id) => { props.onClose(); props.onPick(id) }, onCreate: props.onCreateSpace, onJoin: props.onJoinSpace })
                 : h('button', {
                   type: 'button', className: 'kbfp-mhead', 'data-kb': 'menu-switch',
@@ -3895,6 +4026,12 @@ ${PADLOCK_CSS}
               try { await callLocal('/disconnect', 'POST', { confirm: true }) } catch (e) { /* already gone */ }
               void load()
             }
+            // The phone's account row: the person, then their plan (a team: its name) and how much of the allowance is used. Unlike the card above it, a personal space says its
+            // percent too: the phone's menu has no composer chip beside it to say it.
+            const phoneMeter = quota !== null && switching === null ? quotaMeterOf(quota, t) : null
+            const phoneSub = switching !== null
+              ? t(switching.dsh === true ? 'teamDshStarting' : 'spaceSwitching')
+              : (personalQuota === true ? planEspace : nomEspace) + (phoneMeter !== null ? ' · ' + t('accountRowUsed').replace('{pct}', String(phoneMeter.percent)) : '') + (mfaNote !== null ? ' · ⚠ ' + mfaNote.short : '')
             corps = h('div', {
               className: 'kbfp-cardwrap ' + (etroit === true ? 'kbfp-tight2' : ''),
               'data-kb': 'workspace-card',
@@ -3919,7 +4056,12 @@ ${PADLOCK_CSS}
                     h('span', { className: 'kbfp-usebar', 'aria-hidden': 'true' }, h('span', { className: 'kbfp-usefill', style: { width: meter.percent + '%' } })),
                     h('span', { className: 'kbfp-usepct' }, meter.percent + '%'))
                   : null),
-              h('span', { className: 'kbfp-chev', 'aria-hidden': 'true' }, h(SwapIcon, { size: 14 }))),
+              h('span', { className: 'kbfp-phone', 'data-kb': 'account-row' },
+                h('span', { className: 'kbfp-phoneav', 'data-kb': 'account-avatar', 'aria-hidden': 'true', 'data-update': majDispo === true ? 'true' : undefined }, (Array.from(String(qui).trim())[0] || '').toLocaleUpperCase()),
+                h('span', { className: 'kbfp-phonetxt', 'data-kb': 'account-text' },
+                  h('span', { 'data-kb': 'account-name' }, qui),
+                  h('span', { 'data-kb': 'account-sub' }, phoneSub))),
+              h('span', { className: 'kbfp-chev', 'data-kb': 'account-chev', 'aria-hidden': 'true' }, h(SwapIcon, { size: 14 }))),
               SHOW_BELL === true || notes.length > 0
                 ? h('span', { className: 'kbfp-bellwrap' },
                 h('button', {
@@ -3968,6 +4110,7 @@ ${PADLOCK_CSS}
                   },
                   onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview'),
                   onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral'),
+                  onUsage: () => { setMenuOpen(false); ouvrirReglagesCompte('Usage', 'kybernos-usage') },
                   phone: phoneOpener() !== null,
                   onPhone: () => { setMenuOpen(false); setNotifOpen(false); const open = phoneOpener(); if (open !== null) open() },
                   onUpgrade: () => { setMenuOpen(false); setUpgradeOpen(true) },
@@ -4412,6 +4555,54 @@ ${PADLOCK_CSS}
         // security, devices, data, support) are the server's embedded pages, opened from the footer menu: nothing of them is here. The section shows whether
         // the person is connected or not: the instructions need no server, the two other actions say so when signed out.
         const KY_INSTR_MAX = 2000
+        /**
+         * « How Kaby works for you »: the instruction the person's field adds to new chats (`ai.guidance` of the pack, kept by kybernos-plugin).
+         * They read it here, edit it or remove it. Nothing is drawn when no field is chosen, or on a host that has no such route.
+         */
+        const KyGuidance = (props) => {
+          const t = props.t
+          const [data, setData] = React.useState(null)
+          const [text, setText] = React.useState('')
+          const [state, setState] = React.useState('idle')
+          const take = (j) => {
+            const own = typeof j.guidance === 'string' ? j.guidance : null
+            const pack = typeof j.packGuidance === 'string' ? j.packGuidance : ''
+            setData({ own: own, pack: pack })
+            setText(own !== null ? own : pack)
+          }
+          const read = async () => {
+            try {
+              const j = await (await fetch('/kybernos/onboarding', { credentials: 'same-origin', cache: 'no-store' })).json()
+              if (j !== null && typeof j === 'object' && j.ok === true && (typeof j.packGuidance === 'string' || typeof j.guidance === 'string')) take(j)
+            } catch (e) { /* an older host: no card */ }
+          }
+          React.useEffect(() => { void read() }, [])
+          if (data === null) return null
+          const keep = async (value) => {
+            setState('busy')
+            let ok = false
+            try {
+              const j = await (await fetch('/kybernos/onboarding', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'guidance', guidance: value }) })).json()
+              ok = j !== null && typeof j === 'object' && j.ok === true
+            } catch (e) { ok = false }
+            if (ok) await read()
+            setState(ok ? 'saved' : 'failed')
+          }
+          const shown = data.own !== null ? data.own : data.pack
+          const dirty = text !== shown
+          const button = (cls, name, label, off, onClick) => h('button', { type: 'button', className: 'kbm-btn kbm-btn-md' + cls, 'data-kb': name, disabled: off || state === 'busy', onClick: onClick }, label)
+          return h('div', { className: 'kbl-card', 'data-kb': 'ky-guidance' },
+            h('div', { className: 'kbl-sect' }, t('kyGuidTitle')),
+            h('textarea', { className: 'kbl-area', rows: 5, maxLength: 600, value: text, dir: 'auto', 'aria-label': t('kyGuidTitle'), 'data-kb': 'ky-guid-field', disabled: state === 'busy', onChange: (e) => { setText(e.target.value); setState('idle') } }),
+            h('div', { className: 'kbl-count' }, String(text.length) + ' / 600'),
+            h('p', { className: 'kbm-setform-unavailable kbl-note' }, data.own === '' ? t('kyGuidRemoved') : t('kyGuidNote')),
+            state === 'failed' ? h('p', { className: 'kbm-setfield-invalid kbl-note', role: 'alert' }, String(t('kyInstrErr')).replace('{why}', t('kyWhyWrite'))) : null,
+            h('div', { className: 'kbl-actions' },
+              button(' kbm-btn-primary', 'ky-guid-save', t('kySave'), !dirty, () => { void keep(text) }),
+              button(' kbm-btn-outline', 'ky-guid-remove', t('kyGuidRemove'), data.own === '', () => { void keep('') }),
+              data.own !== null ? button('', 'ky-guid-reset', t('kyGuidReset'), false, () => { void keep(null) }) : null,
+              state === 'saved' ? h('span', { className: 'kbl-ok' }, t('kySaved')) : null))
+        }
         const KybernosSection = (props) => {
           // « Advanced » (the two actions for a person who knows what they do) starts folded; a page may start it open (tests, and a link that points at it).
           const [adv, setAdv] = React.useState(props !== null && props !== undefined && props.advanced === true)
@@ -4543,6 +4734,8 @@ ${PADLOCK_CSS}
               pageHead({ id: 'kybernos-cloud', page: 'kybernos', lead: t('kySub'), title: t('kyTitle') }),
               // The description lives in the « ? » card (`lead`); it stays under the title only where the Suite's Help does not exist.
               helpAbsent ? h('p', { className: 'kb8-sub' }, t('kySub')) : null),
+
+            h(KyGuidance, { t: t }),
 
             h('div', { className: 'kbl-card', 'data-kb': 'ky-instructions' },
               h('div', { className: 'kbl-sect' }, t('kyInstrTitle')),

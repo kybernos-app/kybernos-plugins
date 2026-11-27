@@ -10,10 +10,10 @@
 //   mode    Simple or Complete: this file.
 // The web on a computer is NOT a mobile preset: under Auto it is Complete whatever the width of its window, and nothing here reads the width.
 //
-// What the person chose is `pref`: `auto` (the default), `simple` or `complete`. It is kept per ACCOUNT, not per device: the DSH folder of the account holds it (`mode-store.mjs`, the route
+// What the person chose is `pref`: `auto` (the default), `simple`, `complete` or `creator` (the page is Simple, the menu is the Creator preset's, with « Creations »: an older build reads it as Auto). It is kept per ACCOUNT, not per device: the DSH folder of the account holds it (`mode-store.mjs`, the route
 // `MODE_ROUTE`), and the page keeps a copy in its own storage (`MODE_STORAGE_KEY`) so that the first paint already knows it. The page resolves the mode ONCE per load, in the head, before
 // anything is drawn (`MODE_EARLY_SCRIPT`), in this order, and never again while it lives (no re-evaluation when the window is resized; a change of mode reloads the page):
-//   1. an explicit choice (`simple` or `complete`);
+//   1. an explicit choice (`simple`, `complete`, or `creator`, which is a Simple page);
 //   2. inside the Kybernos app, the shell's own word: its user agent carries `KabyMode/<n>` (Simple) or does not (Complete: an app that was used before the switch stays what it was);
 //   3. a touch device (a coarse primary pointer and touch points) is Simple;
 //   4. otherwise Complete.
@@ -29,7 +29,7 @@ export const MODE_STORAGE_KEY = 'kybernos.mode.v1'
 /** The host route that keeps the person's choice with the account (GET reads, POST writes). */
 export const MODE_ROUTE = '/kybernos-mobile/mode'
 /** What a person can choose. */
-export const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete'])
+export const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
 /** What the page can be. */
 export const MODES = Object.freeze(['simple', 'complete'])
 /** The class on <html> while the mode is Simple, and the attributes that say what was resolved and why. */
@@ -73,13 +73,13 @@ export function bootMode (w) {
     if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
     var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
     if (pref === 'advanced') pref = 'complete'
-    if (pref !== 'simple' && pref !== 'complete') pref = 'auto'
+    if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
     out.pref = pref
     var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
     var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
     var touch = false
     try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
-    if (pref !== 'auto') { out.mode = pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
+    if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
     if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
     root.setAttribute('data-kb-mode', out.mode)
     root.setAttribute('data-kb-mode-pref', out.pref)

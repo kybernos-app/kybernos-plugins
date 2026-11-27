@@ -168,6 +168,12 @@ window.__ModuleLoader__.load({
 
     // ── catalog helpers ───────────────────────────────────────────────────────
     // CAT_BY_SLUG is (re)built when the catalog arrives (kbCpCatalog).
+    // A category as a person reads it: « developer-tools » → « Developer tools ».
+    const kbCpCat = (c) => { const s = String(c === undefined || c === null ? '' : c).replace(/[-_]+/g, ' ').trim(); return s === '' ? 'App' : (s.charAt(0).toUpperCase() + s.slice(1)).replace(/\b(ai|api|crm|erp|hr|seo|sms)\b/gi, (w) => w.toUpperCase()) }
+    // The Assistant display (stored `simple`): MCP servers are for Cowork (owner, 2026-11-26).
+    const kbCpAssistant = () => { try { return document.documentElement.getAttribute('data-kb-mode') === 'simple' } catch (e) { return false } }
+    // A phone: the Kybernos app, or the screen the phone layout takes (kybernos-mobile's own media query). There a page opens in « the browser », not in « a new tab ».
+    const kbCpPhone = () => { try { return document.documentElement.classList.contains('kb-app') || window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)').matches === true } catch (e) { return false } }
     const catOf = (slug) => CAT_BY_SLUG[slug] || null
     const nameOf = (slug) => { const c = catOf(slug); return c ? c.n : (KB_CP_NAMES[slug] || slug) }
     const logoOf = (slug) => { const c = catOf(slug); return c ? c.l : null }
@@ -194,6 +200,7 @@ window.__ModuleLoader__.load({
       'kb.cp.empty': { fr: 'Aucune app ne correspond.', en: 'No matching app.' },
       'kb.cp.openlink': { fr: 'Ouvrir la page d’autorisation', en: 'Open the authorization page' },
       'kb.cp.wait': { fr: 'Autorisation en cours — termine dans l’onglet ouvert, puis attends la confirmation…', en: 'Authorizing — finish in the opened tab, then wait for confirmation…' },
+      'kb.cp.wait.phone': { fr: 'Autorisation en cours — termine dans le navigateur, puis attends la confirmation…', en: 'Authorizing — finish in your browser, then wait for confirmation…' },
       'kb.cp.accounts': { fr: 'compte(s)', en: 'account(s)' },
       'kb.cp.addconn': { fr: 'Ajouter une connexion', en: 'Add a connection' },
       'kb.cp.remove': { fr: 'Supprimer', en: 'Remove' },
@@ -231,10 +238,12 @@ window.__ModuleLoader__.load({
       'kb.cp.tab.discover': { fr: 'Découvrir', en: 'Discover' },
       'kb.cp.intro.title': { fr: 'Connecter une app en trois étapes', en: 'Connect an app in three steps' },
       'kb.cp.intro.caption': { fr: 'Une app est choisie dans Découvrir, autorisée dans son propre onglet, puis disponible pour tes agents.', en: 'An app is picked in Discover, authorised in its own tab, then available to your agents.' },
+      'kb.cp.intro.caption.phone': { fr: 'Une app est choisie dans Découvrir, autorisée dans le navigateur, puis disponible pour tes agents.', en: 'An app is picked in Discover, authorised in your browser, then available to your agents.' },
       'kb.cp.intro.s1t': { fr: 'Choisis une app', en: 'Pick an app' },
       'kb.cp.intro.s1b': { fr: 'Dans Découvrir, choisis une app et clique « Ajouter une connexion ». Il faut ta clé Composio ou ton compte Kybernos.', en: 'In Discover, pick an app and click “Add a connection”. It needs your Composio key or your Kybernos account.' },
       'kb.cp.intro.s2t': { fr: 'Autorise-la', en: 'Authorise it' },
       'kb.cp.intro.s2b': { fr: 'Un onglet de l’app s’ouvre : connecte-toi et autorise l’accès.', en: 'A tab of the app opens: sign in and allow access.' },
+      'kb.cp.intro.s2b.phone': { fr: 'La page de l’app s’ouvre dans le navigateur : connecte-toi et autorise l’accès.', en: 'The app’s page opens in your browser: sign in and allow access.' },
       'kb.cp.intro.s3t': { fr: 'Tes agents s’en servent', en: 'Your agents use it' },
       'kb.cp.intro.s3b': { fr: 'Elle apparaît dans « Tes connexions » : tes agents peuvent agir dans cette app.', en: 'It appears under Yours: your agents can now act in that app.' },
       'kb.cp.intro.m.row': { fr: 'CRM Acme', en: 'Acme CRM' },
@@ -263,6 +272,7 @@ window.__ModuleLoader__.load({
       'kb.cp.err.fullcatalog': { fr: 'Catalogue complet indisponible', en: 'Full catalog unavailable' },
       'kb.cp.err.remove': { fr: 'Suppression impossible', en: 'Could not remove' },
       'kb.cp.account': { fr: '(compte)', en: '(account)' },
+      'kb.cp.account.name': { fr: 'Compte', en: 'Account' },
       'kb.cp.card.available': { fr: 'dispo', en: 'available' },
       'kb.cp.card.open': { fr: 'Ouvrir', en: 'Open' },
       'kb.cp.card.resource': { fr: 'Ressource', en: 'Resource' },
@@ -415,6 +425,7 @@ window.__ModuleLoader__.load({
       'kb.cp.kc.type.api_key': { fr: 'clé API', en: 'API key' },
       'kb.cp.kc.default': { fr: 'par défaut', en: 'default' },
       'kb.cp.kc.pend': { fr: 'Termine dans l’onglet ouvert chez {app}. Cette ligne se met à jour toute seule.', en: 'Finish in the tab opened at {app}. This row updates by itself.' },
+      'kb.cp.kc.pend.phone': { fr: 'Termine dans le navigateur, chez {app}. Cette ligne se met à jour toute seule.', en: 'Finish in your browser at {app}. This row updates by itself.' },
       'kb.cp.kc.pend.sub': { fr: 'Vérifié toutes les 5 s, pendant 10 minutes au plus. Onglet fermé ? Annule et recommence.', en: 'Checked every 5 s, for 10 minutes at most. Tab closed? Cancel and start again.' },
       'kb.cp.kc.pend.open': { fr: 'Ouvrir la page d’autorisation', en: 'Open the authorization page' },
       'kb.cp.kc.pend.timeout': { fr: 'Toujours en attente après 10 minutes. Annule et recommence.', en: 'Still pending after 10 minutes. Cancel and start again.' },
@@ -433,15 +444,18 @@ window.__ModuleLoader__.load({
       'kb.cp.kc.done.removed': { fr: 'Connexion retirée.', en: 'Connection removed.' },
       'kb.cp.kc.done.active': { fr: '{app} est connecté.', en: '{app} is connected.' },
       'kb.cp.kc.done.opened': { fr: 'Onglet ouvert chez {app}. Termine-y ton accord.', en: 'Tab opened at {app}. Finish your authorization there.' },
+      'kb.cp.kc.done.opened.phone': { fr: 'Navigateur ouvert chez {app}. Termine-y ton accord.', en: 'Browser opened at {app}. Finish your authorization there.' },
       'kb.cp.kc.m.title': { fr: 'Connecter une app', en: 'Connect an app' },
       'kb.cp.kc.m.search': { fr: 'Chercher une app', en: 'Search an app' },
       'kb.cp.kc.m.more': { fr: 'Afficher la suite ({n} de plus)', en: 'Show more ({n} more)' },
       'kb.cp.kc.m.noapps': { fr: 'Aucune app ne correspond.', en: 'No matching app.' },
       'kb.cp.kc.m.alias': { fr: 'Nom de la connexion (facultatif)', en: 'Connection name (optional)' },
+      'kb.cp.kc.m.alias.ph': { fr: 'pro, perso…', en: 'work, personal…' },
       'kb.cp.kc.m.alias.hint': { fr: 'Utile si tu connectes deux comptes {app}.', en: 'Useful if you connect two {app} accounts.' },
       'kb.cp.kc.m.key': { fr: 'Clé API {app}', en: '{app} API key' },
       'kb.cp.kc.m.key.hint': { fr: 'Envoyée une seule fois au serveur Kybernos, qui la transmet à Composio. Elle n’est enregistrée nulle part et n’est plus jamais affichée.', en: 'Sent once to the Kybernos server, which passes it to Composio. It is stored nowhere and never shown again.' },
       'kb.cp.kc.m.oauth': { fr: 'Tu seras envoyé chez {app} dans un nouvel onglet pour donner ton accord. Reviens ici ensuite : la liste se met à jour toute seule.', en: 'You will be sent to {app} in a new tab to give your authorization. Come back here afterwards: the list updates by itself.' },
+      'kb.cp.kc.m.oauth.phone': { fr: 'Ton navigateur va s’ouvrir chez {app} pour donner ton accord. Reviens ici ensuite : la liste se met à jour toute seule.', en: 'Your browser will open at {app} for your authorization. Come back here afterwards: the list updates by itself.' },
       'kb.cp.kc.m.go': { fr: 'Continuer chez {app}', en: 'Continue at {app}' },
       'kb.cp.kc.m.go.key': { fr: 'Connecter', en: 'Connect' },
       'kb.cp.kc.m.used': { fr: '{count} sur {limit} connexions utilisées.', en: '{count} of {limit} connections used.' },
@@ -453,6 +467,7 @@ window.__ModuleLoader__.load({
       'kb.cp.kc.signin.body': { fr: 'Tes apps sont reliées à ton compte, pas à cette machine : une fois connectées, tous tes agents les utilisent, ici comme ailleurs.', en: 'Your apps are linked to your account, not to this machine: once connected, all your agents use them, here and elsewhere.' },
       'kb.cp.kc.signin.go': { fr: 'Connecter mon compte Kybernos', en: 'Connect my Kybernos account' },
       'kb.cp.kc.signin.wait': { fr: 'En attente de ton accord dans l’onglet ouvert…', en: 'Waiting for your approval in the opened tab…' },
+      'kb.cp.kc.signin.wait.phone': { fr: 'En attente de ton accord dans le navigateur…', en: 'Waiting for your approval in your browser…' },
       'kb.cp.kc.signin.code': { fr: 'Code : {code}', en: 'Code: {code}' },
       'kb.cp.kc.signin.open': { fr: 'Ouvrir la page', en: 'Open the page' },
       // The gate of « Add a connection » (Discover): the whole catalogue is visible to everyone, connecting needs an account or a key.
@@ -463,7 +478,9 @@ window.__ModuleLoader__.load({
       'kb.cp.gate.acc.go': { fr: 'Créer mon compte', en: 'Create my account' },
       'kb.cp.gate.acc.have': { fr: 'J’ai déjà un compte', en: 'I already have one' },
       'kb.cp.gate.wait': { fr: 'Je t’attends dans l’autre onglet', en: 'Waiting for you in the other tab' },
+      'kb.cp.gate.wait.phone': { fr: 'Je t’attends dans le navigateur', en: 'Waiting for you in your browser' },
       'kb.cp.gate.wait.body': { fr: 'Un onglet de Kybernos s’est ouvert pour créer ton compte ou te connecter. Cette page continue ici dès que c’est fait.', en: 'A Kybernos tab opened to create your account or sign in. This page carries on here as soon as you are signed in.' },
+      'kb.cp.gate.wait.body.phone': { fr: 'Le navigateur s’est ouvert pour créer ton compte Kybernos ou te connecter. Cette page continue ici dès que c’est fait.', en: 'Your browser opened to create your Kybernos account or sign in. This page carries on here as soon as you are signed in.' },
       'kb.cp.gate.key.title': { fr: 'Ou utilise ta propre clé Composio', en: 'Or use your own Composio key' },
       'kb.cp.gate.key.body': { fr: 'Déjà sur Composio ? Connecte-toi avec ton propre compte, sans compte Kybernos.', en: 'Already on Composio? Connect through your own account, with no Kybernos account.' },
       'kb.cp.gate.key.paste': { fr: 'Coller une clé', en: 'Paste a key' },
@@ -608,6 +625,8 @@ window.__ModuleLoader__.load({
       if (fr) return row.fr !== null && row.fr !== undefined ? row.fr : row.en
       return row.en !== null && row.en !== undefined ? row.en : row.fr
     }
+    /** A sentence that names where a page opens: the key's « .phone » row on a phone. */
+    const kbtOpen = (key) => kbt(kbCpPhone() ? key + '.phone' : key)
     /** A count sentence: the « .1 » row of the key when it exists and n is 1 (« 1 tool »), the plural row otherwise; {n} is filled. */
     const kbtN = (key, n) => kbt(n === 1 && STR[key + '.1'] !== undefined ? key + '.1' : key).replace('{n}', String(n))
 
@@ -2110,7 +2129,13 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const apps = Array.isArray(props.apps) ? props.apps : null
       const app = pick === null ? null : ((apps || []).find((a) => a.slug === pick) || { slug: pick, name: nameOf(pick), needsApiKey: false })
       const wantsKey = app !== null && (app.needsApiKey === true || needsKey === true)
+      // A name only tells two accounts of one app apart: asked when an account of that app is already there (owner, 2026-11-27), or when a name is being kept (a connection made again).
+      const second = app !== null && Array.isArray(props.connections) && props.connections.some((c) => c.toolkit === app.slug && c.status !== 'pending' && c.status !== 'failed')
+      const askName = app !== null && (second || (preset !== null && typeof preset.alias === 'string' && preset.alias.length > 0))
       const full = props.limit !== null && props.count >= props.limit
+      /** What stands under an app's name: how it connects. In the Assistant display « OAuth » says nothing to the person, so only a key is announced. */
+      const kind = (a) => (a.needsApiKey === true ? kbt('kb.cp.kc.type.api_key') : (kbCpAssistant() ? null : 'OAuth'))
+      const under = (a) => { const word = kind(a); return word === null ? null : h('small', null, word) }
       const found = kbCpAppsMatch(apps, q, Infinity)
       const matches = found.slice(0, KC_PAGE * pages)
       const submit = async () => {
@@ -2118,7 +2143,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         if (wantsKey && apiKey.trim().length === 0) { setFail({ error: 'needs_api_key', details: {} }); return }
         setBusy(true); setFail(null)
         const body = { toolkit: app.slug }
-        if (alias.trim().length > 0) body.alias = alias.trim()
+        if (askName && alias.trim().length > 0) body.alias = alias.trim()
         if (wantsKey) body.api_key = apiKey
         const r = await kbCpCloud('/connections/link', 'POST', body)
         if (live.current === false) return
@@ -2138,7 +2163,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
           h('div', { className: 'kb7-form' },
             // Opened for one app (from Discover): that app is shown instead of the search and the list.
-            props.fixed === true ? (app === null ? null : h('div', { className: 'kbcp-kcapp on', style: { cursor: 'default' } }, AppLogo(app.slug, 28), h('span', null, h('b', null, app.name), h('small', null, app.needsApiKey === true ? kbt('kb.cp.kc.type.api_key') : 'OAuth')))) : h('div', null,
+            props.fixed === true ? (app === null ? null : h('div', { className: 'kbcp-kcapp on', style: { cursor: 'default' } }, AppLogo(app.slug, 28), h('span', null, h('b', null, app.name), under(app)))) : h('div', null,
               h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-kc-q' }, kbt('kb.cp.kc.m.search')),
               h('input', { className: 'kb7-finput', id: 'kbcp-kc-q', value: q, placeholder: 'Gmail, GitHub, Slack…', autoComplete: 'off', spellCheck: false, onChange: (e) => { setQ(e.target.value); setPages(1) } })),
             props.fixed === true ? null : apps === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading'))
@@ -2147,17 +2172,17 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
                   h('div', { className: 'kbcp-kcpick', role: 'listbox', 'aria-label': kbt('kb.cp.kc.m.title') },
                     matches.map((a) => h('button', { type: 'button', key: a.slug, className: 'kbcp-kcapp' + (pick === a.slug ? ' on' : ''), role: 'option', 'aria-selected': pick === a.slug ? 'true' : 'false', 'data-kb-app': a.slug, onClick: () => { setPick(a.slug); setFail(null); setNeedsKey(false) } },
                       AppLogo(a.slug, 28),
-                      h('span', null, h('b', null, a.name), h('small', null, a.needsApiKey === true ? kbt('kb.cp.kc.type.api_key') : 'OAuth'))))),
+                      h('span', null, h('b', null, a.name), under(a))))),
                   found.length > matches.length ? h('button', { type: 'button', className: 'kbcp-btn', style: { alignSelf: 'flex-start' }, 'data-kb': 'kc-more', onClick: () => setPages(pages + 1) }, kbt('kb.cp.kc.m.more').replace('{n}', String(found.length - matches.length))) : null)),
-            app !== null ? h('div', null,
+            askName ? h('div', null,
               h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-kc-alias' }, kbt('kb.cp.kc.m.alias')),
-              h('input', { className: 'kb7-finput', id: 'kbcp-kc-alias', value: alias, maxLength: 64, placeholder: 'pro, perso…', autoComplete: 'off', spellCheck: false, onChange: (e) => setAlias(e.target.value) }),
+              h('input', { className: 'kb7-finput', id: 'kbcp-kc-alias', value: alias, maxLength: 64, placeholder: kbt('kb.cp.kc.m.alias.ph'), autoComplete: 'off', spellCheck: false, onChange: (e) => setAlias(e.target.value) }),
               h('div', { className: 'kbcp-help2' }, kbt('kb.cp.kc.m.alias.hint').replace('{app}', app.name))) : null,
             app !== null && wantsKey ? h('div', null,
               h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-kc-key' }, kbt('kb.cp.kc.m.key').replace('{app}', app.name)),
               h('input', { className: 'kb7-finput', id: 'kbcp-kc-key', type: 'password', value: apiKey, autoComplete: 'off', spellCheck: false, onChange: (e) => setApiKey(e.target.value) }),
               h('div', { className: 'kbcp-help2' }, kbt('kb.cp.kc.m.key.hint'))) : null,
-            app !== null && !wantsKey ? h('div', { className: 'kbcp-note' }, kbt('kb.cp.kc.m.oauth').replace('{app}', app.name)) : null,
+            app !== null && !wantsKey ? h('div', { className: 'kbcp-note' }, kbtOpen('kb.cp.kc.m.oauth').replace('{app}', app.name)) : null,
             fail !== null ? h('div', { className: 'kbcp-note ' + (fail.error === 'needs_api_key' ? '' : 'bad'), role: 'alert' },
               h('div', null, kbCpCloudErr(fail.error, fail.details)),
               fail.details.checkFirst === true ? h('div', { className: 'kbcp-kcrow' }, kbt('kb.cp.kc.check'), h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onCheck }, kbt('kb.cp.kc.check.go'))) : null,
@@ -2252,7 +2277,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         if (url !== null) {
           kbCpSaveLink('kc:' + res.connection.id, url)
           try { window.open(url, '_blank', 'noopener,noreferrer') } catch (e) { /* the pending row keeps a button that opens it */ }
-          props.flash(kbt('kb.cp.kc.done.opened').replace('{app}', name))
+          props.flash(kbtOpen('kb.cp.kc.done.opened').replace('{app}', name))
         } else props.flash(kbt('kb.cp.kc.done.active').replace('{app}', name))
         props.reload(false)
       }
@@ -2303,13 +2328,13 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             h('div', { className: 'kbcp-mid' },
               h('div', { className: 'kbcp-mname' }, name,
                 c.alias !== null ? h('span', { className: 'kbcp-src' }, c.alias) : null,
-                h('span', { className: 'kb7-cxtype' }, c.accountType === 'api_key' ? kbt('kb.cp.kc.type.api_key') : 'OAuth'),
+                c.accountType === 'api_key' ? h('span', { className: 'kb7-cxtype' }, kbt('kb.cp.kc.type.api_key')) : (kbCpAssistant() ? null : h('span', { className: 'kb7-cxtype' }, 'OAuth')),
                 c.isDefault === true && c.status === 'active' ? h('span', { className: 'kb7-cxtype http' }, kbt('kb.cp.kc.default')) : null),
               h('div', { className: 'kbcp-mtarget' }, c.toolkit)),
             h('span', { className: 'kbcp-chip ' + (st.kind === 'plain' ? '' : st.kind), 'data-kb-state': c.status }, h('i'), kbt(st.key)),
             h('div', { className: 'kbcp-macts' }, acts.map(act))),
           c.status === 'pending' ? h('div', { className: 'kbcp-detail warn' },
-            h('span', null, h('b', null, waited === true ? kbt('kb.cp.kc.pend.timeout') : kbt('kb.cp.kc.pend').replace('{app}', name))),
+            h('span', null, h('b', null, waited === true ? kbt('kb.cp.kc.pend.timeout') : kbtOpen('kb.cp.kc.pend').replace('{app}', name))),
             waited === true ? null : h('span', { className: 'kbcp-help2' }, kbt('kb.cp.kc.pend.sub')),
             link !== null && waited !== true ? h('a', { className: 'kbcp-btn', style: { alignSelf: 'flex-start', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }, href: link, target: '_blank', rel: 'noopener noreferrer' }, kbt('kb.cp.kc.pend.open')) : null) : null,
           c.status === 'failed' ? h('div', { className: 'kbcp-detail bad' }, h('span', null, h('b', null, kbCpFailedText(c.failure, name)), ' ' + kbt('kb.cp.kc.failed.hint'))) : null,
@@ -2325,7 +2350,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         return h('div', { className: 'kb7-emptybox', 'data-kb': 'kc-signin' },
           h('div', { className: 'kb7-empty' }, h('b', null, kbt('kb.cp.kc.signin.title')), h('br'), h('span', null, kbt('kb.cp.kc.signin.body'))),
           pair === null || pair.failed === true ? h('button', { type: 'button', className: 'kbcp-btn primary', onClick: signIn }, kbt('kb.cp.kc.signin.go')) : h('div', { className: 'kbcp-note', role: 'status' },
-            h('div', null, kbt('kb.cp.kc.signin.wait')),
+            h('div', null, kbtOpen('kb.cp.kc.signin.wait')),
             pair.code ? h('div', null, kbt('kb.cp.kc.signin.code').replace('{code}', String(pair.code))) : null,
             pair.url !== null ? h('a', { className: 'kbcp-btn', style: { alignSelf: 'flex-start', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', marginTop: 6 }, href: pair.url, target: '_blank', rel: 'noopener noreferrer' }, kbt('kb.cp.kc.signin.open')) : null),
           pair !== null && pair.failed === true ? h('div', { className: 'kbcp-err', role: 'alert' }, kbCpCloudErr('signin_failed')) : null,
@@ -2359,7 +2384,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           ? (locked ? null : h('div', { className: 'kb7-emptybox' }, h('div', { className: 'kb7-empty' }, kc.connections.length > 0 ? kbt('kb.cp.empty') : kbt('kb.cp.kc.empty'))))
           : h('div', { className: 'kbcp-mlist' }, shown),
         modal !== null ? h(KcAddModal, {
-          apps: apps, preset: modal.preset, limit: kc.limit, count: kc.count,
+          apps: apps, preset: modal.preset, limit: kc.limit, count: kc.count, connections: kc.connections,
           onClose: () => setModal(null),
           onLinked: linked,
           onCheck: () => { setModal(null); props.reload(true) },
@@ -2438,8 +2463,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           props.web !== null ? h('div', { className: 'kbcp-row' }, h('button', { type: 'button', className: 'kbcp-btn primary', 'data-kb': 'gate-plans', onClick: () => { try { window.open(props.web, '_blank', 'noopener') } catch (e) { /* the browser refused: nothing to do */ } } }, kbt('kb.cp.kc.pro.cta'))) : null)
       } else if (props.account === true && pair !== null && pair.failed !== true) {
         accountBox = h('div', { className: 'kbcp-gbox rec', role: 'status', 'data-kb': 'gate-wait' },
-          h('h4', null, h('span', { className: 'kbcp-sp', 'aria-hidden': 'true' }), kbt('kb.cp.gate.wait')),
-          h('p', null, kbt('kb.cp.gate.wait.body')),
+          h('h4', null, h('span', { className: 'kbcp-sp', 'aria-hidden': 'true' }), kbtOpen('kb.cp.gate.wait')),
+          h('p', null, kbtOpen('kb.cp.gate.wait.body')),
           pair.code ? h('p', null, kbt('kb.cp.kc.signin.code').replace('{code}', String(pair.code))) : null,
           h('div', { className: 'kbcp-row' },
             pair.url !== null ? linkBtn(pair.url, kbt('kb.cp.kc.signin.open')) : null,
@@ -2536,7 +2561,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // Discover comes first (list item 26); « Yours » opens by default only when it holds something (the kept list tells at once,
       // the answers of the host and the cloud half confirm it a moment later, once, unless the person already chose a tab).
       const p15 = React.useState(kbCpFirstTab(kept !== null && kbCpYoursHas(kept.conns, kept.kc)))
-      const vtab = p15[0]
+      const assistant = kbCpAssistant()
+      const vtab = assistant && p15[0] === 'mcp' ? 'discover' : p15[0]
       const tabPicked = React.useRef(false)
       // The page follows what the watcher publishes (an app got connected, a suggestion needs one).
       const needBump = React.useState(0)[1]
@@ -2803,7 +2829,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const yoursReady = (connsLoaded === true && kc !== null) || waited === true
       // In that mode the cards show the account's connections (the Kybernos ones), not the ones of a key that may not exist here.
       const kcAccs = {}
-      if (kcMode === true && kcReady === true) for (const c of kc.connections) (kcAccs[c.toolkit] = kcAccs[c.toolkit] || []).push({ id: c.id, label: String(c.alias || (c.accountType === 'api_key' ? kbt('kb.cp.kc.type.api_key') : 'OAuth')), status: c.status === 'active' ? 'ACTIVE' : 'PENDING' })
+      if (kcMode === true && kcReady === true) for (const c of kc.connections) (kcAccs[c.toolkit] = kcAccs[c.toolkit] || []).push({ id: c.id, label: String(c.alias || (c.accountType === 'api_key' ? kbt('kb.cp.kc.type.api_key') : (kbCpAssistant() ? kbt('kb.cp.account.name') : 'OAuth'))), status: c.status === 'active' ? 'ACTIVE' : 'PENDING' })
       const accOf = (slug) => (kcMode === true ? (kcAccs[slug] || []) : ((conns[slug] || {}).accounts || []))
       const statusOf = (slug) => {
         const list = accOf(slug)
@@ -2916,7 +2942,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         if (url !== null) {
           kbCpSaveLink('kc:' + res.connection.id, url)
           try { window.open(url, '_blank', 'noopener,noreferrer') } catch (e) { /* the pending row keeps a button that opens it */ }
-          flash(kbt('kb.cp.kc.done.opened').replace('{app}', res.app.name))
+          flash(kbtOpen('kb.cp.kc.done.opened').replace('{app}', res.app.name))
         } else flash(kbt('kb.cp.kc.done.active').replace('{app}', res.app.name))
         setVtab('yours')
         reloadKc(false)
@@ -2940,7 +2966,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
               ? h('div', null, accs.map((x) => accountRow(a.s, x)))
               : h('div', { className: 'kb7-empty', style: { padding: '10px 0' } }, kbt('kb.cp.noacc')),
             link ? h('div', { className: 'kb7-auth', style: { marginTop: 12 } },
-              h('div', { className: 'kb7-authrow' }, Icon('ext', 15), kbt('kb.cp.wait')),
+              h('div', { className: 'kb7-authrow' }, Icon('ext', 15), kbtOpen('kb.cp.wait')),
               h('a', { href: link, target: '_blank', rel: 'noopener', className: 'kbcp-btn primary', style: { textDecoration: 'none' } }, Icon('link', 13), kbt('kb.cp.openlink')),
               h('button', { type: 'button', className: 'kbcp-btn', title: kbt('kb.cp.dismiss'), onClick: () => { kbCpDropLink(a.s); setAuthLinks((prev) => { const n = Object.assign({}, prev); delete n[a.s]; return n }) } }, Icon('x', 13), kbt('kb.cp.dismiss'))) : null,
             needGate === true
@@ -2972,7 +2998,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           h('div', { className: 'kb7-lr' }, AppLogo(a.s, 42),
             h('div', { style: { minWidth: 0 } },
               h('div', { className: 'kb7-name' }, a.n),
-              h('div', { className: 'kb7-cat' }, (a.c || [])[0] || 'App'))),
+              h('div', { className: 'kb7-cat' }, kbCpCat((a.c || [])[0])))),
           // V1-12 (video review): `kb7-desc` clamps to two lines (-webkit-line-clamp:2) and carried no title — the rest of
           // the description was unreachable. Same for the single-line list row below.
           h('div', { className: 'kb7-desc', title: a.d || undefined }, a.d || ''),
@@ -3014,7 +3040,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         const accs = accOf(a.s)
         return h('button', { type: 'button', className: 'kb7-row', key: a.s, onClick: () => openApp(a) },
           AppLogo(a.s, 30),
-          h('div', { className: 'kb7-rowid' }, h('div', { className: 'kb7-name' }, a.n), h('div', { className: 'kb7-cat' }, (a.c || [])[0] || 'App')),
+          h('div', { className: 'kb7-rowid' }, h('div', { className: 'kb7-name' }, a.n), h('div', { className: 'kb7-cat' }, kbCpCat((a.c || [])[0]))),
           h('div', { className: 'kb7-rowdesc', title: a.d || undefined }, a.d || ''),
           h('div', { className: 'kb7-rowend' },
             st !== null ? h('span', { className: 'kb7-pill' + (st === 'ACTIVE' ? '' : ' pend') }, st === 'ACTIVE' ? kbt('kb.cp.connected') : kbt('kb.cp.pend')) : null,
@@ -3028,7 +3054,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ? h('span', { className: 'kbcp-sess' + (kcReady === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(kcReady === true ? 'kb.cp.sess.kc' : 'kb.cp.sess.anon'))
         : (hostCfg === null ? null : h('span', { className: 'kbcp-sess' + (hostCfg === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(hostCfg === true ? 'kb.cp.sess.key' : 'kb.cp.sess.anon')))
       // The add menu is the page's primary action: a value, so the header can put it where the template wants it.
-      const addWrap = h('div', { className: 'kbcp-addwrap' },
+      // It adds an MCP server (or an API of your own): not offered in the Assistant display.
+      const addWrap = assistant ? null : h('div', { className: 'kbcp-addwrap' },
               h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'connector-create', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', style: { flex: 'none', height: 38, padding: '0 14px', fontSize: 13, borderRadius: 10 }, disabled: hostOld, onClick: () => setMenuOpen(!menuOpen) }, Icon('plus', 16), kbt('kb.cp.add'), Icon('chev', 14)),
               menuOpen ? h('div', { className: 'kbcp-menu', role: 'menu' },
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-form', onClick: () => { setMenuOpen(false); setCxForm({ initial: null }) } }, Icon('form', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.form'), h('small', null, kbt('kb.cp.add.formhint')))),
@@ -3046,8 +3073,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ? h(window.__KB_HELP__.Intro, {
           id: 'kybernos-composio',
           title: kbt('kb.cp.intro.title'),
-          caption: kbt('kb.cp.intro.caption'),
-          steps: [{ t: kbt('kb.cp.intro.s1t'), b: kbt('kb.cp.intro.s1b') }, { t: kbt('kb.cp.intro.s2t'), b: kbt('kb.cp.intro.s2b') }, { t: kbt('kb.cp.intro.s3t'), b: kbt('kb.cp.intro.s3b') }],
+          caption: kbtOpen('kb.cp.intro.caption'),
+          steps: [{ t: kbt('kb.cp.intro.s1t'), b: kbt('kb.cp.intro.s1b') }, { t: kbt('kb.cp.intro.s2t'), b: kbtOpen('kb.cp.intro.s2b') }, { t: kbt('kb.cp.intro.s3t'), b: kbt('kb.cp.intro.s3b') }],
           mock: { bar: kbt('kb.cp.title'), rows: [kbt('kb.cp.intro.m.row')], hot: kbt('kb.cp.intro.m.hot'), states: [kbt('kb.cp.intro.m.st1'), kbt('kb.cp.pend'), kbt('kb.cp.connected')], actions: [kbt('kb.cp.addconn'), kbt('kb.cp.intro.m.wait'), kbt('kb.cp.intro.m.allow')] }
         })
         : null)
@@ -3092,7 +3119,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
               kbt('kb.cp.tab.discover'), apps.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(apps.length)) : null),
             h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'yours' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'yours' ? ' on' : ''), 'data-kb': 'subtab-yours', onClick: () => setVtab('yours') },
               kbt('kb.cp.tab.yours'), (kcMode ? kc.count : totalConn) > 0 ? h('span', { className: 'kb7-cxcount' }, String(kcMode ? kc.count : totalConn)) : null),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
+            assistant ? null : h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
               kbt('kb.cp.tab.mcp'), cx.length + apis.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(cx.length + apis.length)) : null)),
           // Refresh and « load the full catalog » belong to Discover: on the tabs' row, so the bar stays the same on every tab.
           vtab === 'discover' && kbTb !== null ? h('div', { className: 'kb7-discact' },
@@ -3162,7 +3189,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ) : null,
         modal(),
         kcAdd !== null && kcReady === true ? h(KcAddModal, {
-          fixed: true, apps: [kcAdd.app], preset: { toolkit: kcAdd.app.slug, alias: '', apiKey: kcAdd.app.needsApiKey === true }, limit: kc.limit, count: kc.count,
+          fixed: true, apps: [kcAdd.app], preset: { toolkit: kcAdd.app.slug, alias: '', apiKey: kcAdd.app.needsApiKey === true }, limit: kc.limit, count: kc.count, connections: kc.connections,
           onClose: () => setKcAdd(null),
           onLinked: kcLinked,
           onCheck: () => { setKcAdd(null); reloadKc(true) },

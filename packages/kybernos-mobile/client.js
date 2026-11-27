@@ -122,6 +122,36 @@ window.__ModuleLoader__.load({
         } catch (err) { /* the drawer is gone */ }
         return moved
       }
+      // ── The text zoom of the Android WebView ──
+      // The app lets Android multiply every font size by the system's font scale, up to 115 % (the shell's ceiling), and nothing else: heights, icons and spacing keep their px. The phone's
+      // text sizes are written divided by this factor (`--kbmob-zoom`, mobile.css), so they show as drawn at any font scale. It is measured on the page, not guessed: 100 px text on a line of 1
+      // is as many px tall as the factor says. Re-measured when the page comes back to the front.
+      const TEXT_ZOOM_VAR = '--kbmob-zoom'
+      const textZoom = (doc) => {
+        try {
+          const probe = doc.createElement('div')
+          probe.textContent = 'x'
+          probe.setAttribute('aria-hidden', 'true')
+          probe.style.cssText = 'position:fixed;top:0;left:-999px;visibility:hidden;margin:0;padding:0;border:0;font:100px/1 sans-serif;white-space:nowrap'
+          doc.body.appendChild(probe)
+          const tall = probe.getBoundingClientRect().height
+          probe.remove()
+          const zoom = Math.round(tall) / 100
+          return zoom >= 0.5 && zoom <= 2 ? zoom : 1
+        } catch (e) { return 1 }
+      }
+      const startTextZoom = (doc) => {
+        const root = doc.documentElement
+        const put = () => {
+          const zoom = textZoom(doc)
+          if (zoom === 1) root.style.removeProperty(TEXT_ZOOM_VAR)
+          else root.style.setProperty(TEXT_ZOOM_VAR, String(zoom))
+        }
+        put()
+        doc.addEventListener('visibilitychange', put)
+        return { stop: () => { doc.removeEventListener('visibilitychange', put); root.style.removeProperty(TEXT_ZOOM_VAR) } }
+      }
+
       const startDrawerTop = (doc, win, isOpen) => {
         let was = isOpen()
         let touched = false
@@ -148,6 +178,13 @@ window.__ModuleLoader__.load({
           try { if (watch !== null) watch.disconnect(); doc.removeEventListener('touchstart', onUser, true); doc.removeEventListener('wheel', onUser, true) } catch (err) { /* gone */ }
         }
       }
+
+      // The line icons of the chat's header and of its « … » menu (24 x 24, stroked).
+      const CHAT_ICONS = Object.freeze({
+        more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+        pin: ['M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'],
+        rename: ['M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z', 'M15 5l4 4'],
+      })
 
       // ── what the shell can open: `KybernosCaps/<list>` in the user agent (docs/dev/kaby-mode-shell-contract.md §1b) ──
       const CAPS_RE = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/
@@ -185,6 +222,8 @@ window.__ModuleLoader__.load({
       const SETTINGS_SEL = '[data-shortcut-modal="settings"]'
       const SETTINGS_PAGE_ATTR = 'data-kbmob-page' // set on the Settings dialog while it shows one page instead of the list of pages (the arrow of its title strip clears it)
       const SIDEBAR_SEL = '[data-shortcut-modal="sidebar"]'
+      // The first run (kybernos-plugin) is the whole screen: on its first step Back has nowhere to go inside it, so it is not a layer and Back stays the app's own.
+      const FIRST_RUN_ROOT_SEL = '.kb-ob:not([data-kb-ob-back])'
       const PHONE_MEDIA = '(max-width: 600px)'
       const phone = () => { try { return window.matchMedia(PHONE_MEDIA).matches === true } catch (e) { return false } }
       const shown = (el, win) => {
@@ -201,7 +240,7 @@ window.__ModuleLoader__.load({
         const seen = new Set()
         const add = (kind, el) => { if (!seen.has(el)) { seen.add(el); out.push({ kind, el }) } }
         try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(SHEET_SEL), 0, 12)) { if (shown(el, win)) add('sheet', el) } } catch (e) { /* no query */ }
-        try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(DIALOG_SEL), 0, 12)) { if (!el.matches(SIDEBAR_SEL + ', ' + SETTINGS_SEL) && shown(el, win)) add('dialog', el) } } catch (e) { /* no query */ }
+        try { for (const el of Array.prototype.slice.call(doc.querySelectorAll(DIALOG_SEL), 0, 12)) { if (!el.matches(SIDEBAR_SEL + ', ' + SETTINGS_SEL + ', ' + FIRST_RUN_ROOT_SEL) && shown(el, win)) add('dialog', el) } } catch (e) { /* no query */ }
         try { const el = doc.querySelector(SETTINGS_SEL); if (el !== null && shown(el, win)) add('settings', el) } catch (e) { /* no query */ }
         if (menuOpen === true) add('menu', doc.documentElement)
         if (pageOpen === true) add('page', doc.body)
@@ -299,7 +338,7 @@ window.__ModuleLoader__.load({
           try {
             const want = new Map()
             for (const l of layers) {
-              if (l.kind !== 'sheet' || l.el.matches('.kbmob-sheet')) continue
+              if (l.kind !== 'sheet' || l.el.matches('.kbmob-sheet, .kbmob-chatmenu')) continue
               let a = l.el.parentElement
               while (a !== null && a !== undefined && a !== doc.body) {
                 if (lifted.has(a)) want.set(a, lifted.get(a)) // a box already lifted reads `auto` (and `relative`): it stays in the set while the sheet is open
@@ -338,7 +377,7 @@ window.__ModuleLoader__.load({
           const layers = list()
           const depth = layers.length
           const top = depth > 0 ? layers[0].kind : ''
-          const dim = hooks.phone() && layers.some((l) => l.kind === 'sheet' && !l.el.matches('.kbmob-sheet'))
+          const dim = hooks.phone() && layers.some((l) => l.kind === 'sheet' && !l.el.matches('.kbmob-sheet, .kbmob-chatmenu'))
           showScrim(dim)
           lift(dim ? layers : [])
           syncHistory(depth)
@@ -719,6 +758,14 @@ window.__ModuleLoader__.load({
         // own « + » (a list with « File » only, `kaby-mode.mjs`) must open from the focus like a chat's: counted as the home, its tap let the field go and closed the list at once.
         const inKaby = () => { try { const root = document.documentElement; return root !== null && root !== undefined && root.classList !== undefined && root.classList.contains('kb-kaby') } catch (err) { return false } }
         const onHome = () => { try { return !inKaby() && document.querySelector(HOME_MODE_SLOT) !== null } catch (err) { return false } }
+        // In a chat on a phone the access shield is not drawn (mock-up of 2026-11-26): its « + » answers with our sheet too, files and commands first, then this chat's access.
+        const chatAccess = () => { try { return inKaby() || !phone() ? null : document.querySelector('[data-composer-card] [data-slot="conversation.input.permission"] button') } catch (err) { return null } }
+        // Assistant (the Simple preset on the web, Kaby's mode in the app) adds three things to a message and nothing else: a photo, a photo taken now, a file. The engine's list also holds
+        // its commands (Compact, Permission, Export): Cowork keeps them. The three rows drive the engine's own file field, beside its « + », so what is picked lands in the message as before.
+        const inAssistant = () => { try { const root = document.documentElement; return root.getAttribute('data-kb-mode') === 'simple' || inKaby() } catch (err) { return false } }
+        const fileField = (plusButton) => { try { const box = plusButton === null ? null : plusButton.parentElement; return box === null || box === undefined ? null : box.querySelector('input[type="file"]') } catch (err) { return null } }
+        const attachOnly = () => { try { return phone() && inAssistant() && fileField(document.querySelector(PLUS_BUTTON)) !== null } catch (err) { return false } }
+        const plusOpensSheet = () => attachOnly() || onHome() || chatAccess() !== null
         const isPlus = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest(PLUS_BUTTON) !== null } catch (err) { return false } }
         // The composer does not take the focus by itself on a touch screen: the engine focuses it when Home or a new chat opens, and the on-screen
         // keyboard rises at once (and the caret stays there after Back lowers it). It keeps the focus when the person tapped the field (not a button of the card: sending does not call the keyboard back),
@@ -726,17 +773,17 @@ window.__ModuleLoader__.load({
         {
           let tap = { at: 0, el: null }
           let plusAt = 0
-          // « New chat » (the dock's button): the person asked to write, so the field it opens keeps the focus and the keyboard rises, like the « + » of a chat. Only that button: opening a chat from Recents, or
+          // « New chat » (the drawer's button): the person asked to write, so the field it opens keeps the focus and the keyboard rises, like the « + » of a chat. Only that button: opening a chat from Recents, or
           // any other tap that ends on the composer, does not. `granted` says the focus is the one this tap gave, so that the keyboard lowered by Back (the first press only lowers it) does not leave
           // the caret blinking in a field with no keyboard (the 7 Nov defect): the field then lets go of the focus (see `sync` below). A tap inside the field is the person's own focus: it clears it.
           // A control that says `data-kb-keyboard` asks the same: the cards of the empty chat (the Kybernos plugin's slider and its sheet) and their chip, suggestions and cross put a sentence in the field
           // and give it the focus, so the keyboard rises (or stays up) at the tap. Only a control that carries the mark, never any other tap.
           let newAt = 0
           let granted = false
-          const isNewChat = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest('.kbmob-newchat, [data-kb-keyboard]') !== null } catch (err) { return false } }
-          // On the home a tap on « + » opens the sheet of ours, which wants no keyboard: only a chat's « + » (and the sheet's own click on it) keeps the focus.
-          const onDown = (e) => { tap = { at: Date.now(), el: e.target }; plusAt = isPlus(e.target) && !onHome() ? tap.at : 0; newAt = isNewChat(e.target) ? tap.at : 0; granted = false }
-          const onPlusClick = (e) => { if (isPlus(e.target) && (bypass || !onHome())) plusAt = Date.now() }
+          const isNewChat = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest('.kb4-newchat, [data-kb-keyboard]') !== null } catch (err) { return false } }
+          // A « + » that opens a sheet of ours wants no keyboard: only a « + » that opens the engine's list (and the sheet's own click on it) keeps the focus.
+          const onDown = (e) => { tap = { at: Date.now(), el: e.target }; plusAt = isPlus(e.target) && !plusOpensSheet() ? tap.at : 0; newAt = isNewChat(e.target) ? tap.at : 0; granted = false }
+          const onPlusClick = (e) => { if (isPlus(e.target) && (bypass || !plusOpensSheet())) plusAt = Date.now() }
           /** The composer, when `el` is it, on a phone with a touch screen, and nobody tapped the field (or the card's bare part) a moment ago: it lets go of the focus. */
           const letGo = (el) => {
             try {
@@ -789,12 +836,44 @@ window.__ModuleLoader__.load({
               undo.push(() => { try { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); root.style.removeProperty('--kbmob-kbd'); root.style.removeProperty('--kbmob-vvh') } catch (err) { /* gone */ } })
             }
           } catch (err) { /* no visual viewport */ }
+          // The notices mobile.css keeps above the composer card (a connected app's question, the quota warning): the chat keeps room for them, from their measured height.
+          try {
+            const RO = window.ResizeObserver
+            const MO = window.MutationObserver
+            if (typeof RO === 'function' && typeof MO === 'function') {
+              const root = document.documentElement
+              let docks = []
+              let queued = false
+              const measure = () => {
+                try {
+                  const tall = phone() ? Math.max(0, ...docks.map((d) => Math.round(d.getBoundingClientRect().height))) : 0
+                  root.style.setProperty('--kbmob-notice', (tall > 0 ? tall + 8 : 0) + 'px')
+                } catch (err) { /* no measure: the chat keeps its usual room */ }
+              }
+              const ro = new RO(measure)
+              const find = () => {
+                queued = false
+                try {
+                  const now = [...document.querySelectorAll('[data-composer-dock]')]
+                  if (now.length === docks.length && now.every((d, i) => d === docks[i])) return
+                  ro.disconnect()
+                  docks = now
+                  for (const d of docks) ro.observe(d)
+                  measure()
+                } catch (err) { /* no dock yet */ }
+              }
+              const mo = new MO(() => { if (!queued) { queued = true; Promise.resolve().then(find) } })
+              mo.observe(document.body, { childList: true, subtree: true })
+              find()
+              undo.push(() => { try { mo.disconnect(); ro.disconnect(); root.style.removeProperty('--kbmob-notice') } catch (err) { /* gone */ } })
+            }
+          } catch (err) { /* no observer: the chat keeps its usual room */ }
           // The engine can have focused the composer before this plugin started (the app opens on Home): that focus raised no event for the guard.
           letGo(document.activeElement)
           const again = [800, 2500].map((ms) => setTimeout(() => letGo(document.activeElement), ms))   // a layout that is not a phone's yet at the first look
           undo.push(() => again.forEach((id) => clearTimeout(id)))
         }
-        const row = (label, icon, run, value) => {
+        const row = (label, icon, run, value, now) => {
           const b = document.createElement('button')
           b.type = 'button'
           b.className = 'kbmob-sheet-row'
@@ -809,7 +888,8 @@ window.__ModuleLoader__.load({
             v.textContent = value
             b.appendChild(v)
           }
-          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeSheet(); setTimeout(run, 60) })
+          // `now`: run inside the tap itself (a file picker only opens from the person's own gesture)
+          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeSheet(); if (now === true) run(); else setTimeout(run, 60) })
           return b
         }
         /** A bottom sheet of rows: `entries` are `{ label, icon, run, value }` or `{ sep: true }`; `tag` is a small word after the title. */
@@ -845,7 +925,7 @@ window.__ModuleLoader__.load({
               head.className = 'kbmob-sheet-head'
               head.textContent = en.head
               panel.appendChild(head)
-            } else panel.appendChild(row(en.label, en.icon, en.run, en.value))
+            } else panel.appendChild(row(en.label, en.icon, en.run, en.value, en.now))
           }
           const onKey = (e) => { if (e && e.key === 'Escape') closeSheet() }
           // the engine hands the focus back to the composer after the tap that opened the sheet: it is taken away again, whenever it happens
@@ -889,8 +969,33 @@ window.__ModuleLoader__.load({
           } catch (err) { return null }
         }
         const chipText = (b) => { try { return String(b.textContent || '').replace(/\s+/g, ' ').trim() } catch (err) { return '' } }
+        const ATTACH_ICONS = Object.freeze({
+          photo: ['M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M9 8.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 1 0 0-2.8z', 'M5 18l5-5 3.5 3.5L16 14l4 4'],
+          camera: ['M4 8h3.2L9 5.5h6L16.8 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 10a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8z'],
+          file: ['M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3'],
+        })
+        const openAttach = (plusButton) => {
+          const field = fileField(plusButton)
+          if (field === null) return false
+          const pick = (accept, capture) => () => {
+            try {
+              const set = (name, value) => { if (value === '') field.removeAttribute(name); else field.setAttribute(name, value) }
+              set('accept', accept); set('capture', capture)
+              field.click()
+            } catch (err) { /* the field went away */ }
+          }
+          const entry = (label, icon, accept, capture) => ({ label, icon: svgOf(ATTACH_ICONS[icon], 22), run: pick(accept, capture), now: true })
+          openRows(kt('Ajouter au message', 'Add to the message'), [
+            entry(kt('Photo', 'Photo'), 'photo', 'image/*', ''),
+            entry(kt('Appareil photo', 'Camera'), 'camera', 'image/*', 'environment'),
+            entry(kt('Fichier', 'File'), 'file', '', ''),
+          ])
+          return true
+        }
         const openPlus = (plusButton) => {
-          const chips = homeChips()
+          if (attachOnly()) return openAttach(plusButton)
+          const home = onHome()
+          const chips = home ? homeChips() : { mode: null, folder: null, access: chatAccess() }
           if (chips === null) return false
           const entries = []
           const add = (label, el, value) => { if (el !== null && el !== undefined) entries.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
@@ -912,7 +1017,7 @@ window.__ModuleLoader__.load({
           let access = ''
           try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
           add(kt('Accès', 'Access'), chips.access, access)
-          openRows(kt('Nouvelle conversation', 'New chat'), entries)
+          openRows(home ? kt('Nouvelle conversation', 'New chat') : kt('Ce chat', 'This chat'), entries)
           return true
         }
         const onPlus = (e) => {
@@ -921,7 +1026,7 @@ window.__ModuleLoader__.load({
             const t = e.target
             if (t === null || t === undefined || typeof t.closest !== 'function') return
             const btn = t.closest(PLUS_BUTTON)
-            if (btn === null || !onHome()) return
+            if (btn === null || !plusOpensSheet()) return
             e.preventDefault()
             e.stopPropagation()
             openPlus(btn)
@@ -1073,7 +1178,7 @@ window.__ModuleLoader__.load({
         } catch (err) { /* no observer: the pages are DSH's own */ }
 
         // The view the page shows (home, chat, page) is on <html>: the corner button is a back arrow on a page, the home parks its chips (they are in the "+" sheet).
-        // ── MENU C2 (mobile.css), the app only: the Workspaces filter, the « Recents » label and the dock at the foot of the drawer ──
+        // ── MENU C2 (mobile.css), the app only: the Workspaces filter, the « Recents » label and the drawer's cross ──
         /** The app's menu, drawn in the app's phone shape: the Kybernos app on a phone. Simple (Kaby mode) is the same drawer: its rows are the ones its locked preset keeps (the Kybernos plugin applies it), nothing is drawn twice. */
         const c2On = () => { try { return appHost() !== null && phone() } catch (err) { return false } }
         // An attribute is written only when its value changes: a write that changes nothing is still a mutation for the observers.
@@ -1081,27 +1186,7 @@ window.__ModuleLoader__.load({
         let wsPick = '' // the row key of the picked workspace, '' = none: the chats below are those of this workspace
         let selfClick = false
         const autoOpened = new Set()
-        let dockEl = null
-        let segEl = null
-        let segOff = null
-        /** The account as the cloud plugin keeps it on this machine (`GET /kybernos-cloud/status`, no network): `{ name }` (the avatar's letter), an empty string when nobody is signed in or it cannot be read. */
-        const account = { name: '', at: 0, busy: false }
-        const readAccount = (force) => {
-          try {
-            if (account.busy || typeof window.fetch !== 'function' || (force !== true && Date.now() - account.at < 30000)) return
-            account.busy = true
-            window.fetch('/kybernos-cloud/status', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-              account.busy = false
-              account.at = Date.now()
-              const st = j !== null && typeof j === 'object' && j.connected === true && j.state !== null && typeof j.state === 'object' ? j.state : null
-              const u = st !== null && st.user !== null && typeof st.user === 'object' ? st.user : {}
-              const word = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : '')
-              const name = word(u.name) !== '' ? word(u.name) : word(u.email).split('@')[0]
-              account.name = st === null ? '' : name
-              syncMenu()
-            }).catch(() => { account.busy = false; account.at = Date.now() })
-          } catch (err) { account.busy = false }
-        }
+        let closeEl = null // the drawer's cross
         const svgOf = (paths, size) => {
           const NS = 'http://www.w3.org/2000/svg'
           const svg = document.createElementNS(NS, 'svg')
@@ -1111,59 +1196,153 @@ window.__ModuleLoader__.load({
           for (const d of paths) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.appendChild(path) }
           return svg
         }
-        /** « + New chat »: the Kybernos menu's own button does it (it keeps the chat's state), found by its class; the engine's brand button is the way when that plugin is not there. */
-        const startNewChat = () => {
-          try {
-            const b = document.querySelector('[data-slot="sidebar"] .kb4-newchat') || document.querySelector('[data-slot="sidebar"] [data-window-drag] > button')
-            if (b !== null && b !== undefined) b.click()
-          } catch (err) { /* no menu: nothing starts */ }
-          // the engine reuses the blank chat that is already open and focuses nothing then (and a page under the drawer is inert): the field is given the focus here (see giveComposerFocus)
-          try { giveComposerFocus(document, (fn, ms) => setTimeout(fn, ms)) } catch (err) { /* the engine's own focus, if any, stays the only one */ }
+        // ── The chat's header on a phone (mock-up of 2026-11-26): the title on one line (mobile.css), then « … » (« New chat » left it on 2026-11-26: it is in the menu). The « … » menu does what the web's header does, through the web's own buttons
+        // (the Kybernos plugin's chat tools, kept in the page and not drawn on a phone): Pin and Rename. The engine cannot delete a chat and a public link needs a server that does not offer it, so neither is listed.
+        let chatBar = null
+        let chatMenu = null
+        const foldButton = (act) => document.querySelector('[data-slot="conversation.session.header.actions"] [data-kb="chat-fold"] [data-act="' + act + '"]')
+        const closeChatMenu = () => {
+          if (chatMenu === null) return
+          const open = chatMenu
+          chatMenu = null
+          try { document.removeEventListener('keydown', open.onKey, true) } catch (err) { /* gone */ }
+          try { open.mask.remove(); open.menu.remove() } catch (err) { /* gone */ }
+          try { if (chatBar !== null) chatBar.lastChild.setAttribute('aria-expanded', 'false') } catch (err) { /* gone */ }
         }
-        /** The avatar: the web's account menu (below) opens from it. */
-        let openAccountMenu = () => {}
-        const buildDock = () => {
+        const openChatMenu = () => {
+          closeChatMenu()
+          const pin = foldButton('pin')
+          const rename = foldButton('rename')
+          if (pin === null && rename === null) return
+          const mask = document.createElement('div')
+          mask.className = 'kbmob-chatmask'
+          const menu = document.createElement('div')
+          menu.className = 'kbmob-chatmenu'
+          menu.setAttribute('role', 'menu')
+          menu.setAttribute('data-kb', 'mobile-chatmenu')
+          // the web's button is looked up again at the tap: the header is redrawn while the menu is open
+          const item = (act, paths, label) => {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.setAttribute('role', 'menuitem')
+            b.setAttribute('data-act', act)
+            b.appendChild(svgOf(paths, 24))
+            const t = document.createElement('span'); t.textContent = label; b.appendChild(t)
+            b.addEventListener('click', (e) => {
+              try { e.stopPropagation() } catch (err) { /* synthetic */ }
+              closeChatMenu()
+              try { const web = foldButton(act); if (web !== null) web.click() } catch (err) { /* the header went away */ }
+            })
+            menu.appendChild(b)
+          }
+          if (pin !== null) item('pin', CHAT_ICONS.pin, pin.getAttribute('aria-pressed') === 'true' ? kt('Désépingler', 'Unpin') : kt('Épingler', 'Pin'))
+          if (rename !== null) item('rename', CHAT_ICONS.rename, kt('Renommer', 'Rename'))
+          mask.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } closeChatMenu() })
+          // Escape closes it, which is also what Back does (the layers press it)
+          const onKey = (e) => { if (e !== null && e.key === 'Escape') { try { e.preventDefault(); e.stopPropagation() } catch (err) { /* synthetic */ } closeChatMenu() } }
+          document.addEventListener('keydown', onKey, true)
+          document.body.appendChild(mask)
+          document.body.appendChild(menu)
+          chatMenu = { mask, menu, onKey }
+          try { chatBar.lastChild.setAttribute('aria-expanded', 'true') } catch (err) { /* gone */ }
+        }
+        const buildChatBar = () => {
           const el = document.createElement('div')
-          el.className = 'kbmob-dock'
-          el.setAttribute('data-kb', 'mobile-dock')
-          const avatar = document.createElement('button')
-          avatar.type = 'button'
-          avatar.className = 'kbmob-avatar'
-          avatar.setAttribute('data-kb', 'mobile-avatar')
-          avatar.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } openAccountMenu() })
-          const nc = document.createElement('button')
-          nc.type = 'button'
-          nc.className = 'kbmob-newchat'
-          nc.setAttribute('data-kb', 'mobile-newchat')
-          nc.appendChild(svgOf(['M12 5v14', 'M5 12h14'], 20))
-          const label = document.createElement('span')
-          nc.appendChild(label)
-          nc.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } startNewChat() })
-          el.appendChild(avatar)
-          el.appendChild(nc)
+          el.className = 'kbmob-chatbar'
+          el.setAttribute('data-kb', 'mobile-chatbar')
+          const make = (key, paths, run) => {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.setAttribute('data-kb', key)
+            b.appendChild(svgOf(paths, 24))
+            b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } run() })
+            el.appendChild(b)
+            return b
+          }
+          make('mobile-chat-more', CHAT_ICONS.more, () => { if (chatMenu !== null) closeChatMenu(); else openChatMenu() }).setAttribute('aria-haspopup', 'menu')
           document.body.appendChild(el)
           return el
         }
-        /** What mobile.css reads from the drawer's list, and what the dock says. Called on every change of the page (tick) and when the account is read. */
+        // The engine names a chat with no message « New Session », in each of its languages: a person reads « New chat ».
+        const ENGINE_NEW_CHAT = Object.freeze(Object.values({ en: 'New Session', fr: 'Nouvelle séance', es: 'Nueva sesión', zh: '新会话', ja: '新しいセッション', de: 'Neue Sitzung', ru: 'Новая сессия', pt: 'Nova sessão' }))
+        const syncNames = () => {
+          try {
+            for (const el of document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="session:"] span, [data-slot="conversation.session.header"] nav[aria-label] span')) {
+              const node = el.firstChild
+              if (node !== null && node.nodeType === 3 && el.childNodes.length === 1 && ENGINE_NEW_CHAT.indexOf(node.nodeValue) >= 0) node.nodeValue = kt('Nouveau chat', 'New chat')
+            }
+            syncMoreChats()
+          } catch (err) { /* the engine's own title */ }
+        }
+        // The engine's « Show 8 more sessions » under a workspace's chats says « chats » too (owner, 2026-11-27): the number is the engine's, the sentence ours, in the languages this
+        // interface speaks (another keeps the engine's own words). « Show less » says no number and stays.
+        const syncMoreChats = () => {
+          if (!/^(en|fr|es|ar)\b|^kybernos$/.test(lang())) return
+          for (const el of document.querySelectorAll('[data-slot="sidebar"] [data-row-key^="overflow:"]')) {
+            const node = el.firstChild
+            if (node === null || node.nodeType !== 3 || el.childNodes.length !== 1) continue
+            const n = /\d+/.exec(node.nodeValue)
+            if (n === null) continue
+            const said = n[0] === '1' ? kt('Afficher 1 chat de plus', 'Show 1 more chat') : kt('Afficher {n} chats de plus', 'Show {n} more chats').replace('{n}', n[0])
+            if (node.nodeValue !== said) node.nodeValue = said
+          }
+        }
+        /** The bar is there in a conversation and on Home, in Simple (Kaby mode) as in Complete (a preset, not another app); not on a page of the menu. Home writes « New chat » where a chat has its title, and has no « … ». */
+        const syncChatBar = (view) => {
+          try {
+            if (view !== 'chat' && view !== 'home') { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } return }
+            if (chatBar === null) chatBar = buildChatBar()
+            const more = chatBar.lastChild
+            mark(more, 'aria-label', kt('Actions du chat', 'Chat actions'))
+            const home = view === 'home'
+            mark(chatBar, 'data-kbmob-title', home ? kt('Nouveau chat', 'New chat') : null)
+            if (home) closeChatMenu()
+            // without the web's buttons there is nothing to list: no « … »
+            const none = home || (foldButton('pin') === null && foldButton('rename') === null)
+            if (more.hidden !== none) more.hidden = none
+          } catch (err) { /* the engine's header stays */ }
+        }
+        undo.push(() => { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } })
+        // The empty message box of a phone says « Ask Kaby » (mock-up of 2026-11-26), not the engine's sentence about « / » and « @ » keys a phone does not have. Kaby mode writes the same one on every width (mountKaby).
+        try {
+          const sentence = startPlaceholder(window, document, () => (phone() && !inKaby() ? kabyAsk() : null))
+          undo.push(() => sentence.stop())
+        } catch (err) { /* the engine's sentence */ }
+        /** The drawer's cross (mock-up of 2026-11-26): beside the search, it presses the engine's own collapse button (kept in the head, not seen). */
+        const buildDrawerClose = () => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'kbmob-drawerclose'
+          b.setAttribute('data-kb', 'mobile-drawer-close')
+          b.appendChild(svgOf(['M18 6 6 18', 'M6 6l12 12'], 24))
+          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } try { closeDrawer() } catch (err) { /* no drawer */ } })
+          document.body.appendChild(b)
+          return b
+        }
+        // « New chat » at the top of the drawer is the web's own button: it starts the chat, and the field it opens takes the focus here too. Listened in the capture phase: the Kybernos menu stops
+        // the click on its way up.
+        const onNewChatTap = (e) => {
+          try {
+            const t = e.target
+            if (!c2On() || t === null || t === undefined || typeof t.closest !== 'function' || t.closest('[data-slot="sidebar"] .kb4-newchat') === null) return
+            giveComposerFocus(document, (fn, ms) => setTimeout(fn, ms))
+          } catch (err) { /* the engine's own focus, if any, stays the only one */ }
+        }
+        document.addEventListener('click', onNewChatTap, true)
+        undo.push(() => document.removeEventListener('click', onNewChatTap, true))
+        /** What mobile.css reads from the drawer's list, and the drawer's cross. Called on every change of the page (tick). */
         const syncMenu = () => {
           try {
-            if (!c2On()) { if (dockEl !== null) { dockEl.remove(); dockEl = null } if (segEl !== null) { segEl.el.remove(); segEl = null; mark(document.documentElement, 'data-kbmob-modeseg', null) } return }
-            if (dockEl === null) dockEl = buildDock()
-            // the display mode's segment (Auto · Simple · Complete) over the dock: drawn with the dock, once the seam exists; it follows the seam
-            if (modeSeam !== null) {
-              if (segEl === null) { segEl = buildModeSegment(document, modeSeam); document.body.appendChild(segEl.el); segOff = modeSeam.subscribe(() => { if (segEl !== null) segEl.sync() }); mark(document.documentElement, 'data-kbmob-modeseg', '1') } else segEl.sync()
+            if (!c2On()) { if (closeEl !== null) { closeEl.remove(); closeEl = null } return }
+            if (closeEl === null) closeEl = buildDrawerClose()
+            mark(closeEl, 'aria-label', kt('Fermer le menu', 'Close menu'))
+            // The web's French keeps the English words on its button; the phone has said « Nouveau chat » since its first menu.
+            const nct = document.querySelector('[data-slot="sidebar"] .kb4-newchat .kb4-nct')
+            if (nct !== null) {
+              const own = nct.textContent
+              const want = own !== 'New chat' ? own : kt('Nouveau chat', 'New chat')
+              if (own !== want) { nct.textContent = want; mark(nct.parentElement, 'aria-label', want); mark(nct.parentElement, 'title', want) }
             }
-            readAccount(false)
-            const avatar = dockEl.firstChild
-            const who = account.name === '' ? '?' : account.name.charAt(0).toUpperCase()
-            if (avatar.textContent !== who) avatar.textContent = who
-            mark(avatar, 'aria-label', kt('Compte', 'Account'))
-            const nct = document.querySelector('[data-slot="sidebar"] .kb4-nct')
-            // The Kybernos menu's own button gives the word (its team names, its wording), except its French source, which is the English « New chat »: a French phone says « Nouveau chat ».
-            const own = nct !== null ? String(nct.textContent || '').trim() : ''
-            const word = own !== '' && own !== 'New chat' ? own : kt('Nouveau chat', 'New chat')
-            const label = dockEl.lastChild.lastChild
-            if (label.textContent !== word) label.textContent = word
             const tree = document.querySelector('[data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="tree"]')
             if (tree === null) return
             const rows = Array.prototype.slice.call(tree.querySelectorAll('[data-row-key^="workspace:"]'))
@@ -1202,15 +1381,50 @@ window.__ModuleLoader__.load({
           } catch (err) { /* the engine's row: leave it alone */ }
         }
         document.addEventListener('click', onWorkspaceTap, true)
-        undo.push(() => { document.removeEventListener('click', onWorkspaceTap, true); if (dockEl !== null) { dockEl.remove(); dockEl = null } if (segOff !== null) { segOff(); segOff = null } if (segEl !== null) { segEl.el.remove(); segEl = null; mark(document.documentElement, 'data-kbmob-modeseg', null) } })
+        undo.push(() => { document.removeEventListener('click', onWorkspaceTap, true); if (closeEl !== null) { closeEl.remove(); closeEl = null } })
+        /** The Settings list on a phone is drawn as cards (mock-up of 2026-11-26), one per group, with no group title. Each run of rows of one group is a card, so each row learns its place in it
+         *  (`data-kbmob-card`: first, mid, last, only). Names and order are the web's: the places are read from the screen, so a row the preset hides is in no card. Two rows end with a value
+         *  (Usage: the share the account line shows; Language: the page's language), and the way back is titled « Settings » (its name for a screen reader stays the web's). */
+        const syncSettingsList = () => {
+          try {
+            const modal = document.querySelector('[data-shortcut-modal="settings"]')
+            if (modal === null || modal === undefined || modal.hasAttribute(SETTINGS_PAGE_ATTR)) return
+            const back = modal.querySelector('.kbsb')
+            if (back !== null) mark(back, 'data-kbmob-title', kt('Réglages', 'Settings'))
+            const cells = Array.prototype.slice.call(modal.querySelectorAll('nav > div:last-child > button:not([data-kb-fold-toggle])'))
+              .map((el) => ({ el, r: el.getBoundingClientRect(), g: el.getAttribute('data-kb-g') || '' }))
+              .filter((c) => c.r.height > 0)
+              .sort((a, b) => a.r.top - b.r.top)
+            cells.forEach((c, i) => {
+              const first = i === 0 || cells[i - 1].g !== c.g
+              const last = i === cells.length - 1 || cells[i + 1].g !== c.g
+              mark(c.el, 'data-kbmob-card', first && last ? 'only' : (first ? 'first' : (last ? 'last' : 'mid')))
+              const page = c.el.getAttribute('data-kb-t')
+              if (page === 'usage') {
+                const sub = document.querySelector('[data-kb="account-sub"]')
+                const m = sub === null ? null : /(\d{1,3})\s?%/.exec(String(sub.textContent))
+                if (m !== null) mark(c.el, 'data-kbmob-value', m[1] + '%')
+              } else if (page === 'language') {
+                const lang = String(document.documentElement.lang || '').slice(0, 2)
+                if (lang !== '' && typeof Intl.DisplayNames === 'function') {
+                  const word = String(new Intl.DisplayNames([lang], { type: 'language' }).of(lang) || '')
+                  if (word !== '') mark(c.el, 'data-kbmob-value', word.charAt(0).toUpperCase() + word.slice(1))
+                }
+              }
+            })
+          } catch (err) { /* the plain list then */ }
+        }
         const tick = () => {
           const root = document.documentElement
-          if (!phone()) { if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
+          if (phone()) syncSettingsList()
+          if (!phone()) { syncChatBar(''); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
           syncMenu()
           const view = document.querySelector(HOME_MODE_SLOT) !== null ? 'home'
             : (document.querySelector('[data-composer-card]') !== null ? 'chat'
               : (document.querySelector('[data-slot="main"] .kb6-headrow') !== null ? 'page' : 'other'))
           if (root.getAttribute('data-kbmob-view') !== view) { root.setAttribute('data-kbmob-view', view); relabel() }
+          syncChatBar(view)
+          syncNames()
           syncWhere()
         }
         // ── « Where Kybernos runs » (menu C2): a pill under the chat's title, « ● On Kaby's computer ˅ », drawn here and only when the shell lists `where` (it lists it when more than one place exists)
@@ -1268,22 +1482,14 @@ window.__ModuleLoader__.load({
           try { const seam = window.__kbOpenDshSettings; if (typeof seam === 'function' && seam() === true) return } catch (err) { /* the seam threw: the plain trigger is next */ }
           try { const t = document.querySelector('[data-slot="sidebar.settings"] button[aria-haspopup="dialog"]'); if (t !== null && t !== undefined) t.click() } catch (err) { /* no trigger: nothing to open */ }
         }
-        // ── The avatar opens the web's account menu (kybernos-cloud's footer card: the same entries in the same order). The card is in the page but not drawn (mobile.css), and its own button
-        // opens the menu, which the sheet rule of mobile.css draws from the bottom (a layer: scrim, Back, swipe down). Without the card, DSH's Settings window. ──
+        // ── The account row at the foot of the drawer is the web's own card (kybernos-cloud, drawn in its phone shape by mobile.css): its button opens the web's account menu, which the sheet
+        // rule of mobile.css draws from the bottom (a layer: scrim, Back, swipe down). ──
         const accountCard = () => document.querySelector('[data-slot="sidebar.footer.action"] [data-kb="workspace-card"] .kbfp-cardmain, [data-slot="sidebar.footer.action"] [data-kb="signin-card"] .kbfp-cardmain')
         const closeAccountMenu = () => { try { const card = accountCard(); if (card !== null && card !== undefined && card.getAttribute('aria-expanded') === 'true') card.click() } catch (err) { /* gone */ } }
-        openAccountMenu = () => {
-          try {
-            if (!c2On()) return
-            const card = accountCard()
-            if (card !== null && card !== undefined) { card.click(); return }
-            openEngineSettings()
-          } catch (err) { /* nothing to open */ }
-        }
-        // Rows of that menu the shell draws natively, only when it lists the screen: Account, Referral, Sign out. The others keep the web's act (Upgrade, Team settings, Website, Help leave
-        // the app by a browser link as on the web; Settings, Phone and channels, Send feedback open the page they open on the web). A row that opens a page also puts the drawer away; Appearance
-        // (a control: the menu stays open) and the space header (it lists the spaces) do not.
-        const NATIVE_ROWS = { 'menu-account': 'account', 'menu-referral': 'referral', 'menu-logout': 'signout' }
+        // Rows of that menu the shell draws natively, only when it lists the screen: Sign out, and the plan screen (Upgrade and the plan card's buttons). kybernos-cloud does not draw a plan row
+        // in the app when that screen is missing. Account and Referral are NOT here: they open the pages of the chat's Settings, as on the web. Help leaves the app by a browser link; Settings and
+        // Send feedback open the page they open on the web. A row that opens a page also puts the drawer away; Appearance and Display (controls) and the space header (it lists the spaces) do not.
+        const NATIVE_ROWS = { 'menu-logout': 'signout', 'menu-upgrade': 'plans', 'menu-plan-cta': 'plans', 'menu-plan-credits': 'plans' }
         const onAccountMenuTap = (e) => {
           try {
             if (!c2On()) return
@@ -1292,7 +1498,7 @@ window.__ModuleLoader__.load({
             const row = t.closest('[role="menu"] [data-kb^="menu-"]')
             if (row === null) return
             const key = row.getAttribute('data-kb')
-            if (row.closest('[data-kb="menu-block-appearance"]') !== null || key === 'menu-switch' || key.indexOf('menu-block') === 0) return
+            if (row.closest('[data-kb="menu-block-appearance"]') !== null || key === 'menu-appearance' || (key === 'menu-display' && row.getAttribute('role') !== 'menuitem') || key === 'menu-switch' || key.indexOf('menu-block') === 0) return
             const name = NATIVE_ROWS[key]
             if (name !== undefined && capList.indexOf(name) >= 0) {
               e.preventDefault()
@@ -2033,12 +2239,14 @@ window.__ModuleLoader__.load({
         // `embedded` (Simple): the same content drawn INSIDE « About » (the Settings page is gone from the list; `aboutAdd` files this under About): no title of its own, the page's own is About.
         const Page = (props) => h('div', { className: 'kbapp-page', 'data-kb': props !== undefined && props !== null && props.embedded === true ? 'mobile-app-about' : 'mobile-app-page' },
           props !== undefined && props !== null && props.embedded === true ? null : h('h2', { className: 'kbapp-title' }, kt('L’app Kybernos', 'The Kybernos app')),
-          h('p', { className: 'kbapp-sub' }, kt('Le moteur de Kybernos tourne sur ce téléphone, dans l’app. Version ' + host.version + ' · ' + where() + '.', 'The Kybernos engine runs on this phone, inside the app. Version ' + host.version + ' · ' + where() + '.')),
+          // Not in Simple: where the engine runs and the app's version are technical state, which About keeps under « Technical details » (kybernos-maintenance says the version there).
+          props !== undefined && props !== null && props.simple === true ? null : h('p', { className: 'kbapp-sub' }, kt('Le moteur de Kybernos tourne sur ce téléphone, dans l’app. Version ' + host.version + ' · ' + where() + '.', 'The Kybernos engine runs on this phone, inside the app. Version ' + host.version + ' · ' + where() + '.')),
           props !== undefined && props !== null && props.simple === true ? props.lead : (caps().indexOf('mode') >= 0 ? h(ModeCard, null) : null),
           // The model key is bring-your-own-key (the person's own Anthropic key): in Simple the models come from Kybernos Models, so the key card has no use there (owner, 2026-11-22). The full app on a phone keeps it.
-          // But the card's button is ALSO the only way from the Simple page to the app's own Settings screen (language, the agreement, models on this phone, the account server: `kybernos://settings`), now that the
-          // shell's floating gear is gone in Simple (native request, PAGE-REQUESTS.md §2): in Simple ONE row replaces it, with no word of a key.
-          props !== undefined && props !== null && props.simple === true ? h(Card, { kb: 'mobile-app-settings', title: kt('Réglages de l’app', 'App settings'), text: kt('Les réglages de l’app elle-même, que ce menu n’a pas : langue, accord d’utilisation, modèles sur ce téléphone, serveur du compte.', 'The settings of the app itself, which this menu does not have: language, the agreement, models on this phone, the account server.'), act: 'open-app-settings', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }) : h(Card, { kb: 'mobile-app-key', title: kt('Clé du modèle', 'Model key'), text: kt('Ta clé Anthropic est gardée dans le coffre sécurisé du téléphone (Trousseau sur iPhone, Keystore sur Android), jamais dans un fichier. Un changement de clé demande de fermer puis rouvrir l’app.', 'Your Anthropic key is kept in the phone’s secure storage (Keychain on iPhone, Keystore on Android), never in a file. A changed key needs the app closed and opened again.'), act: 'open-key', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
+          // The shell draws no floating gear over a page, in Simple or in the full app (native request, PAGE-REQUESTS.md §2; owner, rc5x): « App settings » is the way from the page to the app's own Settings
+          // screen (the agreement, models on this phone, background activity: `kybernos://settings`), in both.
+          h(Card, { kb: 'mobile-app-settings', title: kt('Réglages de l’app', 'App settings'), text: kt('Les réglages de l’app elle-même, que ce menu n’a pas : langue, accord d’utilisation, modèles sur ce téléphone, serveur du compte.', 'The settings of the app itself, which this menu does not have: language, the agreement, models on this phone, the account server.'), act: 'open-app-settings', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
+          props !== undefined && props !== null && props.simple === true ? null : h(Card, { kb: 'mobile-app-key', title: kt('Clé du modèle', 'Model key'), text: kt('Ta clé Anthropic est gardée dans le coffre sécurisé du téléphone (Trousseau sur iPhone, Keystore sur Android), jamais dans un fichier. Un changement de clé demande de fermer puis rouvrir l’app.', 'Your Anthropic key is kept in the phone’s secure storage (Keychain on iPhone, Keystore on Android), never in a file. A changed key needs the app closed and opened again.'), act: 'open-key', button: kt('Ouvrir', 'Open'), onClick: () => open('settings') }),
           props !== undefined && props !== null && props.simple === true && presetAppPage().log === false ? null : h(Card, { kb: 'mobile-app-log', title: kt('Journal du moteur', 'Engine log'), text: kt('Ce que dit le moteur, avec les clés masquées : utile pour comprendre un souci ou le partager.', 'What the engine says, with keys hidden: useful to understand a problem or to share it.'), act: 'open-log', button: kt('Afficher', 'Show'), onClick: () => open('log') }),
           h(Notices, null),
           h(Card, { kb: 'mobile-app-auto', title: kt('Automatisations sur le téléphone', 'Automations on this phone'), text: kt('Elles tournent pendant que l’app est ouverte ou vient d’être utilisée. Si le téléphone a suspendu l’app, une tâche arrivée à échéance attend et s’exécute dès que tu reviens. Pour une tâche à heure fixe, téléphone verrouillé, utilise un ordinateur cloud.', 'They run while the app is open or was just used. If the phone has suspended the app, a task that came due waits and runs as soon as you come back. For a task at a fixed time with the phone locked, use a cloud computer.') }))
@@ -2173,13 +2381,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
           var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
           if (pref === 'advanced') pref = 'complete'
-          if (pref !== 'simple' && pref !== 'complete') pref = 'auto'
+          if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
           out.pref = pref
           var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
           var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
           var touch = false
           try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
-          if (pref !== 'auto') { out.mode = pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
+          if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
           if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
           root.setAttribute('data-kb-mode', out.mode)
           root.setAttribute('data-kb-mode-pref', out.pref)
@@ -2190,17 +2398,29 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // </kb-mode-boot>
       const MODE_STORE_KEY = 'kybernos.mode.v1'
       const MODE_PATH = '/kybernos-mobile/mode'
-      const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete'])
+      const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
       const MODE_WORD = (v) => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; const x = w === 'advanced' ? 'complete' : w; return MODE_PREFS.indexOf(x) >= 0 ? x : null }
-      /** What the person reads, in the page's language: the name of a choice and the line under it. */
+      /** The preset on screen, from a state: `creator` is a Simple page chosen as Creator, else the page's mode. */
+      const displayOf = (s) => (s.pref === 'creator' ? 'creator' : s.mode)
+      /** The presets « Display » offers: the Theme's list (`window.__KB_THEME_LOCKED__.display()`), else the two every build has. `mode` is the value kept. */
+      const displayList = () => {
+        try {
+          const l = window.__KB_THEME_LOCKED__
+          const d = l !== undefined && l !== null && typeof l.display === 'function' ? l.display() : null
+          const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
+          if (ok.length > 0) return ok
+        } catch (e) { /* no Theme bundle */ }
+        return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }]
+      }
+      const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : (mode === 'creator' ? 'Creator' : mode) }
+      /** What the person reads, in the page's language: the name of a preset and the line under it. */
       const modeText = (id) => ({
         display: kt('Affichage', 'Display'),
-        auto: kt('Auto', 'Auto'), simple: kt('Simple', 'Simple'), complete: kt('Complet', 'Complete'),
-        autoSub: kt('Simple sur un téléphone tactile, Complet ailleurs.', 'Simple on a touch phone, Complete elsewhere.'),
-        simpleSub: kt('Menu court, étapes repliées.', 'Short menu, folded steps.'),
+        simpleSub: kt('Menu court, sans le raisonnement.', 'Short menu, no thinking shown.'),
         completeSub: kt('Menu complet, toutes les étapes.', 'Full menu, all steps.'),
-        now: (m) => kt('Actuellement : ', 'Currently: ') + (m === 'simple' ? kt('Simple', 'Simple') : kt('Complet', 'Complete')),
-        note: kt('Changer de mode ne fait rien perdre.', 'Switching modes loses nothing.'),
+        creatorSub: kt('Menu court, avec les créations.', 'Short menu, with Creations.'),
+        now: (m) => kt('Actuellement : ', 'Currently: ') + displayName(m),
+        note: kt('Changer d’affichage ne fait rien perdre.', 'Switching display loses nothing.'),
         reloading: kt('Rechargement…', 'Reloading…')
       })[id]
       /**
@@ -2258,6 +2478,12 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const wait = Promise.race([post, new Promise((r) => { waitTimer = later(r, 1500) })])
           return wait.then(() => {
             try { clearTimeout(waitTimer) } catch (e) { /* gone */ }
+            if (after.mode === before.mode && displayOf(after) !== displayOf(before)) {
+              // the same mode under another preset (Assistant ↔ Creator): the menu changes, so the page is drawn again; the shell's word does not move
+              try { hooks.shellMode(shellWord(pref)) } catch (e) { /* the shell keeps its own word */ }
+              try { hooks.reload() } catch (e) { /* the next load */ }
+              return true
+            }
             if (after.mode === before.mode) {
               // nothing to reload: the same mode, another word for it (Auto → Simple on a phone that is already Simple)
               try { const r = root(); r.setAttribute('data-kb-mode-pref', pref); r.setAttribute('data-kb-mode-source', after.source) } catch (e) { /* no root */ }
@@ -2278,37 +2504,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           openSheet: () => { try { return typeof hooks.openSheet === 'function' ? hooks.openSheet() : false } catch (e) { return false } }
         })
       }
-      /** The three buttons of the segment (the drawer's foot): a group whose pressed button is the person's choice. The seam moves them; a tap asks the seam. */
-      const buildModeSegment = (doc, seam) => {
-        const el = doc.createElement('div')
-        el.className = 'kbmob-modeseg'
-        el.setAttribute('role', 'group')
-        el.setAttribute('data-kb', 'mode-segment')
-        const buttons = MODE_PREFS.map((id) => {
-          const b = doc.createElement('button')
-          b.type = 'button'
-          b.setAttribute('data-act', 'mode-' + id)
-          b.addEventListener('click', (e) => { try { e.stopPropagation() } catch (err) { /* synthetic */ } seam.set(id) })
-          el.appendChild(b)
-          return b
-        })
-        const sync = () => {
-          const s = seam.state()
-          el.setAttribute('aria-label', modeText('display'))
-          el.setAttribute('aria-busy', s.busy ? 'true' : 'false')
-          buttons.forEach((b, i) => {
-            const id = MODE_PREFS[i]
-            const text = modeText(id)
-            if (b.textContent !== text) b.textContent = text
-            const on = s.pref === id ? 'true' : 'false'
-            if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on)
-            b.disabled = s.busy
-          })
-        }
-        sync()
-        return { el, sync }
-      }
-      /** The sheet « Display »: the three choices with a line each, what Auto means now, the note, and the way to the Theme page. A bottom sheet on a phone, a dialog elsewhere. */
+      /** The sheet « Display »: one choice per preset with a line each, the note, and the way to the Theme page. A bottom sheet on a phone, a dialog elsewhere. */
       const buildModeSheet = (doc, win, seam, openTheme) => {
         let box = null
         let off = null
@@ -2342,15 +2538,17 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const grab = doc.createElement('div'); grab.className = 'kbmob-modegrab'; panel.appendChild(grab)
           const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('display'); panel.appendChild(h)
           const group = doc.createElement('div'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'kbmob-mode-title'); panel.appendChild(group)
-          for (const id of MODE_PREFS) {
+          // A choice kept as « auto » shows the preset it gives on this device.
+          for (const d of displayList()) {
+            const id = d.mode
+            const checked = displayOf(s) === id
             const b = doc.createElement('button')
             b.type = 'button'; b.className = 'kbmob-modeopt'; b.setAttribute('role', 'radio'); b.setAttribute('data-act', 'mode-' + id)
-            b.setAttribute('aria-checked', s.pref === id ? 'true' : 'false'); b.disabled = s.busy
-            b.tabIndex = s.pref === id ? 0 : -1
+            b.setAttribute('aria-checked', checked ? 'true' : 'false'); b.disabled = s.busy
+            b.tabIndex = checked ? 0 : -1
             const t = doc.createElement('span'); t.className = 'kbmob-modeopt-t'
-            const name = doc.createElement('b'); name.textContent = modeText(id); t.appendChild(name)
+            const name = doc.createElement('b'); name.textContent = d.name; t.appendChild(name)
             const sub = doc.createElement('span'); sub.textContent = modeText(id + 'Sub'); t.appendChild(sub)
-            if (id === 'auto' && s.pref === 'auto') { const now = doc.createElement('span'); now.className = 'kbmob-modenow'; now.setAttribute('data-kb', 'mode-now'); now.textContent = modeText('now')(s.mode); t.appendChild(now) }
             b.appendChild(t)
             const dot = doc.createElement('span'); dot.className = 'kbmob-modedot'; dot.setAttribute('aria-hidden', 'true'); b.appendChild(dot)
             b.addEventListener('click', () => { if (id === s.pref) { close(); return } seam.set(id).then(() => { if (box !== null && !seam.state().busy) close() }) })
@@ -2385,9 +2583,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       }
       /** The commands of the palette (⌘K's box, kybernos-search): « Display… » opens the sheet, one command per choice sets it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet) => {
-        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'simple', 'complete', 'complet', 'auto']
-        const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(seam.state().mode), run: () => { sheet.open() } }]
-        for (const id of MODE_PREFS) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + modeText(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
+        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
+        const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(displayOf(seam.state())), run: () => { sheet.open() } }]
+        for (const id of ['simple', 'complete', 'creator']) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
         return list
       }
       let modeSeam = null
@@ -2792,7 +2990,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         return typeof st === 'string' && st !== '' ? st : kt('inconnu', 'unknown')
       }
 
-      // ── « New chat » (the dock's button): the field is given the focus by this page when the engine gave it to nothing ──
+      // ── « New chat » (the drawer's button, the chat header's): the field is given the focus by this page when the engine gave it to nothing ──
       // The engine focuses the composer of a session it has JUST made, and the guard of `mount` keeps that focus, so the keyboard rises. It does not when it REUSES the blank chat that is already open (a
       // « New chat » on an empty chat: same session, nothing to refocus), and a focus it asks for while the drawer is still closing misses: the whole page behind the drawer is `inert` (measured, DSH
       // 0.2.3-alpha.2). Real phone, 2026-11-23, no account and no model, an empty chat open: « New chat » raised no keyboard (`mInputShown=false` 1 s and 5 s after). So the page looks for the field a few
@@ -2822,6 +3020,84 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         later(run, COMPOSER_TRIES.first)
       }
 
+      // ── The Assistant display's chat (stored `simple`, at any width; owner, 2026-11-26) ──
+      // The reasoning is not shown, and while the answer is being written a small Kaby moves where the engine said « Deep diving for 6s ». Everything is
+      // behind `html[data-kb-mode="simple"]`: Cowork keeps the engine's chat. Approval requests and errors have their own boxes (they are not reasoning),
+      // and a turn that used tools keeps its summary line, so what was done stays readable. The Kaby is an inline SVG: no media file.
+      const ASSIST = 'html[data-kb-mode="simple"] '
+      const ASSIST_CHAT_CSS = [
+        ASSIST + '[data-chat-flow-kind="context"],' + ASSIST + '[data-chat-group-part="reasoning"]{display:none!important}',
+        // a group of steps that holds nothing but the context and the reasoning is not drawn at all; inside the others, the header that quotes the reasoning is not
+        ASSIST + '[data-step-process]:not(:has([data-chat-flow-kind]:not([data-chat-flow-kind="context"]):not([data-chat-group-part="reasoning"]))){display:none!important}',
+        ASSIST + '[data-step-process] [data-process-activity="thinking"]{display:none!important}',
+        ASSIST + '[data-chat-flow-kind="turn-process"]:has([data-turn-process-tool-calls="0"][data-turn-process-subagents="0"]){display:none!important}',
+        '.kb-kaby-writing{display:none}',
+        ASSIST + '[data-chat-running] > :not(.kb-kaby-writing){display:none!important}',
+        ASSIST + '[data-chat-running] > .kb-kaby-writing{display:flex;align-items:center;min-height:48px}',
+        '.kb-kaby-writing svg{display:block;overflow:visible;color:var(--dsw-alias-label-primary,currentColor)}',
+        '.kb-kaby-writing .kb-ob-k-shadow{display:none}',
+        '.kbk-head{animation:kbk-wbob 1.6s ease-in-out infinite}',
+        '.kb-kaby-writing .kb-ob-k-eye{transform-box:fill-box;transform-origin:center;animation:kbk-wblink 3.2s linear infinite}',
+        '.kb-kaby-writing .kb-k-ring{animation:kbk-wring 1.6s ease-in-out infinite}',
+        '.kbk-dot{animation:kbk-wdot 1.2s ease-in-out infinite}',
+        '.kbk-dot2{animation-delay:.18s}.kbk-dot3{animation-delay:.36s}',
+        '@keyframes kbk-wbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
+        '@keyframes kbk-wblink{0%,88%,100%{transform:scaleY(1)}93%{transform:scaleY(.12)}}',
+        '@keyframes kbk-wring{0%,100%{stroke-opacity:.25}50%{stroke-opacity:1}}',
+        '@keyframes kbk-wdot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-5px)}}',
+        '@media (prefers-reduced-motion:reduce){.kb-kaby-writing *{animation:none!important}.kbk-dot{opacity:.6}}'
+      ].join('\n')
+      /** The name the person gave Kaby (kybernos-kaby-customisation, `__KB_KABY__`), else the product's. */
+      const kabyName = () => {
+        try {
+          const p = window.__KB_KABY__.profile()
+          return typeof p.name === 'string' && p.name !== '' ? p.name : 'Kaby'
+        } catch (e) { return 'Kaby' }
+      }
+      const kabyWritingNode = (doc) => {
+        const NS = 'http://www.w3.org/2000/svg'
+        const s = (tag, attrs, kids) => { const el = doc.createElementNS(NS, tag); for (const k of Object.keys(attrs)) el.setAttribute(k, String(attrs[k])); for (const c of kids || []) el.appendChild(c); return el }
+        const box = doc.createElement('span')
+        box.className = 'kb-kaby-writing'
+        box.setAttribute('data-kb', 'kaby-writing')
+        box.setAttribute('role', 'status')
+        box.setAttribute('aria-label', kt('{name} écrit', '{name} is writing').split('{name}').join(kabyName()))
+        // The head is the Suite's one drawing of Kaby (the character the person chose, or their own picture: `__KB_KABY_FACE__`): it bobs, and blinks (a picture: its ring breathes). The three
+        // dots beside it say that something is being written; with nothing to draw the head, they say it alone.
+        let head = null
+        try { head = window.__KB_KABY_FACE__.group(doc, 20, 20, 40 / 92) } catch (e) { head = null }
+        const dots = [51, 63, 75].map((cx, i) => s('circle', { class: 'kbk-dot' + (i === 0 ? '' : ' kbk-dot' + (i + 1)), cx: cx, cy: 23, r: 3.2, fill: 'currentColor' }))
+        box.appendChild(s('svg', { viewBox: head === null ? '44 0 36 40' : '0 0 80 40', width: head === null ? 36 : 80, height: 40, 'aria-hidden': 'true', focusable: 'false' },
+          (head === null ? [] : [s('g', { class: 'kbk-head' }, [head])]).concat(dots)))
+        return box
+      }
+      /** Mounts the rules and keeps a Kaby in the engine's « running » row. Idempotent; returns `{ stop }`. */
+      const startAssistantChat = (win, doc) => {
+        const style = doc.createElement('style')
+        style.setAttribute('data-kb', 'assistant-chat')
+        style.textContent = ASSIST_CHAT_CSS
+        doc.head.appendChild(style)
+        let queued = false
+        const pass = () => {
+          queued = false
+          try {
+            if (doc.documentElement.getAttribute('data-kb-mode') !== 'simple') return
+            for (const row of doc.querySelectorAll('[data-chat-running]')) if (row.querySelector(':scope > .kb-kaby-writing') === null) row.appendChild(kabyWritingNode(doc))
+          } catch (e) { /* the engine's own row stays */ }
+        }
+        let watch = null
+        try {
+          watch = new win.MutationObserver(() => { if (!queued) { queued = true; Promise.resolve().then(pass) } })
+          watch.observe(doc.body, { childList: true, subtree: true })
+        } catch (e) { watch = null }
+        const clear = () => { for (const n of doc.querySelectorAll('.kb-kaby-writing')) n.remove() }
+        // A new name or face (Settings › Kaby) is drawn at once.
+        const redraw = () => { try { clear() } catch (e) { /* gone */ } pass() }
+        try { win.addEventListener('kb-kaby-profile', redraw) } catch (e) { /* no window events */ }
+        pass()
+        return { stop: () => { try { if (watch !== null) watch.disconnect(); win.removeEventListener('kb-kaby-profile', redraw) } catch (e) { /* gone */ } try { style.remove(); clear() } catch (e) { /* gone */ } } }
+      }
+
       // ── Simple's small helper of its own: the composer's sentence. Everything else of Simple is the full app's screens, filtered by the locked preset
       // (the Kybernos plugin applies it: the drawer's rows, the account menu, the Settings pages). Pure helpers first, so that the tests read them without a page. ──
       // ── The composer's empty text, in the person's words (Simple) ──
@@ -2829,14 +3105,17 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // key. Simple draws its own sentence instead. It touches the engine's nodes without changing their structure: the value of the placeholder's text node, and the field's `data-placeholder` and
       // accessible name. A field that is not editable (the engine says « Session unavailable ») keeps the engine's sentence. React writes its own text back when the engine changes it (the blank page
       // becomes a chat), so a watch puts ours back in the same microtask, before the next paint.
-      const kabyAsk = () => kt('Demande quelque chose à Kaby', 'Ask Kaby anything')
+      const kabyAsk = () => { const name = kabyName(); return name === 'Kaby' ? kt('Demande à Kaby', 'Ask Kaby') : kt('Demande à {name}', 'Ask {name}').split('{name}').join(name) }
       const placeholderPass = (doc, text) => {
         try {
+          if (typeof text !== 'string' || text === '') return false
           const input = doc.querySelector('[data-composer-input]')
           if (input === null || input === undefined) return false
           if (input.getAttribute('contenteditable') === 'false' || input.getAttribute('aria-disabled') === 'true') return false
           let changed = false
-          const ph = doc.querySelector('[data-composer-placeholder]')
+          // the engine draws its sentence as one text node, directly or inside a slot box of its own (0.2.3): that node, under single boxes
+          let ph = doc.querySelector('[data-composer-placeholder]')
+          while (ph !== null && ph !== undefined && ph.childNodes.length === 1 && ph.firstChild.nodeType === 1) ph = ph.firstChild
           if (ph !== null && ph !== undefined && ph.childNodes.length === 1 && ph.firstChild.nodeType === 3 && ph.firstChild.nodeValue !== text) { ph.firstChild.nodeValue = text; changed = true }
           for (const a of ['data-placeholder', 'aria-label']) { if (input.getAttribute(a) !== text) { input.setAttribute(a, text); changed = true } }
           return changed
@@ -3405,9 +3684,15 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             ctx.effect(() => {
               try { return mount() } catch (e) { try { console.warn('[kybernos-mobile] not mounted:', e) } catch (e2) { /* no console */ } return () => {} }
             }, 'kybernos-mobile: menu button and drawer taps')
+            // In the Android app only: the text zoom the sizes of the phone are divided by.
+            let androidApp = false
+            try { const host = appHost(); androidApp = host !== null && host.platform === 'android' } catch (e) { androidApp = false }
+            if (androidApp) ctx.effect(() => { try { const z = startTextZoom(document); return () => z.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the sizes follow the text zoom')
             // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
             // every installation, and does nothing until that page is open.
             ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
+            // The Assistant display's chat, in a browser and in the app.
+            ctx.effect(() => { try { const w = startAssistantChat(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the Assistant chat')
           }
           // The body may not exist yet when the bundle activates.
           if (document.body) start()
@@ -3512,7 +3797,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { buildModeSeam, buildModeSegment, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, kabyPlace }
+        __test: { buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }

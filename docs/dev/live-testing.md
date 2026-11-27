@@ -459,34 +459,27 @@ A bundle listed under `"unaccented"` in `scripts/i18n-french-allow.json` is also
 The live twin of that reading is `node scripts/audit-i18n-live.mjs --baseline`: in English the « FR left » column must be 0 (the language picker's
 « Français » is the one allowed word).
 
-## The first-run wizard: `scripts/check-onboarding-live.mjs`
+## The first run: `scripts/check-onboarding-live.mjs`
 
 ```bash
+KBFAKE_API_KEY=local scripts/sandbox/start.sh        # the check's own model reads this name
 source scripts/sandbox/env.sh && node scripts/check-onboarding-live.mjs
 ```
 
-Sandbox only (it refuses `:3080`, exit 3): it really saves a key and connects a model, which is the point, so it must write to
-an instance that is nobody's. It writes `completed:false` in the sandbox's `kybernos/onboarding.json` itself (`setup.sh` writes
-it as done), walks the screens, and answers three things over CDP so that nothing leaves the machine or runs for real: the Kybernos
-Cloud pairing routes, the key check (a provider's API is never asked about a made-up key) and the installer with its progress
-(no `brew`, no `ollama pull`). What it reads or writes for real: the host's onboarding route and file, the machine probe, and
-both seams (`window.__KB_MODELS__`, `window.__KB_LOCAL__`): the credential and the provider routes land in the sandbox's
-`.credentials.yaml` and `cordis.patch.yml`, checked by name, never by value. The check also reads the profile's default model
-(the `agent-default-model` entry of `cordis.patch.yml`) to see that connecting a way switched it, and restores the credentials
-and the patch it started from (it waits ~7 s after each restore: the profile hot-reloads). Host code changed since the sandbox started: `stop.sh`, `start.sh`.
+Sandbox only (it refuses `:3080`, exit 3): it rewrites the first-run state and the model settings of the instance. It plays the
+conversation with Kaby: the opening picture, the sign-in turn, the ten fields (the two confidential ones warn on free models),
+the person's own field (with a model, with a model slower than 8 s, without a model), a failing install and its retry, the two
+cards after the first answer, a replay, an own key, the kit without a model, light and dark at 1280, 406 and 360 px, Arabic,
+reduced motion, and the marks of the phone app. `KB_OB_ONLY` plays some of them
+(`first,fields,own,install,replay,key,nomodel,look,arabic,motion,phone`); `scripts/check-onboarding-phone-live.mjs` is
+`KB_OB_ONLY=phone`. `KB_SHOT_DIR` keeps the screenshots.
 
-It also plays the free-account offer: the offer comes after the display mode, « Use my own model instead » reaches the model
-screen, Cancel of the pairing returns to the offer, and an account of a plan with no model (the stand-in poll answers
-`models.count: 0`) leads to the free models' acknowledgement; nothing is wired before the box is ticked, then the host is asked
-(`/free-llms/auto-enable`, answered by the check: the real route would call a third party) and a free model is made the default.
-The sandbox is left as it was found, with one exception that is the point: `kybernos/onboarding.json` is put back as a **finished** first run
-(`completed:true`) even when the file the run started from said otherwise (a run killed hard leaves the wizard open; the next run must not
-take that for the sandbox's own state, because every other live check then meets the wizard over the page). The agent teams the starter kit
-installs are removed before and after, the verdict line is printed in a `finally` (and for a signal or an uncaught exception), and the kit's
-rows are read only once the one this check installed (`pdf`) is marked as done, i.e. after the kit has read what is installed.
-Two things the sandbox imposes: the profile it was cloned from may already default to a model that works without a key (the free
-models), so the check first replaces such a default by a route of the profile whose key the sandbox lacks; and a profile write
-can be refused (`write_refused`) while the engine reloads, which is why the wizard asks again a few seconds later.
+Nothing leaves the machine. The chat and the suggestion are answered by a small OpenAI-shaped server inside the script
+(`kbfake`, written into the sandbox's `cordis.patch.yml` and made the default model); the account, free models, key check,
+skills, teams, automations and memory routes are answered over CDP. Read and written for real: the host's onboarding and
+suggestion routes, the domain packs, the chat, and the key seam (`window.__KB_MODELS__`). The settings, the credentials and the
+first-run state are put back at the end, the state as a **finished** first run (`completed:true`) even when the file the run
+started from said otherwise, and the verdict line is printed in a `finally` (and for a signal or an uncaught exception).
 
 ## The help of every plugin: `scripts/check-help-live.mjs`
 
@@ -903,7 +896,7 @@ scripts/sandbox/stop.sh                  # kills only the pid it recorded, after
 - `sandbox.log` holds DSH's token URL: never print it; sign in with the cookie like every script here.
 - A fresh instance used to cover the page with DSH's « Get started » dialog (it swallows mouse events). The core now replaces that
   step; `live-page.mjs` presses the dialog's Close cross if an engine shows it anyway (pass `keepKeyDialog: true` to see it, as
-  `check-onboarding-live.mjs` does).
+  `check-onboarding-live.mjs` did for the former step wizard).
 - With DSH_HOME alone the sandbox would write the real profile: several bundles hard-code `homedir()`, so HOME is
   isolated too.
 

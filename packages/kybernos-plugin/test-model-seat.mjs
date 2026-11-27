@@ -25,8 +25,8 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, KB_SEL_KYBERNOS }')()
-const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin } = rules
+const rules = new Function(block + '\nreturn { kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS }')()
+const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap } = rules
 
 const group = (id, name, models) => ({ id, name, models })
 const model = (id, name, extra) => Object.assign({ id, name }, extra || {})
@@ -79,6 +79,8 @@ console.log('the Kybernos line at the top')
   const anon = kbSelBand([DEEPSEEK], { connected: true, state: { user: {} } })
   check('connected with no plan name → plan line, no invented plan', anon.kind === 'plan' && anon.plan === null)
   check('a malformed host answer never throws', kbSelBand([DEEPSEEK], { connected: true, state: 'nope' }).kind === 'plan')
+  const named = kbSelBand([DEEPSEEK], { connected: true, state: { user: { plan: 'solo-studio' }, space_plan: { key: 'solo-studio', label: 'Solo Studio' } } })
+  check('the line names the plan with the server\'s label for people, never with its key', named.label === 'Solo Studio' && planned.label === null && anon.label === null && /\(band\.label !== null \? ' \(' \+ band\.label \+ '\)' : ''\)/.test(source) && !/\+ band\.plan \+/.test(source), JSON.stringify(named))
 }
 
 console.log('the signed-out phone: the line says « Sign in for more models » and the button is the shell\'s own door')
@@ -89,6 +91,14 @@ console.log('the signed-out phone: the line says « Sign in for more models » a
   check('a malformed list is not read (upper case, a stray character, a longer name)', kbSelShellSignin(APP + ' KybernosCaps/SIGNIN') === false && kbSelShellSignin(APP + ' KybernosCaps/signin;x') === false && kbSelShellSignin(APP + ' KybernosCaps/signing') === false)
   const seat = source.slice(source.indexOf('const KbModelSeat = '))
   check('only the signed-out line changes: « Sign in for more models » (the sentence below is dropped, it would say « them »), and the button opens `kybernos://signin`; connected, the band is none or the plan line, untouched', /const nativeSignin = band\.kind === 'signin' && kbSelShellSignin\(/.test(seat) && /nativeSignin \? say\(\['Connecte-toi pour plus de modèles', 'Sign in for more models'\]\)/.test(seat) && /if \(nativeSignin\) \{ try \{ window\.location\.assign\('kybernos:\/\/signin'\)/.test(seat) && /nativeSignin \? null : h\('div', \{ className: 'kbmsl-band-s' \}/.test(seat))
+}
+
+console.log('the phone: « See plans » opens the app\'s own plans screen')
+{
+  const APP = 'Mozilla/5.0 (iPhone) KybernosHost/0.1.0 (ios)'
+  check('only inside the app, and only when the shell lists `plans`', kbSelShellCap(APP + ' KabyMode/1 KybernosCaps/account,plans,referral', 'plans') === true && kbSelShellCap(APP + ' KybernosCaps/account,referral', 'plans') === false && kbSelShellCap('Mozilla/5.0 KybernosCaps/plans', 'plans') === false && kbSelShellCap(APP, 'plans') === false && kbSelShellCap(null, 'plans') === false)
+  const seat = source.slice(source.indexOf('const KbModelSeat = '))
+  check('the plan line\'s button then opens `kybernos://plans` and the sentence no longer sends to the Models page; elsewhere both stay as they were', /const nativePlans = band\.kind === 'plan' && kbSelShellCap\([^\n]*'plans'\)/.test(seat) && /if \(nativePlans\) \{ try \{ window\.location\.assign\('kybernos:\/\/plans'\)/.test(seat) && /nativePlans\n\s+\? say\(\['Cette offre n’inclut pas les modèles Kybernos Cloud\.', 'This plan does not include Kybernos Cloud models\.'\]\)/.test(seat) && /kbOpenSettingsPage\(\['kybernos-models', 'models'\]\)/.test(seat))
 }
 
 console.log('reasoning levels')

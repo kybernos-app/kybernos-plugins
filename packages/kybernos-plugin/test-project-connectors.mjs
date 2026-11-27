@@ -27,7 +27,7 @@ const between = (a, b) => {
   const names = { googlecalendar: 'Google Calendar' }
   const ctx = { String, Array, Object, RegExp, kbe: (en) => en, window: { __KB_APP_LOGOS__: { name: (slug) => names[slug] || null } } }
   vm.createContext(ctx)
-  vm.runInContext(between('const kbPrettySlug', '// <conn-logo:begin>') + '\nthis.kbConnRowsOf = kbConnRowsOf; this.kbAppName = kbAppName', ctx)
+  vm.runInContext(between('const KB_APP_CASE', '// <conn-logo:begin>') + '\nthis.kbConnRowsOf = kbConnRowsOf; this.kbAppName = kbAppName', ctx)
   const real = {
     configured: true,
     connections: [

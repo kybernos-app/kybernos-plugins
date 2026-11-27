@@ -182,7 +182,7 @@ try {
   const nonThumb = btn.filter((b) => !b.thumb)
   const thumbs = btn.filter((b) => b.thumb)
   const stars = btn.filter((b) => b.star)
-  check('every button of the open row (copy, read aloud, cite, thumbs, branch, report flag) is a 44 px zone', btn.length >= 4 && btn.every((b) => b.w >= 43.5 && b.h >= 43.5), btn)
+  check('every button of the open row (copy, cite, read aloud, thumbs, report flag) is a 44 px zone', btn.length >= 4 && btn.every((b) => b.w >= 43.5 && b.h >= 43.5), btn)
   check('in Simple the rating uses two 44 px thumbs rather than the five stars', thumbs.length === 2 && thumbs.every((b) => b.w >= 43.5 && b.h >= 43.5) && stars.length === 0, { thumbs, stars })
   check('the row is ONE line of 44 px that fits the page (no button outside 0..406)', lastRow.h <= 48 && btn.every((b) => b.x0 >= 0 && b.x1 <= 406), { h: lastRow.h, btn })
   const flag = nonThumb.find((b) => /report/i.test(b.l))

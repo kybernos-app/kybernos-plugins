@@ -49,6 +49,12 @@ Third-party components (see THIRD_PARTY_LICENSES for details):
   kybernos-modeleur inlines both in `client.js` (Rough.js is also bundled
   by mermaid).
 
+- Figtree (c) 2022 The Figtree Project Authors
+  (https://github.com/erikdkennedy/figtree) — SIL Open Font License 1.1
+  kybernos-theme ships its four Latin variable WOFF2 files, unmodified, with the
+  licence beside them (`packages/kybernos-theme/vendor/figtree/OFL.txt`) and
+  serves them from the machine itself.
+
 - Lucide (c) 2026 Lucide Icons and Contributors — ISC License
   kybernos-plugin ships the geometry of the icons (`packages/kybernos-plugin/icons.json`) and their search
   words (`icon-tags.json`, from Lucide's own tags.json, rebuilt by `scripts/build-icon-tags.mjs`). The icons

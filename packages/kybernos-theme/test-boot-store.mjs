@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BOOT_ID, FILE_NAME, LIMITS, cleanBoot, readBoot, renderBootCss, serveBoot, writeBoot } from './boot-store.mjs'
+import { FIGTREE_FILES, FIGTREE_ROUTE, figtreeCss } from './figtree.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -19,6 +20,8 @@ console.log('what is accepted')
   const r = cleanBoot(GOOD)
   check('a real snapshot', r.ok === true && Object.keys(r.snapshot.tokens).length === 3 && r.snapshot.font === GOOD.font, r)
   check('an empty one (the DSH look)', cleanBoot({}).ok === true && cleanBoot({ tokens: {}, font: null }).snapshot.font === null)
+  const darkOnly = cleanBoot({ tokens: { '--dsw-a': { dark: '#262624' } } })
+  check('a dark-only pair (the default look): kept without a light value, drawn in the dark rule only', darkOnly.ok === true && darkOnly.snapshot.tokens['--dsw-a'].light === undefined && renderBootCss(darkOnly.snapshot) === 'html body[data-ds-dark-theme]{--dsw-a:#262624}' && cleanBoot({ tokens: { '--dsw-a': { light: 'url(x)', dark: '#000' } } }).ok === false, darkOnly)
   check('colours in the forms the engine writes', ['#fff', '#ffffff', '#ffffff80', 'rgba(10, 20, 30, 0.5)', 'hsl(210 30% 50%)', 'transparent', '12px', '0.75rem', '100%'].every((v) => cleanBoot({ tokens: { '--dsw-a': pair(v, v) } }).ok === true))
   check('unknown keys are dropped, not stored', Object.keys(cleanBoot({ tokens: {}, evil: '</style>' }).snapshot).sort().join() === 'font,tokens,v')
 }
@@ -47,6 +50,17 @@ console.log('the font stacks the bundle ships')
   check('there are some (the list was read)', stacks.length >= 20, stacks.length)
   const bad = stacks.filter((s) => cleanBoot({ font: s }).ok !== true)
   check('every one passes the grammar', bad.length === 0, bad)
+}
+
+console.log('the default font in the sheet')
+{
+  const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const stack = /const FIGTREE_STACK = "([^"]+)"/.exec(source)?.[1]
+  check('the client\'s default stack was read, and it passes the grammar', typeof stack === 'string' && stack.startsWith("'Figtree', ") && cleanBoot({ font: stack }).ok === true, stack)
+  const sheet = renderBootCss({ v: 1, tokens: {}, font: stack })
+  check('a sheet with the default font declares its four files, then sets it', sheet === figtreeCss() + ':root,body{--dsw-font-family:' + stack + ' !important}', sheet.slice(0, 200))
+  check('every file is named, under the plugin\'s own route, never another host', FIGTREE_FILES.length === 4 && FIGTREE_FILES.every((f) => sheet.includes("url('" + FIGTREE_ROUTE + f + "')")) && !/https?:|\/\//.test(figtreeCss()))
+  check('another font declares nothing of it', !renderBootCss({ v: 1, tokens: {}, font: 'Georgia, serif' }).includes('@font-face'))
 }
 
 console.log('the sheet')

@@ -6,11 +6,15 @@
   "icon": "trend",
   "name": {
     "en": "Finance",
-    "fr": "Finance"
+    "fr": "Finance",
+    "es": "Finanzas",
+    "ar": "المالية"
   },
   "tagline": {
     "en": "Accounting, management control, freelancers",
-    "fr": "Compta, contrôle de gestion, indépendants"
+    "fr": "Compta, contrôle de gestion, indépendants",
+    "es": "Contabilidad, control de gestión, autónomos",
+    "ar": "المحاسبة ومراقبة التسيير والعاملون المستقلون"
   },
   "keywords": [
     "comptable",
@@ -69,6 +73,9 @@
       "fr": "Chiffres et relances : rien ne part sans ton accord."
     }
   },
+  "ai": {
+    "guidance": "Show figures and calculations. Never guess an amount. Nothing is sent or paid without approval. No investment advice."
+  },
   "goals": [
     {
       "id": "reconcile",
@@ -79,7 +86,9 @@
       },
       "title": {
         "en": "Reconcile faster",
-        "fr": "Rapprocher plus vite"
+        "fr": "Rapprocher plus vite",
+        "es": "Conciliar más rápido",
+        "ar": "إجراء التسويات أسرع"
       },
       "desc": {
         "en": "Fewer entries to match by hand",
@@ -112,7 +121,9 @@
           "id": "morning-reconcile",
           "name": {
             "en": "Morning reconciliation check",
-            "fr": "Contrôle de rapprochement du matin"
+            "fr": "Contrôle de rapprochement du matin",
+            "es": "Control matinal de conciliación",
+            "ar": "فحص التسويات الصباحي"
           },
           "prompt": {
             "en": "Every weekday at 08:00: if my accounting app or the bank export in this workspace has new lines since yesterday, list the unmatched ones and propose matches with the reconciliation skill. Never post entries. If there is no new data, say so in one line.",
@@ -129,7 +140,9 @@
       ],
       "starter": {
         "en": "Reconcile these two statements",
-        "fr": "Rapproche ces deux relevés"
+        "fr": "Rapproche ces deux relevés",
+        "es": "Concilia estos dos extractos",
+        "ar": "طابِق بين هذين الكشفين"
       }
     },
     {
@@ -141,7 +154,9 @@
       },
       "title": {
         "en": "Keep my closings on time",
-        "fr": "Tenir mes clôtures"
+        "fr": "Tenir mes clôtures",
+        "es": "Cerrar a tiempo",
+        "ar": "إنجاز الإقفال في موعده"
       },
       "desc": {
         "en": "Read and explain the statements",
@@ -163,7 +178,9 @@
       ],
       "starter": {
         "en": "Prepare this month’s closing",
-        "fr": "Prépare la clôture du mois"
+        "fr": "Prépare la clôture du mois",
+        "es": "Prepara el cierre de este mes",
+        "ar": "حضّر إقفال هذا الشهر"
       }
     },
     {
@@ -175,7 +192,9 @@
       },
       "title": {
         "en": "Explain the variances",
-        "fr": "Expliquer les écarts"
+        "fr": "Expliquer les écarts",
+        "es": "Explicar las desviaciones",
+        "ar": "تفسير الفروقات"
       },
       "desc": {
         "en": "What moved against the plan",
@@ -200,7 +219,9 @@
           "id": "monthly-variances",
           "name": {
             "en": "Monthly variance report",
-            "fr": "Rapport d’écarts mensuel"
+            "fr": "Rapport d’écarts mensuel",
+            "es": "Informe mensual de desviaciones",
+            "ar": "تقرير الفروقات الشهري"
           },
           "prompt": {
             "en": "On the 1st of each month at 09:00: compare last month’s actuals with the plan in this workspace using the variance-analysis skill and explain the five largest variances. One page.",
@@ -211,7 +232,9 @@
       ],
       "starter": {
         "en": "Explain this month’s variances",
-        "fr": "Explique les écarts du mois"
+        "fr": "Explique les écarts du mois",
+        "es": "Explica las desviaciones de este mes",
+        "ar": "فسّر فروقات هذا الشهر"
       }
     },
     {
@@ -223,7 +246,9 @@
       },
       "title": {
         "en": "Chase late invoices",
-        "fr": "Relancer les factures"
+        "fr": "Relancer les factures",
+        "es": "Reclamar facturas vencidas",
+        "ar": "متابعة الفواتير المتأخرة"
       },
       "desc": {
         "en": "Polite reminders, on time",
@@ -257,7 +282,9 @@
           "id": "late-invoices",
           "name": {
             "en": "Late-invoice reminders",
-            "fr": "Relances de factures en retard"
+            "fr": "Relances de factures en retard",
+            "es": "Recordatorios de facturas vencidas",
+            "ar": "تذكيرات الفواتير المتأخرة"
           },
           "prompt": {
             "en": "Every Monday at 09:00: list the overdue invoices from the file or app I use and draft reminders with the invoice-reminders skill. Never send. Give me the summary table first.",
@@ -268,7 +295,9 @@
       ],
       "starter": {
         "en": "Chase the late invoices",
-        "fr": "Relance les factures en retard"
+        "fr": "Relance les factures en retard",
+        "es": "Reclama las facturas vencidas",
+        "ar": "ذكّر بالفواتير المتأخرة"
       }
     },
     {
@@ -280,7 +309,9 @@
       },
       "title": {
         "en": "Follow my cash",
-        "fr": "Suivre ma trésorerie"
+        "fr": "Suivre ma trésorerie",
+        "es": "Seguir mi tesorería",
+        "ar": "متابعة السيولة"
       },
       "desc": {
         "en": "The balance and the next due dates",
@@ -302,7 +333,9 @@
       ],
       "starter": {
         "en": "Where does my cash stand?",
-        "fr": "Où en est ma trésorerie ?"
+        "fr": "Où en est ma trésorerie ?",
+        "es": "¿Cómo está mi tesorería?",
+        "ar": "ما وضع السيولة لديّ؟"
       }
     }
   ]

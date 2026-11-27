@@ -124,7 +124,7 @@ if (renderToStaticMarkup !== null) {
   // the name of a connection: the catalogue's, or made from the slug
   const makeName = (win) => {
     const ctx = vm.createContext({ React, h: React.createElement, window: win, String, RegExp })
-    vm.runInContext(between(plugin, 'const kbPrettySlug', 'const kbConnRowsOf') + between(plugin, '// <conn-logo:begin>', '// <conn-logo:end>') + '\n;globalThis.Name = KbConnName', ctx)
+    vm.runInContext(between(plugin, 'const KB_APP_CASE', 'const kbConnRowsOf') + between(plugin, '// <conn-logo:begin>', '// <conn-logo:end>') + '\n;globalThis.Name = KbConnName', ctx)
     return (props) => renderToStaticMarkup(React.createElement(ctx.Name, props))
   }
   const named = makeName({ __KB_APP_LOGOS__: { name: (s) => (s === 'googlecalendar' ? 'Google Calendar' : null), subscribe: () => () => {} } })

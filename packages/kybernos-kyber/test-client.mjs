@@ -358,6 +358,22 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       globalThis.window.__KB_KABY__ = { open () {} }
       ok('a seam without a profile reader is no seam', byKb(ui(T.views.Strip), 'kybernos-kyber-customise').length === 0)
     }
+    {
+      const had = { face: globalThis.window.__KB_KABY_FACE__, doc: globalThis.document }
+      if (globalThis.document === undefined) globalThis.document = {}
+      globalThis.window.__KB_KABY_FACE__ = { svg: (doc, who) => ({ outerHTML: '<svg data-w="' + who.face + '"></svg>' }) }
+      globalThis.window.__KB_KABY__ = { profile: () => ({ name: 'Léa', character: 'sprout', portrait: null }), open () {} }
+      const drawn = one(ui(T.views.Strip), 'kybernos-kyber-face')
+      ok('with the drawings there: the character the person chose', drawn !== undefined && drawn.props['data-face'] === 'sprout' && drawn.props.dangerouslySetInnerHTML.__html === '<svg data-w="sprout"></svg>')
+      const hero = one(ui(T.views.Page), 'kybernos-kyber-page')
+      ok('the Kaby page heads with the same face and name', byKb([hero], 'kybernos-kyber-face').some((n) => n.props['data-face'] === 'sprout') && nodes([hero]).some((n) => n.tag === 'b' && textOf(n) === 'Léa'))
+      globalThis.window.__KB_KABY__ = { profile: () => ({ name: 'Léa', character: 'own', portrait: { url: '/p?v=2' } }), open () {} }
+      ok('their own picture still comes first', byKb(ui(T.views.Strip), 'kybernos-kyber-face').length === 0 && one(ui(T.views.Strip), 'kybernos-kyber-portrait').props.src === '/p?v=2')
+      delete globalThis.window.__KB_KABY__
+      ok('with no customisation bundle: the classic character, and the product name', one(ui(T.views.Strip), 'kybernos-kyber-face').props['data-face'] === 'kaby' && textOf(one(ui(T.views.Strip), 'kybernos-kyber-strip')).startsWith('Kaby'))
+      globalThis.window.__KB_KABY_FACE__ = had.face
+      if (had.doc === undefined) delete globalThis.document
+    }
     delete globalThis.window.__KB_KABY__
     ok('the strip re-reads the profile when the bundle says it changed (window event kb-kaby-profile), and stops listening when it goes', /addEventListener\('kb-kaby-profile', again\)/.test(src) && /removeEventListener\('kb-kaby-profile', again\)/.test(src))
   }

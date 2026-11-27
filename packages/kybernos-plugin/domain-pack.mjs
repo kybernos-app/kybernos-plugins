@@ -28,12 +28,12 @@ export const PRESETS = ['prudent', 'balanced', 'auto']
 /** The shapes of an Agent Team the wizard can draw (client.js, FORMES): a team template names one. */
 export const TOPOLOGIES = ['pool', 'pipeline', 'adversarial', 'mapreduce', 'loop']
 /** The icons the wizard can draw for a field (client.js, KB-OB-UI). */
-export const ICONS = ['cap', 'heart', 'house', 'scales', 'trend', 'bag', 'mega', 'code', 'wand']
+export const ICONS = ['cap', 'heart', 'house', 'scales', 'trend', 'bag', 'mega', 'code', 'wand', 'users']
 /** The templates of the new-chat page (KB_NC_TEMPLATES): a pack may put some first. */
 export const HOME_IDS = ['slides', 'doc', 'sheet', 'dashboard', 'image', 'video', 'website', 'miniapp', 'model3d', 'automation', 'team', 'skill', 'plugin']
 /** The `source` of a skill the plugin itself ships (domains/skills/<name>/SKILL.md), installed by `POST /kybernos/domain/skill`. */
 export const BUNDLED_SOURCE = 'kybernos'
-export const LIMITS = { goals: 12, skills: 8, teams: 3, soon: 4, automations: 3, connectors: 4, search: 2, text: 160, prompt: 900, keywords: 40, keyword: 24, home: 6, legacy: 8 }
+export const LIMITS = { goals: 12, skills: 8, teams: 3, soon: 4, automations: 3, connectors: 4, search: 2, text: 160, prompt: 900, keywords: 40, keyword: 24, home: 6, legacy: 8, guidance: 600 }
 
 const ID_RE = /^[a-z][a-z0-9-]{1,23}$/
 const SKILL_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -84,7 +84,7 @@ const listOf = (v, max, where, errors) => {
 export const validatePack = (raw, fileId) => {
   const errors = []
   if (!plain(raw)) return { ok: false, errors: ['a pack is a JSON object'] }
-  only(raw, ['v', 'id', 'order', 'theme', 'accent', 'icon', 'name', 'tagline', 'keywords', 'home', 'legacyJobs', 'menu', 'mode', 'agents', 'goals'], 'pack', errors)
+  only(raw, ['v', 'id', 'order', 'theme', 'accent', 'icon', 'name', 'tagline', 'keywords', 'home', 'legacyJobs', 'menu', 'mode', 'agents', 'ai', 'goals'], 'pack', errors)
   if (raw.v !== FORMAT) errors.push('v: ' + FORMAT + ' expected')
   if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) errors.push('id: not a valid id')
   else if (raw.id !== fileId) errors.push('id: "' + raw.id + '" is not the file name "' + fileId + '"')
@@ -142,6 +142,21 @@ export const validatePack = (raw, fileId) => {
       if (PRESETS.indexOf(raw.agents.preset) < 0) errors.push('agents.preset: one of ' + PRESETS.join(', '))
       else agents.preset = raw.agents.preset
       if (raw.agents.why !== undefined) agents.why = textOf(raw.agents.why, 'agents.why', errors)
+    }
+  }
+
+  // How Kaby works in this field: one short English paragraph added to the system prompt of new chats. The person reads it, edits it or removes it;
+  // it is a working instruction, never presented as a guarantee.
+  const ai = { guidance: null }
+  if (raw.ai !== undefined) {
+    if (!plain(raw.ai)) errors.push('ai: an object')
+    else {
+      only(raw.ai, ['guidance'], 'ai', errors)
+      if (raw.ai.guidance !== undefined) {
+        const g = typeof raw.ai.guidance === 'string' ? raw.ai.guidance.trim() : ''
+        if (g === '' || Array.from(g).length > LIMITS.guidance || /[<>]/.test(g) || /[\u0000-\u001f]/.test(g)) errors.push('ai.guidance: plain text, 1 to ' + LIMITS.guidance + ' characters')
+        else ai.guidance = g
+      }
     }
   }
 
@@ -203,7 +218,7 @@ export const validatePack = (raw, fileId) => {
     goals.push(goal)
   })
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, pack: { v: FORMAT, id: raw.id, order: raw.order === undefined ? 50 : raw.order, theme: raw.theme === undefined ? null : raw.theme, accent: raw.accent, icon: raw.icon, name, tagline, keywords, home, legacyJobs, menu, mode: raw.mode === undefined ? 'bureau' : raw.mode, agents, goals } }
+  return { ok: true, pack: { v: FORMAT, id: raw.id, order: raw.order === undefined ? 50 : raw.order, theme: raw.theme === undefined ? null : raw.theme, accent: raw.accent, icon: raw.icon, name, tagline, keywords, home, legacyJobs, menu, mode: raw.mode === undefined ? 'bureau' : raw.mode, agents, ai, goals } }
 }
 
 /* ── The two kit templates a pack can offer (teams/<id>.json, automations/<id>.json) ─────────────────────────────────────────────────────────
