@@ -789,14 +789,35 @@ window.__ModuleLoader__.load({
       // Another bundle draws things in the same chat (the new-chat cards): it cannot subscribe to this store, and it renders before the pointer
       // is read on a page load, so it is told, by a window event, the moment the chat that is Kaby's becomes known.
       const announceSession = () => { try { window.dispatchEvent(new CustomEvent('kb-kyby-session', { detail: { sessionId: state.kybySid } })) } catch (e) { /* no window */ } }
+      /** Reads which chat is Kaby's: its id, or null when there is none yet. `undefined` when the host could not say (a cut link, no route,
+       *  its folder failing): what was known stays, and nothing may be made or forgotten on that answer. */
       const readSessionPointer = async () => {
         const r = await readJson('/kybernos-cloud/kyby/native')
+        if (r === null || r.ok !== true) return undefined
         const was = state.kybySid
-        state.kybySid = r !== null && r.ok === true && typeof r.sessionId === 'string' ? r.sessionId : null
-        state.kybyCwd = r !== null && r.ok === true && typeof r.cwd === 'string' && r.cwd !== '' ? r.cwd : null
+        state.kybySid = typeof r.sessionId === 'string' ? r.sessionId : null
+        state.kybyCwd = typeof r.cwd === 'string' && r.cwd !== '' ? r.cwd : null
         emit()
         if (state.kybySid !== was) announceSession()
         return state.kybySid
+      }
+      /** Both of DSH's lists have arrived. They start empty, `phase: 'pending'`: until then an absent chat says nothing about which chats exist
+       *  (taken as an answer, it made a new Kaby chat at each start of the phone app). An engine whose lists say no phase is taken as loaded. */
+      const shellReady = () => {
+        try {
+          const snap = svc('sessions').list.getSnapshot()
+          const ws = svc('uiWorkspace').workspaces.list.getSnapshot()
+          return snap !== null && snap !== undefined && typeof snap.byId === 'object' && snap.phase !== 'pending' &&
+            ws !== null && ws !== undefined && Array.isArray(ws.items) && ws.phase !== 'pending'
+        } catch (e) { return false }
+      }
+      /** Waits for them, 20 s at most: a slow phone link takes a few seconds. False when they never came. */
+      const waitForShell = async (tries = 80, waitMs = 250) => {
+        for (let i = 0; i < tries; i += 1) {
+          if (shellReady()) return true
+          await new Promise((resolve) => setTimeout(resolve, waitMs))
+        }
+        return shellReady()
       }
       /** The chat exists AND belongs to a workspace: one made without a folder (the first build did that) asks the person to choose one. */
       const sessionExists = (sid) => {
@@ -837,7 +858,9 @@ window.__ModuleLoader__.load({
           const sessionsSvc = svc('sessions')
           const uiSvc = svc('uiWorkspace')
           if (sessionsSvc === null || sessionsSvc === undefined || typeof sessionsSvc.create !== 'function' || uiSvc === null || uiSvc === undefined || typeof uiSvc.openSession !== 'function') throw new Error('no sessions service')
+          if (!(await waitForShell())) throw new Error('the chat list has not arrived')
           let sid = await readSessionPointer()
+          if (sid === undefined) throw new Error('which chat is Kaby\'s could not be read')
           let made = false
           if (sid === null || !sessionExists(sid)) {
             // `sessions.create` answers the new session's id itself (and throws when it cannot); older shapes answer an object.
@@ -883,13 +906,6 @@ window.__ModuleLoader__.load({
       const KABY_MODE_UA = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9][0-9]{0,2}/
       const inKabyMode = () => { try { return KABY_MODE_UA.test(String(window.navigator.userAgent)) } catch (e) { return false } }
       const inKabyApp = () => { try { return inKabyMode() || (window.parent !== window && window.parent.location.pathname === KABY_APP_PATH) } catch (e) { return false } }
-      const shellReady = () => {
-        try {
-          const snap = svc('sessions').list.getSnapshot()
-          const ws = svc('uiWorkspace').workspaces.list.getSnapshot()
-          return snap !== null && snap !== undefined && typeof snap.byId === 'object' && ws !== null && ws !== undefined && Array.isArray(ws.items)
-        } catch (e) { return false }
-      }
       let kabyAppOpened = false
       const openKabyApp = () => {
         if (kabyAppOpened || !inKabyApp()) return undefined
@@ -1216,7 +1232,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { inKabyApp, inKabyMode, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { Strip, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyDock, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { Strip, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyDock, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's

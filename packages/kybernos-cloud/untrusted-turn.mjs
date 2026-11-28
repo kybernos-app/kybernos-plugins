@@ -9,6 +9,7 @@
 // No I/O, no clock beyond a date stamp: the host (index.js) feeds it the engine's tool results and the person's messages and asks it what a call is; the tests drive this file alone.
 import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve } from 'node:path'
+import { patchPaths } from './patch-files.mjs'
 
 /** The sentence the engine's web tools put before what they fetched (dsh-tool-web). A result that carries it is untrusted whatever tool returned it. */
 export const UNTRUSTED_NOTICE = 'External web content follows'
@@ -130,13 +131,6 @@ const isInside = (cwd, path) => {
 
 /** A leading « ~ » or « ~/ » is the home folder, as the engine's file tools read it (dsh-fs-local expandHomePrefix); « ~user » stays literal there too. */
 const expandHome = (path, home) => (path === '~' || path.startsWith('~/') ? home + path.slice(1) : path)
-
-/** The paths a Codex-style patch touches (Add, Update, Delete, and the target of a Move). */
-const patchPaths = (input) => {
-  const out = []
-  for (const m of str(input).matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) { const p = m[1].trim(); if (p !== '') out.push(p) }
-  return out
-}
 
 /**
  * What a call is, for a chat that has read untrusted content: `null` (nothing to ask) or `{ kind, host?, text: { en, fr } }`.

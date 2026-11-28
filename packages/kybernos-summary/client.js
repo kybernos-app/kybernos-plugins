@@ -124,6 +124,22 @@ window.__ModuleLoader__.load({
       const SKILL_TOOL = 'skill'
       const NOT_A_TOOL_ROW = /^(skill|todo_write|ask_user_question|subagent.*)$/
       const FILE_WRITERS = /^(write|edit|multi_edit|notebook_edit|apply_patch)$/
+      /** The files a write call leaves behind. For `apply_patch` (DSH 0.2.3-alpha.3) they are in the headers of the patch: the added and changed ones, a moved one under its new name, no deleted one. */
+      const filesWritten = (name, args) => {
+        if (name !== 'apply_patch') {
+          const p = [args.file_path, args.path, args.notebook_path].find((v) => typeof v === 'string' && v.trim() !== '')
+          return p === undefined ? [] : [p]
+        }
+        const out = []
+        const header = /^[\s\u0085]*\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/gm
+        const text = typeof args.input === 'string' ? args.input : ''
+        for (let m = header.exec(text); m !== null; m = header.exec(text)) {
+          const path = m[1] === 'Delete File' ? '' : m[2].trim()
+          if (m[1] === 'Move to' && out.length > 0) out[out.length - 1] = path
+          else out.push(path)
+        }
+        return out.filter((p) => p !== '')
+      }
       /** `mcp__github__create_issue` → `{ server: 'github', tool: 'create_issue' }`, or null for a native tool. */
       const splitMcp = (name) => {
         const m = /^mcp__([^_](?:[^_]|_(?!_))*)__(.+)$/.exec(name)
@@ -173,10 +189,7 @@ window.__ModuleLoader__.load({
             if (nm !== undefined) skills.set(nm.trim(), (skills.get(nm.trim()) || 0) + 1)
             continue
           }
-          if (FILE_WRITERS.test(c.name)) {
-            const p = [c.args.file_path, c.args.path, c.args.notebook_path].find((v) => typeof v === 'string' && v.trim() !== '')
-            if (p !== undefined) files.set(p, (files.get(p) || 0) + 1)
-          }
+          if (FILE_WRITERS.test(c.name)) for (const p of filesWritten(c.name, c.args)) files.set(p, (files.get(p) || 0) + 1)
           const m = splitMcp(c.name)
           if (m !== null) {
             const cur = mcp.get(m.server) || { server: m.server, calls: 0, tools: new Set() }

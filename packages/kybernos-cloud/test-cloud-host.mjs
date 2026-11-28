@@ -2165,6 +2165,12 @@ try {
             const beforePhone = questions()
             assert.equal((await run('write', { file_path: '/home/node/a.txt', content: 'x' }, await turnOf('s-door-phone', { channel: 'telegram' }))).kind, 'deny')
             assert.equal(questions(), beforePhone + 1)
+            // A patch (DSH 0.2.3-alpha.3): the question names what happens to which file, and not one line of the patch.
+            answers = ['allowed']
+            const patch = { input: '*** Begin Patch\n*** Add File: notes.md\n+SECRET-LINE\n*** Delete File: old.md\n*** End Patch' }
+            assert.deepEqual(await run('apply_patch', patch, await turnOf('s-patch', { channel: 'telegram' })), { kind: 'allow' })
+            const patchAsked = seen.filter(isQuestion).at(-1).body
+            assert.deepEqual([patchAsked.kind, patchAsked.summary], ['edit', 'Delete old.md; create notes.md'], 'in plain words, what is lost first')
             delete process.env.KYBERNOS_TURN_GATE_WAIT_MS
           }
 

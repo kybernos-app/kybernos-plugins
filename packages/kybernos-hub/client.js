@@ -768,7 +768,7 @@ window.__ModuleLoader__.load({
       '.kbsu-ico{width:40px;height:40px;border-radius:24%;background:linear-gradient(135deg,var(--from),var(--to));overflow:hidden;display:block;flex:none}',
       '.kbsu-ico svg{width:100%;height:100%;display:block}.kbsu-ico.card{width:56px;height:56px}.kbsu-ico.mid{width:64px;height:64px}.kbsu-ico.big{width:84px;height:84px}',
       // Use the room Settings gives: its own rule caps every section at 720px, a module grid has no reason to wait in a column.
-      '[class$="_options"] [data-slot="settings.section"]>.kbsu{max-width:none}',
+      '[class$="_options"] [data-slot="settings.section"] .kbsu{max-width:none}',
       // Actions that wait for a hover (or the keyboard): the module's own Settings page and its page.
             '.kbsu-acts{display:flex;gap:6px;margin-inline-start:auto;opacity:0;transition:opacity .15s;pointer-events:none}',
       '.kbsu-card:hover .kbsu-acts,.kbsu-card:focus-within .kbsu-acts,.kbsu-row:hover .kbsu-rowacts,.kbsu-row:focus-within .kbsu-rowacts{opacity:1;pointer-events:auto}',

@@ -108,6 +108,11 @@ ok('empty and odd data give an empty summary', (() => {
   const a = T.derive(null, true); const b = T.derive({}, true); const c = T.derive({ nodes: 'x', todos: 5, catalog: {} }, false)
   return [a, b, c].every((m) => T.total(m) === 0)
 })())
+ok('a patch (apply_patch): its added and changed files, a moved one under its new name, no deleted one', (() => {
+  const input = ['*** Begin Patch', '*** Add File: /w/new.md', '+x', '  *** Update File: src/old.js', '*** Move to: src/kept.js', '@@', '+y', '*** Delete File: /w/gone.md', '*** Update File: /w/new.md', '@@', '+z', '*** End Patch'].join('\n')
+  const m = T.derive({ nodes: [node(call('p1', 'apply_patch', { input }, 'result'))] }, false)
+  return m.files.map((f) => f.path + ' ' + f.edits).join() === '/w/new.md 2,src/kept.js 1' && m.tools.map((x) => x.id).join() === 'tool:apply_patch'
+})())
 ok('a cyclic node does not hang the walk', (() => { const a = { kind: 'x', data: {} }; a.data.self = a; a.data.call = { callId: 'k', name: 'read', args: {} }; return T.derive({ nodes: [a] }, false).tools.length === 1 })())
 ok('args are read from the raw JSON string when needed', (() => {
   const c = T.callOf({ callId: 'z', name: 'write', argsRaw: '{"file_path":"/a/b.txt"}' })

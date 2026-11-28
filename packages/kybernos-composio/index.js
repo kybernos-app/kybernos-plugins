@@ -1450,7 +1450,8 @@ function applyPlan(plan) {
 // DSH watches cordis.patch.yml and reloads it by itself (about 2 to 3 seconds after a write: measured on
 // DSH 0.2.0-rc.2 with its `hmr` watcher), so a saved connector is loaded without a restart. Whether it
 // IS loaded is not guessed: pluginInventory.list() gives { entries: [{ entryId: 'include:<id>', enabled,
-// fiberPhase }] } and tools.schemas() the registered tools, whose names start with mcp__<name>__. A connector
+// fiberPhase }] } and the tool service the registered tools, whose names start with mcp__<name>__ (`schemas()` up to
+// DSH 0.2.3-alpha.2, `getAll()` from 0.2.3-alpha.3, both without a scope). A connector
 // whose server cannot be reached stays "active" with no tools (failOnStartupError is false), so
 // "active, 0 tools" is shown as that, not as working. Null when DSH's services are not there (tests, an older engine).
 async function liveStates(ctx, noms) {
@@ -1466,7 +1467,10 @@ async function liveStates(ctx, noms) {
   } catch (e) { entries = null }
   if (entries === null) return null
   let names = []
-  try { if (tools !== null && tools !== undefined && typeof tools.schemas === 'function') names = tools.schemas().map((t) => (t !== null && t !== undefined ? t.name : '')).filter((n) => typeof n === 'string') } catch (e) { names = [] }
+  try {
+    const list = typeof tools.schemas === 'function' ? tools.schemas() : tools.getAll()
+    names = list.map((t) => (t !== null && t !== undefined ? t.name : '')).filter((n) => typeof n === 'string')
+  } catch (e) { names = [] }
   const out = {}
   for (const nom of noms) {
     const e = entries.find((x) => x !== null && x !== undefined && typeof x.entryId === 'string' && (x.entryId === 'include:mcp-client-' + nom || x.entryId.endsWith(':mcp-client-' + nom)))

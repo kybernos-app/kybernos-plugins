@@ -25,10 +25,10 @@ export const KABY_UA_SOURCE = 'KybernosHost\\/[0-9][0-9A-Za-z.+-]* \\((?:ios|and
 export const KABY_SHOW = Object.freeze([
   { id: 'conversation', what: 'Kaby’s conversation, opened directly (no sidebar, no list of chats)', probe: '[data-slot="conversation.chat.flow"]', where: 'kybernos-kyber openChat()' },
   { id: 'chat-header', what: 'The chat’s title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), as in the full app', probe: '[data-slot="conversation.session.header"]', where: 'DSH, kybernos-mobile' },
-  { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"]', where: 'DSH' },
+  { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"] [data-composer-input]', where: 'DSH' },
   { id: 'answers', what: 'The answers, with copy and the rating', probe: '[data-slot="conversation.chat.node"]', where: 'DSH' },
   { id: 'new-chat-examples', what: 'On a new chat, once a type is picked, its examples with their previews; a tap opens one', probe: '[data-kb="newchat-examples"]', where: 'kybernos-plugin (the shelf’s examples)' },
-  { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-slot*="approval"]', where: 'DSH' },
+  { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-approval-key]', where: 'DSH' },
   { id: 'report', what: 'The « Report » link under each finished answer (store rule)', probe: '[data-kb="report-tail"]', where: 'kybernos-mobile' },
   { id: 'drawer', what: 'The phone’s own drawer, the real sidebar: its rows are the ones the locked Simple preset keeps (Kaby, Reminders, Apps), then the chats (Recents) and the account line at its foot; the burger in the corner opens it', probe: '[data-kb="mobile-menu"]', where: 'kybernos-mobile (the drawer), kybernos-plugin (the rows)' },
   { id: 'account-menu', what: 'The account line at the foot of the drawer: it opens the real account menu, filtered by the locked Simple preset (spaces, plan, appearance, help, feedback; Settings, Referral and Sign out always)', probe: '[data-kb="account-row"]', where: 'kybernos-mobile, kybernos-cloud (the menu), kybernos-plugin (the filter)' },
@@ -48,7 +48,9 @@ export const KABY_HIDE = Object.freeze([
       '[data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"])',
       '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"])',
       '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"])',
-      '[data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      // An item of a list slot is a direct child up to DSH 0.2.3-alpha.2, and sits in a `data-slot-item` wrapper from alpha.3: both are named.
+      '[data-slot="conversation.session.header.actions"] > :where(:not([data-slot-item])):not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      '[data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
       '[data-kb="chat-fold"] [data-act="toggle"]'
     ] },
   { id: 'rightbar', what: 'The right bar (files, changes, details, the tabs) and the empty bottom row of the shell',
@@ -56,7 +58,7 @@ export const KABY_HIDE = Object.freeze([
     css: ['[data-rightbar-col]', '[data-slot="rightbar"]', '[data-slot^="rightbar."]', '[data-shell-bottom]'] },
   { id: 'composer-options', what: 'In the composer, five controls of the engine: the access-mode shield, the « / » commands button, dictation, the input device and the artifact button, and the voice-input setup button',
     why: 'The preset has no permission, no slash-command line (the « + » list has the commands), no dictation (the shell has not planned the microphone) and no artifact button: kept hidden until the owner decides, one by one. Everything else of the composer is the web app\u2019s and is NOT hidden: the model picker (the person chooses among the whole Kybernos Models catalogue, the phone\u2019s own small model being one entry of that list) and the controls other bundles draw in the side slots (« Execution environment », « Run on »). Only the engine\u2019s own buttons of the left slot are hidden (a direct child `button`), never a control another bundle draws beside them.',
-    css: ['[data-slot="conversation.input.permission"]', '[data-slot="conversation.input.left"] > button', '[data-slot="conversation.input.right"]', '[data-slot="conversation.input.activity"]'] },
+    css: ['[data-slot="conversation.input.permission"]', '[data-slot="conversation.input.left"] > button', '[data-slot="conversation.input.left"] > [data-slot-item] > button', '[data-slot="conversation.input.right"]', '[data-slot="conversation.input.activity"]'] },
   { id: 'kaby-strip', what: 'Kaby’s strip above the composer (the « Remote control · … », Telegram and « This computer · Ready » chips, « Customise Kaby », the help button)',
     why: 'Remote control and channels are not part of the phone app; the computer’s state is in About, under Settings.',
     css: ['[data-kb="kybernos-kyber-dock"]'] },
