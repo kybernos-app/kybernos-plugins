@@ -222,6 +222,21 @@ console.log('the one list')
     check('DOM probe (Complete mode): technical steps and interactive cards are all visible',
       !isHidden(complete.thinkingInline, selectorLines) && !isHidden(complete.thinkingMember, selectorLines) &&
       !isHidden(complete.bashTool, selectorLines) && !isHidden(complete.approvalNested, selectorLines) && !isHidden(complete.connectorNested, selectorLines))
+    {
+      // The new chat in the app: the examples of the picked type are the person's; the grid of types, the cloud line and the full app's chip are not.
+      const of = (kb, kids = []) => mkNode('div', { 'data-kb': kb }, kids)
+      const card = mkNode('button', { 'data-kb': 'newchat-example' })
+      const examples = of('newchat-examples', [card])
+      const types = of('newchat-visuals', [mkNode('button', { 'data-kb': 'newchat-visual' })])
+      const shelf = of('newchat-shelf', [types, examples])
+      const chosen = of('newchat-chosen', [mkNode('button', { 'data-kb': 'newchat-suggestion' })])
+      const cloud = of('newchat-cloud', [mkNode('button', { 'data-kb': 'newchat-cloud-open' })])
+      const dialog = of('newchat-example-layer', [of('newchat-example-dialog', [mkNode('button', { 'data-kb': 'newchat-example-use' }), mkNode('button', { 'data-kb': 'newchat-example-close' })])])
+      mkNode('html', {}, [mkNode('body', {}, [of('newchat', [chosen, shelf, cloud]), dialog])], [KABY_CLASS, MODE_CLASS])
+      const all = (n, out = [n]) => { for (const k of n.kids) all(k, out); return out }
+      check('DOM probe (app, new chat): the examples, their cards and their dialog are shown', [examples, card, ...all(dialog)].every((n) => !isHidden(n, selectorLines)), [examples, card, ...all(dialog)].filter((n) => isHidden(n, selectorLines)).map((n) => n.attrs['data-kb']))
+      check('DOM probe (app, new chat): the grid of types, the chip row of the full app and the Cloud Computer line stay out', [types, types.kids[0], chosen, chosen.kids[0], cloud, cloud.kids[0]].every((n) => isHidden(n, selectorLines)))
+    }
   }
   // no row of the hide list takes away something of the show list: a selector that equals a probe, or a prefix / substring selector that the probe's own value satisfies
   const attrOf = (s) => { const m = /^\[(data-[a-z-]+)(\^|\*|)="([^"]*)"\]$/.exec(s); return m === null ? null : { name: m[1], op: m[2], value: m[3] } }
