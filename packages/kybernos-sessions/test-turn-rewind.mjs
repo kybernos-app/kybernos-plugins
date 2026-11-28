@@ -66,6 +66,8 @@ try {
   check('str_replace_editor ignores view command', extractMutationPaths('str_replace_editor', { command: 'view', path: 'a.js' }).length === 0 && extractMutationPaths('str_replace_editor', { command: 'str_replace', path: 'a.js' })[0] === 'a.js')
   check('apply_patch extracts Add/Update/Delete/Move targets',
     JSON.stringify(patchPaths('*** Begin Patch\n*** Update File: src/a.js\n*** Move to: src/b.js\n*** Add File: src/c.js\n*** Delete File: src/d.js\n*** End Patch')) === '["src/a.js","src/b.js","src/c.js","src/d.js"]')
+  check('apply_patch: a header behind blanks is read, as the engine reads it',
+    JSON.stringify(patchPaths('*** Begin Patch\n   *** Delete File: src/d.js\n\t*** Add File: src/e.js\n+x\n*** End Patch')) === '["src/d.js","src/e.js"]')
   check('shellMutationPaths extracts redirections, rm, mv, cp, tee and ignores heredoc bodies', (() => {
     const p1 = shellMutationPaths('echo hi > out.txt && rm -f old.txt && mv a.js b.js')
     const p2 = shellMutationPaths("cat > target.js <<'EOF'\nif (x > fake.txt) {}\nEOF")

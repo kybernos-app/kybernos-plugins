@@ -1009,8 +1009,8 @@ window.__ModuleLoader__.load({
     const CSS = `
 .kbat-page{--kbat-p0:#2a78d6;--kbat-p1:#eb6834;--kbat-p2:#1baf7a;--kbat-p3:#eda100;--kbat-p4:#e87ba4;--kbat-p5:#4a3aa7;--kbat-p6:var(--dsw-alias-label-tertiary);display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
 body[data-ds-dark-theme] .kbat-page{--kbat-p0:#3987e5;--kbat-p1:#d95926;--kbat-p2:#199e70;--kbat-p3:#c98500;--kbat-p4:#d55181;--kbat-p5:#9085e9}
-/* DSH caps every Settings page at 720px: [class$="_options"] [data-slot="settings.section"] > * (specificity 0,2,0). The map needs the room. */
-[data-slot="settings.section"] > .kbat-page.kbat-page{width:100%;max-width:1240px}
+/* Every Settings page is capped at 720px by kybernos-plugin (the section's items, specificity 0,2,0). The map needs the room. */
+[data-slot="settings.section"] .kbat-page.kbat-page{width:100%;max-width:1240px}
 .kbat-page *{box-sizing:border-box}
 .kbat-page button{font:inherit;color:inherit;cursor:pointer}
 .kbat-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}

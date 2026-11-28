@@ -169,8 +169,11 @@
     min-height: 56px !important;
     align-items: center;
   }
+  /* An item of a list slot is a direct child up to DSH 0.2.3-alpha.2, and sits in a `data-slot-item` wrapper from alpha.3: the rules of this sheet name both. */
   [data-slot="conversation.session.header.actions"] > [data-team-action],
-  [data-slot="conversation.session.header.actions"] > div:not([data-kb]):not([data-team-action]):not(:has(span)),
+  [data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > [data-team-action],
+  [data-slot="conversation.session.header.actions"] > div:where(:not([data-slot-item])):not([data-kb]):not([data-team-action]):not(:has(span)),
+  [data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > div:not([data-kb]):not([data-team-action]):not(:has(span)),
   [data-slot="conversation.session.header.actions"] [data-act="call-video"],
   [data-slot="conversation.session.header.actions"] [data-act="call-setup"],
   [data-slot="conversation.session.header.actions"] [data-act="call-menu"],
@@ -241,8 +244,10 @@
   [data-composer-card] [data-model-compact] [data-kb="computer-env-selector"] { order: 4; }
   [data-composer-card] [data-model-compact] div:has(> [data-slot="conversation.input.activity"]) { order: 5; }
   [data-composer-card] [data-model-compact] > :last-child > button:last-child { order: 6; }
-  [data-composer-card] [data-slot="conversation.input.left"] > :not([data-kb="computer-env-selector"]),
-  [data-composer-card] [data-slot="conversation.input.right"] > * {
+  [data-composer-card] [data-slot="conversation.input.left"] > :where(:not([data-slot-item])):not([data-kb="computer-env-selector"]),
+  [data-composer-card] [data-slot="conversation.input.left"] > :where([data-slot-item]) > :not([data-kb="computer-env-selector"]),
+  [data-composer-card] [data-slot="conversation.input.right"] > :where(:not([data-slot-item])),
+  [data-composer-card] [data-slot="conversation.input.right"] > :where([data-slot-item]) > * {
     position: fixed !important;
     top: 52px !important;
     left: 50% !important;
@@ -330,7 +335,8 @@
     display: none !important;
   }
   [data-composer-dock] > :not([data-slot="conversation.composer.dock"]),
-  [data-composer-dock] > [data-slot="conversation.composer.dock"] > :not([data-kb="connector-ask"], [data-kb="limit-strip"]) {
+  [data-composer-dock] > [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"], [data-kb="limit-strip"]),
+  [data-composer-dock] > [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"], [data-kb="limit-strip"]) {
     display: none !important;
   }
   [data-slot="conversation.composer"] {
@@ -414,13 +420,13 @@
     margin-top: 4px !important;
   }
   /* the answer's tail: the flag is drawn over the last 36 px of the line, which are kept free for it (an answer with no Report, a browser, gets nothing reserved) */
-  div:has(> [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"] > button[data-act="report-open"]) {
+  div:has(> [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"] > button[data-act="report-open"]) {
     position: relative;
   }
-  [data-slot="conversation.chat.turnTail"]:has(> [data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
+  [data-slot="conversation.chat.turnTail"]:has([data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
     padding-inline-end: 36px;
   }
-  [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
+  [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
     position: absolute;
     top: 4px;
     inset-inline-end: 0;
@@ -428,7 +434,7 @@
     width: 36px;
     height: 36px;
   }
-  [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"]:has(> .kbrp-card) {
+  [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"]:has(> .kbrp-card) {
     order: 2;
   }
   /* the time of the answer: the engine's end-of-line box holds the usage button (kept) and the clock (not drawn) */
@@ -436,7 +442,8 @@
     display: none !important;
   }
   div:has(> [data-slot="conversation.chat.assistant-actions"]) > button,
-  [data-slot="conversation.chat.assistant-actions"] > div > button {
+  [data-slot="conversation.chat.assistant-actions"] > div:where(:not([data-slot-item])) > button,
+  [data-slot="conversation.chat.assistant-actions"] > :where([data-slot-item]) > div > button {
     flex: none;
     width: 36px;
     height: 36px;
@@ -516,15 +523,16 @@
     margin-top: 0 !important;
   }
   html[data-kb-msg-actions="tap"] div:has(> [data-slot="conversation.chat.assistant-actions"]) > button,
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > div > button {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > div:where(:not([data-slot-item])) > button,
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > :where([data-slot-item]) > div > button {
     width: 44px;
     height: 44px;
     min-width: 44px;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"]:has(> [data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"]:has([data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
     padding-inline-end: 44px;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
     top: 0;
     width: 44px;
     height: 44px;
@@ -927,7 +935,8 @@
    * keyboard rises at once; where the web view keeps the page's own height (iOS, and Android with the keyboard overlaid) the keyboard covers the bottom of the page and the sheet with it: the
    * person tapped « + » and saw nothing. client.js measures the part of the page the keyboard covers (--kbmob-kbd) and the height left above it (--kbmob-vvh) from the visual viewport; the sheet
    * lifts by the first and never grows taller than the second. Nothing changes where the page is resized by the keyboard (both are then 0 and the full height). */
-  html.kb-app [data-slot="conversation.input.overlay"] > div:has([role="listbox"]) {
+  html.kb-app [data-slot="conversation.input.overlay"] > div:where(:not([data-slot-item])):has([role="listbox"]),
+  html.kb-app [data-slot="conversation.input.overlay"] > :where([data-slot-item]) > div:has([role="listbox"]) {
     bottom: var(--kbmob-kbd, 0px) !important;
     max-height: min(78dvh, calc(var(--kbmob-vvh, 100dvh) - 16px)) !important;
   }
@@ -940,7 +949,8 @@
     display: none !important;
   }
   [data-slot="conversation.session.header.actions"] [data-act="call-voice"],
-  [data-slot="conversation.session.header.actions"] > div:not([data-kb]):not([data-team-action]):has(span) {
+  [data-slot="conversation.session.header.actions"] > div:where(:not([data-slot-item])):not([data-kb]):not([data-team-action]):has(span),
+  [data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > div:not([data-kb]):not([data-team-action]):has(span) {
     position: fixed !important;
     top: 52px !important;
     left: 50% !important;
@@ -2780,7 +2790,7 @@
     order: 1;
   }
   /* an idle chat's mark box holds only the engine's empty slot wrapper: it takes no room, so the title runs to the « … » */
-  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:first-child:not(:has(*:not([data-slot]))) {
+  [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:first-child:not(:has(*:not([data-slot]):where(:not([data-slot-item])))) {
     display: none !important;
   }
   [data-slot="sidebar"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(n + 3) {
@@ -2816,7 +2826,7 @@
     display: none !important;
   }
   /* the app draws no time on a row: the empty box it sat in kept its 18 px gap and cut the titles short */
-  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(3):not(:has([data-slot] > *)) {
+  html.kb-app [data-slot="sidebar"] [data-slot="sidebar.workspaces"] [role="treeitem"][data-row-key^="session:"] > span:nth-child(3):not(:has([data-slot] > :where(:not([data-slot-item])), :where([data-slot-item]) > *)) {
     display: none !important;
   }
   /* the app: the same edge for the « Recents » chats, the pinned ones and « Show more chats » as for the workspace names */
@@ -2909,7 +2919,8 @@
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"]),
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"]),
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"]),
-  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"])) {
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > :where(:not([data-slot-item])):not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"])),
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"])) {
     display: none !important;
   }
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] {
@@ -3025,7 +3036,7 @@
     background: var(--dsw-alias-bg-layer-2, var(--kbmob-shadow));
   }
   /* « Rename » is the web's own card (Enter saves, Escape or a tap outside closes): its other buttons stay out of sight */
-  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] > [data-kb="chat-fold"]:has(> form) {
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header.actions"] [data-kb="chat-fold"]:has(> form) {
     display: block !important;
   }
   html[data-kbmob-view="chat"] [data-kb="chat-fold"] > button {
@@ -3141,7 +3152,8 @@
     padding: 0 !important;
   }
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > button,
-  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > * {
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > :where(:not([data-slot-item])),
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > :where([data-slot-item]) > * {
     display: flex;
     flex: 1 1 0 !important;
     justify-content: center;
@@ -3152,13 +3164,13 @@
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > button:first-child {
     order: 1;
   }
-  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb="msg-cite"] {
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb="msg-cite"] {
     order: 2;
   }
-  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb="read-aloud"] {
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb="read-aloud"] {
     order: 3;
   }
-  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] > [data-kb-rating] {
+  html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] {
     flex-grow: 2 !important;
     order: 4;
   }
@@ -3182,10 +3194,10 @@
     order: 8;
     height: 46px;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"]:has(> [data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"]:has([data-kb="report-tail"] > button[data-act="report-open"]) ~ div:has(> [data-slot="conversation.chat.assistant-actions"]) {
     padding-inline-end: 0 !important;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"]:has(> button[data-act="report-open"]) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3194,12 +3206,12 @@
     width: calc((100% + 16px) / 6) !important;
     height: 46px;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"] > button[data-act="report-open"] {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"] > button[data-act="report-open"] {
     width: 100%;
     max-width: 46px;
     height: 46px;
   }
-  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] > [data-kb="report-tail"] > button[data-act="report-open"]::before {
+  html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"] > button[data-act="report-open"]::before {
     top: 12px;
     left: calc(50% - 11px);
     width: 22px;

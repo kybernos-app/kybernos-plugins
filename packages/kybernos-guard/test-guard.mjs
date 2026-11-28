@@ -93,6 +93,8 @@ try {
   check('blocks write to ~/.ssh/authorized_keys and kybernos/guard/settings.json',
     evaluatePreExecute({ name: 'write', arguments: { file_path: '~/.ssh/authorized_keys', content: 'x' } }, DEFAULT_POLICY).action === 'block' &&
     evaluatePreExecute({ name: 'write', arguments: { file_path: '/tmp/dsh/kybernos/guard/settings.json', content: '{"mode":"off"}' } }, DEFAULT_POLICY).action === 'block')
+  check('a patch (apply_patch) into a protected folder is blocked, its header indented or not',
+    ['', '   ', '\t', '\u00a0'].every((lead) => evaluatePreExecute({ name: 'apply_patch', arguments: { input: '*** Begin Patch\n' + lead + '*** Add File: ~/.ssh/authorized_keys\n+x\n*** End Patch' } }, DEFAULT_POLICY).action === 'block'))
   check('allowRules can silence an ask rule but never a hard block',
     evaluatePreExecute({ name: 'bash', arguments: { command: 'rm -rf dist/' } }, { ...DEFAULT_POLICY, allowRules: ['cmd-rm-rf'] }).action === 'allow' &&
     evaluatePreExecute({ name: 'bash', arguments: { command: 'rm -rf /' } }, { ...DEFAULT_POLICY, allowRules: ['cmd-rm-root-home'] }).action === 'block')

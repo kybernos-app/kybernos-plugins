@@ -29,9 +29,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 // ── The real tool universe of a coding session on this machine (80 names, from the
 // `request/header` of a live session journal, 2026-10-28). Kept as data so the test can
-// measure the profile without reading a personal session log.
+// measure the profile without reading a personal session log. `apply_patch` was added for DSH 0.2.3-alpha.3.
 const LIVE_TOOL_UNIVERSE = [
-  'ask_user_question', 'automation_home', 'automation_suggest', 'bash', 'cordis_inspect_list', 'cordis_inspect_query',
+  'apply_patch', 'ask_user_question', 'automation_home', 'automation_suggest', 'bash', 'cordis_inspect_list', 'cordis_inspect_query',
   'create_goal', 'edit', 'enregistrer_entree', 'exit_plan_mode', 'get_goal', 'glob', 'grep', 'instructions_suggest',
   'interrupt_agent', 'job_kill', 'job_list', 'job_output', 'kaby_account', 'kaby_journal', 'kaby_knowledge',
   'lesson_search', 'lesson_write', 'list_agents', 'list_mcp_resource_templates', 'list_mcp_resources',
@@ -52,13 +52,16 @@ const LIVE_TOOL_UNIVERSE = [
 // shadow) so the guard can be proven. `own` names are registered in the agent's OWN layer, like
 // `subagent` on the 0.2.2 engine: visible to the agent, exempt from any restriction, and NOT
 // restrictable — `restrict` refuses a filter that names them, with the engine's own wording.
-const makeRegistry = (names, { own = [] } = {}) => {
+// Two engines: up to 0.2.3-alpha.2 the view is `schemas(scope)` and the refusal says « unknown global »; from 0.2.3-alpha.3
+// the view is `getAll(scope)` (no `schemas` at all) and the refusal says « unknown inherited ».
+const makeRegistry = (names, { own = [], alpha3 = false } = {}) => {
   const global = new Map(names.map((name) => [name, { name, description: 'fake ' + name, parameters: { type: 'object', properties: {} } }]))
   const ownDefinitions = own.map((name) => ({ name, description: 'fake ' + name, parameters: { type: 'object', properties: {} } }))
   const scoped = new Map()
   const state = { global, scoped, leak: false, calls: [] }
+  const word = alpha3 === true ? 'inherited' : 'global'
   state.facadeFor = (agent) => ({
-    schemas: (scope) => {
+    [alpha3 === true ? 'getAll' : 'schemas']: (scope) => {
       if (scope === undefined) return [...global.values()]
       const allow = scoped.get(scope)
       const inherited = allow === undefined ? [...global.values()] : [...allow].map((name) => global.get(name)).filter((d) => d !== undefined)
@@ -68,7 +71,7 @@ const makeRegistry = (names, { own = [] } = {}) => {
       state.calls.push(filter)
       if (filter === null || typeof filter !== 'object' || Array.isArray(filter.allow) === false) throw new Error('tools.restrict(): allow required')
       const unknown = filter.allow.filter((name) => global.has(name) === false)
-      if (unknown.length > 0) throw new Error('tools.restrict() names unknown global tool' + (unknown.length > 1 ? 's' : '') + ' ' + unknown.map((n) => '"' + n + '"').join(', ') + '; known global tools: ' + [...global.keys()].sort().join(', '))
+      if (unknown.length > 0) throw new Error('tools.restrict() names unknown ' + word + ' tool' + (unknown.length > 1 ? 's' : '') + ' ' + unknown.map((n) => '"' + n + '"').join(', ') + '; known ' + word + ' tools: ' + [...global.keys()].sort().join(', '))
       if (state.leak === true) {
         const removed = []
         for (const name of [...global.keys()]) if (filter.allow.indexOf(name) < 0) { removed.push([name, global.get(name)]); global.delete(name) }
@@ -164,6 +167,7 @@ console.log('filter')
   assert.deepEqual(unknownGlobalNames(new Error('tools.restrict() names unknown global tool "subagent"; known global tools: bash, read')), ['subagent'])
   assert.deepEqual(unknownGlobalNames(new Error('tools.restrict() names unknown global tools "subagent", "x y"; known global tools: bash')), ['subagent', 'x y'])
   assert.deepEqual(unknownGlobalNames(new Error('scope-local name in filter')), [])
+  assert.deepEqual(unknownGlobalNames(new Error('tools.restrict() names unknown inherited tools "subagent", "x y"; known inherited tools: bash')), ['subagent', 'x y'], 'the 0.2.3-alpha.3 wording')
   assert.deepEqual(unknownGlobalNames(undefined), [])
   assert.deepEqual(withoutNames({ allow: ['a', 'b', 'c', 'd', 'e', 'f'] }, ['a', 'zz']), { allow: ['b', 'c', 'd', 'e', 'f'] })
   assert.equal(withoutNames({ allow: ['a', 'b', 'c', 'd', 'e', 'f'] }, ['a', 'b']), null, 'a narrowed filter that keeps too little is no filter')
@@ -532,6 +536,35 @@ console.log('measure')
   console.log('    automation: ' + automation.allow.length + ' tools')
   assert.ok(code.allow.length <= 35, 'the coding profile stays within the 35-tool target')
   ok('measured on the real tool universe: code profile ' + code.allow.length + '/' + before)
+}
+
+{
+  // DSH 0.2.3-alpha.3: `schemas()` is gone and the refusal changed. The profile still applies, keeps the new
+  // `apply_patch` editor, drops the own-layer name on the retry, and the leak guard still counts the unscoped view.
+  assert.ok(CORE_TOOLS.indexOf('apply_patch') >= 0 && CORE_TOOLS.indexOf('edit') >= 0, 'both file editors are core')
+  const universe = LIVE_TOOL_UNIVERSE.filter((name) => name !== 'subagent')
+  const host = makeHost()
+  const registry = makeRegistry(universe, { own: ['subagent'], alpha3: true })
+  mountToolProfiles(host.ctx, { env: {}, exists: (p) => existsSync(p) })
+  const { agent, sections } = makeAgent({ id: 'b1', cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
+  assert.equal(typeof registry.facadeFor(agent).schemas, 'undefined', 'the new engine has no schemas()')
+  host.emit('agent/created', { agent, source: 'fresh' })
+  assert.ok(registry.scoped.has(agent), 'the profile applies on the new registry')
+  const allow = [...registry.scoped.get(agent)]
+  for (const name of ['read', 'edit', 'apply_patch', 'bash', 'web_search']) assert.ok(allow.indexOf(name) >= 0, 'kept: ' + name)
+  assert.equal(allow.indexOf('subagent'), -1, 'the own-layer name is not passed to restrict')
+  assert.equal(allow.indexOf('memory_write'), -1, 'the other-task tools are hidden')
+  assert.equal(registry.calls.length, 2, 'refused once, accepted on the narrowed retry')
+  assert.equal(sections.length, 1)
+  const leaky = makeHost()
+  const shrinking = makeRegistry(universe, { alpha3: true })
+  shrinking.leak = true
+  mountToolProfiles(leaky.ctx, { env: {}, exists: () => false })
+  const other = makeAgent({ id: 'b2', cwd: '/tmp', requestHeader: () => undefined, registry: shrinking })
+  leaky.emit('agent/inbox/claimed', { agent: other.agent, message: userMsg('fix the failing test'), turn: 1 })
+  assert.equal(other.sections.length, 0, 'a restriction that shrinks every session is undone')
+  assert.equal(shrinking.global.size, universe.length, 'the global layer is whole again')
+  ok('0.2.3-alpha.3 registry: profile applied with apply_patch, narrowed retry, unscoped leak still caught')
 }
 
 console.log('\n' + pass + ' checks passed')

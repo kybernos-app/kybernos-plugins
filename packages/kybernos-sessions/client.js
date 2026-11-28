@@ -780,6 +780,40 @@ window.__ModuleLoader__.load({
       return false
     }
 
+    // The files a write gesture names, kept when they are in the work's folder. `write` and `edit` name one; `apply_patch`
+    // (DSH 0.2.3-alpha.3) names several in the headers of its patch, a relative one starting in the work's folder.
+    // `null` = nothing of this gesture is in the folder; [] = it counts, with no file to name.
+    const flattened = (path) => {
+      const out = []
+      const parts = String(path).split('/')
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i] === '..') out.pop()
+        else if (parts[i] !== '.') out.push(parts[i])
+      }
+      return out.join('/')
+    }
+    const filesNamed = (tool, args, folder) => {
+      if (tool !== 'apply_patch') {
+        const path = String(args.file_path || args.path || '')
+        if (path === '') return []
+        return dansDossier(path, folder) ? [path] : null
+      }
+      const base = String(folder || '').replace(/\/+$/, '')
+      const header = /^[\s\u0085]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm
+      const text = String(args.input || args.patch || '')
+      const inside = []
+      let read = 0
+      for (let m = header.exec(text); m !== null; m = header.exec(text)) {
+        const named = m[1].trim()
+        if (named === '') continue
+        read += 1
+        const relative = named.charAt(0) !== '/' && named.charAt(0) !== '~'
+        const full = flattened(relative && base !== '' ? base + '/' + named : named)
+        if (base === '' || full.indexOf(base + '/') === 0) inside.push(full)
+      }
+      return inside.length > 0 || read === 0 ? inside : null
+    }
+
     // Verdict of each call, indexed by callId (a failed `tool/result`
     // carries `[exit code: N]`). Used by the classification of the journal AND by the reading
     // of the memory gestures.
@@ -838,10 +872,10 @@ window.__ModuleLoader__.load({
         if (nom === 'bash' && ANNULATION_BASH.test(utile)) continue
         const outil = OUTILS_ECRITURE[nom] === 1 || OUTILS_ECRITURE[nom.replace(/^mcp__[a-z0-9_]*__/, '')] === 1
         if (outil) {
-          const chemin = String(args.file_path || args.path || '')
-          if (chemin === '' || dansDossier(chemin, dossier)) {
+          const touched = filesNamed(nom, args, dossier)
+          if (touched !== null) {
             ecritures += 1
-            if (chemin !== '' && chemins.indexOf(chemin) === -1 && chemins.length < 50) chemins.push(chemin)
+            for (let j = 0; j < touched.length; j++) if (chemins.indexOf(touched[j]) === -1 && chemins.length < 50) chemins.push(touched[j])
           }
           continue
         }
@@ -3154,7 +3188,7 @@ window.__ModuleLoader__.load({
       // the entry stays « loading » (the same contract as kybernos/kybernos-theme).
       inject: ['slots'],
       // Pure pieces, exposed for test-journal.mjs, test-sante.mjs and test-language.mjs.
-      __test: { choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, etudeVue, choixCorrespondants, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier },
+      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, etudeVue, choixCorrespondants, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier },
       apply
     }
   }

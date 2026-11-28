@@ -47,7 +47,9 @@ export const KABY_HIDE = Object.freeze([
       '[data-slot="conversation.session.header"] > div:has([role="tab"]:first-child[aria-selected="true"])',
       '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.utilities"])',
       '[data-slot="conversation.session.header"] div:has(> [data-slot="conversation.session.header.corner"])',
-      '[data-slot="conversation.session.header.actions"] > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      // An item of a list slot is a direct child up to DSH 0.2.3-alpha.2, and sits in a `data-slot-item` wrapper from alpha.3: both are named.
+      '[data-slot="conversation.session.header.actions"] > :where(:not([data-slot-item])):not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
+      '[data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > :not([data-kb="chat-fold"]):not([data-act="hangup-header"]):not(:has([data-act="hangup-header"]))',
       '[data-kb="chat-fold"] [data-act="toggle"]'
     ] },
   { id: 'rightbar', what: 'The right bar (files, changes, details, the tabs) and the empty bottom row of the shell',
@@ -55,7 +57,7 @@ export const KABY_HIDE = Object.freeze([
     css: ['[data-rightbar-col]', '[data-slot="rightbar"]', '[data-slot^="rightbar."]', '[data-shell-bottom]'] },
   { id: 'composer-options', what: 'In the composer, five controls of the engine: the access-mode shield, the « / » commands button, dictation, the input device and the artifact button, and the voice-input setup button',
     why: 'The preset has no permission, no slash-command line (the « + » list has the commands), no dictation (the shell has not planned the microphone) and no artifact button: kept hidden until the owner decides, one by one. Everything else of the composer is the web app\u2019s and is NOT hidden: the model picker (the person chooses among the whole Kybernos Models catalogue, the phone\u2019s own small model being one entry of that list) and the controls other bundles draw in the side slots (« Execution environment », « Run on »). Only the engine\u2019s own buttons of the left slot are hidden (a direct child `button`), never a control another bundle draws beside them.',
-    css: ['[data-slot="conversation.input.permission"]', '[data-slot="conversation.input.left"] > button', '[data-slot="conversation.input.right"]', '[data-slot="conversation.input.activity"]'] },
+    css: ['[data-slot="conversation.input.permission"]', '[data-slot="conversation.input.left"] > button', '[data-slot="conversation.input.left"] > [data-slot-item] > button', '[data-slot="conversation.input.right"]', '[data-slot="conversation.input.activity"]'] },
   { id: 'kaby-strip', what: 'Kaby’s strip above the composer (the « Remote control · … », Telegram and « This computer · Ready » chips, « Customise Kaby », the help button)',
     why: 'Remote control and channels are not part of the phone app; the computer’s state is in About, under Settings.',
     css: ['[data-kb="kybernos-kyber-dock"]'] },

@@ -1304,7 +1304,7 @@ body:not([data-ds-dark-theme]) .kbfp-mamber > svg{color:color-mix(in srgb,var(--
 .kbcue-pill{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--kbh,var(--dsw-alias-label-secondary)) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--kbh,var(--dsw-alias-label-secondary)) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kbh,var(--dsw-alias-label-secondary)) 40%,transparent)}
 .kbcue-folder{--kbh:var(--dsw-alias-label-secondary)}
 /* The chat's simple view hides every other thing in the composer's dock; these cues say whose space the message goes to, so they stay (the selector is made heavier than the fold's). */
-html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer.dock"] > .kbcue[data-kb="space-cue"]{display:inline-flex!important}
+html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer.dock"] .kbcue[data-kb="space-cue"]{display:inline-flex!important}
 @media (max-width:520px){.kbcue-pill{font-size:11.5px;padding:0 8px}}
 /* The question of a connected app (journey UJ-203) takes the dock's whole row, as the engine's own card takes the composer's: the context gauge wraps under it instead of squeezing it. */
 [data-composer-dock]:has([data-kb="connector-ask"]){flex-wrap:wrap}

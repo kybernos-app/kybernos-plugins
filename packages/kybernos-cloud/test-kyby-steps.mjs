@@ -72,4 +72,20 @@ const many = createStepLog()
 for (let i = 1; i <= 45; i += 1) many.note('c' + i, ROOT, 'bash', { command: 'ls' })
 eq(many.note('c45', ROOT, 'bash', { command: 'ls' }).who, 'Agent 45', 'the agent that was last seen is still known')
 
+// `apply_patch` (DSH 0.2.3-alpha.3): one call, several files. A line for each file, the path only where a file is written; never a word of the patch.
+const PATCH = [
+  '*** Begin Patch', '*** Add File: site/index.html', '+<p>SECRET-TEXT</p>', '  *** Update File: site/old.css', '*** Move to: site/new.css', '@@', '-a', '+SECRET', '*** Delete File: /w/drop.md', '*** End Patch'
+].join('\n')
+const patched = createStepLog()
+patched.note(ROOT, ROOT, 'apply_patch', { input: PATCH })
+eq(patched.since(0).steps, [
+  { agent: 0, who: 'Kaby', tool: 'apply_patch', label: 'index.html', path: 'site/index.html' },
+  { agent: 0, who: 'Kaby', tool: 'apply_patch', label: 'new.css', path: 'site/new.css' },
+  { agent: 0, who: 'Kaby', tool: 'apply_patch', label: 'drop.md' }
+], 'each file of a patch: an added one, a moved one under its new name, a deleted one with no path')
+ok(!JSON.stringify(patched.since(0)).includes('SECRET'), 'no content of the patch')
+eq(describeCall('apply_patch', { input: 'not a patch' }), { tool: 'apply_patch', label: '' }, 'a patch that cannot be read is one line with no name')
+eq(describeCall('apply_patch', {}), { tool: 'apply_patch', label: '' })
+eq(describeCall('apply_patch', { input: PATCH }).path, 'site/index.html', 'one line alone is the first file')
+
 console.log(`kyby-steps: ${checks} ok`)
