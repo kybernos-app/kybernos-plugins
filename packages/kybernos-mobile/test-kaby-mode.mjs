@@ -468,7 +468,13 @@ console.log('the moments to ask for notifications')
     return { bridge, posted, doc, triggers, advance: (ms) => { clock += ms }, change: () => { if (observed !== null) observed([]) }, fire: () => { const f = timers.shift(); if (f) f() }, observing: () => observed !== null }
   }
   const t = T
-  check('the approval card is DSH\'s own slot or the connection card', t.KABY_APPROVAL === '[data-slot*="approval"], [data-kb="connector-ask"]')
+  check('the approval card is DSH\'s own card or slot, or the connection card', t.KABY_APPROVAL === '[data-approval-key], [data-slot*="approval"], [data-kb="connector-ask"]')
+  // Engine 0.2.3 draws its card as `<div data-approval-key>`: the `conversation.approval.card` slot makes no element, and `data-slot*="approval"` is only on the optional
+  // detail slot of a tool call. A card that asks about no tool call must ask too.
+  const own = make('undetermined')
+  own.doc.querySelector = (selector) => (selector.split(',').map((x) => x.trim()).includes('[data-approval-key]') ? {} : null)
+  own.change(); own.fire()
+  check('the engine\'s own card with nothing but its key asks (reason: approval)', own.posted.length === 1 && own.posted[0].why === 'approval', own.posted)
   const a = make('undetermined')
   a.change(); a.fire()
   check('a change of the page with no approval on it asks nothing', a.posted.length === 0 && a.observing())

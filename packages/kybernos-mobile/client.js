@@ -2680,7 +2680,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const KABY_AUTH_STATES = Object.freeze(['returned', 'dismissed', 'failed', 'unsupported'])
       const KABY_CONNECTIONS = Object.freeze(['cloud', 'remote', 'local'])
       const KABY_WHY = Object.freeze(['approval', 'reply', 'settings'])
-      const KABY_APPROVAL = '[data-slot*="approval"], [data-kb="connector-ask"]'
+      // DSH 0.2.3 draws its approval card as `<div data-approval-key>` in the composer's place: the `conversation.approval.card` slot makes no element of its own, and
+      // `data-slot*="approval"` is only on the optional detail slot of a tool call (kept for older engines).
+      const KABY_APPROVAL = '[data-approval-key], [data-slot*="approval"], [data-kb="connector-ask"]'
       const LOOPBACK = Object.freeze(['127.0.0.1', 'localhost', '[::1]'])
       const TOOLKIT = /^[a-z0-9][a-z0-9_-]{0,63}$/
       const ID_RE = /^[A-Za-z0-9_-]{6,64}$/

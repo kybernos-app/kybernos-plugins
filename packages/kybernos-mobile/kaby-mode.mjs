@@ -25,9 +25,9 @@ export const KABY_UA_SOURCE = 'KybernosHost\\/[0-9][0-9A-Za-z.+-]* \\((?:ios|and
 export const KABY_SHOW = Object.freeze([
   { id: 'conversation', what: 'Kaby’s conversation, opened directly (no sidebar, no list of chats)', probe: '[data-slot="conversation.chat.flow"]', where: 'kybernos-kyber openChat()' },
   { id: 'chat-header', what: 'The chat’s title on one line; on a phone, beside it « New chat » and « … » (Pin, Rename), as in the full app', probe: '[data-slot="conversation.session.header"]', where: 'DSH, kybernos-mobile' },
-  { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"]', where: 'DSH' },
+  { id: 'composer', what: 'The composer: the message field, attach (+) and send', probe: '[data-slot="conversation.composer.bar"] [data-composer-input]', where: 'DSH' },
   { id: 'answers', what: 'The answers, with copy and the rating', probe: '[data-slot="conversation.chat.node"]', where: 'DSH' },
-  { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-slot*="approval"]', where: 'DSH' },
+  { id: 'approval', what: 'DSH’s own approval card (Reject / Allow once), answered in the page', probe: '[data-approval-key]', where: 'DSH' },
   { id: 'report', what: 'The « Report » link under each finished answer (store rule)', probe: '[data-kb="report-tail"]', where: 'kybernos-mobile' },
   { id: 'drawer', what: 'The phone’s own drawer, the real sidebar: its rows are the ones the locked Simple preset keeps (Kaby, Reminders, Apps), then the chats (Recents) and the account line at its foot; the burger in the corner opens it', probe: '[data-kb="mobile-menu"]', where: 'kybernos-mobile (the drawer), kybernos-plugin (the rows)' },
   { id: 'account-menu', what: 'The account line at the foot of the drawer: it opens the real account menu, filtered by the locked Simple preset (spaces, plan, appearance, help, feedback; Settings, Referral and Sign out always)', probe: '[data-kb="account-row"]', where: 'kybernos-mobile, kybernos-cloud (the menu), kybernos-plugin (the filter)' },
