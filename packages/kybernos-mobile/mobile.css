@@ -888,7 +888,8 @@
   }
   /* ...the lone chevron after « px » (code and terminal sizes) and the keyboard shortcuts have no use on a phone */
   html.kb-app [role="dialog"] div:has(> div:first-child > span > button + button) > span + button,
-  html.kb-app [role="dialog"] [data-slot="settings.general.item"] > div:has(> button[aria-keyshortcuts]) {
+  html.kb-app [role="dialog"] [data-slot="settings.general.item"] > div:where(:not([data-slot-item])):has(> button[aria-keyshortcuts]),
+  html.kb-app [role="dialog"] [data-slot="settings.general.item"] > :where([data-slot-item]) > div:has(> button[aria-keyshortcuts]) {
     display: none !important;
   }
   /* A long placeholder (the engine's « choose a workspace » in Spanish) stays on one line with an ellipsis: it wrapped and was cut in half (seen on a phone). */
