@@ -30247,8 +30247,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // The host answers from its disk copy, else from the text shipped with the plugin: this never waits on the network.
     let kbNcCatData = null
     let kbNcCatLoad = null
-    const kbNcCatFetch = () => {
-      if (kbNcCatData !== null) return Promise.resolve(kbNcCatData)
+    const kbNcCatFetch = (again) => {
+      if (kbNcCatData !== null && again !== true) return Promise.resolve(kbNcCatData)
       if (kbNcCatLoad !== null) return kbNcCatLoad
       let req
       try { req = Promise.resolve(fetch('/kybernos/templates-catalogue', { cache: 'no-store', credentials: 'same-origin' })) } catch (e) { return Promise.resolve(null) }
@@ -30264,12 +30264,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const lastRef = React.useRef(undefined)
       React.useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false } }, [])
       React.useEffect(() => {
-        if (pair[0] !== null) return undefined
-        if (kbNcCatData !== null) { pair[1](kbNcCatData); return undefined }
         const prev = lastRef.current
         lastRef.current = chosen
-        if (prev !== undefined && (chosen === null || chosen === prev)) return undefined
-        kbNcCatFetch().then((c) => { if (aliveRef.current === true && c !== null) pair[1](c) })
+        if (pair[0] === null && kbNcCatData !== null) { pair[1](kbNcCatData); return undefined }
+        const picked = chosen !== null && chosen !== prev
+        // Read on mount; after a failed read, again at the next pick. A copy in which the host said a card picture of the picked type is not on this machine
+        // is read again too: the picture may have arrived since (the host's first load runs after a start).
+        const wanted = pair[0] === null ? prev === undefined || picked
+          : picked && pair[0].templates.some((e) => e.type === chosen && e.image !== undefined && e.image !== null && e.image.ready === false)
+        if (!wanted) return undefined
+        kbNcCatFetch(pair[0] !== null).then((c) => { if (aliveRef.current === true && c !== null) pair[1](c) })
         return undefined
       }, [chosen, pair[0]])
       return pair[0]

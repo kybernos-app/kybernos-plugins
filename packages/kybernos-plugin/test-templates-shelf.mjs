@@ -234,6 +234,71 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   ok('a reply that is not a picture, or too big, is not kept; a name outside the shape is never asked for')
 }
 
+// 4b. pictures that were never published (404) never stop the others; a source that is silent does, and a fresh copy with holes is completed once
+{
+  const base = JSON.parse(readFileSync(join(here, 'templates-fallback.json'), 'utf8'))
+  const cards = base.templates.filter((t) => t.image !== undefined)
+  const unpublished = new Set(cards.filter((t) => t.type === 'slides').map((t) => t.image.src))
+  assert.ok(unpublished.size >= 9 && cards[0].type === 'slides', 'the shipped catalogue opens on a whole type: its pictures are the first ones asked')
+  const server = { calls: [], bucket: 'ok', second: 404 }
+  const reply = (status, body) => ({ status, headers: { get: (k) => (k.toLowerCase() === 'content-length' && body !== null ? String(body.length) : null) }, arrayBuffer: async () => (body === null ? new ArrayBuffer(0) : body.buffer.slice(body.byteOffset, body.byteOffset + body.length)) })
+  const fetchFn = async (url) => {
+    server.calls.push(String(url))
+    const u = new URL(url)
+    if (u.hostname === 'server.example.test') { if (server.second === 'down') throw new Error('down'); return reply(server.second, null) }
+    if (server.bucket === 'down') throw new Error('down')
+    if (typeof server.bucket === 'number') return reply(server.bucket, null)
+    if (u.pathname === '/catalogue.json') return reply(200, Buffer.from(JSON.stringify(Object.assign({}, base, { version: 9 }))))
+    const name = u.pathname.slice('/shelf/'.length)
+    return unpublished.has(name) ? reply(404, null) : reply(200, webp(60))
+  }
+  let clock = 1_000_000_000_000
+  const make = (dir) => createShelf({ dir: () => dir, api: () => 'https://server.example.test', publicBase: 'https://bucket.example.test/', fetchFn, now: () => clock, pace: { batch: 3, everyMs: 0 } })
+  // the second source answering 404 or nothing changes nothing: the first one said the picture is not there
+  for (const second of [404, 'down']) {
+    server.second = second
+    const dir = join(tmp, 'holes-' + second)
+    const r = await make(dir).load()
+    assert.equal(r.ok, true)
+    assert.equal(r.images, cards.length - unpublished.size, 'every published picture is here although the first ' + unpublished.size + ' asked were not (second source: ' + second + ')')
+    const ready = (await make(dir).catalogue()).templates.filter((t) => t.image !== undefined && t.image.ready === true)
+    assert.ok(ready.some((t) => t.type === 'model3d') && ready.some((t) => t.type === 'audio'), 'the 3D and audio cards have their picture')
+  }
+  // a fresh copy that misses pictures (an earlier version gave up half way) is completed once after a start, and only the holes are asked
+  server.second = 404
+  const dir = join(tmp, 'holes-404')
+  clock = Date.now()
+  const lost = cards.filter((t) => t.type === 'model3d').map((t) => t.image.src)
+  for (const f of lost) rmSync(join(dir, 'shelf', f))
+  const s = make(dir)
+  assert.equal(await s.due(), false, 'the copy is fresh')
+  server.calls.length = 0
+  assert.deepEqual(J(await s.load()), { ok: true, skipped: true, images: lost.length })
+  assert.ok(!server.calls.some((u) => u.endsWith('catalogue.json')), 'the catalogue itself is not asked again')
+  assert.equal(server.calls.filter((u) => u.startsWith('https://bucket.')).length, lost.length + unpublished.size, 'only what is missing')
+  server.calls.length = 0
+  assert.deepEqual(J(await s.load()), { ok: true, skipped: true })
+  assert.equal(server.calls.length, 0, 'once per start: the next hourly look asks nothing')
+  // a source that is silent, failing or redirecting stops the loading after three batches, and is asked again later
+  for (const state of ['down', 503, 429, 302]) {
+    server.bucket = state
+    rmSync(join(dir, 'shelf'), { recursive: true, force: true })
+    const t = make(dir)
+    server.calls.length = 0
+    assert.deepEqual(J(await t.load()), { ok: true, skipped: true, images: 0 })
+    assert.equal(server.calls.filter((u) => u.startsWith('https://bucket.')).length, 9, state + ': three batches of three, then it stops')
+    server.calls.length = 0
+    assert.deepEqual(J(await t.load()), { ok: true, skipped: true })
+    assert.equal(server.calls.length, 0, state + ': not hammered')
+    server.bucket = 'ok'
+    clock += 7 * 3600 * 1000
+    const again = await t.load()
+    assert.equal(again.images, cards.length - unpublished.size, state + ': a few hours later the pictures come')
+    clock = Date.now()
+  }
+  ok('pictures that are not published never stop the others; a silent source does and is asked again later; a fresh copy with holes is completed once')
+}
+
 // 5. an address that is not https (or the loopback) is never asked; the cycle can be stopped
 {
   const calls = []

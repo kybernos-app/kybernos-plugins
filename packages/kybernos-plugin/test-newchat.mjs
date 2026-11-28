@@ -490,7 +490,44 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
     root.unmount()
   }
 
-  ok('the examples catalogue retries once on the next type choice after a failed read, deduplicates in-flight requests, and never reloads a valid catalogue')
+  // (d) a card picture the host does not have yet: the catalogue is read again when that type is picked (and only then), so it shows without reloading the page
+  {
+    const withReady = (video) => {
+      const p = JSON.parse(JSON.stringify(samplePayload))
+      p.catalogue.templates[0].image.ready = true
+      p.catalogue.templates[1].image.ready = video
+      return p
+    }
+    let n = 0
+    const { lite, h, Harness, urls } = buildRunner(() => {
+      n += 1
+      if (n === 3) return Promise.reject(new Error('network down'))
+      const payload = withReady(n >= 4)
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(payload) })
+    })
+    const root = lite.mount(h(Harness, { chosen: null }))
+    await root.settle()
+    const pick = async (chosen) => { root.update(h(Harness, { chosen })); await root.settle() }
+    await pick('website')
+    assert.equal(urls.length, 1, 'a type whose pictures are all here asks nothing')
+    await pick('video')
+    assert.equal(urls.length, 2, 'a type with a missing picture asks again')
+    await pick('video')
+    assert.equal(urls.length, 2, 'once per pick, not at every render')
+    await pick(null)
+    await pick('video')
+    assert.equal(urls.length, 3, 'asked again at the next pick')
+    assert.equal(root.tree.props['data-count'], '1', 'a failed second read keeps the examples already read')
+    await pick('website')
+    await pick('video')
+    assert.equal(urls.length, 4, 'and again until the picture is here')
+    await pick('website')
+    await pick('video')
+    assert.equal(urls.length, 4, 'then nothing more is asked')
+    root.unmount()
+  }
+
+  ok('the examples catalogue retries once on the next type choice after a failed read, deduplicates in-flight requests, and reads a valid catalogue again only for a missing picture')
 }
 
 // 6e-shelf. the examples: what is shown, what a click does, the dialog
