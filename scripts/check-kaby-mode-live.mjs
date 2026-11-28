@@ -178,7 +178,8 @@ try {
   const html = await val(`(async () => { const t = await (await fetch(location.pathname, { credentials: 'same-origin' })).text(); const head = t.indexOf('</head>'); const first = t.search(/<script[^>]+src=/); return { style: t.indexOf('id="${KABY_STYLE_ID}"'), script: t.indexOf('classList.add(\\'${KABY_CLASS}\\')'), headEnd: head, firstBundle: first, firstBundleTag: first < 0 ? '' : t.slice(first, first + 90) } })()`)
   note('B the served page: where the stylesheet and the class script sit (index in the HTML)', html)
   check('the class script and the stylesheet are in the page head, so the class is there while the page is parsed, before the body and before any React render: the first paint is already Kaby\'s', html.style > 0 && html.script > 0 && html.style < html.headEnd && html.script < html.headEnd, html)
-  const up = await waitFor(async () => ((await drawnCount('[data-kb="mobile-menu"]')) > 0 && (await drawnCount('[data-slot="conversation.composer.bar"]')) > 0 ? true : null), 30000)
+  // the message field, not the composer's wrapper: on a phone's new chat the card is pinned to the bottom of the screen and the wrapper has no height
+  const up = await waitFor(async () => ((await drawnCount('[data-kb="mobile-menu"]')) > 0 && (await drawnCount('[data-slot="conversation.composer.bar"] [data-composer-input]')) > 0 ? true : null), 30000)
   check('the phone\'s own burger and the composer are there, with no tap: Kaby\'s conversation opened by itself', up === true)
   const state = await val(`(() => ({ cls: document.documentElement.classList.contains('${KABY_CLASS}'), app: document.documentElement.classList.contains('kb-app-ios'), mode: window.__KB_APP__ && window.__KB_APP__.mode, v: window.__KB_APP__ && window.__KB_APP__.modeVersion, title: document.title }))()`)
   note('B the page state', state)
@@ -199,7 +200,8 @@ try {
   const shown = {}
   for (const row of KABY_SHOW) shown[row.id] = { present: await countAll(row.probe), drawn: await drawnCount(row.probe) }
   note('B the show list on an empty chat (present / drawn)', shown)
-  check('the conversation, the composer and the phone\'s burger are drawn (the avatar and the Settings dialog only with the drawer or the dialog open)', ['conversation', 'composer', 'drawer'].every((id) => shown[id].drawn > 0) && (await countAll('[data-kb="kaby-bar"], [data-kb="kaby-menu"], [data-kb="kaby-settings"]')) === 0, shown)
+  // a chat with no message yet has no flow of messages (it is looked for below, with the answers)
+  check('on the empty chat the composer and the phone\'s burger are drawn (the avatar and the Settings dialog only with the drawer or the dialog open)', ['composer', 'drawer'].every((id) => shown[id].drawn > 0) && (await countAll('[data-kb="kaby-bar"], [data-kb="kaby-menu"], [data-kb="kaby-settings"]')) === 0, shown)
   const hidden = {}
   const leaks = []
   for (const row of KABY_HIDE) {
@@ -233,7 +235,12 @@ try {
 
   console.log('\n── B: an answer, and DSH\'s approval card ──')
   note('B the editable fields before sending', await val(`Array.from(document.querySelectorAll('[contenteditable], textarea')).map((e) => { const r = e.getBoundingClientRect(); return [e.tagName, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] })`))
+  // Kaby's own chat starts empty (the set-up's answer is in the full app's chat): two turns, so that « under EACH answer » means something
+  const answers = async () => (String(await visibleText()).match(/stub answer/g) || []).length
   await g.send('[K1] Say hello')
+  await waitFor(async () => ((await answers()) >= 1 ? true : null), 40000)
+  await sleep(1200)
+  await g.send('[K1] Say hello once more')
   const answered = await waitFor(async () => ((String(await visibleText()).match(/stub answer/g) || []).length >= 2 ? true : null), 40000)
   check('a new answer comes, with a « Report » link under each answer', answered === true && (await countAll('[data-kb="report-tail"]')) >= 2, await countAll('[data-kb="report-tail"]'))
   await sleep(1200)
@@ -244,7 +251,7 @@ try {
   const answerState = {}
   for (const row of KABY_SHOW) answerState[row.id] = await drawnCount(row.probe)
   note('B the show list once there is an answer (drawn)', answerState)
-  check('the answers and the « Report » link are drawn', answerState.answers > 0 && answerState.report > 0, answerState)
+  check('the conversation, the answers and the « Report » link are drawn', answerState.conversation > 0 && answerState.answers > 0 && answerState.report > 0, answerState)
   const extras = { summarize: await drawnCount('[data-kb-edit="summarize"]'), action: await drawnCount('[data-kb-add]'), kabyStrip: await drawnCount('[data-kb="kybernos-kyber-dock"]') }
   check('under the answer: no « summarize », no « Action »; above the composer: no Kaby strip', extras.summarize === 0 && extras.action === 0 && extras.kabyStrip === 0, extras)
   const said2 = String(await visibleText())
@@ -262,6 +269,8 @@ try {
   note('B the Report control opened something', reportOpened)
   await val(`(() => { const b = document.querySelector('[data-kb="report-tail"] button[aria-expanded="true"]'); if (b) b.click() })()`)
 
+  // DSH's own card, by the attribute it carries (it takes the composer's place; its slot makes no element)
+  const APPROVAL = KABY_SHOW.find((r) => r.id === 'approval').probe
   const askedBefore = (await out()).filter((m) => m.kybernos === 'notifications-ask').length
   let card = null
   let ranSeen = 0
@@ -272,26 +281,26 @@ try {
     const ranBefore = await ranLines()
     ranSeen = ranBefore
     await g.send('[' + marker + '] ' + words)
-    card = await waitFor(async () => ((await drawnCount('[data-slot*="approval"]')) > 0 ? true : ((await ranLines()) > ranBefore ? 'ran' : null)), 30000)
+    card = await waitFor(async () => ((await drawnCount(APPROVAL)) > 0 ? true : ((await ranLines()) > ranBefore ? 'ran' : null)), 30000)
     note('B ' + marker + ' (' + words + '): did DSH ask for approval?', card)
   }
   note('B the stub model saw the bash tool take these properties, and set these', { props: probe.bash && probe.bash.properties ? Object.keys(probe.bash.properties) : null, extra: probe.extra })
   if (card !== true) {
-    notSeen('DSH\'s own approval card did not appear with the stub model (bash writing in the home folder, a network call, an rm, in « Workspace Write »: the engine ran them without asking, the bash tool has no escalation switch): how DSH\'s real card LOOKS at 390 px, and that the hook `[data-slot*="approval"]` draws on it, are NOT verified (the hook is the engine\'s own slot name `conversation.approval.card`, read in its source)')
+    notSeen('DSH\'s own approval card did not appear with the stub model (bash writing in the home folder, a network call, an rm, in « Workspace Write »: the engine ran them without asking, the bash tool has no escalation switch): how DSH\'s real card LOOKS at 390 px, and that the hook `[data-approval-key]` draws on it, are NOT verified (the hook is the attribute the engine puts on its card, read in its source)')
     await shot('B4-no-approval-390')
     // the trigger and the message, on a stand-in element that carries the engine's real slot name
     const askedNow = (await out()).filter((m) => m.kybernos === 'notifications-ask').length
-    await val(`(() => { const d = document.createElement('div'); d.id = 'kb-test-card'; d.setAttribute('data-slot', 'conversation.approval.card'); d.textContent = 'test card'; document.body.appendChild(d) })()`)
+    await val(`(() => { const d = document.createElement('div'); d.id = 'kb-test-card'; d.setAttribute('data-approval-key', 'kbcheck:1'); d.textContent = 'test card'; document.body.appendChild(d) })()`)
     await sleep(1800)
     const asksT = (await out()).filter((m) => m.kybernos === 'notifications-ask')
-    check('(on a stand-in element carrying the engine\'s slot name) an approval card appearing makes the page ask the shell for the permission once (reason: approval), with no word of anyone\'s', asksT.length === askedNow + 1 && asksT[asksT.length - 1].why === 'approval' && Object.keys(asksT[asksT.length - 1]).sort().join() === 'id,kybernos,version,why', asksT)
+    check('(on a stand-in element carrying the engine\'s attribute) an approval card appearing makes the page ask the shell for the permission once (reason: approval), with no word of anyone\'s', asksT.length === askedNow + 1 && asksT[asksT.length - 1].why === 'approval' && Object.keys(asksT[asksT.length - 1]).sort().join() === 'id,kybernos,version,why', asksT)
     await val(`document.getElementById('kb-test-card').remove()`)
     await shellSays({ kybernos: 'notifications-state', version: 1, state: 'undetermined' })
   } else {
     check('DSH\'s own approval card is drawn on the page, in the show list\'s hook', card === true)
     await sleep(1200)
     await shot('B4-kaby-approval-390')
-    const cardBox = await val(`(() => { ${DRAWN_JS} const c = Array.from(document.querySelectorAll('[data-slot*="approval"]')).find(drawn); const r = c.getBoundingClientRect(); const b = Array.from(c.querySelectorAll('button')).map((x) => ({ t: (x.innerText || '').trim(), w: Math.round(x.getBoundingClientRect().width), h: Math.round(x.getBoundingClientRect().height) })); return { l: r.left, r: r.right, view: innerWidth, buttons: b, text: (c.innerText || '').replace(/\\s+/g, ' ').slice(0, 160) } })()`)
+    const cardBox = await val(`(() => { ${DRAWN_JS} const c = Array.from(document.querySelectorAll(${JSON.stringify(APPROVAL)})).find(drawn); const r = c.getBoundingClientRect(); const b = Array.from(c.querySelectorAll('button')).map((x) => ({ t: (x.innerText || '').trim(), w: Math.round(x.getBoundingClientRect().width), h: Math.round(x.getBoundingClientRect().height) })); return { l: r.left, r: r.right, view: innerWidth, buttons: b, text: (c.innerText || '').replace(/\\s+/g, ' ').slice(0, 160) } })()`)
     note('B the approval card', cardBox)
     check('the card fits the screen and has its buttons', cardBox.l >= 0 && cardBox.r <= cardBox.view && cardBox.buttons.length >= 2, cardBox)
     const asks = (await out()).filter((m) => m.kybernos === 'notifications-ask')
@@ -299,8 +308,8 @@ try {
     check('that message carries no word of anyone\'s: only the type, the version, an id and the reason', Object.keys(asks[asks.length - 1]).sort().join() === 'id,kybernos,version,why', asks[asks.length - 1])
     const allowed = await g.pressText('Allow once')
     note('B « Allow once » pressed', allowed)
-    const done = await waitFor(async () => ((await drawnCount('[data-slot*="approval"]')) === 0 && (String(await visibleText()).match(/the command ran/g) || []).length > ranSeen ? true : null), 40000)
-    check('answering the card in the page lets the turn go on to its answer', done === true && (await drawnCount('[data-slot*="approval"]')) === 0, { done })
+    const done = await waitFor(async () => ((await drawnCount(APPROVAL)) === 0 && (String(await visibleText()).match(/the command ran/g) || []).length > ranSeen ? true : null), 40000)
+    check('answering the card in the page lets the turn go on to its answer', done === true && (await drawnCount(APPROVAL)) === 0, { done })
     await shot('B5-kaby-after-approval-390')
   }
   const asks2 = (await out()).filter((m) => m.kybernos === 'notifications-ask')
