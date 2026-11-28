@@ -1022,6 +1022,70 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   ok('a service that throws is survived', (await T.askFirst({ binding: () => { throw new Error('boom') } }, 's', 2, 1)) === false)
 }
 
+// ── Kaby's chat is reopened, not made again: a list that has not arrived yet says nothing about which chats exist ──
+{
+  const realFetch = globalThis.fetch
+  const realTimer = globalThis.setTimeout
+  globalThis.setTimeout = (fn) => realTimer(fn, 0) // every wait passes at once
+  const POINTED = 'session-kaby-known'
+  const LOADING = { ids: [], byId: {}, phase: 'pending' }
+  const listed = (...ids) => ({ ids, byId: Object.fromEntries(ids.map((id) => [id, { id }])), phase: 'ready' })
+  const folders = (...ids) => ({ phase: 'ready', items: [{ workspaceId: 'ws-kaby', sessionIds: ids }] })
+  const NO_FOLDERS = { phase: 'pending', items: [] }
+  /** A store that shows `early` for its first `looks` reads, then `then`. */
+  const late = (looks, early, then) => { let n = 0; return () => (n++ < looks ? early : then) }
+  const always = (v) => () => v
+  const KNOWN = { ok: true, sessionId: POINTED, cwd: '/home/x/kyby' }
+  /** One page load: what the engine's two lists show, what the host says of the pointer (null: the read fails), and what openChat then does. */
+  const pageLoad = async ({ sessions, workspaces, pointer = KNOWN }) => {
+    const page = captured.factory((n) => (n === 'react' ? React : undefined))
+    const made = []; const opened = []; const written = []
+    globalThis.fetch = async (url, opts) => {
+      if (opts && opts.method === 'POST') { written.push(JSON.parse(opts.body)); return { ok: true, json: async () => ({ ok: true }) } }
+      return { ok: pointer !== null, json: async () => pointer }
+    }
+    const services = {
+      sessions: { list: { getSnapshot: sessions }, create: async (o) => { made.push(o); return 'session-new' }, binding: () => ({ session: { command: async () => ({ ok: true, value: { matched: true } }) } }) },
+      uiWorkspace: { openSession: (sid) => { opened.push(sid) }, workspaces: { list: { getSnapshot: workspaces } } },
+      workspaces: { create: async () => ({ workspaceId: 'ws-kaby' }), rename: async () => {} },
+    }
+    page.apply({ effect: () => {}, get: (n) => services[n], slots: { inject: () => {}, register: () => {} } })
+    const done = await globalThis.window.__KB_KYBER__.openChat()
+    return { done, made, opened, written, page }
+  }
+  const reopened = (r) => r.done === true && r.made.length === 0 && r.written.length === 0 && r.opened.join() === POINTED
+  const untouched = (r) => r.done === false && r.made.length === 0 && r.written.length === 0 && r.opened.length === 0
+  const said = (r) => JSON.stringify({ done: r.done, made: r.made.length, written: r.written, opened: r.opened })
+
+  let r = await pageLoad({ sessions: late(5, LOADING, listed(POINTED)), workspaces: always(folders(POINTED)) })
+  ok('the chat list arrives late: Kaby\'s chat is waited for and reopened, none is made', reopened(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: late(5, NO_FOLDERS, folders(POINTED)) })
+  ok('the workspace list arrives late: the same', reopened(r), said(r))
+  r = await pageLoad({ sessions: always(LOADING), workspaces: always(folders()) })
+  ok('a chat list that never arrives: the opening fails, no chat is made and the pointer is not moved', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)), pointer: null })
+  ok('the pointer cannot be read (cut link): no chat is made and the pointer is not moved', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)), pointer: { ok: false, error: 'folder_failed' } })
+  ok('the host cannot say which chat is Kaby\'s: the same', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed('session-other')), workspaces: always(folders('session-other')) })
+  ok('the pointed chat is gone from a list that has arrived: one is made, remembered and opened', r.done === true && r.made.length === 1 && r.written.length === 1 && r.written[0].sessionId === 'session-new' && r.opened.join() === 'session-new', said(r))
+  r = await pageLoad({ sessions: always(listed()), workspaces: always(folders()), pointer: { ok: true, sessionId: null, cwd: '/home/x/kyby' } })
+  ok('the first time (no pointer yet): one is made in Kaby\'s workspace', r.done === true && r.made.length === 1 && r.made[0].workspaceId === 'ws-kaby', said(r))
+  r = await pageLoad({ sessions: always({ byId: { [POINTED]: {} } }), workspaces: always({ items: [{ sessionIds: [POINTED] }] }) })
+  ok('an engine whose lists say no phase is taken as loaded', reopened(r), said(r))
+
+  const readyWith = async (sessions, workspaces) => (await pageLoad({ sessions: always(sessions), workspaces: always(workspaces) })).page.__test.shellReady()
+  ok('the shell is not ready while either list is still on its way', (await readyWith(LOADING, folders())) === false && (await readyWith(listed(), NO_FOLDERS)) === false && (await readyWith(listed(), folders())) === true)
+
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)) })
+  globalThis.fetch = async () => ({ ok: false, json: async () => null })
+  const answered = await r.page.__test.actions.readSessionPointer()
+  ok('a read that fails keeps what was known, and says it could not tell', answered === undefined && r.page.__test.state.kybySid === POINTED && r.page.__test.state.kybyCwd === '/home/x/kyby', { answered, sid: r.page.__test.state.kybySid })
+
+  globalThis.fetch = realFetch
+  globalThis.setTimeout = realTimer
+}
+
 // the amber of a warning LINE must not win over the chip in the title (UJ-49: « Beta » read 2.44:1): the line is a direct child of the text block, the chip is not
 ok('the warning line colour only reaches the line under the name, not a chip inside the title', /\.kbky-ta>span\.warn\{color:var\(--dsw-alias-state-warn-label/.test(src) && !/\.kbky-ta span\.warn\{/.test(src))
 
