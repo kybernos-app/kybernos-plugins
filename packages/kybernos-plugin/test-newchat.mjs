@@ -48,14 +48,14 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   const ph = (offered, simple, want) => api.kbNcPhoneCards(offered, simple, want)
   assert.deepEqual(J(ph(everyId, false).slider), J(['doc', 'image', 'slides', 'sheet', 'video', 'automation']), 'the full app: the six of the mock-up, in its order')
   assert.deepEqual(J(ph(everyId, false).all), J(api.KB_NC_PHONE_ORDER), 'and the sheet holds the 16, in the mock-up\'s order')
-  assert.deepEqual(J(ph(everyId, true).all), J(['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'game', 'website', 'miniapp', 'automation']), 'Simple: the eleven of the mock-up (no 3D, App with tables, Team, Skill, Plugin)')
+  assert.deepEqual(J(ph(everyId, true).all), J(['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'model3d', 'game', 'website', 'miniapp', 'automation']), 'Simple: the eleven of the mock-up and 3D, back since 2026-11-28 (no App with tables, Team, Skill, Plugin)')
   assert.ok(api.KB_NC_PHONE_ORDER.length === api.KB_NC_TEMPLATES.length && api.KB_NC_TEMPLATES.every((t) => api.KB_NC_PHONE_ORDER.indexOf(t.id) >= 0) && api.KB_NC_PHONE_SLIDER.length === api.KB_NC_PHONE_COUNT, 'the order names every type once; the slider has its count')
   const core3 = api.kbNcChapters([], null, true).reduce((n, g) => n.concat(g.templates.filter((t) => t.off !== true).map((t) => t.id)), [])
   assert.deepEqual(J(ph(core3, true).slider), J(['doc', 'image', 'sheet', 'automation', 'dashboard'].filter((id) => core3.indexOf(id) >= 0).concat(['audio', 'game']).slice(0, 6)), 'a type this install cannot serve (Slides, Video need a bundle) is skipped and the next of the order takes its place: the slider is never short')
   assert.deepEqual(J(ph(everyId, false, ['website', 'plugin', 'nope']).slider), J(['website', 'plugin', 'doc', 'image', 'slides', 'sheet']), 'the field of work asks for its own types first, an unknown id is ignored, the six are kept')
   assert.deepEqual(J(ph([], false)), J({ slider: [], all: [] }), 'nothing offered, nothing drawn')
   assert.deepEqual(J(ph(undefined, true, 'x')), J({ slider: [], all: [] }), 'garbage in is nothing')
-  ok('the phone\'s cards: the slider\'s six, the sheet\'s order, Simple\'s eleven, a missing type is replaced, the field of work comes first')
+  ok('the phone\'s cards: the slider\'s six, the sheet\'s order, Simple\'s twelve, a missing type is replaced, the field of work comes first')
   // The field of work asks for its own templates first: inside a chapter, then the chapters themselves; nothing is added and nothing hidden is shown.
   const every = ['@local/kybernos-slides', '@local/kybernos-dashboards', '@local/kybernos-motion', '@local/kybernos-miniapps', '@local/kybernos-modeleur']   // the first five satellites; the Tables bundle is left out on purpose
   const first = (boot, want) => J(api.kbNcChapters(boot, want).map((g) => g.id + ':' + g.templates.map((t) => t.id).join('/')))

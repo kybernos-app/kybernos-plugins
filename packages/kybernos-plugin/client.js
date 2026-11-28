@@ -6900,7 +6900,7 @@ const kbNcChapters = (bootIds, first, all) => {
  */
 const KB_NC_PHONE_SLIDER = ['doc', 'image', 'slides', 'sheet', 'video', 'automation']
 const KB_NC_PHONE_ORDER = ['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'model3d', 'game', 'website', 'app', 'miniapp', 'automation', 'team', 'skill', 'plugin']
-const KB_NC_PHONE_ADVANCED = ['model3d', 'app', 'team', 'skill', 'plugin']
+const KB_NC_PHONE_ADVANCED = ['app', 'team', 'skill', 'plugin']
 const KB_NC_PHONE_COUNT = 6
 const kbNcPhoneCards = (offered, simple, first) => {
   const has = Array.isArray(offered) ? offered : []
