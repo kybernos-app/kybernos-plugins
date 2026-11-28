@@ -80,9 +80,12 @@ const localCall = async (req, path, method = 'GET') => {
     return { ok: r.ok, status: r.status, body }
   } catch (e) { return { ok: false, status: 0, body: null } }
 }
+/** The engine's version, or null when it cannot be read (no version check then). The maintenance plugin asks the `dsh` command: a phone has none, and what
+ *  comes back there (`unknown`, an error line) is not a version, which would read as older than every server's `dsh_min` and refuse them all. */
 const engineVersion = async (req) => {
   const r = await localCall(req, '/kybernos-maintenance/state')
-  return r.ok && r.body !== null && typeof r.body.global === 'string' ? r.body.global : null
+  const said = r.ok && r.body !== null && typeof r.body.global === 'string' ? r.body.global.trim() : ''
+  return /^v?\d+\.\d+(\.\d+)?([-+][0-9A-Za-z.+-]*)?$/.test(said) ? said.replace(/^v/, '') : null
 }
 const cloudView = async (req) => {
   const r = await localCall(req, '/kybernos-cloud/server')
@@ -148,7 +151,8 @@ export const status = async (req) => {
   const { registry } = loadRegistry()
   const stored = registry === null ? [] : registry.servers
   const servers = cloud.servers.map((s) => {
-    const entry = stored.find((e) => e !== null && typeof e === 'object' && e.id === s.id)
+    // (not the web address of a registry entry whose server the environment replaced: that row's addresses are the environment's)
+    const entry = cloud.source === 'env' && s.active === true ? undefined : stored.find((e) => e !== null && typeof e === 'object' && e.id === s.id)
     return entry === undefined ? s : Object.assign({}, s, typeof entry.web === 'string' ? { web: entry.web } : {})
   })
   return { ok: true, cloud: { server: cloud.server, servers, source: cloud.source, error: cloud.error, rejected: cloud.rejected } }

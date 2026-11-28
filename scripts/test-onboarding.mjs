@@ -344,7 +344,7 @@ eq('the UI block holds no personal path', /\/Users\//.test(core[1] + ui[1]), fal
 eq('the old wizard is gone: its classes, texts and screens', [/'ob\.(bienvenue|metier|slogan|suivant)/.test(src), /kb-ob-tiles|kb-ob-pv-|kbObPlan\(|kbObPreviewOf|KB_OB_ROWS/.test(src)], [false, false])
 eq('Arabic is a right-to-left base of the app too', /KB_RTL_BASES = \[[^\]]*'ar'/.test(src), true)
 eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'(\/(?:kybernos-cloud|kybernos-models|kybernos|modeles-locaux|free-llms)[^']*)'/g)].map((m) => m[1]).filter((p, i, a) => a.indexOf(p) === i).sort(),
-  ['/free-llms/auto-enable', '/kybernos-cloud/disconnect', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
+  ['/free-llms/auto-enable', '/kybernos-cloud/disconnect', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
     '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
 // The pages it hands over to are named by the id the Settings nav gives them (language-proof), and must be ids that nav knows.
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]

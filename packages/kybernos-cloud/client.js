@@ -30,6 +30,9 @@ window.__ModuleLoader__.load({
         return m !== null && m[1].split(',').indexOf(name) >= 0
       } catch (e) { return false }
     }
+    // The app's own sign-in screen (e-mail, then the mailed code) signs in to the APP's server only: the built-in one, or the one a test build forces
+    // (`source: 'env'`). For any other server the engine's code card stays: it signs in to the server the engine is on, so no token goes anywhere else.
+    const onAppServer = (server, source) => source === 'env' || server === null || server === undefined || server.id === undefined || server.id === 'kybernos-cloud'
     // The signed-out phone's padlocks (Step 6 part 3). Which rows of the drawer are locked while nobody is signed in is the locked Simple preset's business (`options.padlock` of the Theme plugin,
     // read through `window.__KB_THEME_LOCKED__`, only in Kaby mode: the html class `kb-kaby`); this bundle knows whether somebody is signed in, so it draws the padlock and the sheet. No list, an
     // unreadable preset, or Kaby mode off = no padlock, and the drawer is exactly the full app's. Only the rows that have a sentence below can be locked.
@@ -2266,6 +2269,13 @@ ${PADLOCK_CSS}
           }, [view.phase])
 
           const connect = async () => {
+            // In the phone app, on the app's server: its own sign-in screen, no code to carry to a browser.
+            if (shellCan('signin') === true) {
+              const at = await callLocal('/server', 'GET')
+              if (onAppServer(at.server, at.source) === true) {
+                try { window.location.assign('kybernos://signin'); if (typeof props.onClose === 'function') props.onClose(); return } catch (e) { /* the code below */ }
+              }
+            }
             setView({ phase: 'loading' })
             const res = await callLocal('/start', 'POST')
             if (res.ok === false) return settle({ phase: 'error', error: res.error || 'demarrage_impossible', server: res.server })
@@ -3675,14 +3685,15 @@ ${PADLOCK_CSS}
           }
           // The server this DSH talks to, signed out too: « Create an account » opens ITS sign-up page.
           const [serverInfo, setServerInfo] = React.useState(null)
-          React.useEffect(() => {
-            let on = true
-            callLocal('/server', 'GET').then((r) => { if (on === true && r !== null && r !== undefined && r.ok === true && r.server !== null && typeof r.server === 'object') setServerInfo(r.server) }).catch(() => null)
-            return () => { on = false }
-          }, [])
           const [autoStart, setAutoStart] = React.useState(false)
           const [phase, setPhase] = React.useState('loading')
           const [state, setState] = React.useState({})
+          // Read again when the account's state changes: a server switch from Settings > Servers signs the page out and in.
+          React.useEffect(() => {
+            let on = true
+            callLocal('/server', 'GET').then((r) => { if (on === true && r !== null && r !== undefined && r.ok === true && r.server !== null && typeof r.server === 'object') setServerInfo(Object.assign({}, r.server, { source: r.source })) }).catch(() => null)
+            return () => { on = false }
+          }, [phase])
           spacePlanRef.current = state !== null && state !== undefined && state.space_plan !== undefined ? state.space_plan : null
           // A choice of team in progress: `{ id, name }` (and `dsh: true` while a team's DSH starts) from the moment the person chooses until it is through (see pickSpace). Nothing else is chosen meanwhile.
           const [switching, setSwitching] = React.useState(null)
@@ -3945,7 +3956,7 @@ ${PADLOCK_CSS}
           const openCard = () => { setAutoStart(false); setOpen(true) }
           // « Sign in » from the signed-out menu and from a padlock's sheet: the shell's own door when it lists `signin` (`kybernos://signin`, contract §1c), else the device-code card as ever.
           const signInHere = () => {
-            if (shellCan('signin') === true) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the card below */ } }
+            if (shellCan('signin') === true && onAppServer(serverInfo, serverInfo === null ? undefined : serverInfo.source) === true) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the card below */ } }
             openAndConnect()
           }
           // The padlocks of the signed-out phone: the rows the locked preset lists carry a padlock (CSS, by the html attribute below) and a tap opens a sheet instead of the page.

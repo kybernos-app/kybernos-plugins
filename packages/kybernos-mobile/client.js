@@ -122,8 +122,8 @@ window.__ModuleLoader__.load({
         return moved
       }
       // ── The text zoom of the Android WebView ──
-      // The app lets Android multiply every font size by the system's font scale, up to 115 % (the shell's ceiling), and nothing else: heights, icons and spacing keep their px. The phone's
-      // text sizes are written divided by this factor (`--kbmob-zoom`, mobile.css), so they show as drawn at any font scale. It is measured on the page, not guessed: 100 px text on a line of 1
+      // The app lets Android multiply every font size by the system's font scale, up to 115 % (the shell's ceiling), and nothing else: heights, icons and spacing keep their px. The text
+      // follows that setting; only what must keep its drawn size (the wordmark beside its mark) is written divided by this factor (`--kbmob-zoom`, mobile.css). It is measured on the page, not guessed: 100 px text on a line of 1
       // is as many px tall as the factor says. Re-measured when the page comes back to the front.
       const TEXT_ZOOM_VAR = '--kbmob-zoom'
       const textZoom = (doc) => {

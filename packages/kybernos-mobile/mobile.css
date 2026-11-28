@@ -16,15 +16,15 @@
 
   /* The scale « as an app » (the owner's mock-up of 2026-11-27, board Sizes; it replaces the larger scale of 2026-11-26): the text sizes a phone SHOWS. Menu rows, Settings rows and the message
    * box 16 px, the text of a message 17 px on a 25 px line, secondary lines 14 px, section names 13 px, nothing under 13 px; chat and page titles 17 px; headers 52 px; drawer rows 44 px, Settings
-   * rows 48 px, every other touch target 44 px at least. Android's WebView multiplies every font size by the system's font scale, up to the 115 % the app allows (`--kbmob-zoom`, measured by the
-   * phone's script; 1 anywhere else), but no height, icon or gap: the sizes are written divided by it. The Theme's phone presentation reads the same variables. */
+   * rows 48 px, every other touch target 44 px at least. These are the sizes at the phone's normal font setting: the app's WebView multiplies every font size by that setting, up to the 115 % it allows,
+   * and nothing else (no height, icon or gap), so the text follows the person's choice (2026-11-28; it was written divided by the zoom before). The Theme's phone presentation reads the same variables. */
   :root {
-    --kbmob-t-row: calc(16px / var(--kbmob-zoom, 1));
-    --kbmob-t-body: calc(17px / var(--kbmob-zoom, 1));
-    --kbmob-t-composer: calc(16px / var(--kbmob-zoom, 1));
-    --kbmob-t-sub: calc(14px / var(--kbmob-zoom, 1));
-    --kbmob-t-min: calc(13px / var(--kbmob-zoom, 1));
-    --kbmob-t-title: calc(17px / var(--kbmob-zoom, 1));
+    --kbmob-t-row: 16px;
+    --kbmob-t-body: 17px;
+    --kbmob-t-composer: 16px;
+    --kbmob-t-sub: 14px;
+    --kbmob-t-min: 13px;
+    --kbmob-t-title: 17px;
   }
   /* The safe areas (notch, status bar, home indicator). In a browser or a home-screen app the page pads itself with env(); inside the Kybernos phone app the app's own frame already keeps
    * the status bar and the navigation bar out of the web view, and Android's WebView reports them again (44 px at the top and 48 px at the bottom on a punch-hole phone): padded twice, the
@@ -1377,7 +1377,7 @@
   /* The K and a headline of three words at most (« A blank page »): 26 px / 500 as seen (mock-up of 2026-11-26), and no « Beta » badge beside it. */
   [data-kb-hero],
   [data-kb-hero] * {
-    font-size: calc(26px / var(--kbmob-zoom, 1)) !important;
+    font-size: 26px !important;
     font-weight: 500 !important;
     line-height: 1.25 !important;
   }
@@ -1990,7 +1990,7 @@
    * The engine's pinned panels (« Code review ») are not drawn. Only the app, Simple (Kaby mode) included: Simple is the same drawer with the rows its locked preset keeps; a browser keeps the
    * whole-page menu above. Placed by the hooks the engine keeps (data-slot, role, data-row-key), not by its class names: `order` and `display: contents` make one column of the boxes. */
   html.kb-app {
-    --kbmob-wm: calc(18px / var(--kbmob-zoom, 1));
+    --kbmob-wm: calc(18px / var(--kbmob-zoom, 1)); /* the wordmark is a logo beside its mark, not text to read: it does not grow with the font setting */
   }
   /* the head: the wordmark, the search and the cross; the collapse button stays in the layout (client.js finds it by `data-sidebar-toggle`) but is not seen */
   html.kb-app [data-slot="sidebar"] [data-window-drag] {
@@ -2209,7 +2209,7 @@
   }
   html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-name"],
   html.kb-app [data-slot="sidebar.footer.action"] [data-kb="signin-card"] button[aria-haspopup="menu"] > span:nth-child(2) > span:first-child {
-    font-size: calc(15px / var(--kbmob-zoom, 1)) !important;
+    font-size: 15px !important;
     font-weight: 600;
   }
   html.kb-app [data-slot="sidebar.footer.action"] [data-kb="account-sub"],
@@ -2694,7 +2694,7 @@
    * (`--kbmob-t-body`, see « The scale « as an app » » above; the Theme's « Message text » setting gives 15, 19 and 21 by changing the same variable on the same element, which wins by specificity) and the
    * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings and tables keep
    * their own sizes. Code follows the size: 15.5 to 17 px; a block scrolls sideways, it never wraps. The menu is not touched: the variable is set on the chat, not on the page.
-   * These are the sizes that SHOW: in the app they are divided by the text zoom of the WebView (`--kbmob-zoom`), which `text-size-adjust` does not stop. */
+   * These are the sizes at the phone's normal font setting: the WebView's text zoom applies on top, which `text-size-adjust` does not stop. */
   [data-slot="conversation.chat.flow"] {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

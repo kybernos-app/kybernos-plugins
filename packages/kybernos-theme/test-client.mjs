@@ -2090,11 +2090,11 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   const presLines = (tok) => PC.split('\n').filter((l) => l.includes('[data-kb-pres~="' + tok + '"]'))
   const declOf = (tok, sel) => presLines(tok).filter((l) => l.includes(sel)).map((l) => l.slice(l.indexOf('{') + 1, -1)).join(';')
   const px = (decl, prop) => { const m = decl.match(new RegExp('(?:^|;)' + prop + ':([0-9.]+)px')); return m === null ? 0 : Number(m[1]) }
-  /** The px a text size shows (« large » writes its own scale, divided by the app's text zoom). */
-  const scale = (decl, prop = 'font-size') => (decl.match(new RegExp('(?:^|;)' + prop + ':calc\\(([0-9.]+)px / var\\(--kbmob-zoom,1\\)\\)')) || []).slice(1).join('')
+  /** The px a text size is written at (« large » writes its own scale; the phone's font setting then applies). */
+  const scale = (decl, prop = 'font-size') => (decl.match(new RegExp('(?:^|;)' + prop + ':([0-9.]+)px')) || []).slice(1).join('')
   check('drawer: « Pinned » (`.kbpin_header`) has exactly the look of « Recents » (`[role="tree"]::after`): the chats\' 21 px as seen on the screen (one scale, 2026-11-27), weight 500, the same padding, its left edge from the list\'s variable (14 px in the app)', (() => {
     const rule = (sel) => presLines('drawer-large').filter((l) => l.includes(sel)).join('')
-    const same = (sel) => /font-size:calc\(21px \/ var\(--kbmob-zoom,1\)\)!important;font-weight:500!important/.test(rule(sel))
+    const same = (sel) => /font-size:21px!important;font-weight:500!important/.test(rule(sel))
     return same('[role="tree"]::after') && same('.kbpin_header') && /padding:20px 14px 6px!important/.test(rule('[role="tree"]::after')) &&
       /padding-block:20px 6px!important;padding-inline:var\(--kbmob-list-head,14px\) 14px!important/.test(rule('.kbpin_header'))
   })())
@@ -2130,15 +2130,15 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   })())
   check('composer: the text and the placeholder are 23 px as seen on the screen (the placeholder is a slot of the engine, not a pseudo-element), the field 60 px at least, the « + », the model arrow and the send button 46 px, the model name (the mock-up of 2026-11-26) in a pill of 36 px at 15.5 px as wide as the name and no wider, pushed against the send button, whole unless it overflows (then an ellipsis, the two icons keep their 16 px)', (() => {
     const d = (sel) => declOf('composer-large', sel)
-    return /\[data-composer-input\],[^{]*\{[^}]*font-size:calc\(23px \/ var\(--kbmob-zoom,1\)\)/.test(presLines('composer-large').join('\n')) && /conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:calc\(23px \/ var\(--kbmob-zoom,1\)\)/.test(presLines('composer-large').join('\n')) && px(d('[data-composer-input]{'), 'min-height') === 60 &&
-      px(d('button[aria-haspopup="listbox"]'), 'width') === 46 && px(d('button[class*="_primary"]'), 'height') === 46 && px(d('[data-kb="model-seat"]{'), 'height') === 36 && /font-size:calc\(15\.5px \/ var\(--kbmob-zoom,1\)\)/.test(d('[data-kb="model-seat"]{')) && /border-radius:18px/.test(d('[data-kb="model-seat"]{')) &&
+    return /\[data-composer-input\],[^{]*\{[^}]*font-size:23px/.test(presLines('composer-large').join('\n')) && /conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:23px/.test(presLines('composer-large').join('\n')) && px(d('[data-composer-input]{'), 'min-height') === 60 &&
+      px(d('button[aria-haspopup="listbox"]'), 'width') === 46 && px(d('button[class*="_primary"]'), 'height') === 46 && px(d('[data-kb="model-seat"]{'), 'height') === 36 && /font-size:15\.5px/.test(d('[data-kb="model-seat"]{')) && /border-radius:18px/.test(d('[data-kb="model-seat"]{')) &&
       /flex:0 1 auto/.test(d('[data-kb="model-seat"]{')) && /min-width:0/.test(d('[data-kb="model-seat"]{')) && /margin-left:auto/.test(d('[data-kb="model-seat"]{')) &&
-      /\.kbmsl-label\{font-size:calc\(15\.5px \/ var\(--kbmob-zoom,1\)\)!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important\}/.test(presLines('composer-large').join('\n')) &&
+      /\.kbmsl-label\{font-size:15\.5px!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important\}/.test(presLines('composer-large').join('\n')) &&
       /\.kbmsl-ic,[^{]*\.kbmsl-chev\{flex:none!important;overflow:visible!important\}/.test(presLines('composer-large').join('\n'))
   })())
   check('composer: EVERY empty-field sentence is at the field\'s size whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws « Ask Kaby anything » as its own text node, and the phone layer sizes that box at 12 to 16 px: it read 16 dp on the real phone), its descendants, the engine\'s slot, the placeholder of a plain field of the card', (() => {
     const l = presLines('composer-large').join('\n')
-    return /\[data-composer-card\] \[data-composer-placeholder\][,{]/.test(l) && /\[data-composer-card\] \[data-composer-placeholder\] \*[,{]/.test(l) && /\[data-slot="conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:calc\(23px \/ var\(--kbmob-zoom,1\)\)!important/.test(l) && /\[data-composer-card\] input::placeholder,[^{]*\[data-composer-card\] textarea::placeholder\{font-size:calc\(23px \/ var\(--kbmob-zoom,1\)\)!important\}/.test(l)
+    return /\[data-composer-card\] \[data-composer-placeholder\][,{]/.test(l) && /\[data-composer-card\] \[data-composer-placeholder\] \*[,{]/.test(l) && /\[data-slot="conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:23px!important/.test(l) && /\[data-composer-card\] input::placeholder,[^{]*\[data-composer-card\] textarea::placeholder\{font-size:23px!important\}/.test(l)
   })())
   check('empty chat cards (list item 22): `slider` is the default and puts nothing on <html> (the Kybernos plugin draws it); `grid` shows the same six cards in three columns on the page instead of the slider row, « See all » kept (the sheet\'s own grid stays a sheet\'s); `hidden` hides the block and gives the scroller back its centring; all inside the mobile query (including 601–700 px); the hooks are not named `newchat-…` (Kaby mode hides those)', (() => {
     const g = presLines('nccards-grid').join('\n')
@@ -2158,17 +2158,17 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
       /\.kbq-rating-partage-apres\{min-height:44px!important;gap:10px!important;font-size:14px!important\}/.test(t) && /\.kbq-rating-partage-apres input\{width:22px!important;height:22px!important/.test(t) &&
       t.split('\n').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && /\.kbq-rating-pouces\{display:none;/.test(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))
   })())
-  check('message text (list item 33): four sizes two pixels apart, `standard` (17 px as seen) is the default in Simple and Complete and has no token (the phone\'s stylesheet draws it); compact 15, large 19 and xlarge 21, each divided by the text zoom, are ONE variable on the chat, inside the mobile query; the menu is not touched', (() => {
+  check('message text (list item 33): four sizes two pixels apart, `standard` (17 px as seen) is the default in Simple and Complete and has no token (the phone\'s stylesheet draws it); compact 15, large 19 and xlarge 21, followed by the phone\'s font setting, are ONE variable on the chat, inside the mobile query; the menu is not touched', (() => {
     const css = readFileSync(new URL('../kybernos-mobile/mobile.css', import.meta.url), 'utf8')
     const lines = ['msg-compact', 'msg-large', 'msg-xlarge'].map((k) => presLines(k).join('\n'))
     const mob = css.slice(css.indexOf('/* The text of the messages (list item 33).'))
     return T.DEF.messageSize === 'standard' && json(T.ENUMS.messageSize) === json(['compact', 'standard', 'large', 'xlarge']) && T.lockedPresentation().messageSize === 'standard' && T.valeursValides({ messageSize: 'xlarge' }).messageSize === 'xlarge' && T.valeursValides({ messageSize: '18' }).messageSize === undefined &&
       T.PRES_TOKENS.filter((t) => t[0] === 'messageSize').map((t) => t[1] + '>' + t[2]).join() === 'compact>msg-compact,large>msg-large,xlarge>msg-xlarge' &&
-      json(lines.map((l) => (l.match(/--dsh-content-font-size:calc\((\d+)px \/ var\(--kbmob-zoom,1\)\)!important/) || [])[1])) === json(['15', '19', '21']) &&
-      lines.every((l) => l.split('\n').length === 1 && /^:is\(html,#kb-pres\)\[data-kb-pres~="msg-[a-z]+"\] \[data-slot="conversation\.chat\.flow"\]\{--dsh-content-font-size:calc\(\d+px \/ var\(--kbmob-zoom,1\)\)!important\}$/.test(l)) &&
+      json(lines.map((l) => (l.match(/--dsh-content-font-size:(\d+)px!important/) || [])[1])) === json(['15', '19', '21']) &&
+      lines.every((l) => l.split('\n').length === 1 && /^:is\(html,#kb-pres\)\[data-kb-pres~="msg-[a-z]+"\] \[data-slot="conversation\.chat\.flow"\]\{--dsh-content-font-size:\d+px!important\}$/.test(l)) &&
       lines.every((l) => l.split('\n').every((x) => PC.indexOf(x) > PC.indexOf('@media ' + PRES_MQ + '{'))) &&
       // the phone's stylesheet: the default size on the chat, the answer's text and the code follow the variable, the chat is told not to enlarge text again, in the 600 px block
-      /\[data-slot="conversation\.chat\.flow"\] \{[^}]*text-size-adjust: 100%;[^}]*--dsh-content-font-size: var\(--kbmob-t-body\) !important;/.test(mob) && /--kbmob-t-body: calc\(17px \/ var\(--kbmob-zoom, 1\)\);/.test(css) && /--kbmob-t-composer: calc\(16px \/ var\(--kbmob-zoom, 1\)\);/.test(css) && /line-height: 1\.47 !important;/.test(mob) && /\[data-text-interaction-source\] \{\s*font-size: var\(--dsh-content-font-size\) !important;/.test(mob) &&
+      /\[data-slot="conversation\.chat\.flow"\] \{[^}]*text-size-adjust: 100%;[^}]*--dsh-content-font-size: var\(--kbmob-t-body\) !important;/.test(mob) && /--kbmob-t-body: 17px;/.test(css) && /--kbmob-t-composer: 16px;/.test(css) && /line-height: 1\.47 !important;/.test(mob) && /\[data-text-interaction-source\] \{\s*font-size: var\(--dsh-content-font-size\) !important;/.test(mob) &&
       /clamp\(var\(--kbmob-t-min\), calc\(var\(--dsh-content-font-size\) - 4px\), var\(--kbmob-t-sub\)\)/.test(mob) && /clamp\(var\(--kbmob-t-min\), calc\(var\(--dsh-content-font-size\) - 3px\), var\(--kbmob-t-sub\)\)/.test(mob) &&
       css.indexOf('/* The text of the messages (list item 33).') > css.indexOf('@media (max-width: 600px) {\n  :root {')
   })())
@@ -2442,7 +2442,7 @@ if (React === null) {
     const row = (key) => { const m = prHtml.match(new RegExp('data-kb="theme-pres-' + key + '">(.*?)</div>')); return m ? m[1] : '' }
     const lit = (h) => (h.match(/aria-checked="true" data-id="([a-z]+)"/) || [])[1]
     const msg = row('messageSize'); const rat = row('rating')
-    check('the Theme page draws the message text with four sizes (20, 22, 24, 26), the stored one (24) lit', (msg.match(/<button/g) || []).length === 4 && />20</.test(msg) && />22</.test(msg) && />24</.test(msg) && />26</.test(msg) && lit(msg) === 'large', msg.slice(0, 300))
+    check('the Theme page draws the message text with its four sizes as they are drawn (15, 17, 19, 21), the stored one (large, 19) lit', (msg.match(/<button/g) || []).length === 4 && />15</.test(msg) && />17</.test(msg) && />19</.test(msg) && />21</.test(msg) && lit(msg) === 'large', msg.slice(0, 300))
     check('the Theme page draws the rating with two choices (stars, thumbs), the stored one (thumbs) lit', (rat.match(/<button/g) || []).length === 2 && lit(rat) === 'thumbs', rat.slice(0, 300))
     check('the stylesheet applies the ink to both kinds of badge', /\.kbth-a11y-badge\[class\*="kbth-gr-"\],\.kbth-tok-badge\[class\*="kbth-gr-"\]\{color:var\(--kbth-ink\)/.test(SOURCE))
     const ap = []; const prevDe2 = globalThis.document.documentElement

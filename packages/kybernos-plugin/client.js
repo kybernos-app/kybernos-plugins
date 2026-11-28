@@ -30763,7 +30763,7 @@ html[data-kb-acc="engine"] body{--kb8-acc:var(--dsw-alias-state-business-primary
 [data-kb="newchat-visuals"],.kb8-nc>.kb8-nc-sel{display:none !important}
 html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !important;justify-content:safe flex-end !important}
 .kb8-ncs-head{display:flex;align-items:center;justify-content:flex-end;height:44px;padding:0 12px 0 16px}
-.kb8-ncs-head .all{display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 12px;border:0;background:none;font:inherit;font-size:calc(16px / var(--kbmob-zoom,1));color:var(--kb8-acc);cursor:pointer}
+.kb8-ncs-head .all{display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 12px;border:0;background:none;font:inherit;font-size:16px;color:var(--kb8-acc);cursor:pointer}
 .kb8-ncs-sl{display:flex;gap:10px;padding:0 16px 2px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
 .kb8-ncs-sl::-webkit-scrollbar{display:none}
 .kb8-ncs-gr{display:none}
@@ -42339,6 +42339,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         autoSelect('opencode-free')
         connected('free', T('conn.free'))
       }
+      // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
+      const shellSigns = () => {
+        try {
+          const ua = String(navigator.userAgent)
+          const m = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/.exec(ua)
+          return /\bKybernosHost\/\S+ \((ios|android)\)/.test(ua) && m !== null && m[1].split(',').indexOf('signin') >= 0
+        } catch (e) { return false }
+      }
       // The account: the pairing the Kybernos Cloud card uses. The person picks Google, Apple or e-mail on the page that opens.
       const cloudIn = async (state, models) => {
         const user = state !== undefined && state !== null && state.user !== undefined && state.user !== null ? state.user : null
@@ -42357,7 +42365,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (r !== null && r.ok === true && (r.status === 'expired' || r.status === 'denied')) { S.error = r.status; show('err'); return }
         later('poll', poll, 2000)
       }
+      // In the phone app, on the app's server (kybernos-cloud `onAppServer`): the app's own sign-in screen, no code to carry to a browser.
       const startCloud = async () => {
+        if (shellSigns() === true) {
+          const at = await call('/kybernos-cloud/server', 'GET')
+          const onApp = at === null || at.ok !== true || at.source === 'env' || (at.server !== null && typeof at.server === 'object' && at.server.id === 'kybernos-cloud')
+          if (onApp) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the code below */ } }
+        }
         S.error = null; S.pairing = null
         show('wait')
         const r = await call('/kybernos-cloud/start', 'POST')
