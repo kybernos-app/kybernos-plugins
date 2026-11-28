@@ -232,7 +232,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = [
-      '[data-slot="settings.section"]:has(.kbwk),[data-slot="settings.section"]:has(.kbwk)>*,div:has(>.kbwk){width:100%!important;max-width:none!important}',
+      '[data-slot="settings.section"]:has(.kbwk),[data-slot="settings.section"]:has(.kbwk)>:where(:not([data-slot-item])),[data-slot="settings.section"]:has(.kbwk)>:where([data-slot-item])>*,div:has(>.kbwk){width:100%!important;max-width:none!important}',
       '.kbwk{display:flex;flex-direction:column;gap:14px;width:100%;max-width:1400px;font-size:13.5px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
       '.kbwk,.kbwk *,.kbwk *::before,.kbwk *::after{box-sizing:border-box}',
       '/* Light schemes: label-tertiary is 3.7:1 on white. Inside this page it reads as label-secondary, 5.8:1 (audit A1-05); the dark scheme keeps its hierarchy. */',

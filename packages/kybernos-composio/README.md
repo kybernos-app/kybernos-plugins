@@ -98,7 +98,8 @@ switch off, delete.
 DSH watches `cordis.patch.yml` and reloads it by itself about 2 to 3 seconds after a write (measured on DSH
 0.2.0-rc.2 in an isolated instance: add, change, rename and remove all took effect with the same process, and an
 entry with `disabled: true` is skipped), so a saved server needs no restart. The row shows what DSH says, read with
-`pluginInventory.list()` and `tools.schemas()`:
+`pluginInventory.list()` and the engine's tool list (`tools.schemas()` up to DSH 0.2.3-alpha.2, `tools.getAll()` from
+0.2.3-alpha.3):
 
 | Chip | Meaning |
 | --- | --- |

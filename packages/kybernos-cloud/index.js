@@ -70,6 +70,7 @@ import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as jo
 import { actionKey, readItems as askRead, writeItems as askWrite, verdict as askVerdict, denyReason as askDeny, continuationText as askContinuation, ofRun as askOfRun, toContinue as askToContinue } from './automation-approvals.mjs'
 import { knowledgeTool } from './kyby-knowledge.mjs'
 import { createStepLog } from './kyby-steps.mjs'
+import { patchShown } from './patch-files.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
@@ -5708,6 +5709,8 @@ const turnApprovalSubject = (exec) => {
   let raw = ''
   try { raw = JSON.stringify(args) } catch (e) { raw = '' }
   const summary = (name + ' ' + raw).trim()
+  // A patch of one or several files: the person reads what happens to which file. `summary` keeps the whole call, so that a « yes » covers that patch and no other.
+  if (name === 'apply_patch') return { kind: 'edit', summary, shown: patchShown(args.input) }
   // A connected app's tool carries its whole payload (a page to deploy, a mail with its body): the person is shown which app and which action, then each field cut short.
   // Any other tool is worded the same way: its name in words and its fields, never the raw JSON (« memory write (text: …) », not « memory_write {"text":…} »).
   return { kind: name.startsWith('mcp__') ? 'connector' : 'other', summary, shown: connectorShown(name, args) }

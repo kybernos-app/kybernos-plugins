@@ -89,10 +89,10 @@ export function resolveConfined (workspaceRoot, rawPath, currentDir = '', home =
   return { absPath: resolved, relPath: posix }
 }
 
-/** Extract file paths from Codex-style `apply_patch` input. */
+/** Extract file paths from Codex-style `apply_patch` input. The engine trims a header line, so blanks may come before it. */
 export function patchPaths (input) {
   const out = []
-  for (const m of str(input).matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) {
+  for (const m of str(input).matchAll(/^[\s\u0085]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) {
     const p = m[1].trim()
     if (p !== '') out.push(p)
   }

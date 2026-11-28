@@ -117,6 +117,12 @@ if (yaml !== null) {
   ok('live: a disabled entry is loaded:true, enabled:false', live('weird').enabled === false)
   ok('live: a block DSH has not loaded (yet) is loaded:false', (await (async () => { await h.call('/kybernos/composio/connecteurs', { method: 'POST', body: { nom: 'neuf', transport: 'stdio', command: '/usr/bin/true' } }); return (await h.call('/kybernos/composio/connecteurs')).json.connecteurs.find((c) => c.nom === 'neuf').live })()).loaded === false)
   h.stop()
+  // DSH 0.2.3-alpha.3: the tool service has no `schemas()` any more, the list is `getAll()`
+  const next = await startHost({ services: { pluginInventory: inventory, tools: { getAll: () => tools.schemas() } }, before: ({ patch }) => { writeFileSync(patch, SKILL_PATCH()) } })
+  const n = (await next.call('/kybernos/composio/connecteurs')).json
+  const seen = n.connecteurs.find((c) => c.nom === 'horloge').live
+  ok('live: on the 0.2.3-alpha.3 tool service the tools are still counted', seen.loaded === true && seen.tools === 2, JSON.stringify(seen))
+  next.stop()
   // services that fail must never fail the route
   const bad = await startHost({ services: { pluginInventory: { list: async () => { throw new Error('boom') } }, tools: { schemas: () => { throw new Error('boom') } } }, before: ({ patch }) => { writeFileSync(patch, SKILL_PATCH()) } })
   const r = await bad.call('/kybernos/composio/connecteurs')

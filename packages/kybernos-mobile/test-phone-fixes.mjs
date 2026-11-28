@@ -69,7 +69,7 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
   const block = css.slice(at, css.indexOf('THE CHAT\'S HEADER', at))
   assert.match(block, /\[data-row-key\^="session:"\] span\[role="img"\]\[data-mot\],\s*\[data-slot="sidebar"\] \.kbpin_open span\[role="img"\]\[data-mot\] \{\s*display: none !important;/, 'no category bubble before a title, pinned or not')
   assert.match(block, /> span:first-child \{\s*order: 1;/, 'the state mark goes after the title')
-  assert.match(block, /> span:first-child:not\(:has\(\*:not\(\[data-slot\]\)\)\) \{\s*display: none !important;/, 'an idle chat keeps no room for a mark')
+  assert.match(block, /> span:first-child:not\(:has\(\*:not\(\[data-slot\]\):where\(:not\(\[data-slot-item\]\)\)\)\) \{\s*display: none !important;/, 'an idle chat keeps no room for a mark')
   assert.match(css.slice(0, at), /\[data-sidebar-workspace-header\] > span,[^{]*\.kbpin_header \{\s*font-size: var\(--kbmob-t-row\) !important;/, 'the section names read at the chats\' size')
   assert.match(css.slice(0, at), /\[data-row-key\^="overflow:"\] \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, '« Show more chats » too')
   assert.doesNotMatch(block, /\[class[*^$|~]?=/, 'no engine class name')
