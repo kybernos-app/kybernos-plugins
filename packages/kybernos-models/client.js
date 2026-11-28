@@ -3054,7 +3054,7 @@ window.__ModuleLoader__.load({
         // Page header (Settings template 02/10): title 18/600, subtitle 13 at 6 px, next block at 20 px.
         '.kbm-page{box-sizing:border-box;width:100%;max-width:720px}',
         // The core plugin caps every child of a Settings section at 720 px; this page, with a table and a card grid, uses the room it has.
-        '[class$="_options"] [data-slot="settings.section"]>.kbm-page:has(.kbm-root.kbmp){max-width:1120px}',
+        '[class$="_options"] [data-slot="settings.section"] .kbm-page:has(.kbm-root.kbmp){max-width:1120px}',
         '.kbm-pagehead{margin:0 0 20px}',
         '.kbm-pagehead .kbm-sub{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:none}',
         "[data-slot=\"settings.section\"]:has(.kbm-page){width:100%;max-width:none}",

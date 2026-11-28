@@ -222,6 +222,21 @@ console.log('the one list')
     check('DOM probe (Complete mode): technical steps and interactive cards are all visible',
       !isHidden(complete.thinkingInline, selectorLines) && !isHidden(complete.thinkingMember, selectorLines) &&
       !isHidden(complete.bashTool, selectorLines) && !isHidden(complete.approvalNested, selectorLines) && !isHidden(complete.connectorNested, selectorLines))
+    {
+      // The new chat in the app: the examples of the picked type are the person's; the grid of types, the cloud line and the full app's chip are not.
+      const of = (kb, kids = []) => mkNode('div', { 'data-kb': kb }, kids)
+      const card = mkNode('button', { 'data-kb': 'newchat-example' })
+      const examples = of('newchat-examples', [card])
+      const types = of('newchat-visuals', [mkNode('button', { 'data-kb': 'newchat-visual' })])
+      const shelf = of('newchat-shelf', [types, examples])
+      const chosen = of('newchat-chosen', [mkNode('button', { 'data-kb': 'newchat-suggestion' })])
+      const cloud = of('newchat-cloud', [mkNode('button', { 'data-kb': 'newchat-cloud-open' })])
+      const dialog = of('newchat-example-layer', [of('newchat-example-dialog', [mkNode('button', { 'data-kb': 'newchat-example-use' }), mkNode('button', { 'data-kb': 'newchat-example-close' })])])
+      mkNode('html', {}, [mkNode('body', {}, [of('newchat', [chosen, shelf, cloud]), dialog])], [KABY_CLASS, MODE_CLASS])
+      const all = (n, out = [n]) => { for (const k of n.kids) all(k, out); return out }
+      check('DOM probe (app, new chat): the examples, their cards and their dialog are shown', [examples, card, ...all(dialog)].every((n) => !isHidden(n, selectorLines)), [examples, card, ...all(dialog)].filter((n) => isHidden(n, selectorLines)).map((n) => n.attrs['data-kb']))
+      check('DOM probe (app, new chat): the grid of types, the chip row of the full app and the Cloud Computer line stay out', [types, types.kids[0], chosen, chosen.kids[0], cloud, cloud.kids[0]].every((n) => isHidden(n, selectorLines)))
+    }
   }
   // no row of the hide list takes away something of the show list: a selector that equals a probe, or a prefix / substring selector that the probe's own value satisfies
   const attrOf = (s) => { const m = /^\[(data-[a-z-]+)(\^|\*|)="([^"]*)"\]$/.exec(s); return m === null ? null : { name: m[1], op: m[2], value: m[3] } }
@@ -468,7 +483,13 @@ console.log('the moments to ask for notifications')
     return { bridge, posted, doc, triggers, advance: (ms) => { clock += ms }, change: () => { if (observed !== null) observed([]) }, fire: () => { const f = timers.shift(); if (f) f() }, observing: () => observed !== null }
   }
   const t = T
-  check('the approval card is DSH\'s own slot or the connection card', t.KABY_APPROVAL === '[data-slot*="approval"], [data-kb="connector-ask"]')
+  check('the approval card is DSH\'s own card or slot, or the connection card', t.KABY_APPROVAL === '[data-approval-key], [data-slot*="approval"], [data-kb="connector-ask"]')
+  // Engine 0.2.3 draws its card as `<div data-approval-key>`: the `conversation.approval.card` slot makes no element, and `data-slot*="approval"` is only on the optional
+  // detail slot of a tool call. A card that asks about no tool call must ask too.
+  const own = make('undetermined')
+  own.doc.querySelector = (selector) => (selector.split(',').map((x) => x.trim()).includes('[data-approval-key]') ? {} : null)
+  own.change(); own.fire()
+  check('the engine\'s own card with nothing but its key asks (reason: approval)', own.posted.length === 1 && own.posted[0].why === 'approval', own.posted)
   const a = make('undetermined')
   a.change(); a.fire()
   check('a change of the page with no approval on it asks nothing', a.posted.length === 0 && a.observing())

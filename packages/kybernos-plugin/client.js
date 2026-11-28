@@ -6913,7 +6913,7 @@ const kbNcChapters = (bootIds, first, all) => {
  */
 const KB_NC_PHONE_SLIDER = ['doc', 'image', 'slides', 'sheet', 'video', 'automation']
 const KB_NC_PHONE_ORDER = ['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'model3d', 'game', 'website', 'app', 'miniapp', 'automation', 'team', 'skill', 'plugin']
-const KB_NC_PHONE_ADVANCED = ['model3d', 'app', 'team', 'skill', 'plugin']
+const KB_NC_PHONE_ADVANCED = ['app', 'team', 'skill', 'plugin']
 const KB_NC_PHONE_COUNT = 6
 const kbNcPhoneCards = (offered, simple, first) => {
   const has = Array.isArray(offered) ? offered : []
@@ -7518,7 +7518,8 @@ body{--kb-u:var(--dsh-content-font-size,13px)}
 [class*="collapsed"] .kb4-menu .kb4-ico{width:auto}
 [class*="collapsed"] [class*="panelRow"]:has([data-forge-glyph]){position:relative}
 [class*="collapsed"] [class*="panelRow"]:has([data-forge-glyph]) > [class*="panelTrailing"]{position:absolute;z-index:1;top:1px;inset-inline-end:1px;display:flex;align-items:center;justify-content:center;max-width:22px;pointer-events:none}
-[class*="collapsed"] [class*="panelRow"]:has([data-forge-glyph]) > [class*="panelTrailing"] [data-slot="sidebar.panellist.trailing"] > *{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:14px;max-width:22px;height:14px;padding:0 3px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:10px;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
+[class*="collapsed"] [class*="panelRow"]:has([data-forge-glyph]) > [class*="panelTrailing"] [data-slot="sidebar.panellist.trailing"] > :where(:not([data-slot-item])),
+[class*="collapsed"] [class*="panelRow"]:has([data-forge-glyph]) > [class*="panelTrailing"] [data-slot="sidebar.panellist.trailing"] > :where([data-slot-item]) > *{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:14px;max-width:22px;height:14px;padding:0 3px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:10px;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
 /* The goal-progress card is text in a card: in the 44 px icon rail only clipped fragments of it showed (A5-29). */
 [class*="collapsed"] .kbp-bar{display:none}
 .kb4-pagehead{font-size:14px;font-weight:700;letter-spacing:.02em;color:var(--dsw-alias-label-primary);padding:2px 0 12px}
@@ -7721,7 +7722,7 @@ body{--kb-u:var(--dsh-content-font-size,13px)}
 /* The box around our menu is one panel entry of the shell: its hover and « current page » tones painted a block behind every row, and its empty
    trailing box kept room at the right of them under a mouse. Our rows paint their own tones and take the full width. */
 [class*="panelEntry"]:has(.kb4-menu){background:transparent !important}
-[class*="panelRow"]:has(.kb4-menu) > [class*="panelTrailing"]:not(:has([data-slot] > *)){display:none !important}
+[class*="panelRow"]:has(.kb4-menu) > [class*="panelTrailing"]:not(:has([data-slot] > :where(:not([data-slot-item])), :where([data-slot-item]) > *)){display:none !important}
 .kb6-note{margin-top:16px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kb6-link{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:12.5px;color:var(--dsw-alias-brand-primary);text-decoration:none}
 .kb6-link:hover{text-decoration:underline}
@@ -30278,8 +30279,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // The host answers from its disk copy, else from the text shipped with the plugin: this never waits on the network.
     let kbNcCatData = null
     let kbNcCatLoad = null
-    const kbNcCatFetch = () => {
-      if (kbNcCatData !== null) return Promise.resolve(kbNcCatData)
+    const kbNcCatFetch = (again) => {
+      if (kbNcCatData !== null && again !== true) return Promise.resolve(kbNcCatData)
       if (kbNcCatLoad !== null) return kbNcCatLoad
       let req
       try { req = Promise.resolve(fetch('/kybernos/templates-catalogue', { cache: 'no-store', credentials: 'same-origin' })) } catch (e) { return Promise.resolve(null) }
@@ -30295,12 +30296,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const lastRef = React.useRef(undefined)
       React.useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false } }, [])
       React.useEffect(() => {
-        if (pair[0] !== null) return undefined
-        if (kbNcCatData !== null) { pair[1](kbNcCatData); return undefined }
         const prev = lastRef.current
         lastRef.current = chosen
-        if (prev !== undefined && (chosen === null || chosen === prev)) return undefined
-        kbNcCatFetch().then((c) => { if (aliveRef.current === true && c !== null) pair[1](c) })
+        if (pair[0] === null && kbNcCatData !== null) { pair[1](kbNcCatData); return undefined }
+        const picked = chosen !== null && chosen !== prev
+        // Read on mount; after a failed read, again at the next pick. A copy in which the host said a card picture of the picked type is not on this machine
+        // is read again too: the picture may have arrived since (the host's first load runs after a start).
+        const wanted = pair[0] === null ? prev === undefined || picked
+          : picked && pair[0].templates.some((e) => e.type === chosen && e.image !== undefined && e.image !== null && e.image.ready === false)
+        if (!wanted) return undefined
+        kbNcCatFetch(pair[0] !== null).then((c) => { if (aliveRef.current === true && c !== null) pair[1](c) })
         return undefined
       }, [chosen, pair[0]])
       return pair[0]
@@ -33156,14 +33161,17 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
    While one of them is open the cluster gives up its vertical clip and its fade; the horizontal clip stays, so a long title is still cut. */
 [class*="_titleCluster"]:has(.kbfold-pop,.kbct-menu,.kbtg-pop){overflow-y:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
 @media (min-width:701px){
-  html[data-kb-chat-fold="1"] [data-slot="conversation.session.header.actions"] > :not(.kbfold-root):not(:has([data-act="hangup-header"])){display:none!important}
+  /* Items of a list slot: direct children up to DSH 0.2.3-alpha.2, children of a « data-slot-item » wrapper from alpha.3. Both are named; :where keeps the weight. */
+  html[data-kb-chat-fold="1"] [data-slot="conversation.session.header.actions"] > :where(:not([data-slot-item])):not(.kbfold-root):not(:has([data-act="hangup-header"])),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.session.header.actions"] > :where([data-slot-item]) > :not(.kbfold-root):not(:has([data-act="hangup-header"])){display:none!important}
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="tabs"]{display:none!important}
   /* The header is a grid of two rows (the title, the tabs) at least 76 px high: with the tabs gone the title row used to stretch over both and the title slid down. It stays
      where it was (top row, its own height): folding no longer moves the title, nor the chat under it. */
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="titleRow"]{align-self:start}
   /* Under the composer, a folded chat keeps only what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
      waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip). The rest, « files to save » included, comes back with « Show chat tools ». */
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
   /* DSH's context ring (« 35 % ») sits beside the slot, with hashed class names only: it is the dock's own button that opens a card and draws a ring. */
   html[data-kb-chat-fold="1"] [data-composer-dock] > span:has(> button[aria-haspopup="dialog"] circle){display:none!important}
 }
@@ -33411,7 +33419,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
    · En-tête : titre 18/600, sous-titre 13 à 6 px du titre, premier bloc à 20 px du sous-titre.
      Les sections natives sont des colonnes flex à gap 12 : la marge de l'intro compense (-6 / +8).
    · Rayons : 10 px pour les contrôles (boutons, champs, sélecteurs), 14 px pour cartes et panneaux. */
-[class$="_options"] [data-slot="settings.section"]>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
+[class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
 [class$="_options"] :is(.kbm-btn,.kbm-pill){border-radius:10px}

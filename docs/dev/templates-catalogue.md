@@ -89,7 +89,11 @@ Read only, no origin guard needed (no write, nothing of the person's).
 
 - First load **20 s after the start** (DSH is not slowed down), then an hourly look at whether the copy is a day old.
 - After a miss (404, network, unreadable file) the server is asked again **6 hours** later. A catalogue the server has not published yet is a quiet 404.
-- Pictures are loaded in small paced batches; three batches in a row that bring nothing stop the picture loading until the next retry.
+- Pictures are loaded in small paced batches. A picture the first source does not have (404 or 410) is passed over and the others load. Only three batches in a
+  row with a **silent** source (down, timed out, 429, 5xx, a redirect) stop the loading until the next retry. Until 2026-11-28 any three empty batches stopped
+  it: catalogue v18 lists 36 card and large pictures the public bucket does not have, the slides ones first, so a new machine got no card picture at all.
+- A copy still fresh but with pictures missing on this machine is completed **once per start**: only the holes are asked.
+- The page reads the catalogue again, when a type is picked, if the copy it holds says a card picture of that type is not on this machine yet.
 - `KYBERNOS_NO_TEMPLATES_LOAD=1` switches the background load off (tests, an offline machine). The routes still answer from disk and from the shipped text.
 
 ## What the page shows

@@ -263,7 +263,8 @@ const extractWritePaths = (name, args) => {
   const a = isObj(args) ? args : {}
   const out = []
   if (name === 'apply_patch') {
-    for (const m of str(a.input ?? a.patch).matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) {
+    // the engine trims a header line before reading it: blanks before « *** » must not hide a file
+    for (const m of str(a.input ?? a.patch).matchAll(/^[\s\u0085]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) {
       const p = m[1].trim()
       if (p !== '') out.push(p)
     }

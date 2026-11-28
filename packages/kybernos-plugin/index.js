@@ -11710,7 +11710,7 @@ function boot(ctx) {
       // 40 journaux les plus récents, et on retient la mention à l'horodatage
       // d'événement le plus récent — jamais le mtime du journal.
       const ART_ORIGIN_JOURNAL_CAP = 40
-      const ART_ORIGIN_WRITE_TOOLS = ['write', 'edit', 'Write', 'Edit', 'str_replace_editor', 'str_replace_based_edit_tool', 'notebook_edit', 'present', 'dsh_im_return_file', 'workspace_files_write']
+      const ART_ORIGIN_WRITE_TOOLS = ['write', 'edit', 'apply_patch', 'Write', 'Edit', 'str_replace_editor', 'str_replace_based_edit_tool', 'notebook_edit', 'present', 'dsh_im_return_file', 'workspace_files_write']
       const artifactOrigin = async (args) => {
         try {
           const p = args !== null && args !== undefined && typeof args.path === 'string' ? args.path : ''

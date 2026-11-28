@@ -95,7 +95,7 @@ export function classifyTool(name) {
   if (/^(create_goal|update_goal|get_goal)$/.test(name) === true) return { kind: 'goal', op: name.slice(0, name.indexOf('_')) }
   if (/^(schedule_|automation_)/.test(name) === true) return { kind: 'automation', op: name }
   if (name === 'bash' || name === 'job_output' || name === 'job_kill' || name === 'job_list') return { kind: 'work', group: 'command' }
-  if (name === 'edit' || name === 'write') return { kind: 'work', group: 'edit' }
+  if (name === 'edit' || name === 'write' || name === 'apply_patch') return { kind: 'work', group: 'edit' }
   if (name === 'read' || name === 'read_image' || name === 'glob' || name === 'grep') return { kind: 'work', group: 'read' }
   if (name === 'web_fetch' || name === 'web_search') return { kind: 'work', group: 'web' }
   const wkr = /^subagent_([a-z0-9_]+)$/.exec(name)
@@ -105,6 +105,13 @@ export function classifyTool(name) {
   }
   if (/^(spawn_teammate|send_message|wait_agent|list_agents|team_task_|subagent)/.test(name) === true) return { kind: 'work', group: 'crew' }
   return { kind: 'work', group: 'other' }
+}
+
+/** The files an `apply_patch` call names (DSH 0.2.3-alpha.3), from the headers of its patch, as one line; null when none. Never a line of the patch. */
+const patchTarget = (args) => {
+  const headers = String(typeof args.input === 'string' ? args.input : '').matchAll(/^[\s\u0085]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)
+  const files = [...new Set([...headers].map((m) => m[1].trim()))].filter((f) => f !== '')
+  return files.length === 0 ? null : files.join(', ')
 }
 
 export const permissionOutcome = (o) => {
@@ -347,7 +354,8 @@ export function deriveStory(events, opts) {
         lastWork.endAt = at
         let item = null
         if (lastWork.items.length < MAX_ITEMS) {
-          item = { name: name, at: at, durMs: null, error: false, target: clip(str(args !== null ? (args.path || args.file_path || args.command || args.url || args.query || args.pattern || null) : null), 160) }
+          const named = args === null ? null : name === 'apply_patch' ? patchTarget(args) : (args.path || args.file_path || args.command || args.url || args.query || args.pattern || null)
+          item = { name: name, at: at, durMs: null, error: false, target: clip(str(named), 160) }
           lastWork.items.push(item)
         }
         if (callId !== null) pending[callId] = { work: lastWork, item: item }

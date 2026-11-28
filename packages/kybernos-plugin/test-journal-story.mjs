@@ -260,4 +260,12 @@ assert.equal(wkStory.stats.workerMs, 4000)
 assert.equal(wkStory.workers.length, 1)
 ok('external worker calls become worker moments enriched by optional RunBinding metadata, while subagent_fork stays internal work')
 
+// `apply_patch` (DSH 0.2.3-alpha.3): an edit, named by its files and never by its text.
+assert.equal(classifyTool('apply_patch').group, 'edit')
+const patched = deriveStory([call(0, 'ap', 'apply_patch', { input: '*** Begin Patch\n*** Add File: docs/a.md\n+SECRET-LINE\n  *** Delete File: b.js\n*** End Patch' })], { sessionId: 's', runs: [] })
+assert.equal(patched.moments[0].counts.edit, 1)
+assert.equal(patched.moments[0].items[0].target, 'docs/a.md, b.js')
+assert.equal(deriveStory([call(0, 'ap', 'apply_patch', { input: 'rubbish SECRET-LINE' })], { sessionId: 's', runs: [] }).moments[0].items[0].target, null)
+ok('a patch is an edit that names its files')
+
 console.log('\n' + pass + ' groups passed')
