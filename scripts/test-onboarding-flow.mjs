@@ -11,9 +11,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadPacks } from '../packages/kybernos-plugin/domain-pack.mjs'
 
 let JSDOM
+let VirtualConsole
 for (const entry of [process.env.KYBERNOS_JSDOM, 'jsdom', join(homedir(), 'kybernos-projects/kybernos-server/node_modules/jsdom/lib/api.js')]) {
   if (typeof entry !== 'string' || entry === '' || (entry.startsWith('/') && !existsSync(entry))) continue
-  try { const m = await import(entry.startsWith('/') ? pathToFileURL(entry).href : entry); JSDOM = m.JSDOM || (m.default && m.default.JSDOM) } catch (e) { JSDOM = undefined }
+  try { const m = await import(entry.startsWith('/') ? pathToFileURL(entry).href : entry); JSDOM = m.JSDOM || (m.default && m.default.JSDOM); VirtualConsole = m.VirtualConsole || (m.default && m.default.VirtualConsole) } catch (e) { JSDOM = undefined }
   if (JSDOM !== undefined) break
 }
 if (JSDOM === undefined) { console.log('SKIPPED: the first run on a DOM — jsdom not found (KYBERNOS_JSDOM=<path of its entry> plays it)'); process.exit(0) }
@@ -38,8 +39,13 @@ const rawName = (c) => c.body.name || (c.body.task && c.body.task.name) || c.bod
 
 /** One run: a page, a host that records every call, and the controls a person has. */
 const run = async (opts = {}) => {
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1:3080/', pretendToBeVisual: true })
+  // `navigations` counts what jsdom refuses to follow: the app's own `kybernos://signin` asked by the page.
+  const navigations = []
+  const virtualConsole = new VirtualConsole()
+  virtualConsole.on('jsdomError', (e) => { if (/navigation/i.test(String(e.message))) navigations.push(e.message) })
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1:3080/', pretendToBeVisual: true, virtualConsole })
   const win = dom.window
+  if (opts.userAgent !== undefined) Object.defineProperty(win.navigator, 'userAgent', { value: opts.userAgent, configurable: true })
   win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   const calls = []
   const sent = []
@@ -55,6 +61,7 @@ const run = async (opts = {}) => {
     '/kybernos/onboarding/suggest': () => (opts.suggest !== undefined ? opts.suggest : { ok: false, error: 'timeout' }),
     '/kybernos-cloud/memory/add': () => ({ ok: true, memory: { id: 5 } }),
     '/kybernos-cloud/status': () => ({ ok: true, connected: opts.ready === 'cloud', state: { models: { count: 3, cheapest: 'small' } } }),
+    ...(opts.server !== undefined ? { '/kybernos-cloud/server': () => opts.server } : {}),
   }
   const host = {
     call: async (name, args) => {
@@ -101,7 +108,7 @@ const run = async (opts = {}) => {
     await settle()
     await click(byText(T('free.go')) || $$('button.kb-ob-primary').pop())
   }
-  return { win, S, $, $$, text, T, click, byText, calls, installs, posted, sent, api, field, goal, freeModels, close: () => wizard.close() }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, freeModels, close: () => wizard.close() }
 }
 
 /* ── 1. A first run signed in: nothing installed before the tap, a switched-off row stays out ── */
@@ -244,6 +251,21 @@ const run = async (opts = {}) => {
   eq('the other ways stay', r.byText(r.T('si.other')) !== undefined, true)
   await r.click(r.$('[data-ob-first="approve"]'))
   eq('the button starts the pairing', r.calls.filter((c) => c.path === '/kybernos-cloud/start').length, 1)
+}
+
+/* ── 8b. The phone app with its own sign-in screen (`signin` in KybernosCaps): nothing is finished in a browser, no code is started ── */
+{
+  const app = 'Mozilla/5.0 (Linux; Android 14) KybernosHost/0.1.0 (android) KybernosCaps/where,signin'
+  const starts = (r) => r.calls.filter((c) => c.path === '/kybernos-cloud/start').length
+  const web = await run({})
+  eq('in a browser the line says where the sign-in finishes', web.text().includes(web.T('si.browser')), true)
+  const r = await run({ userAgent: app, server: { ok: true, source: 'env', server: { id: 'test' } } })
+  eq('in the app there is no « in your browser » line', r.text().includes(r.T('si.browser')), false)
+  await r.click(r.byText(r.T('si.email'))); await settle()
+  eq('on the app\'s server the app\'s screen is asked, and no code is started', [r.navigations.length, starts(r)], [1, 0])
+  const other = await run({ userAgent: app, server: { ok: true, source: 'registry', server: { id: 'acme' } } })
+  await other.click(other.byText(other.T('si.email'))); await settle()
+  eq('on another server the code stays', [other.navigations.length, starts(other)], [0, 1])
 }
 
 /* ── 9. One « Skip » a screen ── */

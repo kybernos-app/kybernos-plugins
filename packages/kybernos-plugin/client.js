@@ -42342,7 +42342,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
       const shellSigns = () => {
         try {
-          const ua = String(navigator.userAgent)
+          const ua = String(win.navigator.userAgent)
           const m = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/.exec(ua)
           return /\bKybernosHost\/\S+ \((ios|android)\)/.test(ua) && m !== null && m[1].split(',').indexOf('signin') >= 0
         } catch (e) { return false }
@@ -42370,7 +42370,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (shellSigns() === true) {
           const at = await call('/kybernos-cloud/server', 'GET')
           const onApp = at === null || at.ok !== true || at.source === 'env' || (at.server !== null && typeof at.server === 'object' && at.server.id === 'kybernos-cloud')
-          if (onApp) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the code below */ } }
+          if (onApp) { try { win.location.assign('kybernos://signin'); return } catch (e) { /* the code below */ } }
         }
         S.error = null; S.pairing = null
         show('wait')
@@ -42686,7 +42686,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         g.setAttribute('data-ob-first', 'google')
         add(box, g, second(T('si.apple'), () => signIn('apple'), 'apple'), second(T('si.email'), () => signIn('email'), 'mail'))
         if (S.siNote !== null) add(box, note(S.siNote, 'bad'))
-        else add(box, note(T('si.browser')))
+        // not in the phone app that has its own sign-in screen: nothing is finished in a browser there
+        else if (shellSigns() !== true) add(box, note(T('si.browser')))
         return add(box, link(T('si.other'), () => show('other')))
       }
       const option = (ico, title, sub, onClick) => {
