@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workers Metaharness — Maquette interactive</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="prototype">
+<header class="review-bar">
+<div class="review-brand"><div class="brand-mark">K</div><div><div class="review-title">Workers · Metaharness</div><div class="review-sub">Maquette d’étude · 25 novembre 2026</div></div></div>
+<nav class="surface-nav" aria-label="Surfaces de la maquette">
+<button class="surface-btn active" data-action="view" data-view="overview">Vue d’ensemble</button>
+<button class="surface-btn" data-action="view" data-view="accounts">Comptes &amp; modèles</button>
+<button class="surface-btn" data-action="view" data-view="agents">AI Agents</button>
+<button class="surface-btn" data-action="view" data-view="chat">Chat &amp; sélecteur</button>
+<button class="surface-btn" data-action="view" data-view="runs">Runs &amp; continuité</button>
+</nav>
+<div class="review-tools"><button class="tool-btn" data-action="notes">Décisions</button><button class="tool-btn" data-action="theme">Thème</button><button class="tool-btn" data-action="viewport"><span id="viewport-label">Mobile</span></button></div>
+</header>
+<div class="prototype-strip"><strong>Prototype</strong><span>Données fictives · aucune commande ni authentification réelle.</span><button class="strip-reset" data-action="reset">Réinitialiser</button></div>
+<main class="stage"><div class="app-frame" id="app-frame"><aside class="app-sidebar" id="app-sidebar"></aside><section class="app-main"><header class="app-topbar" id="app-topbar"></header><div class="screen" id="screen"></div></section></div></main>
+</div>
+<div id="overlay-root"></div><div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
