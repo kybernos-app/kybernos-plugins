@@ -2357,6 +2357,18 @@ if (React === null) {
     check('a segmented control never has more than four options, and a select is only used from five (the rule of the page)', segs.length > 8 && segs.every((n) => n >= 2 && n <= 4), segs)
   }
 
+  {
+    // The notification counters are drawn by the floating Widget (kybernos-pulse, which marks <html>): without it, e.g. while it is « in development », nothing about them is offered.
+    const effects = () => render({ ...real.DEF, mode: 'dark' }, 'effets')
+    const without = effects()
+    const prevRoot = globalThis.document.documentElement
+    globalThis.document.documentElement = { getAttribute: (k) => (k === 'data-kbpu' ? 'on' : null), classList: { contains: () => false }, setAttribute: () => {}, removeAttribute: () => {} }
+    let withIt = ''
+    try { withIt = effects() } finally { globalThis.document.documentElement = prevRoot }
+    check('Effects without the Widget: no « Notifications » section, no counters switch, no pointer to Settings › Widget', !/Compteurs de notifications|Réglages › Widget|>Notifications</.test(without) && /Barres au survol/.test(without))
+    check('...with the Widget running: the section, its pointer and the switch are back', ['Compteurs de notifications', 'Réglages › Widget', 'Notifications'].every((t) => withIt.includes(t)))
+  }
+
   // The accessibility table must measure the ACTIVE scheme.
   const rowRatio = (html, label) => {
     const m = new RegExp(label + '[^]*?kbth-a11y-ratio">([0-9.]+):1').exec(html)

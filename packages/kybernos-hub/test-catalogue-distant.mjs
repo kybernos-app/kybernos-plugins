@@ -13,6 +13,7 @@ import { assemblerRelease, decrireArchive, genererCles, idDeCle, octetsDe, signe
 const ICI = dirname(fileURLToPath(import.meta.url))
 const CLI = join(ICI, '..', '..', 'scripts', 'catalog-release.mjs')
 const embarque = JSON.parse(readFileSync(join(ICI, 'catalog.json'), 'utf8'))
+const publies = embarque.modules.filter((m) => m.defaut !== 'developpement')   // a release does not name what is in development
 let echecs = 0
 let total = 0
 const ok = (nom, cond, detail) => { total += 1; if (cond) console.log('  ✓ ' + nom); else { echecs += 1; console.log('  ✗ ' + nom + (detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 220) : '')) } }
@@ -58,10 +59,11 @@ const mal = octetsDe({ ...bon, schema: 9 })
 ok('a signed document of the wrong shape is refused too (a signature is not a licence to be malformed)', evaluer({ octets: mal, signature: signer(mal, A.privatePem), cles, versionSuite: '1.0.0' }).erreur === 'forme')
 
 console.log('the catalogue the panel shows')
-ok('with a signed newer release, its catalogue and its source', catalogueEffectif({ embarque, evaluation: v110 }).source === 'signe' && catalogueEffectif({ embarque, evaluation: v110 }).suite.plusRecent === true && catalogueEffectif({ embarque, evaluation: v110 }).modules.length === embarque.modules.length)
+ok('with a signed newer release, its catalogue and its source', catalogueEffectif({ embarque, evaluation: v110 }).source === 'signe' && catalogueEffectif({ embarque, evaluation: v110 }).suite.plusRecent === true && catalogueEffectif({ embarque, evaluation: v110 }).modules.length === publies.length)
 ok('with nothing or a refusal, the shipped one', catalogueEffectif({ embarque, evaluation: null }).source === 'embarque' && catalogueEffectif({ embarque, evaluation: { ok: false, erreur: 'signature' } }).source === 'embarque' && catalogueEffectif({ embarque, evaluation: undefined }).modules === embarque.modules)
 ok('the archive for a platform, or null', archivePour(v110.doc, 'mac').nom === 'kybernos-1.1.0-mac.tar.gz' && archivePour(v110.doc, 'linux') === null && archivePour(null, 'mac') === null)
-ok('release notes ride along when given, and only then', release('1.1.0', { notes: { 'kybernos-auto': [{ fr: 'Sonde avant routage.', en: 'Probe before routing.' }] } }).catalogue.modules.find((m) => m.id === 'kybernos-auto').notes.length === 1 && release('1.1.0').catalogue.modules.every((m) => m.notes === undefined))
+ok('a release carries no card of the core: each copy adds its own', embarque.fonctions.length > 0 && release('1.1.0').catalogue.fonctions === undefined)
+ok('release notes ride along when given, and only then', release('1.1.0', { notes: { [publies[0].id]: [{ fr: 'Sonde avant routage.', en: 'Probe before routing.' }] } }).catalogue.modules.find((m) => m.id === publies[0].id).notes.length === 1 && release('1.1.0').catalogue.modules.every((m) => m.notes === undefined))
 
 console.log('the publishing CLI')
 const tmp = mkdtempSync(join(tmpdir(), 'kb-release-'))

@@ -581,13 +581,15 @@ window.__ModuleLoader__.load({
               if (!stopped) timer = window.setTimeout(loop, document.hidden ? POLL_HIDDEN_MS : POLL_MS)
             }
             const onWake = () => { if (!document.hidden) void refresh() }
+            // Says the Widget runs: the Theme offers its « Notification counters » only then.
+            try { document.documentElement.setAttribute('data-kbpu', 'on') } catch (e) { /* the mark is optional */ }
             // The Theme switches the counters on or off without a new poll: it says so with a window event (`kb-counters-change`), and the attribute holds the value.
             const onCounters = () => applyBadge(store.get())
             window.addEventListener('kb-counters-change', onCounters)
             document.addEventListener('visibilitychange', onWake)
             window.addEventListener('focus', onWake)
             void loop()
-            return () => { stopped = true; if (timer !== null) window.clearTimeout(timer); unsub(); window.removeEventListener('kb-counters-change', onCounters); document.removeEventListener('visibilitychange', onWake); window.removeEventListener('focus', onWake); clearBadge(); closeFloating() }
+            return () => { stopped = true; if (timer !== null) window.clearTimeout(timer); unsub(); window.removeEventListener('kb-counters-change', onCounters); document.removeEventListener('visibilitychange', onWake); window.removeEventListener('focus', onWake); clearBadge(); closeFloating(); try { document.documentElement.removeAttribute('data-kbpu') } catch (e) { /* ignore */ } }
           }, 'kybernos-pulse: follow the runs')
           ctx.inject(['slots'], (scope) => { mountPage(ctx, scope || {}) })
         } catch (e) { /* optional */ }

@@ -29,7 +29,8 @@ const complet = () => ({ deps: Object.fromEntries(noms.map((n) => [n, 'link:/som
 console.log('what the machine is meant to have')
 {
   const tout = nomsVoulus({ noms, manifeste, brut: null })
-  check('no activation file: everything is wanted (as the robot does)', tout.size === noms.length)
+  const enDev = catalogue.modules.filter((m) => m.defaut === 'developpement').map((m) => m.nom)
+  check('no activation file: everything but what is in development is wanted (as the robot does)', tout.size === noms.length - enDev.length && enDev.every((n) => !tout.has(n)))
   check('no manifest to read the defaults from: everything is wanted too', nomsVoulus({ noms, manifeste: null, brut: { actives: [] } }).size === noms.length)
   const sans = nomsVoulus({ noms, manifeste, brut: { actives: [], desactives: [nom('kybernos-slides')] } })
   check('a module switched off in the Suite is not wanted', !sans.has(nom('kybernos-slides')) && sans.has(nom('kybernos-hub')) && sans.has(nom('kybernos-plugin')))
@@ -40,9 +41,9 @@ console.log('what the machine is meant to have')
   // The same answer as the robot's own rule (a bundle cannot import scripts/, so the few lines are repeated: this keeps them honest).
   const socle = manifeste.socle.bundles.map((b) => b.nom)
   const satellites = manifeste.satellites.bundles
-  const cas = [{ actives: [] }, { actives: [nom('kybernos-auto')] }, { actives: [nom('kybernos-models')], desactives: [nom('kybernos-flow')] }, { actives: socle }, [nom('kybernos-slides')]]
+  const cas = [{ actives: [] }, { actives: [nom('kybernos-auto')] }, { actives: [nom('kybernos-models')], desactives: [nom('kybernos-flow')] }, { actives: socle }, [nom('kybernos-slides')], { actives: [nom('kybernos-auto')], developpement: [nom('kybernos-auto'), nom('kybernos-pulse')] }]
   const pareil = cas.every((brut) => JSON.stringify([...nomsVoulus({ noms, manifeste, brut })].sort()) === JSON.stringify([...new Set(moteur.activesResolues({ brut, satellites, socle }))].sort()))
-  check('it agrees with scripts/lifecycle-engine.mjs (activesResolues) on 5 shapes of file', pareil)
+  check('it agrees with scripts/lifecycle-engine.mjs (activesResolues) on 6 shapes of file', pareil)
 }
 
 console.log('what is reported')

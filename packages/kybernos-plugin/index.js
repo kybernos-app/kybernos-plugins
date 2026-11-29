@@ -59,6 +59,7 @@ const kbQueueFn = (name) => (kbQueueMod !== null && kbQueueMod !== undefined && 
 import { makeLedger as makeSuggestionLedger } from './suggestions.mjs'
 import { loadPacks as loadDomainPacks, domainOfProfil, packsOf, CORE_POINTS } from './domain-pack.mjs'
 import { fetchArchiveBytes, fetchCatalogueSources, handleThemes, readThemes, themeTarget, verifyArchive } from './theme-installer.mjs'
+import { featureOn } from './feature-switch.mjs'
 import { coverFile, photoFile, previewFolder, readNext, readShipped } from './themes-shipped.mjs'
 const pluginDir = dirname(fileURLToPath(import.meta.url))
 // ── Le filet du compactage, sans retouche du moteur (23/09/2026) ────────────
@@ -12335,6 +12336,21 @@ function boot(ctx) {
       // writes or forgets a record, and manages the source list. The package itself enters the profile through DSH's own manager, in the
       // page — this route never writes the profile (INT1, plugin-contract.md:562). The guards are the existing ones, in their order.
       const themesStore = () => ({ dir: nodePathJoin(String(dshHomeSync()), 'kybernos') })
+      // The switches of the core (features.json, feature-switch.mjs): parts of this bundle that are off until switched on, Templates among
+      // them. Read at each question, from the activation file the robot writes; the page asks before it draws anything of such a part.
+      const featuresNow = () => {
+        let features = null
+        let brut = null
+        try { features = JSON.parse(readFileSync(pluginDir + '/features.json', 'utf8')).features } catch (e) { /* unreadable: no switch is on */ }
+        try { brut = JSON.parse(readFileSync(nodePathJoin(themesStore().dir, 'satellites-actives.json'), 'utf8')) } catch (e) { /* no file: the defaults */ }
+        return Object.fromEntries(Object.keys(features ?? {}).map((id) => [id, featureOn({ features, brut, id })]))
+      }
+      const templatesOff = () => featuresNow().templates !== true
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/features', handler: (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        if (sameOriginLax(req) !== true) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        sendJson(res, 200, { ok: true, features: featuresNow() })
+      } }), 'kybernos: route features')
       // The TRANSPORT of the declared sources (M16): the person's bounded https list is read from the record file and its bytes
       // fetched through A6:43's bounded rules before the route body runs. A dead address is a `refused` line on the page, never a
       // 5xx and never a boot dependency; no source costs no request. The archive half of `install` is fetched from the address the
@@ -12377,6 +12393,8 @@ function boot(ctx) {
         // No outbound request for a caller the route will refuse anyway: the origin is checked first, and a write needs the signed
         // session. handleThemes runs the same guards in their frozen order; this only keeps a refused caller from spending the fetch.
         const mayRead = (req.method === 'POST' ? sameOriginStrict(req) : sameOriginLax(req)) === true && (req.method !== 'POST' || writeGuard(req) === null)
+        // Templates switched off: nothing is read, fetched or written. A refused caller, or another method, still gets the usual refusal, below.
+        if (mayRead && (req.method === 'GET' || req.method === 'POST') && templatesOff()) return sendJson(res, 404, { ok: false, error: 'templates-off' })
         if (mayRead && (req.method === 'GET' || action === 'refresh' || action === 'install')) ports.catalogues = await themesCatalogues(dir)
         if (mayRead && req.method === 'POST' && action === 'install') {
           const target = themeTarget(dir, ports.catalogues, typeof body.id === 'string' ? body.id : '', body.version)
@@ -12397,6 +12415,7 @@ function boot(ctx) {
         try {
           if (req.method !== 'GET') { res.writeHead(405); res.end(''); return }
           if (sameOriginLax(req) !== true) { res.writeHead(403); res.end(''); return }
+          if (templatesOff()) { res.writeHead(404); res.end(''); return }
           const q = new URL(req.url || '/', 'http://localhost').searchParams
           const file = coverFile(pluginDir + '/themes', { id: q.get('id') ?? undefined, next: q.get('next') ?? undefined })
           if (file === null) { res.writeHead(404); res.end(''); return }

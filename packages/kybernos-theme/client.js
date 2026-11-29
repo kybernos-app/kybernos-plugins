@@ -957,6 +957,8 @@ window.__ModuleLoader__.load({
         // (owner's call, 2026-11-24); personal like the pills: never in a theme, a vibe or the dice. Banners and the floating window are not part of it.
         notifCounters: 'hidden'
       }
+      /** The floating Widget (kybernos-pulse) marks <html> with `data-kbpu="on"` while it runs. It is what draws the notification counters, so their setting is offered only with it. Never throws. */
+      const widgetRuns = () => { try { return document.documentElement.getAttribute('data-kbpu') === 'on' } catch (e) { return false } }
       const ENUMS = { glassEffect: ['frosted', 'liquid'], bgFit: ['cover', 'fill', 'center', 'stretch'], radius: ['sharp', 'standard', 'soft'], focusRing: ['accent', 'double', 'thick'], iconSet: ICON_SET_IDS, sideTone: ['auto', 'darker', 'lighter', 'tinted'], shadow: ['none', 'soft'], replyBg: ['none', 'card', 'outline', 'tint'],
         tabsNav: ['tabs', 'list'], rowsLayout: ['stacked', 'inline'], rowsDescription: ['below', 'info'], helpButton: ['boxed', 'bare', 'named'], cardsFrame: ['boxed', 'flat'], chipsStyle: ['pill', 'plain'], groupTitles: ['shown', 'hidden'],
         drawerSize: ['standard', 'large'], drawerPanels: ['shown', 'hidden'], composerSize: ['standard', 'large'], newChatCards: ['slider', 'grid', 'hidden'], rating: ['stars', 'thumbs'], messageSize: ['compact', 'standard', 'large', 'xlarge'], notifCounters: ['shown', 'hidden'] }
@@ -5740,8 +5742,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           toggle(kt('Pastilles d’état', 'Status pills'), S.wgSessions, () => commit({ wgSessions: !S.wgSessions }), kt('Enregistré, synchro, revue, mémoire, leçons.', 'Saved, sync, review, memory, lessons.')),
           toggle(kt('Changements', 'Changes'), S.wgChanges, () => commit({ wgChanges: !S.wgChanges }), kt('Où en est le travail de cette conversation.', 'Where the work of this chat stands.')),
           toggle(kt('Usage', 'Usage'), S.wgUsage, () => commit({ wgUsage: !S.wgUsage }), kt('Quelle part de ton forfait est utilisée, ou ce que coûte la session.', 'How much of your plan is used, or what the session costs.')),
-          sech(kt('Notifications', 'Notifications'), kt('Les bannières du système et la fenêtre flottante ne changent pas : elles se règlent dans Réglages › Widget.', 'System banners and the floating window do not change: they are set in Settings › Widget.')),
-          toggle(kt('Compteurs de notifications', 'Notification counters'), S.notifCounters === 'shown', () => commit({ notifCounters: S.notifCounters === 'shown' ? 'hidden' : 'shown' }), kt('Le nombre entre parenthèses dans le titre de l’onglet, et le badge sur l’icône de l’appli (Dock).', 'The number in brackets in the tab title, and the badge on the app icon (Dock).')))
+          // No Widget (it is « in development »): neither the counters, which it draws, nor the pointer to its Settings page.
+          widgetRuns() ? sech(kt('Notifications', 'Notifications'), kt('Les bannières du système et la fenêtre flottante ne changent pas : elles se règlent dans Réglages › Widget.', 'System banners and the floating window do not change: they are set in Settings › Widget.')) : null,
+          widgetRuns() ? toggle(kt('Compteurs de notifications', 'Notification counters'), S.notifCounters === 'shown', () => commit({ notifCounters: S.notifCounters === 'shown' ? 'hidden' : 'shown' }), kt('Le nombre entre parenthèses dans le titre de l’onglet, et le badge sur l’icône de l’appli (Dock).', 'The number in brackets in the tab title, and the badge on the app icon (Dock).')) : null)
 
         // Icons: one select; the nine entries drawn at rest and in colour.
         const advIcones = h('div', { className: 'kbth-sec', 'data-kb': 'theme-icons' },

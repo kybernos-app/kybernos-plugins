@@ -230,7 +230,7 @@ export function monterSuite (webServer, deps, liens = {}) {
     try {
       if (action === 'installer') {
         const r = await installer({ catalogue: deps.catalogue, brut: lire(), id, ecrire: deps.ecrireActivation, executer: deps.executer })
-        return envoyer(res, r.ok ? 200 : (r.error === 'unknown-module' ? 404 : 500), r)
+        return envoyer(res, r.ok ? 200 : (r.error === 'unknown-module' ? 404 : r.error === 'in-development' ? 403 : 500), r)
       }
       if (action === 'activer' || action === 'desactiver') {
         const b = basculer({ catalogue: deps.catalogue, brut: lire(), id, actif: action === 'activer' })

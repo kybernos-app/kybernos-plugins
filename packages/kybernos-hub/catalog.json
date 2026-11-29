@@ -961,7 +961,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 76,
       "promesse": {
         "fr": "Routage Auto : choisit un modèle de ta liste selon la classe de la demande.",
@@ -2915,7 +2915,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": null,
+      "defaut": "developpement",
       "poids_ko": 81,
       "promesse": {
         "fr": "Te dit quand une automatisation est terminée, a échoué ou attend ton accord : une fenêtre flottante, une bannière et un badge, chacun avec un lien pour revenir dans Kybernos.",
@@ -3333,7 +3333,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 44,
       "promesse": {
         "fr": "Index documentaire local et wiki Markdown tenu à jour (.md, .txt, .csv, .docx, .pdf) avec passages citables pour Kaby et l’Accueil client.",
@@ -3367,6 +3367,20 @@
           "fr": "Tout reste sur cet ordinateur, sans serveur externe ni clé supplémentaire. Les fichiers secrets (.env, clés privées) sont ignorés automatiquement.",
           "en": "Everything stays on this computer, with no external server or extra key. Secret files (.env, private keys) are skipped automatically."
         }
+      }
+    }
+  ],
+  "fonctions": [
+    {
+      "id": "templates",
+      "titre": "Templates",
+      "glyphe": "bricks",
+      "famille": "create",
+      "version": "1.0.0",
+      "defaut": "developpement",
+      "promesse": {
+        "fr": "Installe un espace de travail prêt pour un métier : sa page de réglages, sa galerie et les modèles proposés ailleurs dans l’application.",
+        "en": "Installs a ready-made workspace for a trade: its Settings page, its gallery and the templates offered elsewhere in the app."
       }
     }
   ]
