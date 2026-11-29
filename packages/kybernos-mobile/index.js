@@ -176,7 +176,7 @@ export function serveNotices (req, res, dir = process.env.KB_RUNTIME) {
 }
 
 // ── The remote half: QR pairing and the relay link ───────────────────────────────────────────────────────────────────
-// Its routes are the person's gestures (the « Phone and channels » screen: the account menu's window and Settings › Phone and channels). They are registered here,
+// Its routes are the person's gestures (the Settings › Remote control page). They are registered here,
 // synchronously and behind the Host and Origin fences, but their answers come from `remote-mount.mjs`, loaded lazily
 // and inside its own try/catch: a failure there can never reach the phone layout above or stop DSH from starting.
 export const REMOTE_PREFIX = '/kybernos-mobile/remote/'

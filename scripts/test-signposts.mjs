@@ -65,7 +65,8 @@ const PLACES = {
   usage: [],
   widget: [],
   'activity log': ['journal d’activité'],
-  'phone and channels': ['téléphone et canaux'],
+  'remote control': ['contrôle à distance'],
+  'kaby connect': [],
   'remote connection': ['connexion à distance'],
 }
 // A page that lives INSIDE another one under the same name as a page of the menu (a tab or a row, not a second entry): the Voice
@@ -152,7 +153,7 @@ console.log('the checker')
   check('it refuses a card taken for a page (Kybernos Settings, Starter kit, Mobile)', bad('Settings → Kybernos Settings → Starter kit → Open') && bad('the Settings › Mobile page') && bad('Settings → Starter kit'))
   check('it refuses a page of the menu put inside another one', bad('Settings › General › Usage') && bad('Réglages › Appels › Atlas'))
   check('it refuses a sidebar that has a Kybernos level', bad('Sidebar › Kybernos › Skills') && bad('Barre latérale › Kybernos'))
-  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Phone and channels and the sidebar') && !bad('Sidebar › Skills'))
+  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Remote control and the sidebar') && !bad('Sidebar › Skills'))
   check('it leaves System Settings and the Composio dashboard alone', !bad('Screen Recording (System Settings > Privacy)') && !bad('Menu Settings ▸ API Keys, then Generate new key.') && !bad('Right sidebar › Files tab'))
   check('it leaves the label of a link that ends with its chevron alone, and still refuses a signpost that names nothing real', !bad("'kbld.settings': { kybernos: 'Réglages ›', en: 'Settings ›' },") && bad('Open Settings › and tick the goals') && bad("tick some goals (Settings › Profile) or install"))
   check('it names the places that do not exist', goneOfLine('Kybernos menu › Dashboards').length > 0 && goneOfLine('Phone button at the bottom of the sidebar').length > 0 && goneOfLine('Menu › Search everywhere').length > 0 && goneOfLine('Sidebar › Skills').length === 0)

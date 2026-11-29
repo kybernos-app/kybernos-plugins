@@ -316,7 +316,7 @@ eq('the verdict follows the last value even while the catalog reloads (no flicke
   eq('it can be dismissed for the rest of the page (no nag on every chat)', /kbNoModelAway/.test(card), true)
   eq('and it carries a hook for the checks', /'data-kb': 'no-model'/.test(card), true)
   eq('the wizard\'s « open Settings » and the card\'s are ONE helper (the wizard had its own copy)', (src.match(/const kbOpenSettingsPage = /g) || []).length === 1 && /openSettings: \(names\) => kbOpenSettingsPage\(names\)/.test(src), true)
-  for (const k of ['nm.none.t', 'nm.none.s', 'nm.none.s.in', 'nm.none.signin', 'nm.none.add']) eq('the text ' + k + ' exists in the four languages and says something in each', mod.KB_OB_T[k] !== undefined && mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.trim().length > 3), true)
+  for (const k of ['nm.none.t', 'nm.none.s', 'nm.none.s.in', 'nm.none.signin', 'nm.none.link', 'nm.none.add']) eq('the text ' + k + ' exists in the four languages and says something in each', mod.KB_OB_T[k] !== undefined && mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.trim().length > 3), true)
   eq('the empty card says what to do in English, in plain words (sign in or add a model)', /sign in/i.test(mod.KB_OB_T['nm.none.s'][0]) && /add a model/i.test(mod.KB_OB_T['nm.none.s'][0]), true)
   eq('the buttons are named for what they do', [mod.KB_OB_T['nm.none.signin'][0], mod.KB_OB_T['nm.none.add'][0]], ['Sign in to Kybernos', 'Add a model'])
 }
@@ -344,7 +344,7 @@ eq('the UI block holds no personal path', /\/Users\//.test(core[1] + ui[1]), fal
 eq('the old wizard is gone: its classes, texts and screens', [/'ob\.(bienvenue|metier|slogan|suivant)/.test(src), /kb-ob-tiles|kb-ob-pv-|kbObPlan\(|kbObPreviewOf|KB_OB_ROWS/.test(src)], [false, false])
 eq('Arabic is a right-to-left base of the app too', /KB_RTL_BASES = \[[^\]]*'ar'/.test(src), true)
 eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'(\/(?:kybernos-cloud|kybernos-models|kybernos|modeles-locaux|free-llms)[^']*)'/g)].map((m) => m[1]).filter((p, i, a) => a.indexOf(p) === i).sort(),
-  ['/free-llms/auto-enable', '/kybernos-cloud/disconnect', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
+  ['/free-llms/auto-enable', '/kybernos-cloud/disconnect', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
     '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
 // The pages it hands over to are named by the id the Settings nav gives them (language-proof), and must be ids that nav knows.
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]

@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
 
       const lang = () => {
         try {
-          const l = window.__KB_LANG_RESOLVE__ && window.__KB_LANG_RESOLVE__()
+          const l = window.__KB_LANG_RESOLVE__ ? window.__KB_LANG_RESOLVE__() : localStorage.getItem('kybernos.theme.lang') // the stored choice when the resolver is not there yet (this bundle may load first)
           const s = String(l || '')
           return (s === 'kybernos' || s.split(/[-_]/)[0] === 'fr') ? 'fr' : 'en'
         } catch (e) { return 'en' }

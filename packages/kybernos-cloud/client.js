@@ -30,6 +30,9 @@ window.__ModuleLoader__.load({
         return m !== null && m[1].split(',').indexOf(name) >= 0
       } catch (e) { return false }
     }
+    // The app's own sign-in screen (e-mail, then the mailed code) signs in to the APP's server only: the built-in one, or the one a test build forces
+    // (`source: 'env'`). For any other server the engine's code card stays: it signs in to the server the engine is on, so no token goes anywhere else.
+    const onAppServer = (server, source) => source === 'env' || server === null || server === undefined || server.id === undefined || server.id === 'kybernos-cloud'
     // The signed-out phone's padlocks (Step 6 part 3). Which rows of the drawer are locked while nobody is signed in is the locked Simple preset's business (`options.padlock` of the Theme plugin,
     // read through `window.__KB_THEME_LOCKED__`, only in Kaby mode: the html class `kb-kaby`); this bundle knows whether somebody is signed in, so it draws the padlock and the sheet. No list, an
     // unreadable preset, or Kaby mode off = no padlock, and the drawer is exactly the full app's. Only the rows that have a sentence below can be locked.
@@ -145,6 +148,7 @@ window.__ModuleLoader__.load({
         profParrain: 'Parrainage',
         profApparence: 'Apparence',
         menuDisplay: 'Affichage',
+        menuLanguage: 'Langue',
         profLogout: 'Se déconnecter',
         spaceMark: 'actif',
         spaceUnknown: 'Équipe inconnue — rien n\'a été changé.',
@@ -192,7 +196,6 @@ window.__ModuleLoader__.load({
         menuFeedback: 'Envoyer un retour',
         menuSettingsApp: 'Réglages',
         menuTeamsSettings: 'Réglages d\'équipe',
-        menuPhone: 'Téléphone et canaux',
         quotaPayment: 'Le dernier paiement de {name} a échoué : les appels IA sont suspendus jusqu\'à son règlement.',
         quotaPaymentAdmin: ' Règle-le dans Facturation.',
         quotaYourPlan: 'ton offre',
@@ -592,6 +595,7 @@ window.__ModuleLoader__.load({
         profParrain: 'Referral',
         profApparence: 'Appearance',
         menuDisplay: 'Display',
+        menuLanguage: 'Language',
         profLogout: 'Sign out',
         spaceMark: 'active',
         spaceUnknown: 'Unknown team — nothing was changed.',
@@ -638,7 +642,6 @@ window.__ModuleLoader__.load({
         menuFeedback: 'Send feedback',
         menuSettingsApp: 'Settings',
         menuTeamsSettings: 'Team settings',
-        menuPhone: 'Phone and channels',
         quotaPayment: 'The last payment for {name} failed: AI calls are paused until it is settled.',
         quotaPaymentAdmin: ' Fix it in Billing.',
         quotaYourPlan: 'your plan',
@@ -1083,38 +1086,40 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbfp-phone{display:none}
 /* The account menu inside the phone app (mock-up of 2026-11-26): the plan card with the share used, then one list of rows as large as the drawer's, and the two settings drawn as
    rows of choices. No rule between the blocks, no « create » or « join » a team there. The rows beat the touch layer's sizes by one more class. */
-.kbfp-psw{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;min-height:50px;padding:4px 6px 4px 16px;box-sizing:border-box}
-.kbfp-psw-lab{flex:0 0 96px;color:var(--dsw-alias-label-tertiary);font-size:var(--kbmob-t-sub,17px)}
+.kbfp-psw{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;min-height:48px;padding:4px 6px 4px 16px;box-sizing:border-box}
+.kbfp-psw-lab{flex:0 0 96px;color:var(--dsw-alias-label-tertiary);font-size:var(--kbmob-t-sub,14px)}
 .kbfp-pseg{flex:1 1 224px;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;border-radius:26px;corner-shape:round;background:var(--dsw-alias-bg-layer-3)}
-.kbfp-pseg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:22px;corner-shape:round;background:transparent;color:inherit;font:inherit;font-size:var(--kbmob-t-min,15.5px);cursor:pointer}
+.kbfp-pseg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:22px;corner-shape:round;background:transparent;color:inherit;font:inherit;font-size:var(--kbmob-t-min,13px);cursor:pointer}
 .kbfp-pseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 14%,var(--dsw-alias-bg-layer-1,transparent));font-weight:600}
 .kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
 html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
-html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-phone"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
+html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
 html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"]),
 html.kb-app .kbfp-menu [data-kb="menu-upgrade"] > .kbfp-mext{display:none!important}
 html.kb-app .kbfp-menu [data-kb="menu-referral"] > svg{color:inherit}
 html.kb-app .kbfp-menu .kbfp-mitems:empty{display:none}
 /* The same large rows in the Assistant display on a narrow web page (the phone app has its own rules below). */
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){
-html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:16px;font-size:var(--kbmob-t-row,21px)!important}
-html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem > svg{width:24px!important;height:24px!important;flex:none}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem{min-height:48px!important;gap:14px!important;padding-inline:16px!important;border-radius:14px;font-size:var(--kbmob-t-row,16px)!important}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem > svg{width:20px!important;height:20px!important;flex:none}
 html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
-html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-sub,17px)}
+html[data-kb-mode="simple"] .kbfp-menu.kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-sub,14px)}
 }
-html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:56px!important;gap:16px!important;padding-inline:16px!important;border-radius:20px;font-size:var(--kbmob-t-row,21px)!important}
-html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"] > svg{width:24px!important;height:24px!important;flex:none}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"]{min-height:48px!important;gap:14px!important;padding-inline:16px!important;border-radius:14px;font-size:var(--kbmob-t-row,16px)!important}
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem[role="menuitem"] > svg{width:20px!important;height:20px!important;flex:none}
 html.kb-app .kbfp-menu.kbfp-menu .kbfp-mitem .kbfp-mlab{font-size:inherit}
-html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,15.5px)}
-html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:14px 16px;border-radius:20px}
+html.kb-app .kbfp-menu .kbfp-mtail{font-size:var(--kbmob-t-min,13px)}
+html.kb-app .kbfp-menu .kbfp-mplan{margin:0 0 4px;padding:12px 16px;border-radius:14px}
+/* the card pads its rows already: its « Usage limits » row sat 16 px right of every other row (seen on a phone) */
+html.kb-app .kbfp-menu.kbfp-menu .kbfp-mplan .kbfp-mitem[role="menuitem"]{padding-inline:0!important}
 html.kb-app .kbfp-menu .kbfp-mplanline{flex-wrap:wrap;gap:8px 10px}
-html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,21px)}
-.kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,17px);font-variant-numeric:tabular-nums}
+html.kb-app .kbfp-menu .kbfp-mplanname{font-size:var(--kbmob-t-row,16px)}
+.kbfp-pused{margin-inline-start:auto;font-size:var(--kbmob-t-sub,14px);font-variant-numeric:tabular-nums}
 .kbfp-pbar{display:flex;margin-top:10px}
 html.kb-app .kbfp-menu .kbfp-pbar .kbfp-usebar{height:6px;border-radius:3px}
-html.kb-app .kbfp-menu .kbfp-mcta{min-height:44px;font-size:var(--kbmob-t-min,15.5px)}
-html.kb-app .kbfp-menu .kbfp-mwin{font-size:var(--kbmob-t-min,15.5px)}
-html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,15.5px)}
+html.kb-app .kbfp-menu .kbfp-mcta{min-height:44px;font-size:var(--kbmob-t-min,13px)}
+html.kb-app .kbfp-menu .kbfp-mwin{font-size:var(--kbmob-t-min,13px)}
+html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,13px)}
 .kbfp-cardname{display:block;font-size:1em;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kbfp-cardsub{display:block;font-size:.9em;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The allowance meter under the plan line: a thin bar and the percent used (never tokens or money); amber from 75 %, red when used up. */
@@ -1165,6 +1170,10 @@ html.kb-app .kbfp-menu .kbfp-mwin small{font-size:var(--kbmob-t-min,15.5px)}
    de barre de défilement : hauteur naturelle. */
 .kbfp-sub{position:fixed;width:248px;box-sizing:border-box;padding:6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.3;animation:kbfp-menu-in .14s ease-out;z-index:63}
 .kbfp-menu-off{position:fixed;right:auto;bottom:auto;z-index:70}
+.kbfp-sub.kbfp-lang{z-index:71;overflow-y:auto}
+.kbfp-mmore{flex:none;margin-inline-start:-4px;color:var(--dsw-alias-label-tertiary)}
+html[dir="rtl"] .kbfp-mmore{transform:scaleX(-1)}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbfp-mmore{display:none}}
 /* The row's chevron (the profile row and the signed-out button share it): it goes with the text in the collapsed rail. */
 /* The « switch team » arrows are a hint, not a control to look at: small, thin, and half-faded until the card is pointed at. */
 .kbfp-chev{flex:none;display:flex;align-items:center;margin-inline-start:6px;color:var(--dsw-alias-label-tertiary);opacity:.65}
@@ -1259,6 +1268,7 @@ body:not([data-ds-dark-theme]) .kbfp-mamber > svg{color:color-mix(in srgb,var(--
 .kbfp-seg{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-base)}
 .kbfp-seg button{width:28px;height:24px;padding:0;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .kbfp-seg button.on{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbfp-menu [data-kb="menu-appearance"]{min-height:44px}.kbfp-seg button{width:44px;height:40px}}
 .kbfp-msub{padding:8px 10px 6px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary)}
 .kbfp-switchbody{display:flex;flex-direction:column}
 /* La sélection d'espace, gabarit maquette : ACTIF = carte surélevée (fond
@@ -1380,18 +1390,9 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-said:empty{position:absolute;width:1px;height:1px;overflow:hidden}
 @media (max-width:560px){.kbl-acc .kbl-row{flex-wrap:wrap}.kbl-acc .kbl-rowtext{flex-basis:auto;min-width:min(100%,260px)}.kbl-acc .kbl-rowctl{justify-content:flex-start}.kbl-acc .kbl-row.short{flex-wrap:nowrap}.kbl-acc .kbl-row.short .kbl-rowtext{min-width:0}}
 /* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
-@media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,17px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,15.5px)}}
+@media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,14px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,13px)}}
 ${PADLOCK_CSS}
 `
-
-    /** Phone (paired device) — Lucide stroke, like the rest of the footer. */
-    const PhoneIcon = (props) => h('svg', {
-      width: (props !== undefined && props !== null && typeof props.size === 'number') ? props.size : 15,
-      height: (props !== undefined && props !== null && typeof props.size === 'number') ? props.size : 15,
-      viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true',
-    },
-    h('rect', { x: 6, y: 2, width: 12, height: 20, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.7 }),
-    h('path', { d: 'M12 18h.01', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' }))
 
     /** Entry arrow (« Sign in » CTA) — Lucide `log-in` stroke. */
     const EnterIcon = (props) => h('svg', {
@@ -1504,6 +1505,11 @@ ${PADLOCK_CSS}
       h('circle', { key: 'c', cx: 12, cy: 14, r: 1.6, stroke: 'currentColor', strokeWidth: 1.75 }),
     ], props)
     // Display (the preset: Assistant, Cowork): two sliders.
+    const TranslateIcon = (props) => svgIcon(() => [
+      h('path', { key: 'a', d: 'M4 6h9M8.5 4v2M11 6c-.8 4-3.6 7-7 8.5M6 9c1.200 2.700 3.200 4.500 5.500 5.5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M12.5 20l4-9 4 9M14 17h5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+    ], props)
+
     const DisplayIcon = (props) => svgIcon(() => [
       h('path', { key: 'a', d: 'M4 8h8M18 8h2M4 16h2M12 16h8', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
       h('circle', { key: 'b', cx: 15, cy: 8, r: 3, stroke: 'currentColor', strokeWidth: 1.75 }),
@@ -2081,7 +2087,7 @@ ${PADLOCK_CSS}
         // other, or nothing resolved, reads English. It used to be re-derived here from DSH's own locale, which is « en » under the
         // Language page's French: the French dictionary was never reached.
         const langRaw = () => {
-          try { return String(window.__KB_LANG_RESOLVE__()) } catch (e) { return 'en' }
+          try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || 'en')) } catch (e) { return 'en' } // the stored choice when the resolver is not there yet (this bundle may load first)
         }
         const lang = () => {
           const act = langRaw()
@@ -2263,6 +2269,13 @@ ${PADLOCK_CSS}
           }, [view.phase])
 
           const connect = async () => {
+            // In the phone app, on the app's server: its own sign-in screen, no code to carry to a browser.
+            if (shellCan('signin') === true) {
+              const at = await callLocal('/server', 'GET')
+              if (onAppServer(at.server, at.source) === true) {
+                try { window.location.assign('kybernos://signin'); if (typeof props.onClose === 'function') props.onClose(); return } catch (e) { /* the code below */ }
+              }
+            }
             setView({ phase: 'loading' })
             const res = await callLocal('/start', 'POST')
             if (res.ok === false) return settle({ phase: 'error', error: res.error || 'demarrage_impossible', server: res.server })
@@ -2632,15 +2645,6 @@ ${PADLOCK_CSS}
         // set this to true and it is always there; whatever a plugin publishes (window.__KB_NOTIFY__, kybernos-plugin: a translation that
         // finished, say) brings it back by itself while there is something to read.
         const SHOW_BELL = false
-        /** Opens the « Phone and channels » window (phone link on the left, Kaby's messaging apps on the right), or null when the bundle that draws it is not there
-         *  (kybernos-mobile publishes `window.__KB_MOBILE__.open`). This bundle only offers the menu entry; the window draws itself in a root of its own, so it does not live
-         *  in this footer (which is not mounted while a phone's drawer is closed). Read at the time of use, never kept. */
-        const phoneOpener = () => {
-          try {
-            const seam = window.__KB_MOBILE__
-            return seam !== undefined && seam !== null && typeof seam.open === 'function' ? () => seam.open() : null
-          } catch (e) { return null }
-        }
         const HELP_LANGUAGES = ['en', 'fr', 'zh-cn', 'ar']
         const helpUrl = () => {
           let l = ''
@@ -2752,6 +2756,47 @@ ${PADLOCK_CSS}
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
+        // The Language row: the current language by its own name. The Language plugin publishes the choices (`window.__KB_LANG_PICKER__`): beside the menu on a
+        // wide screen, in its sheet from the bottom on a narrow one and in the app. Without that seam (the plugin is off) there is no row.
+        const LanguageRow = (props) => {
+          const boxPair = React.useState(null) // where the submenu sits; null while it is shut
+          const box = boxPair[0]
+          const setBox = boxPair[1]
+          const rowRef = React.useRef(null)
+          const subRef = React.useRef(null)
+          React.useEffect(() => { if (box !== null) focusFirstItem(subRef) }, [box === null])
+          const seam = window.__KB_LANG_PICKER__
+          if (seam === undefined || seam === null || seam.version !== 1 || typeof seam.current !== 'function') return null
+          let name = ''
+          try { name = String(seam.current().name || '') } catch (e) { return null }
+          const narrow = () => { try { return appScreens() !== null || window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)').matches === true } catch (e) { return false } }
+          const shut = () => { setBox(null); focusTrigger(rowRef) }
+          const open = () => {
+            // The menu is closed first, like any entry that opens something over the page.
+            if (narrow()) { try { props.onClose() } catch (e) { /* already closed */ } try { seam.open('list') } catch (e) { /* the sheet is not there */ } return }
+            if (box !== null) { setBox(null); return }
+            const row = rowRef.current
+            if (row === null || row === undefined) return
+            const menu = typeof row.closest === 'function' ? row.closest('.kbfp-menu') : null
+            setBox(subPanelSide((menu || row).getBoundingClientRect(), window.innerWidth, window.innerHeight))
+          }
+          const onSubKey = (ev) => {
+            if (ev.key === 'Escape' || ev.key === 'ArrowLeft') { ev.preventDefault(); ev.stopPropagation(); shut(); return }
+            menuKeyDown(subRef, rowRef, () => setBox(null))(ev)
+          }
+          return h(React.Fragment, null,
+            h('button', {
+              type: 'button', role: 'menuitem', 'data-kb': 'menu-language', ref: rowRef, className: 'kbfp-mitem' + (box !== null ? ' on' : ''),
+              'aria-haspopup': 'menu', 'aria-expanded': box !== null ? 'true' : 'false', onClick: open,
+              onKeyDown: (ev) => { if (ev.key === 'ArrowRight' && box === null && !narrow()) { ev.preventDefault(); open() } },
+            }, h(TranslateIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, t('menuLanguage')), h('span', { className: 'kbfp-mtail' }, name),
+            h('span', { className: 'kbfp-mmore', 'aria-hidden': 'true' }, '\u203a')),
+            box !== null && typeof seam.List === 'function'
+              ? ReactDOM.createPortal(h('div', { className: 'kbfp-sub kbfp-lang', role: 'menu', 'aria-label': t('menuLanguage'), 'data-kb': 'language-submenu', ref: subRef, onKeyDown: onSubKey, style: box },
+                h(seam.List, { wide: true, onClose: () => { setBox(null); props.onClose() } })), document.body)
+              : null)
+        }
+
         const AppearanceRow = () => {
           const schemaPair = React.useState(() => {
             try {
@@ -2789,6 +2834,16 @@ ${PADLOCK_CSS}
               }, h(MoonMenuIcon, { size: 15 }))))
         }
 
+        // <side-box:begin> where the Language submenu sits (test-cloud-client.mjs plays this block on its own)
+        /** Beside the menu, bottom edges level (the account menu hangs at the foot of the window): to its right, else to its left, never outside the window. */
+        const subPanelSide = (r, width, height) => {
+          const w = 250
+          const right = Math.round(r.right) + 6
+          const left = right + w <= width - 8 ? right : Math.max(8, Math.round(r.left) - w - 6)
+          const bottom = Math.max(8, Math.round(height - r.bottom))
+          return { left: left + 'px', bottom: bottom + 'px', width: w + 'px', maxHeight: Math.max(200, height - bottom - 8) + 'px' }
+        }
+        // <side-box:end>
         // <menu-keys:begin> the keyboard contract of the two footer menus (test-cloud-client.mjs plays this block on its own)
         /** Where a key moves the focus in a menu of `count` buttons, from button `from` (-1: the focus is not on one): the new index, or -1 when the key moves nothing. */
         const menuTarget = (key, count, from) => {
@@ -2893,7 +2948,7 @@ ${PADLOCK_CSS}
             // The gear toggles the menu itself: closing here at mousedown would let its click reopen the menu at once.
             const dehors = (ev) => {
               const c = ev.target
-              if (c !== null && typeof c.closest === 'function' && c.closest('.kbfp-menu') !== null) return
+              if (c !== null && typeof c.closest === 'function' && c.closest('.kbfp-menu, .kbfp-sub') !== null) return
               const gear = props.toggleRef.current
               if (gear !== null && gear !== undefined && c !== null && gear.contains(c) === true) return
               props.onClose()
@@ -2924,6 +2979,7 @@ ${PADLOCK_CSS}
           h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-account' },
             h(AppearanceRow, null),
             displayRow(entree),
+            h(LanguageRow, { onClose: props.onClose }),
             entree('settings', h(GearIcon, { size: 18 }), t('menuSettingsApp'), ouvrirReglagesDsh)),
           h('div', { className: 'kbfp-msep' }),
           h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-links' },
@@ -3400,14 +3456,11 @@ ${PADLOCK_CSS}
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-account' },
               entree('account', h(UserIcon, { size: 18 }), t('profCompte'), props.onAccount),
               entree('referral', h(GiftMenuIcon, { size: 18 }), t('profParrain'), props.onReferral, { amber: true })),
-            // What is the account's (Account, Referral) stops here; what is the app's (Appearance, Phone and channels, Settings) starts below the rule.
+            // What is the account's (Account, Referral) stops here; what is the app's (Appearance, Settings) starts below the rule.
             h('div', { className: 'kbfp-msep' }),
             // Appearance is a CONTROL, not a page of the account: it gets its own block, between the account and the console.
-            h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-appearance' }, h(AppearanceRow, null), displayRow(entree)),
+            h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-appearance' }, h(AppearanceRow, null), displayRow(entree), h(LanguageRow, { onClose: props.onClose })),
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-console' },
-              // Phone and channels (kybernos-mobile's window): the phone link and the messaging apps, on one screen. Offered whenever that bundle is there; what the
-              // screen can do on this server and this plan it says itself.
-              props.phone === true ? entree('phone', h(PhoneIcon, { size: 18 }), t('menuPhone'), props.onPhone) : null,
               // DSH's own Settings (the app's): through the core plugin's seam, never through the native account popover.
               entree('settings', h(GearIcon, { size: 18 }), t('menuSettingsApp'), ouvrirReglagesDsh)),
             h('div', { className: 'kbfp-msep' }),
@@ -3632,14 +3685,15 @@ ${PADLOCK_CSS}
           }
           // The server this DSH talks to, signed out too: « Create an account » opens ITS sign-up page.
           const [serverInfo, setServerInfo] = React.useState(null)
-          React.useEffect(() => {
-            let on = true
-            callLocal('/server', 'GET').then((r) => { if (on === true && r !== null && r !== undefined && r.ok === true && r.server !== null && typeof r.server === 'object') setServerInfo(r.server) }).catch(() => null)
-            return () => { on = false }
-          }, [])
           const [autoStart, setAutoStart] = React.useState(false)
           const [phase, setPhase] = React.useState('loading')
           const [state, setState] = React.useState({})
+          // Read again when the account's state changes: a server switch from Settings > Servers signs the page out and in.
+          React.useEffect(() => {
+            let on = true
+            callLocal('/server', 'GET').then((r) => { if (on === true && r !== null && r !== undefined && r.ok === true && r.server !== null && typeof r.server === 'object') setServerInfo(Object.assign({}, r.server, { source: r.source })) }).catch(() => null)
+            return () => { on = false }
+          }, [phase])
           spacePlanRef.current = state !== null && state !== undefined && state.space_plan !== undefined ? state.space_plan : null
           // A choice of team in progress: `{ id, name }` (and `dsh: true` while a team's DSH starts) from the moment the person chooses until it is through (see pickSpace). Nothing else is chosen meanwhile.
           const [switching, setSwitching] = React.useState(null)
@@ -3902,7 +3956,7 @@ ${PADLOCK_CSS}
           const openCard = () => { setAutoStart(false); setOpen(true) }
           // « Sign in » from the signed-out menu and from a padlock's sheet: the shell's own door when it lists `signin` (`kybernos://signin`, contract §1c), else the device-code card as ever.
           const signInHere = () => {
-            if (shellCan('signin') === true) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the card below */ } }
+            if (shellCan('signin') === true && onAppServer(serverInfo, serverInfo === null ? undefined : serverInfo.source) === true) { try { window.location.assign('kybernos://signin'); return } catch (e) { /* the card below */ } }
             openAndConnect()
           }
           // The padlocks of the signed-out phone: the rows the locked preset lists carry a padlock (CSS, by the html attribute below) and a tap opens a sheet instead of the page.
@@ -4111,8 +4165,6 @@ ${PADLOCK_CSS}
                   onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview'),
                   onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral'),
                   onUsage: () => { setMenuOpen(false); ouvrirReglagesCompte('Usage', 'kybernos-usage') },
-                  phone: phoneOpener() !== null,
-                  onPhone: () => { setMenuOpen(false); setNotifOpen(false); const open = phoneOpener(); if (open !== null) open() },
                   onUpgrade: () => { setMenuOpen(false); setUpgradeOpen(true) },
                   onSpace: ouvrirAppli('plan'),
                   onUpgradePage: ouvrirAppli('plan'),

@@ -4,8 +4,8 @@
   "kind": "code",
   "version": "0.4.6",
   "name": {
-    "en": "Phone and channels",
-    "fr": "Téléphone et canaux"
+    "en": "Remote control",
+    "fr": "Contrôle à distance"
   },
   "description": {
     "en": "DSH on your phone: the screen adapts, and a QR code links the phone to this computer, end-to-end encrypted.",

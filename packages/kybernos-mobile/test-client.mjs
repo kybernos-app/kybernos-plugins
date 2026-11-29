@@ -11,7 +11,7 @@ const check = (name, ok, detail) => {
 }
 const SOURCE = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), 'client.js'), 'utf8')
 // The display mode's block (`// <kb-mode>` … `// </kb-mode>`) is the one place the bundle reads its own storage (the person's choice, per account) and carries the resolver's text; test-mode.mjs covers it.
-const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '')
+const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '').replace("localStorage.getItem('kybernos.theme.lang')", '')
 
 // ── a fake DOM just big enough ────────────────────────────────────────────────
 const makeDom = ({ narrow = true, collapsed = true, sheet = true, withToggle = true } = {}) => {
@@ -393,17 +393,17 @@ console.log('the phone link, mounted apart from the layout')
   }
   const full = run()
   check('it needs no DSH service up front (the layout must always mount)', full.plugin.inject === undefined)
-  check('the « Phone and channels » window is published: it opens itself (`open`), for the account menu and Kaby\'s strip', typeof globalThis.window.__KB_MOBILE__ === 'object' && typeof globalThis.window.__KB_MOBILE__.open === 'function' && typeof globalThis.window.__KB_MOBILE__.Dialog === 'function' && globalThis.window.__KB_MOBILE__.version === 3 && globalThis.window.__KB_MOBILE__.Panel === undefined)
-  check('the Settings section is « Phone and channels »', full.registered.length === 1 && full.registered[0].name === 'settings.section' && full.registered[0].id === 'kybernos-mobile' && full.registered[0].label === 'Phone and channels', full.registered)
+  check('no window is published any more: the phone link is a Settings page (2026-11-27)', globalThis.window.__KB_MOBILE__ === undefined)
+  check('the Settings section is « Remote control »', full.registered.length === 1 && full.registered[0].name === 'settings.section' && full.registered[0].id === 'kybernos-mobile' && full.registered[0].label === 'Remote control', full.registered)
   // Two sheets since 2026-11-27: this one and the Assistant display's chat (its own `kb-kaby` / `kbk-` names).
   const linkCss = full.styles.map((s) => s.textContent).find((t) => /\.kbmr-/.test(t))
   check('its styles are its own, under a prefix nobody else uses', linkCss !== undefined && !/\.kbmob-/.test(linkCss) && full.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 6, full.effects) // 6 since 2026-11-27: the Assistant display's chat
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 5, full.effects) // 5 since 2026-11-27: the Assistant display's chat, and no window effect
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
-  check('the cleanups take the seam and the styles away', globalThis.window.__KB_MOBILE__ === undefined && full.styles.every((s) => s.removed === true))
+  check('the cleanups take the styles away', full.styles.every((s) => s.removed === true))
 
   const noSlots = run({ withSlots: false })
-  check('without the slots service the window still works and nothing throws', noSlots.threw === null && typeof globalThis.window.__KB_MOBILE__.Dialog === 'function' && noSlots.registered.length === 0)
+  check('without the slots service nothing is registered and nothing throws', noSlots.threw === null && noSlots.registered.length === 0)
   const noReq = run({ withRequire: false })
   check('without React the layout still mounts and the link stays off', noReq.threw === null && noReq.dom.body.children.some((c) => c.className === 'kbmob-menu') && globalThis.window.__KB_MOBILE__ === undefined)
   const noInject = run({ injectThrows: true })
@@ -456,7 +456,7 @@ console.log('inside the Kybernos app')
 
   const app = runApp()
   check('inside the app the Settings section is « The Kybernos app » (same id as the phone link: the same place in the list), not the phone link', app.registered.filter((r) => r.name === 'settings.section').length === 1 && app.registered[0].id === 'kybernos-mobile' && app.registered[0].name === 'settings.section' && app.registered[0].label === 'The Kybernos app', app.registered)
-  check('the phone link window is not offered (the account menu and Kaby\'s strip hide their entry without it)', app.win.__KB_MOBILE__ === undefined)
+  check('and no phone link window either', app.win.__KB_MOBILE__ === undefined)
   check('the other bundles get a seam: platform, version, and a way to open the app screens', app.win.__KB_APP__ !== undefined && app.win.__KB_APP__.platform === 'ios' && app.win.__KB_APP__.appVersion === '0.1.0' && typeof app.win.__KB_APP__.openSettings === 'function' && typeof app.win.__KB_APP__.openLog === 'function')
   check('the page is marked with classes a stylesheet can use', app.classes.has('kb-app') && app.classes.has('kb-app-ios'), [...app.classes])
   check('the app is told once that the interface has its entry (it then drops its fallback gear)', app.posted.length === 1 && JSON.parse(app.posted[0]).kybernos === 'app-entry' && JSON.parse(app.posted[0]).entry === 'settings', app.posted)
@@ -539,6 +539,7 @@ console.log('the file')
   check('the QR code is the only place colours are named, as words (a scanner needs black on white)', /fill: 'white'/.test(SOURCE) && /fill: 'black'/.test(SOURCE))
   check('user-visible text goes through the French/English picker', /kt\('Ouvrir le menu', 'Open the menu'\)/.test(SOURCE))
   check('no hard-coded theme colour', !/#[0-9a-fA-F]{3,8}\b/.test(SOURCE))
+  // One read is allowed, once: the person's language choice, for the page name this bundle registers before the one that resolves the language is there.
   check('the bundle keeps no state (no storage), but for the display mode\'s block', !/localStorage|sessionStorage|indexedDB/.test(NO_MODE) && SOURCE.length > NO_MODE.length)
 }
 

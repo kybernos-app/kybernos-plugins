@@ -36,7 +36,7 @@ person comes back. Nothing is stored about the open tab. The live check (`script
    to draw its face, and its key field appears then. Today a video call with Kaby is a voice call.
 4. **Where Kaby works** (2026-11-02). A select, « This computer » first, then the account's cloud computers, with a chip (Ready, Asleep, Awake…) and one line on what the pick
    means (this computer: keep Kybernos open, no cloud hour used; a cloud computer: it wakes when it has work and its run hours count in the plan). It is **the same setting as
-   « Set up… » on the « Phone and channels » screen**: the card calls `window.__KB_KYBER__.where()`, `pickWhere(value)` and `subscribe(fn)` (kybernos-kyber), so one change shows in both.
+   Settings › Kaby Connect**: the card calls `window.__KB_KYBER__.where()`, `pickWhere(value)` and `subscribe(fn)` (kybernos-kyber), so one change shows in both.
    Without that bundle, or before it has read the account, the card is not drawn. With a cloud computer picked, an amber line says the permissions below do not reach it.
 5. **Permissions** (2026-11-02). What Kaby may do **in its chat on this computer without asking**: a starting point (Off, Careful, Standard, Intensive), a switch for each class (its
    memory; its cloud computer, commanded from here) with a daily limit of actions and today's use, the list of what is always asked (a connected app, restarting DSH, anything over a
