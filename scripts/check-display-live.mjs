@@ -665,33 +665,18 @@ const SCENARIOS = [
         // The account has two workspaces: the switcher entry is there, and its absence is a finding (not a silent skip).
         if (await c.click({ css: '[data-kb="menu-switch"]' }, { patience: 3000 })) await c.audit('switcher', { shot: true })
       }
-      await reload(c.page)
-      // The « Phone and channels » window, in each state the host can answer.
-      for (const [name, remote] of [['idle', REMOTE.idle], ['qr', REMOTE.qr], ['verify', REMOTE.verify], ['devices', REMOTE.devices], ['paywall', REMOTE.paywall]]) {
+      // The phone link's page (Settings › Remote control) in each state the host can answer, then Kaby Connect for the same account.
+      const phonePages = [['settings-mobile-idle', 'Remote control', REMOTE.idle], ['settings-mobile-qr', 'Remote control', REMOTE.qr], ['settings-mobile-verify', 'Remote control', REMOTE.verify],
+        ['settings-mobile-devices', 'Remote control', REMOTE.devices], ['settings-mobile-paywall', 'Remote control', REMOTE.paywall], ['settings-kaby-connect', 'Kaby Connect', REMOTE.devices]]
+      for (const [name, cell, remote] of phonePages) {
         fake.remote = remote
         await reload(c.page)
-        await c.drawer(CARD)
-        // The phone link and Kaby's messaging apps are the « Phone and channels » entry of the profile menu (the footer's own phone button is gone). The entry is there
-        // whatever the plan says: the window itself says « Not included in your plan » in its left column.
-        const opened = await c.click({ css: CARD }, { patience: 8000 })
-        if (opened && await c.click({ css: '[data-kb="menu-phone"]' }, { patience: 3000 })) await c.audit('phone-' + name, { shot: true, wait: 1500 })
-        else missing.push({ size: c.size, scheme: c.scheme, scenario: 'account:phone-' + name, why: 'the profile menu has no Phone and channels entry' })
+        await c.drawer() // at 390 px the Settings trigger is in the drawer
+        if (!(await openSettings(c.page, { tries: 3 }))) { missing.push({ size: c.size, scheme: c.scheme, scenario: 'account:' + name, why: 'settings did not open' }); continue }
+        await c.drawer()
+        if (await c.click({ css: 'button[class*="navCell"]', text: cell })) await c.audit(name, { shot: true, wait: 1500 })
+        else missing.push({ size: c.size, scheme: c.scheme, scenario: 'account:' + name, why: 'Settings has no « ' + cell + ' » entry' })
       }
-      // The same screen as a Settings page: Settings › Phone and channels.
-      fake.remote = REMOTE.paywall
-      await reload(c.page)
-      await c.drawer() // at 390 px the Settings trigger is in the drawer
-      if (await openSettings(c.page, { tries: 3 })) {
-        await c.drawer()
-        if (await c.click({ css: 'button[class*="navCell"]', text: 'Phone and channels' })) await c.audit('settings-mobile-paywall', { shot: true, wait: 1500 })
-      } else missing.push({ size: c.size, scheme: c.scheme, scenario: 'account:settings-mobile-paywall', why: 'settings did not open' })
-      fake.remote = REMOTE.devices
-      await reload(c.page)
-      await c.drawer()
-      if (await openSettings(c.page, { tries: 3 })) {
-        await c.drawer()
-        if (await c.click({ css: 'button[class*="navCell"]', text: 'Phone and channels' })) await c.audit('settings-mobile', { shot: true, wait: 1500 })
-      } else missing.push({ size: c.size, scheme: c.scheme, scenario: 'account:settings-mobile', why: 'settings did not open' })
       fake.cloud = null
       fake.remote = null
       c.dirty = true

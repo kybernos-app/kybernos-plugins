@@ -5,13 +5,13 @@
 //
 // What it plays, on the sandbox (never :3080), with the phone's user agent (`KabyMode/1` and `KybernosCaps/…`) and a stub of the shell's `ReactNativeWebView`:
 //   A  the real drawer opens with the burger and lists the preset's two rows (Automations, Apps = the real pages) under « New chat »; the account line at its foot opens the REAL
-//      account menu, filtered; Settings is the real dialog with the eight pages of the preset (no group header without a page, the search offers nothing of a hidden page); About carries the
+//      account menu, filtered; Settings is the real dialog with the pages of the preset the app has (no group header without a page, the search offers nothing of a hidden page); About carries the
 //      phone's own sections (what the shell does goes out as messages; « The Kybernos app » was a page until item 28) and « Need more? » is the way out; Back and the close button work; no Kaby bar, menu or sheet.
 //   B  the fallback: a preset that cannot be read (a seam of another version, defined before the Theme plugin) leaves the drawer, the account menu and Settings UNFILTERED.
 //   C  the full app on the same phone (no `KabyMode` token): the same drawer shows every row; a Settings page a person hid in the Menu panel stays hidden in the flat list.
 //   D  the full app on a desktop browser: no phone layer at all, the whole sidebar.
-//   E  step 6, the composer and the phone's own page: the web's own model picker is drawn (Kaby's chip is gone), the web's « + » list is whole and its sheet rises above the soft keyboard (a
-//      visual viewport of 513 px), the page's « On this phone » pill is drawn on a cloud connection only, the « Clé du modèle » card is not drawn in Simple (and still is in the full app).
+//   E  step 6, the composer and the phone's own page: the web's own model picker is drawn (Kaby's chip is gone), the « + » opens the app's sheet (Photo, Camera, File; the commands stay in
+//      Cowork) with the soft keyboard down, the page's « On this phone » pill is drawn on a cloud connection only, the « Clé du modèle » card is not drawn in Simple (and still is in the full app).
 //   F  step 6, teams on the phone: the preset draws no team path (rows, switcher, create, join: the phone's engine has no DSH to start, `dsh_not_found`), and a team tapped anyway (the filter
 //      switched off) is told by a toast that outlives the account sheet.
 //   G  step 6 part 2: the touch layer is on (`data-kb-touch`), DSH speaks French from top to bottom when Kybernos is French (its own `fr`, once per start) and stays English when the person
@@ -90,12 +90,16 @@ const drawerOpen = () => ev(`(() => { const r = document.querySelector('[data-sl
 const openDrawer = async () => { if ((await drawerOpen()) !== true) { await click(BURGER); await sleep(500) } return (await drawerOpen()) === true }
 /** The main rows drawn in the drawer, by the hook the Kybernos plugin gives each (`data-kb-row`), with the name each carries. */
 const drawerRows = () => ev(`[...document.querySelectorAll('[data-kb-row]')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).map((e) => [e.getAttribute('data-kb-row'), (e.getAttribute('aria-label') || '').trim()])`)
+/** The tabs of the Apps page that are drawn (the catalogue of kybernos-composio). */
+const appsPage = () => ev(`['subtab-discover', 'subtab-yours', 'subtab-mcp'].filter((k) => { const e = document.querySelector('[data-kb="' + k + '"]'); return !!e && e.getBoundingClientRect().width > 0 })`)
+const isAppsPage = (tabs) => Array.isArray(tabs) && tabs.join() === 'subtab-discover,subtab-yours'
 /** The entries of the account menu that are drawn. */
 const menuItems = () => ev(`[...document.querySelectorAll('[data-kb^="menu-"]')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).map((e) => e.getAttribute('data-kb'))`)
 
-// The eight pages of the locked Simple preset (`locked-simple` of the Theme plugin), by the hook of their cell. General and Connectors are hidden (step 6 part 2): a person's own
+// The pages of the locked Simple preset (`locked-simple` of the Theme plugin) that this phone has, by the hook of their cell. The preset also lists « Remote control », a page a computer has and
+// the app does not; « Servers » is added in an app whose build has a server (`KybernosCaps/…where`, `kbSurfaceForApp`). General and Connectors are hidden (step 6 part 2): a person's own
 // arrangement can never hide General, only this preset can.
-const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby', 'my account', 'referral', 'usage']
+const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby', 'my account', 'referral', 'usage', 'kaby connect', 'servers']
 const KABY_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KabyMode/1 KybernosCaps/account,plans,referral,where,signout'
 const FULL_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KybernosCaps/account,plans,referral,where,signout,mode'
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -168,8 +172,8 @@ try {
   check('the burger brings the drawer back over the page', (await openDrawer()) === true)
   await click('[data-kb-row="connectors"]')
   await sleep(1500)
-  const apps = await ev(`document.body.innerText.slice(0, 4000)`)
-  check('« Apps » opens the real page (the MCP servers)', typeof apps === 'string' && /MCP servers/i.test(apps), typeof apps === 'string' ? apps.slice(0, 160) : apps)
+  const apps = await appsPage()
+  check('« Apps » opens the real page (the catalogue: Discover and Yours; no MCP tab in Assistant)', isAppsPage(apps), apps)
   await shot('04-apps')
   check('the burger brings the drawer back again', (await openDrawer()) === true)
   await click('.kb4-newchat')
@@ -183,7 +187,7 @@ try {
   filteredMenu = await menuItems()
   const has = (id) => Array.isArray(filteredMenu) && filteredMenu.indexOf(id) >= 0
   check('the avatar opens the real account menu: Settings, Help, Send feedback and Appearance are there', ['menu-settings', 'menu-help', 'menu-feedback', 'menu-appearance'].every(has), filteredMenu)
-  check('...and what the preset hides is not: Upgrade, Phone and channels, Team settings, Website, Create or Join a team', ['menu-upgrade', 'menu-phone', 'menu-team-settings', 'menu-website', 'menu-create-team', 'menu-join-team'].every((id) => !has(id)), filteredMenu)
+  check('...and what the preset hides is not: Upgrade, Team settings, Website, Create or Join a team', ['menu-upgrade', 'menu-team-settings', 'menu-website', 'menu-create-team', 'menu-join-team'].every((id) => !has(id)), filteredMenu)
   await shot('05-account-menu')
 
   // Settings (the real dialog), from the account menu
@@ -195,7 +199,7 @@ try {
   check('it is drawn, the whole phone screen wide', !!box && box.display !== 'none' && box.w >= 388 && box.h >= 780, box)
   await shot('06-settings-list')
   const pages = await shownPages()
-  check('the list shows the eight pages of the preset and nothing else (« The Kybernos app » is no page any more: item 28)', Array.isArray(pages) && pages.length === ALLOWED.length && ALLOWED.every((p) => pages.indexOf(p) >= 0), pages)
+  check('the list shows the pages of the preset the app has and nothing else (« The Kybernos app » is no page any more: item 28)', Array.isArray(pages) && pages.length === ALLOWED.length && ALLOWED.every((p) => pages.indexOf(p) >= 0), pages)
   const cells = await ev(`document.querySelectorAll('${DIALOG} [class*="navList"] [data-kb-t]').length`)
   check('(the other pages are there but hidden: the engine has ' + cells + ' cells)', typeof cells === 'number' && cells > ALLOWED.length)
   const heads = await ev(`(() => { const list = document.querySelector('${DIALOG} [class*="navList"]'); const vis = (e) => getComputedStyle(e).display !== 'none'; const cellG = new Set([...list.querySelectorAll('[data-kb-t][data-kb-g]')].filter(vis).map((c) => c.getAttribute('data-kb-g'))); const heads = [...list.querySelectorAll('[data-kb="settings-group"]')].filter(vis).map((h) => h.getAttribute('data-kb-g')); return { heads, orphans: heads.filter((g) => g !== 'general' && !cellG.has(g)) } })()`)
@@ -203,7 +207,7 @@ try {
   const kb = await ev(`(() => { const d = document.querySelector('${DIALOG}'); const e = [...d.querySelectorAll('[data-kb-t]')].filter((c) => getComputedStyle(c).display !== 'none'); return { overflowX: document.documentElement.scrollWidth > 392, small: e.filter((c) => c.getBoundingClientRect().height < 44).map((c) => c.getAttribute('data-kb-t')) } })()`)
   check('every row is a thumb\'s height (44 px or more) and the page does not scroll sideways', !!kb && kb.small.length === 0 && kb.overflowX === false, kb)
   const backBtn = await ev(`(() => { const e = document.querySelector('${DIALOG} .kbsb'); if (!e) return null; const b = e.getBoundingClientRect(), cs = getComputedStyle(e), s = e.querySelector('svg').getBoundingClientRect(); return { h: Math.round(b.height), fs: parseFloat(cs.fontSize), arrow: Math.round(s.width), right: Math.round(b.right) } })()`)
-  check('« Back to workspace » is as big as a row\'s title (18 px text, a 24 px arrow) with a tap zone 48 px high, inside the screen', !!backBtn && backBtn.h >= 48 && backBtn.fs >= 18 && backBtn.arrow >= 24 && backBtn.right <= 390, backBtn)
+  check('« Back to workspace » is titled like the page it heads (17 px text, an 18 px arrow) with a tap zone 44 px high, inside the screen', !!backBtn && backBtn.h >= 44 && backBtn.fs >= 17 && backBtn.arrow >= 18 && backBtn.right <= 390, backBtn)
 
   // the search
   await typeSearch('model')
@@ -223,7 +227,7 @@ try {
   await typeSearch('')
 
   // the phone's own sections + the app's own parts: inside About since item 28 (« The Kybernos app » is no longer a page)
-  check('« The Kybernos app » is not in the list any more', (await exists(`${DIALOG} [data-kb-t="phone and channels"]`)) === false)
+  check('« The Kybernos app » is not in the list any more', (await exists(`${DIALOG} [data-kb-t="kybernos app"]`)) === false)
   await click(`${DIALOG} [data-kb-t="about"]`)
   await sleep(1500)
   const onPage = await ev(`(() => { const d = document.querySelector('${DIALOG}'); return d ? d.hasAttribute('data-kbmob-page') : null })()`)
@@ -282,7 +286,7 @@ try {
   await sleep(600)
   await click('[data-kb="menu-settings"]')
   const again = await waitFor(page, `!!document.querySelector('${DIALOG}') && document.querySelectorAll('${DIALOG} [data-kb-t]').length > 8`, 8000)
-  check('the avatar opens Settings again, with the same eight pages', again !== null && ((await shownPages()) || []).length === ALLOWED.length)
+  check('the avatar opens Settings again, with the same pages', again !== null && ((await shownPages()) || []).length === ALLOWED.length)
   await click(`${DIALOG} .kbsb`)
   await sleep(700)
 
@@ -304,7 +308,7 @@ try {
   await shot('11-fallback-account-menu')
   await click('[data-kb="menu-settings"]')
   const fbOpen = await waitFor(page, `!!document.querySelector('${DIALOG}') && document.querySelectorAll('${DIALOG} [data-kb-t]').length > 8`, 10000)
-  check('Settings opens, and shows far more than eight pages', fbOpen !== null && ((await shownPages()) || []).length > 20, await shownPages())
+  check('Settings opens, and shows far more than the preset\'s pages', fbOpen !== null && ((await shownPages()) || []).length > 20, await shownPages())
   await shot('12-fallback-settings')
   check('the chat-level hiding is still Kaby mode\'s own (no right bar in the fallback either)', (await visible('[data-rightbar-col]')) === false)
   await click(`${DIALOG} .kbsb`)
@@ -330,7 +334,7 @@ try {
   const full = await shownPages()
   check('the two pages the person hid (About, Servers) are not in the phone\'s flat list, the others are', Array.isArray(full) && full.indexOf('about') < 0 && full.indexOf('servers') < 0 && full.indexOf('theme') >= 0 && full.indexOf('models') >= 0 && full.length > 20, full)
   await shot('14-full-app-list')
-  await click(`${DIALOG} [data-kb-t="phone and channels"]`)
+  await click(`${DIALOG} [data-kb-t="kybernos app"]`)
   await sleep(900)
   check('the full app on the same phone keeps the « Clé du modèle » card on « The Kybernos app » (only Simple drops it)', (await exists(`${DIALOG} [data-kb="mobile-app-key"]`)) === true)
   check('...and its engine-log card (the preset\'s `appPage` is read in Simple only)', (await exists(`${DIALOG} [data-kb="mobile-app-log"]`)) === true)
@@ -360,23 +364,15 @@ try {
   await keyEsc()
   if (await exists('.kbmsl-menu')) await clickAt(200, 120)
   await sleep(300)
-  // the « + » list is the web's whole list
-  const plusSel = '[data-composer-card] button[aria-haspopup="listbox"]'
-  await click(plusSel)
-  const listed = await waitFor(page, `!!document.querySelector('[data-slot="conversation.input.overlay"] [role="listbox"]')`, 5000)
-  const sheetInfo = () => ev(`(() => { const lb = document.querySelector('[data-slot="conversation.input.overlay"] [role="listbox"]'); if (!lb) return null; let sheet = lb; while (sheet.parentElement && getComputedStyle(sheet).position !== 'fixed') sheet = sheet.parentElement; const r = sheet.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), vv: Math.round(visualViewport.height), text: sheet.innerText.replace(/\\n+/g, ' | ') } })()`)
-  const sh1 = await sheetInfo()
-  check('the « + » opens the web\'s list: Add > File, Feedback and the commands (nothing the preset used to hide is missing)', listed !== null && !!sh1 && /File/.test(sh1.text) && /Feedback/.test(sh1.text) && /Commands/.test(sh1.text) && /Compact/.test(sh1.text), sh1)
-  check('...and a thumb reaches its first row (not the dim page over it)', (await reached('[data-slot="conversation.input.overlay"] [role="listbox"] [role="option"]')) === true)
-  await shot('22-plus-list')
-  check('...and its sheet is full width and ends at the bottom of the screen', !!sh1 && sh1.w >= 388 && sh1.bottom <= 844 && sh1.top >= 0, sh1)
-  // the soft keyboard of an iPhone shrinks the VISUAL viewport only: the sheet must come up with it (simulated: 513 px of 844)
-  await ev(`Object.defineProperty(window.visualViewport, 'height', { value: 513, configurable: true }); window.visualViewport.dispatchEvent(new Event('resize')); window.dispatchEvent(new Event('resize'))`)
+  // the « + » in Assistant: the app's own sheet, three ways to add something to the message (the commands stay in Cowork)
+  await click('[data-composer-card] button[aria-haspopup="listbox"]')
+  const listed = await waitFor(page, `!!document.querySelector('.kbmob-sheet')`, 5000)
   await sleep(500)
-  const sh2 = await sheetInfo()
-  check('with the soft keyboard up (visual viewport of 513 px) the sheet is not under it: it ends at or above 513 px and does not leave the top of the screen', !!sh2 && sh2.bottom <= 514 && sh2.top >= 0, sh2)
-  await shot('23-plus-list-keyboard')
-  await ev(`delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize'))`)
+  const sh1 = await ev(`(() => { const m = document.querySelector('.kbmob-sheet'); if (!m) return null; const r = m.getBoundingClientRect(); const a = document.activeElement; return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), title: ((m.querySelector('.kbmob-sheet-title') || {}).textContent || '').trim(), rows: [...m.querySelectorAll('button')].map((x) => x.textContent.trim()), typing: !!(a && a.hasAttribute('data-composer-input')) } })()`)
+  check('the « + » opens the app\'s sheet « Add to the message »: Photo, Camera, File, and nothing else', listed !== null && !!sh1 && sh1.title === 'Add to the message' && sh1.rows.join('|') === 'Photo|Camera|File', sh1)
+  check('...and a thumb reaches its first row (not the dim page over it)', (await reached('.kbmob-sheet button')) === true)
+  await shot('22-plus-list')
+  check('...the sheet is full width, ends at the bottom of the screen, and the soft keyboard is down (the composer lost the focus)', !!sh1 && sh1.w >= 374 && sh1.bottom <= 844 && sh1.bottom >= 820 && sh1.top >= 0 && sh1.typing === false, sh1)
   await keyEsc()
   // « On this phone »: the page's own pill is for a cloud connection (where several places exist), not for the phone's own page
   check('on the phone\'s own connection (`KybernosPlace/local`) there is no « On this phone » pill (the cloud connection\'s pill needs an open chat: scripts/check-kaby-mode-live.mjs plays it)', (await exists('[data-kb="mobile-where"]')) === false)
@@ -422,7 +418,8 @@ try {
   section('G. Step 6 part 2: touch layer, French end to end, the phone\'s words, General only hidden in the phone layout, tabs in a column')
   const seedLang = (lang) => `try { if (localStorage.getItem('kb_live_seeded') === null) { localStorage.setItem('kybernos.theme.lang', '${lang}'); localStorage.setItem('kb_live_seeded', '1') } } catch (e) {}`
   const drawerText = () => ev(`((document.querySelector('[data-slot="sidebar"]') || document.body).innerText || '').replace(/\\s+/g, ' ')`)
-  const pageText = () => ev(`((document.querySelector('[data-slot="settings.section"]') || document.body).innerText || '').replace(/\\s+/g, ' ')`)
+  // DSH 0.2.3-alpha.3 draws the settings slot as `display: contents`, whose innerText is empty: the first drawn box around it is read.
+  const pageText = () => ev(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.body; while (n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return (n.innerText || '').replace(/\\s+/g, ' ') })()`)
   const openSettingsPage = async (key) => {
     await openDrawer()
     await click(AVATAR)
@@ -461,8 +458,8 @@ try {
   await toList()
   await click(`${DIALOG} [data-kb-t="kaby"]`)
   await sleep(1500)
-  const tabs = await ev(`(() => { const l = document.querySelector('.kbkc-tabs'); if (!l) return null; const r = l.getBoundingClientRect(); return { dir: getComputedStyle(l).flexDirection, w: Math.round(r.width), tabs: [...l.children].map((t) => Math.round(t.getBoundingClientRect().height)) } })()`)
-  check('the Kaby page\'s tabs are a column of full-width rows a thumb high', !!tabs && tabs.dir === 'column' && tabs.w >= 300 && tabs.tabs.every((h) => h >= 44), tabs)
+  const tabs = await ev(`(() => { const l = document.querySelector('.kbkc-tabs'); if (!l) return null; const r = l.getBoundingClientRect(); const all = [...l.children]; const drawn = all.filter((t) => getComputedStyle(t).display !== 'none'); return { dir: getComputedStyle(l).flexDirection, w: Math.round(r.width), tabs: drawn.map((t) => Math.round(t.getBoundingClientRect().height)), hidden: all.filter((t) => !drawn.includes(t)).map((t) => t.getAttribute('data-tab')) } })()`)
+  check('the Kaby page\'s tabs are a column of full-width rows a thumb high (only « face » is not offered on a phone)', !!tabs && tabs.dir === 'column' && tabs.w >= 300 && tabs.tabs.length >= 3 && tabs.tabs.every((h) => h >= 44) && tabs.hidden.join() === 'face', tabs)
   await shot('42-kaby-tabs')
   await toList()
   await click(`${DIALOG} [data-kb-t="about"]`)
@@ -634,7 +631,8 @@ try {
   check('a connected account: no padlock attribute on the page and no mark on any row', (await ev(`document.documentElement.hasAttribute('data-kb-padlock')`)) === false && Array.isArray(connectedBadges) && connectedBadges.every(([, c]) => c === 'none'), connectedBadges)
   await click('[data-kb-row="connectors"]')
   await sleep(1500)
-  check('...and « Apps » opens the real page (the MCP servers), no sheet', (await sheetOf()) === null && /MCP servers/i.test(await ev(`document.body.innerText.slice(0, 4000)`)))
+  const appsConnected = await appsPage()
+  check('...and « Apps » opens the real page (the catalogue), no sheet', (await sheetOf()) === null && isAppsPage(appsConnected), appsConnected)
   await openDrawer()
   await click(AVATAR)
   await sleep(700)

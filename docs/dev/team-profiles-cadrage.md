@@ -60,7 +60,7 @@ each bundle to the active team by hand; a second instance per team separates eve
      not played.
    - **What a team DSH should not offer is a menu question, not a loading one** (step 3). They belong to the account or the computer, not to
      a team: Settings › Kaby, the Telegram and WhatsApp doors and the Home computer (`/kybernos-cloud/telegram|whatsapp|computer/*`,
-     `kyby/*`), Phone and channels. Connectors are the one case in between: which apps are switched on is per home, so per team, but the
+     `kyby/*`), the phone link (Settings › Remote control). Connectors are the one case in between: which apps are switched on is per home, so per team, but the
      OAuth connections behind them belong to the account (decision 2 below).
    - **One secret per home, and what that does to sign-in (corrected 2026-11-02).** A new home makes its own `.credentials.yaml`, hence its
      own browser-session secret. Earlier text here feared that two DSH on `127.0.0.1` would sign each other out because cookies ignore the
@@ -92,7 +92,7 @@ each bundle to the active team by hand; a second instance per team separates eve
    **3b, done (2026-11-02): what belongs to the account stays out of a team's DSH (Kaby, the Telegram and WhatsApp doors, the Home computer, Phone and
    channels).** Three parts, none of them a page reading `state.team_dsh` (the other bundles cannot read the cloud bundle's state before they draw):
    - *The pages are not loaded.* `PERSONAL_ONLY_BUNDLES` now also holds `kybernos-kyber` (Kaby's page, the doors, the Home computer), `kybernos-kaby-customisation`
-     (Settings › Kaby) and `kybernos-mobile` (the phone link: its Settings page and the account-menu row, which only exists while the bundle publishes `__KB_MOBILE__`).
+     (Settings › Kaby) and `kybernos-mobile` (the phone link: Settings › Remote control, since 2026-11-27 its only screen).
      A home made before the list grew is brought up to date when its DSH next starts (`leaveOutPersonalBundles`; never while it runs, the manifest is hot-loaded).
      Price: the phone bundle also lays the page out on a narrow screen, so a team's DSH has no such layout until the phone has its own road (below).
    - *The server refuses them.* In a team's DSH the cloud bundle answers `403 personal_only` on `kyber`, `kyby/*`, `telegram/*`, `whatsapp/*` and `computer/*`
@@ -102,7 +102,7 @@ each bundle to the active team by hand; a second instance per team separates eve
      (`seedOnboarding`), carrying over only tastes (language, interface mode, style preset), never who the person is or what they said about themselves.
    Left as it is, and inert in a team's DSH: the host half of Kaby in the cloud bundle (its prompt block, the unattended gate), which acts on a Kaby chat a team home does not
    have. Played in `packages/kybernos-cloud/test-team-personal-only.mjs` (a real HTTP server, the wrapper itself), `test-team-instances.mjs` and, on real pages of the sandbox
-   side by side with the personal DSH, `scripts/check-team-hidden-live.mjs` (14 checks: no Kaby in the sidebar nor in Settings, no « Phone and channels », no Home
+   side by side with the personal DSH, `scripts/check-team-hidden-live.mjs` (16 checks: no Kaby in the sidebar nor in Settings, neither « Remote control » nor « Kaby Connect », no Home
    computer line, no wizard; the personal page has all of them).
    **Desktop app: built, 2026-11-02, on the branch `feature/team-windows` of `kybernos-desktop` (local, not pushed, not merged; see decision 3).** Not tried
    against a real team engine nor in a packaged build.

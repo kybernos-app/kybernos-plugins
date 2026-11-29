@@ -87,7 +87,7 @@ try {
   await ev(D, `(() => { const b = Array.from(document.querySelectorAll('button')).find((x) => /^Configure later$/i.test(x.textContent.trim())); if (b) b.click(); return !!b })()`)
   await sleep(500)
 
-  // The pairing link the account menu's window shows (decoded from its QR code by Chrome), as many times as the check needs one.
+  // The pairing link Settings › Remote control shows (decoded from its QR code by Chrome), as many times as the check needs one.
   const decode = `(async () => {
     const svg = document.querySelector('[data-kb="mobile-qr"] svg')
     const clone = svg.cloneNode(true); clone.setAttribute('width', '600'); clone.setAttribute('height', '600'); clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -99,13 +99,11 @@ try {
     return r.length ? r[0].rawValue : null
   })()`
   async function newLink () {
-    if (await exists(D, '[data-kb="phone-channels"]')) { await click(D, '[data-kb="phone-channels-close"]'); await until(D, `!document.querySelector('[data-kb="phone-channels"]')`, 8000) }
-    await ev(D, `(() => { const b = document.querySelector('[data-kb="workspace-card"] .kbfp-cardmain'); if (!b) return false; b.click(); return true })()`)
-    await sleep(600)
-    await ev(D, `(() => { const e = document.querySelector('[data-kb="menu-phone"]'); if (!e) return false; e.click(); return true })()`)
-    await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"]')`, 20000)
-    await click(D, '[data-kb="phone-channels"] [data-kb="mobile-pair"]')
-    await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-qr"] svg')`, 20000)
+    await until(D, `typeof window.__KB_SETTINGS_PAGE__ === 'function'`, 30000)
+    if (!(await exists(D, '[data-kb="mobile-page"]'))) await ev(D, `window.__KB_SETTINGS_PAGE__(['kybernos-mobile'])`)
+    await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]')`, 20000)
+    await click(D, '[data-kb="mobile-page"] [data-kb="mobile-pair"]')
+    await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 20000)
     await sleep(400)
     return ev(D, decode, 15000)
   }
@@ -154,19 +152,20 @@ try {
   await sleep(6000)
 
   if (kabyOff) {
-    console.log('  ○ skipped: Kaby (kybernos-kyber) is off in this frozen build: its conversation bridge and strip are not checked')
+    console.log('  ○ skipped: Kaby (kybernos-kyber) is off in this frozen build: its conversation bridge is not checked')
   } else {
     // Kaby's page opens Kaby's conversation: DSH has no address for it, the bridge in kybernos-kyber does it.
     console.log('Android: Kaby\'s app opens Kaby\'s conversation')
     const t0 = Date.now()
-    const onKaby = `(() => { const d = document.getElementById('app').contentDocument; return !!d.querySelector('[data-kb="kybernos-kyber-dock"]') && !!d.querySelector('textarea, [contenteditable="true"], [role="textbox"]') })()`
+    // Nothing marks Kaby's chat on screen (no strip): it is the session on screen that the host remembers as Kaby's, with its composer.
+    const onKaby = `(() => { try { const f = document.getElementById('app'); const w = f.contentWindow; const sid = w.__KB_KYBER__.state().kybySid; const cur = w.localStorage.getItem('dsh.sessions.current'); return typeof sid === 'string' && sid !== '' && typeof cur === 'string' && cur.includes(sid) && !!f.contentDocument.querySelector('textarea, [contenteditable="true"], [role="textbox"]') } catch (e) { return false } })()`
     const bridged = await until(P, onKaby, 90000)
     console.log('  . Kaby\'s chat was on screen ' + ((Date.now() - t0) / 1000 + 6).toFixed(1) + ' s after the page started running')
     const kyby = await ev(P, `(() => { const w = document.getElementById('app').contentWindow; try { return { sid: w.__KB_KYBER__.state().kybySid, failed: w.__KB_KYBER__.state().openFailed, cur: w.localStorage.getItem('dsh.sessions.current'), path: w.parent.location.pathname } } catch (e) { return String(e) } })()`)
-    check('DSH shows Kaby\'s own chat (its strip sits above the composer of that chat and no other), and it is the session the host remembers', bridged === true && kyby !== null && typeof kyby === 'object' && typeof kyby.cur === 'string' && kyby.cur.includes(kyby.sid), kyby)
-    // The strip is ONE line in the app, never open by itself: the conversation is what the person came for.
-    const folded = await ev(P, `(() => { const d = document.getElementById('app').contentDocument; return !!d.querySelector('[data-kb="kybernos-kyber-dock"]') && !d.querySelector('[data-kb="kybernos-kyber-strip"].open') })()`)
-    check('the strip above the composer is one line, nothing open', folded === true)
+    check('DSH shows Kaby\'s own chat, the session the host remembers, with its composer', bridged === true && kyby !== null && typeof kyby === 'object' && typeof kyby.cur === 'string' && kyby.cur.includes(kyby.sid), kyby)
+    // The conversation is what the person came for: nothing of Kaby's is drawn above the composer (no strip since 2026-11-27).
+    const drawn = await ev(P, `Array.from(document.getElementById('app').contentDocument.querySelectorAll('[data-kb^="kybernos-kyber-"], .kbky')).filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute('data-kb') || String(e.className))`)
+    check('nothing of Kaby\'s is drawn above the composer', Array.isArray(drawn) && drawn.length === 0, drawn)
   }
   if (!kabyOff) await shot(P, 'a4-kaby-chat')
 
