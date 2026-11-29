@@ -3369,5 +3369,19 @@
         }
       }
     }
+  ],
+  "fonctions": [
+    {
+      "id": "templates",
+      "titre": "Templates",
+      "glyphe": "bricks",
+      "famille": "create",
+      "version": "1.0.0",
+      "defaut": "developpement",
+      "promesse": {
+        "fr": "Installe un espace de travail prêt pour un métier : sa page de réglages, sa galerie et les modèles proposés ailleurs dans l’application.",
+        "en": "Installs a ready-made workspace for a trade: its Settings page, its gallery and the templates offered elsewhere in the app."
+      }
+    }
   ]
 }

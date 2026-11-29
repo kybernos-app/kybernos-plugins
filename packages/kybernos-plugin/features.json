@@ -1,9 +1,18 @@
 {
-  "commentaire": "Parts of the core bundle that have their own switch (a satellite has one in docs/beta/satellites.json). defaut \"developpement\" = off and hidden until `satellites --activer <id>`; \"actif\" = on for everyone, except after `satellites --desactiver <id>`. See docs/dev/plugins-in-development.md.",
+  "commentaire": "Parts of the core bundle that have their own switch (a satellite has one in docs/beta/satellites.json). defaut \"developpement\" = off until `satellites --activer <id>`: nothing of it is drawn, except its `carte` in Kybernos Suite, greyed and marked Experimental; \"actif\" = on for everyone, except after `satellites --desactiver <id>`. See docs/dev/plugins-in-development.md.",
   "features": {
     "templates": {
       "defaut": "developpement",
-      "role": "Templates: the Settings page that installs a ready-made workspace for a trade, its gallery view and the templates the rest of the app offers from it"
+      "role": "Templates: the Settings page that installs a ready-made workspace for a trade, its gallery view and the templates the rest of the app offers from it",
+      "carte": {
+        "titre": "Templates",
+        "glyphe": "bricks",
+        "famille": "create",
+        "promesse": {
+          "fr": "Installe un espace de travail prêt pour un métier : sa page de réglages, sa galerie et les modèles proposés ailleurs dans l’application.",
+          "en": "Installs a ready-made workspace for a trade: its Settings page, its gallery and the templates offered elsewhere in the app."
+        }
+      }
     }
   }
 }

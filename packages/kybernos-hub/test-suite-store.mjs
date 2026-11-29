@@ -45,6 +45,29 @@ ok('a family and Featured combine; a family with no featured module is empty', T
 ok('search finds a module by its human title, not only by its id', T.filtrer({ modules: mods, filtre: 'all', requete: 'Auto routing', installes }).map((m) => m.id).join() === 'kybernos-auto' && T.filtrer({ modules: mods, filtre: 'all', requete: '3d modeller', installes }).map((m) => m.id).join() === 'kybernos-modeleur')
 ok('Installed and Available still split the catalogue', T.filtrer({ modules: mods, filtre: 'installed', requete: '', installes }).length === 20 && T.filtrer({ modules: mods, filtre: 'available', requete: '', installes }).length === mods.length - 20)
 
+console.log('in development: the locked « Experimental » card')
+{
+  const m = { id: 'kybernos-pulse', nom: '@local/kybernos-pulse', experimental: true, voulu: false, version: '1.0.0', maturite: 'alpha', vedette: 2, promesse: { fr: '', en: '' } }
+  const f = { id: 'templates', nom: 'templates', fonction: true, experimental: true, voulu: false, version: '1.0.0', promesse: { fr: '', en: '' } }
+  const etat = (module, bundle, securite = false) => T.etatCarte({ module, bundle, occupe: false, enAttente: false, securite })
+  ok('off: locked, with or without its bundle, in safe mode too', etat(m, null) === 'experimental' && etat(m, { enabled: false, version: '0.0.1' }) === 'experimental' && etat(m, { enabled: false }, true) === 'experimental' && etat(f, null) === 'experimental')
+  ok('switched on by a developer: the states of any card', etat({ ...m, voulu: true }, { enabled: true, version: '1.0.0' }) === 'active' && etat({ ...m, voulu: true }, null) === 'available' && etat({ ...m, voulu: true }, { enabled: false, version: '1.0.0' }) === 'off' && etat({ ...f, voulu: true }, null) === 'active')
+  ok('a bundle the profile still runs is shown as running', etat(m, { enabled: true, version: '1.0.0' }) === 'active')
+  ok('the chip says Experimental rather than Alpha, locked or switched on', [m, { ...m, voulu: true }, f].every((x) => { const e = T.etapeModule(x); return e.cle === 'experimental' && e.libelle.join() === 'Expérimental,Experimental' }))
+  const liste = [m, f, { ...m, id: 'x', nom: '@local/x', experimental: false, vedette: 1 }]
+  const ids = (modules, filtre) => T.filtrer({ modules, filtre, requete: '', installes: new Map() }).map((x) => x.id).join()
+  ok('locked cards are in All, never in Featured, Installed or Available', ids(liste, 'all') === 'kybernos-pulse,templates,x' && ids(liste, 'featured') === 'x' && ids(liste, 'installed') === '' && ids(liste, 'available') === 'x')
+  const reste = new Map([[m.nom, { enabled: false, version: '0.0.1' }]])
+  const vu = (filtre) => T.filtrer({ modules: [m], filtre, requete: '', installes: reste }).length
+  ok('a switched-off bundle left in the profile keeps its card locked: not Installed, no update offered', !T.estInstalle(m, reste) && vu('installed') === 0 && vu('available') === 0 && vu('updates') === 0 && vu('all') === 1)
+  ok('the same bundle wanted by a developer counts again', T.estInstalle({ ...m, voulu: true }, reste) && T.filtrer({ modules: [{ ...m, voulu: true }], filtre: 'updates', requete: '', installes: reste }).length === 1)
+  ok('Templates switched on counts as installed, never as available', ids([{ ...f, voulu: true }], 'installed') === 'templates' && ids([{ ...f, voulu: true }], 'available') === '')
+  const branche = source.slice(source.indexOf("} else if (etat === 'experimental') {"), source.indexOf("} else if (etat === 'available') {"))
+  ok('the locked card has a switch that cannot move and no install button', branche.length > 0 && /disabled: true/.test(branche) && !/parts\.install|onClick/.test(branche))
+  ok('only a module of the signed release is called signed: never a local one, never a part of the core', T.signe({ id: 'x' }, 'signe') && !T.signe({ ...m, local: true }, 'signe') && !T.signe(f, 'signe') && !T.signe({ id: 'x' }, 'local'))
+  ok('the page of a locked module is greyed like its card', /'kbsu-fiche' \+ \(p\.etat === 'experimental' \? ' exp' : ''\)/.test(source) && /\.kbsu-fiche\.exp \.kbsu-ico/.test(source))
+}
+
 console.log('the words of the online catalogue and of the update')
 {
   const mc = T.messageCatalogue

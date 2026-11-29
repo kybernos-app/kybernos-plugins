@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// What is « in development » (docs/dev/plugins-in-development.md): a satellite or a switch of the core that is off and hidden for everyone,
-// switched on by name only, and on for everyone once marked « actif ». Played with the REAL robot on a throw-away copy of the repo (so the
+// What is « in development » (docs/dev/plugins-in-development.md): a satellite or a switch of the core that is off for everyone (a locked
+// « Experimental » card in the Suite), switched on by name only, and on for everyone once marked « actif ». Played with the REAL robot on a throw-away copy of the repo (so the
 // manifest can be changed under it), then with the real Suite, About page, release and core routes. Hermetic: temp folders, a short PATH,
 // no DSH is started and nothing of the real home is read.   node scripts/test-in-development.mjs
 import { spawnSync } from 'node:child_process'
@@ -87,7 +87,7 @@ const aucun = (ensemble) => DEV.every((n) => !ensemble.has(n))
 const tousLes = (ensemble) => DEV.every((n) => ensemble.has(n))
 const ANCIEN = { actives: [...DEV, '@local/kybernos-slides'], maj: 'written by an older robot' }
 
-console.log('── in development: off and hidden, whatever the machine had ──')
+console.log('── in development: off, whatever the machine had ──')
 {
   manifestes('developpement')
   const neuf = machine()
@@ -186,14 +186,16 @@ console.log('── the Suite, the About page and the published release ──')
   const nomsDev = dev.map((m) => m.nom)
   for (const [quoi, brut] of [['no file', null], ['an old file', { actives: nomsDev }], ['a developer\'s file', { actives: nomsDev, developpement: nomsDev }]]) {
     const p = suite.charge({ catalogue, brut, etatHub: null })
-    ok('the Suite does not list them (' + quoi + ')', p.modules.every((m) => !ids.includes(m.id)) && p.modules.length === catalogue.modules.length - dev.length)
+    const cartes = p.modules.filter((m) => m.experimental === true)
+    ok('the Suite lists them as experimental cards, Templates with them (' + quoi + ')', cartes.map((m) => m.id).sort().join() === [...ids, 'templates'].sort().join() && p.modules.length === catalogue.modules.length + catalogue.fonctions.length, cartes.map((m) => m.id))
+    ok('...on only where a developer chose them (' + quoi + ')', cartes.filter((m) => m.fonction !== true).every((m) => m.voulu === (Array.isArray(brut?.developpement))) && cartes.find((m) => m.id === 'templates').voulu === false)
   }
   // A signed release from before this state still lists them, as « actif ».
   const ancienne = { ...catalogue, source: 'signe', suite: { version: '9.9.9', plusRecent: true }, modules: catalogue.modules.map((m) => (ids.includes(m.id) ? { ...m, defaut: 'actif' } : m)) }
-  ok('nor when the signed release shown still lists them', suite.charge({ catalogue, brut: null, etatHub: null, effectif: ancienne }).modules.every((m) => !ids.includes(m.id)))
+  ok('they stay locked when the signed release shown still calls them « actif »', suite.charge({ catalogue, brut: null, etatHub: null, effectif: ancienne }).modules.filter((m) => ids.includes(m.id)).every((m) => m.experimental === true && m.voulu === false))
   ok('no file: the Suite does not count them as on', suite.lireActivation({ catalogue, brut: null }).actifs.every((n) => !nomsDev.includes(n)))
-  ok('the panel cannot switch one on or install it', suite.basculer({ catalogue, brut: null, id: 'kybernos-auto', actif: true }).error === 'unknown-module' &&
-    (await suite.installer({ catalogue, brut: null, id: 'kybernos-auto', ecrire: () => { throw new Error('written') }, executer: () => { throw new Error('run') } })).error === 'unknown-module')
+  ok('the panel cannot switch one on or install it', ['kybernos-auto', 'templates'].every((id) => suite.basculer({ catalogue, brut: null, id, actif: true }).error === 'in-development') &&
+    (await suite.installer({ catalogue, brut: null, id: 'kybernos-auto', ecrire: () => { throw new Error('written') }, executer: () => { throw new Error('run') } })).error === 'in-development')
   const autre = suite.basculer({ catalogue, brut: null, id: 'kybernos-slides', actif: false })
   ok('switching another module with no file does not list them', autre.ok === true && autre.ecrit.actives.every((n) => !nomsDev.includes(n)), autre.ecrit)
   const garde = suite.basculer({ catalogue, brut: { actives: nomsDev, developpement: [AUTO, 'templates'] }, id: 'kybernos-slides', actif: false })

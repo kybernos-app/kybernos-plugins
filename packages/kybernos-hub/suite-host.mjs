@@ -45,8 +45,24 @@ export function activationAEcrire ({ liste, satellites, avant = null, allumes = 
   return { actives: liste, desactives: [...desactives], ...(developpement.length > 0 ? { developpement } : {}) }
 }
 
-// A module in development is not part of what the panel offers: not listed, not switched, not in what « no file » switches on.
-const estCache = (m) => m.defaut === 'developpement'
+// The copy of the robot's rule for a switch of the core (lifecycle-engine.mjs, basculerFonction): only the two lists that concern it move.
+export function basculerFonction ({ brut, id, actif }) {
+  const avant = Array.isArray(brut) ? { actives: brut } : (brut !== null && typeof brut === 'object' ? brut : {})
+  const sans = (x) => noms(x).filter((n) => n !== id)
+  const developpement = actif ? [...sans(avant.developpement), id] : sans(avant.developpement)
+  const { developpement: ancien, ...reste } = avant
+  return {
+    ...reste,
+    desactives: actif ? sans(avant.desactives) : [...sans(avant.desactives), id],
+    ...(developpement.length > 0 ? { developpement } : {})
+  }
+}
+
+// What is in development is listed, so that it is not forgotten, but the panel never switches it on: only the robot does (`satellites --activer`).
+// A switch of the core (catalogue `fonctions`) is such a card with no bundle; it is on when the developer's list names it.
+const enDev = (m) => m.defaut === 'developpement'
+const fonctionsDe = (catalogue) => noms(catalogue.fonctions)
+const fonctionChoisie = (brut, id) => noms(brut?.developpement).includes(id)
 
 const parties = (catalogue) => ({
   socle: catalogue.modules.filter((m) => m.socle).map((m) => m.nom),
@@ -60,7 +76,7 @@ const parties = (catalogue) => ({
 export function lireActivation ({ catalogue, brut }) {
   const { socle, satellites } = parties(catalogue)
   const liste = activesResolues({ brut, satellites, socle })
-  if (liste === null) return { file: false, actifs: catalogue.modules.filter((m) => !estCache(m)).map((m) => m.nom) }
+  if (liste === null) return { file: false, actifs: catalogue.modules.filter((m) => !enDev(m)).map((m) => m.nom) }
   return { file: true, actifs: liste }
 }
 
@@ -92,17 +108,23 @@ export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
   const aides = new Map(catalogue.modules.filter((m) => m.aide !== undefined).map((m) => [m.id, m.aide]))
   // So does its name (R-A5-01): the release published before a rename kept calling Kaby « Kyber », in the module list and in the card of the « ? How it works » pill.
   const titres = new Map(catalogue.modules.filter((m) => typeof m.titre === 'string' && m.titre !== '').map((m) => [m.id, m.titre]))
-  // What is in development is not listed. A module this copy holds is judged by this copy (activation is resolved against it); one
-  // only the release knows, by the release.
+  // A module this copy holds is judged by this copy (activation is resolved against it); one only the release knows, by the release.
   const ici = new Map(catalogue.modules.map((m) => [m.id, m]))
+  // What is in development shows whatever catalogue is on screen: the signed release leaves it out, so this copy adds its own, even
+  // under a newer release (which cannot have dropped what it never lists).
+  const affiches = new Set(vu.modules.map((m) => m.id))
+  const modules = vu.modules.concat(catalogue.modules.filter((m) => enDev(m) && !affiches.has(m.id)).map((m) => ({ ...m, local: true }))).map((m) => {
+    const livree = aides.get(m.id)
+    const aide = livree !== undefined ? livree : m.aide
+    const experimental = enDev(ici.get(m.id) ?? m)
+    return { ...m, ...(aide === undefined ? {} : { aide }), ...(titres.has(m.id) ? { titre: titres.get(m.id) } : {}), ...(experimental ? { experimental: true } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
+  })
+  const fonctions = fonctionsDe(catalogue).map((f) => ({ ...f, nom: f.id, socle: false, fonction: true, experimental: true, voulu: fonctionChoisie(brut, f.id) }))
   return {
     ok: true,
     catalogue: { schema: vu.schema, familles: vu.familles, source: vu.source, suite: vu.suite ?? null },
-    modules: vu.modules.filter((m) => !estCache(ici.get(m.id) ?? m)).map((m) => {
-      const livree = aides.get(m.id)
-      const aide = livree !== undefined ? livree : m.aide
-      return { ...m, ...(aide === undefined ? {} : { aide }), ...(titres.has(m.id) ? { titre: titres.get(m.id) } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
-    }),
+    // The experimental cards close the list, together.
+    modules: [...modules.filter((m) => m.experimental !== true), ...modules.filter((m) => m.experimental === true), ...fonctions],
     activationFichier: act.file,
     hub: etatHub ?? null,
     distant: distant ?? null
@@ -222,19 +244,25 @@ export async function mettreAJour ({ evaluation, plateforme, racineDev, hebergem
   }
 }
 
-// A module in development answers like an unknown one: only the robot switches it (`satellites --activer`).
-const idConnu = (catalogue, id) => (typeof id === 'string' && NOM_MODULE.test(id)) ? (catalogue.modules.find((m) => m.id === id && !estCache(m)) ?? null) : null
+const idConnu = (catalogue, id) => (typeof id === 'string' && NOM_MODULE.test(id)) ? (catalogue.modules.find((m) => m.id === id) ?? null) : null
 
 /**
- * Switch a satellite on or off in the activation file. The socle cannot be switched.
+ * Switch a satellite, or a switch of the core, in the activation file. The socle cannot be switched. What is in development can be
+ * switched off here, never on: unless a developer already switched it on by command, `activer` answers `in-development`.
  * @returns {{ ok: boolean, error?: string, ecrit?: object }}
  */
 export function basculer ({ catalogue, brut, id, actif }) {
+  const f = fonctionsDe(catalogue).find((x) => x.id === id)
+  if (f !== undefined) {
+    if (actif === true && !fonctionChoisie(brut, f.id)) return { ok: false, error: 'in-development' }
+    return { ok: true, ecrit: basculerFonction({ brut, id: f.id, actif: actif === true }) }
+  }
   const m = idConnu(catalogue, id)
   if (m === null) return { ok: false, error: 'unknown-module' }
   if (m.socle) return { ok: false, error: 'socle-cannot-be-switched' }
   const { satellites } = parties(catalogue)
   const cible = new Set(lireActivation({ catalogue, brut }).actifs)
+  if (actif === true && enDev(m) && !cible.has(m.nom)) return { ok: false, error: 'in-development' }
   if (actif === true) cible.add(m.nom); else cible.delete(m.nom)
   const geste = actif === true ? { allumes: [m.nom] } : { eteints: [m.nom] }
   return { ok: true, ecrit: activationAEcrire({ liste: [...cible], satellites, avant: brut, ...geste }) }
