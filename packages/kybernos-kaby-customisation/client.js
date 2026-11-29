@@ -7,7 +7,7 @@
 //   Face       the face of Kaby's video calls: its own provider list and its own keys, in the manner of Settings › Calls › Face — and
 //              separate from it, so the two can use different accounts. Providers that no call can use yet are listed as « soon ».
 // and three cards about what Kaby does, drawn from other bundles' answers (this bundle's host keeps none of them):
-//   Where Kaby works   this computer or a cloud computer: the pick of the « Phone and channels » screen, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
+//   Where Kaby works   this computer or a cloud computer: the pick of the « Kaby Connect » page, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
 //   Permissions        what Kaby may do in its chat without asking, up to a daily limit: signed by the person here, counted and enforced by kybernos-cloud's host
 //                      (GET /kybernos-cloud/kyby/mandate, /log, POST /set). The card holds no rule, no signature and no count of its own.
 //   Wake-ups           Kaby wakes through an ordinary automation of the Automations page (its schedule, its time limit, « when I write in its chat » and its Stop button are that
@@ -384,6 +384,8 @@ const readWake = async () => {
       '.kbkc-panel[hidden]{display:none}',
       '.kbkc-card{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}',
       '.kbkc-cap{font-size:12px;font-weight:700;color:var(--dsw-alias-label-secondary,#666)}',
+      // A phone page that is already named « Identity » or « Permissions » does not repeat the word over its first card.
+      '[data-kb-nav="page"] [data-kb="kaby-custom-identity"] > .kbkc-cap,[data-kb-nav="page"] #kbkc-mandate-title{display:none}',
       '.kbkc-id{display:flex;gap:20px;align-items:flex-start}',
       '.kbkc-tile{position:relative;width:176px;height:176px;border-radius:14px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.16));display:grid;place-items:center}',
       '.kbkc-tile img{width:100%;height:100%;object-fit:cover;display:block}',
@@ -497,7 +499,7 @@ const readWake = async () => {
       const { useState, useEffect } = React
       const nameNow = () => (store.profile !== null ? store.profile.name : 'Kaby')
 
-      /** « Where Kaby works »: the pick of the « Phone and channels » screen, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
+      /** « Where Kaby works »: the pick of the « Kaby Connect » page, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
       const WhereCard = () => {
         const [here, setHere] = useState(readWhere)
         useEffect(() => {
@@ -536,7 +538,7 @@ const readWake = async () => {
             ? ktn('{name} travaille sur cet ordinateur : garde Kybernos ouvert pour qu’il agisse. Aucune heure de cloud computer n’est consommée.', '{name} works on this computer: keep Kybernos open for it to act. No cloud computer hour is used.')
             : ktn('{name} travaille sur son cloud computer : il se réveille quand il a du travail, puis se rendort. Ses heures d’exécution comptent dans ton offre du mois.', '{name} works on its cloud computer: it wakes when it has work, then goes back to sleep. Its run hours count in your plan for the month.')),
           here.local ? null : h('div', { key: 'w', className: 'kbkc-notice w', 'data-kb': 'kaby-custom-where-cloud-note' }, ktn('Les autorisations ci-dessous valent pour le chat de {name} sur cet ordinateur. Sur son cloud computer, {name} demande comme avant.', 'The permissions below hold for {name}’s chat on this computer. On its cloud computer, {name} asks as before.')),
-          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans « Set up… » : l’un change l’autre.', 'It is the same setting as in “Set up…”: changing one changes the other.'))
+          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans Réglages › Kaby Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kaby Connect: changing one changes the other.'))
         ])
       }
       WhereCard.displayName = 'KabyWhereCard'

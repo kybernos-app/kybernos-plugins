@@ -148,7 +148,10 @@ export const activeServer = ({ env = process.env, registryFile }) => {
     // An override of api re-points the server the person is on: the built-in one entirely (its web, console and connections are its
     // own host), a registry server with its other fields (its endpoint, on its old host, is left behind: connectionsEndpoint).
     const profile = chosen === undefined ? builtinProfile(fromEnv) : Object.assign({}, chosen, { api: fromEnv, web: deriveWeb(fromEnv), console: deriveWeb(fromEnv) + '/workspace-console' })
-    return { profile: Object.freeze(profile), source: 'env', servers: list, rejected: registry.rejected }
+    // The list says where that server really goes: with the registry's own address on its row, a test build showed production
+    // as the active server while every call went to the test server.
+    const shown = list.map((s) => (s.id === profile.id ? summary(profile) : s))
+    return { profile: Object.freeze(profile), source: 'env', servers: shown, rejected: registry.rejected }
   }
   if (registry.active !== null && registry.active !== '' && registry.active !== DEFAULT_SERVER_ID) {
     const found = registry.servers.find((s) => s.id === registry.active)

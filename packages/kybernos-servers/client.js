@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
       // French is the source, English the pair; French only for a French UI, a translated language is looked up by its French text,
       // and every other language (and a language not known yet) reads English (scripts/test-no-french-literals.mjs).
       const lang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (document.documentElement.lang || 'en')) } catch (e) { return 'en' }
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
       }
       const kt = (fr, en) => {
         const l = lang()
@@ -35,6 +35,16 @@ window.__ModuleLoader__.load({
       }
 
       const BUILTIN_ID = 'kybernos-cloud'
+      // In the phone app, on the app's own server (the built-in one, or the one a test build forces: `source: 'env'`), signing in is the app's own screen (e-mail,
+      // then the mailed code): no code to carry to a browser. Any other server keeps the code dialog below, which signs in to that server only.
+      const appSigns = (id, source) => {
+        try {
+          const ua = String(navigator.userAgent)
+          if (!/\bKybernosHost\/\S+ \((ios|android)\)/.test(ua)) return false
+          const m = /(?:^|\s)KybernosCaps\/([a-z][a-z0-9,-]{0,63})(?=\s|$)/.exec(ua)
+          return m !== null && m[1].split(',').indexOf('signin') >= 0 && (source === 'env' || id === BUILTIN_ID)
+        } catch (e) { return false }
+      }
       /** The address behind « Talk to us ». Empty = the button is not drawn (never a dead button). Set by the owner with the final copy. */
       const ENTERPRISE_CONTACT = ''
 
@@ -205,7 +215,7 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
           ENTERPRISE_CONTACT !== '' ? h('a', { className: 'kbsv-btn', 'data-primary': 'true', 'data-kb': 'servers-contact', href: ENTERPRISE_CONTACT, target: '_blank', rel: 'noopener noreferrer' }, kt('Parler à l’équipe', 'Talk to us')) : null,
           h('button', { type: 'button', className: 'kbsv-btn', 'data-kb': 'servers-enterprise-add', onClick: onAdd }, kt('Mon entreprise a déjà un serveur', 'My company already has a server'))))
 
-      const Row = ({ s, ui, act }) => {
+      const Row = ({ s, ui, act, forced }) => {
         const cloud = s.id === BUILTIN_ID
         const open = ui.details[s.id] === true
         const draft = ui.names[s.id] !== undefined ? ui.names[s.id] : s.name
@@ -214,13 +224,13 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
           h('div', { className: 'kbsv-top' },
             h('span', { className: 'kbsv-tile', 'data-k': cloud ? 'production' : 'server', 'aria-hidden': 'true' }, initial(s.name)),
             h('div', { className: 'kbsv-who' }, h('span', { className: 'kbsv-name' }, s.name),
-              h('span', { className: 'kbsv-role' }, cloud ? kt('Hébergé par Kybernos', 'Managed by Kybernos') : hostOf(s.api)),
+              h('span', { className: 'kbsv-role' }, cloud && !(forced === true && s.active === true) ? kt('Hébergé par Kybernos', 'Managed by Kybernos') : hostOf(s.api)),
               h('div', { className: 'kbsv-tags' },
                 s.active ? h('span', { className: 'kbsv-tag', 'data-tone': 'ok' }, kt('Actif', 'Active')) : null,
                 h('span', { className: 'kbsv-tag' }, s.connected ? kt('Connecté', 'Signed in') : kt('Non connecté', 'Not signed in')),
                 s.llm === 'none' ? h('span', { className: 'kbsv-tag' }, kt('Sans modèles Kybernos', 'No Kybernos models')) : null)),
             h('div', { className: 'kbsv-actions' },
-              !s.active ? h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-kb': 'servers-switch', onClick: () => act.askSwitch(s) }, kt('Passer à ce serveur', 'Switch to this server')) : null,
+              !s.active && forced !== true ? h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-kb': 'servers-switch', onClick: () => act.askSwitch(s) }, kt('Passer à ce serveur', 'Switch to this server')) : null,
               s.active && !s.connected ? h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-primary': 'true', 'data-kb': 'servers-signin', onClick: () => act.signIn(s) }, kt('Se connecter', 'Sign in')) : null,
               h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-quiet': 'true', 'data-kb': 'servers-details', 'aria-expanded': String(open), onClick: () => act.toggleDetails(s.id) }, kt('Détails', 'Details') + ' ', h('span', { className: 'kbsv-chev' }, Icon('chev', 12))),
               !cloud ? h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-quiet': 'true', 'data-kb': 'servers-remove', onClick: () => act.askRemove(s) }, kt('Retirer', 'Remove')) : null)),
@@ -237,7 +247,8 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
               h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-kb': 'servers-rename-go', disabled: draft.trim() === '' || draft.trim() === s.name, onClick: () => act.rename(s.id) }, kt('Enregistrer', 'Save'))) : null) : null)
       }
 
-      const AddDialog = ({ add, act }) => {
+      const AddDialog = ({ add, act, forcedHost }) => {
+        const forced = typeof forcedHost === 'string'
         const r = add.result
         const ok = r !== null && r.ok === true
         const shownName = add.name !== '' ? add.name : (ok ? r.suggested : '')
@@ -265,12 +276,13 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
               h('p', { className: 'kbsv-note' }, kt('Ta connexion et son jeton iront uniquement à ', 'Your sign-in and its token will only go to '), h('b', null, r.host), '. ',
                 h('button', { type: 'button', className: 'kbsv-link', 'data-kb': 'servers-see-addresses', 'aria-expanded': String(add.showAddr || addr.differs), onClick: act.toggleAddr }, kt('Voir les adresses', 'See the addresses'))),
               add.showAddr || addr.differs ? h(Adresses, { rows: addr.rows }) : null,
-              h('p', { style: { margin: 0, fontSize: '13px' } }, kt('Tu te connecteras avec ', 'You will sign in with '), h('b', null, kt('ton compte sur ce serveur', 'your account on this server')), kt(' : un code s’affiche, tu le confirmes dans le navigateur.', ': a code appears, you confirm it in your browser.')),
-              h('p', { className: 'kbsv-note' }, kt('Kybernos passera sur ce serveur : le compte, les modèles et l’équipe viendront d’ici. Tes conversations, fichiers et mémoire restent.', 'Kybernos will switch to this server: the account, models and team will come from it. Your chats, files and memory stay.'))) : null,
+              forced ? h('p', { className: 'kbsv-note', 'data-kb': 'servers-add-forced' }, kt('Cette version utilise toujours ', 'This build always uses ') + forcedHost + kt(' : le serveur est ajouté à la liste, pas utilisé.', ': the server is added to the list, not used.')) : null,
+              forced ? null : h('p', { style: { margin: 0, fontSize: '13px' } }, kt('Tu te connecteras avec ', 'You will sign in with '), h('b', null, kt('ton compte sur ce serveur', 'your account on this server')), kt(' : un code s’affiche, tu le confirmes dans le navigateur.', ': a code appears, you confirm it in your browser.')),
+              forced ? null : h('p', { className: 'kbsv-note' }, kt('Kybernos passera sur ce serveur : le compte, les modèles et l’équipe viendront d’ici. Tes conversations, fichiers et mémoire restent.', 'Kybernos will switch to this server: the account, models and team will come from it. Your chats, files and memory stay.'))) : null,
             add.error !== null ? h('p', { className: 'kbsv-error', role: 'alert', 'data-kb': 'servers-add-failed' }, add.error) : null,
             h('div', { className: 'kbsv-foot' },
               h('button', { type: 'button', className: 'kbsv-btn', 'data-kb': 'servers-add-cancel', onClick: act.closeAdd }, kt('Annuler', 'Cancel')),
-              h('button', { type: 'button', className: 'kbsv-btn', 'data-primary': 'true', 'data-kb': 'servers-add-go', disabled: !ok || add.adding, onClick: act.add }, add.adding ? '…' : kt('Ajouter et se connecter', 'Add and sign in')))))
+              h('button', { type: 'button', className: 'kbsv-btn', 'data-primary': 'true', 'data-kb': 'servers-add-go', disabled: !ok || add.adding, onClick: act.add }, add.adding ? '…' : (forced ? kt('Ajouter', 'Add') : kt('Ajouter et se connecter', 'Add and sign in'))))))
       }
 
       const SigninDialog = ({ signin, server, act }) => h('div', { className: 'kbsv-veil', role: 'presentation' },
@@ -310,6 +322,8 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
         const servers = cloud === null ? [] : cloud.servers
         const current = servers.find((s) => s.active === true)
         const away = current !== undefined && current.id !== BUILTIN_ID
+        // A test build (or a developer's KYBERNOS_CLOUD_API) sends every call to one server, whatever is chosen here: the page says which.
+        const forcedHost = cloud !== null && cloud.source === 'env' && current !== undefined ? hostOf(current.api) : undefined
         const title = kt('Serveurs', 'Servers')
         const lead = kt('Là où vivent ton compte, ton équipe et tes modèles', 'Where your account, team and models live')
         return h('div', { className: 'kbsv-page', 'data-kb': 'servers-page' },
@@ -320,10 +334,11 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
           away ? h('div', { className: 'kbsv-banner', role: 'status', 'data-kb': 'servers-banner' },
             h('span', null, h('b', null, kt('Tu es sur ', 'You are on ') + current.name), ' · ' + kt('pas sur Kybernos Cloud : ton compte, tes modèles et ton équipe viennent de ce serveur.', 'not on Kybernos Cloud: your account, models and team come from this server.')),
             h('button', { type: 'button', className: 'kbsv-btn', 'data-small': 'true', 'data-kb': 'servers-back', onClick: () => act.askSwitch(servers.find((s) => s.id === BUILTIN_ID)) }, kt('Revenir à Kybernos Cloud', 'Back to Kybernos Cloud'))) : null,
-          h('div', { className: 'kbsv-list', 'data-kb': 'servers-list' }, servers.map((s) => h(Row, { key: s.id, s, ui, act }))),
+          h('div', { className: 'kbsv-list', 'data-kb': 'servers-list' }, servers.map((s) => h(Row, { key: s.id, s, ui, act, forced: forcedHost !== undefined }))),
+          forcedHost !== undefined ? h('p', { className: 'kbsv-note', 'data-kb': 'servers-forced' }, kt('Cette version utilise toujours ', 'This build always uses ') + forcedHost + '.') : null,
           h(Enterprise, { onAdd: act.openAdd }),
           h('p', { className: 'kbsv-note' }, kt('Changer de serveur conserve tes conversations locales, tes fichiers, ta mémoire personnelle et tes réglages. Le compte, la liste des modèles, l’équipe et les pages d’équipe changent.', 'Switching keeps your local chats, files, personal memory and settings. The account, the model list, the team and the Team pages change.')),
-          ui.add !== null ? h(AddDialog, { add: ui.add, act }) : null,
+          ui.add !== null ? h(AddDialog, { add: ui.add, act, forcedHost }) : null,
           ui.signin !== null ? h(SigninDialog, { signin: ui.signin, server: servers.find((s) => s.id === ui.signin.id), act }) : null,
           ui.confirm !== null ? h(Confirm, { confirm: ui.confirm, act }) : null,
           ui.message !== null ? h('div', { className: 'kbsv-toast', role: 'status', 'data-kb': 'servers-message' }, h('div', null, ui.message)) : null)
@@ -385,7 +400,8 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
           return () => window.removeEventListener('keydown', onKey, true)
         }, [add, confirm])
 
-        const startPairing = async (id) => {
+        const startPairing = async (id, source) => {
+          if (appSigns(id, source) === true) { try { setSignin(null); window.location.assign('kybernos://signin'); return } catch (e) { /* the code below */ } }
           const r = await api('POST', '/kybernos-cloud/start')
           if (!alive.current) return
           if (r !== null && r.pairing !== undefined && r.pairing !== null) setSignin({ id, code: r.pairing.user_code, url: r.pairing.activation_url, expires_at: r.pairing.expires_at })
@@ -416,9 +432,11 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
           add: async () => {
             if (add === null || add.result === null || add.result.ok !== true) return
             setAdd((a) => Object.assign({}, a, { adding: true, error: null }))
-            const r = await api('POST', '/kybernos-servers/add', { address: add.address, name: add.name.trim(), activate: true })
+            // A build that always uses one server adds without switching: switching would change nothing.
+            const forced = data !== null && data.cloud !== null && data.cloud.source === 'env'
+            const r = await api('POST', '/kybernos-servers/add', { address: add.address, name: add.name.trim(), activate: !forced })
             if (!alive.current) return
-            if (r.ok === true) { setAdd(null); await load(); await startPairing(r.id) } else {
+            if (r.ok === true) { setAdd(null); const now = await load(); if (!forced) await startPairing(r.id, now !== null && now.cloud ? now.cloud.source : undefined) } else {
               setAdd((a) => (a === null ? a : Object.assign({}, a, { adding: false, error: say(r.error) })))
               if (r.added === true) void load()
             }
@@ -429,7 +447,7 @@ body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#35
             if (!alive.current) return
             if (r.ok === true) { setNames((n) => { const x = Object.assign({}, n); delete x[id]; return x }); notify(kt('Nom enregistré.', 'Name saved.')); void load() } else notify(say(r.error))
           },
-          signIn: (s) => startPairing(s.id),
+          signIn: (s) => startPairing(s.id, data !== null && data.cloud !== null ? data.cloud.source : undefined),
           closeSignin: () => setSignin(null),
           newCode: () => { const id = signin !== null ? signin.id : null; setSignin(null); if (id !== null) void startPairing(id) },
           askSwitch: (server) => setConfirm({ kind: 'switch', server, busy: false }),

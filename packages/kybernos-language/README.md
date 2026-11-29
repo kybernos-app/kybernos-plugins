@@ -4,6 +4,23 @@ Settings → **Language**: pick any ISO 639-1 language and have the interface of
 by a model the user already configured, with progress, pause and resume. Right-to-left languages mirror the layout.
 Translations are saved on the user's disk (`~/.dsh/kybernos/i18n/<lang>.json`), and the browser keeps a copy.
 
+## The quick choice (account menu)
+
+The account menu's **Language** row (kybernos-cloud) shows the language in use. A tap opens a submenu on a wide screen and a bottom
+sheet on a narrow one and in the phone app; both draw this plugin's list, published as `window.__KB_LANG_PICKER__`
+(`{version: 1, current(), List, open(page)}`; no plugin, no row).
+
+- **Same as phone** (a phone's user agent) or **Same as computer**: the device's first language when it is French, or one held here
+  that can be used, else English. While it is on, a later load follows a change of the device's language (once per tab, quietly). A
+  language chosen anywhere else (DSH's own selector included) turns it off (`kybernos.theme.lang.follow`).
+- Then English, French, and every added language that holds translated texts (« 63% translated, the rest in English »; right-to-left
+  said for those). One tap applies.
+- **Add or finish a language** (second page): a search, « Translating uses your model credits. », *Add* (free: it only adds the
+  language to those to finish) and *Finish* (starts the translation with the saved or default model; with a ready-made translation or
+  no model, it opens the full page, where that choice is made), then *Translation settings*.
+- A change reloads the app. It lands back where it was: the Settings page that was open is opened again (also after *Use* on the full
+  page), and a note says « Now in Français · Undo » (`sessionStorage kybernos.theme.lang.return`, read once, 60 s).
+
 ## What the user sees
 
 - Two tabs: **Languages** and **Settings**. The toolbar holds the tabs and *Add a language*.
@@ -21,7 +38,7 @@ Translations are saved on the user's disk (`~/.dsh/kybernos/i18n/<lang>.json`), 
   height and one shape: filled for the one action a row wants most, outline for the others.
 - The **Settings** tab picks the translation model, switches the automatic resume, and states whether translations are on
   disk or in this browser only.
-- *Use* switches Kybernos and DSH's own locale (DSH persists it) and reloads the page. `ar he fa ur ps sd ug yi dv`
+- *Use* switches Kybernos and DSH's own locale (DSH persists it), reloads the page and opens this page again. `ar he fa ur ps sd ug yi dv`
   are right-to-left: `dir` and `lang` are set on `<html>` (and `lang` is defended against DSH's shell overwriting it).
 - A run belongs to **the host**, not to the tab. The page hands the texts that are still missing over once
   (`POST /kybernos/i18n-job`); the host translates them in batches, retries a transient failure with backoff, writes
@@ -59,7 +76,7 @@ tried after a missing or invalid credential, a missing adapter or a quota error.
 
 - Disk: `<DSH home>/kybernos/i18n/<lang>.json` (`{kb, dsh, live, meta, label}`), `.removed.json` tombstones, a damaged file
   set aside as `<lang>.json.bad-<time>`. Needs `kybernos-plugin`'s route, so DSH must be restarted once after an update.
-- Browser `localStorage`: `kybernos.i18n.<id>`, `.meta.<id>`, `.dsh.<id>`, `.live.<id>`, `kybernos.i18n.langs`, `.labels`,
+- Browser `localStorage`: `kybernos.theme.lang.follow` (the quick choice's « Same as … »), `kybernos.i18n.<id>`, `.meta.<id>`, `.dsh.<id>`, `.live.<id>`, `kybernos.i18n.langs`, `.labels`,
   `.provider` (model pick), `.help`, `.runstate` (`{lang, model, beat}` while a run goes on), `.autoresume` (`off` when switched
   off); the active language is `kybernos.theme.lang`. The two new keys are named so they never look like a language id. Page-level switch
   `window.__KB_I18N_HOST_STORE__ = false` turns the disk copy off (live test scripts use it). No env var is read here.
@@ -84,7 +101,8 @@ tried after a missing or invalid credential, a missing adapter or a quota error.
 ## Tests
 
 ```bash
-node packages/kybernos-language/test-client.mjs      # 253 checks: ISO list, plan, engine, pause/resume, test marks, closed-tab takeover, DSH pack, live layer, disk hand-off
+node packages/kybernos-language/test-client.mjs      # ISO list, plan, engine, pause/resume, test marks, closed-tab takeover, DSH pack, live layer, disk hand-off
+node packages/kybernos-language/test-quick-choice.mjs # the quick choice; its screens need NODE_PATH (react, react-dom) and KYBERNOS_JSDOM
 node packages/kybernos-plugin/test-i18n-translate.mjs   # host route, fake LLM stream
 node packages/kybernos-plugin/test-i18n-store.mjs       # on-disk store and its route
 node packages/kybernos-plugin/test-lang-runtime.mjs     # the always-on runtime

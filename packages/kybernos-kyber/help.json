@@ -5,21 +5,21 @@
   },
   "steps": [
     {
-      "fr": "Ouvre « Kaby » dans le menu : une conversation Kybernos, et une ligne au-dessus de la saisie : contrôle à distance, Telegram, ordinateur.",
-      "en": "Open “Kaby” in the menu: a Kybernos chat, and one line above the composer: remote control, Telegram, computer."
+      "fr": "Ouvre Réglages › Kaby Connect : les messageries de Kaby, et l’ordinateur sur lequel il travaille.",
+      "en": "Open Settings › Kaby Connect: Kaby’s messaging apps, and the computer it works on."
     },
     {
-      "fr": "Touche « Régler… », puis active Telegram : scanne le code, Démarrer, « Oui, c’est moi ».",
-      "en": "Tap “Set up…”, then turn Telegram on: scan the code, tap Start, then “Yes, it’s me”."
+      "fr": "Active Telegram : scanne le code, Démarrer, « Oui, c’est moi ».",
+      "en": "Turn Telegram on: scan the code, tap Start, then “Yes, it’s me”."
     },
     {
-      "fr": "Dans « Ordinateur de Kaby », même fenêtre, choisis où Kaby travaille : cet ordinateur, ou un ordinateur dans le cloud. Ton choix est retenu.",
-      "en": "In “Kaby’s computer”, same window, choose where Kaby works: this computer, or a cloud computer. Your choice is remembered."
+      "fr": "Sous « Ordinateur de Kaby », choisis où Kaby travaille : cet ordinateur ou un ordinateur dans le cloud. Ton choix est retenu.",
+      "en": "Under “Kaby’s computer”, choose where Kaby works: this computer or a cloud computer. Your choice is remembered."
     }
   ],
   "where": {
-    "fr": "Barre latérale › Kaby",
-    "en": "Sidebar › Kaby",
+    "fr": "Réglages › Kaby Connect",
+    "en": "Settings › Kaby Connect",
     "page": true
   },
   "good": {

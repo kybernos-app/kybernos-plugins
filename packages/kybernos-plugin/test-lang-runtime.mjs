@@ -39,6 +39,7 @@ const mkLoc = (opts) => {
   let hostValue = opts && opts.unsettled ? undefined : {}
   const locales = [{ id: 'zh' }, { id: 'en' }, { id: 'kybernos' }]
   if (opts && opts.fr) locales.push({ id: 'fr' }) // DSH 0.2.2-rc.5 ships its own French
+  for (const id of (opts && opts.shipped) || []) locales.push({ id }) // …and other languages of its own
   return {
     calls,
     host: opts && opts.noHost ? undefined : { getSnapshot: () => ({ value: hostValue }) },
@@ -76,6 +77,20 @@ const setPack = (st, id, dsh, label) => {
 const ES = { 'conversation::send': 'Enviar mensaje', 'common::cancel': 'Cancelar', 'common::files': '{count} archivos' }
 
 // ── packs ─────────────────────────────────────────────────────────────────
+console.log('\n── English after a language DSH ships itself (the phone, 2026-11-27) ──')
+{
+  const f = mkEnv()
+  const loc = mkLoc({ shipped: ['es', 'de'], fr: true, active: 'es' })
+  f.storage.setItem('kybernos.theme.lang', 'es')
+  const rt = kbLangRuntimeStart(mkCtx(), loc, f.env)
+  check('English picked in DSH after its own Spanish is followed', rt.wanted('en', 'es') === 'en' && rt.wanted('en', 'de') === 'en' && rt.wanted('en', 'zh') === 'en', [rt.wanted('en', 'es'), rt.wanted('en', 'de')])
+  check('…and Kybernos\' French still keeps DSH in English, and a language nobody ships is left alone', rt.wanted('en', 'kybernos') === null && rt.wanted('en', 'pt') === null, [rt.wanted('en', 'kybernos'), rt.wanted('en', 'pt')])
+  f.advance(KB_LANG_GRACE_MS + 10)
+  loc._set('en')
+  f.advance(400)
+  check('the choice reloads the page in English, once', f.storage.getItem('kybernos.theme.lang') === 'en' && f.reloads.n === 1, { lang: f.storage.getItem('kybernos.theme.lang'), n: f.reloads.n })
+}
+
 console.log('\n── translated languages ──')
 {
   const f = mkEnv(); const loc = mkLoc(); const ctx = mkCtx()

@@ -1,4 +1,4 @@
-// kybernos-mobile, the « Phone and channels » screen (the window and the Settings page): what it draws when the status poll fails (audit A5-08), and its states.
+// kybernos-mobile, Settings › Remote control: what it draws when the status poll fails (audit A5-08), and its states.
 //   node packages/kybernos-mobile/test-remote-ui.mjs
 // A tiny synchronous renderer (useState / useRef / useCallback / useEffect) stands in for React so the real components run.
 import { readFileSync } from 'node:fs'
@@ -101,11 +101,11 @@ const load = (renderer, opts = {}) => {
   let page = null
   const slots = { inject: (n, fn) => fn(), register: (spec, comp) => { page = comp; return () => {} } }
   plugin.apply({ effect: (fn) => fn(), inject: (names, cb) => cb({ slots }) })
-  return { page, dialog: globalThis.window.__KB_MOBILE__.Dialog }
+  return { page }
 }
 const poll = async (view) => { for (const f of [...timers]) f(); await view.settle() }
 
-console.log('Settings › Phone and channels: one failed poll')
+console.log('Settings › Remote control: one failed poll')
 for (const [label, make] of [
   ['the network fails', () => { throw new Error('offline') }],
   ['an HTTP 500 with an HTML body', () => ({ json: async () => { throw new SyntaxError('Unexpected token <') } })],
@@ -164,27 +164,27 @@ console.log('the very first poll fails')
   check('and recovers on the next good poll', view.find((n) => n.props && n.props['data-kb'] === 'mobile-pair') !== null, view.text())
 }
 
-console.log('the window')
+console.log('a code in progress')
 {
   const r = makeRenderer()
   timers.length = 0
-  const { dialog } = load(r)
+  const { page: screen } = load(r)
   answer = { ...GOOD, pairing: { state: 'waiting', expires_at: Date.now() + 60000, qr: null, url: 'https://x.example/p' } }
-  const view = r.mount(r.React.createElement(dialog, {}))
+  const view = r.mount(r.React.createElement(screen, {}))
   await view.settle()
-  check('with a code in progress the window shows the pairing', view.find((n) => n.props && n.props['data-kb'] === 'mobile-pairing') !== null, view.text())
+  check('with a code in progress the page shows the pairing', view.find((n) => n.props && n.props['data-kb'] === 'mobile-pairing') !== null, view.text())
   answer = () => { throw new Error('offline') }
   let threw = null
   try { await poll(view) } catch (e) { threw = e }
-  check('a failed poll does not crash the window (it would take the account card down with it)', threw === null, threw && String(threw.message))
+  check('a failed poll does not crash the page', threw === null, threw && String(threw.message))
   check('the code is still there', view.find((n) => n.props && n.props['data-kb'] === 'mobile-pairing') !== null, view.text())
 }
 
 // The server does not answer when a code is asked for: the sentence names the server (its label and host) and, when the registry has another one, offers to
-// switch (audit V-41). The same words in the window and on the Settings page.
+// switch (audit V-41).
 console.log('the server does not answer: it is named, and another one can be chosen')
 const press = (view, key) => { const n = view.find((x) => x.props && x.props['data-kb'] === key); if (n !== null) n.props.onClick() }
-for (const where of ['window', 'page']) {
+for (const where of ['page']) {
   for (const [label, server, wantButton] of [
     ['another server exists', { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true }, true],
     ['it is the only server', { name: 'Kybernos Cloud', host: 'api.kybernos.app', can_switch: false }, false],
@@ -192,11 +192,10 @@ for (const where of ['window', 'page']) {
     const r = makeRenderer()
     timers.length = 0
     events.length = 0
-    const { page, dialog } = load(r)
+    const { page } = load(r)
     answer = GOOD
     pairAnswer = { ok: false, error: 'server_unavailable', server }
-    let closed = 0
-    const view = r.mount(r.React.createElement(where === 'window' ? dialog : page, where === 'window' ? { onClose: () => { closed += 1 } } : {}))
+    const view = r.mount(r.React.createElement(page, {}))
     await view.settle()
     press(view, 'mobile-pair')
     await view.settle()
@@ -208,16 +207,16 @@ for (const where of ['window', 'page']) {
     if (wantButton && sw !== null) {
       sw.props.onClick()
       check(where + ': « Switch server » asks the footer to open Settings › Servers', events.includes('kybernos-cloud:servers'), events)
-      if (where === 'window') check('the window closes itself first', closed === 1, closed)
+
     }
   }
   // A seam that named no server: the old sentence, and nothing to switch to.
   const r = makeRenderer()
   timers.length = 0
-  const { page, dialog } = load(r)
+  const { page } = load(r)
   answer = GOOD
   pairAnswer = { ok: false, error: 'server_unavailable' }
-  const view = r.mount(r.React.createElement(where === 'window' ? dialog : page, {}))
+  const view = r.mount(r.React.createElement(page, {}))
   await view.settle()
   press(view, 'mobile-pair')
   await view.settle()
@@ -232,12 +231,10 @@ const mountDialog = async (status, opts = {}) => {
   const r = makeRenderer()
   timers.length = 0
   calls.length = 0
-  const { dialog, page } = load(r, opts)
+  const { page } = load(r, opts)
   answer = status
-  let closed = 0
-  const view = r.mount(r.React.createElement(opts.page === true ? page : dialog, { onClose: () => { closed += 1 } }))
+  const view = r.mount(r.React.createElement(page, {}))
   await view.settle()
-  view.closed = () => closed
   return view
 }
 const chipOf = (view) => { const c = kb(view, 'mobile-chip'); return c === null ? null : { kind: c.props.className, face: c.props['data-face'], text: view.text && (function t (n) { return typeof n === 'string' ? n : n.kids.map(t).join(' ') })(c).replace(/\s+/g, ' ').trim() } }
@@ -246,14 +243,14 @@ console.log('the screen: the left column says it is full control of THIS compute
 {
   const view = await mountDialog({ ...GOOD, computer: 'DESKTOP-4F2K' })
   const text = view.text().replace(/\s+/g, ' ')
-  check('the window is titled « Phone and channels » and says one thing about itself', /Phone and channels/.test(text) && /Open this computer from your phone, and reach Kaby from your messaging apps\./.test(text), text.slice(0, 160))
-  check('left: the block is « Remote control », tagged « Full control », with its one-line lead', /Remote control/.test(text) && kb(view, 'phone-remote-tag') !== null && /Full control/.test(text) && /Open this computer on your phone\./.test(text))
+  check('the page is titled « Remote control » and says one thing about itself', /Remote control/.test(text) && /Open this computer from your phone\./.test(text) && !/messaging apps/.test(text), text.slice(0, 160))
+  check('it is tagged « Full control » and its switch card is named « Phone link »', kb(view, 'phone-remote-tag') !== null && /Full control/.test(text) && /Phone link/.test(text))
   check('left: what it does, what it needs, what to be careful about', /It does Shows this computer’s Kybernos on your phone/.test(text) && /It needs This computer switched on and online\./.test(text) && /Be careful Full control of this computer/.test(text) && kb(view, 'phone-remote-does') !== null)
   check('left: full control of this computer, named, only on a phone that is the person\'s', /Full control of this computer \(DESKTOP-4F2K\)\. Use it only on a phone that is yours\./.test(text), text)
   const noName = await mountDialog(GOOD)
   check('without a computer name the sentence still reads', /Full control of this computer\. Use it only on a phone that is yours\./.test(noName.text().replace(/\s+/g, ' ')))
   check('it asks for no code by itself (a code is a way into this computer)', !calls.some((u) => /\/remote\/pair$/.test(u)) && kb(view, 'mobile-pairing') === null && kb(view, 'mobile-pair') !== null)
-  check('the remote column is one card, the messaging column the other', kb(view, 'phone-remote') !== null && (kb(view, 'phone-channels-card') !== null || kb(view, 'phone-channels-off') !== null))
+  check('the page holds the phone link alone: no messaging block', kb(view, 'phone-remote') !== null && kb(view, 'phone-channels-card') === null && kb(view, 'phone-channels-off') === null)
 }
 
 console.log('the screen: every state of the phone link has its chip and its way forward')
@@ -287,9 +284,9 @@ console.log('the screen: every state of the phone link has its chip and its way 
   await stop.settle()
   check('« Stop » asks the host to withdraw the code, once', calls.filter((u) => /\/remote\/pair\/cancel$/.test(u)).length === 1, calls)
   const wall = await mountDialog({ ...GOOD, entitled: false })
-  check('a plan without the link: the paywall in the left column, the messaging column untouched', kb(wall, 'mobile-paywall') !== null && kb(wall, 'mobile-pair') === null && (kb(wall, 'phone-channels-card') !== null || kb(wall, 'phone-channels-off') !== null))
+  check('a plan without the link: the paywall, and no way to add a phone', kb(wall, 'mobile-paywall') !== null && kb(wall, 'mobile-pair') === null)
   const fr = await mountDialog({ ...GOOD, computer: 'MAC' }, { lang: 'kybernos' })
-  check('in French: the title, the left column, the full-control sentence', /Téléphone et canaux/.test(fr.text()) && /Contrôle à distance/.test(fr.text()) && /Contrôle complet de cet ordinateur \(MAC\)\. À utiliser seulement sur un téléphone à toi\./.test(fr.text().replace(/\s+/g, ' ')), fr.text().slice(0, 200))
+  check('in French: the title and the full-control sentence', /Contrôle à distance/.test(fr.text()) && /Contrôle complet de cet ordinateur \(MAC\)\. À utiliser seulement sur un téléphone à toi\./.test(fr.text().replace(/\s+/g, ' ')), fr.text().slice(0, 200))
 }
 
 console.log('the screen: the switch of the remote control (on by default = ready to pair)')
@@ -346,66 +343,24 @@ console.log('the screen: the switch of the remote control (on by default = ready
   check('in French the off state reads', /Désactivé : aucun téléphone ne peut se connecter/.test(frOff.text()) && /Activer/.test(frOff.text()))
 }
 
-console.log('the screen: the right column is Kaby\'s, and is told honestly when it is not there')
+console.log('leaving the page, and what leaving leaves behind')
 {
-  const off = await mountDialog(GOOD)
-  check('without the Kaby bundle the card says so, under the same heading', kb(off, 'phone-channels-off') !== null && /not available: the Kaby module is not active/.test(off.text().replace(/\s+/g, ' ')))
-  const Column = function ChannelsColumn () { return { type: 'div', props: { 'data-kb': 'stub-column' }, kids: [] } }
-  const r = makeRenderer()
-  timers.length = 0
-  const { dialog } = load(r)
-  globalThis.window.__KB_KYBER__ = { version: 1, ChannelsColumn: Column, name: 'Kaby' }
-  answer = GOOD
-  const view = r.mount(r.React.createElement(dialog, { onClose () {} }))
-  await view.settle()
-  check('with it, the card is Kaby\'s column, drawn as it publishes it', kb(view, 'phone-channels-card') !== null && kb(view, 'stub-column') !== null && kb(view, 'phone-channels-off') === null)
-  globalThis.window.__KB_KYBER__ = { version: 1, ChannelsColumn: 'not a component' }
-  const bad = r.mount(r.React.createElement(dialog, { onClose () {} }))
-  await bad.settle()
-  check('a seam that is not a component is treated as absent, not as a crash', kb(bad, 'phone-channels-off') !== null)
-  globalThis.window.__KB_KYBER__ = { version: 1, ChannelsColumn: Column, name: 'Zed' }
-  const named = r.mount(r.React.createElement(dialog, { onClose () {} }))
-  await named.settle()
-  check('the assistant\'s name is the one the Kaby bundle publishes', /reach Zed from your messaging apps/.test(named.text()))
-}
-
-console.log('the window: closing, and what closing leaves behind')
-{
-  const r = makeRenderer()
+  const r1 = makeRenderer()
   timers.length = 0
   calls.length = 0
-  const { dialog } = load(r)
-  answer = { ...GOOD, pairing: { state: 'waiting', expires_at: Date.now() + 120000, qr: null, url: 'https://x.example/p' } }
-  let closed = 0
-  const view = r.mount(r.React.createElement(dialog, { onClose: () => { closed += 1 } }))
-  await view.settle()
-  const esc = listeners.find((l) => l[0] === 'keydown')
-  check('it listens for Escape, in the capture phase (DSH\'s own dialogs underneath also close on it)', esc !== undefined && esc[2] === true)
-  let stopped = 0
-  esc[1]({ key: 'Enter', stopPropagation () { stopped += 1 } })
-  esc[1]({ key: 'Escape', stopPropagation () { stopped += 1 } })
-  check('Escape closes it, once, and nothing else hears it; another key does nothing', closed === 1 && stopped === 1)
-  const dim = kb(view, 'phone-channels-scrim')
-  dim.props.onMouseDown({ target: 'inside', currentTarget: dim })
-  check('a press inside the window does not close it', closed === 1)
-  dim.props.onMouseDown({ target: dim, currentTarget: dim })
-  check('a press on the dim does', closed === 2)
-  check('the cross closes it', (kb(view, 'phone-channels-close').props.onClick(), closed === 3))
-  const servers = listeners.find((l) => l[0] === 'kybernos-cloud:servers')
-  check('a request for Settings › Servers (from this screen or from Telegram\'s row) closes it, so it does not sit over the page that opens', servers !== undefined && (servers[1](), closed === 4))
-  const dlg = kb(view, 'phone-channels')
-  check('it is a modal dialog, named by its title, and can take the focus', dlg.props.role === 'dialog' && dlg.props['aria-modal'] === 'true' && dlg.props['aria-labelledby'] === 'kbpc-title' && dlg.props.tabIndex === -1)
-  check('the cross has a name', kb(view, 'phone-channels-close').props['aria-label'] === 'Close')
-  // unmounting (the menu's owner closed it): a code nobody scanned is withdrawn
-  r.mount(r.React.createElement('div', null))
-  check('closing withdraws a code nobody scanned, and the window stops listening', calls.filter((u) => /\/remote\/pair\/cancel$/.test(u)).length === 1 && !listeners.some((l) => l[0] === 'keydown' || l[0] === 'kybernos-cloud:servers'), [calls, listeners.length])
+  const first = load(r1)
+  answer = { ...GOOD, pairing: { state: 'waiting', expires_at: Date.now() + 60000, qr: null, url: 'https://x.example/p' } }
+  const v1 = r1.mount(r1.React.createElement(first.page, {}))
+  await v1.settle()
+  r1.mount(r1.React.createElement('div', null))
+  check('leaving withdraws a code nobody scanned, once', calls.filter((u) => /\/remote\/pair\/cancel$/.test(u)).length === 1, calls)
 
   const r2 = makeRenderer()
   timers.length = 0
   calls.length = 0
   const again = load(r2)
   answer = { ...GOOD, pairing: { state: 'verify', expires_at: Date.now() + 60000, qr: null, url: null, sas: '4821', phone_label: 'iPhone', verify_until: Date.now() + 60000 } }
-  const v2 = r2.mount(r2.React.createElement(again.dialog, { onClose () {} }))
+  const v2 = r2.mount(r2.React.createElement(again.page, {}))
   await v2.settle()
   r2.mount(r2.React.createElement('div', null))
   check('and one a phone is waiting on is NOT withdrawn (the check can still be approved)', calls.filter((u) => /\/remote\/pair\/cancel$/.test(u)).length === 0, calls)
@@ -415,58 +370,16 @@ console.log('the window: closing, and what closing leaves behind')
   calls.length = 0
   const idle = load(r3)
   answer = GOOD
-  const v3 = r3.mount(r3.React.createElement(idle.dialog, { onClose () {} }))
+  const v3 = r3.mount(r3.React.createElement(idle.page, {}))
   await v3.settle()
   r3.mount(r3.React.createElement('div', null))
   check('and with no code at all nothing is sent', calls.filter((u) => /\/remote\/pair\/cancel$/.test(u)).length === 0, calls)
 }
 
-console.log('the window opens itself, in a root of its own on <body>, one at a time')
+console.log('the plan chip')
 {
-  // A document that records what is appended to the body, and a React root that records what it is asked to render and to unmount.
-  const appended = []
-  const roots = []
-  globalThis.document.body = { appendChild: (n) => { appended.push(n) } }
-  globalThis.document.createElement = () => ({ attrs: {}, setAttribute (k, v) { this.attrs[k] = v }, removed: false, remove () { this.removed = true }, dataset: {} })
-  const timeouts = []
-  const realTimeout = globalThis.setTimeout
-  globalThis.setTimeout = (f) => { timeouts.push(f); return timeouts.length }
-  const withRoots = (r, offered) => {
-    let def = null
-    listeners.length = 0
-    globalThis.window = { __ModuleLoader__: { load: (d) => { def = d } }, matchMedia: () => ({ matches: false }), __KB_LANG_RESOLVE__: () => 'en', dispatchEvent: () => true, addEventListener () {}, removeEventListener () {} }
-    new Function('window', 'document', SOURCE)(globalThis.window, globalThis.document)
-    const client = { createRoot: (node) => { const root = { node, rendered: null, unmounted: false, render (el) { this.rendered = el }, unmount () { this.unmounted = true } }; roots.push(root); return root } }
-    const plugin = def.factory((name) => (name === 'react' ? r.React : (offered && name === 'react-dom/client' ? client : undefined)))
-    // only the phone link's own effects run: the layout is not what is tested here
-    plugin.apply({ effect: (fn, label) => (/phone and channels|styles|settings section/.test(String(label)) ? fn() : () => {}), inject: (names, cb) => cb({ slots: { inject: (n, fn) => fn(), register: () => () => {} } }) })
-    return globalThis.window.__KB_MOBILE__
-  }
-  const seam = withRoots(makeRenderer(), true)
-  check('the seam offers `open`', typeof seam.open === 'function')
-  check('open() draws the window in a root made on a node appended to <body>, and says so', seam.open() === true && appended.length === 1 && appended[0].attrs['data-kb'] === 'phone-channels-root' && roots.length === 1 && roots[0].node === appended[0] && roots[0].rendered !== null && roots[0].rendered.type === seam.Dialog)
-  check('asked again while it is open, it does not make a second one', seam.open() === true && appended.length === 1 && roots.length === 1)
-  roots[0].rendered.props.onClose()
-  check('closing takes the root down on the next turn, not inside the render that asked for it', roots[0].unmounted === false && timeouts.length === 1)
-  timeouts.shift()()
-  check('then the root is unmounted and the node is gone from the page', roots[0].unmounted === true && appended[0].removed === true)
-  check('and it can be opened again, with a new one', seam.open() === true && roots.length === 2 && appended.length === 2)
-  roots[1].rendered.props.onClose(); roots[1].rendered.props.onClose()
-  check('closing twice is harmless', timeouts.length === 2)
-  globalThis.setTimeout = realTimeout
-  // a DSH with no React root to offer (no react-dom/client, no createRoot on react-dom): it says false instead of throwing
-  const bare = withRoots(makeRenderer(), false)
-  check('without a React root to draw in, open() is false and nothing throws', bare.open() === false)
-  globalThis.document.body = null
-  const noBody = withRoots(makeRenderer(), true)
-  check('without a body it is false too', noBody.open() === false)
-  globalThis.document.body = null
-}
-
-console.log('the Settings page is the same screen, under its own title')
-{
-  const page = await mountDialog({ ...GOOD, entitled: true }, { page: true })
-  check('title « Phone and channels », the two cards, no close button', /Phone and channels/.test(page.text()) && kb(page, 'phone-remote') !== null && (kb(page, 'phone-channels-card') !== null || kb(page, 'phone-channels-off') !== null) && kb(page, 'phone-channels-close') === null)
+  const page = await mountDialog({ ...GOOD, entitled: true })
+  check('the title and the card', /Remote control/.test(page.text()) && kb(page, 'phone-remote') !== null)
   check('the plan chip says it is included', /Included in your plan/.test(page.text()))
   check('and the page asks for no code either', !calls.some((u) => /\/remote\/pair$/.test(u)))
 }

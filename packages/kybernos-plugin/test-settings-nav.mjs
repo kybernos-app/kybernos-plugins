@@ -40,10 +40,10 @@ const keysBlock0 = /const KB_NAV_KEYS = \{([\s\S]*?)\n\}/.exec(SRC)
 const PAGE_TITLES = new Set(keysBlock0 === null ? [] : [...keysBlock0[1].matchAll(/'?[A-Za-z0-9_-]+'?:\s*'([^']+)'/g)].map((m) => m[1]))
 const where = (title) => GROUPES.findIndex((g) => g.mots.indexOf(title) >= 0)
 
-console.log('the groups: General alone, then nine folds')
-check('there are ten groups: General (no header, no fold) and nine folds, each with an icon', GROUPES.length === 10 && GROUPES[0].titre === null && GROUPES[0].mots[0] === 'general' && GROUPES.slice(1).every((g) => g.pliable === true && /^settings\.group\./.test(String(g.titre)) && typeof g.icone === 'string'), GROUPES.map((g) => g.id))
+console.log('the groups: General alone, the two pages that reach Kaby from elsewhere, then nine folds')
+check('there are eleven groups: General and the connect pair (no header, no fold), then nine folds, each with an icon', GROUPES.length === 11 && GROUPES[0].titre === null && GROUPES[0].mots[0] === 'general' && GROUPES[2].id === 'connect' && GROUPES[2].titre === null && GROUPES[2].pliable === undefined && GROUPES.filter((g) => g.pliable === true).length === 9 && GROUPES.slice(1).filter((g) => g.id !== 'connect').every((g) => g.pliable === true && /^settings\.group\./.test(String(g.titre)) && typeof g.icone === 'string'), GROUPES.map((g) => g.id))
 check('the folds are, in order: Account, Models & routing, Agents, Skills & tools, Memory & context, Voice & calls, Interface, Devices & cloud, System',
-  GROUPES.slice(1).map((g) => g.id).join(',') === 'account,models,agents,tools,memory,voice,look,devices,system', GROUPES.map((g) => g.id))
+  GROUPES.filter((g) => g.pliable === true).map((g) => g.id).join(',') === 'account,models,agents,tools,memory,voice,look,devices,system', GROUPES.map((g) => g.id))
 const inGroup = (id) => (GROUPES.find((g) => g.id === id) || { mots: [] }).mots
 const inOrder = (list, want) => want.every((w) => list.indexOf(w) >= 0) && want.every((w, i) => i === 0 || list.indexOf(want[i - 1]) < list.indexOf(w))
 check('Account holds the person\'s own pages: My account, then Referral', inOrder(inGroup('account'), ['my account', 'referral']))
@@ -53,10 +53,11 @@ check('Skills & tools holds the skills, the tools, the connectors and the web se
 check('Memory & context holds Memory & Lessons first, then what stays on this computer (Kybernos), then the Atlas', inOrder(inGroup('memory'), ['memory & lessons', 'kybernos', 'atlas']))
 check('Voice & calls holds Voice and Calls', inOrder(inGroup('voice'), ['voice', 'calls']))
 check('Interface holds Theme (the mode, the look) and Language (the Appearance page is gone: the mode is on Theme)', inOrder(inGroup('look'), ['theme', 'language']) && inGroup('look').indexOf('appearance') < 0)
-check('Devices & cloud holds the servers and the phone link', inOrder(inGroup('devices'), ['servers', 'phone and channels']))
+check('Remote control then Kaby Connect sit together, right after the account', inOrder(inGroup('connect'), ['remote control', 'kaby connect', 'kybernos app']))
+check('Devices & cloud holds the servers and DSH\'s remote connection', inOrder(inGroup('devices'), ['servers', 'remote connection', 'widget']))
 check('System holds the Suite and the shell\'s Built-in plugins, and About closes it', inOrder(inGroup('system'), ['kybernos suite', 'built-in plugins', 'about']))
 check('every page of the menu has exactly one group (none is lost, none is twice)', [...PAGE_TITLES].every((t) => GROUPES.filter((g) => g.mots.indexOf(t) >= 0).length === 1), [...PAGE_TITLES].filter((t) => GROUPES.filter((g) => g.mots.indexOf(t) >= 0).length !== 1))
-check('About is the one page nobody groups with the others: it closes the list, after the folds', where('about') === 9)
+check('About is the one page nobody groups with the others: it closes the list, after the folds', where('about') === 10)
 check('the Advanced fold, Other settings and the old section headers are gone', !/settings\.group\.(advanced|other|kybernos|settings|desktop|plugins)|settings\.divider/.test(SRC))
 check('the « seen » flags follow the number of groups', /const vus = GROUPES\.map\(\(\) => false\)/.test(block))
 check('a page no group knows (a plugin added later) sits after them all, before About', /cellule\.style\.order = String\(450 \+ idx\)/.test(block))
@@ -123,7 +124,7 @@ check('every one of them has its own icon in ICONES (no gear)', noIcon.length ==
 const noGroup = [...ids].filter((id) => navKeys[id] !== undefined && !groupWords.has(navKeys[id]))
 check('every one of them sits in a section (none falls to the tail of the menu)', noGroup.length === 0, noGroup.map((id) => id + ' -> ' + navKeys[id]))
 const mobile = SRC.length > 0 ? readFileSync(join(pkgs, 'kybernos-mobile', 'client.js'), 'utf8') : ''
-check('the phone page is called « Phone and channels » in the nav and as its title, in both languages', /label: kt\('Téléphone et canaux', 'Phone and channels'\)/.test(mobile) && /const TITLE = \(\) => kt\('Téléphone et canaux', 'Phone and channels'\)/.test(mobile) && /'kbpc-title'/.test(mobile))
+check('the phone link page is called « Remote control » in the nav and as its title, in both languages', /label: kt\('Contrôle à distance', 'Remote control'\)/.test(mobile) && /const TITLE = \(\) => kt\('Contrôle à distance', 'Remote control'\)/.test(mobile) && /'kbpc-page-title'/.test(mobile))
 const free = readFileSync(join(pkgs, 'kybernos-free-llms', 'client.js'), 'utf8')
 check('the free models page does not put a provider name in its title', !/'kfl\.(page\.)?titre': \{[^}]*OpenCode/.test(free))
 

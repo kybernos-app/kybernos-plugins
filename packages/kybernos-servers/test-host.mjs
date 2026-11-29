@@ -80,11 +80,11 @@ const handlers = new Map()
 const webServer = { register: ({ path, handler }) => { handlers.set(path, handler); return () => {} } }
 const { mount } = await import('./host.mjs')
 mount({ effect: (fn) => { fn() } }, webServer)
-const flags = { applyDown: false }
+const flags = { applyDown: false, version: '0.2.1' }
 const sendJson = (res, s, b) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
 const dsh = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname
-  if (path === '/kybernos-maintenance/state') return sendJson(res, 200, { global: '0.2.1' })
+  if (path === '/kybernos-maintenance/state') return sendJson(res, 200, { global: flags.version })
   if (path === '/kybernos-cloud/server/apply' && flags.applyDown) return sendJson(res, 500, { ok: false })
   const open = cloud.ROUTES.find((r) => r.path === path && (path === '/kybernos-cloud/server' || path === '/kybernos-cloud/server/apply'))
   if (open !== undefined) return sendJson(res, 200, await open.run(req, null))
@@ -117,6 +117,16 @@ console.log('before anything is added')
   const e4 = await post('/kybernos-servers/check', { address: 'http://not-loopback.example' })
   const e5 = await post('/kybernos-servers/check', { address: '' })
   check('SRV-02 through the host: unreachable, redirect, newer DSH needed (with the version), insecure, empty', e1.body.error === 'unreachable' && e2.body.error === 'redirect' && e3.body.error === 'incompatible' && e3.body.dsh_min === '9.9.9' && e4.body.error === 'insecure_address' && e5.body.error === 'bad_address', [e1.body.error, e2.body.error, e3.body.error, e4.body.error, e5.body.error])
+}
+
+console.log('a machine with no `dsh` command (the phone): what the version check cannot read is not a version')
+{
+  const answers = []
+  for (const said of ['unknown', 'Error: spawn dsh ENOENT', 'approval required', '']) { flags.version = said; answers.push((await post('/kybernos-servers/check', { address: OLD_DSH.url })).body.ok) }
+  flags.version = '0.2.2-rc.5'
+  const real = (await post('/kybernos-servers/check', { address: OLD_DSH.url })).body
+  flags.version = '0.2.1'
+  check('no readable version: the server is not refused for its `dsh_min`; a readable one still is', answers.every((x) => x === true) && real.ok === false && real.error === 'incompatible', [answers, real.error])
 }
 
 console.log('SRV-07 a profile the cloud half refuses is undone')

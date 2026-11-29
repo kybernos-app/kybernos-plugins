@@ -29,7 +29,7 @@ const NAV = {
   plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI provider and models', 'agent-presets': 'Agent presets', voice: 'Voice',
   'kybernos-slash': 'Commands', 'kybernos-ollama': 'Ollama local models', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
-  'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Phone and channels',
+  'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kaby Connect',
   'kybernos-local': 'Kybernos',
   // The account's two pages (kybernos-cloud).
   'kybernos-my-account': 'My account', 'kybernos-referral': 'Referral',
@@ -70,7 +70,8 @@ check('and that string is the nav entry', ollamaEn !== null && ollamaEn[1] === N
 console.log('the card of the module in the Suite is the nav entry too')
 // One module, one page: the card is named like the page. A module whose card names something else than one page keeps its own name:
 // Kybernos Core (many pages), Kybernos Cloud (the account; its Settings page is « Kybernos »), Suite (the manager; its page is « Kybernos Suite »).
-const OWN_NAME = new Set(['kybernos-plugin', 'kybernos-cloud', 'kybernos-hub'])
+// kybernos-kyber is Kaby (its chat, its menu row, its tab); Settings › Kaby Connect is one part of it, so its card keeps its own name.
+const OWN_NAME = new Set(['kybernos-plugin', 'kybernos-cloud', 'kybernos-hub', 'kybernos-kyber'])
 const catalogue = JSON.parse(read('packages', 'kybernos-hub', 'catalog.json'))
 const card = Object.fromEntries(catalogue.modules.map((m) => [m.id, m.titre]))
 const sectionsOf = (dir) => {

@@ -165,7 +165,7 @@ Eight real dashboards replace the nine placeholders of the type (cash flow, supp
 
 ### A still lot: the games (`game-1.json`)
 
-The Game examples are captures of games that are online. An example may carry `play`, the address where it can be tried: https only, no user name, at most 300 characters (anything else is left out, the example stays). The dialog then shows « Play » beside « Use this request » and opens the address in a new tab (`noopener noreferrer`); the Kybernos app in full mode on the phone's own engine shows no button, because it only opens a new window on the product's own addresses. Only a still lot copies `play` from its plan.
+The Game examples are captures of games that are online. An example may carry `play`, the address where it can be tried: https only, no user name, at most 300 characters (anything else is left out, the example stays). The dialog then shows « Play » beside « Use this request » and opens the address in a new tab (`noopener noreferrer`); in the Kybernos app in full mode on the phone's own engine, which only opens a short list of addresses outside the page, the button is shown for the game pages that list holds (`KB_NC_APP_PLAY` in `client.js`, the same rule as the app's `PLAY_HOSTS`: that host, under `/games/`) and for no other address. A game published on a new host needs both lists. Only a still lot copies `play` from its plan.
 
 ### The audio lot (`audio-2.json`): a wave player, and two films
 
