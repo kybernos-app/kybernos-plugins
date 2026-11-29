@@ -1126,6 +1126,7 @@ const emailSignIn = createEmailSignIn({
   adopt: (claimed) => adoptToken(claimed),
   connected: () => { const state = readState(); return isConnected(state) ? { ok: true, connected: true, state: publicState(state) } : null },
   identity: () => ({ client: CLIENT_NAME, version: CLIENT_VERSION, device_label: deviceLabel() }),
+  origin: () => new URL(resolveApi()).origin,
 })
 
 const statusRoute = () => {

@@ -563,7 +563,8 @@ sentence: `bad_email`, `wrong_code`, `expired`, `too_many_tries`, `rate_limited`
 `start_again`, `second_factor_unavailable`, `busy`, `unsupported` (offer the device flow), `network`, `failed`.
 
 The server's calls are `send-verification-otp`, `sign-in/email-otp` (and the second factor), `POST /v1/device/enroll` (ADR 0069), then
-`sign-out`: only the device token is kept, as after a pairing. The address, the code, the second step's challenge and the session are never
+`sign-out`: only the device token is kept, as after a pairing. Every `/api/auth/*` call names the API's own `Origin` (the server refuses
+Node's `fetch` without it). The address, the code, the second step's challenge and the session are never
 logged, never written and never handed to the page. Run against a fake server only (`test-signin-email.mjs`).
 
 ## How it works (device code flow, RFC 8628)

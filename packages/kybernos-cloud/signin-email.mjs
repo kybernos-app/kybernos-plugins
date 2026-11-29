@@ -8,6 +8,9 @@
 //   3. POST /v1/device/enroll {client, version, device_label} with the session   this computer's own device token, in the shape a claimed pairing answers
 //   4. POST /api/auth/sign-out with the session                                  the session ends; only the device token is kept
 //
+// Node's `fetch` says `Sec-Fetch-Mode`, and the server then refuses a call to `/api/auth/*` that carries no `Origin` of its own
+// (`403 MISSING_OR_NULL_ORIGIN`; contract « in-app subscription » § 8): every such call names the API's origin.
+//
 // The address, the code, the challenge, the session and the token are never logged and never handed back to the page; the challenge lives in
 // memory only. Pairing in the browser (`/kybernos-cloud/start`) stays for a server that does not offer this.
 
@@ -71,8 +74,9 @@ const refused = (res) => ({ ok: false, ...classify(res) })
  *  · adopt(claimed) → what a claimed pairing answers (keeps the token, reads the account, imports the models)
  *  · connected() → the page's answer when this computer is signed in already, else null
  *  · identity() → { client, version, device_label }
+ *  · origin() → the active server's API origin (`https://host[:port]`)
  */
-export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date.now }) => {
+export const createEmailSignIn = ({ call, adopt, connected, identity, origin, now = Date.now }) => {
   let pending = null // { challenge, at, newAccount }
   let flight = null // { key, run }: a code typed once must not enrol twice
 
@@ -82,6 +86,9 @@ export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date
     flight = { key, run }
     return run
   }
+
+  /** A call to the sign-in library (`/api/auth/*`): it names the server's own origin. */
+  const auth = (path, options) => call('/api/auth/' + path, { ...options, headers: { ...options.headers, origin: origin() } })
 
   const isNew = (res) => {
     const made = Date.parse(isObject(res.body) && isObject(res.body.user) ? res.body.user.createdAt : '')
@@ -102,7 +109,7 @@ export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date
       const kept = await adopt(got.body)
       return kept.connected === true && newAccount === true ? { ...kept, new_account: true } : kept
     } finally {
-      void Promise.resolve(call('/api/auth/sign-out', { method: 'POST', body: {}, token: session })).catch(() => {})
+      void Promise.resolve(auth('sign-out', { method: 'POST', body: {}, token: session })).catch(() => {})
     }
   }
 
@@ -122,7 +129,7 @@ export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date
       if (email.length > 254 || EMAIL.test(email) !== true) return { ok: false, error: 'bad_email' }
       const lang = typeof input.lang === 'string' && LANG.test(input.lang) ? input.lang : null
       pending = null
-      const res = await call('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' }, wantHeaders: ['retry-after'], ...(lang === null ? {} : { headers: { 'accept-language': lang } }) })
+      const res = await auth('email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' }, wantHeaders: ['retry-after'], ...(lang === null ? {} : { headers: { 'accept-language': lang } }) })
       return res.status === 200 ? { ok: true, resend_after: RESEND_AFTER_S } : refused(res)
     },
 
@@ -137,7 +144,7 @@ export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date
       const accept = input.accept_terms === true
       return once('code:' + email + ':' + code + ':' + accept, async () => {
         pending = null
-        const res = await call('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp: code, ...(accept ? { accept_terms: true } : {}) }, wantHeaders: ['set-auth-token', 'retry-after', 'set-cookie'] })
+        const res = await auth('sign-in/email-otp', { method: 'POST', body: { email, otp: code, ...(accept ? { accept_terms: true } : {}) }, wantHeaders: ['set-auth-token', 'retry-after', 'set-cookie'] })
         if (res.status !== 200) return refused(res)
         if (isObject(res.body) && res.body.twoFactorRedirect === true) {
           const challenge = challengeOf(res.cookies)
@@ -160,7 +167,7 @@ export const createEmailSignIn = ({ call, adopt, connected, identity, now = Date
       if (backup ? (code.length < 8 || code.length > 32) : code.length !== CODE_LENGTH) return { ok: false, error: 'wrong_code' }
       const { challenge } = pending
       return once('second:' + code, async () => {
-        const res = await call('/api/auth/two-factor/' + (backup ? 'verify-backup-code' : 'verify-totp'), { method: 'POST', body: { code }, headers: { 'x-kybernos-two-factor': challenge }, wantHeaders: ['set-auth-token', 'retry-after'] })
+        const res = await auth('two-factor/' + (backup ? 'verify-backup-code' : 'verify-totp'), { method: 'POST', body: { code }, headers: { 'x-kybernos-two-factor': challenge }, wantHeaders: ['set-auth-token', 'retry-after'] })
         if (res.status !== 200) {
           const why = refused(res)
           if (why.error === 'start_again') pending = null

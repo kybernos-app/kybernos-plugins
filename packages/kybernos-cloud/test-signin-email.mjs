@@ -4,6 +4,7 @@
 // A REAL HTTP server carries the plugin's routes and a fake Kybernos API answers like the server's contract (docs/contract/auth-routes.md,
 // ADR 0069). What is proven, and not claimed (the real server is NOT run here):
 //  · the calls, in order, with the right bearer: the code mailed, the code typed, this computer's token enrolled, the session ended;
+//  · every call to the sign-in library names the server's own origin (the fake refuses one that does not, as the server does);
 //  · the state file keeps the device token and nothing else of the sign-in; no answer to the page and no printed line holds the address's code,
 //    the session, the second step's challenge or the token;
 //  · a second factor: no token before the second code, the challenge sent back exactly as the cookie set it, and a spent challenge starts again;
@@ -46,6 +47,13 @@ const apiServer = http.createServer(async (req, res) => {
   const text = await readBody(req)
   const path = new URL(req.url, 'http://x').pathname
   api.calls.push({ method: req.method, path, headers: req.headers, body: text })
+  // The real server's rule (contract « in-app subscription » § 8): Node's fetch says `Sec-Fetch-Mode`, and such a call to the sign-in
+  // library with no Origin of the API's own is refused before anything is looked at.
+  if (path.startsWith('/api/auth/') && req.headers['sec-fetch-mode'] !== undefined && req.headers.origin !== 'http://' + req.headers.host) {
+    res.writeHead(403, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ code: 'MISSING_OR_NULL_ORIGIN' }))
+    return
+  }
   const set = api.answers.get(path)
   const r = typeof set === 'function' ? await set() : (set === undefined ? { status: 404, body: { error: 'not_found' } } : set)
   res.writeHead(r.status, { 'content-type': 'application/json', ...(r.headers || {}) })
@@ -273,7 +281,7 @@ try {
   let clock = 1000
   const alone = createEmailSignIn({
     call: async (path) => (path === '/api/auth/sign-in/email-otp' ? { status: 200, body: { twoFactorRedirect: true }, cookies: ['better-auth.two_factor=abc; Path=/'] } : { status: 500, body: {} }),
-    adopt: async () => ({ ok: true, connected: true }), connected: () => null, identity: () => ({}), now: () => clock,
+    adopt: async () => ({ ok: true, connected: true }), connected: () => null, identity: () => ({}), origin: () => 'https://api.example.test', now: () => clock,
   })
   assert.equal((await alone.verify({ email: EMAIL, code: '482913' })).step, 'second_factor')
   clock += CHALLENGE_TTL_MS + 1
