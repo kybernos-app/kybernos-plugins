@@ -832,6 +832,10 @@ ok('the gallery draws a card per app with its tables and rows, and a card opens 
 ok('no app yet is a place that teaches: a sentence and the button for the first one', () => {
   const t = tree(React.createElement(P.Gallery, { p: pageApi({ dbs: [] }) }))
   assert.equal(kb(t, 'apps-none').length, 1); assert.equal(kb(t, 'apps-card').length, 0)
+  // no template to offer (none read yet, or Templates switched off): the page does not promise one
+  const words = (templates) => text(kb(tree(React.createElement(P.Gallery, { p: pageApi({ dbs: [], archived: [], templates }) })), 'apps-none')[0])
+  for (const none of [null, { status: 'absent', list: [] }, { status: 'loading', list: [] }, { status: 'ok', list: [] }]) assert.ok(!/template/i.test(words(none)) && words(none).includes('Kaby sets it up'), JSON.stringify(none))
+  assert.ok(words({ status: 'ok', list: [{ id: 'shop' }] }).includes('ready-made template'))
   click(kb(t, 'apps-none-new')[0]); assert.deepEqual(calls.splice(0), [['newApp']])
 })
 ok('apps put away fold under the cards: a count, then Restore and Delete forever, never an open', () => {

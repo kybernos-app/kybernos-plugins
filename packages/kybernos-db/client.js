@@ -2658,7 +2658,10 @@ window.__ModuleLoader__.load({
         const Gallery = ({ p }) => h('div', { className: 'kbtb-gallery', 'data-kb': 'apps-gallery' },
           p.dbs.length === 0
             ? h('div', { className: 'kbtb-empty big', 'data-kb': 'apps-none' }, h('span', { className: 'kbtb-emptytile' }, svg('apps', 24)), h('b', null, kt('Pas encore d’app', 'No app yet')),
-              h('span', null, kt('Décris à Kaby ce que tu veux suivre et elle le met en place, ou pars d’un modèle prêt pour ton métier.', 'Describe what you want to keep track of and Kaby sets it up, or start from a ready-made template for your trade.')),
+              // A ready-made template is named only where the core offers one (none while Templates is switched off).
+              h('span', null, p.templates !== null && p.templates.status === 'ok' && p.templates.list.length > 0
+                ? kt('Décris à Kaby ce que tu veux suivre et elle le met en place, ou pars d’un modèle prêt pour ton métier.', 'Describe what you want to keep track of and Kaby sets it up, or start from a ready-made template for your trade.')
+                : kt('Décris à Kaby ce que tu veux suivre et elle le met en place.', 'Describe what you want to keep track of and Kaby sets it up.')),
               h('button', { type: 'button', className: 'kbtb-btn primary', 'data-kb': 'apps-none-new', onClick: () => p.newApp() }, svg('plus', 14), kt('Nouvelle app', 'New app')))
             : h('div', { className: 'kbtb-gal' }, p.dbs.map((app) => h(AppCard, { key: app.id, p, app }))),
           p.archived.length > 0 ? h('div', { className: 'kbtb-archived' },
@@ -3386,9 +3389,10 @@ window.__ModuleLoader__.load({
             const t = setInterval(() => setClock((n) => n + 1), 20000)
             return () => clearInterval(t)
           }, [showsSync])
-          // the templates the core offers, read when the form for a new app opens (none, when the core does not offer any)
+          // the templates the core offers, read when the form for a new app opens and on a page with no app yet (none, when the core does not offer any)
+          const noAppYet = data.status === 'ok' && data.dbs.length === 0
           useEffect(() => {
-            if (!newApp) return undefined
+            if (!newApp && !noAppYet) return undefined
             const seam = tplSeam()
             if (seam === null) { setTemplates({ status: 'absent', list: [] }); return undefined }
             let off = false
@@ -3397,7 +3401,7 @@ window.__ModuleLoader__.load({
               (list) => { if (!off && alive.current) setTemplates({ status: 'ok', list: (Array.isArray(list) ? list : []).map(templateOf).filter((t) => t !== null) }) },
               () => { if (!off && alive.current) setTemplates({ status: 'absent', list: [] }) })
             return () => { off = true }
-          }, [newApp])
+          }, [newApp, noAppYet])
           useEffect(() => { if (menu !== 'filter') setWork(null) }, [menu])
           useEffect(() => {
             if (menu === null && drawer === null && dialog === null) return undefined

@@ -32,7 +32,11 @@ const doc = {
   hidden: false,
   head: { children: [], appendChild (n) { this.children.push(n); n.remove = () => { this.children.splice(this.children.indexOf(n), 1) } } },
   createElement: () => ({ dataset: {}, textContent: '' }),
-  documentElement: { getAttribute: (k) => (Object.prototype.hasOwnProperty.call(rootAttrs, k) ? rootAttrs[k] : null) },
+  documentElement: {
+    getAttribute: (k) => (Object.prototype.hasOwnProperty.call(rootAttrs, k) ? rootAttrs[k] : null),
+    setAttribute: (k, v) => { rootAttrs[k] = String(v) },
+    removeAttribute: (k) => { delete rootAttrs[k] }
+  },
   listeners: {},
   addEventListener (t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn) },
   removeEventListener (t, fn) { this.listeners[t] = (this.listeners[t] || []).filter((x) => x !== fn) },
@@ -194,6 +198,7 @@ plugin.apply(ctx)
 await new Promise((r) => setTimeout(r, 30))
 ok('it registers the Settings section "Widget"', registered.length === 1 && registered[0].meta.name === 'settings.section' && registered[0].meta.id === 'kybernos-pulse' && registered[0].meta.label === 'Widget')
 ok('it adds its style and gives it back', cleanups.some((c) => c.label === 'kybernos-pulse: styles') && doc.head.children.length === 1)
+ok('while it runs the page says so (`data-kbpu` on <html>): the Theme offers its « Notification counters » only then', rootAttrs['data-kbpu'] === 'on', rootAttrs)
 ok('it reads the state from its own host route only', fetchLog.length > 0 && fetchLog.every((f) => String(f.url).startsWith('/kybernos-pulse/')))
 ok('the tab title carries the count', doc.title === '(1) Kybernos', doc.title)
 ok('the app badge follows', calls.includes('badge:1'))
@@ -262,6 +267,7 @@ ok('closing the window is noticed', T.isFloating() === false)
 console.log('── cleaning up ──')
 for (const c of cleanups.reverse()) if (typeof c.c === 'function') c.c()
 ok('every effect gives its cleanup back and the tab title is restored', doc.head.children.length === 0 && doc.title === 'Kybernos')
+ok('...and the page no longer says the Widget runs', !('data-kbpu' in rootAttrs), rootAttrs)
 
 // ── guards on the source ───────────────────────────────────────────────────────────────────────────────────
 console.log('── guards ──')

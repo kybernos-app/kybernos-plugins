@@ -55,7 +55,7 @@
     ]
   },
   "satellites": {
-    "commentaire": "Can be unplugged. tier 2 = independent, tier 3 = heavy rendering modules (third-party libs). defaut: \"actif\" = on for everyone unless switched off; \"inactif\" = off, anyone can switch it on; \"developpement\" = off and hidden until `satellites --activer <name>` (docs/dev/plugins-in-development.md).",
+    "commentaire": "Can be unplugged. tier 2 = independent, tier 3 = heavy rendering modules (third-party libs). defaut: \"actif\" = on for everyone unless switched off; \"inactif\" = off, anyone can switch it on; \"developpement\" = off until `satellites --activer <name>`, a locked « Experimental » card in Kybernos Suite (docs/dev/plugins-in-development.md).",
     "bundles": [
       {
         "dir": "kybernos-language",
