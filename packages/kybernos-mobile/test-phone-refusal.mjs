@@ -7,6 +7,10 @@
  *  from the veil (which is about the connection), « This cannot be done from the phone — do it on the computer. », in French on a
  *  French phone; the line goes away on a tap or by itself.
  *
+ *  Only what the person did says it (2026-11-29): the page also asks for refused things on its own while it loads (the link's status,
+ *  the sorting of chats), and those are counted in silence. A request counts as the person's when it leaves within a few seconds of
+ *  a touch or a key in the DSH page, unless the page marked it as its own (`x-kybernos-background`: a timer can fire right after a touch).
+ *
  *  The page (phone/phone.mjs) runs here for real, in a sandbox with a fake DOM: its module-level code is evaluated as it is (only the
  *  `import` of the end-to-end module is stubbed) and the frames of the computer are handed to its own handler.
  *
@@ -27,6 +31,7 @@ const te = new TextEncoder()
 /** Loads the page as a browser would, for a phone set to `language`. Gives its handles and the world around it. */
 function load (language) {
   const els = new Map()
+  const clock = { now: 1_000_000 }
   const el = () => {
     const listeners = {}
     return {
@@ -38,6 +43,9 @@ function load (language) {
     }
   }
   const document = { getElementById: (id) => { if (!els.has(id)) els.set(id, el()); return els.get(id) }, createElement: () => el(), body: { dataset: {} } }
+  // The DSH page in its frame: what the phone page listens to on it (a touch, a key) can be fired by a test.
+  const inFrame = {}
+  document.getElementById('app').contentWindow = { addEventListener (type, fn) { (inFrame[type] = inFrame[type] || []).push(fn) }, removeEventListener () {}, postMessage () {} }
   for (const id of ['veil', 'refusal', 'gate', 'app', 'title', 'sub', 'sas', 'saslabel', 'sasnum', 'locktext', 'actions']) document.getElementById(id)
   document.getElementById('veil').hidden = true
   document.getElementById('refusal').hidden = true
@@ -50,20 +58,40 @@ function load (language) {
     history: { replaceState () {} },
     indexedDB: {},
     setTimeout: (fn, ms) => { timers.push({ fn, ms, alive: true }); return timers.length },
-    clearTimeout: (id) => { if (typeof id === 'number' && timers[id - 1] !== undefined) timers[id - 1].alive = false }
+    clearTimeout: (id) => { if (typeof id === 'number' && timers[id - 1] !== undefined) timers[id - 1].alive = false },
+    Date: { now: () => clock.now }
   }
   const names = Object.keys(world)
-  const body = SOURCE.replace(/^import \* as e2e from '[^']+'\n/m, 'const e2e = {}\n') + '\nreturn { onFrameFromComputer, session, kb, show, dropTunnel, STR }\n'
+  const body = SOURCE.replace(/^import \* as e2e from '[^']+'\n/m, 'const e2e = { packFrame: (h) => h }\n') + '\nreturn { onFrameFromComputer, onServiceWorkerMessage, session, kb, show, dropTunnel, STR }\n'
   const handles = new Function(...names, body)(...names.map((n) => world[n]))
-  return { ...handles, document, timers, box: document.getElementById('refusal'), veilBox: document.getElementById('veil') }
+  // An open channel to the computer, so a request of the DSH page leaves as it would.
+  handles.session.channel = { seal: async (frame) => frame }
+  handles.session.ws = { readyState: 1, send () {} }
+  // The DSH page has loaded in its frame; a touch on it, and time passing.
+  for (const fn of document.getElementById('app').listeners.load || []) fn()
+  const touch = (type = 'pointerdown') => { for (const fn of inFrame[type] || []) fn({}) }
+  const wait = (ms) => { clock.now += ms }
+  /** The DSH page asks for something (through the service worker): the id the tunnel gives it, and what the page was handed back. */
+  const ask = (path = '/kybernos-mobile/remote/status', method = 'GET', headers = {}) => {
+    const got = []
+    handles.onServiceWorkerMessage({ data: { t: 'req', method, path, headers }, ports: [{ postMessage: (m) => got.push(m) }] })
+    return { id: 'r' + handles.session.seq, got }
+  }
+  return { ...handles, document, timers, touch, wait, ask, box: document.getElementById('refusal'), veilBox: document.getElementById('veil') }
 }
 /** What the app's side of the tunnel was given for a request (the page must keep answering the DSH page as before). */
 const withPort = (p, id) => { const got = []; p.session.ports.set(id, { postMessage: (m) => got.push(m) }); return got }
-const refusedAnswer = (p, id, body, status = 403) => {
-  const got = withPort(p, id)
+/** The computer's answer to a request the page made. */
+const answer = (p, id, body, status = 403) => {
   p.onFrameFromComputer({ t: 'res', id, status, headers: { 'content-type': 'application/json' } }, new Uint8Array(0))
   p.onFrameFromComputer({ t: 'chunk', id }, te.encode(body))
   p.onFrameFromComputer({ t: 'end', id }, new Uint8Array(0))
+}
+/** A request the person's touch sent, and the computer's answer to it. */
+const refusedAnswer = (p, _id, body, status = 403) => {
+  p.touch()
+  const { id, got } = p.ask()
+  answer(p, id, body, status)
   return got
 }
 const REFUSED = JSON.stringify({ ok: false, error: 'refused_on_phone' })
@@ -110,11 +138,60 @@ console.log('a refused request, as the computer really sends it (403 + { error: 
   check('Spanish phone (no table of ours): English, never French', p.box.textContent === 'This cannot be done from the phone — do it on the computer.', p.box.textContent)
 }
 
+console.log('only what the person did says it')
+{
+  const p = load('en-US')
+  const { id, got } = p.ask()
+  answer(p, id, REFUSED)
+  check('a request the page made on its own (at load, nothing touched) shows nothing', p.box.hidden === true && p.timers.filter((x) => x.alive).length === 0, [p.box.hidden, p.box.textContent])
+  check('...it is still counted, and the DSH page still gets its 403 answer', p.kb.refusals === 1 && got.map((m) => m.t).join() === 'res,chunk,end' && got[0].status === 403, [p.kb.refusals, got.map((m) => m.t)])
+}
+{
+  const p = load('en-US')
+  p.touch('keydown')
+  const { id } = p.ask('/api/credentials/set', 'POST')
+  p.wait(20_000) // a slow link: what counts is when the request left, not when the answer came
+  answer(p, id, REFUSED)
+  check('a key counts like a touch, and a slow answer to a request sent just after it is still said', p.box.hidden === false, p.box.textContent)
+}
+{
+  const p = load('en-US')
+  p.touch()
+  p.wait(10_000)
+  const { id } = p.ask()
+  answer(p, id, REFUSED)
+  check('a request that leaves long after the last touch is the page\'s own: nothing', p.box.hidden === true && p.kb.refusals === 1, p.box.textContent)
+}
+{
+  const p = load('en-US')
+  const { id } = p.ask()
+  p.touch()
+  answer(p, id, REFUSED)
+  check('a touch made while a request of the page is already on its way does not make it the person\'s', p.box.hidden === true, p.box.textContent)
+}
+
+{
+  const p = load('en-US')
+  p.touch()
+  const { id, got } = p.ask('/kybernos-sessions/decision', 'POST', { 'content-type': 'application/json', 'x-kybernos-background': '1' })
+  answer(p, id, REFUSED)
+  check('a request the page marked as its own stays silent even just after a touch (a new chat is sorted right after « send »)', p.box.hidden === true && p.kb.refusals === 1 && got[0].status === 403, [p.box.hidden, p.box.textContent])
+}
+{
+  // the two requests the DSH page makes on its own today carry the mark
+  const read = (rel) => readFileSync(join(HERE, '..', rel), 'utf8')
+  check('the sorting of chats marks its request', /fetch\('\/kybernos-sessions\/decision', \{[^\n]*'x-kybernos-background': '1'/.test(read('kybernos-sessions/client.js')))
+  check('the reading of the phone link\'s status marks its request', /fetch\('\/kybernos-mobile\/remote\/status', \{[^\n]*'x-kybernos-background': '1'/.test(read('kybernos-kyber/client.js')))
+}
+
 console.log('the same frame the page already knew (t: "refused")')
 {
   const p = load('en-US')
   p.onFrameFromComputer({ t: 'refused', id: 'x' }, new Uint8Array(0))
-  check('a « refused » frame says it too', p.box.hidden === false && /cannot be done from the phone/.test(p.box.textContent) && p.kb.refusals === 1)
+  check('a « refused » socket the page opened on its own: counted, not said', p.box.hidden === true && p.kb.refusals === 1)
+  p.touch()
+  p.onFrameFromComputer({ t: 'refused', id: 'y' }, new Uint8Array(0))
+  check('just after a touch, a « refused » frame says it', p.box.hidden === false && /cannot be done from the phone/.test(p.box.textContent) && p.kb.refusals === 2)
 }
 
 console.log('what is not a refusal says nothing')

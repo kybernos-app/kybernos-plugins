@@ -14,7 +14,7 @@ routes and the same relay, and the stand-in is kept in step with the server.
 | the computer's half: pairing, paired phones, the relay connection, the replay against DSH | the `/v1/remote/*` routes, the relay, serving `phone/*` from the phone origin, the plan feature `remote`, the owner's number of phones | the phone origin's host name and certificate (the owner's, infrastructure) |
 | the end-to-end channel and its tests | pinned copies of the phone page's files | push notifications, more than one relay replica, a native app |
 | the phone page and its service worker | | |
-| the « Phone and channels » screen: the account menu's window and Settings › Phone and channels | | |
+| its screen: Settings › Remote control (until 2026-11-27 the « Phone and channels » window and its account-menu entry) | | |
 | a stand-in relay and server for tests | | |
 
 ## Who has it
@@ -114,6 +114,12 @@ sign-in/out, creating or changing a schedule, `/kybernos-cloud/disconnect`, `/ky
 counts refusals during normal use (`refused` in the status).
 The phone page recognises the answer (a 403 whose small JSON body says `refused_on_phone`, or a `refused` frame) and shows one line
 over the DSH page, `refusedPhone` in `phone/phone.mjs` (`test-phone-refusal.mjs`), as the computer's screen explains the same refusals.
+Only after something the person did: the request must leave within 3 s of a touch or a key in the DSH page, and a request the page
+makes on its own carries `x-kybernos-background: 1` (the sorting of chats, the reading of the phone link's state), which keeps it silent
+even then. Every refusal is still counted, and nothing more is opened to the phone.
+
+The page's own texts (`kybernos-plugin/i18n/`) are put in its HTML (`i18nIndexRows`): a synchronous request, which the loader would
+otherwise make, does not go through the phone page's service worker.
 
 Responses are gzip-compressed when textual; the phone's service worker decompresses and caches hashed files
 (`/assets/<name>-<hash>.<ext>`, `…&rev=<hex>`), so only the first load is heavy (measured: 26 MB decompressed for the DSH

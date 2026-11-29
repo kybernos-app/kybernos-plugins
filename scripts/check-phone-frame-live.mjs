@@ -160,8 +160,8 @@ for (const way of WAYS) {
       check('Home: a composer that takes the focus by itself does not keep it (no keyboard)', (await g.val(`!(document.activeElement && document.activeElement.hasAttribute('data-composer-input'))`)) === true)
       const small = await g.val(`JSON.stringify(Array.from(document.querySelectorAll('[data-composer-card] button')).filter((b) => { const r = b.getBoundingClientRect(); if (!(r.width > 2 && r.height > 2) || getComputedStyle(b).visibility === 'hidden' || b.closest('[role="menu"]')) return false
         if (r.width >= 43.5 && r.height >= 43.5) return false
-        // a smaller drawn button passes when a finger still reaches it 21 px above and below its middle
-        const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return !(r.width >= 43.5 && [cy - 21, cy + 21].every((y) => { const h = document.elementFromPoint(cx, y); return !!h && b.contains(h) })) }).map((b) => (b.getAttribute('aria-label') || '') + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)))`)
+        // a smaller drawn button (40 px, with a transparent margin) passes when a finger still reaches it 21 px from its middle, on the four sides
+        const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return ![[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]].every(([x, y]) => { const h = document.elementFromPoint(x, y); return !!h && b.contains(h) }) }).map((b) => (b.getAttribute('aria-label') || '') + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)))`)
       check('Home: every button of the composer card takes a finger on 44 x 44', small === '[]', small)
       // the Cloud Computer pill says its whole sentence (the core clamps it to two lines; the sentence needs three on a phone)
       const pill = await g.val(`(() => { const d = document.querySelector('.kb8-nc-d'); return d === null ? 'none' : JSON.stringify({ cut: d.scrollHeight > d.clientHeight + 1, clamp: getComputedStyle(d).webkitLineClamp }) })()`)
@@ -266,6 +266,7 @@ for (const way of WAYS) {
     const before = JSON.parse(await g.val(ACT))
     check('the line under an answer is not drawn until the answer is tapped', before !== null && before.row === 'hidden' && before.btns.length === 0, before)
     await tap(`Array.from(document.querySelectorAll('[data-chat-flow-kind="turn-tail"]')).pop()?.previousElementSibling`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 }); await sleep(300) // the pointer is taken away: a button drawn under it would be measured hovered
     const act = JSON.parse(await g.val(ACT))
     const names = act === null ? '' : act.btns.map((b) => b.n).join(' | ')
     check(`a tap on the answer shows ONE line of flat 44 px buttons inside the page, nothing overlapping (${act && act.btns.length} buttons)`, act !== null && act.btns.length >= 4 && act.btns.every((b) => b.w >= 43.5 && b.h >= 43.5 && b.flat && Math.abs(b.t - act.btns[0].t) <= 2 && b.l >= 0 && b.r <= W) && act.btns.every((b, i) => i === 0 || b.l >= act.btns[i - 1].r - 2), act)
@@ -284,18 +285,21 @@ for (const way of WAYS) {
       const side = document.querySelector('[data-slot="sidebar"]'); const items = Array.from(side.querySelectorAll('.kb4-item')).filter((e) => e.getBoundingClientRect().height > 0)
       const row = side.querySelector('[data-slot="sidebar.footer.action"] [data-kb="account-row"]') || side.querySelector('[data-kb="signin-card"] button')
       const nc = side.querySelector('.kb4-newchat'); const cross = document.querySelector('.kbmob-drawerclose')
-      const scrolls = Array.from(side.querySelectorAll('div, nav')).filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4); const scroller = scrolls.length === 1 && scrolls[0].querySelector('[data-slot="sidebar.workspaces"]') ? scrolls[0] : null
       return JSON.stringify({ drawer: r(side.parentElement), account: r(row), cross: r(cross), nc: r(nc), ncText: nc ? nc.innerText.trim() : null,
         rows: items.filter((e) => !e.matches('.kb4-newchat')).map((e) => ({ t: (e.innerText || '').trim(), h: Math.round(e.getBoundingClientRect().height), top: Math.round(e.getBoundingClientRect().top) })), dock: !!document.querySelector('.kbmob-dock, .kbmob-modeseg, .kbmob-avatar'),
         settingsTrigger: (() => { const e = side.querySelector('[data-slot="sidebar.settings"]'); return e ? getComputedStyle(e).display : 'none' })(),
-        scroller: scroller ? { oy: getComputedStyle(scroller).overflowY, top: Math.round(scroller.getBoundingClientRect().top), bottom: Math.round(scroller.getBoundingClientRect().bottom) } : null,
         collapse: r(side.querySelector('[data-sidebar-toggle]')), collapseOpacity: (side.querySelector('[data-sidebar-toggle]') ? getComputedStyle(side.querySelector('[data-sidebar-toggle]')).opacity : null),
         tree: (() => { const t = side.querySelector('[role="tree"]'); return t ? { recents: t.getAttribute('data-kbmob-recents'), display: getComputedStyle(t).display } : null })() }) })()`))
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: 430, deviceScaleFactor: 3, mobile: true }); await sleep(700)
+    geo.scroller = JSON.parse(await g.val(`(() => { const side = document.querySelector('[data-slot="sidebar"]')
+      const scrolls = Array.from(side.querySelectorAll('div, nav')).filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4); const scroller = scrolls.length === 1 && scrolls[0].querySelector('[data-slot="sidebar.workspaces"]') ? scrolls[0] : null
+      return JSON.stringify(scroller ? { oy: getComputedStyle(scroller).overflowY } : { overflowing: scrolls.map((e) => String(e.className).slice(0, 40)) }) })()`))
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 3, mobile: true }); await sleep(700)
     check(`C2: the drawer is the whole screen (${geo.drawer.w} of ${W} px), with a 44 px cross in its top right corner`, geo.drawer.w >= W - 2 && geo.cross !== null && geo.cross.w >= 44 && geo.cross.h >= 44 && geo.cross.l + geo.cross.w >= W - 16 && geo.cross.t <= 40, geo)
     check('C2: « New chat » is first, right under the logo, above every destination, 44 px at least', geo.nc !== null && geo.nc.h >= 44 && /new chat|nouveau/i.test(geo.ncText) && geo.rows.every((x) => x.top > geo.nc.t), geo)
     check('C2: the destination rows are at least 44 px, Creations last', geo.rows.length >= 3 && geo.rows.every((x) => x.h >= 44) && /^Creations/i.test(geo.rows[geo.rows.length - 1].t), geo.rows)
     check('C2: the account line (or the sign-in card) is at the foot of the drawer; no dock, no mode selector, no round avatar button, no engine Settings trigger', geo.account !== null && geo.account.t + geo.account.h >= H - 90 && geo.account.t + geo.account.h <= H + 1 && geo.dock === false && geo.settingsTrigger === 'none', geo)
-    check('C2: ONE scrolling area under the rows (the engine\'s list is flattened), with a « Recents » label', geo.scroller !== null && geo.scroller.oy === 'auto' && geo.tree !== null && geo.tree.display === 'contents' && geo.tree.recents === 'Recents', geo)
+    check('C2: ONE scrolling area under the rows (the engine\'s list is flattened), with a « Recents » label', geo.scroller.oy === 'auto' && geo.tree !== null && geo.tree.display === 'contents' && geo.tree.recents === 'Recents', geo)
     // the workspaces come first, then the chats; a tap on a workspace filters, a second one clears; the drawer stays open
     const order = JSON.parse(await g.val(`(() => { const keys = Array.from(document.querySelectorAll('[data-slot="sidebar"] [data-row-key]')).filter((e) => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => e.getAttribute('data-row-key').split(':')[0]); return JSON.stringify(keys) })()`))
     const firstSession = order.indexOf('session'); const lastWorkspace = order.lastIndexOf('workspace')
@@ -361,7 +365,7 @@ for (const way of WAYS) {
     const ar = JSON.parse(await g.val(`(() => { const shown = (sel) => Array.from(document.querySelectorAll(sel)).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); const w = (k) => shown('.kbfp-menu [data-kb="' + k + '"] > span[aria-hidden="true"]').length
       return JSON.stringify({ rows: shown('.kbfp-menu [data-kb^="menu-"], .kbfp-menu [data-kb^="space-"]').map((e) => e.getAttribute('data-kb')).filter((k) => !/block/.test(k)), account: w('menu-account'), referral: w('menu-referral'), help: w('menu-help'),
         choices: ['menu-appearance', 'menu-display'].map((k) => shown('.kbfp-menu [data-kb="' + k + '"] button').filter((b) => b.getBoundingClientRect().height >= 43.5).length) }) })()`))
-    check(`signed in: the app's menu has the plan card, Account, Referral, Settings, Help, Send feedback and Sign out, and no web page row (${ar.rows.join(', ')})`, ['menu-plan-card', 'menu-account', 'menu-referral', 'menu-settings', 'menu-help', 'menu-feedback', 'menu-logout'].every((k) => ar.rows.includes(k)) && !ar.rows.some((k) => /website|space-settings|space-create|space-join|signup|menu-phone/.test(k)), ar)
+    check(`signed in: the app's menu has the plan card, Account, Referral, Settings, Help, Send feedback and Sign out, and no web page row (${ar.rows.join(', ')})`, ['menu-plan-card', 'menu-account', 'menu-referral', 'menu-settings', 'menu-help', 'menu-feedback', 'menu-logout'].every((k) => ar.rows.includes(k)) && !ar.rows.some((k) => /website|space-settings|space-create|space-join|signup/.test(k)), ar)
     check('signed in: no « leaves the app » arrow on Account and Referral (they open here), one on Help', ar.account === 0 && ar.referral === 0 && ar.help > 0, ar)
     check(`signed in: Appearance and Display are rows of three choices, 44 px high (${ar.choices.join(', ')})`, ar.choices.every((n) => n === 3), ar)
     // Send feedback: the dialog's message box keeps its height (it was crushed to one line), whatever the keyboard

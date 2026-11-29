@@ -4,7 +4,7 @@
 // Nothing is faked on this side (the page, the host's routes, the account's token) and nothing is faked on the server side except Telegram itself: the server
 // is the built one, and Telegram is a small HTTP server of ours that answers the Bot API calls and keeps them (kybernos-server/scripts/telegram-live.ts --serve).
 // This script plays the person's phone: it posts the webhook updates Telegram would post (a « /start pair_<token> », then a tap on the bot's own button),
-// and the page must follow by itself: code, scanned (and who), connected, then disconnected.
+// and Settings › « Kaby Connect » must follow by itself: code, scanned (and who), connected (said on Kaby's page too), then disconnected.
 //
 //   # 1. the server, in the server repository (needs `pnpm build` once):
 //   node scripts/telegram-live.ts --serve /tmp/kaby-serve.json &
@@ -46,8 +46,16 @@ const { page } = live
 const val = async (e, ms) => (await page.evalJs(e, ms)).val
 const poll = async (fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return v; await sleep(250) } }
 const has = (kb) => val(`!!document.querySelector('[data-kb="${kb}"]')`)
-// Telegram is set up in the « Phone and channels » window, not in the strip (the strip is one line since 2026-10-22): the rows below are read there, as check-kyby-live.mjs does.
-const openWin = async () => { if ((await has('phone-channels')) === true) return true; await click('kybernos-kyber-open-phone'); return (await poll(() => has('phone-channels'), 8000)) === true }
+// Telegram is set up on Settings › « Kaby Connect », opened by the id of its section (the Kybernos plugin's seam), as check-kyby-live.mjs does.
+const connectDrawn = () => val(`(() => { const e = document.querySelector('[data-kb="kybernos-kyber-connect"]'); return !!e && e.getClientRects().length > 0 })()`)
+const openConnect = async () => {
+  for (let i = 0; i < 3; i += 1) {
+    if ((await connectDrawn()) === true) return true
+    await val(`window.__KB_SETTINGS_PAGE__(['kybernos-kyber'])`)
+    if ((await poll(connectDrawn, 5000)) === true) return true
+  }
+  return false
+}
 const text = (kb) => val(`(() => { const e = document.querySelector('[data-kb="${kb}"]'); return e ? e.innerText : null })()`)
 const click = (kb) => val(`(() => { const e = document.querySelector('[data-kb="${kb}"]'); if (!e) return false; e.click(); return true })()`)
 const attr = (kb, a) => val(`(() => { const e = document.querySelector('[data-kb="${kb}"]'); return e ? e.getAttribute(${JSON.stringify(a)}) : null })()`)
@@ -57,18 +65,15 @@ try {
   await sleep(1500)
   await closeDialog()
   console.log('Kaby against a REAL server (' + srv.base + '), Telegram played by HTTP')
-  await val(`fetch('/kybernos-cloud/kyby/native/set', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: null }) }).then((r) => r.json())`)
-  await val(`(() => { const e = Array.from(document.querySelectorAll('button, a, [role="button"]')).filter((x) => (x.innerText || '').trim().split('\\n')[0] === 'Kaby' && x.getClientRects().length > 0)[0]; if (e) e.click(); return !!e })()`)
-  check('Kaby\'s chat opens with the strip above its composer', (await poll(() => has('kybernos-kyber-dock'), 25000)) === true)
-  await closeDialog()
-  await openWin()
+  await poll(() => val(`typeof window.__KB_SETTINGS_PAGE__ === 'function' && typeof window.__KB_KYBER__ === 'object'`), 25000)
+  check('Settings › Kaby Connect opens', (await openConnect()) === true)
   await poll(() => has('kybernos-kyber-tg-switch'), 15000)
   const row0 = (await text('kybernos-kyber-tg-row')) || ''
   check('the real server answered: Telegram is there, not connected', /Telegram/.test(row0) && /Pas connecté|Not connected/.test(row0), row0)
   check('the switch is usable (this server has a bot)', (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'false' && (await val(`!document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').disabled`)) === true)
   const comp0 = (await text('kybernos-kyber-computer')) || ''
-  check('the computer tile: this computer is ready, and the cloud computer Home is offered (it is made when a request needs one)', /Cet ordinateur|This computer/.test(comp0) && /Home/.test(comp0) && /Prêt|Ready/.test(comp0), comp0.slice(0, 200))
-  check('no code was asked for by opening the strip', (await has('kybernos-kyber-qr')) === false)
+  check('Kaby\'s computer: this computer is ready, and the cloud computer Home is offered (it is made when a request needs one)', /Cet ordinateur|This computer/.test(comp0) && /Home/.test(comp0) && /Prêt|Ready/.test(comp0), comp0.slice(0, 200))
+  check('no code was asked for by opening the page', (await has('kybernos-kyber-qr')) === false)
 
   await click('kybernos-kyber-tg-switch')
   check('the switch asks the real server for a code: a QR and the bot\'s link appear', (await poll(() => has('kybernos-kyber-qr'), 10000)) === true)
@@ -84,16 +89,20 @@ try {
   const yes = ((ask && ask.body.reply_markup && ask.body.reply_markup.inline_keyboard) || []).flat().find((b) => /^pr:y:/.test(b.callback_data))
   check('the bot asked in the chat, with a « yes » button of its own', !!yes, ask && ask.body.text)
   await tap(yes ? yes.callback_data : 'pr:y:none')
-  check('after the tap the page is connected by itself: the strip says Telegram is on', (await poll(async () => /^Telegram · (actif|on)$/i.test(((await text('kybernos-kyber-status')) || '').trim()), 12000)) === true, await text('kybernos-kyber-status'))
-  await openWin()
-  await poll(() => has('kybernos-kyber-tg-row'), 5000)
-  const row1 = (await text('kybernos-kyber-tg-row')) || ''
-  check('opened: Telegram\'s row names the chat Telegram gave, the switch is on, the bot has its link', /Ada/.test(row1) && (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'true' && (await has('kybernos-kyber-bot')) === true, row1)
+  check('after the tap the page is connected by itself: Telegram\'s row names the chat Telegram gave, the switch is on', (await poll(async () => /Ada/.test((await text('kybernos-kyber-tg-row')) || '') && (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'true', 12000)) === true, await text('kybernos-kyber-tg-row'))
+  check('the code is gone and the bot has its link', (await has('kybernos-kyber-qr')) === false && (await has('kybernos-kyber-bot')) === true)
+  if (shotDir !== null) { mkdirSync(shotDir, { recursive: true }); await page.shot(join(shotDir, 'http-connected.png')).catch(() => {}) }
+  // Kaby's own page says the same in its Telegram line.
+  await closeDialog()
+  await val(`(async () => { try { return String(await window.__KB_OPEN__({ view: 'kyber' })) } catch (e) { return 'err' } })()`)
+  check('and Kaby\'s page says so too, in its Telegram line', (await poll(async () => (await has('kybernos-kyber-page')) === true && (await attr('kybernos-kyber-tg-row', 'data-state')) === 'linked' && /Ada/.test((await text('kybernos-kyber-tg-row')) || ''), 15000)) === true, await text('kybernos-kyber-tg-row'))
+  check('back on Settings › Kaby Connect', (await openConnect()) === true)
   const me = await (await fetch(srv.base + '/v1/me/telegram', { headers: { authorization: 'Bearer ' + srv.token } })).json()
   check('and the server agrees: this account has that Telegram linked', me.linked && /Ada/.test(me.linked.display), me)
 
+  await poll(() => has('kybernos-kyber-tg-switch'), 8000)
   await click('kybernos-kyber-tg-switch')
-  check('turning the switch off asks first', (await has('kybernos-kyber-unlink-yes')) === true)
+  check('turning the switch off asks first', (await poll(() => has('kybernos-kyber-unlink-yes'), 4000)) === true)
   await click('kybernos-kyber-unlink-yes')
   check('confirmed: the row goes back to not connected, the switch off', (await poll(async () => (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'false' && /Pas connecté|Not connected/.test((await text('kybernos-kyber-tg-row')) || ''), 10000)) === true)
   const me2 = await (await fetch(srv.base + '/v1/me/telegram', { headers: { authorization: 'Bearer ' + srv.token } })).json()

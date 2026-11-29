@@ -283,7 +283,8 @@ window.__ModuleLoader__.load({
         if (remoteAbsent) return null
         try { if (/KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(String(window.navigator.userAgent))) { remoteAbsent = true; return null } } catch (e) { /* no navigator: asked as anywhere else */ }
         try {
-          const r = await fetch('/kybernos-mobile/remote/status', { credentials: 'same-origin', cache: 'no-store' })
+          // `x-kybernos-background`: a reading nobody asked for, so a phone that is refused it says nothing (kybernos-mobile phone.mjs).
+          const r = await fetch('/kybernos-mobile/remote/status', { credentials: 'same-origin', cache: 'no-store', headers: { 'x-kybernos-background': '1' } })
           if (r.status === 404) { remoteAbsent = true; return null }
           if (!r.ok) return null
           return await r.json()

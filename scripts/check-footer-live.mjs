@@ -26,7 +26,8 @@
 //
 // « Upgrade » (audit V-40): the menu has an entry for a plan that has something above it (not Free, which keeps its pill and the dialog; not the top level, not a paid
 // Team plan; where the page can open) that asks the host for the console link on the PLAN page, like Team settings; signed out, « See plans » opens the server's own
-// `/account#plan`. A server that does not answer (audit V-41) is NAMED in the footer's notice and in the phone link's panel, with « Switch server » (Settings › Servers).
+// `/account#plan`. A server that does not answer (audit V-41) is NAMED in the footer's notice and on the phone link's page, with « Switch server » (Settings › Servers).
+// The phone link has no menu entry and no window: it is the page Settings › Remote control (kybernos-mobile), whose states are checked here too.
 // Everything these scenes press is answered in the page (the console link, the pairing, the catalogue): nothing reaches the sandbox's host or a server.
 //
 // Sandbox only: it refuses :3080 (exit 3). It presses DSH's light/dark switch of the sandbox's own profile and puts it back.
@@ -206,6 +207,13 @@ const openDshSettings = async () => {
   return false
 }
 const settingsOpen = async () => (await waitFor(page, `document.querySelectorAll('[class*="navCell"]').length > 3`, 6000)) !== null
+// Settings › Remote control (kybernos-mobile): every page of the navigation is drawn first (they sit in folds), then the cell with that key is pressed.
+const openRemotePage = async () => {
+  if (!(await openDshSettings())) return false
+  await showAllSettingsPages(page)
+  await until(() => val(`(() => { const c = Array.from(document.querySelectorAll('[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n !== undefined && e[n].key === 'kybernos-mobile' }); if (!c) return false; c.click(); return true })()`), 15000)
+  return until(() => exists('[data-kb="mobile-page"]'), 8000)
+}
 // The cells of DSH's Settings navigation: the title drawn and the React key each cell is rendered with (the id of its section, the same in every language).
 const navCells = async () => (await val(`Array.from(document.querySelectorAll('[class*="navCell"]')).map((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); const key = n === undefined ? null : e[n].key; return { t: (e.textContent || '').trim(), key: typeof key === 'string' ? key : null } })`)) || []
 const clean = async () => { await key('Escape', 'Escape'); await reload() }
@@ -287,12 +295,12 @@ try {
     await shot('1-signed-out-row-light')
 
     check('a real click on the button opens our menu', await press('[data-kb="foot-signin"]') && (await waitFor(page, `document.querySelector('[data-kb="off-menu"]') !== null`, 4000)) !== null)
-    const WANTED_OFF = ['connect', 'signup', 'plans', 'appearance', 'settings', 'website', 'help', 'feedback']
+    const WANTED_OFF = ['connect', 'signup', 'plans', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback']
     // « Create an account » and « See plans » are drawn when the plans have been read: waited for as a fact (the full list), not guessed from two reads that agree.
     await until(async () => JSON.stringify(await entriesNow('[data-kb="off-menu"]')) === JSON.stringify(WANTED_OFF), 10000)
     const list = await entries('[data-kb="off-menu"]')
-    check('the menu: Sign in, Create an account, See plans, Appearance, Settings, Website, Help, Send feedback — in that order', JSON.stringify(list) === JSON.stringify(['connect', 'signup', 'plans', 'appearance', 'settings', 'website', 'help', 'feedback']), list)
-    check('no plan row, team, account, referral, phone and channels or log out', (await val(`!document.querySelector('[data-kb="off-menu"] [data-kb="menu-plan-cta"], [data-kb="off-menu"] [data-kb="menu-switch"], [data-kb="off-menu"] [data-kb="menu-account"], [data-kb="off-menu"] [data-kb="menu-referral"], [data-kb="off-menu"] [data-kb="menu-logout"], [data-kb="off-menu"] [data-kb="menu-space-settings"], [data-kb="off-menu"] [data-kb="menu-phone"]')`)) === true)
+    check('the menu: Sign in, Create an account, See plans, Appearance, Display, Language, Settings, Website, Help, Send feedback — in that order', JSON.stringify(list) === JSON.stringify(WANTED_OFF), list)
+    check('no plan row, team, account, referral or log out', (await val(`!document.querySelector('[data-kb="off-menu"] [data-kb="menu-plan-cta"], [data-kb="off-menu"] [data-kb="menu-switch"], [data-kb="off-menu"] [data-kb="menu-account"], [data-kb="off-menu"] [data-kb="menu-referral"], [data-kb="off-menu"] [data-kb="menu-logout"], [data-kb="off-menu"] [data-kb="menu-space-settings"]')`)) === true)
     const fits = await val(`(() => { const m = document.querySelector('[data-kb="off-menu"]'); const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight })()`)
     check('it fits the window and the button says it is open', fits === true && (await val(`document.querySelector('[data-kb="foot-signin"]').getAttribute('aria-expanded')`)) === 'true')
     check('no native popover (Settings ⌥⌘, / Feedback / Sign in) is on screen', (await nativeSeen()).length === 0, await nativeSeen())
@@ -452,8 +460,8 @@ try {
     const list = await entries('.kbfp-menu')
     // `teams-sep` is the rule under the teams block (a hook since step 6 part 3, so that the phone's preset can hide it with the teams): not an entry of the skeleton.
     // Two spaces here, so the list is the top of the menu itself (its rows are `space-row`, not entries); from four spaces the top row is the `switch` entry (« Teams menu » below).
-    check('the menu keeps its skeleton: the spaces, plan, Team settings, Account, Referral, Appearance, Phone and channels, Settings, Website, Help, Feedback, Log out',
-      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'account', 'referral', 'appearance', 'phone', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
+    check('the menu keeps its skeleton: the spaces, plan, Team settings, Account, Referral, Appearance, Display, Language, Settings, Website, Help, Feedback, Log out',
+      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'account', 'referral', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
     check('the plan row shows « Free » and Upgrade', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
     await sleep(300)
     await shot('7-connected-menu')
@@ -461,16 +469,13 @@ try {
     await keyboardMenu('Connected', '[data-kb="workspace-card"] .kbfp-cardmain', '.kbfp-menu')
     await openProfileMenu()
 
-    // Phone and channels: kybernos-mobile's window, from the menu — and the footer's separate phone button is gone.
     check('the footer has no phone button and no bell: the profile row is the card\'s only button (the bell is hidden behind one flag, not deleted)', (await val(`document.querySelectorAll('[data-kb="workspace-card"] .kbfp-card > button').length`)) === 1 && !(await exists('.kbfp-bellwrap')) && !(await exists('[data-kb="workspace-card"] [title="Notifications"]')))
-    check('the entry is « Phone and channels », and there is no « Remote control » entry', /Phone and channels/.test((await text('[data-kb="menu-phone"]')) || '') && !(await exists('[data-kb="menu-remote"]')), await text('[data-kb="menu-phone"]'))
-    await press('[data-kb="menu-phone"]')
-    check('Phone and channels opens the window kybernos-mobile draws, and closes the menu', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"]') !== null`, 5000)) !== null && !(await exists('.kbfp-menu')))
-    check('the window is the bundle\'s: the phone link on the left (its « Add a phone » button, the phones already linked), no preview', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"]') !== null`, 5000)) !== null && /Pixel 9/.test((await text('[data-kb="mobile-devices"]')) || '') && (await text('.kbf-qrnote')) === null)
-    await shot('7b-phone-and-channels-window')
-    await key('Escape', 'Escape')
-    check('Escape closes the window', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"]') === null`, 4000)) !== null)
-    // Whatever the server and the plan say, the entry is there and the window says what is possible: nothing is a dead entry any more.
+    // The phone link: kybernos-mobile's own page of DSH's Settings (there is no entry for it in the menu, and no window).
+    console.log('Settings › Remote control — the phone link\'s page, whatever the server and the plan say')
+    await clean()
+    check('Settings › Remote control opens: « Add a phone », the phones already linked, no QR preview', (await openRemotePage()) === true && (await waitFor(page, `document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]') !== null`, 8000)) !== null && /Pixel 9/.test((await text('[data-kb="mobile-devices"]')) || '') && (await text('.kbf-qrnote')) === null, await text('[data-kb="mobile-page"]'))
+    await shot('7b-settings-remote-control')
+    await clean()
     for (const [label, remote, marker] of [
       ['the server does not offer the phone link (configured: false)', Object.assign({}, REMOTE_OFFERED, { configured: false }), 'mobile-not-offered'],
       ['the plan does not include it (entitled: false)', Object.assign({}, REMOTE_OFFERED, { entitled: false }), 'mobile-paywall'],
@@ -478,11 +483,9 @@ try {
     ]) {
       fake.remote = remote
       await reload()
-      await openProfileMenu()
-      check(label + ': the entry is still there', await exists('[data-kb="menu-phone"]'), await entries('.kbfp-menu'))
-      await press('[data-kb="menu-phone"]')
-      check(label + ': the left column says so, the messaging column is still there', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"] [data-kb="${marker}"]') !== null && document.querySelector('[data-kb="phone-channels-card"], [data-kb="phone-channels-off"]') !== null`, 6000)) !== null)
-      await key('Escape', 'Escape')
+      const there = await openRemotePage()
+      check(label + ': the page is there and says so', there === true && (await waitFor(page, `document.querySelector('[data-kb="mobile-page"] [data-kb="${marker}"]') !== null`, 8000)) !== null, await text('[data-kb="mobile-page"]'))
+      await clean()
     }
     fake.remote = REMOTE_OFFERED
     await reload()
@@ -634,7 +637,8 @@ try {
 
     // ── A server that does not answer (V-41): the notice names it and offers another ────────────────────────────────────────────────────────────────────
     console.log('A server that does not answer — named, with « Switch server »')
-    const settingsText = async () => (await val(`(document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]') || { innerText: '' }).innerText`)) || ''
+    // DSH 0.2.3-alpha.3 draws the settings slot as `display: contents`, whose innerText is empty: the first drawn box around it is read.
+    const settingsText = async () => (await val(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]'); while (n && n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return n ? n.innerText : '' })()`)) || ''
     const serversCell = async () => (await navCells()).some((c) => c.key === 'kybernos-servers')
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Plus')
     fake.link = { ok: false, status: 0, error: 'injoignable', server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }
@@ -663,26 +667,23 @@ try {
     check('the only server: it is named, and there is nothing to switch to (no action)', /“Kybernos Cloud”/.test(said) && /api\.kybernos\.app/.test(said) && !(await exists('[data-kb="foot-switch-server"]')), said)
     fake.link = null
 
-    // The phone link's window says the same words, and its « Switch server » closes the window and asks the footer for Settings › Servers.
+    // The phone link's page says the same words, and its « Switch server » asks the footer for Settings › Servers.
     fake.pair = { ok: false, error: 'server_unavailable', server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }
     await reload()
-    await openProfileMenu()
-    await press('[data-kb="menu-phone"]')
-    await until(() => exists('[data-kb="phone-channels"] [data-kb="mobile-pair"]'), 6000)
-    await press('[data-kb="mobile-pair"]')
-    await until(() => exists('[data-kb="phone-channels"] [role="alert"]'), 6000)
-    said = (await text('[data-kb="phone-channels"] [data-kb="mobile-state"] ~ [role="alert"], [data-kb="phone-channels"] .kbmr-error[role="alert"]')) || ''
-    check('Phone and channels: the window names the server that does not answer (label, host)', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said) && !/The Kybernos server does not answer/.test(said), said)
+    await openRemotePage()
+    await until(() => exists('[data-kb="mobile-page"] [data-kb="mobile-pair"]'), 8000)
+    await jsClickReady('[data-kb="mobile-page"] [data-kb="mobile-pair"]')
+    await until(() => exists('[data-kb="mobile-page"] [role="alert"]'), 6000)
+    said = (await text('[data-kb="mobile-page"] [role="alert"]')) || ''
+    check('Settings › Remote control: the page names the server that does not answer (label, host)', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said) && !/The Kybernos server does not answer/.test(said), said)
     check('and offers « Switch server »', await exists('[data-kb="mobile-switch-server"]'), said)
     await sleep(300)
     await shot('v41-remote-server-down')
-    await press('[data-kb="mobile-switch-server"]')
-    await until(async () => (await settingsOpen()) === true, 5000)
-    check('« Switch server » closes the window and opens Settings', (await settingsOpen()) && !(await exists('[data-kb="phone-channels"]')))
     if (await serversCell()) {
+      await jsClickReady('[data-kb="mobile-switch-server"]')
       await until(async () => /Add a server/i.test(await settingsText()), 15000)
-      check('on the Servers page', /Add a server/i.test(await settingsText()), (await settingsText()).slice(0, 120))
-    }
+      check('« Switch server » goes to the Servers page, in the same Settings', !(await exists('[data-kb="mobile-page"]')) && /Add a server/i.test(await settingsText()), (await settingsText()).slice(0, 120))
+    } else console.log('  ○ skipped: this sandbox has no Servers module (cell kybernos-servers): « Switch server » is not followed')
     fake.pair = null
     await clean()
 
@@ -787,7 +788,7 @@ try {
     check('no cell is rendered with the key of a removed section', !cells.some((c) => REMOVED.includes(c.key)), cells.filter((c) => REMOVED.includes(c.key)))
     check('none is titled Account security, Account data or Support & legal', !cells.some((c) => /^(account security|account data|support (&|and|&amp;) legal)$/i.test(c.t)), cells.map((c) => c.t))
     check('« My account » and « Referral » are listed', ['kybernos-my-account', 'kybernos-referral'].every((k) => cells.some((c) => c.key === k)), cells.map((c) => c.key))
-    check('DSH\'s own entries and the other bundles\' are still listed (General, Theme, Phone and channels), and there is no Appearance page any more (the mode is on Theme)',
+    check('DSH\'s own entries and the other bundles\' are still listed (General, Theme, Remote control), and there is no Appearance page any more (the mode is on Theme)',
       cells.some((c) => c.key === 'general') && cells.some((c) => c.key === 'kybernos-theme') && cells.some((c) => c.key === 'kybernos-mobile') && !cells.some((c) => c.key === 'kbac-appearance'), cells.map((c) => c.key))
     await shot('11-settings-without-account-entries')
     // General is a row of its own, then nine groups (folds, one open at a time). Every page is drawn here (data-kb-all-pages) and read from the layout
@@ -806,8 +807,8 @@ try {
     const memEnd = flow.findIndex((x, i) => i > mem && x.head)
     const memGroup = flow.slice(mem + 1, memEnd < 0 ? flow.length : memEnd).map((x) => x.key)
     check('the section of what stays on this computer is under Memory & context, after Memory & Lessons', mem >= 0 && memGroup[0] === 'kybernos-memory' && memGroup.indexOf('kybernos-local') > 0, memGroup)
-    // Each of the remaining ones still opens: pick General and Phone and channels by key and read the page that comes up.
-    const pageText = async () => (await val(`(document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]') || { innerText: '' }).innerText`)) || ''
+    // Each of the remaining ones still opens: pick General and Remote control by key and read the page that comes up.
+    const pageText = async () => (await val(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]'); while (n && n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return n ? n.innerText : '' })()`)) || ''
     const openCell = async (cellKey) => {
       const was = await pageText()
       // The cell is drawn a moment after the dialog opens: it is waited for and pressed once it is there (the press itself answers true).
@@ -818,9 +819,13 @@ try {
     const general = await openCell('general')
     check('General still opens', general.length > 20, general.slice(0, 120))
     const remote = await openCell('kybernos-mobile')
-    check('Phone and channels still opens, with its own page', /phone and channels|phone/i.test(remote) && remote.length > 20, remote.slice(0, 160))
+    check('Remote control still opens, with its own page', /remote control/i.test(remote) && (await exists('[data-kb="mobile-page"]')), remote.slice(0, 160))
     const themePage = await openCell('kybernos-theme')
-    check('Theme opens, with the three mode cards (Light, Dark, System)', /theme/i.test(themePage) && (await val(`document.querySelectorAll('.kbth-mode').length`)) === 3, themePage.slice(0, 160))
+    // The three-way mode control is in the page's advanced editor (a folded block), on its first tab.
+    await val(`(() => { const d = document.querySelector('[data-kb="theme-classic"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')) } })()`)
+    const modeIds = () => val(`Array.from(document.querySelectorAll('[data-kb="theme-mode"] [role="radio"]')).map((r) => r.getAttribute('data-id')).join()`)
+    await until(async () => (await modeIds()) === 'light,dark,system', 8000)
+    check('Theme opens, and its advanced editor sets the mode: Light, Dark, System', /theme/i.test(themePage) && (await modeIds()) === 'light,dark,system', { modes: await modeIds(), page: themePage.slice(0, 160) })
 
     // ── The « Kybernos » section: the custom instructions through the host's file routes, the model re-import, the DSH chats ─────────────────────────────────
     console.log('The Kybernos section of Settings — what stays on this computer')

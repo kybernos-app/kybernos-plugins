@@ -1,6 +1,6 @@
 // Live check of the PAGES on a paired phone (an Android phone: no keyboard shortcut in DSH's DOM), through the phone link:
-// the Skills data routes answer through the tunnel, the drawer closes by a tap on the dimmed chat, by a swipe and by a
-// pick, and the Skills page loads. The pairing is the one of check-mobile-remote-live.mjs (same stand-in relay).
+// the Skills data routes answer through the tunnel, the drawer (the whole page on a phone) closes by the button at its top, by a swipe and by a
+// pick, the pages are written in words, and the Skills page loads. The pairing is the one of check-mobile-remote-live.mjs (same stand-in relay).
 //
 //   source scripts/sandbox/env.sh && scripts/sandbox/start.sh        # an isolated instance serving this checkout
 //   node scripts/check-mobile-remote-pages.mjs [--shots <dir>]
@@ -106,35 +106,38 @@ try {
   await ev(D, `(() => { const d = Array.from(document.querySelectorAll('[role="dialog"]')).find((x) => /Get started/i.test(x.textContent)); if (!d) return false; const b = Array.from(d.querySelectorAll('button')).find((x) => x.textContent.trim() === '' || /close/i.test(x.getAttribute('aria-label') || '')); if (b) b.click(); return !!b })()`)
   await sleep(500)
 
-  // 1. the profile menu's « Phone and channels » entry (the footer's own phone button is gone)
-  console.log('the account menu\'s Phone and channels window')
-  const profileRow = await ev(D, `(() => { const b = document.querySelector('[data-kb="workspace-card"] .kbfp-cardmain'); if (!b) return false; b.click(); return true })()`)
-  await sleep(600)
-  const opened = profileRow === true && await ev(D, `(() => { const e = document.querySelector('[data-kb="menu-phone"]'); if (!e) return false; e.click(); return true })()`)
-  check('the profile menu has the « Phone and channels » entry (the account card is there: the stand-in server signed this DSH in)', opened === true)
-  check('the window opens with « Add a phone » and has asked for no code by itself', await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"]')`, 20000) && !(await exists(D, '[data-kb="phone-channels"] [data-kb="mobile-qr"]')))
-  await click(D, '[data-kb="phone-channels"] [data-kb="mobile-pair"]')
-  const panelUp = await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-qr"] svg')`, 20000)
-  check('« Add a phone » shows a real QR code', panelUp === true)
-  await shot(D, '1-window')
+  // 1. Settings › Remote control: the page, its « ? How it works » card, and the pairing the rest of this check plays.
+  console.log('Settings › Remote control')
+  await until(D, `typeof window.__KB_SETTINGS_PAGE__ === 'function'`, 30000)
+  await ev(D, `window.__KB_SETTINGS_PAGE__(['kybernos-mobile'])`)
+  // The page draws « Loading… » until the first status poll answers: the button is awaited, not assumed.
+  const pageUp = await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]')`, 45000)
+  check('Settings › Remote control opens with « Add a phone » (the plan has the phone link: the stand-in server signed this DSH in)', pageUp === true, await text(D, '[data-kb="mobile-page"]'))
+  check('and it has asked for no code by itself', !(await exists(D, '[data-kb="mobile-page"] [data-kb="mobile-qr"]')) && (backend.pairingsAsked() === null || backend.pairingsAsked() === 0), backend.pairingsAsked())
 
-  // the « ? How it works » button on the window's title row opens the card of help.json, wholly inside the window, and closing it leaves the QR code
-  console.log('the window\'s « ? How it works » card')
-  const helpButton = '[data-kb="phone-channels"] [data-kb="help-button"][data-id="kybernos-mobile"]'
+  // the « ? How it works » button on the page's title row opens the card of help.json, wholly inside the window, and closing it leaves the page
+  console.log('the page\'s « ? How it works » card')
+  const helpButton = '[data-kb="mobile-page"] [data-kb="help-button"][data-id="kybernos-mobile"]'
   check('the title row carries the button', await until(D, `!!document.querySelector(${q(helpButton)})`, 15000))
   await click(D, helpButton)
-  check('it opens the card', await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="help-panel"]')`, 5000))
+  check('it opens the card', await until(D, `!!document.querySelector('[data-kb="help-panel"]')`, 5000))
   // The words come from the catalogue the Suite shows (the signed online one wins over the shipped help.json): what they say is packages/kybernos-mobile/test-help.mjs's, here it is that the card has a body.
-  const card = await text(D, '[data-kb="phone-channels"] [data-kb="help-panel"]')
-  check('the card has its text (what it is, the steps, where to find it)', typeof card === 'string' && card.length > 120 && (await ev(D, `document.querySelectorAll('[data-kb="phone-channels"] [data-kb="help-panel"] ol li').length`)) >= 2, card)
-  const box = await ev(D, `(() => { const e = document.querySelector('[data-kb="phone-channels"] [data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: innerWidth, h: innerHeight, scrolls: e.scrollHeight > e.clientHeight + 1 } })()`)
+  const card = await text(D, '[data-kb="help-panel"]')
+  check('the card has its text (what it is, the steps, where to find it)', typeof card === 'string' && card.length > 120 && (await ev(D, `document.querySelectorAll('[data-kb="help-panel"] ol li').length`)) >= 2, card)
+  const box = await ev(D, `(() => { const e = document.querySelector('[data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: innerWidth, h: innerHeight, scrolls: e.scrollHeight > e.clientHeight + 1 } })()`)
   check('the card is wholly inside the window', box !== null && box.left >= 0 && box.top >= 0 && box.right <= box.w && box.bottom <= box.h, box)
   // Inside the window is not visible: three points of the card must hit the card (nothing clips or covers it).
-  const seen = await ev(D, `(() => { const e = document.querySelector('[data-kb="phone-channels"] [data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); const at = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && e.contains(t) }; return { topLeft: at(r.left + 8, r.top + 8), right: at(r.right - 8, r.top + r.height / 2), bottomRight: at(r.right - 8, r.bottom - 8) } })()`)
+  const seen = await ev(D, `(() => { const e = document.querySelector('[data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); const at = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && e.contains(t) }; return { topLeft: at(r.left + 8, r.top + 8), right: at(r.right - 8, r.top + r.height / 2), bottomRight: at(r.right - 8, r.bottom - 8) } })()`)
   check('and none of it is cut or covered (its top-left, right edge and bottom-right corner answer to it)', seen !== null && seen.topLeft === true && seen.right === true && seen.bottomRight === true, seen)
-  await shot(D, '1b-window-help')
-  await click(D, '[data-kb="phone-channels"] .kbhp-x')
-  check('its ✕ closes the card and the QR code stays', (await exists(D, '[data-kb="phone-channels"] [data-kb="mobile-qr"] svg')) && !(await exists(D, '[data-kb="help-panel"]')))
+  await shot(D, '1b-page-help')
+  await click(D, '[data-kb="help-panel"] .kbhp-x')
+  check('its ✕ closes the card and the page stays', (await until(D, `!document.querySelector('[data-kb="help-panel"]')`, 5000)) && (await exists(D, '[data-kb="mobile-page"]')))
+
+  await click(D, '[data-kb="mobile-page"] [data-kb="mobile-pair"]')
+  const panelUp = await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 20000)
+  check('« Add a phone » shows a real QR code', panelUp === true)
+  await sleep(600)
+  await shot(D, '1-page')
 
   const decode = `(async () => {
     const svg = document.querySelector('[data-kb="mobile-qr"] svg')
@@ -150,33 +153,14 @@ try {
   check('Chrome decodes the QR code into the pairing link', typeof link === 'string' && new RegExp('^' + ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/__kb/#[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{80,}$').test(link), typeof link === 'string' ? link.slice(0, 80) : link)
   if (backend.pairingsAsked() !== null) check('the server was asked for exactly one pairing', backend.pairingsAsked() === 1, backend.pairingsAsked())
 
-  // 2. the window is closed (that withdraws the code nobody scanned: the server is told), and the Settings page makes the pairing the rest of this check
-  //    plays; it is the same screen, so it gives the same QR code, from « Add a phone ».
-  console.log('Settings › Phone and channels')
-  const before = backend.pairingsAsked()
-  await click(D, '[data-kb="phone-channels-close"]')
-  check('the cross closes the window', await until(D, `!document.querySelector('[data-kb="phone-channels"]')`, 8000))
-  await ev(D, `window.__kbOpenDshSettings && window.__kbOpenDshSettings()`)
-  await until(D, `document.querySelectorAll('[class*="navCell"]').length > 3`, 15000)
-  await ev(D, `(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n && e[n].key === 'kybernos-mobile' }); if (b) b.click(); return !!b })()`)
-  const pageUp = await until(D, `!!document.querySelector('[data-kb="mobile-page"]')`, 15000)
-  check('Settings › Phone and channels opens', pageUp === true)
-  check('the page has both columns and asks for no code by itself', await exists(D, '[data-kb="mobile-page"] [data-kb="phone-remote"]') && (await exists(D, '[data-kb="mobile-page"] [data-kb="phone-channels-card"]') || await exists(D, '[data-kb="mobile-page"] [data-kb="phone-channels-off"]')) && !(await exists(D, '[data-kb="mobile-page"] [data-kb="mobile-qr"]')))
-  // The page draws « Loading… » until the first status poll answers: the button is awaited, not assumed.
-  await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]')`, 15000)
-  await click(D, '[data-kb="mobile-page"] [data-kb="mobile-pair"]')
-  check('« Add a phone » on the page shows a QR code', await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 20000))
-  await sleep(600)
-  await shot(D, '2-settings')
-  const link2 = await ev(D, decode, 15000)
-  check('and it is a pairing link of its own, which Chrome decodes', typeof link2 === 'string' && link2.startsWith(ORIGIN + '/__kb/#') && link2 !== link)
-  if (before !== null) check('the server was asked for a second pairing, not more', backend.pairingsAsked() === before + 1, backend.pairingsAsked())
-
   // 3. the phone scans it
   console.log('the phone')
   phone = await openPhone()
   const P = phone.page
-  await P.send('Page.navigate', { url: link2 })
+  // This check opens the Skills page from the phone's menu, and the default menu does not draw that row: the phone's browser is told to (Complete mode, Skills shown).
+  await P.send('Page.enable', {}) // without it Chrome drops the script below
+  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('kybernos.mode.v1', JSON.stringify({ v: 1, pref: 'complete', at: Date.now() })); localStorage.setItem('kybernos.theme.menu.v1', JSON.stringify({ v: 1, updatedAt: Date.now(), menu: { entries: [{ id: 'skills', shown: true, order: 0 }] } })) } catch (e) { /* no storage */ }` })
+  await P.send('Page.navigate', { url: link })
   const verifying = await until(P, `window.__kb && window.__kb.state === 'verify'`, 20000)
   check('the phone page reaches the 4-digit check', verifying === true, await ev(P, `JSON.stringify(window.__kb || null)`))
   const phoneSas = await ev(P, `window.__kb && window.__kb.sas`)
@@ -187,6 +171,8 @@ try {
   await shot(P, '3-verify-phone')
   check('nothing is served to the phone before approval', (await ev(P, `document.getElementById('app').hidden`)) === true)
 
+  // the line « This cannot be done from the phone » is watched from before the page loads: it must only follow something the person did
+  await ev(P, `(() => { const b = document.getElementById('refusal'); window.__refusalShown = 0; new MutationObserver(() => { if (!b.hidden) window.__refusalShown += 1 }).observe(b, { attributes: true, childList: true, subtree: true }); return true })()`)
   await click(D, '[data-kb="mobile-approve"]')
   // Since the two installable apps (19/10) the phone offers the install first, DSH runs behind that screen only after « Later » (what the install itself does is check-phone-apps-live's).
   check('after approval the phone offers to install the apps first', await until(P, `window.__kb.state === 'install'`, 20000), await ev(P, `JSON.stringify(window.__kb || null)`))
@@ -228,7 +214,7 @@ try {
     for (let k = 1; k <= 6; k += 1) await P.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + off.x + (x2 - x1) * k / 6, y: y1 + off.y + (y2 - y1) * k / 6 }] })
     await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
-  const hitAt = (x, y) => nodeJs(`(() => { const e = d.elementFromPoint(${x}, ${y}); const f = d.querySelector('[data-slot="root"] > div'); if (!e) return null; const cs = d.defaultView.getComputedStyle(e); const attrs = Array.from(e.attributes).map((a) => a.name + '=' + String(a.value).slice(0, 20)).join(' '); return e.tagName.toLowerCase() + (e === f ? '(FRAME)' : '') + ' ' + String(e.className).slice(0, 30) + ' | ' + attrs + ' | parent=' + (e.parentElement === f ? 'FRAME' : e.parentElement.tagName) + ' pos=' + cs.position + ' z=' + cs.zIndex + ' pe=' + cs.pointerEvents + ' rect=' + JSON.stringify(e.getBoundingClientRect()).slice(0, 90) })()`)
+  const rowAt = (id) => nodeJs(`(() => { const e = d.querySelector('[data-slot="sidebar"] [data-kb-row="${id}"]'); if (!e || e.getBoundingClientRect().width === 0) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] })()`)
   const openDrawer = async () => { await nodeJs(`(() => { const b = d.querySelector('[data-kb="mobile-menu"]'); if (b) b.click(); return !!b })()`); await sleep(900) }
 
   // the sandbox has no model key: the phone's DSH page asks for one too, behind a dialog that covers the page
@@ -239,14 +225,23 @@ try {
   const probe = await ev(P, `(async () => { const w = ${FW}; const out = []; for (const p of ['/kybernos-skills/skills', '/kybernos-skills/status', '/kybernos-skills/featured']) { const t0 = Date.now(); try { const r = await w.fetch(p, { headers: { accept: 'application/json' } }); const b = await r.text(); out.push({ p, status: r.status, bytes: b.length, ms: Date.now() - t0 }) } catch (e) { out.push({ p, err: String(e), ms: Date.now() - t0 }) } } return out })()`, 90000)
   check('the Skills data routes answer through the tunnel', Array.isArray(probe) && probe.every((x) => x.status === 200 && x.bytes > 2), probe)
 
-  // 4b. the drawer: a tap on the dimmed chat closes it
+  // 4b. in a browser the drawer is the whole page (no dimmed chat beside it): the button at its top closes it (the app draws a cross of its own instead)
   await openDrawer()
   check('the menu button opens the drawer', (await drawerCollapsed()) === false)
   await shot(P, '5-drawer-open')
-  console.log('  . element under (378, 420): ' + (await hitAt(378, 420)))
-  await tapAt(378, 420)
+  const wide = await nodeJs(`(() => { const s = d.querySelector('[data-slot="sidebar"]'); return [s ? Math.round(s.parentElement.getBoundingClientRect().width) : 0, d.documentElement.clientWidth] })()`)
+  check('the drawer is the whole page', Array.isArray(wide) && wide[0] >= wide[1] - 1, wide)
+  // The page is written in words: a phone that shows dictionary keys (« menu.newchat ») has not been given the texts.
+  const keys = await nodeJs(`Array.from(new Set(d.body.innerText.match(/\\b(?:menu|kbui|kbnc)\\.[A-Za-z][A-Za-z0-9_.]*/g) || [])).slice(0, 12)`)
+  check('the page on the phone is written in words, not in dictionary keys', Array.isArray(keys) && keys.length === 0, keys)
+  // The page asks by itself for things the computer refuses to a phone (the phone link's own state, a decision): nobody did anything, so no line.
+  const quiet = await ev(P, `({ shown: window.__refusalShown, refused: window.__kb.refusals })`)
+  check('the page loaded and was used without the « cannot be done from the phone » line, although the computer refused some of its own requests', quiet !== null && quiet.shown === 0 && quiet.refused > 0, quiet)
+  const closer = await nodeJs(`(() => { const e = d.querySelector('[data-slot="sidebar"] [data-sidebar-toggle]'); if (!e) return null; const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const hit = r.width > 0 ? d.elementFromPoint(x, y) : null; return hit !== null && (hit === e || e.contains(hit)) ? [Math.round(x), Math.round(y), Math.round(r.width), Math.round(r.height)] : null })()`)
+  check('the open drawer shows its close button, a thumb wide (44 px)', Array.isArray(closer) && closer[2] >= 44 && closer[3] >= 44, closer)
+  if (Array.isArray(closer)) await tapAt(closer[0], closer[1])
   await sleep(900)
-  check('a tap on the dimmed chat closes it', (await drawerCollapsed()) === true)
+  check('a tap on it closes the drawer', (await drawerCollapsed()) === true)
   // 4c. a swipe to the left closes it
   await openDrawer()
   await swipe(250, 500, 80, 505)
@@ -254,14 +249,15 @@ try {
   check('a swipe to the left closes it', (await drawerCollapsed()) === true)
   // 4d. a pick closes it by itself, and the page is the whole screen
   await openDrawer()
-  const skillsRow = await nodeJs(`(() => { const e = Array.from(d.querySelectorAll('[data-slot="sidebar"] button, [data-slot="sidebar"] a')).find((x) => /^Skills/i.test((x.innerText || '').trim()) && x.getBoundingClientRect().width > 0); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] })()`)
+  const skillsRow = await rowAt('skills') // by the row's own hook, never by its translated name
   check('the drawer lists Skills', Array.isArray(skillsRow), skillsRow)
   if (Array.isArray(skillsRow)) await tapAt(skillsRow[0], skillsRow[1])
   await sleep(1500)
   check('picking Skills closes the drawer by itself', (await drawerCollapsed()) === true)
   // 4e. the page loads (no skeleton left after a while)
-  // The page has two faces: « N of M active » on Yours, and, since the Skills page was redone, the Featured landing (« Picked by Kybernos… »): either one means it has loaded.
-  const loaded = await until(P, `(() => { const d = ${FD}; const t = d.body ? d.body.innerText : ''; const m = /(\\d+) of (\\d+) active/.exec(t); return (!!m && Number(m[2]) > 0) || /Picked by Kybernos/.test(t) })()`, 30000)
+  // The page has two faces: « N of M active » on Yours, and the Featured landing (the picks): the count or a drawn card means it has loaded.
+  const SKILLS_LOADED = `(() => { const d = ${FD}; const t = d.body ? d.body.innerText : ''; const m = /(\\d+) of (\\d+) active/.exec(t); return (!!m && Number(m[2]) > 0) || !!d.querySelector('[data-kb="picks-grid"] > *, [data-kb="picks-list"] > *, [data-kb^="skill-card-"], [data-kb^="skill-row-"]') })()`
+  const loaded = await until(P, SKILLS_LOADED, 30000)
   const skillsText = await nodeJs(`d.body.innerText.replace(/\\s+/g, ' ').slice(0, 260)`)
   await shot(P, '6-skills-phone')
   check('the Skills page loads', loaded === true, skillsText)
@@ -270,7 +266,11 @@ try {
   console.log('  . requests of the page: ' + JSON.stringify(net))
   check('no request was refused for being too many (429)', net !== null && net.by !== undefined && !net.by['429'], net)
   const cardCount = await nodeJs(`d.querySelectorAll('[data-slot="main"] button').length`)
-  check('and it lists its skills', typeof cardCount === 'number' && cardCount > 8, cardCount)
+  check('and it lists its skills', loaded === true && typeof cardCount === 'number' && cardCount > 8, cardCount)
+  // after a real touch on the page, a refused request is said out loud (the route stays refused: only the line is looked at)
+  await swipe(8, 300, 8, 300)
+  const refusedNow = await ev(P, `(async () => { const w = ${FW}; const r = await w.fetch('/kybernos-mobile/remote/status', { cache: 'no-store' }); await r.text(); await new Promise((done) => setTimeout(done, 500)); const b = document.getElementById('refusal'); const said = b.hidden === false; const words = (b.textContent || '').trim(); b.click(); return { status: r.status, said, words } })()`, 30000)
+  check('after a touch, a refused request puts the line on the screen (and the computer still refuses it)', refusedNow !== null && refusedNow.status === 403 && refusedNow.said === true && /computer|ordinateur/i.test(refusedNow.words), refusedNow)
 
   // 5. the computer's DSH is restarted while the phone is open (a person updates a plugin, or DSH is relaunched): the
   //    phone resumes by itself, and the next page it opens loads. (Reported 2026-10-13: Skills stayed a skeleton.)
@@ -283,16 +283,17 @@ try {
   check('the phone resumes by itself after the computer\'s DSH restarted', resumed === true, await ev(P, `JSON.stringify({ state: window.__kb.state, veil: document.getElementById('veil').textContent, log: window.__kb.log })`))
   await sleep(2500)
   // the page that was open before the restart: a request from it goes through
-  const afterProbe = await ev(P, `(async () => { const w = ${FW}; const t0 = Date.now(); try { const r = await w.fetch('/kybernos-skills/skills', { headers: { accept: 'application/json' }, cache: 'no-store' }); const b = await r.text(); return { status: r.status, bytes: b.length, ms: Date.now() - t0 } } catch (e) { return { err: String(e), ms: Date.now() - t0 } } })()`, 60000)
-  check('a request of the page that was open goes through the resumed tunnel', afterProbe !== null && afterProbe.status === 200 && afterProbe.bytes > 1000, afterProbe)
+  // the answer is read, not weighed: a computer with no skill installed (a fresh sandbox) answers a few hundred bytes
+  const afterProbe = await ev(P, `(async () => { const w = ${FW}; const t0 = Date.now(); try { const r = await w.fetch('/kybernos-skills/skills', { headers: { accept: 'application/json' }, cache: 'no-store' }); const b = await r.json(); return { status: r.status, ok: b.ok === true, skills: Array.isArray(b.skills) ? b.skills.length : null, ms: Date.now() - t0 } } catch (e) { return { err: String(e), ms: Date.now() - t0 } } })()`, 60000)
+  check('a request of the page that was open goes through the resumed tunnel', afterProbe !== null && afterProbe.status === 200 && afterProbe.ok === true && afterProbe.skills !== null, afterProbe)
   await openDrawer()
-  const row2 = await nodeJs(`(() => { const e = Array.from(d.querySelectorAll('[data-slot="sidebar"] button, [data-slot="sidebar"] a')).find((x) => /^Automations/i.test((x.innerText || '').trim()) && x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] })()`)
+  const row2 = await rowAt('tasks')
   if (Array.isArray(row2)) await tapAt(row2[0], row2[1])
   await sleep(1500)
   await openDrawer()
-  const row3 = await nodeJs(`(() => { const e = Array.from(d.querySelectorAll('[data-slot="sidebar"] button, [data-slot="sidebar"] a')).find((x) => /^Skills/i.test((x.innerText || '').trim()) && x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] })()`)
+  const row3 = await rowAt('skills')
   if (Array.isArray(row3)) await tapAt(row3[0], row3[1])
-  const loaded2 = await until(P, `(() => { const d = ${FD}; const t = d.body ? d.body.innerText : ''; const m = /(\\d+) of (\\d+) active/.exec(t); return (!!m && Number(m[2]) > 0) || /Picked by Kybernos/.test(t) })()`, 30000)
+  const loaded2 = await until(P, SKILLS_LOADED, 30000)
   await shot(P, '7-skills-after-restart')
   check('and the Skills page loads after it', loaded2 === true, await nodeJs(`d.body.innerText.replace(/\\s+/g, ' ').slice(0, 200)`))
   void beforeRestart

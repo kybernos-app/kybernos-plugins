@@ -12,6 +12,7 @@
 //   host): nothing leaves the machine, which is enough to SEE the QR code and the pairing, not enough for a phone to scan it; `script` names another file than scripts/replica.ts in serverDir.
 //   backend.phoneOrigin    where the phone page is served
 //   backend.serverDevices() how many phones the server lists for the signed-in person
+//   backend.pairingsAsked() / backend.pairingsWithdrawn()  how many pairing codes the server was asked for / told to withdraw (null with --real)
 //   backend.setPhoneLink(on)  the person's plan lists the phone link, or stops listing it
 //   await backend.close()
 import { spawn } from 'node:child_process'
@@ -50,6 +51,7 @@ async function startFake () {
     api: relay.url,
     relay,
     pairingsAsked: () => relay.state.authCalls.filter((c) => c === 'POST /v1/remote/pairings').length,
+    pairingsWithdrawn: () => relay.state.authCalls.filter((c) => c.startsWith('DELETE /v1/remote/pairings/')).length,
     serverDevices: async () => relay.state.devices.size,
     setPhoneLink: async (on) => { relay.state.entitled = on === true },
     /** Cut the phone's connection to the relay while its page stays open (what a locked phone does). Returns how many were cut. */
@@ -217,6 +219,7 @@ async function startReal ({ serverDir, port = 8797, log = () => {}, phoneOrigin:
       api,
       owner: { email },
       pairingsAsked: () => null,
+      pairingsWithdrawn: () => null,
       serverDevices: async () => {
         const r = await call('GET', '/v1/remote/devices', { token })
         return r.status === 200 && Array.isArray(r.body.devices) ? r.body.devices.length : null

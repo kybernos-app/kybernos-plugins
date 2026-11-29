@@ -51,7 +51,6 @@ Hidden (`KABY_HIDE`), all of it inside the chat screen, which the preset's three
 - `header`: the workbench parts of DSH's chat header: Teams, the phone-call button, « More actions » and the chips, the Chat / Journal / Trajectory views (while Chat is the view), the session panel, the right-bar button and « Show chat tools »;
 - `rightbar`: the right bar and the shell's empty bottom row;
 - `composer-options`: the access-mode shield, dictation and the input device, « / » (the engine's own button, the « + » list already holds the commands) and the voice-input setup. **Not hidden any more (step 6):** the model picker (the web app's own, the whole Kybernos Models catalogue, so a person picks a model as on the web), « where the work runs » (kybernos-computers' execution-environment control, and kybernos-cloud's « Run on » beside it) and the « + » list: Add file, Goal, Plan, Feedback, the Commands group, the Skills group and the « @ » suggestions are the web app's, nothing is cut out of it any more (the row `composer-commands` is deleted). The phone's small on-device model, when the engine runs it, is a model like the others in that picker;
-- `kaby-strip`: Kaby's strip above the composer (« Remote control · … », Telegram, « This computer · Ready », « Customise Kaby »);
 - `new-chat`: the new-chat home's workbench parts (the « Beta » badge, the full app's grid of types, the cloud-computer card, the folder and mode pickers); the examples of the picked type stay (`new-chat-examples`, 2026-11-28);
 - `model-keys`: « Add a model » (own model keys) in the « No model » notice and « A model on this computer » in the « This chat can’t answer yet » notice; their « Sign in » stays;
 - `answer-extras`: « summarize » and « Action » under an answer;
@@ -434,8 +433,9 @@ The full protocol, the server's contract and the security model are in [`docs/de
 - A phone has the power of the keyboard (it can talk to the agent, under DSH's own approvals). It cannot reach the
   routes that change who can reach this computer (credentials, plugins, the server, phones), see `refusedOnPhone`, and it cannot make a write
   that asks for DSH's session cookie: the computer marks every request it replays (`x-kybernos-tunnel`) and `writeGuard` refuses the marker (`test-tunnel-routes.mjs`).
-  When the phone tries one, the computer answers `403 refused_on_phone` and the phone page says so in one line (French on a French
-  phone), apart from the connection veil; it goes away on a tap or after 8 seconds.
+  When the phone tries one, the computer answers `403 refused_on_phone` and, after something the person did (not for what the page asks
+  on its own), the phone page says so in one line (French on a French phone), apart from the connection veil; it goes away on a tap or
+  after 8 seconds.
 - Node 22 or later (the WebSocket client is the runtime's own).
 
 ## Tests
@@ -457,4 +457,4 @@ and
 `scripts/check-mobile-remote-live.mjs` (the QR code decoded by Chrome, a second browser as the phone, approval,
 revocation, a plan without the feature).
 
-On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-phone-channels-live.mjs` was written for the former window and has not been ported to the two Settings pages.
+On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-remote-and-connect-live.mjs` plays the two Settings pages (« Remote control » and « Kaby Connect ») state by state, the account and the doors faked.

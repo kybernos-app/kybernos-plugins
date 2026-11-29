@@ -548,10 +548,10 @@ source scripts/sandbox/env.sh && node scripts/check-help-intro-live.mjs --shots 
 ```
 
 The live check starts from a throw-away browser, so its empty localStorage **is** the first visit: it checks the animation opens
-on Skills, Connectors and Phone and channels, runs (CSS animations counted; the three steps light in turn, sampled on the loop's own
+on Skills, Connectors and Remote control, runs (CSS animations counted; the three steps light in turn, sampled on the loop's own
 clock, not the test's), is marked `seen` after 8 s and does not come back, comes back from the card, and closes for good; the
-article links; one button of the same size and shape on sixteen pages (among them the ones whose own CSS restyles every button); reduced motion (no animation at all, the end of the story
-shown); the lines that say what Usage, Tools, Workers and Commands are for; and French on Phone and channels.
+article links; one button of the same size and shape on seventeen pages (among them the ones whose own CSS restyles every button); reduced motion (no animation at all, the end of the story
+shown); the lines that say what Usage, Tools, Workers and Commands are for; and French on Remote control.
 Two traps: the first click on a sidebar entry right after the shell loaded can open nothing (the check clicks again until the page's
 own text is there), and the page behind the Settings dialog stays in the document, so a button is counted only where it is the
 topmost element (`elementFromPoint`).
@@ -961,8 +961,8 @@ Sandbox only (exit 3 against `:3080`). The footer is **one button**: « Sign in 
 the same place and at the same size with the same chevron, and each opens our menu. The check plays it on a real page with real mouse
 clicks:
 
-- **Signed out:** the one button, its menu (Sign in = the device-code card, Create an account, Appearance, Settings, Website, Help, Send
-  feedback), Escape / outside click / toggle, the three links (`window.open` is recorded, never followed), the Settings entry reaching DSH's
+- **Signed out:** the one button, its menu (Sign in = the device-code card, Create an account, See plans, Appearance, Display, Language,
+  Settings, Website, Help, Send feedback), Escape / outside click / toggle, the three links (`window.open` is recorded, never followed), the Settings entry reaching DSH's
   dialog, the pairing state, the sun/moon segment.
 - **The keyboard only** (both menus): Enter on the focused button opens the menu with the focus on its first item, ArrowDown / ArrowUp walk it and wrap,
   Home / End jump, Escape and Tab close it and give the focus back to the button. The keys are real key events (`Input.dispatchKeyEvent`); nothing is
@@ -977,26 +977,25 @@ clicks:
   drawn: no `[data-kb="ws-console"]` after Team settings. Team settings asks the host for the console link itself, a refusal is said above
   the footer, and a host that could not open a browser hands the address back for the page to open. The notification bell is hidden behind `SHOW_BELL` in the cloud client
   and the check asserts it is absent.
-- **Phone and channels** (the phone link's status route, `kybernos-mobile/remote/status`, is answered in the page): the entry sits between Appearance and Settings and is there
-  whatever the server and the plan say (nothing is a dead entry: the window says what is possible). It opens kybernos-mobile's window (phone link on the left, Kaby's messaging
-  apps on the right); with the feature off (`configured: false`), not in the plan (`entitled: false`) or unreadable the left column says so (`mobile-not-offered`,
-  `mobile-paywall`, `mobile-poll-error`). The footer has no phone button of its own: `check-mobile-remote-live.mjs`, `check-mobile-remote-pages.mjs` and
-  `check-display-live.mjs` open the window through this entry. `check-phone-channels-live.mjs` plays the screen itself (see below).
+- **Settings › Remote control** (the phone link's status route, `kybernos-mobile/remote/status`, is answered in the page): the account menu has no entry for the phone link since
+  2026-11-27 (no window either). The page is there whatever the server and the plan say: the phones already linked and « Add a phone »; with the feature off
+  (`configured: false`), not in the plan (`entitled: false`) or unreadable it says so (`mobile-not-offered`, `mobile-paywall`, `mobile-poll-error`). The footer has no phone
+  button of its own. `check-remote-and-connect-live.mjs` plays the page itself, with Kaby Connect (see below).
 - **Upgrade and « See plans »** (every answer is in the page; nothing is bought and no server is called): connected on Plus the menu has « Upgrade »
   right after the plan and before Team settings, with the arrow that leaves DSH; on Free there is the pill and no entry (it opens the dialog), on Pro (the
   top level) and on a paid Team plan there is none, and when the catalogue cannot be read the entry stays. Pressing it asks the host for the console link on the
   active workspace's `plan` page with `open: true` (Team settings' own call), opens no dialog and draws nothing in DSH. Signed out, the menu is Sign in,
-  Create an account, **See plans** (the server's own `/account#plan`, recorded and never followed), Appearance, Settings, Website, Help, Send feedback.
+  Create an account, **See plans** (the server's own `/account#plan`, recorded and never followed), Appearance, Display, Language, Settings, Website, Help, Send feedback.
   Every payment route of the page is answered here as « no payment provider » unless a scene sets it; the phone link's gestures (pair, approve, revoke) are
   answered too (refused unless a scene sets `fake.pair`). The hosted-page rule (no entry off loopback) is unit-tested (`test-cloud-client.mjs`), not played live.
 - **A server that does not answer** (the host's answer carries `server: { name, host, can_switch }`): the footer's notice names it (“label” and host) and offers
   « Switch server » when another server exists (Settings opens on Servers; skipped, visibly, in a sandbox without the Servers module), and none when it is the only
-  one; the phone link's panel says the same and its « Switch server » closes the panel first. Three scenes run again at **390 px** (the drawer opened by
-  « Open the menu »: the menu with its entry, the notice and the signed-out menu must fit the window). With the sandbox's registry pointing at a closed local
+  one; the phone link's page says the same and its « Switch server » goes to Settings › Servers. Three scenes run again at **390 px** (the drawer opened by
+  « Open the menu »: the menu with « Upgrade », the notice and the signed-out menu must fit the window). With the sandbox's registry pointing at a closed local
   port the REAL host answers the same way (the check does not need it: `POST /kybernos-cloud/console/link` and `/kybernos-mobile/remote/pair` both come back with the server).
 - **DSH's Settings** (connected scene): the navigation lists « My account » and « Referral » (Account fold, first) and none of the earlier
   account entries (Account security, Account data, Support & legal and the old section keys; matched by the React key each cell is rendered
-  with, and by title for those with no namesake in DSH) while General, Theme and Phone and channels are still listed and still open.
+  with, and by title for those with no namesake in DSH) while General, Theme and Remote control are still listed and still open.
 - **The « Kybernos » section of Settings** (kybernos-cloud's `kybernos-local`: what stays on this computer): it sits under « Memory &
   context », after Memory & Lessons; Servers is first under « Devices & cloud ». Signed out the section is there, the two
   server actions say so and are disabled, the instructions field works. Connected: the instructions are saved through the host's file
@@ -1205,8 +1204,8 @@ a summary line (`… 0 assertions run, SKIPPED`). The CI keeps the output of its
 list, so a green run states what it did not cover. `scripts/test-live-checks.mjs` fails on a test that prints « skipped » without it.
 `check-display-live.mjs` lists every view it could not measure the same way, and `--strict` fails on them. At 390 px the profile card lives in
 the closed drawer: the check opens the drawer with the card on screen (`drawer(CARD)`, reloading and retrying when a late redraw closed it) and
-reports a view it still cannot reach; the window of « Phone and channels » is measured in each state the phone link can be in (the paywall included), and the same
-screen as a page in Settings › Phone and channels.
+reports a view it still cannot reach; Settings › Remote control is measured in each state the phone link can be in (the paywall included), and Settings › Kaby Connect
+for the same account.
 
 `scripts/check-opencode-probe-live.mjs` asks the REAL OpenCode CLI of the machine whether it is signed in. It reports a fact about the
 machine and is not a gate: the logic of that probe is tested hermetically (a stand-in CLI in both states) by
@@ -1222,7 +1221,7 @@ node scripts/check-display-live.mjs --out <dir> [--sizes desktop,narrow] [--sche
 A sweep, not a gate (exit 0; `--strict` makes any finding exit 1; 3 when it could not run; it **refuses `:3080`**). It walks the
 home page and its menus, the sidebar pages and their tabs, every Settings section and its tabs and help card, the right pane's panels (`--only panels`:
 Slides empty, with its demo deck and its text editor open, Bricks and Modeleur empty), the account card
-(menu, switcher, update reminder, the Phone and channels window in each of its five states, Settings › Phone and channels) and the first-run wizard, with
+(menu, switcher, update reminder), Settings › Remote control in each of five states and Settings › Kaby Connect, and the first-run wizard, with
 real clicks, on a 1400 px window and at 390 px (the width `kybernos-mobile` lays out for), in DSH's dark theme, its light theme
 and the shipped *Neutral violet*. The account, the phone link and the wizard are answered **inside the page** (CDP Fetch on
 `/kybernos-cloud/status`, `/kybernos-mobile/remote/*`, `/kybernos/onboarding`): no server is called, nothing is written.
@@ -1322,22 +1321,25 @@ and not when accepting (so « a full team » is built by lowering the seats afte
 shown at once only after `POST /kybernos-cloud/refresh`; the footer meter re-reads the quota every two minutes (measured: 120 s after a turn), so a headless page, which never gets the
 « window comes back into view » signal, is nudged with the page's own `kybernos-cloud:quota-read` event; chat titles are the stand-in's reply, so each run sets a unique reply text to find its chat in the sidebar.
 
-## Phone and channels (`scripts/check-phone-channels-live.mjs`)
+## Remote control and Kaby Connect (`scripts/check-remote-and-connect-live.mjs`)
 
-The screen that joins the remote control (kybernos-mobile: the phone link, with its on/off switch) and Kaby (kybernos-kyber: its messaging apps and its computer), shown as a window from the account menu and as Settings › Phone and channels.
-Run it against the sandbox, never the real DSH (it exits 3 on `127.0.0.1:3080`):
+The two Settings pages that replaced the « Phone and channels » window and the strip above Kaby's composer (2026-11-27): « Remote control » (kybernos-mobile: the phone link,
+with its on/off switch) and « Kaby Connect » (kybernos-kyber: Kaby's messaging apps and its computer). Run it against the sandbox, never the real DSH (it exits 3 on
+`127.0.0.1:3080`):
 
 ```bash
 scripts/sandbox/setup.sh && scripts/sandbox/start.sh
-source scripts/sandbox/env.sh && node scripts/check-phone-channels-live.mjs [--shots <dir>]
+source scripts/sandbox/env.sh && node scripts/check-remote-and-connect-live.mjs [--shots <dir>]
 ```
 
 The page's `fetch` is replaced for `/kybernos-cloud/*` and `/kybernos-mobile/remote/*` before any script runs (the account, what the phone link and Telegram say, the pairing
-gestures); nothing is paired and nothing leaves the machine. It plays the entry (between Appearance and Settings), both blocks in every state (nothing linked = ready to pair, the switch off and on, a code, a phone
-asking for the check, a code that ran out, a phone connected, a plan without the link, a server without it; Telegram not linked, a code, scanned, linked, no bot; WhatsApp not
-available on this server, WeChat and iMessage soon), light, dark and a 390 px phone (the account menu is in the drawer there; the window opens itself in a root of its own on `<body>`, also with the drawer closed, which is how Kaby's strip opens it), Escape / the
-dim / the cross, the code withdrawn when the window closes, and the Settings page. Traps met writing it: the window theme must be set explicitly (the sandbox starts dark), a window
-drawn inside the drawer would sit 354 px off-screen (it draws itself in a root of its own on `<body>`), and the sandbox's « Get started » dialog covers the page after every load (Escape).
+gestures); nothing is paired and nothing leaves the machine. It plays the two pages in the Settings menu; the phone link in every state (nothing linked, a code, a phone asking
+for the check, a code that ran out, a phone connected, the switch off and on, a plan without the link, a server without it), its « ? » card, and a code nobody scanned withdrawn
+when the page is left or Settings closed (a phone waiting for the check is kept); Kaby Connect with Telegram not linked, a code, scanned, linked, a blocked bot (with the dot on
+the Settings row) and no bot, WhatsApp not available on this server, WeChat and iMessage « soon »; light, dark, a 390 px phone and right to left. Traps met writing it: the theme
+must be set explicitly (the sandbox starts dark); at a phone's width Settings shows its list until a page's cell is pressed, so a page that is in the document is not yet drawn;
+the sandbox's « Get started » dialog covers the page after every load (Escape). Pairing a real phone through a stand-in relay is `check-mobile-remote-live.mjs` and the checks
+after it; the same Telegram flow against a real server is `check-kyby-http.mjs`.
 
 ## The Roles tab of an Agent Team: `scripts/check-roles-live.mjs`
 

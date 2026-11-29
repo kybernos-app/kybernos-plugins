@@ -1,20 +1,19 @@
 #!/usr/bin/env node
-// « Phone and channels » (packages/kybernos-mobile draws the screen, packages/kybernos-kyber its right-hand column, packages/kybernos-cloud
-// the account-menu entry), in a real GUI.
+// Settings › « Remote control » (packages/kybernos-mobile: the phone link) and Settings › « Kaby Connect » (packages/kybernos-kyber: Kaby's messaging apps
+// and its computer), in a real GUI. They replaced the « Phone and channels » window and its account-menu entry (2026-11-27).
 //
 //   scripts/sandbox/setup.sh && scripts/sandbox/start.sh
-//   source scripts/sandbox/env.sh && node scripts/check-phone-channels-live.mjs [--shots <dir>]
+//   source scripts/sandbox/env.sh && node scripts/check-remote-and-connect-live.mjs [--shots <dir>]
 //
-// Run it against the sandbox (docs/dev/live-testing.md), never the user's own :3080 (exit 3). What is real: the DSH page, the account menu
-// and its entry, the window, the Settings page and its nav cell. What is faked, by replacing the page's `fetch` for `/kybernos-cloud/*` and
-// `/kybernos-mobile/remote/*` before any script runs: the account (signed in), what the phone link and Kaby's doors say, and the pairing
-// gestures; nothing is sent to any server and nothing is paired.
+// Run it against the sandbox (docs/dev/live-testing.md), never the user's own :3080 (exit 3). What is real: the DSH page, DSH's Settings dialog, its nav
+// cells and the two pages. What is faked, by replacing the page's `fetch` for `/kybernos-cloud/*` and `/kybernos-mobile/remote/*` before any script runs: the
+// account (signed in), what the phone link and Kaby's doors say, and the pairing gestures; nothing is sent to any server and nothing is paired.
 //
-// It plays: the entry sits in the account menu just before Settings and opens the window; the two blocks (Remote control, and Kaby with its messaging apps and its computer) in every state of the phone
-// link, its on/off switch (nothing linked, a code to scan, a phone asking for the check, a code that ran out, a phone connected, not in the plan, a server
-// without the feature) and of Telegram (not linked, a code, linked, no bot on this server); WhatsApp that says it is not available on this
-// server, WeChat and iMessage « soon »; Escape and a click on the dim close the window; the Settings page shows the same screen; a phone
-// width stacks the columns; light and dark. Exit code 0 / 1 / 3 (not run).
+// It plays: the two pages in the Settings nav; the phone link's page in every state (nothing linked, a code to scan, a phone asking for the check, a code that
+// ran out, a phone connected, its on/off switch, not in the plan, a server without the feature), its « ? » card, a code nobody scanned withdrawn when the person
+// leaves the page or closes Settings (a phone waiting for the check is kept); Kaby Connect with Telegram (not linked, a code, linked, a blocked bot with the
+// dot on the nav cell, no bot on this server), WhatsApp that is not available on this server, WeChat and iMessage « soon »; light and dark, a phone width,
+// right to left. Exit code 0 / 1 / 3 (not run).
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage, waitFor } from './live-page.mjs'
@@ -104,18 +103,23 @@ const box = (sel) => val(`(() => { const e = document.querySelector(${JSON.strin
 const setTheme = async (to) => { await val(`window.dispatchEvent(new CustomEvent('kybernos:menu:theme', { detail: { to: ${JSON.stringify(to)} } }))`); await sleep(400) }
 const viewport = async (w, h) => { await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500) }
 
-const openMenu = async () => {
-  if ((await has('.kbfp-menu')) === true) return true
-  await click('[data-kb="workspace-card"] .kbfp-cardmain')
-  return (await poll(() => has('.kbfp-menu'), 6000)) === true
+const settingsOpen = () => val(`document.querySelectorAll('[class*="navCell"]').length > 3`)
+const closeSettings = async () => { for (let i = 0; i < 3 && (await val(`!!document.querySelector('[role="dialog"]')`)) === true; i += 1) { await key('Escape', 'Escape', 27); await sleep(400) } return (await poll(async () => (await has('[data-kb="mobile-page"]')) === false && (await has('[data-kb="kybernos-kyber-connect"]')) === false, 5000)) === true }
+// A Settings page, opened the way the other bundles open it (the Kybernos plugin's seam), by the id of its section. Drawn, not only in the document:
+// at a phone's width Settings shows its list until the page's own cell is pressed. Pressed again if need be (the cell may not be registered yet).
+const drawn = (mark) => val(`(() => { const e = document.querySelector(${JSON.stringify(mark)}); return !!e && e.getClientRects().length > 0 })()`)
+const openSettingsPage = async (id, mark) => {
+  for (let i = 0; i < 3; i += 1) {
+    if ((await drawn(mark)) === true) return true
+    await val(`window.__KB_SETTINGS_PAGE__([${JSON.stringify(id)}])`)
+    if ((await poll(() => drawn(mark), 5000)) === true) return true
+  }
+  return false
 }
-const openWindow = async () => {
-  if ((await has('[data-kb="phone-channels"]')) === true) return true
-  if ((await openMenu()) !== true) return false
-  await click('[data-kb="menu-phone"]')
-  return (await poll(() => has('[data-kb="phone-channels"]'), 8000)) === true
-}
-const closeWindow = async () => { await click('[data-kb="phone-channels-close"]'); return (await poll(async () => !(await has('[data-kb="phone-channels"]')), 4000)) === true }
+const openRemote = () => openSettingsPage('kybernos-mobile', '[data-kb="mobile-page"]')
+const openConnect = () => openSettingsPage('kybernos-kyber', '[data-kb="kybernos-kyber-connect"]')
+// Luminance (0..255) of what is painted behind `sel`: its background and its ancestors', composited in order.
+const lum = (sel) => val(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const cv = document.createElement('canvas'); cv.width = 1; cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); const chain = []; for (let n = el; n; n = n.parentElement) chain.unshift(getComputedStyle(n).backgroundColor); for (const c of ['#808080'].concat(chain)) { g.fillStyle = c; g.fillRect(0, 0, 1, 1) } const d = g.getImageData(0, 0, 1, 1).data; return Math.round((d[0] * 299 + d[1] * 587 + d[2] * 114) / 1000) })()`)
 
 try {
   await page.send('Runtime.enable', {})
@@ -123,51 +127,44 @@ try {
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(2500)
   await waitFor(page, 'document.body && document.body.innerText.length > 80', 30000)
-  console.log('Phone and channels — ' + host + ' (the sandbox serves this checkout; the account and the doors are faked)')
+  console.log('Remote control and Kaby Connect — ' + host + ' (the sandbox serves this checkout; the account and the doors are faked)')
   await poll(() => has('[data-kb="workspace-card"]'), 30000)
-  // The sandbox\'s first-run dialog sits over the page: Escape closes it.
+  // The sandbox's first-run dialog sits over the page: Escape closes it.
   for (let i = 0; i < 3 && (await val(`!!document.querySelector('[role="dialog"]')`)) === true; i++) { await key('Escape', 'Escape', 27); await sleep(400) }
 
   await setTheme('light')
-  console.log('── 1. the entry in the account menu ──')
-  check('the signed-in card is there', (await has('[data-kb="workspace-card"]')) === true)
-  check('the menu opens', (await openMenu()) === true)
-  const labels = await val(`Array.from(document.querySelectorAll('.kbfp-menu [role="menuitem"], .kbfp-menu [data-kb="menu-appearance"]')).map((e) => (e.innerText || '').trim().split('\\n')[0])`)
-  const order = await val(`Array.from(document.querySelectorAll('.kbfp-menu [data-kb^="menu-"]')).map((e) => e.getAttribute('data-kb'))`)
-  check('there is one « Phone and channels » entry', (await val(`document.querySelectorAll('[data-kb="menu-phone"]').length`)) === 1 && (await text('[data-kb="menu-phone"]')) === 'Phone and channels', labels)
-  check('it sits just before Settings, after Appearance', order.indexOf('menu-phone') > -1 && order.indexOf('menu-settings') === order.indexOf('menu-phone') + 1, order)
-  check('there is no « Remote control » entry any more', (await has('[data-kb="menu-remote"]')) === false && !labels.some((l) => /remote control/i.test(l)), labels)
-  await shot('1-menu')
-  await click('[data-kb="menu-phone"]')
-  check('the entry opens the window and the menu closes', (await poll(() => has('[data-kb="phone-channels"]'), 8000)) === true && (await has('.kbfp-menu')) === false)
-  check('the window is a dialog with a title, labelled by it', (await val(`(() => { const d = document.querySelector('[data-kb="phone-channels"]'); const t = document.getElementById(d.getAttribute('aria-labelledby')); return d.getAttribute('role') === 'dialog' && d.getAttribute('aria-modal') === 'true' && !!t && t.innerText === 'Phone and channels' })()`)) === true)
-  check('one sentence under the title', /Open this computer from your phone, and reach Kaby from your messaging apps\./.test(await text('[data-kb="phone-channels"]')))
-  const lum = (kb) => val(`(() => { const d = document.querySelector('[data-kb="${kb}"]'); const m = getComputedStyle(d).backgroundColor.match(/[\\d.]+/g).map(Number); return (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000 })()`)
-  check('light: the window is light', (await lum('phone-channels')) > 200, await lum('phone-channels'))
+  console.log('── 1. the two pages in the Settings menu ──')
+  await val(`window.__kbOpenDshSettings && window.__kbOpenDshSettings()`)
+  await poll(settingsOpen, 10000)
+  await val(`document.documentElement.setAttribute('data-kb-all-pages', '1')`)
+  const cells = await val(`Array.from(document.querySelectorAll('button[class*="navCell"]')).map((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return { key: n ? e[n].key : null, t: (e.innerText || '').trim().split('\\n')[0] } })`)
+  const cellOf = (id) => (Array.isArray(cells) ? cells.find((c) => c.key === id) : undefined)
+  check('« Remote control » and « Kaby Connect » are there, and no « Phone and channels »', !!cellOf('kybernos-mobile') && cellOf('kybernos-mobile').t === 'Remote control' && !!cellOf('kybernos-kyber') && cellOf('kybernos-kyber').t === 'Kaby Connect' && !cells.some((c) => /phone and channels/i.test(c.t)), cells)
 
-  console.log('── 2. two blocks, each one saying what it gives ──')
+  console.log('── 2. Settings › Remote control ──')
+  check('the page opens, titled « Remote control », tagged « Full control », with the plan chip', (await openRemote()) === true && (await poll(async () => /Included in your plan/.test((await text('[data-kb="mobile-page"]')) || ''), 8000)) === true && /^Remote control/.test(await text('[data-kb="mobile-page"] .kbpc-page-title')) && /Full control/.test(await text('[data-kb="phone-remote-tag"]')), await text('[data-kb="mobile-page"]'))
   const left = await text('[data-kb="phone-remote"]')
-  const right = await text('[data-kb="phone-channels-card"]')
-  check('left: Remote control, tagged Full control, with what it does, what it needs and what to be careful about', /Remote control/.test(left) && (await has('[data-kb="phone-remote-tag"]')) === true && /It does Shows this computer’s Kybernos on your phone/.test(left) && /It needs This computer switched on and online\./.test(left) && /Be careful Full control of this computer \(MacBook-de-test\)\. Use it only on a phone that is yours\./.test(left), left)
-  check('right: Kaby, tagged « Always asks first », with its messaging apps (what they do, what they never do) and its computer', /Kaby/.test(right) && /Always asks first/.test(right) && /Messaging apps/.test(right) && /even when this computer is off/.test(right) && /never controls this computer/.test(right) && /Kaby’s computer/.test(right) && (await has('[data-kb="kybernos-kyber-messaging"]')) === true && (await has('[data-kb="kybernos-kyber-computer"]')) === true, right)
-  const lb = await box('[data-kb="phone-remote"]')
-  const rb = await box('[data-kb="phone-channels-card"]')
-  check('on a desktop width the cards sit side by side', lb !== null && rb !== null && Math.abs(lb.y - rb.y) < 4 && rb.x > lb.r - 2 && lb.w > 300 && rb.w > 300, [lb, rb])
-  check('nothing asks for a code just by opening the window', (await calls('/kybernos-mobile/remote/pair')).length === 0 && (await calls('/kybernos-cloud/telegram/pairing')).length === 0)
-  await shot('2-window-idle-light')
+  // The heads and their sentences are two columns of one grid: the text read from the page has no space between them.
+  check('the card says what it does, what it needs and what to be careful about', /It does\s*Shows this computer’s Kybernos on your phone/.test(left) && /It needs\s*This computer switched on and online\./.test(left) && /Be careful\s*Full control of this computer \(MacBook-de-test\)\. Use it only on a phone that is yours\./.test(left), left)
+  check('opening the page asked for no code', (await calls('/kybernos-mobile/remote/pair')).length === 0)
+  await shot('2-remote-idle-light')
 
   console.log('── 2b. the « ? How it works » card ──')
-  await click('[data-kb="phone-channels"] [data-kb="help-button"][data-id="kybernos-mobile"]')
-  check('the pill opens the card of help.json', (await poll(() => has('[data-kb="phone-channels"] [data-kb="help-panel"]'), 5000)) === true)
-  const hc = await text('[data-kb="phone-channels"] [data-kb="help-panel"]')
-  // The words come from the catalogue the Suite shows: the signed online one wins over the shipped help.json, so until a release publishes the new words this
-  // card may still say « Remote Control ». What is asserted is that it has a body (packages/kybernos-mobile/test-help.mjs checks what help.json says).
-  check('the card has its text (what it is, the steps, where to find it)', typeof hc === 'string' && hc.length > 120 && /web app/.test(hc) && (await val(`document.querySelectorAll('[data-kb="phone-channels"] [data-kb="help-panel"] ol li').length`)) >= 2, hc)
-  const seen = await val(`(() => { const e = document.querySelector('[data-kb="phone-channels"] [data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); const at = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && e.contains(t) }; return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, topLeft: at(r.left + 8, r.top + 8), right: at(r.right - 8, r.top + r.height / 2), bottomRight: at(r.right - 8, r.bottom - 8) } })()`)
+  const PILL = '[data-kb="mobile-page"] [data-kb="help-button"][data-id="kybernos-mobile"]'
+  await poll(() => has(PILL), 8000)
+  await click(PILL)
+  check('the pill opens the card of help.json', (await poll(() => has('[data-kb="help-panel"]'), 5000)) === true)
+  // The card opens at once with the page's own line; its body follows when the host has answered (slow on a new instance).
+  await poll(async () => (await val(`document.querySelectorAll('[data-kb="help-panel"] ol li').length`)) >= 2, 20000)
+  const hc = await text('[data-kb="help-panel"]')
+  // The words come from the catalogue the Suite shows: the signed online one wins over the shipped help.json, so the card may still carry older words until a release.
+  // What is asserted is that it has a body (packages/kybernos-mobile/test-help.mjs checks what help.json says).
+  check('the card has its text (what it is, the steps, where to find it)', typeof hc === 'string' && hc.length > 120 && /phone/i.test(hc) && (await val(`document.querySelectorAll('[data-kb="help-panel"] ol li').length`)) >= 2, hc)
+  const seen = await val(`(() => { const e = document.querySelector('[data-kb="help-panel"]'); if (!e) return null; const r = e.getBoundingClientRect(); const at = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && e.contains(t) }; return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, topLeft: at(r.left + 8, r.top + 8), right: at(r.right - 8, r.top + r.height / 2), bottomRight: at(r.right - 8, r.bottom - 8) } })()`)
   check('it is wholly on screen, and nothing cuts or covers it', seen !== null && seen.inside === true && seen.topLeft === true && seen.right === true && seen.bottomRight === true, seen)
   await shot('2b-help-card')
-  await click('[data-kb="phone-channels"] .kbhp-x')
-  check('its cross closes the card and leaves the window', (await has('[data-kb="help-panel"]')) === false && (await has('[data-kb="phone-channels"]')) === true)
+  await click('[data-kb="help-panel"] .kbhp-x')
+  check('its cross closes the card and leaves the page', (await poll(async () => (await has('[data-kb="help-panel"]')) === false, 4000)) === true && (await has('[data-kb="mobile-page"]')) === true)
 
   console.log('── 3. the phone link, state by state ──')
   check('nothing linked: the chip says it is ready to pair, the card says nothing can reach this computer, one button adds a phone', /Ready to pair/.test(await text('[data-kb="mobile-chip"]')) && /so nothing can reach this computer/.test(await text('[data-kb="phone-remote"]')) && (await has('[data-kb="mobile-pair"]')) === true)
@@ -205,7 +202,7 @@ try {
   await setMock(`m.remote.pairing = null`)
 
   await setMock(`m.remote.entitled = false`)
-  check('a plan without the phone link: the left column says so, the right one is still there', (await poll(() => has('[data-kb="mobile-paywall"]'), 6000)) === true && (await has('[data-kb="phone-channels-card"]')) === true && /Messaging apps/.test(await text('[data-kb="phone-channels-card"]')))
+  check('a plan without the phone link: the card says so, and the switch is off and greyed (it claims no link)', (await poll(() => has('[data-kb="mobile-paywall"]'), 6000)) === true && (await val(`(() => { const e = document.querySelector('[data-kb="phone-remote-switch"]'); return e.disabled === true && e.getAttribute('aria-checked') === 'false' })()`)) === true)
   await shot('3e-phone-paywall-light')
   await setMock(`m.remote.entitled = true; m.remote.configured = false`)
   check('a server without the phone link: the card says so honestly, in the same box as the other states (a chip, one sentence)', (await poll(() => has('[data-kb="mobile-not-offered"]'), 6000)) === true && (await has('[data-kb="mobile-not-offered"] .kbpc-state [data-kb="mobile-chip"]')) === true && /Nothing can be linked for now/.test(await text('[data-kb="mobile-not-offered"]')))
@@ -218,8 +215,30 @@ try {
   await setMock(`m.remote.configured = true`)
   await poll(() => has('[data-kb="mobile-pair"]'), 6000)
 
-  console.log('── 4. Kaby\'s messaging apps, state by state ──')
-  check('four rows in this order: Telegram, WhatsApp, WeChat, iMessage', JSON.stringify(await val(`Array.from(document.querySelectorAll('[data-kb="phone-channels-card"] .kbky-crow b')).map((e) => e.firstChild.textContent)`)) === JSON.stringify(['Telegram', 'WhatsApp', 'WeChat', 'iMessage']), await val(`Array.from(document.querySelectorAll('[data-kb="phone-channels-card"] .kbky-crow b')).map((e) => e.innerText)`))
+  console.log('── 3b. leaving the page ──')
+  const cancels = async () => (await calls('/kybernos-mobile/remote/pair/cancel')).length
+  await click('[data-kb="mobile-pair"]')
+  await poll(() => has('[data-kb="mobile-qr"]'), 6000)
+  let was = await cancels()
+  check('going to another page of Settings withdraws a code nobody scanned', (await openConnect()) === true && (await poll(async () => (await cancels()) === was + 1, 5000)) === true)
+  await openRemote()
+  await click('[data-kb="mobile-pair"]')
+  await poll(() => has('[data-kb="mobile-qr"]'), 6000)
+  was = await cancels()
+  check('closing Settings withdraws it too', (await closeSettings()) === true && (await poll(async () => (await cancels()) === was + 1, 5000)) === true)
+  await openRemote()
+  await setMock(`m.remote.pairing = { state: 'verify', expires_at: Date.now() + 120000, qr: null, url: null, sas: '4821', phone_label: 'iPhone de test', verify_until: Date.now() + 120000 }`)
+  await poll(() => has('[data-kb="mobile-sas"]'), 6000)
+  was = await cancels()
+  await openConnect()
+  await sleep(800)
+  check('a phone waiting for the check is not withdrawn by leaving the page: it can still be allowed', (await cancels()) === was)
+  await setMock(`m.remote.pairing = null`)
+
+  console.log('── 4. Settings › Kaby Connect, state by state ──')
+  check('the page is titled « Kaby Connect », with Kaby\'s messaging apps (what they do, what they never do) and its computer', /^Kaby Connect/.test(await text('[data-kb="kybernos-kyber-connect"] .kbky-page-title')) && (await poll(() => has('[data-kb="kybernos-kyber-messaging"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-computer"]')) === true && /Always asks first/.test(await text('[data-kb="kybernos-kyber-column-tag"]')) && /Messaging apps/.test(await text('[data-kb="kybernos-kyber-connect"]')) && /even when this computer is off/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /never controls this computer/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /Kaby’s computer/.test(await text('[data-kb="kybernos-kyber-computer"]')), await text('[data-kb="kybernos-kyber-connect"]'))
+  check('opening it asked for no code, of the phone or of Telegram', (await calls('/kybernos-cloud/telegram/pairing')).length === 0 && (await has('[data-kb="kybernos-kyber-qr"]')) === false)
+  check('four rows in this order: Telegram, WhatsApp, WeChat, iMessage', JSON.stringify(await val(`Array.from(document.querySelectorAll('[data-kb="kybernos-kyber-connect"] .kbky-crow b')).map((e) => e.firstChild.textContent)`)) === JSON.stringify(['Telegram', 'WhatsApp', 'WeChat', 'iMessage']), await val(`Array.from(document.querySelectorAll('[data-kb="kybernos-kyber-connect"] .kbky-crow b')).map((e) => e.innerText)`))
   check('Telegram: not linked, its switch is off and works', /Not connected/.test(await text('[data-kb="kybernos-kyber-tg-row"]')) && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').getAttribute('aria-checked')`)) === 'false' && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').disabled`)) === false)
   const wa = await text('[data-kb="kybernos-kyber-chan-whatsapp"]')
   check('WhatsApp: a beta that says it is not available on this server', /Beta/.test(wa) && /Not available on this server yet/.test(wa), wa)
@@ -228,13 +247,23 @@ try {
   await shot('4a-channels-idle-light')
   await click('[data-kb="kybernos-kyber-tg-switch"]')
   check('the Telegram switch asks the host for a code (one POST)', (await poll(async () => (await calls('/kybernos-cloud/telegram/pairing')).length === 1, 6000)) === true)
-  check('the code (QR, three steps, Open Telegram) shows under the Telegram row, above WhatsApp', (await poll(() => has('[data-kb="kybernos-kyber-qr"]'), 6000)) === true && (await val(`(() => { const rows = document.querySelector('[data-kb="phone-channels-card"]'); const p = rows.querySelector('[data-kb="kybernos-kyber-telegram"]'); const t = rows.querySelector('[data-kb="kybernos-kyber-tg-row"]'); const w = rows.querySelector('[data-kb="kybernos-kyber-chan-whatsapp"]'); return !!p && !!t && !!w && (t.compareDocumentPosition(p) & 4) !== 0 && (p.compareDocumentPosition(w) & 4) !== 0 })()`)) === true)
+  check('the code (QR, three steps, Open Telegram) shows under the Telegram row, above WhatsApp', (await poll(() => has('[data-kb="kybernos-kyber-qr"]'), 6000)) === true && (await val(`(() => { const rows = document.querySelector('[data-kb="kybernos-kyber-connect"]'); const p = rows.querySelector('[data-kb="kybernos-kyber-telegram"]'); const t = rows.querySelector('[data-kb="kybernos-kyber-tg-row"]'); const w = rows.querySelector('[data-kb="kybernos-kyber-chan-whatsapp"]'); return !!p && !!t && !!w && (t.compareDocumentPosition(p) & 4) !== 0 && (p.compareDocumentPosition(w) & 4) !== 0 })()`)) === true)
   await shot('4b-telegram-code-light')
   await setMock(`m.tgState = { ok: true, state: 'scanned', reason: null, sender: 'Dev (@dev)' }`)
   check('scanned: the panel names who Telegram says it is, and waits', (await poll(async () => /Dev \(@dev\)/.test((await text('[data-kb="kybernos-kyber-telegram"]')) || ''), 8000)) === true)
   await setMock(`m.kyber.telegram.linked = { display: 'Dev (@dev)', linked_at: '2026-10-19T12:00:00.000Z', paused: false, blocked: false }; m.tgState = { ok: true, state: 'done', reason: null, sender: '' }`)
   check('connected: the row says who it is, the switch is on, the code is gone', (await poll(async () => /Dev \(@dev\)/.test((await text('[data-kb="kybernos-kyber-tg-row"]')) || ''), 10000)) === true && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').getAttribute('aria-checked')`)) === 'true' && (await has('[data-kb="kybernos-kyber-qr"]')) === false)
   await shot('4c-telegram-linked-light')
+  const dot = () => val(`(() => { const e = document.querySelector('[data-kb-t="kaby connect"]'); return { broken: document.documentElement.getAttribute('data-kb-kaby-broken'), content: e ? getComputedStyle(e, '::after').content : null } })()`)
+  const noDot = await dot()
+  check('a working link puts no dot on the Settings row', !!noDot && noDot.broken === null && noDot.content === 'none', noDot)
+  await setMock(`m.kyber.telegram.linked.blocked = true`)
+  await val('window.__KB_KYBER__.refresh()')
+  check('a blocked bot is a broken link: « Reconnect » and « Disconnect » on the row, and the dot on Settings › Kaby Connect', (await poll(() => has('[data-kb="kybernos-kyber-tg-reconnect"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-tg-disconnect"]')) === true && (await poll(async () => { const d = await dot(); return !!d && d.broken === '1' && d.content !== null && d.content !== 'none' }, 5000)) === true, await dot())
+  await shot('4c2-telegram-blocked')
+  await setMock(`m.kyber.telegram.linked.blocked = false`)
+  await val('window.__KB_KYBER__.refresh()')
+  check('unblocked: the switch comes back and the dot goes', (await poll(async () => (await has('[data-kb="kybernos-kyber-tg-switch"]')) === true && (await dot()).broken === null, 8000)) === true, await dot())
   await click('[data-kb="kybernos-kyber-tg-switch"]')
   check('turning it off asks first', (await poll(() => has('[data-kb="kybernos-kyber-unlink-yes"]'), 4000)) === true)
   await click('[data-kb="kybernos-kyber-unlink-no"]')
@@ -248,103 +277,48 @@ try {
   await setMock(`m.kyber.telegram = { configured: true, enabled: true, bot: 'kybernos_bot', linked: null }`)
   await val('window.__KB_KYBER__.refresh()')
 
-  console.log('── 5. dark, and a phone width ──')
-  await setTheme('dark')
-  await shot('5a-window-dark')
-  check('dark: the window is dark', (await lum('phone-channels')) < 90, await lum('phone-channels'))
-  check('dark: the cards are not the colour of the window (they read as cards)', (await val(`getComputedStyle(document.querySelector('[data-kb="phone-remote"]')).backgroundColor !== getComputedStyle(document.querySelector('[data-kb="phone-channels"]')).backgroundColor`)) === true)
-  await closeWindow()
-  // A phone: the sidebar is a drawer; the account menu is in it, and the window opens over it.
-  await viewport(390, 844)
-  await sleep(800)
-  await val(`(() => { const b = document.querySelector('.kbmob-menu'); if (b && !document.querySelector('[data-kb="workspace-card"]')) b.click() })()`)
-  await poll(() => has('[data-kb="workspace-card"]'), 6000)
-  check('at 390 px the window opens from the account menu in the drawer', (await openWindow()) === true)
-  await sleep(500)
-  const pl = await box('[data-kb="phone-remote"]')
-  const pr = await box('[data-kb="phone-channels-card"]')
-  const pw = await box('[data-kb="phone-channels"]')
-  check('at 390 px the cards are stacked and fit the screen', pl !== null && pr !== null && pr.y > pl.b - 2 && pw.x >= 0 && pw.r <= 390 && pl.r <= 390 && pr.r <= 390 && (await val(`document.documentElement.scrollWidth <= 390`)) === true, [pl, pr, pw])
-  check('at 390 px the title row keeps its close button on screen', (await box('[data-kb="phone-channels-close"]')).r <= 390)
-  await shot('5b-window-phone-dark-top')
-  await click('[data-kb="mobile-pair"]')
-  await poll(() => has('[data-kb="mobile-qr"]'), 6000)
-  await val(`document.querySelector('[data-kb="phone-channels-scrim"]').scrollTo(0, 400)`)
-  await shot('5c-window-phone-dark-scrolled')
-  await setTheme('light')
-  await shot('5d-window-phone-light-scrolled')
-  await val(`document.querySelector('[data-kb="phone-channels-scrim"]').scrollTo(0, 0)`)
-  await shot('5e-window-phone-light-top')
-  check('at 390 px the QR code is not cropped', (await box('[data-kb="mobile-qr"]')).r <= 390)
-  await click('[data-kb="mobile-stop"]')
-  await closeWindow()
-  await viewport(1400, 950)
-  await sleep(600)
-
-  console.log('── 5f. right to left (Arabic) ──')
-  await openWindow()
-  await val(`document.documentElement.setAttribute('dir', 'rtl')`)
-  await sleep(400)
-  const xr = await box('[data-kb="phone-channels-close"]')
-  const tr = await box('.kbpc-title')
-  const cr = await box('[data-kb="phone-remote"]')
-  const cc = await box('[data-kb="phone-channels-card"]')
-  check('right to left: the window does not overflow, the cross moves to the left of the title, the two cards swap sides', (await val(`document.documentElement.scrollWidth <= innerWidth`)) === true && xr.x < tr.x && cr.x > cc.x, [xr, tr, cr, cc])
-  await shot('5f-window-rtl')
-  await val(`document.documentElement.setAttribute('dir', 'ltr')`)
-  await closeWindow()
-
-  console.log('── 5g. a phone with its drawer closed: Kaby\'s strip can still open the window ──')
-  // The account footer lives in the drawer, which slides off the screen with a transform when it is closed (a window drawn inside it would slide away with it): the window does
-  // not depend on it, it draws itself in a root of its own on <body>.
-  await viewport(390, 844)
-  await sleep(1200)
-  let cardBox = await box('[data-kb="workspace-card"]')
-  for (let i = 0; i < 3 && cardBox !== null && cardBox.r > 1; i++) {
-    // the phone layout's menu button toggles the drawer: pressed for real, at its centre
-    const mb = await box('.kbmob-menu')
-    if (mb !== null) { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: mb.x + mb.w / 2, y: mb.y + mb.h / 2, button: 'left', clickCount: 1 }) }
-    await sleep(900)
-    cardBox = await box('[data-kb="workspace-card"]')
+  console.log('── 5. light and dark ──')
+  for (const scheme of ['dark', 'light']) {
+    await setTheme(scheme)
+    await openRemote()
+    const rc = await lum('[data-kb="phone-remote"]')
+    await shot('5-remote-' + scheme)
+    await openConnect()
+    const kc = await lum('[data-kb="kybernos-kyber-computer"]')
+    await shot('5-connect-' + scheme)
+    check(scheme + ': both pages are drawn in the scheme', scheme === 'dark' ? rc < 90 && kc < 90 : rc > 200 && kc > 200, { remote: rc, connect: kc })
   }
-  check('the drawer is closed: the account card is off the screen', cardBox === null || cardBox.r <= 1, cardBox)
-  check('window.__KB_MOBILE__.open() (what the strip\'s button calls) opens it anyway', (await val(`window.__KB_MOBILE__.open()`)) === true && (await poll(() => has('[data-kb="phone-channels"]'), 6000)) === true)
-  const dw = await box('[data-kb="phone-channels"]')
-  check('it is on screen, whole', dw !== null && dw.x >= 0 && dw.r <= 390 && dw.y >= 0, dw)
-  await shot('5g-window-drawer-closed')
-  check('and a second call does not make a second window', (await val(`window.__KB_MOBILE__.open()`)) === true && (await val(`document.querySelectorAll('[data-kb="phone-channels"]').length`)) === 1)
-  await closeWindow()
-  check('closing takes its node out of the page', (await has('[data-kb="phone-channels-root"]')) === false)
+
+  console.log('── 5b. a phone width ──')
+  await viewport(390, 844)
+  await sleep(800)
+  const inside = async (sel) => { const b = await box(sel); return b !== null && b.w > 0 && b.x >= 0 && b.r <= 390.5 }
+  const noSideways = () => val(`document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('[role="dialog"], [data-slot="settings.section"]')).every((e) => e.scrollWidth <= e.clientWidth + 1)`)
+  check('390 px: Remote control fits the screen, nothing scrolls sideways', (await openRemote()) === true && (await inside('[data-kb="phone-remote"]')) === true && (await noSideways()) === true, await box('[data-kb="phone-remote"]'))
+  await shot('5b-remote-phone')
+  await click('[data-kb="mobile-pair"]')
+  await poll(() => has('[data-kb="mobile-qr"]'), 6000)
+  await val(`document.querySelector('[data-kb="mobile-qr"]').scrollIntoView({ block: 'center' })`)
+  await sleep(300)
+  check('390 px: the QR code is not cropped', (await inside('[data-kb="mobile-qr"]')) === true, await box('[data-kb="mobile-qr"]'))
+  await shot('5b-remote-phone-qr')
+  await click('[data-kb="mobile-stop"]')
+  check('390 px: Kaby Connect fits the screen, nothing scrolls sideways', (await openConnect()) === true && (await inside('[data-kb="kybernos-kyber-messaging"]')) === true && (await inside('[data-kb="kybernos-kyber-computer"]')) === true && (await noSideways()) === true, [await box('[data-kb="kybernos-kyber-messaging"]'), await box('[data-kb="kybernos-kyber-computer"]')])
+  await shot('5b-connect-phone')
   await viewport(1400, 950)
   await sleep(800)
 
-  console.log('── 6. closing ──')
-  await key('Escape', 'Escape', 27)
-  check('Escape closes the window', (await poll(async () => !(await has('[data-kb="phone-channels"]')), 4000)) === true)
-  await openWindow()
-  await val(`(() => { const s = document.querySelector('[data-kb="phone-channels-scrim"]'); const r = s.getBoundingClientRect(); s.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.x + 4, clientY: r.y + 4 })) })()`)
-  check('a click on the dim closes it', (await poll(async () => !(await has('[data-kb="phone-channels"]')), 4000)) === true)
-  await openWindow()
-  await click('[data-kb="mobile-pair"]')
-  await poll(() => has('[data-kb="mobile-qr"]'), 6000)
-  const before = (await calls('/kybernos-mobile/remote/pair/cancel')).length
-  check('the close button closes it', (await closeWindow()) === true)
-  check('closing withdraws a code nobody scanned', (await poll(async () => (await calls('/kybernos-mobile/remote/pair/cancel')).length === before + 1, 4000)) === true)
-
-  console.log('── 7. Settings › Phone and channels ──')
-  await val(`window.__kbOpenDshSettings && window.__kbOpenDshSettings()`)
-  await poll(() => val(`document.querySelectorAll('[class*="navCell"]').length > 3`), 10000)
-  await val(`document.documentElement.setAttribute('data-kb-all-pages', '1')`)
-  const cells = await val(`Array.from(document.querySelectorAll('button[class*="navCell"]')).map((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return { key: n ? e[n].key : null, t: (e.innerText || '').trim().split('\\n')[0] } })`)
-  const mine = cells.find((c) => c.key === 'kybernos-mobile')
-  check('the Settings nav has « Phone and channels » and no « Remote Control »', !!mine && mine.t === 'Phone and channels' && !cells.some((c) => /remote control/i.test(c.t)), cells.map((c) => c.t))
-  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n && e[n].key === 'kybernos-mobile' }); if (b) b.click() })()`)
-  check('the page is the same screen: title, two cards, no close button', (await poll(() => has('[data-kb="mobile-page"]'), 8000)) === true && (await text('[data-kb="mobile-page"] .kbpc-title')) === 'Phone and channels' && (await has('[data-kb="mobile-page"] [data-kb="phone-remote"]')) === true && (await has('[data-kb="mobile-page"] [data-kb="phone-channels-card"]')) === true && (await has('[data-kb="phone-channels-close"]')) === false)
-  const pb = await box('[data-kb="mobile-page"]')
-  const pc = await box('[data-kb="mobile-page"] [data-kb="phone-remote"]')
-  const pd = await box('[data-kb="mobile-page"] [data-kb="phone-channels-card"]')
-  check('on the page the cards sit side by side when there is room', pc !== null && pd !== null && pb !== null && (pd.x > pc.r - 2 || pd.y > pc.b - 2), [pb, pc, pd])
-  await shot('7-settings-page')
+  console.log('── 5c. right to left (Arabic) ──')
+  await val(`document.documentElement.setAttribute('dir', 'rtl')`)
+  for (const [name, open, sel] of [['Remote control', openRemote, '[data-kb="phone-remote"]'], ['Kaby Connect', openConnect, '[data-kb="kybernos-kyber-computer"]']]) {
+    await open()
+    await sleep(400)
+    const b = await box(sel)
+    check('right to left: ' + name + ' does not overflow the window', (await val(`document.documentElement.scrollWidth <= innerWidth`)) === true && b !== null && b.x >= 0 && b.r <= 1400, b)
+    await shot('5c-rtl-' + (name === 'Remote control' ? 'remote' : 'connect'))
+  }
+  await val(`document.documentElement.setAttribute('dir', 'ltr')`)
+  await closeSettings()
 } catch (e) {
   fail += 1
   console.log('  ✗ the check stopped: ' + String(e && e.stack ? e.stack : e).slice(0, 600))

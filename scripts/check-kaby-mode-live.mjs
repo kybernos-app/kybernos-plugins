@@ -162,7 +162,6 @@ try {
   const fullKeeps = {
     model: await drawnCount('button[aria-label^="Select model"]'),
     header: await drawnCount('[data-slot="conversation.header"], [data-slot="conversation.session.header"]'),
-    strip: await drawnCount('[data-kb="kybernos-kyber-dock"]'),
     menu: await drawnCount('[data-kb="mobile-menu"]')
   }
   note('A what the full app still draws', fullKeeps)
@@ -252,8 +251,8 @@ try {
   for (const row of KABY_SHOW) answerState[row.id] = await drawnCount(row.probe)
   note('B the show list once there is an answer (drawn)', answerState)
   check('the conversation, the answers and the « Report » link are drawn', answerState.conversation > 0 && answerState.answers > 0 && answerState.report > 0, answerState)
-  const extras = { summarize: await drawnCount('[data-kb-edit="summarize"]'), action: await drawnCount('[data-kb-add]'), kabyStrip: await drawnCount('[data-kb="kybernos-kyber-dock"]') }
-  check('under the answer: no « summarize », no « Action »; above the composer: no Kaby strip', extras.summarize === 0 && extras.action === 0 && extras.kabyStrip === 0, extras)
+  const extras = { summarize: await drawnCount('[data-kb-edit="summarize"]'), action: await drawnCount('[data-kb-add]') }
+  check('under the answer: no « summarize », no « Action »', extras.summarize === 0 && extras.action === 0, extras)
   const said2 = String(await visibleText())
   const onScreen2 = String(await screenText())
   check('the answer is on screen and still none of the engine\'s wording', /stub answer/.test(said2) && forbidden.filter((w) => w !== 'Stub').every((w) => onScreen2.indexOf(w) < 0), forbidden.filter((w) => onScreen2.indexOf(w) >= 0))
