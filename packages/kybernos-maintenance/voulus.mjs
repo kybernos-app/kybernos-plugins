@@ -18,15 +18,20 @@
  */
 export const nomsVoulus = ({ noms, manifeste, brut }) => {
   const liste = Array.isArray(brut) ? brut : (brut !== null && typeof brut === 'object' && Array.isArray(brut.actives) ? brut.actives : null)
-  // No file, or no manifest to read the defaults from: everything is wanted, as the robot does.
-  if (liste === null || manifeste === null || typeof manifeste !== 'object') return new Set(noms)
+  // No manifest to read the defaults from: everything is wanted.
+  if (manifeste === null || typeof manifeste !== 'object') return new Set(noms)
   const socle = (manifeste.socle?.bundles ?? []).map((b) => b.nom)
   const satellites = manifeste.satellites?.bundles ?? []
+  // In development: wanted only where it was switched on by name (the file's `developpement` list).
+  const dev = new Set(satellites.filter((s) => s.defaut === 'developpement').map((s) => s.nom))
+  // No file: everything is wanted, as the robot does, except what is in development.
+  if (liste === null) return new Set(noms.filter((n) => !dev.has(n)))
   const desactives = new Set(Array.isArray(brut?.desactives) ? brut.desactives : [])
+  const choisis = new Set(Array.isArray(brut?.developpement) ? brut.developpement : [])
   const geres = new Set([...socle, ...satellites.map((b) => b.nom)])
   const voulus = new Set([...socle, ...liste, ...satellites.filter((s) => s.defaut === 'actif' && !desactives.has(s.nom)).map((s) => s.nom)])
   for (const n of noms) if (!geres.has(n)) voulus.add(n)
-  return voulus
+  return new Set([...voulus].filter((n) => !dev.has(n) || choisis.has(n)))
 }
 
 /**

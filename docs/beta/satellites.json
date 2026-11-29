@@ -55,7 +55,7 @@
     ]
   },
   "satellites": {
-    "commentaire": "Can be unplugged. tier 2 = independent, tier 3 = heavy rendering modules (third-party libs).",
+    "commentaire": "Can be unplugged. tier 2 = independent, tier 3 = heavy rendering modules (third-party libs). defaut: \"actif\" = on for everyone unless switched off; \"inactif\" = off, anyone can switch it on; \"developpement\" = off and hidden until `satellites --activer <name>` (docs/dev/plugins-in-development.md).",
     "bundles": [
       {
         "dir": "kybernos-language",
@@ -125,6 +125,7 @@
         "nom": "@local/kybernos-pulse",
         "tier": 2,
         "obligatoire": false,
+        "defaut": "developpement",
         "role": "tells you when an automation finished, failed or waits for you: a floating window, a system banner and a badge, each with a link back to the right page of Kybernos; its own Settings page \"Widget\"",
         "poids_ko": 81,
         "lib_vendor": null
@@ -173,7 +174,7 @@
         "nom": "@local/kybernos-auto",
         "tier": 2,
         "obligatoire": false,
-        "defaut": "actif",
+        "defaut": "developpement",
         "role": "Auto mode: routing of delegations by class, whitelist, per-session state",
         "poids_ko": 76,
         "lib_vendor": null
@@ -549,7 +550,7 @@
         "nom": "@local/kybernos-knowledge",
         "tier": 2,
         "obligatoire": false,
-        "defaut": "actif",
+        "defaut": "developpement",
         "role": "local document knowledge base and auto-maintained Markdown wiki (.md, .txt, .csv, .docx, .pdf) with citable BM25 search for Workspaces, Kaby and Front Desk",
         "poids_ko": 44,
         "lib_vendor": null
