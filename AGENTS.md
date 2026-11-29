@@ -23,3 +23,22 @@ Before pushing: `node scripts/garde-depot.mjs && node scripts/test-lifecycle-eng
 Testing what a user sees (a page, a translation, a layout) needs the real GUI: `docs/dev/live-testing.md` explains the sign-in (signed session cookie, not the stale token URL) and the helpers (`scripts/live-page.mjs`, `scripts/audit-i18n-live.mjs`).
 
 What may enter the catalogue — a skill or a plugin — is decided in [`docs/dev/skills-vs-plugins.md`](docs/dev/skills-vs-plugins.md) (2026-11-01): nothing without an executable test and a use counter, a plugin carries a contract gate per package, a skill is the manual of a tested script. `scripts/test-skills-ratchet.mjs` holds the two numbers that may only shrink.
+
+## Switching a plugin in development back on (« réallumer un plugin »)
+
+Four are off, and shown greyed « Experimental » in Kybernos Suite: `kybernos-auto`, `kybernos-knowledge`, `kybernos-pulse`, `templates`.
+These commands write the real profile (`~/.dsh`): run them only when the owner asks, naming only what was asked for, and look at the plan first.
+
+```bash
+./kybernos-update --dry
+```
+
+```bash
+node scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
+```
+
+```bash
+./kybernos-update
+```
+
+Then restart Kybernos. Details: [`docs/dev/plugins-in-development.md`](docs/dev/plugins-in-development.md).
