@@ -546,6 +546,26 @@ bundler nor an import of a neighbouring file. This package therefore keeps the c
 isolated from the `@local/kybernos` plugin (the local plugin for Agent Teams), which avoids
 write collisions and makes each half deliverable independently.
 
+## Signing in with a code sent by e-mail (`signin-email.mjs`)
+
+Owner, 2026-11-29: nobody copies a code from one screen to another to get in. The host routes below sign this computer in with a code typed
+in the app; the screen that calls them is **not built yet** (the pages still start the device flow below).
+
+| Route (`POST`, same origin strictly + signed session) | Body | Answer |
+|---|---|---|
+| `/kybernos-cloud/signin/code` | `{email, lang?}` | `{ok, resend_after}` |
+| `/kybernos-cloud/signin/verify` | `{email, code, accept_terms?}` | the claimed-pairing answer, plus `new_account`; or `{step: 'second_factor'}` |
+| `/kybernos-cloud/signin/second-factor` | `{code, backup?}` | the claimed-pairing answer |
+| `/kybernos-cloud/signin/cancel` | none | `{ok}` |
+
+`GET /kybernos-cloud/sign-in-options` says `email: true` when the server offers it. A refusal is `{ok: false, error}` with one word per
+sentence: `bad_email`, `wrong_code`, `expired`, `too_many_tries`, `rate_limited` (+ `retry_after`), `locked`, `closed`, `terms_required`,
+`start_again`, `second_factor_unavailable`, `busy`, `unsupported` (offer the device flow), `network`, `failed`.
+
+The server's calls are `send-verification-otp`, `sign-in/email-otp` (and the second factor), `POST /v1/device/enroll` (ADR 0069), then
+`sign-out`: only the device token is kept, as after a pairing. The address, the code, the second step's challenge and the session are never
+logged, never written and never handed to the page. Run against a fake server only (`test-signin-email.mjs`).
+
 ## How it works (device code flow, RFC 8628)
 
 ```
