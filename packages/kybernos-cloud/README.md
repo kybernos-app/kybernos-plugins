@@ -548,8 +548,16 @@ write collisions and makes each half deliverable independently.
 
 ## Signing in with a code sent by e-mail (`signin-email.mjs`)
 
-Owner, 2026-11-29: nobody copies a code from one screen to another to get in. The host routes below sign this computer in with a code typed
-in the app; the screen that calls them is **not built yet** (the pages still start the device flow below).
+Owner, 2026-11-29: nobody copies a code from one screen to another to get in. A full-page screen (`SignInScreen` in `client.js`) signs this
+computer in with a code typed in the app, through the host routes below.
+
+**When the page shows.** Every sign-in entry (footer menu, « Create an account », a padlock, `kybernos-cloud:open`) opens it instead of the
+code card, when `GET /kybernos-cloud/sign-in-options` says `email: true`. Otherwise (older host or server, server unreachable) the code card
+of the device flow shows as before; so it does inside the phone app (no sign-up there, store rules) and while a pairing is pending. Steps:
+address, six digits (typed or pasted, sent at the sixth), « one last step » when the server asks for the terms (the code is used up, so a yes
+asks for a new one), the second factor or a backup code. Google and Apple are drawn, greyed and marked « Soon ». The yes to the terms is sent
+only when the sentence naming the documents of `GET /kybernos-cloud/legal` was on screen. Texts: `si*` keys (French and English). Tests:
+`test-signin-screen.mjs`; looked at on a sandbox against a fake server only (computer, 360 px, light and dark).
 
 | Route (`POST`, same origin strictly + signed session) | Body | Answer |
 |---|---|---|

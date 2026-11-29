@@ -294,6 +294,61 @@ window.__ModuleLoader__.load({
         footSignInUp: 'Se connecter / Créer un compte',
         footSyncSub: 'Sync de tes sessions',
         menuSignup: 'Créer un compte',
+        // ── The e-mail sign-in page ──
+        siTitle: 'Connecte-toi ou crée ton compte',
+        siSub: 'Un seul compte pour ordinateur et téléphone. Essai sans carte bancaire.',
+        siGoogle: 'Continuer avec Google',
+        siApple: 'Continuer avec Apple',
+        siSoon: 'Bientôt',
+        siOr: 'ou',
+        siEmail: 'Ton e-mail',
+        siContinue: 'Continuer',
+        siSending: 'Envoi du code…',
+        siCodeHint: 'On t’envoie un code à 6 chiffres. Pas de mot de passe.',
+        siGoOnBoth: 'En continuant, tu acceptes les {terms} et la {privacy}.',
+        siGoOnTerms: 'En continuant, tu acceptes les {terms}.',
+        siGoOnPrivacy: 'En continuant, tu acceptes la {privacy}.',
+        siYesBoth: 'Tu acceptes les {terms} et la {privacy}.',
+        siYesTerms: 'Tu acceptes les {terms}.',
+        siYesPrivacy: 'Tu acceptes la {privacy}.',
+        siTermsLink: 'Conditions d’utilisation',
+        siPrivacyLink: 'Politique de confidentialité',
+        siCodeTitle: 'Vérifie tes e-mails',
+        siCodeSent: 'On a envoyé un code à 6 chiffres à',
+        siCodeLabel: 'Code à 6 chiffres',
+        siChecking: 'Vérification du code…',
+        siResendIn: 'Renvoyer un code dans {n} s',
+        siResend: 'Renvoyer un code',
+        siResent: 'Un nouveau code est en route.',
+        siWrongAddress: 'Mauvaise adresse ?',
+        siLastStep: 'Une dernière étape',
+        siForAccount: 'Pour créer ton compte avec',
+        siAccept: 'Accepter et continuer',
+        siTermsMissing: 'Les conditions ne se chargent pas.',
+        siCancel: 'Annuler',
+        siSecondTitle: 'Encore un code',
+        siSecondSub: 'Ton compte a une double sécurité. Tape les 6 chiffres de ton application de sécurité.',
+        siBackupSub: 'Tape un de tes codes de secours.',
+        siBackupLabel: 'Code de secours',
+        siUseBackup: 'Utiliser un code de secours',
+        siUseApp: 'Utiliser mon application de sécurité',
+        siBrowser: 'Te connecter avec ton navigateur',
+        siBack: 'Retour',
+        siDone: 'C’est bon, tu es connecté.',
+        siNewDone: 'C’est bon, ton compte est prêt.',
+        siBadEmail: 'Cette adresse ne semble pas correcte.',
+        siWrong: 'Ce code n’est pas bon. Il te reste {n} essais.',
+        siWrongLast: 'Ce code n’est pas bon. Il te reste 1 essai.',
+        siWrongPlain: 'Ce code n’est pas bon.',
+        siTooMany: 'Trop d’essais ratés. Demande un nouveau code.',
+        siExpired: 'Ce code a expiré. Demande un nouveau code.',
+        siRate: 'Trop de demandes. Attends une minute, puis réessaie.',
+        siClosed: 'Les inscriptions sont fermées pour le moment.',
+        siLocked: 'Ce compte ne peut pas être utilisé pour le moment.',
+        siStartAgain: 'Ça a pris trop de temps. Recommence.',
+        siBusy: 'Une connexion est déjà en cours. Attends quelques secondes.',
+        siOffline: 'Serveur injoignable. Vérifie ta connexion.',
+        siFailed: 'Quelque chose a mal tourné. Réessaie.',
         menuSeePlans: 'Voir les offres',
         accountOpenFail: 'La page de ton compte n\'a pas pu s\'ouvrir. Réessaie dans un instant.',
         accountOpened: 'La page de ton compte s\'ouvre dans ton navigateur.',
@@ -738,6 +793,61 @@ window.__ModuleLoader__.load({
         footSignInUp: 'Sign in / Sign up',
         footSyncSub: 'Sync your sessions',
         menuSignup: 'Create an account',
+        // ── The e-mail sign-in page ──
+        siTitle: 'Sign in or create your account',
+        siSub: 'One account for your computer and your phone. Try it without a bank card.',
+        siGoogle: 'Continue with Google',
+        siApple: 'Continue with Apple',
+        siSoon: 'Soon',
+        siOr: 'or',
+        siEmail: 'Your e-mail',
+        siContinue: 'Continue',
+        siSending: 'Sending the code…',
+        siCodeHint: 'We send you a 6-digit code. No password.',
+        siGoOnBoth: 'By continuing, you accept the {terms} and the {privacy}.',
+        siGoOnTerms: 'By continuing, you accept the {terms}.',
+        siGoOnPrivacy: 'By continuing, you accept the {privacy}.',
+        siYesBoth: 'You accept the {terms} and the {privacy}.',
+        siYesTerms: 'You accept the {terms}.',
+        siYesPrivacy: 'You accept the {privacy}.',
+        siTermsLink: 'Terms of use',
+        siPrivacyLink: 'Privacy policy',
+        siCodeTitle: 'Check your e-mail',
+        siCodeSent: 'We sent a 6-digit code to',
+        siCodeLabel: '6-digit code',
+        siChecking: 'Checking the code…',
+        siResendIn: 'Send a new code in {n} s',
+        siResend: 'Send a new code',
+        siResent: 'A new code is on its way.',
+        siWrongAddress: 'Wrong address?',
+        siLastStep: 'One last step',
+        siForAccount: 'To create your account with',
+        siAccept: 'Accept and continue',
+        siTermsMissing: 'The terms could not be loaded.',
+        siCancel: 'Cancel',
+        siSecondTitle: 'One more code',
+        siSecondSub: 'Your account has a second lock. Type the 6 digits from your security app.',
+        siBackupSub: 'Type one of your backup codes.',
+        siBackupLabel: 'Backup code',
+        siUseBackup: 'Use a backup code',
+        siUseApp: 'Use my security app',
+        siBrowser: 'Sign in with your browser',
+        siBack: 'Back',
+        siDone: 'You are signed in.',
+        siNewDone: 'Your account is ready.',
+        siBadEmail: 'This address does not look right.',
+        siWrong: 'That code is not right. {n} tries left.',
+        siWrongLast: 'That code is not right. 1 try left.',
+        siWrongPlain: 'That code is not right.',
+        siTooMany: 'Too many wrong tries. Ask for a new code.',
+        siExpired: 'This code has expired. Ask for a new one.',
+        siRate: 'Too many requests. Wait a minute, then try again.',
+        siClosed: 'New accounts are closed for now.',
+        siLocked: 'This account cannot be used for now.',
+        siStartAgain: 'That took too long. Start again.',
+        siBusy: 'A sign-in is already running. Wait a few seconds.',
+        siOffline: 'The server did not answer. Check your connection.',
+        siFailed: 'Something went wrong. Try again.',
         menuSeePlans: 'See plans',
         accountOpenFail: 'Your account page could not be opened. Try again in a moment.',
         accountOpened: 'Your account page is opening in your browser.',
@@ -1067,6 +1177,44 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbc-warn{color:#e0a33e}
 .kbc-err{color:#e56a6a}
 .kbc-note{margin-top:10px;font-size:12px;color:var(--dsw-alias-label-secondary, #8a8a93)}
+/* ── Signing in with an e-mailed code: one full page (validated mock-up v6). The column is centred while it fits and scrolls from the top when it does not.
+   It is a dialog, and the phone layer narrows every dialog: this one stays the whole screen. */
+.kbsi{position:fixed;inset:0;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:2147482000;display:flex;flex-direction:column;align-items:center;overflow:auto;box-sizing:border-box;padding:calc(64px + var(--kb-sat, env(safe-area-inset-top, 0px))) 24px calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px)));background:var(--dsw-alias-bg-layer-1, #1b1b19);color:var(--dsw-alias-label-primary, #f2f1ea);font-size:15px;line-height:1.5;text-align:center}
+.kbsi *{box-sizing:border-box}
+.kbsi:focus{outline:none}
+.kbsi-col{width:100%;max-width:380px;margin:auto 0;display:flex;flex-direction:column;gap:12px}
+.kbsi h2{margin:0;padding:0;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.kbsi p{margin:0;padding:0;text-indent:0}
+.kbsi .kbsi-sub{margin-bottom:8px;color:var(--dsw-alias-label-secondary, #c4c2b9)}
+.kbsi-sub b{color:var(--dsw-alias-label-primary, #f2f1ea);overflow-wrap:anywhere}
+.kbsi-x{position:absolute;top:calc(14px + var(--kb-sat, env(safe-area-inset-top, 0px)));left:16px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:20px;cursor:pointer}
+.kbsi-x:hover{background:var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))}
+.kbsi-sso{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;padding:0 14px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.kbsi-sso svg{flex:none}
+.kbsi-sso:disabled{opacity:.5;cursor:default}
+.kbsi-soon{border-radius:99px;background:#1f1f1f;color:#fff;font-size:11.5px;font-weight:700;padding:2px 8px}
+.kbsi-or{display:flex;align-items:center;gap:12px;color:var(--dsw-alias-label-tertiary, #9f9d95);font-size:13px}
+.kbsi-or::before,.kbsi-or::after{content:"";flex:1;height:1px;background:var(--dsw-alias-border-l2, #3a3a35)}
+.kbsi-form{display:flex;flex-direction:column;gap:12px;margin:0}
+.kbsi-mail{width:100%;height:50px;border:1.5px solid var(--dsw-alias-border-l3, #55554e);border-radius:12px;background:var(--dsw-alias-bg-layer-2, #252523);color:inherit;font:inherit;font-size:16px;padding:0 14px;text-align:start}
+.kbsi-go{width:100%;min-height:50px;border:0;border-radius:12px;background:#d92d20;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.kbsi-go:disabled{opacity:.6;cursor:default}
+.kbsi .kbsi-hint{font-size:13px;color:var(--dsw-alias-label-secondary, #b9b7ae)}
+.kbsi .kbsi-terms{margin-top:2px;font-size:12.5px;color:var(--dsw-alias-label-tertiary, #9f9d95)}
+.kbsi-doc{color:inherit;text-decoration:underline}
+.kbsi .kbsi-err{font-size:14.5px;color:var(--dsw-alias-state-error-primary, #ff9d94)}
+.kbsi .kbsi-note{font-size:14px;color:var(--dsw-alias-label-secondary, #b9b7ae)}
+.kbsi-links{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 22px}
+.kbsi-a{min-height:44px;padding:0 4px;border:0;background:transparent;color:#1d4ed8;font:inherit;font-size:14.5px;cursor:pointer}
+body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
+.kbsi-a:disabled,body[data-ds-dark-theme] .kbsi-a:disabled{color:var(--dsw-alias-label-tertiary, #8a887f);cursor:default}
+.kbsi-digits{position:relative;display:flex;gap:8px;margin:6px 0;direction:ltr}
+.kbsi-code{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:text}
+.kbsi-digits i{flex:1;min-width:0;height:60px;display:flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l3, #45453f);border-radius:12px;background:var(--dsw-alias-bg-layer-2, #252523);font-style:normal;font-size:25px;font-weight:700}
+.kbsi-code:focus~i.kbsi-cur{border:2px solid #3b82f6}
+.kbsi-digits.kbsi-bad .kbsi-code~i{border:2px solid var(--dsw-alias-state-error-primary, #ff7466)}
+.kbsi a:focus-visible,.kbsi button:focus-visible,.kbsi .kbsi-mail:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+@media (max-width:520px){.kbsi{padding-left:18px;padding-right:18px;padding-top:calc(70px + var(--kb-sat, env(safe-area-inset-top, 0px)))}.kbsi-col{margin:0}.kbsi h2{font-size:24px}}
 /* ── Refonte du pied (30/09, maquette « Menu ouvert ») ──────────────────────
     Une SEULE carte au bas du menu : tuile d'initiales, nom de l'espace,
     « qui · formule », puis téléphone et cloche. Le clic ouvre le MENU unifié
@@ -1697,6 +1845,30 @@ ${PADLOCK_CSS}
     }
     // <server-down:end>
 
+    // <signin-words>
+    // What the e-mail sign-in screen says for each refusal the host reports (signin-email.mjs `classify`), and how the terms sentence is cut around its links. Pure.
+    const SIGNIN_CODE_LENGTH = 6
+    /** The tries the server gives one mailed code (kybernos-server `CODE_ATTEMPTS`). */
+    const SIGNIN_CODE_TRIES = 5
+    const SIGNIN_ERRORS = { bad_email: 'siBadEmail', expired: 'siExpired', too_many_tries: 'siTooMany', rate_limited: 'siRate', locked: 'siLocked', closed: 'siClosed', start_again: 'siStartAgain', busy: 'siBusy', network: 'siOffline', reseau: 'siOffline' }
+    /** A refusal → `{ key, n }` for the translator. `left`: the tries the mailed code still has after a wrong one; null where no count is said (the second step). */
+    const signInWords = (res, left) => {
+      const error = res !== null && typeof res === 'object' && typeof res.error === 'string' ? res.error : ''
+      if (error === 'wrong_code') {
+        if (typeof left !== 'number') return { key: 'siWrongPlain' }
+        if (left < 1) return { key: 'siTooMany' }
+        return { key: left === 1 ? 'siWrongLast' : 'siWrong', n: left }
+      }
+      return { key: Object.prototype.hasOwnProperty.call(SIGNIN_ERRORS, error) ? SIGNIN_ERRORS[error] : 'siFailed' }
+    }
+    /** The documents the server publishes (`/legal`) that the page can link to: only web addresses. */
+    const signInDocs = (legal) => ['terms', 'privacy'].filter((id) => legal !== null && typeof legal === 'object' && legal.ok === true && legal[id] !== null && typeof legal[id] === 'object' && /^https?:\/\//i.test(String(legal[id].url)))
+    /** The key of the sentence for these documents (`accepting`: the step that asks for a yes), or null when there is nothing to accept. */
+    const signInTermsKey = (docs, accepting) => (docs.length === 0 ? null : (accepting === true ? 'siYes' : 'siGoOn') + (docs.length === 2 ? 'Both' : (docs[0] === 'terms' ? 'Terms' : 'Privacy')))
+    /** « … the {terms} and the {privacy}. » → `[{ text } | { doc }]`. */
+    const signInSentence = (words) => String(words).split(/(\{terms\}|\{privacy\})/).filter((s) => s !== '').map((s) => (s === '{terms}' ? { doc: 'terms' } : (s === '{privacy}' ? { doc: 'privacy' } : { text: s })))
+    // </signin-words>
+
     /** Local base path of the host half's routes (same computation as kybernos-plugin). */
     const apiBase = () => {
       try { return new URL('kybernos-cloud', document.baseURI).pathname.replace(/\/$/, '') } catch (e) { return '/kybernos-cloud' }
@@ -2205,11 +2377,231 @@ ${PADLOCK_CSS}
           return face === null ? null : h(Row, { label: t('extra'), value: face.value, hint: face.hint })
         }
 
+        // ── Signing in with a code sent by e-mail: one full page (validated mock-up v6, screens s6 to s6f) ───────────────────
+        // The host does the work (/kybernos-cloud/signin/*, signin-email.mjs): this page holds the address and the digits, never a session nor a token. Google and Apple are
+        // drawn and greyed « Soon » until their sign-in is plugged in.
+        const googleMark = () => h('svg', { viewBox: '0 0 48 48', width: 20, height: 20, 'aria-hidden': 'true' },
+          h('path', { fill: '#EA4335', d: 'M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z' }),
+          h('path', { fill: '#4285F4', d: 'M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z' }),
+          h('path', { fill: '#FBBC05', d: 'M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z' }),
+          h('path', { fill: '#34A853', d: 'M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z' }))
+        const appleMark = () => h('svg', { viewBox: '0 0 24 24', width: 21, height: 21, 'aria-hidden': 'true', fill: '#000' },
+          h('path', { d: 'M16.37 12.64c-.02-2.35 1.92-3.48 2.01-3.54-1.09-1.6-2.8-1.82-3.4-1.84-1.45-.15-2.83.85-3.56.85-.74 0-1.87-.83-3.08-.81-1.58.02-3.04.92-3.86 2.34-1.65 2.85-.42 7.07 1.18 9.39.78 1.13 1.72 2.41 2.94 2.36 1.18-.05 1.63-.76 3.06-.76 1.43 0 1.83.76 3.08.74 1.27-.02 2.08-1.15 2.86-2.29.9-1.31 1.27-2.59 1.29-2.65-.03-.01-2.47-.95-2.52-3.79zM14.03 5.72c.65-.79 1.09-1.88.97-2.97-.94.04-2.07.62-2.74 1.41-.6.7-1.13 1.82-.99 2.89 1.05.08 2.11-.53 2.76-1.33z' }))
+
+        const SignInScreen = (props) => {
+          const [step, setStep] = React.useState('start') // 'start' | 'code' | 'terms' | 'second'
+          const [email, setEmail] = React.useState('')
+          const [code, setCode] = React.useState('')
+          const [backup, setBackup] = React.useState(false)
+          const [busy, setBusy] = React.useState(null) // 'sending' | 'checking'
+          const [problem, setProblem] = React.useState(null) // { key, n }
+          const [resent, setResent] = React.useState(false)
+          const [wait, setWait] = React.useState(0)
+          // Where the server publishes its terms and its privacy policy (read again when the person comes back from one of them).
+          const [legal, readLegal] = useAccountRead('/legal')
+          const [stuck, setStuck] = React.useState(false) // this account's second step cannot be done here: the browser remains
+          const busyRef = React.useRef(false)
+          const wrongRef = React.useRef(0)
+          const acceptRef = React.useRef(false)
+          const liveRef = React.useRef(true)
+          const boxRef = React.useRef(null)
+          React.useEffect(() => { liveRef.current = true; return () => { liveRef.current = false } }, [])
+
+          React.useEffect(() => {
+            if (wait <= 0) return undefined
+            const id = window.setTimeout(() => setWait((n) => Math.max(0, n - 1)), 1000)
+            return () => window.clearTimeout(id)
+          }, [wait])
+          // The field of the step takes the focus, and takes it back after a refusal. A step with no field leaves it on the page itself: Enter must never accept the terms by accident.
+          React.useEffect(() => {
+            if (busy !== null || boxRef.current === null) return
+            const first = boxRef.current.querySelector('[data-first]') || boxRef.current
+            if (first !== document.activeElement) first.focus()
+          }, [step, backup, busy])
+
+          /** One call to the host at a time; `null` when the page is gone or a call is running. */
+          const ask = async (what, path, payload) => {
+            if (busyRef.current === true) return null
+            busyRef.current = true
+            setBusy(what)
+            setProblem(null)
+            setResent(false)
+            let res = null
+            try { res = await callLocal(path, 'POST', payload) } catch (e) { res = { ok: false, error: 'network' } }
+            busyRef.current = false
+            if (liveRef.current !== true) return null
+            setBusy(null)
+            if (res.connected === true) { props.onDone(res); return null }
+            // A server (or a host) without this door: the browser pairing, as before.
+            if (res.error === 'unsupported') { props.onBrowser(); return null }
+            return res
+          }
+
+          const sendCode = async (again) => {
+            const res = await ask('sending', '/signin/code', { email: email.trim(), lang: lang() })
+            if (res === null) return
+            if (res.ok === true) {
+              wrongRef.current = 0
+              setCode('')
+              setStuck(false)
+              setWait(res.resend_after > 0 ? res.resend_after : 30)
+              setStep('code')
+              setResent(again === true)
+              return
+            }
+            setProblem(signInWords(res, null))
+          }
+
+          const verify = async (digits) => {
+            const res = await ask('checking', '/signin/verify', Object.assign({ email: email.trim(), code: digits }, acceptRef.current === true ? { accept_terms: true } : {}))
+            if (res === null) return
+            setCode('')
+            if (res.ok === true && res.step === 'second_factor') { setBackup(false); setStep('second'); return }
+            if (res.error === 'terms_required') { readLegal(); setStep('terms'); return }
+            if (res.error === 'second_factor_unavailable') setStuck(true)
+            if (res.error === 'wrong_code') wrongRef.current += 1
+            setProblem(signInWords(res, SIGNIN_CODE_TRIES - wrongRef.current))
+          }
+
+          const second = async (value) => {
+            const res = await ask('checking', '/signin/second-factor', { code: value, backup: backup })
+            if (res === null) return
+            setCode('')
+            if (res.error === 'start_again') setStep('start')
+            setProblem(signInWords(res, null))
+          }
+
+          const back = () => {
+            if (step === 'start') return props.onClose()
+            if (step === 'second') void callLocal('/signin/cancel', 'POST').catch(() => null)
+            setStep('start')
+            setCode('')
+            setProblem(null)
+            setResent(false)
+            setStuck(false)
+          }
+          const backRef = React.useRef(back)
+          backRef.current = back
+          React.useEffect(() => {
+            const onKey = (ev) => { if (ev.key === 'Escape') backRef.current() }
+            window.addEventListener('keydown', onKey)
+            return () => window.removeEventListener('keydown', onKey)
+          }, [])
+          // The page covers the app: Tab stays on it.
+          const keepTab = (ev) => {
+            if (ev.key !== 'Tab' || boxRef.current === null) return
+            const all = Array.from(boxRef.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])'))
+            if (all.length === 0) return
+            const edge = ev.shiftKey === true ? all[0] : all[all.length - 1]
+            const on = document.activeElement
+            if (on !== edge && on !== boxRef.current && boxRef.current.contains(on)) return
+            ev.preventDefault()
+            ;(ev.shiftKey === true ? all[all.length - 1] : all[0]).focus()
+          }
+
+          const docs = signInDocs(legal)
+          const terms = (accepting) => {
+            const key = signInTermsKey(docs, accepting)
+            if (key === null) return null
+            return h('p', { key: 'terms', className: accepting === true ? 'kbsi-sub' : 'kbsi-terms', 'data-kb': 'signin-terms' }, signInSentence(t(key)).map((part, i) => (part.doc === undefined
+              ? part.text
+              : h('a', { key: i, className: 'kbsi-doc', href: legal[part.doc].url, target: '_blank', rel: 'noopener noreferrer', 'data-kb': 'signin-' + part.doc }, t(part.doc === 'terms' ? 'siTermsLink' : 'siPrivacyLink')))))
+          }
+          const head = (title, ...under) => [
+            h('h2', { key: 'title', id: 'kbsi-title' }, title),
+            h('p', { key: 'sub', className: 'kbsi-sub' }, ...under),
+          ]
+          const said = () => {
+            if (busy === 'checking') return h('p', { key: 'said', className: 'kbsi-note', role: 'status', 'data-kb': 'signin-status' }, t('siChecking'))
+            if (problem !== null) return h('p', { key: 'said', className: 'kbsi-err', role: 'alert', 'data-kb': 'signin-error' }, quotaFill(t(problem.key), { n: problem.n }))
+            return resent === true ? h('p', { key: 'said', className: 'kbsi-note', role: 'status', 'data-kb': 'signin-status' }, t('siResent')) : null
+          }
+          const link = (kb, words, onClick, off) => h('button', { key: kb, type: 'button', className: 'kbsi-a', 'data-kb': 'signin-' + kb, disabled: off === true, onClick: onClick }, words)
+          const links = (...all) => h('div', { key: 'links', className: 'kbsi-links' }, ...all)
+          const digits = (onFull) => h('div', { key: 'digits', className: 'kbsi-digits' + (problem !== null && code === '' ? ' kbsi-bad' : '') },
+            h('input', {
+              className: 'kbsi-code', type: 'text', inputMode: 'numeric', autoComplete: 'one-time-code', 'aria-label': t('siCodeLabel'), 'data-first': '', 'data-kb': 'signin-code', value: code, readOnly: busy !== null,
+              // A pasted « 482 913 » is the same code.
+              onChange: (ev) => {
+                if (busyRef.current === true) return
+                const next = String(ev.target.value).replace(/\D/g, '').slice(0, SIGNIN_CODE_LENGTH)
+                setCode(next)
+                if (next.length === SIGNIN_CODE_LENGTH) void onFull(next)
+              },
+            }),
+            Array.from({ length: SIGNIN_CODE_LENGTH }, (_, i) => h('i', { key: i, 'aria-hidden': 'true', className: i === Math.min(code.length, SIGNIN_CODE_LENGTH - 1) ? 'kbsi-cur' : undefined }, code.charAt(i))))
+          const soon = (kb, mark, words) => h('button', { key: kb, type: 'button', className: 'kbsi-sso', disabled: true, 'data-kb': 'signin-' + kb }, mark(), h('span', null, words), h('span', { className: 'kbsi-soon' }, t('siSoon')))
+
+          let kids = []
+          if (step === 'start') {
+            kids = head(t('siTitle'), t('siSub')).concat([
+              props.ended === true ? h('p', { key: 'ended', className: 'kbsi-note', role: 'status' }, t('footEnded')) : null,
+              soon('google', googleMark, t('siGoogle')),
+              soon('apple', appleMark, t('siApple')),
+              h('div', { key: 'or', className: 'kbsi-or' }, t('siOr')),
+              h('form', {
+                key: 'form', className: 'kbsi-form', noValidate: true,
+                // The yes is the one of the person who had the sentence under their eyes.
+                onSubmit: (ev) => { ev.preventDefault(); acceptRef.current = docs.length > 0; void sendCode(false) },
+              },
+              h('input', { className: 'kbsi-mail', type: 'email', name: 'email', autoComplete: 'email', placeholder: t('siEmail'), 'aria-label': t('siEmail'), 'data-first': '', 'data-kb': 'signin-email', value: email, readOnly: busy !== null, onChange: (ev) => setEmail(ev.target.value) }),
+              h('button', { type: 'submit', className: 'kbsi-go', disabled: busy !== null, 'data-kb': 'signin-continue' }, busy === 'sending' ? t('siSending') : t('siContinue'))),
+              said(),
+              h('p', { key: 'hint', className: 'kbsi-hint' }, t('siCodeHint')),
+              terms(false),
+            ])
+          } else if (step === 'code') {
+            kids = head(t('siCodeTitle'), t('siCodeSent'), h('br'), h('b', null, email.trim())).concat([
+              digits(verify),
+              said(),
+              links(
+                link('resend', busy === 'sending' ? t('siSending') : (wait > 0 ? quotaFill(t('siResendIn'), { n: wait }) : t('siResend')), () => { void sendCode(true) }, wait > 0 || busy !== null),
+                link('address', t('siWrongAddress'), back),
+                stuck === true ? link('browser', t('siBrowser'), () => props.onBrowser()) : null),
+            ])
+          } else if (step === 'terms') {
+            kids = head(t('siLastStep'), t('siForAccount'), h('br'), h('b', null, email.trim())).concat([
+              docs.length > 0 ? terms(true) : h('p', { key: 'noterms', className: 'kbsi-err', role: 'alert' }, t('siTermsMissing')),
+              // The code was used up by the refusal: the yes asks for a new one.
+              docs.length > 0
+                ? h('button', { key: 'accept', type: 'button', className: 'kbsi-go', disabled: busy !== null, 'data-kb': 'signin-accept', onClick: () => { acceptRef.current = true; void sendCode(true) } }, busy === 'sending' ? t('siSending') : t('siAccept'))
+                : h('button', { key: 'again', type: 'button', className: 'kbsi-go', 'data-kb': 'signin-terms-again', onClick: () => readLegal() }, t('retry')),
+              said(),
+              links(link('cancel', t('siCancel'), back)),
+            ])
+          } else {
+            kids = head(t('siSecondTitle'), backup === true ? t('siBackupSub') : t('siSecondSub')).concat([
+              backup === true
+                ? h('form', { key: 'backup', className: 'kbsi-form', noValidate: true, onSubmit: (ev) => { ev.preventDefault(); void second(code.trim()) } },
+                  h('input', { className: 'kbsi-mail', type: 'text', autoComplete: 'off', autoCapitalize: 'off', spellCheck: false, 'aria-label': t('siBackupLabel'), placeholder: t('siBackupLabel'), 'data-first': '', 'data-kb': 'signin-backup-code', value: code, readOnly: busy !== null, onChange: (ev) => setCode(ev.target.value) }),
+                  h('button', { type: 'submit', className: 'kbsi-go', disabled: busy !== null || code.trim() === '', 'data-kb': 'signin-backup-go' }, t('siContinue')))
+                : digits(second),
+              said(),
+              links(
+                link('backup', backup === true ? t('siUseApp') : t('siUseBackup'), () => { setBackup(backup !== true); setCode(''); setProblem(null) }),
+                link('cancel', t('siCancel'), back)),
+            ])
+          }
+
+          return onBody(h('div', { className: 'kbsi', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbsi-title', 'data-kb': 'signin-screen', 'data-step': step, ref: boxRef, tabIndex: -1, onKeyDown: keepTab },
+            h('button', { type: 'button', className: 'kbsi-x', onClick: back, 'aria-label': step === 'start' ? t('close') : t('siBack'), 'data-kb': 'signin-back' }, step === 'start' ? '✕' : '←'),
+            h('div', { className: 'kbsi-col' }, kids)))
+        }
+
         const CloudCard = (props) => {
           const [view, setView] = React.useState({ phase: 'loading' })
           const [copied, setCopied] = React.useState(false)
           const liveRef = React.useRef(true)
           React.useEffect(() => () => { liveRef.current = false }, [])
+          // The full-page e-mail sign-in replaces the code card when the host and its server offer it. The phone app keeps its own door (store rules: no sign-up inside it),
+          // and so does a person who was sent to the browser from the page.
+          const browserRef = React.useRef(false)
+          const pageRef = React.useRef(false) // the page is up: Escape is its own business
+          const emailOffered = async () => {
+            if (inPhoneApp === true || browserRef.current === true) return false
+            try { const o = await callLocal('/sign-in-options', 'GET'); return o !== null && o !== undefined && o.ok === true && o.email === true } catch (e) { return false }
+          }
+          const signedOut = async (next) => settle(Object.assign({}, next, { email: await emailOffered() }))
 
           const settle = (next) => {
             if (liveRef.current !== true) return
@@ -2225,15 +2617,15 @@ ${PADLOCK_CSS}
             if (status.connected === true) {
               const fresh = await callLocal('/refresh', 'POST')
               if (fresh.connected === true) return settle({ phase: 'connected', state: fresh.state })
-              if (fresh.status === 'revoked') return settle({ phase: 'revoked' })
+              if (fresh.status === 'revoked') return signedOut({ phase: 'revoked' })
               // Network unavailable: the cached profile is kept.
               if (status.state !== undefined && status.state !== null) return settle({ phase: 'connected', state: status.state, stale: true })
               return settle({ phase: 'error', error: fresh.error || 'profil_indisponible' })
             }
             if (status.status === 'pending') return settle({ phase: 'pairing', pairing: status.pairing })
             // The server ended this connection: the card says « Reconnection required » and offers it, instead of the first-time words.
-            if (status.status === 'revoked') return settle({ phase: 'revoked' })
-            return settle({ phase: 'disconnected' })
+            if (status.status === 'revoked') return signedOut({ phase: 'revoked' })
+            return signedOut({ phase: 'disconnected' })
           }, [])
 
           React.useEffect(() => { void load() }, [load])
@@ -2242,7 +2634,7 @@ ${PADLOCK_CSS}
           // (finding of the visual campaign). We listen for the key as long as
           // the card is mounted.
           React.useEffect(() => {
-            const onKey = (ev) => { if (ev.key === 'Escape') props.onClose() }
+            const onKey = (ev) => { if (ev.key === 'Escape' && pageRef.current !== true) props.onClose() }
             window.addEventListener('keydown', onKey)
             return () => window.removeEventListener('keydown', onKey)
           }, [props.onClose])
@@ -2276,12 +2668,27 @@ ${PADLOCK_CSS}
                 try { window.location.assign('kybernos://signin'); if (typeof props.onClose === 'function') props.onClose(); return } catch (e) { /* the code below */ }
               }
             }
+            // Not asked yet (the card just signed out): the e-mail page if it is offered.
+            const known = view.email
+            setView({ phase: 'loading' })
+            if (known === undefined && await emailOffered() === true) return settle({ phase: 'disconnected', email: true })
+            await pair()
+          }
+          const pair = async () => {
             setView({ phase: 'loading' })
             const res = await callLocal('/start', 'POST')
             if (res.ok === false) return settle({ phase: 'error', error: res.error || 'demarrage_impossible', server: res.server })
             if (res.connected === true) return settle({ phase: 'connected', state: res.state })
             settle({ phase: 'pairing', pairing: res.pairing })
           }
+          // The page ended well: say it, tell the footer and the other plugins, and get out of the way.
+          const emailDone = (res) => {
+            pageToast(res.new_account === true ? t('siNewDone') : t('siDone'))
+            try { window.dispatchEvent(new Event('kybernos-cloud:profile-changed')) } catch (e) { /* Event absent */ }
+            if (typeof props.onConnection === 'function') props.onConnection(true)
+            props.onClose()
+          }
+          const toBrowser = () => { browserRef.current = true; void pair() }
 
           // Opened from the « Sign in » CTA of the footer: pairing starts
           // right away, ONCE only — without this latch, a cancel would bring
@@ -2292,12 +2699,14 @@ ${PADLOCK_CSS}
             if (props.autoStart !== true || autoRef.current === true) return
             if (view.phase !== 'disconnected' && view.phase !== 'revoked') return
             autoRef.current = true
-            void connect()
+            // The e-mail page asks for the address itself; only the phone app's door is opened for the person.
+            if (view.email !== true) void connect()
           }, [view.phase])
 
           const cancel = async () => {
             await callLocal('/disconnect', 'POST', { confirm: true })
-            settle({ phase: 'disconnected' })
+            browserRef.current = false
+            await signedOut({ phase: 'disconnected' })
           }
 
           const disconnect = async () => {
@@ -2384,8 +2793,14 @@ ${PADLOCK_CSS}
               down !== null && down.canSwitch === true ? h('button', { type: 'button', className: 'kbc-btn-ghost', 'data-kb': 'card-switch-server', onClick: () => { props.onClose(); openServersPage() } }, t('srvSwitch')) : null))
           }
 
+          const page = (view.phase === 'disconnected' || view.phase === 'revoked') && view.email === true
+          pageRef.current = page
+          if (page) return h(SignInScreen, { ended: view.phase === 'revoked', onClose: props.onClose, onDone: emailDone, onBrowser: toBrowser })
+          // Signing in: nothing is drawn but the veil until the way in is known, so a small card never flashes before the page.
+          const veil = view.phase === 'loading' && props.signedOut === true && inPhoneApp !== true
+
           return onBody(h('div', { className: 'kbc-scrim', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
-            h('div', { className: 'kbc-card', role: 'dialog', 'aria-label': t('menu') },
+            veil ? null : h('div', { className: 'kbc-card', role: 'dialog', 'aria-label': t('menu') },
               header,
               h('div', null, body))))
         }
@@ -2967,9 +3382,11 @@ ${PADLOCK_CSS}
           },
           h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-connect' },
             entree('connect', h(EnterIcon, { size: 18 }), props.pairing === true ? t('footPairingAction') : (props.ended === true ? t('footSignInAgain') : t('footConnect')), props.onConnect),
-            // The server's own sign-up page (the account app), in the system browser.
+            // Creating an account: the e-mail page here when it is offered, else the server's own sign-up page (the account app), in the system browser.
             props.signupUrl !== undefined && props.signupUrl !== ''
-              ? entree('signup', h(UserIcon, { size: 18 }), t('menuSignup'), () => openTab(props.signupUrl.replace(/\/+$/, '') + '/account'), { ext: true })
+              ? (props.onSignup !== undefined
+                  ? entree('signup', h(UserIcon, { size: 18 }), t('menuSignup'), props.onSignup)
+                  : entree('signup', h(UserIcon, { size: 18 }), t('menuSignup'), () => openTab(props.signupUrl.replace(/\/+$/, '') + '/account'), { ext: true }))
               : null,
             // The server's own plan page, without an account: the app signs the person in, then shows the plans.
             props.signupUrl !== undefined && props.signupUrl !== ''
@@ -3960,6 +4377,14 @@ ${PADLOCK_CSS}
             openAndConnect()
           }
           // The padlocks of the signed-out phone: the rows the locked preset lists carry a padlock (CSS, by the html attribute below) and a tap opens a sheet instead of the page.
+          // Whether « Create an account » stays here (the e-mail page) or goes to the server's web page: asked when the signed-out menu opens.
+          const [emailDoor, setEmailDoor] = React.useState(false)
+          React.useEffect(() => {
+            if (menuOpen !== true || phase !== 'disconnected' || inPhoneApp === true) return undefined
+            let on = true
+            callLocal('/sign-in-options', 'GET').then((r) => { if (on === true) setEmailDoor(r !== null && r !== undefined && r.ok === true && r.email === true) }).catch(() => null)
+            return () => { on = false }
+          }, [menuOpen, phase])
           const [padlockTick, setPadlockTick] = React.useState(0)
           const [padlockSheet, setPadlockSheet] = React.useState(null)
           React.useEffect(() => {
@@ -4201,6 +4626,7 @@ ${PADLOCK_CSS}
                   signupUrl: (serverInfo !== null && typeof serverInfo.web === 'string' && serverInfo.web !== '' ? serverInfo.web : (serverInfo !== null && typeof serverInfo.api === 'string' ? serverInfo.api : '')),
                   onClose: () => setMenuOpen(false),
                   onConnect: pairing ? openCard : signInHere,
+                  onSignup: emailDoor === true && pairing !== true ? openCard : undefined,
                 })
                 : null)
           }
@@ -4236,6 +4662,7 @@ ${PADLOCK_CSS}
               ? h(CloudCard, {
                 onClose: () => { setOpen(false); setAutoStart(false) },
                 autoStart: autoStart,
+                signedOut: phase === 'disconnected',
                 onConnection: () => { void load() },
               })
               : null)
