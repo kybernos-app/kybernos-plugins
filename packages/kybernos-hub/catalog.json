@@ -961,7 +961,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 76,
       "promesse": {
         "fr": "Routage Auto : choisit un modèle de ta liste selon la classe de la demande.",
@@ -2915,7 +2915,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": null,
+      "defaut": "developpement",
       "poids_ko": 81,
       "promesse": {
         "fr": "Te dit quand une automatisation est terminée, a échoué ou attend ton accord : une fenêtre flottante, une bannière et un badge, chacun avec un lien pour revenir dans Kybernos.",
@@ -3333,7 +3333,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 44,
       "promesse": {
         "fr": "Index documentaire local et wiki Markdown tenu à jour (.md, .txt, .csv, .docx, .pdf) avec passages citables pour Kaby et l’Accueil client.",

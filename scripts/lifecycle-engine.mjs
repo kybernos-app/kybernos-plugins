@@ -579,26 +579,66 @@ export function verifierBundles ({ fs, profilDir, packages }) {
 // eight others) for the first user who already had a file.
 // Rule: a satellite marked `"defaut": "actif"` in the manifest is active
 // UNLESS it was explicitly disabled (the file's `desactives` list).
+//
+// `"defaut": "developpement"` is a satellite that is not ready for users: off for
+// everyone, whatever an older file lists, until someone switches it on by name. That
+// choice is kept apart, in the file's `developpement` list (an old `actives` list is
+// never one), and the satellite is on when it is in BOTH lists. Marked `actif` again,
+// it comes on everywhere, except where it was switched off.
 // Returns null if the file is unreadable or absent (the caller then keeps its
-// « everything active » behaviour).
+// « everything active » behaviour, see inactifsParDefaut for the exceptions).
+const noms = (x) => Array.isArray(x) ? x : []
+export function enDeveloppement (satellites) {
+  return new Set(noms(satellites).filter((s) => s && s.defaut === 'developpement').map((s) => s.nom))
+}
+
 export function activesResolues ({ brut, satellites, socle }) {
   const liste = Array.isArray(brut) ? brut : Array.isArray(brut?.actives) ? brut.actives : null
   if (liste === null) return null
-  const desactives = new Set(Array.isArray(brut?.desactives) ? brut.desactives : [])
+  const desactives = new Set(noms(brut?.desactives))
   const parDefaut = satellites.filter((s) => s.defaut === 'actif' && !desactives.has(s.nom)).map((s) => s.nom)
-  return [...new Set([...socle, ...liste, ...parDefaut])]
+  const dev = enDeveloppement(satellites)
+  const choisis = new Set(noms(brut?.developpement))
+  return [...new Set([...socle, ...liste, ...parDefaut])].filter((n) => !dev.has(n) || choisis.has(n))
 }
 
 // The satellites a fresh profile must NOT switch on: those the manifest marks `"defaut": "inactif"` (the phone-only bundle, which swaps the real program launcher for an
-// in-app one: loaded on a computer it misses `@deepseek-ai/dsh-subprocess`, leaves nine entries inactive and the installer rolls the whole install back, UJ-39).
-// An absent activation file means « everything is active » EXCEPT these. Returns a Set of names.
+// in-app one: loaded on a computer it misses `@deepseek-ai/dsh-subprocess`, leaves nine entries inactive and the installer rolls the whole install back, UJ-39),
+// and those in development. An absent activation file means « everything is active » EXCEPT these. Returns a Set of names.
 export function inactifsParDefaut (satellites) {
-  return new Set((Array.isArray(satellites) ? satellites : []).filter((s) => s && s.defaut === 'inactif').map((s) => s.nom))
+  return new Set([...noms(satellites).filter((s) => s && s.defaut === 'inactif').map((s) => s.nom), ...enDeveloppement(satellites)])
 }
 
-// What has to be written in `desactives`: the « active by default » satellites
-// that were just switched off (without it, the next read would turn them back on).
-export function desactivesAEcrire ({ liste, satellites }) {
+// What the activation file holds once `liste` (the satellites now on) was decided. `avant` is the file as it was read (any shape, or
+// null), `allumes` / `eteints` the names switched on / off BY NAME just now.
+//   desactives     the « actif » satellites left off (without it, the next read would turn them back on), and the earlier switch-offs
+//                  of what is in development (so that being marked « actif » later does not undo them);
+//   developpement  what was switched on by name while in development. Never deduced from `liste`: a list saved before a satellite
+//                  went into development (an old file, what safe mode set aside) is not a choice.
+// A name that is not a satellite (a switch of the core, see basculerFonction) is carried over untouched.
+export function activationAEcrire ({ liste, satellites, avant = null, allumes = [], eteints = [] }) {
   const actifs = new Set(liste)
-  return satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom)
+  const dev = enDeveloppement(satellites)
+  const modules = new Set(satellites.map((s) => s.nom))
+  const horsRegle = (n) => dev.has(n) || !modules.has(n)
+  const desactives = new Set([
+    ...satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom),
+    ...[...noms(avant?.desactives), ...eteints].filter((n) => horsRegle(n) && !allumes.includes(n))
+  ])
+  const developpement = [...new Set([...noms(avant?.developpement), ...allumes.filter((n) => dev.has(n))])].filter((n) => !eteints.includes(n))
+  return { actives: liste, desactives: [...desactives], ...(developpement.length > 0 ? { developpement } : {}) }
+}
+
+// A switch of the core (packages/kybernos-plugin/features.json: a part of the main bundle that is not a satellite) in the same file.
+// Only the two lists that concern it move: a machine with no `actives` list keeps « everything active ».
+export function basculerFonction ({ brut, id, actif }) {
+  const avant = Array.isArray(brut) ? { actives: brut } : (brut !== null && typeof brut === 'object' ? brut : {})
+  const sans = (x) => noms(x).filter((n) => n !== id)
+  const developpement = actif ? [...sans(avant.developpement), id] : sans(avant.developpement)
+  const { developpement: ancien, ...reste } = avant
+  return {
+    ...reste,
+    desactives: actif ? sans(avant.desactives) : [...sans(avant.desactives), id],
+    ...(developpement.length > 0 ? { developpement } : {})
+  }
 }

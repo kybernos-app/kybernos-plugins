@@ -14,21 +14,39 @@ import { archivePour, evaluer, TAILLE_MAX_DOC } from './catalogue-distant.mjs'
 
 const NOM_MODULE = /^[a-z0-9][a-z0-9-]*$/
 
-// Same rule as scripts/lifecycle-engine.mjs (activesResolues / desactivesAEcrire);
-// test-suite-host.mjs checks the two copies agree. A bundle cannot import from scripts/
-// because the packaged archive ships bundles one by one.
+// Same rule as scripts/lifecycle-engine.mjs (enDeveloppement / activesResolues /
+// activationAEcrire, explained there); test-suite-host.mjs checks the two copies agree.
+// A bundle cannot import from scripts/ because the packaged archive ships bundles one by one.
+const noms = (x) => Array.isArray(x) ? x : []
+export function enDeveloppement (satellites) {
+  return new Set(noms(satellites).filter((s) => s && s.defaut === 'developpement').map((s) => s.nom))
+}
+
 export function activesResolues ({ brut, satellites, socle }) {
   const liste = Array.isArray(brut) ? brut : Array.isArray(brut?.actives) ? brut.actives : null
   if (liste === null) return null
-  const desactives = new Set(Array.isArray(brut?.desactives) ? brut.desactives : [])
+  const desactives = new Set(noms(brut?.desactives))
   const parDefaut = satellites.filter((s) => s.defaut === 'actif' && !desactives.has(s.nom)).map((s) => s.nom)
-  return [...new Set([...socle, ...liste, ...parDefaut])]
+  const dev = enDeveloppement(satellites)
+  const choisis = new Set(noms(brut?.developpement))
+  return [...new Set([...socle, ...liste, ...parDefaut])].filter((n) => !dev.has(n) || choisis.has(n))
 }
 
-export function desactivesAEcrire ({ liste, satellites }) {
+export function activationAEcrire ({ liste, satellites, avant = null, allumes = [], eteints = [] }) {
   const actifs = new Set(liste)
-  return satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom)
+  const dev = enDeveloppement(satellites)
+  const modules = new Set(satellites.map((s) => s.nom))
+  const horsRegle = (n) => dev.has(n) || !modules.has(n)
+  const desactives = new Set([
+    ...satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom),
+    ...[...noms(avant?.desactives), ...eteints].filter((n) => horsRegle(n) && !allumes.includes(n))
+  ])
+  const developpement = [...new Set([...noms(avant?.developpement), ...allumes.filter((n) => dev.has(n))])].filter((n) => !eteints.includes(n))
+  return { actives: liste, desactives: [...desactives], ...(developpement.length > 0 ? { developpement } : {}) }
 }
+
+// A module in development is not part of what the panel offers: not listed, not switched, not in what « no file » switches on.
+const estCache = (m) => m.defaut === 'developpement'
 
 const parties = (catalogue) => ({
   socle: catalogue.modules.filter((m) => m.socle).map((m) => m.nom),
@@ -36,13 +54,13 @@ const parties = (catalogue) => ({
 })
 
 /**
- * Which modules the activation file switches on. `null` = no file = everything is on.
+ * Which modules the activation file switches on. No file = everything is on, except what is in development.
  * @returns {{ file: boolean, actifs: string[] }}
  */
 export function lireActivation ({ catalogue, brut }) {
   const { socle, satellites } = parties(catalogue)
   const liste = activesResolues({ brut, satellites, socle })
-  if (liste === null) return { file: false, actifs: catalogue.modules.map((m) => m.nom) }
+  if (liste === null) return { file: false, actifs: catalogue.modules.filter((m) => !estCache(m)).map((m) => m.nom) }
   return { file: true, actifs: liste }
 }
 
@@ -73,14 +91,17 @@ export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
   // promises, and its help only fills a module this copy does not hold (A6-26: the release described an older Ollama page than the checkout).
   const aides = new Map(catalogue.modules.filter((m) => m.aide !== undefined).map((m) => [m.id, m.aide]))
   // So does its name (R-A5-01): the release published before a rename kept calling Kaby « Kyber », in the module list and in the card of the « ? How it works » pill.
-  const noms = new Map(catalogue.modules.filter((m) => typeof m.titre === 'string' && m.titre !== '').map((m) => [m.id, m.titre]))
+  const titres = new Map(catalogue.modules.filter((m) => typeof m.titre === 'string' && m.titre !== '').map((m) => [m.id, m.titre]))
+  // What is in development is not listed. A module this copy holds is judged by this copy (activation is resolved against it); one
+  // only the release knows, by the release.
+  const ici = new Map(catalogue.modules.map((m) => [m.id, m]))
   return {
     ok: true,
     catalogue: { schema: vu.schema, familles: vu.familles, source: vu.source, suite: vu.suite ?? null },
-    modules: vu.modules.map((m) => {
+    modules: vu.modules.filter((m) => !estCache(ici.get(m.id) ?? m)).map((m) => {
       const livree = aides.get(m.id)
       const aide = livree !== undefined ? livree : m.aide
-      return { ...m, ...(aide === undefined ? {} : { aide }), ...(noms.has(m.id) ? { titre: noms.get(m.id) } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
+      return { ...m, ...(aide === undefined ? {} : { aide }), ...(titres.has(m.id) ? { titre: titres.get(m.id) } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
     }),
     activationFichier: act.file,
     hub: etatHub ?? null,
@@ -201,7 +222,8 @@ export async function mettreAJour ({ evaluation, plateforme, racineDev, hebergem
   }
 }
 
-const idConnu = (catalogue, id) => (typeof id === 'string' && NOM_MODULE.test(id)) ? (catalogue.modules.find((m) => m.id === id) ?? null) : null
+// A module in development answers like an unknown one: only the robot switches it (`satellites --activer`).
+const idConnu = (catalogue, id) => (typeof id === 'string' && NOM_MODULE.test(id)) ? (catalogue.modules.find((m) => m.id === id && !estCache(m)) ?? null) : null
 
 /**
  * Switch a satellite on or off in the activation file. The socle cannot be switched.
@@ -211,12 +233,11 @@ export function basculer ({ catalogue, brut, id, actif }) {
   const m = idConnu(catalogue, id)
   if (m === null) return { ok: false, error: 'unknown-module' }
   if (m.socle) return { ok: false, error: 'socle-cannot-be-switched' }
-  const { socle, satellites } = parties(catalogue)
-  const courant = activesResolues({ brut, satellites, socle }) ?? catalogue.modules.map((x) => x.nom)
-  const cible = new Set(courant)
+  const { satellites } = parties(catalogue)
+  const cible = new Set(lireActivation({ catalogue, brut }).actifs)
   if (actif === true) cible.add(m.nom); else cible.delete(m.nom)
-  const liste = [...cible]
-  return { ok: true, ecrit: { actives: liste, desactives: desactivesAEcrire({ liste, satellites }) } }
+  const geste = actif === true ? { allumes: [m.nom] } : { eteints: [m.nom] }
+  return { ok: true, ecrit: activationAEcrire({ liste: [...cible], satellites, avant: brut, ...geste }) }
 }
 
 /**

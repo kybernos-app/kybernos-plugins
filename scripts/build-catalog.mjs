@@ -172,7 +172,8 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides }
       palier: 'core',
       version: mf.version,
       socle: s.socle === true,
-      defaut: s.defaut === 'actif' ? 'actif' : null,
+      // 'developpement' travels with the module: the panel hides it and the signed release leaves it out.
+      defaut: s.defaut === 'actif' || s.defaut === 'developpement' ? s.defaut : null,
       poids_ko: typeof s.poids_ko === 'number' ? s.poids_ko : null,
       promesse: { fr: mf.description.fr, en: mf.description.en },
       // `maturite` is the module's `suite.stage` ('alpha' | 'beta'); a stable module carries no field at all, so adding the tag moves no other byte of the file.

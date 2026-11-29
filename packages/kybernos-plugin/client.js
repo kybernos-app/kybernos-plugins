@@ -15522,7 +15522,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (s.view === 'dashboards') return h(KbDashboardsView, props)
         if (s.view === 'kyber') return h(KbKyberView, props)
         if (s.view === 'connectors') return h(KbConnectorsView, props)
-        if (s.view === 'themes') return h(KbThemesView, props)
+        if (s.view === 'themes') return h(KbThemesGate, props)
         if (s.view === 'documents') return h(KbDocumentsView, props)
         if (s.view === 'tasks') return h(ScheduledTasksPage, props)
         if (s.view === 'projects') return h(ProjectsHub, props)
@@ -27472,6 +27472,22 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         return await res.json()
       } catch (e) { return null }
     }
+    // A part of the core with its own switch (features.json, e.g. Templates): the host says whether it is on. Until it has, and when it
+    // does not answer, nothing of that part is drawn. Asked once per page; a failed question is asked again.
+    let kbFeaturesAsked = null
+    const kbFeatureOn = (id) => {
+      if (kbFeaturesAsked === null) {
+        kbFeaturesAsked = fetch('/kybernos/features', { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.features)
+        kbFeaturesAsked.catch(() => { kbFeaturesAsked = null })
+      }
+      return kbFeaturesAsked.then((features) => features?.[id] === true, () => false)
+    }
+    /** The templates gallery, only where Templates is on: elsewhere its view shows the page an unknown view shows. */
+    const KbThemesGate = (props) => {
+      const [on, setOn] = React.useState(null)
+      React.useEffect(() => { let gone = false; kbFeatureOn('templates').then((v) => { if (!gone) setOn(v) }); return () => { gone = true } }, [])
+      return on === null ? null : h(on ? KbThemesView : KybersPanel, props)
+    }
     /** The look the page stores today (the theme bundle's own key), or null: the witness an undo snapshot is compared to. */
     const kbThLook = () => { try { const raw = localStorage.getItem('kybernos.theme.v1'); return raw === null ? null : JSON.parse(raw) } catch (e) { return null } }
     /** The manager DSH gives this plugin, or null: the install and the removal stay ITS (INT1) — the page only asks. */
@@ -34488,9 +34504,16 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
     ].join('\n')
     ctx.effect(() => {
       try {
-        return slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Modèles', 'Templates'], kbMarketLang()) },
-          KbThemesMarket))
+        // Templates is switched on or off (features.json): the section is registered once the host has said it is on.
+        let gone = false
+        let leave = null
+        kbFeatureOn('templates').then((on) => {
+          if (on !== true || gone) return
+          leave = slots.inject('settings.section', () => slots.register(
+            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Modèles', 'Templates'], kbMarketLang()) },
+            KbThemesMarket))
+        }).catch(() => { /* no section: the rest of the plugin is there */ })
+        return () => { gone = true; if (typeof leave === 'function') leave() }
       } catch (e) { return undefined }
     }, 'kybers: themes market settings section')
     ctx.effect(() => { try { return styles.insert(KB_MARKET_CSS) } catch (e) { return undefined } }, 'kybers: themes market styles')

@@ -22,6 +22,8 @@ import { basename, delimiter, join, dirname, resolve, relative, sep } from 'node
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { auditerSurfaces } from '../packages/kybernos-maintenance/surfaces.mjs'
+import { featureOn } from '../packages/kybernos-plugin/feature-switch.mjs'
+import { dossierBundle } from './bundles.mjs'
 import { FICHIER_ETAT, normaliser as normaliserEtatBoot, entrerSafe, sortirSafe, recommandation as recommandationBoot } from '../packages/kybernos-hub/boot-guard.mjs'
 // One installer at a time: the lock file the Suite panel reads to know that an installer runs, even after DSH was killed (see install-lock.mjs).
 import { fichierVerrou, libererVerrou, lireVerrou, prendreVerrou } from '../packages/kybernos-hub/install-lock.mjs'
@@ -32,7 +34,7 @@ import { realIo as securityIo, securityDoctorCli } from './doctor-security.mjs'
 import { depsReelles as depsOuverture, ouvrir as ouvrirKybernos } from './kybernos-open.mjs'
 import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
-  photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, desactivesAEcrire, inactifsParDefaut,
+  photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
   planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
@@ -86,9 +88,25 @@ const RETIRES = Array.isArray(PACKAGES_FICHIER.retires) ? PACKAGES_FICHIER.retir
 // ── Model 3: activation of the satellites ───────────────────────────────────
 // A satellite is ACTIVE if it is listed in `~/.dsh/kybernos/satellites-actives.json`
 // (a plain array of @local/… names). If the file is absent → EVERYTHING is
-// active (historical behaviour, no regression for an existing install).
+// active (historical behaviour, no regression for an existing install), except
+// what inactifsParDefaut names (off by default, in development).
 // The core (`socle`, tier 1, mandatory) is ALWAYS active, whatever happens.
 const SATELLITES_ACTIVES_FICHIER = join(DSH_HOME, 'kybernos', 'satellites-actives.json')
+const lireActivationBrute = () => { try { return JSON.parse(readFileSync(SATELLITES_ACTIVES_FICHIER, 'utf8')) } catch (e) { return null } }
+function ecrireActivation (contenu) {
+  mkdirSync(join(DSH_HOME, 'kybernos'), { recursive: true })
+  writeFileSync(SATELLITES_ACTIVES_FICHIER, JSON.stringify({ ...contenu, maj: new Date().toISOString() }, null, 2) + '\n')
+}
+// The switches of the core: parts of the main bundle that are not satellites, `{ id: { defaut, role } }` (see feature-switch.mjs).
+const lireFonctions = () => { try { return JSON.parse(readFileSync(join(dossierBundle(REPO, 'kybernos-plugin'), 'features.json'), 'utf8')).features ?? {} } catch (e) { return {} } }
+// The satellites (not the core) that are on right now, for the orders that change the activation. No file or no list = everything but inactifsParDefaut.
+function satellitesAllumes (manifeste) {
+  const socle = (manifeste.socle?.bundles ?? []).map((b) => b.nom)
+  const satellites = manifeste.satellites?.bundles ?? []
+  const liste = activesResolues({ brut: lireActivationBrute(), satellites, socle })
+  if (liste !== null) return liste.filter((n) => !socle.includes(n))
+  return satellites.map((s) => s.nom).filter((n) => !INACTIFS.has(n))
+}
 function lireSatellitesActives () {
   try {
     const brut = JSON.parse(readFileSync(SATELLITES_ACTIVES_FICHIER, 'utf8'))
@@ -110,7 +128,7 @@ function lireSatellitesActives () {
   }
 }
 const ACTIVES = lireSatellitesActives()
-// No activation file yet (a fresh profile) = everything, except the satellites the manifest marks `defaut: "inactif"` (see inactifsParDefaut).
+// No activation file yet (a fresh profile) = everything, except the satellites the manifest marks `defaut: "inactif"` or `"developpement"` (see inactifsParDefaut).
 const INACTIFS = inactifsParDefaut(LIRE_SATELLITES(REPO)?.satellites?.bundles ?? [])
 const PACKAGES_ACTIFS = ACTIVES === null ? PACKAGES.filter((p) => !INACTIFS.has(p.nom)) : PACKAGES.filter((p) => ACTIVES.includes(p.nom))
 // What the install and upgrade link and activate: the names to keep, or null when nothing has to be left out (an activation file lists them, or no satellite is off by default).
@@ -911,41 +929,40 @@ const source = await preparerSource()
 
 if (ordre === 'satellites') {
   // Model 3: satellite management. List, activate, deactivate.
-  //   satellites --liste                → current state (active/inactive)
-  //   satellites --activer <name> [...] → activates these satellites
+  //   satellites --liste [--dev]        → current state (active/inactive); --dev also names what is in development
+  //   satellites --activer <name> [...] → activates these satellites (the only way to switch on one in development)
   //   satellites --desactiver <name>... → deactivates them
-  //   satellites --tout                 → activates everything (reset)
+  //   satellites --tout                 → activates everything (reset); what is in development stays as it is
+  // A switch of the core (packages/kybernos-plugin/features.json, e.g. `templates`) is named like a satellite.
   const manifeste = LIRE_SATELLITES(REPO)
   if (manifeste === null) quitter(1, '✗ docs/beta/satellites.json unreadable')
   const tous = TOUS_LES_SATELLITES(REPO)
   const socle = (manifeste.socle?.bundles ?? []).map((b) => b.nom)
+  const satellites = manifeste.satellites?.bundles ?? []
+  const dev = enDeveloppement(satellites)
+  const fonctions = lireFonctions()
   // An ABSENT activation file means "everything is active" (see lireSatellitesActives).
   // Returning [] here made `--desactiver x` on a fresh install write "0 active": it
   // switched EVERY satellite off instead of just x.
   // Packages the manifest does not manage (neither socle nor satellite) stay on.
   const nonGeres = PACKAGES.map((p) => p.nom).filter((n) => typeof n === 'string' && !tous.some((s) => s.nom === n) && !socle.includes(n))
-  const lireActives = () => {
-    try {
-      const brut = JSON.parse(readFileSync(SATELLITES_ACTIVES_FICHIER, 'utf8'))
-      const liste = activesResolues({ brut, satellites: manifeste.satellites?.bundles ?? [], socle })
-      if (liste !== null) return liste.filter((n) => !socle.includes(n))
-    } catch (e) { /* absent or unreadable: fall through */ }
-    return tous.map((s) => s.nom).filter((n) => !socle.includes(n) && !INACTIFS.has(n))
-  }
   // Write the activation file AND bring the profile in line with it, otherwise the
   // change only shows up at the next install/upgrade. Needs a DSH restart to apply.
-  const ecrireActives = (liste) => {
-    mkdirSync(join(DSH_HOME, 'kybernos'), { recursive: true })
-    writeFileSync(SATELLITES_ACTIVES_FICHIER, JSON.stringify({ actives: liste, desactives: desactivesAEcrire({ liste, satellites: manifeste.satellites?.bundles ?? [] }), maj: new Date().toISOString() }, null, 2) + '\n')
+  const ecrireActives = (liste, { avant = lireActivationBrute(), allumes = [], eteints = [] } = {}) => {
+    ecrireActivation(activationAEcrire({ liste, satellites, avant, allumes, eteints }))
     if (existsSync(join(PROFIL_DIR, 'package.json'))) {
       alignerLiens({ fs: fsReel, profilDir: PROFIL_DIR, repoDir: REPO, anciensDepots: ANCIENS_DEPOTS, packages: PACKAGES, retires: RETIRES, actives: [...new Set([...socle, ...liste, ...nonGeres])] })
       console.log('  Profile updated. Restart DSH to apply (a satellite never installed before needs ./kybernos-update to be linked).')
     }
   }
   const argsSat = args.filter((a, i) => i > 0 && !a.startsWith('--') && args[i - 1] !== '--liste')
-  if (args.includes('--liste') || args.length === 1) {
-    const actives = lireActives()
-    const actifsSet = new Set([...socle, ...actives])
+  const satelliteNomme = (a) => tous.find((s) => s.nom === a || s.dir === a)
+  const fonctionsNommees = argsSat.filter((a) => Object.hasOwn(fonctions, a))
+  const basculerFonctions = (actif) => { for (const id of fonctionsNommees) ecrireActivation(basculerFonction({ brut: lireActivationBrute(), id, actif })) }
+  if (args.includes('--liste') || args.slice(1).every((a) => a === '--dev')) {
+    const actifsSet = new Set([...socle, ...satellitesAllumes(manifeste)])
+    const montrerDev = args.includes('--dev')
+    const ligne = (nom, tier, actif, enDev, role) => console.log('  ' + (actif ? '✓' : '·') + ' ' + nom.padEnd(28) + ' ' + tier + '  ' + (actif ? 'ACTIVE' : 'inactive') + (enDev ? ' (in development)' : '') + '  ' + role)
     console.log('Kybernos satellites — activation state')
     console.log('')
     console.log('CORE (always on)')
@@ -954,44 +971,60 @@ if (ordre === 'satellites') {
     }
     console.log('')
     console.log('SATELLITES')
-    for (const s of (manifeste.satellites?.bundles ?? [])) {
+    // What is in development is not shown, unless it was switched on here or --dev asks for it.
+    for (const s of satellites) {
       const actif = actifsSet.has(s.nom)
-      console.log('  ' + (actif ? '✓' : '·') + ' ' + s.nom.padEnd(28) + ' tier ' + s.tier + '  ' + (actif ? 'ACTIVE' : 'inactive') + '  ' + s.role)
+      if (dev.has(s.nom) && !actif && !montrerDev) continue
+      ligne(s.nom, 'tier ' + s.tier, actif, dev.has(s.nom), s.role)
+    }
+    const brut = lireActivationBrute()
+    const switches = Object.entries(fonctions)
+      .map(([id, f]) => ({ id, f, actif: featureOn({ features: fonctions, brut, id }) }))
+      .filter(({ f, actif }) => f.defaut !== 'developpement' || actif || montrerDev)
+    if (switches.length > 0) {
+      console.log('')
+      console.log('SWITCHES OF THE CORE')
+      for (const { id, f, actif } of switches) ligne(id, 'core  ', actif, f.defaut === 'developpement', f.role)
     }
     console.log('')
     console.log('Activation file: ' + SATELLITES_ACTIVES_FICHIER)
     process.exit(0)
   }
   if (args.includes('--tout')) {
-    ecrireActives(tous.map((s) => s.nom))
-    console.log('✓ all satellites activated (' + tous.length + ')')
+    const choisis = satellitesAllumes(manifeste).filter((n) => dev.has(n))
+    const liste = [...tous.map((s) => s.nom).filter((n) => !dev.has(n)), ...choisis]
+    ecrireActives(liste, { avant: { developpement: lireActivationBrute()?.developpement } })
+    console.log('✓ all satellites activated (' + liste.length + ')')
     process.exit(0)
   }
   if (args.includes('--activer')) {
-    const noms = argsSat.filter((a) => tous.some((s) => s.nom === a || s.dir === a))
-    if (noms.length === 0) quitter(1, '✗ --activer expects at least one satellite name')
-    const actuelles = lireActives()
-    const nouvelles = [...new Set([...actuelles, ...noms.map((n) => tous.find((s) => s.nom === n || s.dir === n).nom)])]
-    ecrireActives(nouvelles)
-    console.log('✓ activated: ' + noms.join(', '))
+    const noms = argsSat.filter((a) => satelliteNomme(a) !== undefined)
+    if (noms.length === 0 && fonctionsNommees.length === 0) quitter(1, '✗ --activer expects at least one satellite name')
+    const allumes = noms.map((n) => satelliteNomme(n).nom)
+    const nouvelles = [...new Set([...satellitesAllumes(manifeste), ...allumes])]
+    if (noms.length > 0) ecrireActives(nouvelles, { allumes })
+    basculerFonctions(true)
+    console.log('✓ activated: ' + [...noms, ...fonctionsNommees].join(', '))
     console.log('  total active: ' + nouvelles.length + ' satellite(s)')
+    if (fonctionsNommees.length > 0) console.log('  Restart DSH to apply.')
     process.exit(0)
   }
   if (args.includes('--desactiver')) {
-    const noms = argsSat.filter((a) => tous.some((s) => s.nom === a || s.dir === a))
-    if (noms.length === 0) quitter(1, '✗ --desactiver expects at least one satellite name')
-    const nomsComplets = noms.map((n) => tous.find((s) => s.nom === n || s.dir === n).nom)
+    const noms = argsSat.filter((a) => satelliteNomme(a) !== undefined)
+    if (noms.length === 0 && fonctionsNommees.length === 0) quitter(1, '✗ --desactiver expects at least one satellite name')
+    const nomsComplets = noms.map((n) => satelliteNomme(n).nom)
     // The core is never switched off
     const interdits = nomsComplets.filter((n) => socle.includes(n))
     if (interdits.length > 0) quitter(1, '✗ the core cannot be switched off: ' + interdits.join(', '))
-    const actuelles = lireActives()
-    const nouvelles = actuelles.filter((n) => !nomsComplets.includes(n))
-    ecrireActives(nouvelles)
-    console.log('✓ deactivated: ' + noms.join(', '))
+    const nouvelles = satellitesAllumes(manifeste).filter((n) => !nomsComplets.includes(n))
+    if (noms.length > 0) ecrireActives(nouvelles, { eteints: nomsComplets })
+    basculerFonctions(false)
+    console.log('✓ deactivated: ' + [...noms, ...fonctionsNommees].join(', '))
     console.log('  total active: ' + nouvelles.length + ' satellite(s)')
+    if (fonctionsNommees.length > 0) console.log('  Restart DSH to apply.')
     process.exit(0)
   }
-  quitter(1, 'Usage: satellites [--liste | --tout | --activer <name>… | --desactiver <name>…]')
+  quitter(1, 'Usage: satellites [--liste [--dev] | --tout | --activer <name>… | --desactiver <name>…]')
 }
 
 if (ordre === 'safe-mode') {
@@ -1008,19 +1041,9 @@ if (ordre === 'safe-mode') {
   const fichierEtat = join(DSH_HOME, 'kybernos', FICHIER_ETAT)
   const lireEtat = () => { try { return normaliserEtatBoot(JSON.parse(readFileSync(fichierEtat, 'utf8'))) } catch (e) { return normaliserEtatBoot(null) } }
   const ecrireEtat = (etat) => { mkdirSync(dirname(fichierEtat), { recursive: true }); writeFileSync(fichierEtat, JSON.stringify(etat, null, 2) + '\n') }
-  const ecrireActivesSafe = (liste) => {
-    mkdirSync(join(DSH_HOME, 'kybernos'), { recursive: true })
-    writeFileSync(SATELLITES_ACTIVES_FICHIER, JSON.stringify({ actives: liste, desactives: desactivesAEcrire({ liste, satellites: manifeste.satellites?.bundles ?? [] }), maj: new Date().toISOString() }, null, 2) + '\n')
-  }
-  // Absent file = everything active (historical behaviour), so "before" is the full list.
-  const activesCourantes = () => {
-    try {
-      const brut = JSON.parse(readFileSync(SATELLITES_ACTIVES_FICHIER, 'utf8'))
-      const liste = activesResolues({ brut, satellites: manifeste.satellites?.bundles ?? [], socle })
-      if (liste !== null) return liste.filter((n) => !socle.includes(n))
-    } catch (e) { /* absent */ }
-    return tous.map((s) => s.nom).filter((n) => !socle.includes(n) && !INACTIFS.has(n))
-  }
+  // The choices made by name (what is in development) stay in the file while the satellites are set aside, so `off` brings them back and a
+  // satellite that went into development meanwhile does not come back with the saved list.
+  const ecrireActivesSafe = (liste) => ecrireActivation(activationAEcrire({ liste, satellites: manifeste.satellites?.bundles ?? [], avant: lireActivationBrute() }))
   const sous = args[1] && !args[1].startsWith('-') ? args[1] : 'status'
   const etat = lireEtat()
   if (sous === 'status') {
@@ -1042,7 +1065,7 @@ if (ordre === 'safe-mode') {
   }
   if (sous === 'on') {
     if (etat.safe.actif) quitter(0, 'Safe mode is already on.')
-    const avant = activesCourantes()
+    const avant = satellitesAllumes(manifeste)
     if (opts.dry) quitter(0, 'DRY: would keep only the socle (' + socle.length + ') and remember ' + avant.length + ' satellite(s).')
     let plugin = 'unknown'
     try { plugin = await versionDuPlugin({ exec: execReel, repoDir: REPO }) } catch (e) { /* best effort */ }
@@ -1058,11 +1081,12 @@ if (ordre === 'safe-mode') {
     const { etat: propre, aRestaurer } = sortirSafe(etat)
     if (opts.dry) quitter(0, 'DRY: would restore ' + aRestaurer.length + ' satellite(s).')
     ecrireActivesSafe(aRestaurer)
+    const rendus = satellitesAllumes(manifeste)
     const nonGeres = PACKAGES.map((p) => p.nom).filter((n) => typeof n === 'string' && !tous.some((s) => s.nom === n) && !socle.includes(n))
-    alignerLiens({ fs: fsReel, profilDir: PROFIL_DIR, repoDir: REPO, anciensDepots: ANCIENS_DEPOTS, packages: PACKAGES, retires: RETIRES, actives: [...new Set([...socle, ...aRestaurer, ...nonGeres])] })
+    alignerLiens({ fs: fsReel, profilDir: PROFIL_DIR, repoDir: REPO, anciensDepots: ANCIENS_DEPOTS, packages: PACKAGES, retires: RETIRES, actives: [...new Set([...socle, ...rendus, ...nonGeres])] })
     ecrireEtat(propre)
-    journalOp({ date: new Date().toISOString(), quoi: 'safe-mode', de: 'safe', vers: 'normal', resultat: 'succes', raison: 'safe-mode off (' + aRestaurer.length + ' satellite(s) restored)' })
-    quitter(0, '✓ Safe mode OFF: ' + aRestaurer.length + ' satellite(s) restored.', '  Restart DSH to apply.')
+    journalOp({ date: new Date().toISOString(), quoi: 'safe-mode', de: 'safe', vers: 'normal', resultat: 'succes', raison: 'safe-mode off (' + rendus.length + ' satellite(s) restored)' })
+    quitter(0, '✓ Safe mode OFF: ' + rendus.length + ' satellite(s) restored.', '  Restart DSH to apply.')
   }
   quitter(64, 'Usage: safe-mode [status | on | off] [--dry]')
 }
