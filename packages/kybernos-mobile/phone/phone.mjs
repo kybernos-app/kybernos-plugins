@@ -108,6 +108,23 @@ const veil = (text) => { const v = $('veil'); v.hidden = !text; v.textContent = 
 // is answered 403 `refused_on_phone`. The computer's own screen counts and explains those refusals; the phone used to count them in
 // silence, so a tap on a forbidden surface did nothing the person could see. Now one line says it, apart from the veil (which is
 // about the connection). It goes away on a tap, or by itself.
+// Only after something the person did: the computer's page also asks for refused things on its own (the phone link's state, the
+// sorting of chats), while it loads and later, and a line would then answer a person who did nothing. So a request is the person's
+// when it leaves within GESTURE_MS of a touch or a key in that page, and the page has not marked it as its own with
+// `x-kybernos-background` (a timer can fire right after a touch). Decided when it leaves: the answer may be slow.
+const GESTURE_MS = 3000
+let gestureAt = -Infinity
+const noteGesture = () => { gestureAt = Date.now() }
+const justActed = () => Date.now() - gestureAt <= GESTURE_MS
+// The computer's page runs in the frame, whose events do not reach this page: the listeners go on its window. Adding the same
+// listener twice does nothing, so this is called whenever the frame speaks.
+function watchGestures () {
+  try {
+    const w = $('app').contentWindow
+    for (const type of ['pointerdown', 'keydown']) w.addEventListener(type, noteGesture, true)
+  } catch (e) { /* no frame yet */ }
+}
+if ($('app')) $('app').addEventListener('load', watchGestures)
 const REFUSAL_SHOWN_MS = 8000
 let refusalTimer = null
 function hideRefusal () {
@@ -117,7 +134,6 @@ function hideRefusal () {
   if (box) { box.hidden = true; box.textContent = '' }
 }
 function showRefusal () {
-  kb.refusals += 1
   const box = $('refusal')
   if (!box) return
   box.textContent = STR.refusedPhone
@@ -165,7 +181,7 @@ function deviceLabel () {
 }
 
 // ── the tunnel: requests of the DSH page, through the service worker and the shim ───────────────────────────────
-const session = { channel: null, ws: null, ports: new Map(), headed: new Set(), sockets: new Set(), refusable: new Set(), seq: 0, saved: null, frameReady: false }
+const session = { channel: null, ws: null, ports: new Map(), headed: new Set(), sockets: new Set(), refusable: new Set(), asked: new Set(), seq: 0, saved: null, frameReady: false }
 
 async function sendEnc (header, body) {
   if (session.channel === null || session.ws === null || session.ws.readyState !== 1) return false
@@ -178,8 +194,10 @@ function onServiceWorkerMessage (ev) {
   if (d === null || typeof d !== 'object' || d.t !== 'req' || !ev.ports[0]) return
   kb.req += 1
   const id = 'r' + (++session.seq)
+  watchGestures()
+  if (justActed() && !(d.headers && d.headers['x-kybernos-background'])) session.asked.add(id)
   session.ports.set(id, ev.ports[0])
-  ev.ports[0].onmessage = (m) => { if (m.data && m.data.t === 'cancel') { void sendEnc({ t: 'cancel', id }); session.ports.delete(id) } }
+  ev.ports[0].onmessage = (m) => { if (m.data && m.data.t === 'cancel') { void sendEnc({ t: 'cancel', id }); session.ports.delete(id); session.asked.delete(id) } }
   const body = d.body instanceof ArrayBuffer ? new Uint8Array(d.body) : new Uint8Array(0)
   void sendEnc({ t: 'req', id, method: d.method, path: d.path, headers: d.headers }, body).then((sent) => {
     if (!sent) { ev.ports[0].postMessage({ t: 'res', status: 503, headers: { 'content-type': 'text/plain' } }); ev.ports[0].postMessage({ t: 'end' }); session.ports.delete(id) }
@@ -193,13 +211,16 @@ function onFrameFromComputer (header, body) {
       const p = session.ports.get(header.id)
       if (!p) return
       // The refusal arrives as an ordinary 403 answer: its small JSON body is what says it was the phone's rule.
-      if (session.refusable.delete(header.id) && isRefusedBody(body)) showRefusal()
+      if (session.refusable.delete(header.id) && isRefusedBody(body)) {
+        kb.refusals += 1
+        if (session.asked.has(header.id)) showRefusal()
+      }
       kb.bytes += body.length
       const copy = body.slice().buffer
       p.postMessage({ t: 'chunk', buf: copy }, [copy])
       return
     }
-    case 'end': { session.refusable.delete(header.id); const p = session.ports.get(header.id); if (p) { p.postMessage({ t: 'end' }); session.ports.delete(header.id); session.headed.delete(header.id) } return }
+    case 'end': { session.refusable.delete(header.id); session.asked.delete(header.id); const p = session.ports.get(header.id); if (p) { p.postMessage({ t: 'end' }); session.ports.delete(header.id); session.headed.delete(header.id) } return }
     case 'ws-open': kb.wsOpen += 1; toFrame({ kbws: 'open', id: header.id, protocol: header.protocol || '' }); return
     case 'ws-msg': {
       kb.wsMsgs += 1
@@ -208,7 +229,7 @@ function onFrameFromComputer (header, body) {
       return
     }
     case 'ws-close': session.sockets.delete(header.id); toFrame({ kbws: 'close', id: header.id, code: header.code || 1006 }); return
-    case 'refused': showRefusal(); return
+    case 'refused': kb.refusals += 1; if (justActed()) showRefusal(); return
     case 'bye': if (header.reason === 'revoked') void revoked(); return
     default: log('unknown frame ' + String(header.t).slice(0, 20))
   }
@@ -454,6 +475,7 @@ function dropTunnel () {
   session.ports.clear()
   session.headed.clear()
   session.refusable.clear()
+  session.asked.clear()
 }
 function onPeerDown () { dropTunnel(); if (kb.state === 'running') { veil(STR.peerDown); scheduleResume() } }
 function onRelayDown () { session.channel = null; dropTunnel(); if (kb.state === 'running') { veil(STR.relayDown); scheduleResume() } else if (kb.state === 'connecting' || kb.state === 'install') scheduleResume() }

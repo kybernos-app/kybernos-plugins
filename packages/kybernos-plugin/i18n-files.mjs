@@ -1,7 +1,8 @@
 // The texts of the core's pages, one JSON file per language: ./i18n/fr.json and ./i18n/en.json, each a flat { "key": "text" }.
-// client.js used to carry them as a 2,330-line table (`KB_T`); it now asks this route once, while its factory starts (see `kbDictLoad`).
+// client.js used to carry them as a 2,330-line table (`KB_T`). The page now gets them with its HTML (`i18nIndexRows`), and asks this
+// route only when it has none (see `kbDictLoad`).
 //
-// Pure functions, no DSH: the route in index.js only wires them to the web server, and a test drives them alone (test-i18n-files.mjs).
+// Pure functions, no DSH: index.js only wires them to the web server, and a test drives them alone (test-i18n-files.mjs).
 //
 // A file that is missing, unreadable or not a flat map of strings is LEFT OUT of the answer, never turned into an error: the page then shows the
 // other language for its keys instead of nothing, and DSH goes on (AGENTS rule 2).
@@ -48,4 +49,17 @@ export const i18nAnswer = (dir, rawLang, ifNoneMatch) => {
   const headers = { 'cache-control': 'no-cache', etag, 'x-content-type-options': 'nosniff' }
   if (typeof ifNoneMatch === 'string' && ifNoneMatch === etag) return { status: 304, headers, body: '' }
   return { status: 200, headers: { ...headers, 'content-type': 'application/json; charset=utf-8', 'content-length': String(Buffer.byteLength(body)) }, body }
+}
+
+/**
+ * The same answer, put in <head> of every page (DSH's `webserver/index-inject` rows): a data block the browser does not run. The page
+ * reads it without a request, which a page shown through the phone link needs: its requests go through a service worker, and the
+ * synchronous one the loader would make does not (the phone showed bare keys). `<` is escaped, so a text cannot close the block.
+ * No readable file: no row, and the page asks the route as before.
+ */
+export const i18nIndexRows = (dir) => {
+  const answer = JSON.parse(i18nAnswer(dir, null, null).body)
+  if (answer.ok !== true) return []
+  const json = JSON.stringify({ langs: answer.langs }).replaceAll('<', '\\u003c')
+  return [{ kind: 'html', placement: 'head', html: '<script type="application/json" id="kybernos-i18n">' + json + '</script>' }]
 }

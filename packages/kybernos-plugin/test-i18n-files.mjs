@@ -2,7 +2,8 @@
 //   1. the two files have the SAME keys (a key in one language and not the other fails here, naming it), plain non-empty strings, the same {placeholders};
 //   2. every literal kbt('key') of client.js has an entry (a typo would show the bare key on the page);
 //   3. the route answers what the page asks, leaves a broken file out instead of failing, never reads a path the caller chose, and revalidates by ETag;
-//   4. the loader in client.js is first (before any kbt call), is ONE synchronous request, and turns every failure into « less text », never an error;
+//   4. the loader in client.js is first (before any kbt call), reads the texts handed with the page (no request: the phone link cannot serve the
+//      synchronous one), else makes ONE synchronous request, and turns every failure into « less text », never an error;
 //   5. kbt falls back English -> French -> key, so a language file that cannot be read never stops DSH or leaves a hole.
 //
 //   node packages/kybernos-plugin/test-i18n-files.mjs
@@ -11,7 +12,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import { I18N_LANGS, i18nAnswer, readI18nLanguage, wantedI18nLanguages } from './i18n-files.mjs'
+import { I18N_LANGS, i18nAnswer, i18nIndexRows, readI18nLanguage, wantedI18nLanguages } from './i18n-files.mjs'
 import { I18N_DIR, PLUGIN_DIR, kbDictLoadSource, loadTable, loadTableWithCalls, readClient, readFiles } from './lib-i18n-test.mjs'
 
 let pass = 0
@@ -120,8 +121,10 @@ const client = readClient()
   const handler = host.slice(at, host.indexOf("'kybernos: route i18n'", at))
   assert.match(handler, /req\.method !== 'GET' && req\.method !== 'HEAD'/, 'GET and HEAD only')
   assert.match(handler, /i18nAnswer\(pluginDir \+ '\/i18n'/, 'it serves ./i18n of the plugin folder')
-  assert.match(host, /import \{ i18nAnswer \} from '\.\/i18n-files\.mjs'/)
+  assert.match(host, /import \{ i18nAnswer, i18nIndexRows \} from '\.\/i18n-files\.mjs'/)
   ok('index.js wires GET/HEAD /kybernos/i18n to the folder ./i18n')
+  assert.match(host, /ctx\.on\('webserver\/index-inject',[\s\S]{0,200}i18nIndexRows\(pluginDir \+ '\/i18n'\)/, 'index.js hands them with every page')
+  ok('index.js puts the texts in every page through DSH\'s webserver/index-inject seam')
 }
 
 // ── 4. the loader in client.js ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -136,13 +139,37 @@ const client = readClient()
   ok('the loader is the first thing the factory does with the dictionary: before kbt and every read of KB_T')
 
   const { table, calls } = loadTableWithCalls()
-  assert.equal(calls.length, 1, 'one request')
+  assert.equal(calls.length, 1, 'one request when the page carries no texts')
   assert.deepEqual(calls[0], { method: 'GET', url: '/kybernos/i18n?lang=fr,en', async: false })
-  ok('it is ONE synchronous GET /kybernos/i18n?lang=fr,en (async=false: kbt is called while the factory runs)')
+  ok('with no texts in the page, it is ONE synchronous GET /kybernos/i18n?lang=fr,en (async=false: kbt is called while the factory runs)')
   assert.equal(table['tb.sort.by'].kybernos, fr['tb.sort.by'])
   assert.equal(table['tb.sort.by'].en, en['tb.sort.by'])
   assert.deepEqual(Object.keys(table['tb.sort.by']), ['kybernos', 'en'], 'the shape the language plugin reads')
   ok('the table has the shape it always had: { key: { kybernos, en } }')
+
+  // handed with the page: the host puts the same answer in <head>, and the page asks for nothing
+  const rows = i18nIndexRows(I18N_DIR)
+  assert.equal(rows.length, 1, 'one row')
+  assert.equal(rows[0].kind, 'html')
+  assert.equal(rows[0].placement, 'head')
+  const block = /^<script type="application\/json" id="kybernos-i18n">([^<]*)<\/script>$/.exec(rows[0].html)
+  assert.ok(block !== null, 'a data block the browser does not run, with no « < » inside to end it early')
+  const handed = loadTableWithCalls({ handed: block[1] })
+  assert.equal(handed.calls.length, 0, 'no request at all')
+  assert.deepEqual(handed.table, table, 'the same table as the route gives')
+  ok('the texts handed with the page are read without any request, and give the same table')
+
+  const tricky = fixture({ 'fr.json': JSON.stringify({ k: 'a </script><script>x</script> <!-- b' }), 'en.json': JSON.stringify({ k: 'A < B' }) })
+  const trickyRows = i18nIndexRows(tricky)
+  assert.equal(trickyRows[0].html.split('</script>').length, 2, 'the only closing tag is the block\'s own')
+  assert.deepEqual(loadTable({ handed: /id="kybernos-i18n">([^<]*)</.exec(trickyRows[0].html)[1] }), { k: { kybernos: 'a </script><script>x</script> <!-- b', en: 'A < B' } })
+  assert.deepEqual(i18nIndexRows(fixture({ 'fr.json': 'not json' })), [], 'nothing readable: nothing is put in the page')
+  for (const [name, text] of [['empty', ''], ['not JSON', 'oops'], ['null', 'null'], ['no languages', '{"ok":false}'], ['empty languages', '{"langs":{}}']]) {
+    const r = loadTableWithCalls({ handed: text })
+    assert.equal(r.calls.length, 1, name + ' block: the page asks the route as before')
+    assert.deepEqual(r.table, table, name + ' block: and gets the table')
+  }
+  ok('a text cannot close the block, and a page with no usable block asks the route as before')
 
   const baseOf = (re) => { const m = re.exec(client); return m === null ? null : m[1] }
   assert.equal(baseOf(/let base = '\/kybernos'\n\s+try \{ base = (new URL\('kybernos', document\.baseURI\)\.pathname\.replace\(\/\\\/\$\/, ''\)) \}/), baseOf(/const kbApiBase = \(\) => \{\n\s+try \{ return (new URL\('kybernos', document\.baseURI\)\.pathname\.replace\(\/\\\/\$\/, ''\)) \}/), 'the loader finds the host the way kbApiBase does (same expression)')

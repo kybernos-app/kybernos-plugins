@@ -29,23 +29,34 @@ let kbStoreReload = null
 // La langue reelle est branchee par apply() via `kbLocaleRead`.
 let kbLocaleRead = () => 'en'
     // ── The texts of the pages: ./i18n/fr.json and ./i18n/en.json, served by the host route /kybernos/i18n ──
-    // They used to be one 2,330-line table here. They are asked for ONCE, right now, with a synchronous request: `kbt` is called while this factory is still
-    // being evaluated (menus, side tabs, navigation guides, view registration) and the engine runs a factory in one go, so an answer that arrives later (a fetch, a lazy
-    // chunk) would leave those first texts as bare keys. One request to the same machine; the browser's console notes that synchronous requests are deprecated, which is
-    // the price of an order that cannot go wrong.
+    // They used to be one 2,330-line table here. They are needed right now: `kbt` is called while this factory is still being evaluated (menus, side tabs,
+    // navigation guides, view registration) and the engine runs a factory in one go, so an answer that arrives later (a fetch, a lazy chunk) would leave those
+    // first texts as bare keys. The host puts them in the page itself (a data block, `i18nIndexRows`): nothing to ask, which a phone on the phone link needs
+    // (its requests go through a service worker, and a synchronous one does not). A page without the block asks ONCE, synchronously, from the same machine;
+    // the browser's console notes that synchronous requests are deprecated, which is the price of an order that cannot go wrong.
     // Every failure ends in an empty table or in one with a single language: `kbt` then falls back to English, then to French, then to the key, and DSH starts (rule 2).
     // The shape is the one the table always had, { key: { kybernos: 'fr', en: 'en' } }: window.__KB_T__ (the language plugin, the live checks) reads it as before.
     const kbDictLoad = () => {
       const table = {}
       try {
-        let base = '/kybernos'
-        try { base = new URL('kybernos', document.baseURI).pathname.replace(/\/$/, '') } catch (e) { /* keep the default */ }
-        const xhr = new XMLHttpRequest()
-        xhr.open('GET', base + '/i18n?lang=fr,en', false)
-        xhr.send(null)
-        if (xhr.status !== 200) return table
-        const answer = JSON.parse(xhr.responseText)
-        const langs = answer !== null && typeof answer === 'object' && answer.langs !== null && typeof answer.langs === 'object' ? answer.langs : {}
+        const langsOf = (text) => {
+          const answer = JSON.parse(text)
+          return answer !== null && typeof answer === 'object' && answer.langs !== null && typeof answer.langs === 'object' ? answer.langs : {}
+        }
+        let langs = {}
+        try {
+          const block = document.getElementById('kybernos-i18n')
+          if (block !== null) langs = langsOf(block.textContent)
+        } catch (e) { langs = {} }
+        if (Object.keys(langs).length === 0) {
+          let base = '/kybernos'
+          try { base = new URL('kybernos', document.baseURI).pathname.replace(/\/$/, '') } catch (e) { /* keep the default */ }
+          const xhr = new XMLHttpRequest()
+          xhr.open('GET', base + '/i18n?lang=fr,en', false)
+          xhr.send(null)
+          if (xhr.status !== 200) return table
+          langs = langsOf(xhr.responseText)
+        }
         for (const [id, locale] of [['fr', 'kybernos'], ['en', 'en']]) {
           const map = langs[id]
           if (map === null || map === undefined || typeof map !== 'object') continue

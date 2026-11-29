@@ -613,7 +613,8 @@ window.__ModuleLoader__.load({
       const { id, titre, ligne } = entree
       if (CATEGORIES[id] !== undefined && CATEGORIES_AUTO[id] !== true) return // an agent's naming: untouchable
       if (autocatResolu(id, titre) === true) return
-      const r = await fetch('/kybernos-sessions/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: titre }) })
+      // `x-kybernos-background`: nobody asked for this one, so a phone that is refused it says nothing (kybernos-mobile phone.mjs).
+      const r = await fetch('/kybernos-sessions/decision', { method: 'POST', headers: { 'content-type': 'application/json', 'x-kybernos-background': '1' }, body: JSON.stringify({ categorie: titre }) })
       if (!r || r.ok !== true) throw new Error('decision HTTP ' + (r ? r.status : '?'))
       const v = await r.json()
       // `choisi`: the Study model settled it; `local`: the host classified it from the words of the title.

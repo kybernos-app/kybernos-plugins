@@ -8,7 +8,7 @@ import { zstdDecompressSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dirname, normalize as nodePathNormalize, isAbsolute as nodePathIsAbsolute, join as nodePathJoin } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { i18nAnswer } from './i18n-files.mjs'
+import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
@@ -12547,6 +12547,15 @@ function boot(ctx) {
         res.writeHead(a.status, a.headers)
         res.end(req.method === 'HEAD' ? '' : a.body)
       } }), 'kybernos: route i18n')
+      // The same texts with every page, so that it needs no request at all (`i18nIndexRows`: a phone on the phone link cannot make the synchronous one).
+      // Never a reason to fail: without the rows the page asks the route above.
+      try {
+        if (typeof ctx.on === 'function') {
+          ctx.effect(() => ctx.on('webserver/index-inject', (table) => {
+            try { table.push(...i18nIndexRows(pluginDir + '/i18n')) } catch (e) { console.error('[kybers] page texts not put in the page: ' + errText(e)) }
+          }), 'kybernos: index i18n')
+        }
+      } catch (e) { console.error('[kybers] page texts: index injection not mounted: ' + errText(e)) }
       // ── static libraries served as they are (no bundler, no node_modules) ──────────────────
       const serveVendor = (file, mime) => (req, res) => {
         // m6 : ces routes ne lisaient pas la methode — un PUT ou un DELETE
