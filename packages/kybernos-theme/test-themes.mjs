@@ -267,6 +267,72 @@ section('a choice made elsewhere (the phone\'s sheet, ⌘K, the app)')
   check('with no display seam a theme is its look and its field, remembered here', r.ok === true && T.activeThemeId() === 'fin' && look().acc === '#1e6b4a')
 }
 
+section('the drawn preview, held to the app')
+{
+  // The card drawings, the words and the accent are the core's: read from its source and its dictionaries, so the preview cannot drift from them.
+  const artFrom = CORE.indexOf('const KB_NC_ART = {')
+  const art = new Function('return ' + CORE.slice(artFrom + 'const KB_NC_ART = '.length, CORE.indexOf('\n}\n', artFrom) + 2))()
+  const packs = T.THEMES.filter((t) => t.kind === 'trade').map((t) => JSON.parse(readFileSync(new URL('../kybernos-plugin/domains/' + t.pack + '.json', import.meta.url), 'utf8')))
+  const words = Object.fromEntries(['fr', 'en'].map((l) => [l, JSON.parse(readFileSync(new URL('../kybernos-plugin/i18n/' + l + '.json', import.meta.url), 'utf8'))]))
+  const cardIds = Array.from(new Set(T.PV_CARDS.concat(Object.values(T.PV_CARDS_FULL).flat(), packs.flatMap((p) => p.home))))
+  check('every card the preview can show is one the new chat draws', cardIds.every((id) => typeof art[id] === 'string'), cardIds.filter((id) => art[id] === undefined))
+  check('...with its name in French and English, and the two words of the phone start screen', Object.values(words).every((d) => cardIds.map((id) => 'kbnc.t.' + id).concat('kbnc.hero.phone', 'kbnc.ph.all').every((k) => typeof d[k] === 'string' && d[k] !== '')))
+  check('the full start screens are the two that keep it', json(Object.keys(T.PV_CARDS_FULL)) === json(T.THEMES.filter((t) => t.fullHome).map((t) => t.id)))
+  const seamFrom = CORE.indexOf('// What the Theme page draws its preview of the start screen with')
+  const lent = {}
+  new Function('window', 'KB_NC_ART', 'kbt', CORE.slice(seamFrom, CORE.indexOf('} catch (e) { /* outside a browser */ }', seamFrom) + '} catch (e) { /* outside a browser */ }'.length))(lent, art, (k) => words.fr[k])
+  const kit = lent.__KB_NC_PREVIEW__
+  check('the core lends them as they are: drawing, name, title, « see all »', kit !== undefined && kit.v === 1 && kit.card('doc') === '<svg viewBox="0 0 64 44" aria-hidden="true">' + art.doc + '</svg>' && kit.card('nothing') === null && kit.card('toString') === null && kit.label('doc') === words.fr['kbnc.t.doc'] && kit.phoneTitle() === words.fr['kbnc.hero.phone'] && kit.seeAll() === words.fr['kbnc.ph.all'])
+  const accent = /window\.__KB_ACCENT__ = Object\.freeze\(\{ accent: '(#[0-9a-f]{6})', onAccent: '(#[0-9a-f]{6})' \}\)/.exec(CORE)
+  check('the core lends its accent, the two colours of its own sheet', accent !== null && CORE.includes('body{--kybernos-accent:' + accent[1] + ';--kybernos-on-accent:' + accent[2] + '}') && CORE.includes('--kybernos-accent:color-mix(in srgb,' + accent[1] + ' 86%,#000)'))
+  win.__KB_ACCENT__ = Object.freeze({ accent: accent[1], onAccent: accent[2] })
+
+  const drift = packs.filter((p) => {
+    const d = T.previewData(T.themeById(p.id), packs)
+    return d.q !== p.goals[0].starter.fr || d.suggestion !== d.q || json(d.cards.slice(0, p.home.length)) !== json(p.home) || d.cards.length !== 6 || new Set(d.cards).size !== 6
+  }).map((p) => p.id)
+  check('a trade shows its own first request, as the suggestion too, and its own cards first, six in all', drift.length === 0, drift)
+  const bare = T.THEMES.filter((t) => { const d = T.previewData(t, []); return !(d.q !== '' && d.points.length > 0 && (t.kind === 'trade' || d.chats.length > 0) && d.cards.length >= 6 && (d.suggestion === null) === (t.kind !== 'trade')) }).map((t) => ({ id: t.id, d: T.previewData(t, []) }))
+  check('with no pack it keeps examples of its own', bare.length === 0, bare)
+
+  const ids = Array.from(CORE.matchAll(/Object\.freeze\(\{ id: '(kyber|aiteams|deliverables|tasks|dashboards|connectors|skills|documents|cloudcomputer)'/g), (m) => m[1])
+  win.__KB_MENU_ENTRIES__ = { v: 1, list: () => Array.from(new Set(ids)).map((id) => ({ id, icon: id, name: id })) }
+  fresh({}, 'simple')
+  const shown = (id) => T.previewRows(T.themeById(id)).map((r) => r.id)
+  const asApp = (preset, theme) => { attrs.clear(); if (theme !== undefined) attrs.set('data-kb-theme-id', theme); const doc = T.lockedMenu(preset); attrs.clear(); return doc.entries.filter((e) => e.shown).map((e) => e.id) }
+  check('the menu drawn for Assistant, Creator and a trade is the menu the app puts up', json(shown('assistant')) === json(asApp('locked-simple').filter((x) => ids.includes(x))) && json(shown('creator')) === json(asApp('locked-creator').filter((x) => ids.includes(x))) && json(shown('droit')) === json(asApp('locked-simple', 'droit').filter((x) => ids.includes(x))) && shown('droit').length > 0, { assistant: shown('assistant'), creator: shown('creator'), droit: shown('droit') })
+  const before = shown('assistant')
+  attrs.set('data-kb-theme-id', 'droit')
+  check('looking at a theme from inside a trade changes nothing to its menu', json(shown('assistant')) === json(before))
+  attrs.clear()
+  check('Cowork keeps every row', shown('cowork').length === new Set(ids).size)
+  win.__KB_MENU_ENTRIES__ = undefined
+
+  for (const from of ['cowork', 'droit']) {
+    const wrong = []
+    for (const to of T.THEMES.map((t) => t.id)) {
+      fresh({ mode: 'light', acc: '#112233', skin: 'custom' }, 'complete')
+      const stop = T.themesStart(); await settle()
+      if (from !== 'cowork') { await T.themeUse(from); await settle() }
+      const seen = T.previewState(T.themeById(to))
+      await T.themeUse(to); await settle()
+      const worn = look()
+      const diff = T.THEME_LOOK_KEYS.filter((k) => json(seen[k]) !== json(worn[k]))
+      if (diff.length > 0) wrong.push({ to, diff })
+      stop()
+    }
+    check('from ' + from + ', what is drawn for a theme is the look choosing it puts on', wrong.length === 0, wrong)
+  }
+
+  fresh({}, 'simple')
+  const S = T.previewState(T.themeById('assistant'))
+  check('the phone layout is the short display\'s on Assistant, the full app\'s on Cowork, the person\'s own choice on both', T.PV_PRES_KEYS.every((k) => T.previewPres(T.themeById('cowork'), S)[k] === T.DEF[k]) && json(T.previewPres(T.themeById('assistant'), S)) !== json(T.previewPres(T.themeById('cowork'), S)) && T.previewPres(T.themeById('assistant'), { ...S, rating: 'none' }).rating === 'none')
+  const orange = T.previewPaint({ ...T.DEF, mode: 'dark' })
+  check('a plain look is drawn warm with the app\'s orange; a trade with its own colour', orange.dark === true && orange.vars['--pv-acc'] === accent[1] && orange.vars['--pv-on'] === accent[2] && orange.wall === null && T.previewPaint({ ...T.DEF, ...T.themeById('droit').look }).vars['--pv-acc'] !== accent[1])
+  win.__KB_ACCENT__ = undefined
+  check('without the core the drawing still has an accent, the look\'s own', /^#[0-9a-f]{6}$/i.test(T.previewPaint({ ...T.DEF, mode: 'dark' }).vars['--pv-acc']))
+}
+
 section('the page (react-dom/server)')
 {
   let React = null
@@ -300,6 +366,25 @@ section('the page (react-dom/server)')
     check('on a trade: « Personnaliser » and, after a choice, « Annuler »', kbs(b).indexOf('theme-customize') >= 0 && kbs(b).indexOf('theme-undo') >= 0 && /Ses couleurs, son menu et ses conseils à Kaby\./.test(b))
     win.__KB_DOMAIN__ = undefined
     check('without the core, no starter kit is offered', kbs(draw(P.ThemeHub)).indexOf('theme-kit') < 0)
+    fresh({}, 'simple')
+    const holes = []
+    for (const t of P.THEMES) {
+      for (const [device, screens] of Object.entries(P.PV_SCREENS)) {
+        for (const screen of screens) {
+          for (const wp of ['none', 'aurore']) {
+            local.set(P.STORE_KEY, json({ ...P.DEF, wp }))
+            const html = toHtml(React.createElement(P.ThemePreview, { theme: t, device, screen, onScreen: () => {} }))
+            const walls = (html.match(/class="kbth-pv-wall"/g) || []).length
+            // A wallpaper is only drawn where the app's main area is see-through; the theme on keeps the person's own.
+            const wanted = wp !== 'none' && t.id === 'assistant' && (screen === 'start' || screen === 'chat') ? 1 : 0
+            if (!html.includes('data-device="' + device + '" data-screen="' + screen + '" data-theme="' + t.id + '"') || />(undefined|null|NaN)<|\[object /.test(html) || (t.id === 'assistant' && walls !== wanted)) holes.push([t.id, device, screen, wp, walls])
+          }
+        }
+      }
+    }
+    local.delete(P.STORE_KEY)
+    check('every theme draws every screen of both devices, with no hole; a wallpaper only behind the start screen and a chat', holes.length === 0, holes.slice(0, 6))
+    check('the preview is a picture: hidden from a screen reader, with no button inside', (() => { const html = toHtml(React.createElement(P.ThemePreview, { theme: P.THEMES[0], device: 'phone', screen: 'menu', onScreen: () => {} })); return html.includes('aria-hidden="true"') && !/<button|<input|<a /.test(html) })())
     LANG = 'en'
     const en = textOf(draw(P.ThemeHub))
     check('English page: no French left', !/Réglages|Pour tous|Par métier|Personnaliser|Annuler|Thème|Actif|Santé/.test(en) && /Settings/.test(en) && /For everyone/.test(en), en.slice(0, 200))
