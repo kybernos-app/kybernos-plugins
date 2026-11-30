@@ -6,7 +6,7 @@
 // fingerprints on a received archive: that is what lets us say « the archive is
 // intact », not « it looks complete ».
 //
-// What does NOT go in: `docs/` (171 MB of mockups), the tests, the work-in-progress
+// What does NOT go in: `docs/` (171 MB of mockups, one manifest excepted: see below), the tests, the work-in-progress
 // scripts. The content is DERIVED from two sources of truth of the repository —
 // `scripts/lifecycle-packages.json` (which bundles) and `scripts/patches.json`
 // (which patch scripts) — never from a `cp -r` of the folder, otherwise the package
@@ -47,6 +47,11 @@ export const SCRIPTS_DU_ROBOT = [
 export const LANCEURS = ['kybernos-install', 'kybernos-update', 'kybernos-install.cmd', 'kybernos-update.cmd']
 
 export const FICHIERS_DE_SERVICE = ['VERSION', 'manifest.json']
+
+// What the robot READS from `docs/`: the activation manifest (what the core is, which satellites start off). It is the one file of
+// that folder that travels. Without it the robot of an archive found nothing to leave off, switched the phone-only bundle on and
+// rolled the install back (measured on the published 0.1.2 archive, 2026-11-30).
+export const FICHIERS_D_ACTIVATION = ['docs/beta/satellites.json']
 
 // The Apache-2.0 licence asks that a redistribution carries the licence and the NOTICE, and the
 // third-party licence texts NOTICE points to. The archive redistributes the code and the vendored
@@ -218,7 +223,7 @@ export const listerContenu = (racine) => {
   // The robot AND its module graph: a forgotten entry only shows at the
   // tester's, on a new machine (measured by pre-flight P7).
   const graphe = fermetureModules(racine, SCRIPTS_DU_ROBOT.filter((c) => c.endsWith('.mjs')))
-  const liste = new Set([...SCRIPTS_DU_ROBOT, ...LANCEURS, ...FICHIERS_DE_LICENCE, ...graphe])
+  const liste = new Set([...SCRIPTS_DU_ROBOT, ...LANCEURS, ...FICHIERS_DE_LICENCE, ...FICHIERS_D_ACTIVATION, ...graphe])
   for (const patch of Array.isArray(patches) ? patches : patches.patches ?? []) {
     if (typeof patch.script === 'string') liste.add('scripts/' + basename(patch.script))
   }
