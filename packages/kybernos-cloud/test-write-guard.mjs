@@ -181,6 +181,9 @@ try {
     ['/kybernos-cloud/billing/checkout/reopen', { session_id: 'cs_test_1' }],
     ['/kybernos-cloud/billing/checkout/cancel', { session_id: 'cs_test_1' }],
     ['/kybernos-cloud/billing/portal', {}],
+    // A change of plan: the amount it would cost, then the charge itself.
+    ['/kybernos-cloud/billing/change/preview', { component: 'studio' }],
+    ['/kybernos-cloud/billing/change', { component: 'studio', proration_date: 1795000000, max_charge: '12.50', confirm: true }],
     // The Publish button: a page of the Creations goes online, or comes down (the file named does not exist here, so nothing is read and nothing is sent).
     ['/kybernos-cloud/sites/plan', { path: '/nowhere/index.html' }],
     ['/kybernos-cloud/sites/publish', { path: '/nowhere/index.html', slug: 'essai-kaby' }],

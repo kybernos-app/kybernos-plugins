@@ -783,6 +783,8 @@ try {
     '/kybernos-cloud/plans', '/kybernos-cloud/offers', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/status', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal',
     // « My subscription » (subscription.mjs; test-subscription.mjs holds its rules).
     '/kybernos-cloud/subscription', '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
+    // What is left of the person's budgets, and a change of plan: its amount, then the change (pay.mjs, subscription.mjs).
+    '/kybernos-cloud/budgets', '/kybernos-cloud/billing/change/preview', '/kybernos-cloud/billing/change',
     // The Publish button of Creations (site-page.mjs; test-site-page.mjs holds its rules).
     '/kybernos-cloud/sites', '/kybernos-cloud/sites/plan', '/kybernos-cloud/sites/publish', '/kybernos-cloud/sites/remove',
     // A team's own DSH (team-instances.mjs; test-team-instances.mjs holds its rules).

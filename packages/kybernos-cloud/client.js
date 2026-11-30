@@ -146,7 +146,7 @@ window.__ModuleLoader__.load({
         planChoose: 'Choisir une formule',
         profCompte: 'Compte',
         profParrain: 'Parrainage',
-        profApparence: 'Apparence',
+        profApparence: 'Clair ou sombre',
         menuDisplay: 'Thème',
         menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
         menuLanguage: 'Langue',
@@ -189,7 +189,7 @@ window.__ModuleLoader__.load({
         notifEmpty: 'Rien de neuf pour l’instant.',
         notifClear: 'Tout effacer',
         notifDismiss: 'Écarter',
-        menuPlanCta: 'Mettre à niveau',
+        menuPlanCta: 'Voir les abonnements',
         menuUsageLimits: 'Limites d’usage',
         menuWebsite: 'Site web',
         menuHelp: 'Aide',
@@ -202,7 +202,7 @@ window.__ModuleLoader__.load({
         quotaYourPlan: 'ton offre',
         quotaPaymentMember: ' Demande à un propriétaire ou à un admin de {name}.',
         quotaUsedUp: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé — il revient {when}.',
-        quotaNoAllowance: 'Ton crédit est utilisé — cette offre n\'a pas de quota propre.',
+        quotaNoAllowance: 'Ton budget est fini — cette offre n’en comprend pas chaque mois.',
         quotaNoAllowanceCap: 'Un plafond fixé dans {name} ne te laisse aucun quota.',
         quotaUsedUpTeam: '{pct}\u00a0% du quota de {window} de {name} est utilisé — il revient {when}.',
         quotaNear: '{pct}\u00a0% de ton quota de {window}{cap} est utilisé.',
@@ -212,8 +212,8 @@ window.__ModuleLoader__.load({
         quotaBackHours: 'dans environ {n}\u00a0h',
         quotaBackDays: 'dans environ {n}\u00a0jours',
         quotaBackUnknown: 'à mesure que l\'usage ancien sort de cette fenêtre, et il est entier {window} après ton dernier appel',
-        quotaMoreSolo: ' Passe à une formule supérieure ou ajoute des crédits pour continuer maintenant.',
-        quotaMoreSoloWait: ' Passe à une formule supérieure pour continuer maintenant, ou attends.',
+        quotaMoreSolo: ' Prends une offre plus grande ou ajoute du budget pour continuer maintenant.',
+        quotaMoreSoloWait: ' Prends une offre plus grande pour continuer maintenant, ou attends.',
         rowNoAdapter: 'Ce modèle vient de ton compte Kybernos, et cette appli n\'y est plus connectée. Reconnecte-toi pour l\'utiliser.',
         rowPhoneNoProcess: 'Cette action a besoin d’un programme externe qui ne peut pas tourner sur ce téléphone. Connecte ou choisis un ordinateur Kybernos distant ou cloud pour l’exécuter.',
         rowPhoneConnectComputer: 'Connecter un ordinateur',
@@ -227,11 +227,11 @@ window.__ModuleLoader__.load({
         quotaNoPlan: '{name} n\'a pas encore de formule : personne ne peut y utiliser les modèles.',
         quotaNoPlanAdmin: ' Choisis-en une pour les activer.',
         quotaNoPlanMember: ' Demande à un propriétaire ou à un admin de {name} d\'en choisir une.',
-        quotaMoreAdmin: ' Ajoute des crédits ou releve le plafond dans Formule et crédits.',
-        quotaMoreMember: ' Demande plus de crédits à un propriétaire ou à un admin de {name}.',
-        quotaMoreAdminWait: ' Passe à une formule supérieure ou relève le plafond dans Formule et crédits, ou attends.',
+        quotaMoreAdmin: ' Ajoute du budget ou relève le plafond sur le site.',
+        quotaMoreMember: ' Demande plus de budget à un propriétaire ou à un admin de {name}.',
+        quotaMoreAdminWait: ' Passe à une offre plus grande ou relève le plafond sur le site, ou attends.',
         quotaMoreMemberWait: ' Demande à un propriétaire ou à un admin de {name} de changer de formule ou de relever le plafond, ou attends.',
-        quotaOpenConsole: 'Ouvrir Formule et crédits',
+        quotaOpenConsole: 'Ouvrir la page de l’offre',
         quotaClose: 'Fermer',
         quotaWorkspace: 'cette équipe',
         quotaHours: '{n} heures',
@@ -480,7 +480,6 @@ window.__ModuleLoader__.load({
         paChoose: 'Choisir {name}',
         paChooseYear: 'Choisir {name} · {total} par an',
         paCurrent: 'Ton offre actuelle',
-        paChange: 'Changer d’offre',
         paOpening: 'Ouverture…',
         paMore: 'Besoin de plus\u00a0?',
         paRate: '{price} = {budget} de budget',
@@ -572,6 +571,72 @@ window.__ModuleLoader__.load({
         paErrNoTopup: 'Le budget en plus ne peut pas servir sur ce compte.',
         paErrRefused: 'Le serveur refuse cet achat. Vérifie ton choix, puis réessaie.',
         paErrFailed: 'Ça n’a pas marché. Réessaie.',
+        paAskLevel: 'Passer en {name}\u00a0?',
+        paAskYear: 'Payer {name} à l’année\u00a0?',
+        paAskMonth: 'Payer {name} au mois\u00a0?',
+        paRowToday: 'Débité aujourd’hui',
+        paOnCard: '{price} (carte •••• {last4})',
+        paRowThen: 'Ensuite',
+        paEveryMonth: '{price} chaque mois',
+        paEveryYear: '{price} chaque année',
+        paRowNow: 'Dès maintenant',
+        paEachMonthPrice: '{price} par mois',
+        paEachYear: '{price} par an',
+        paAskStops: 'Ton abonnement s’arrête le {date}\u00a0: ce changement ne le relance pas.',
+        paKeep: 'Garder {name}',
+        paKeepYear: 'Garder l’année',
+        paKeepMonth: 'Garder le mois',
+        paRenewalStopping: 'Ton abonnement s’arrête déjà le {date}. Après cette date, prends l’offre au mois.',
+        paRenewalOn: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement\u00a0: tu le gardes jusqu’au {date}, puis prends le mois.',
+        paRenewal: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement, puis prends le mois quand il est fini.',
+        paRenewalStop: 'Voir comment arrêter',
+        paDoYear: 'Passer à l’année',
+        paDoMonth: 'Passer au mois',
+        paDoLevel: 'Passer en {name}',
+        paChangeNotNow: 'Ce changement n’est pas possible pour le moment. Rien n’a été débité.',
+        paNoRefund: 'Le changement s’applique tout de suite. Ce que tu as déjà payé en {name} n’est pas remboursé.',
+        paPayYear: 'Payer {price} et passer à l’année',
+        paPayMonth: 'Payer {price} et passer au mois',
+        paPayLevel: 'Payer {price} et passer en {name}',
+        paChNone: 'Tu n’as plus d’abonnement. Choisis une offre.',
+        paChElsewhere: 'Cet abonnement ne se gère pas ici.',
+        paChPastDue: 'Un paiement a été refusé. Change d’abord ta carte.',
+        paChSame: 'Tu as déjà cette offre.',
+        paChBusy: 'Un changement est déjà en cours. Réessaie dans un instant.',
+        paChDeclined: 'Ta carte a été refusée. Rien n’a changé.',
+        paChBank: 'Ta banque demande une confirmation qui ne peut pas se faire ici. Rien n’a changé. Essaie une autre carte.',
+        paChUnsupported: 'Changer d’offre n’est pas encore possible avec ce serveur.',
+        paChRefused: 'Ce changement ne se fait pas ici.',
+        paChUnknown: 'La réponse n’est pas arrivée\u00a0: le changement est peut-être fait. Regarde ton abonnement avant de recommencer.',
+        paChPreviewFailed: 'Impossible de calculer le montant. Réessaie.',
+        paRecalc: 'Le montant a été recalculé. Vérifie avant de continuer.',
+        paCalculating: 'Calcul du montant…',
+        paChanging: 'Changement…',
+        paChCard: 'Changer de carte',
+        paChLook: 'Voir mon abonnement',
+        paDoneChange: 'C’est fait\u00a0: tu es en {name}',
+        bgAdd: 'Ajouter du budget (dès {price})',
+        bgKey: 'Utiliser ma clé API (payée à part)',
+        bgGiftOver: 'Ton budget offert est fini',
+        bgNone: 'Ton budget est fini',
+        bgOverText: 'Pour continuer, prends un abonnement ou ajoute du budget.',
+        bgLow: 'Il te reste {left} offerts.',
+        bgLowText: 'Pour continuer ensuite, choisis une offre ou ajoute du budget.',
+        bgLater: 'Plus tard',
+        bgPaused: 'Petite pause\u00a0: beaucoup d’usage en peu de temps',
+        bgPausedAt: 'Kaby revient tout seul à {time}.',
+        bgPausedUntil: 'Kaby revient tout seul le {date}.',
+        bgPausedText: 'Kaby revient tout seul un peu plus tard.',
+        bgOut: 'Ton budget IA est fini',
+        bgOutBack: 'Il commence à revenir le {date}.',
+        bgOutText: 'Il ne revient pas tout seul.',
+        bgRestBoth: 'Ton ordinateur en ligne et tes apps marchent encore.',
+        bgRestCloud: 'Ton ordinateur en ligne marche encore.',
+        bgRestApps: 'Tes apps marchent encore.',
+        bgLineGift: 'Budget offert\u00a0: il reste {left}',
+        bgLineAdded: 'Budget ajouté\u00a0: il reste {left}',
+        bgLineAi: 'Budget IA\u00a0: il reste {left}',
+        bgAlert: 'Ton budget',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
         kySub: 'Ce que Kybernos garde sur cet ordinateur.',
@@ -591,8 +656,8 @@ window.__ModuleLoader__.load({
         myaLeft: 'Il reste {n} % de ton quota sur {window}.',
         myaUsedUp: 'Quota atteint.',
         myaNoAllowance: 'Aucun quota inclus.',
-        myaOnCredit: 'Aucun quota inclus : tes appels utilisent ton crédit.',
-        myaUsedOnCredit: 'Ton quota sur {window} est atteint : tes appels utilisent ton crédit.',
+        myaOnCredit: 'Aucun budget inclus chaque mois : ton budget ajouté paie.',
+        myaUsedOnCredit: 'Ta limite sur {window} est atteinte : ton budget ajouté paie.',
         myaPlanUnknown: 'Ta formule n’a pas pu être lue.',
         myaPlanWeb: 'Ta formule se gère sur le web.',
         myaManage: 'Gérer',
@@ -639,10 +704,10 @@ window.__ModuleLoader__.load({
         rfpRunning: 'Offre en cours',
         rfpOkTitle: 'Le code a été accepté',
         rfpOffTitle: 'Aucune offre de parrainage n’est utilisable pour le moment',
-        rfpOffer: '{amount} de crédit peut revenir à toi comme à la personne que tu invites',
-        rfpForever: 'Le crédit n’expire pas.',
-        rfpValid1: 'Le crédit dure 1 jour.',
-        rfpValid: 'Le crédit dure {days} jours.',
+        rfpOffer: '{amount} de budget peut revenir à toi comme à la personne que tu invites',
+        rfpForever: 'Le budget n’expire pas.',
+        rfpValid1: 'Le budget dure 1 jour.',
+        rfpValid: 'Le budget dure {days} jours.',
         rfpEnds: 'L’offre court jusqu’au {date}.',
         rfpLimits: 'Des limites s’appliquent.',
         rfpCapped: 'Utiliser ton code ne rapporte rien en ce moment.',
@@ -661,8 +726,8 @@ window.__ModuleLoader__.load({
         rfpCopyFailed: 'La copie n’a pas fonctionné ici. Le texte est sélectionné : copie-le avec le clavier.',
         rfpBrought: 'Ce que ton code a rapporté',
         rfpNobody: 'Personne n’a encore utilisé ton code.',
-        rfpUsed1: '1 personne l’a utilisé · {amount} de crédit gagnés.',
-        rfpUsed: '{n} personnes l’ont utilisé · {amount} de crédit gagnés.',
+        rfpUsed1: '1 personne l’a utilisé · {amount} de budget gagnés.',
+        rfpUsed: '{n} personnes l’ont utilisé · {amount} de budget gagnés.',
         rfpGone: 'Compte supprimé',
         rfpUsedOn: 'A utilisé ton code le {date}',
         rfpMore: 'et {n} de plus',
@@ -673,20 +738,20 @@ window.__ModuleLoader__.load({
         rfpHaveDo: 'Utiliser ce code',
         rfpHaveEmpty: 'Saisis d’abord le code.',
         rfpUsing: 'Utilisation du code…',
-        rfpOk: '{amount} de crédit ont été ajoutés à ton compte, et le même montant à la personne à qui appartient le code.',
-        rfpOkUntil: 'Le crédit est utilisable jusqu’au {date}.',
+        rfpOk: '{amount} de budget ont été ajoutés à ton compte, et le même montant à la personne à qui appartient le code.',
+        rfpOkUntil: 'Le budget est utilisable jusqu’au {date}.',
         rfpErrInvalid: 'Ce code ne peut pas être utilisé. Vérifie que tu l’as bien saisi ; si c’est le cas, ce n’est pas un code que tu peux utiliser.',
         rfpErrEmail: 'Cette adresse e-mail n’est pas acceptée pour les récompenses de parrainage. Pour en recevoir une, utilise une adresse que tu gardes (pas une adresse jetable).',
         rfpErrVerify: 'Confirme d’abord ton adresse e-mail, puis utilise le code.',
-        rfpErrNotNew: 'Un code ne s’utilise que peu après la création d’un compte, et ce compte a dépassé ce délai. Rien n’a été crédité.',
+        rfpErrNotNew: 'Un code ne s’utilise que peu après la création d’un compte, et ce compte a dépassé ce délai. Rien n’a été ajouté.',
         rfpErrAlready: 'Un code a déjà été utilisé pour ce compte ou cette adresse e-mail, et il ne peut l’être qu’une fois.',
-        rfpErrNoOffer: 'Au moment de ton essai, aucune offre de parrainage n’était en cours : rien n’a été crédité ni consommé.',
-        rfpErrExhausted: 'Au moment de ton essai, l’offre n’avait plus de place : rien n’a été crédité ni consommé.',
-        rfpErrDaily: 'La limite quotidienne de récompenses de parrainage est atteinte : rien n’a été crédité. Réessaie plus tard.',
-        rfpErrCap: 'Ce code a déjà amené autant de personnes qu’il le peut : rien n’a été crédité.',
-        rfpErrNetwork: 'Ce code ne peut pas être utilisé depuis cette connexion : rien n’a été crédité.',
+        rfpErrNoOffer: 'Au moment de ton essai, aucune offre de parrainage n’était en cours : rien n’a été ajouté ni consommé.',
+        rfpErrExhausted: 'Au moment de ton essai, l’offre n’avait plus de place : rien n’a été ajouté ni consommé.',
+        rfpErrDaily: 'La limite quotidienne de récompenses de parrainage est atteinte : rien n’a été ajouté. Réessaie plus tard.',
+        rfpErrCap: 'Ce code a déjà amené autant de personnes qu’il le peut : rien n’a été ajouté.',
+        rfpErrNetwork: 'Ce code ne peut pas être utilisé depuis cette connexion : rien n’a été ajouté.',
         rfpErrRate: 'Trop d’essais avec des codes de parrainage. Attends un moment (jusqu’à une heure) avant de réessayer.',
-        rfpErrBusy: 'Des récompenses sont en cours de versement : rien n’a été crédité. Réessaie dans un instant.',
+        rfpErrBusy: 'Des récompenses sont en cours de versement : rien n’a été ajouté. Réessaie dans un instant.',
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
@@ -811,7 +876,7 @@ window.__ModuleLoader__.load({
         planChoose: 'Choose a plan',
         profCompte: 'Account',
         profParrain: 'Referral',
-        profApparence: 'Appearance',
+        profApparence: 'Light or dark',
         menuDisplay: 'Theme',
         menuThemeRefused: 'The theme did not change. Try again.',
         menuLanguage: 'Language',
@@ -853,7 +918,7 @@ window.__ModuleLoader__.load({
         notifEmpty: 'Nothing new so far.',
         notifClear: 'Clear all',
         notifDismiss: 'Dismiss',
-        menuPlanCta: 'Upgrade',
+        menuPlanCta: 'See plans',
         menuUsageLimits: 'Usage limits',
         menuWebsite: 'Website',
         menuHelp: 'Help',
@@ -866,7 +931,7 @@ window.__ModuleLoader__.load({
         quotaYourPlan: 'your plan',
         quotaPaymentMember: ' Ask an owner or admin of {name}.',
         quotaUsedUp: '{pct}% of your {window} allowance{cap} is used — it comes back {when}.',
-        quotaNoAllowance: 'Your credit is used up — this plan has no allowance of its own.',
+        quotaNoAllowance: 'Your budget is used up — this plan includes none each month.',
         quotaNoAllowanceCap: 'A cap set in {name} gives you no allowance.',
         quotaUsedUpTeam: '{pct}% of the {window} allowance of {name} is used — it comes back {when}.',
         quotaNear: '{pct}% of your {window} allowance{cap} is used.',
@@ -876,7 +941,7 @@ window.__ModuleLoader__.load({
         quotaBackHours: 'in about {n}\u00a0h',
         quotaBackDays: 'in about {n}\u00a0days',
         quotaBackUnknown: 'as older use leaves that window, and is whole again {window} after your last call',
-        quotaMoreSolo: ' Upgrade or add credits to go on now.',
+        quotaMoreSolo: ' Take a bigger plan or add budget to go on now.',
         quotaMoreSoloWait: ' Upgrade to go on now, or wait.',
         rowNoAdapter: 'This model comes from your Kybernos account, and this app is not signed in to it any more. Sign in again to use it.',
         rowPhoneNoProcess: 'This task needs an external program that cannot run on this phone. Connect or choose a remote or cloud Kybernos computer to run it.',
@@ -891,11 +956,11 @@ window.__ModuleLoader__.load({
         quotaNoPlan: '{name} has no plan yet, so nobody in it can use the models.',
         quotaNoPlanAdmin: ' Choose a plan to turn them on.',
         quotaNoPlanMember: ' Ask an owner or admin of {name} to choose one.',
-        quotaMoreAdmin: ' Add credits or raise the cap in Plan & Credits.',
-        quotaMoreMember: ' Ask an owner or admin of {name} for more credits.',
-        quotaMoreAdminWait: ' Upgrade the plan or raise the cap in Plan & Credits, or wait.',
+        quotaMoreAdmin: ' Add budget or raise the cap on the website.',
+        quotaMoreMember: ' Ask an owner or admin of {name} for more budget.',
+        quotaMoreAdminWait: ' Upgrade the plan or raise the cap on the website, or wait.',
         quotaMoreMemberWait: ' Ask an owner or admin of {name} to upgrade the plan or raise the cap, or wait.',
-        quotaOpenConsole: 'Open Plan & Credits',
+        quotaOpenConsole: 'Open the plan page',
         quotaClose: 'Close',
         quotaWorkspace: 'this team',
         quotaHours: '{n} hours',
@@ -1142,7 +1207,6 @@ window.__ModuleLoader__.load({
         paChoose: 'Choose {name}',
         paChooseYear: 'Choose {name} · {total} a year',
         paCurrent: 'Your current plan',
-        paChange: 'Change plan',
         paOpening: 'Opening…',
         paMore: 'Need more?',
         paRate: '{price} = {budget} of budget',
@@ -1234,6 +1298,72 @@ window.__ModuleLoader__.load({
         paErrNoTopup: 'Extra budget cannot be used on this account.',
         paErrRefused: 'The server refuses this purchase. Check your choice, then try again.',
         paErrFailed: 'That did not work. Try again.',
+        paAskLevel: 'Switch to {name}?',
+        paAskYear: 'Pay {name} yearly?',
+        paAskMonth: 'Pay {name} monthly?',
+        paRowToday: 'Charged today',
+        paOnCard: '{price} (card •••• {last4})',
+        paRowThen: 'Then',
+        paEveryMonth: '{price} every month',
+        paEveryYear: '{price} every year',
+        paRowNow: 'From now on',
+        paEachMonthPrice: '{price} a month',
+        paEachYear: '{price} a year',
+        paAskStops: 'Your subscription stops on {date}: this change does not restart it.',
+        paKeep: 'Keep {name}',
+        paKeepYear: 'Keep yearly',
+        paKeepMonth: 'Keep monthly',
+        paRenewalStopping: 'Your subscription already stops on {date}. After that date, take the monthly plan.',
+        paRenewalOn: 'A switch to monthly cannot be scheduled. Stop your subscription: you keep it until {date}, then take the monthly plan.',
+        paRenewal: 'A switch to monthly cannot be scheduled. Stop your subscription, then take the monthly plan once it has ended.',
+        paRenewalStop: 'See how to stop',
+        paDoYear: 'Switch to yearly',
+        paDoMonth: 'Switch to monthly',
+        paDoLevel: 'Switch to {name}',
+        paChangeNotNow: 'This change is not possible right now. Nothing was charged.',
+        paNoRefund: 'The change applies at once. What you have already paid for {name} is not refunded.',
+        paPayYear: 'Pay {price} and switch to yearly',
+        paPayMonth: 'Pay {price} and switch to monthly',
+        paPayLevel: 'Pay {price} and switch to {name}',
+        paChNone: 'You no longer have a subscription. Choose a plan.',
+        paChElsewhere: 'This subscription is not managed here.',
+        paChPastDue: 'A payment was refused. Change your card first.',
+        paChSame: 'You already have this plan.',
+        paChBusy: 'A change is already in progress. Try again in a moment.',
+        paChDeclined: 'Your card was declined. Nothing changed.',
+        paChBank: 'Your bank asks for a confirmation that cannot be done here. Nothing changed. Try another card.',
+        paChUnsupported: 'Changing plans is not possible with this server yet.',
+        paChRefused: 'This change cannot be made here.',
+        paChUnknown: 'No answer came back: the change may have been made. Look at your subscription before trying again.',
+        paChPreviewFailed: 'The amount could not be worked out. Try again.',
+        paRecalc: 'The amount was worked out again. Check it before going on.',
+        paCalculating: 'Working out the amount…',
+        paChanging: 'Changing…',
+        paChCard: 'Change card',
+        paChLook: 'See my subscription',
+        paDoneChange: 'Done: you are on {name}',
+        bgAdd: 'Add budget (from {price})',
+        bgKey: 'Use my own API key (billed apart)',
+        bgGiftOver: 'Your free budget is used up',
+        bgNone: 'Your budget is used up',
+        bgOverText: 'To go on, take a plan or add budget.',
+        bgLow: 'You have {left} of free budget left.',
+        bgLowText: 'To go on after that, choose a plan or add budget.',
+        bgLater: 'Later',
+        bgPaused: 'Short pause: a lot of use in a short time',
+        bgPausedAt: 'Kaby comes back on its own at {time}.',
+        bgPausedUntil: 'Kaby comes back on its own on {date}.',
+        bgPausedText: 'Kaby comes back on its own a little later.',
+        bgOut: 'Your AI budget is used up',
+        bgOutBack: 'It starts to come back on {date}.',
+        bgOutText: 'It does not come back on its own.',
+        bgRestBoth: 'Your online computer and your apps still work.',
+        bgRestCloud: 'Your online computer still works.',
+        bgRestApps: 'Your apps still work.',
+        bgLineGift: 'Free budget: {left} left',
+        bgLineAdded: 'Added budget: {left} left',
+        bgLineAi: 'AI budget: {left} left',
+        bgAlert: 'Your budget',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
         kySub: 'What Kybernos keeps on this computer.',
@@ -1253,8 +1383,8 @@ window.__ModuleLoader__.load({
         myaLeft: '{n}% of your {window} allowance is left.',
         myaUsedUp: 'Allowance used up.',
         myaNoAllowance: 'No included allowance.',
-        myaOnCredit: 'No included allowance: your calls use your credit.',
-        myaUsedOnCredit: 'Your {window} allowance is used up: your calls use your credit.',
+        myaOnCredit: 'No budget included each month: your added budget pays.',
+        myaUsedOnCredit: 'Your {window} limit is reached: your added budget pays.',
         myaPlanUnknown: 'Your plan could not be read.',
         myaPlanWeb: 'Your plan is managed on the web.',
         myaManage: 'Manage',
@@ -1301,10 +1431,10 @@ window.__ModuleLoader__.load({
         rfpRunning: 'Offer running',
         rfpOkTitle: 'The code was accepted',
         rfpOffTitle: 'No referral offer can be used right now',
-        rfpOffer: 'You and the person you invite may each get {amount} of credit',
-        rfpForever: 'The credit does not expire.',
-        rfpValid1: 'The credit lasts 1 day.',
-        rfpValid: 'The credit lasts {days} days.',
+        rfpOffer: 'You and the person you invite may each get {amount} of budget',
+        rfpForever: 'The budget does not expire.',
+        rfpValid1: 'The budget lasts 1 day.',
+        rfpValid: 'The budget lasts {days} days.',
         rfpEnds: 'The offer runs until {date}.',
         rfpLimits: 'Limits apply.',
         rfpCapped: 'Using your code earns nothing at the moment.',
@@ -1323,8 +1453,8 @@ window.__ModuleLoader__.load({
         rfpCopyFailed: 'Copying did not work here. The text is selected: copy it with your keyboard.',
         rfpBrought: 'What your code brought',
         rfpNobody: 'Nobody has used your code yet.',
-        rfpUsed1: '1 person used it · {amount} of credit earned.',
-        rfpUsed: '{n} people used it · {amount} of credit earned.',
+        rfpUsed1: '1 person used it · {amount} of budget earned.',
+        rfpUsed: '{n} people used it · {amount} of budget earned.',
         rfpGone: 'Deleted account',
         rfpUsedOn: 'Used your code on {date}',
         rfpMore: 'and {n} more',
@@ -1335,20 +1465,20 @@ window.__ModuleLoader__.load({
         rfpHaveDo: 'Use this code',
         rfpHaveEmpty: 'Type the code first.',
         rfpUsing: 'Using the code…',
-        rfpOk: '{amount} of credit was added to your account, and the same to the person the code belongs to.',
-        rfpOkUntil: 'The credit can be used until {date}.',
+        rfpOk: '{amount} of budget was added to your account, and the same to the person the code belongs to.',
+        rfpOkUntil: 'The budget can be used until {date}.',
         rfpErrInvalid: 'That code cannot be used. Check that you typed it right; if you did, it is not one you can use.',
         rfpErrEmail: 'This e-mail address is not accepted for referral rewards. To receive one, use an address you keep (not a throw-away one).',
         rfpErrVerify: 'Confirm your e-mail address first, then use the code.',
-        rfpErrNotNew: 'A code can only be used soon after an account is created, and this account is past that. Nothing was credited.',
+        rfpErrNotNew: 'A code can only be used soon after an account is created, and this account is past that. Nothing was added.',
         rfpErrAlready: 'A code has already been used for this account or this e-mail address, and it can be used only once.',
-        rfpErrNoOffer: 'When you tried, no referral offer was running, so nothing was credited and nothing was used up.',
-        rfpErrExhausted: 'When you tried, the offer had no place left, so nothing was credited and nothing was used up.',
-        rfpErrDaily: 'Today’s limit of referral rewards has been reached, so nothing was credited. Try again later.',
-        rfpErrCap: 'This code has already brought as many people as it may, so nothing was credited.',
-        rfpErrNetwork: 'This code cannot be used from this connection, so nothing was credited.',
+        rfpErrNoOffer: 'When you tried, no referral offer was running, so nothing was added and nothing was used up.',
+        rfpErrExhausted: 'When you tried, the offer had no place left, so nothing was added and nothing was used up.',
+        rfpErrDaily: 'Today’s limit of referral rewards has been reached, so nothing was added. Try again later.',
+        rfpErrCap: 'This code has already brought as many people as it may, so nothing was added.',
+        rfpErrNetwork: 'This code cannot be used from this connection, so nothing was added.',
         rfpErrRate: 'Too many tries with referral codes. Wait a while (up to an hour) before trying again.',
-        rfpErrBusy: 'Rewards are being paid out right now, so nothing was credited. Try again in a moment.',
+        rfpErrBusy: 'Rewards are being paid out right now, so nothing was added. Try again in a moment.',
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
@@ -1783,6 +1913,12 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay-rows dd{margin:0;font-size:14px;font-weight:700;text-align:end}
 .kbpay-spin{width:66px;height:66px;border:5px solid var(--dsw-alias-border-l3, #45453f);border-top-color:var(--dsw-alias-state-warn-primary, #e0a33e);border-radius:50%;corner-shape:round;animation:kbpay-turn 1.1s linear infinite}
 .kbpay-tick{display:flex;align-items:center;justify-content:center;width:66px;height:66px;border-radius:50%;corner-shape:round;background:color-mix(in srgb, var(--dsw-alias-state-success-primary, #8fd19e) 55%, #000);color:#fff;font-size:32px;font-weight:700}
+/* The question of a change of plan, over the offers. */
+.kbpay-veil{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.6)}
+.kbpay-ask{width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:22px;border:1px solid var(--dsw-alias-border-l2, #3a3a35);border-radius:12px;background:var(--dsw-alias-bg-base, #262624);text-align:start}
+.kbpay-ask:focus{outline:none}
+.kbpay-ask .kbpay-rows{background:transparent}
+.kbpay-ask .kbpay-askerr{overflow-wrap:anywhere}
 @keyframes kbpay-turn{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.kbpay-spin{animation:none}}
 .kbpay a:focus-visible,.kbpay button:focus-visible,.kbpay input:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
@@ -1810,6 +1946,18 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbqn-text{flex:1 1 auto;min-width:0}
 .kbqn-act{flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:transparent;color:inherit;border-radius:10px;padding:5px 10px;font:inherit;cursor:pointer;white-space:nowrap}
 .kbtr{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.kbba{position:relative;width:calc(100% - 32px);max-width:calc(var(--dsh-chat-content-width, 716px) + 32px);margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;border:1px solid var(--dsw-alias-border-l2, #3a3a35);border-radius:14px;background:var(--dsw-alias-bg-layer-2, #252523);color:var(--dsw-alias-label-primary, #f2f1ea);text-align:start}
+.kbba[data-tone="warn"]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 40%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 6%, var(--dsw-alias-bg-base, #262624))}
+.kbba[data-tone="bad"]{border-color:color-mix(in srgb, #d92d20 50%, transparent);background:color-mix(in srgb, #d92d20 8%, var(--dsw-alias-bg-base, #262624))}
+.kbba p{margin:0;padding:0;text-indent:0;overflow-wrap:anywhere}
+.kbba .kbba-title{font-size:14px;font-weight:700}
+.kbba .kbba-text{font-size:13px;color:var(--dsw-alias-label-secondary, #b9b7ae)}
+.kbba-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:2px}
+.kbba-btn{flex:1 1 200px;min-height:36px;padding:6px 14px;border:1px solid var(--dsw-alias-border-l3, #55554e);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer}
+.kbba-btn[data-tone="main"]{border-color:#d92d20;background:#d92d20;color:#fff;font-weight:700}
+.kbba-link{align-self:flex-start;min-height:32px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;text-decoration:underline;text-align:start;cursor:pointer}
+.kbba button:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+@media (max-width:700px){.kbba-btn,.kbba-link{min-height:44px}}
 .kbtr-act{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:transparent;color:inherit;border-radius:10px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
 .kbtr-act:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.14))}
 .kbqn-act:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.14))}
@@ -2173,7 +2321,7 @@ ${PADLOCK_CSS}
     /** The plan as the person reads it, in the footer card, the menu and the account card: the name, « No plan » for a team without one, « — » when it is not known. */
     const planNameOf = (state, user, t) => {
       const info = planDeEspace(state, user)
-      return info.none === true ? t('planNone') : (info.label !== null ? info.label : t('none'))
+      return info.none === true ? t('planNone') : (info.label === null ? t('none') : (info.free === true ? t('paFree') : info.label))
     }
     /** The member's own extra budget (kybernos-server ADR 0066) as the account card words it: the figure, and the hint with the part each pot took. Null where the plan carries none
      *  (a personal space, an older server). A cap of 0 is a real answer, said as « none », since it is the default. */
@@ -2300,11 +2448,11 @@ ${PADLOCK_CSS}
 
     // <subscription-words>
     // « My subscription »: what the page draws from the host's answer (subscription.mjs). Pure. A sentence is [key, blanks]; a blank is a word, or
-    // { m, c } money, { d } a date, { t } a date and an hour, { k } another sentence: the page words them in the person's language.
+    // { m, c } money, { d } a date, { t } a date and an hour, { h } an hour alone, { k } another sentence: the page words them in the person's language.
     const SUB_ERRORS = {
       unsupported: 'suUnsupported', network: 'suErrNetwork', injoignable: 'suErrNetwork', billing_disabled: 'suErrDisabled', forbidden: 'suErrForbidden', rate_limited: 'suErrRate',
       provider: 'suErrProvider', payment_provider_error: 'suErrProvider', payment_past_due: 'suErrPastDue', change_in_progress: 'suErrBusy', no_subscription: 'suErrNone',
-      not_billed_here: 'suErrElsewhere', session_ended: 'suErrEnded', not_connected: 'suErrEnded', 'non connecte': 'suErrEnded',
+      not_billed_here: 'suErrElsewhere', managed_on_web: 'suErrElsewhere', session_ended: 'suErrEnded', not_connected: 'suErrEnded', 'non connecte': 'suErrEnded',
     }
     const subErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : ''; return Object.prototype.hasOwnProperty.call(SUB_ERRORS, error) ? SUB_ERRORS[error] : 'suErrFailed' }
     const SUB_POTS = { models: 'suPotModels', cloud: 'suPotCloud', connectors: 'suPotConnectors' }
@@ -2416,7 +2564,7 @@ ${PADLOCK_CSS}
     const PAY_ERRORS = {
       network: 'paErrNetwork', unsupported: 'paErrUnsupported', billing_disabled: 'paErrDisabled', forbidden: 'paErrForbidden', rate_limited: 'paErrRate', provider: 'paErrProvider',
       session_ended: 'paErrEnded', not_connected: 'paErrEnded', no_personal_space: 'paErrNoSpace', subscription_exists: 'paErrSubscribed', currency_locked: 'paErrCurrency',
-      topup_not_usable: 'paErrNoTopup', refused: 'paErrRefused', not_found: 'paErrRefused',
+      topup_not_usable: 'paErrNoTopup', refused: 'paErrRefused', not_found: 'paErrRefused', managed_on_web: 'paChElsewhere',
     }
     const payErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : 'network'; return Object.prototype.hasOwnProperty.call(PAY_ERRORS, error) ? PAY_ERRORS[error] : 'paErrFailed' }
     /** The short line under a level's name, for the levels the app has words for. */
@@ -2479,11 +2627,12 @@ ${PADLOCK_CSS}
         if (times >= 1.4) features.push({ line: ['paTimes', { times: { n: times } }], note: null })
         if (first.features.every((f) => level.features.indexOf(f) >= 0)) features.push({ line: ['paAllOf', { name: payName(first.names, language) }], note: null })
       }
-      const mine = (who === 'web' || who === 'failed' || who === 'elsewhere') && sub.level_key === level.key && (sub.plan_key === null || sub.plan_key === offers.individual.key) && (sub.interval === null || sub.interval === interval)
+      const here = (who === 'web' || who === 'failed' || who === 'elsewhere') && sub.level_key === level.key && (sub.plan_key === null || sub.plan_key === offers.individual.key)
+      const mine = here && (sub.interval === null || sub.interval === interval)
       const tone = i === 0 ? 'main' : 'line'
       let button
       if (mine) button = { id: 'current', tone: 'plain', label: ['paCurrent', {}], disabled: true }
-      else if (who === 'web') button = { id: 'change', tone, label: ['paChange', {}], disabled: sub.actions.change !== true }
+      else if (who === 'web') button = { id: 'change', tone, label: here ? [interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name }], disabled: sub.actions.change !== true }
       else button = { id: 'buy', tone, label: year !== null ? ['paChooseYear', { name, total: year }] : ['paChoose', { name }], disabled: offers.sells !== true || who === 'failed' || who === 'elsewhere' }
       return {
         id: level.key, free: false, first: i === 0, current: mine, name: ['paValue', { value: name }], tagline: PAY_TAGLINES[level.key] !== undefined ? [PAY_TAGLINES[level.key], {}] : null,
@@ -2600,7 +2749,7 @@ ${PADLOCK_CSS}
         }
       }
       const rows = []
-      if (order !== null && order.budgets !== undefined) {
+      if (order !== null && order.budgets !== undefined && order.budgets !== null) {
         const b = order.budgets
         rows.push({ id: 'budget', name: ['paRowEachMonth', {}], value: ['paOfBudget', { total: payMoney(payIncluded(b), 'USD') }] })
         for (const [id, key, v] of [['models', 'paRowModels', b.models], ['cloud', 'paRowCloud', b.cloud], ['apps', 'paRowApps', b.connectors]]) rows.push({ id, name: [key, {}], value: ['paValue', { value: payUsd(v) }] })
@@ -2608,7 +2757,7 @@ ${PADLOCK_CSS}
       const next = sub !== null && sub !== undefined ? sub.next_payment : null
       if (next !== null && next !== undefined && next.amount !== null && next.currency !== null) rows.push({ id: 'next', name: ['paRowNext', {}], value: ['paOnDate', { price: { m: next.amount, c: next.currency }, date: { d: next.date } }] })
       const name = order !== null && typeof order.name === 'string' ? order.name : (sub !== null && sub !== undefined && sub.name !== null ? sub.name : null)
-      return { title: name !== null ? ['paDoneSub', { name }] : ['paDoneSubPlain', {}], rows, note: null }
+      return { title: name !== null ? [paid.kind === 'change' ? 'paDoneChange' : 'paDoneSub', { name }] : ['paDoneSubPlain', {}], rows, note: null }
     }
     /** The payment whose page is open, kept in this browser so that coming back shows it instead of selling it a second time. A day at most. */
     const PAY_STORE = 'kybernos-cloud.payment'
@@ -2624,6 +2773,152 @@ ${PADLOCK_CSS}
     /** Until when the page asks by itself: a little past the end of the payment page. */
     const payAsksUntil = (pending) => { const end = typeof pending.expires_at === 'string' ? Date.parse(pending.expires_at) : NaN; return (Number.isFinite(end) ? end : pending.at + 35 * 60000) + 120000 }
     // </pay-words>
+    // <change-words>
+    // A change of level or of rhythm (pay.mjs, contract § 3): the question asked before the card is touched, and what a refusal says. Pure, same sentences as <pay-words>.
+    const payCardTail = (card) => (card !== null && card !== undefined && typeof card.last4 === 'string' ? card.last4 : null)
+    /** The question of a previewed change. `card`: the saved card, or null when it is not known. */
+    const payChange = (preview, card) => {
+      const { from, to, currency, rule } = preview
+      const sameLevel = from.component === to.component
+      const price = { m: preview.next_payment !== null && preview.next_payment.amount !== null ? preview.next_payment.amount : to.price, c: currency }
+      const budgets = to.budgets !== null
+        ? { id: 'budgets', name: ['paRowEachMonth', {}], value: ['paSplit', { models: payUsd(to.budgets.models), cloud: payUsd(to.budgets.cloud), apps: payUsd(to.budgets.connectors) }] }
+        : null
+      const title = sameLevel ? [to.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name: to.name }] : ['paAskLevel', { name: to.name }]
+      const stops = preview.ends_at !== null ? ['paAskStops', { date: { d: preview.ends_at } }] : null
+      const keep = sameLevel ? [from.interval === 'year' ? 'paKeepYear' : 'paKeepMonth', {}] : ['paKeep', { name: from.name }]
+      if (rule === 'at_renewal') {
+        const until = preview.next_payment !== null ? preview.next_payment.date : preview.ends_at
+        const notes = preview.ends_at !== null
+          ? [['paRenewalStopping', { date: { d: preview.ends_at } }]]
+          : [until !== null ? ['paRenewalOn', { date: { d: until } }] : ['paRenewal', {}]]
+        return { rule, title, rows: [], notes, minor: false, main: { id: 'keep', label: keep }, other: preview.ends_at !== null ? null : { id: 'stop', label: ['paRenewalStop', {}] } }
+      }
+      const word = sameLevel ? [to.interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name: to.name }]
+      if (preview.can_apply !== true) return { rule, title, rows: [], notes: [['paChangeNotNow', {}]], minor: false, main: { id: 'keep', label: keep }, other: null }
+      if (rule === 'no_refund') {
+        const rows = [{ id: 'now', name: ['paRowNow', {}], value: [to.interval === 'year' ? 'paEachYear' : 'paEachMonthPrice', { price: { m: to.price, c: currency } }] }]
+        if (budgets !== null) rows.push(budgets)
+        // Going down: staying is the red button (mock-up screen 32).
+        return { rule, title, rows, notes: [['paNoRefund', { name: from.name }]].concat(stops !== null ? [stops] : []), minor: false, main: { id: 'keep', label: keep }, other: { id: 'apply', label: word } }
+      }
+      const charge = { m: preview.charge_now, c: currency }
+      const last4 = payCardTail(card)
+      const rows = [{ id: 'today', name: ['paRowToday', {}], value: last4 !== null ? ['paOnCard', { price: charge, last4 }] : ['paValue', { value: charge }] },
+        { id: 'then', name: ['paRowThen', {}], value: [to.interval === 'year' ? 'paEveryYear' : 'paEveryMonth', { price }] }]
+      if (budgets !== null) rows.push(budgets)
+      const free = !(Number(preview.charge_now) > 0)
+      return {
+        rule, title, rows, notes: stops !== null ? [stops] : [], minor: !free,
+        main: { id: 'apply', label: free ? word : [sameLevel ? (to.interval === 'year' ? 'paPayYear' : 'paPayMonth') : 'paPayLevel', { price: charge, name: to.name }] },
+        other: { id: 'keep', label: keep },
+      }
+    }
+    /** What a refused (or unanswered) change says. `applying`: the card had already been asked to pay when it failed. `act` is the one thing offered. */
+    const PAY_CHANGE_ERRORS = {
+      no_subscription: ['paChNone', 'reload'], not_billed_here: ['paChElsewhere', 'reload'], payment_past_due: ['paChPastDue', 'card'], no_change: ['paChSame', 'reload'],
+      change_in_progress: ['paChBusy', 'retry'], payment_declined: ['paChDeclined', 'card'], payment_authentication_required: ['paChBank', 'card'],
+      session_ended: ['paErrEnded', null], not_connected: ['paErrEnded', null], rate_limited: ['paErrRate', 'retry'], forbidden: ['paErrForbidden', null],
+      billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paChElsewhere', 'web'],
+      interval_change_at_renewal: ['paRenewal', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
+    }
+    const payChangeError = (res, applying) => {
+      const error = res !== null && res !== undefined ? String(res.error) : 'network'
+      if (Object.prototype.hasOwnProperty.call(PAY_CHANGE_ERRORS, error)) { const [key, act] = PAY_CHANGE_ERRORS[error]; return { text: [key, {}], act } }
+      // No answer, or the payment provider's: after the button, nothing says that nothing happened (contract § 2).
+      if (applying === true) return { text: ['paChUnknown', {}], act: 'look' }
+      return { text: ['paChPreviewFailed', {}], act: 'retry' }
+    }
+    // </change-words>
+    // <budget-words>
+    // What is left of a person's own budgets (contract § 5), as the alert above the composer and the menu's line say it. Pure; sentences as in <pay-words>.
+    // A Free account is `billed: true` with budgets of nothing (« 100 % used »): what it has left is read from `welcome` and `added`, never from a share.
+    const BUDGET_LOW_SHARE = 0.2
+    const budgetModels = (budgets) => (budgets !== null && budgets !== undefined && budgets.billed === true ? budgets.pots.filter((p) => p.key === 'models')[0] || null : null)
+    const budgetPot = (budgets, key) => budgets.pots.filter((p) => p.key === key)[0] || null
+    /** No plan budget at all: Free, where only the welcome or the added budget pays. */
+    const budgetFree = (models) => models.month !== null && !(Number(models.month.limit) > 0)
+    const budgetUsd = (cents) => ({ m: (cents / 100).toFixed(2), c: 'USD' })
+    /** The welcome budget that can still be spent, in cents. */
+    const budgetGift = (budgets, now) => (budgets.welcome !== null && (budgets.welcome.expires_at === null || subAhead(budgets.welcome.expires_at, now)) ? subCents(budgets.welcome.remaining) : 0)
+    /**
+     * The alert above the composer, or null. `view`: the host's answer (`budgets`, `level` the person's level key or null, `up` the next level's name or null,
+     * `topup` the smallest top-up { price, currency } or null); `dismissed`: the welcome budget « Later » was answered for.
+     */
+    const budgetAlert = (view, now, dismissed) => {
+      const models = view !== null && view !== undefined ? budgetModels(view.budgets) : null
+      if (models === null) return null
+      const budgets = view.budgets
+      const free = budgetFree(models)
+      const add = (tone) => (models.topup_helps === true && view.topup !== null ? { id: 'topup', tone, label: ['bgAdd', { price: { m: view.topup.price, c: view.topup.currency } }] } : null)
+      const up = (tone) => (!free && view.up !== null ? { id: 'plans', tone, level: view.up.key, label: ['paDoLevel', { name: view.up.name }] } : null)
+      const key = { id: 'key', tone: 'plain', label: ['bgKey', {}] }
+      const list = (items) => items.filter((x) => x !== null)
+      if (free) {
+        if (models.state === 'exhausted') {
+          const gift = budgets.welcome !== null
+          const actions = list([{ id: 'plans', tone: 'main', label: ['menuPlanCta', {}] }, add('plain')])
+          return { kind: 'over', tone: 'plain', title: [gift ? 'bgGiftOver' : 'bgNone', {}], text: ['bgOverText', {}], actions, link: key }
+        }
+        const left = budgetGift(budgets, now)
+        const granted = budgets.welcome !== null ? subCents(budgets.welcome.granted) : 0
+        const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
+        // Only the welcome budget is running low: a person who bought budget has more than it.
+        if (left > 0 && granted > 0 && left < granted * BUDGET_LOW_SHARE && extra <= left) {
+          const id = String(budgets.welcome.expires_at)
+          if (dismissed === id) return null
+          return { kind: 'low', tone: 'warn', title: ['bgLow', { left: budgetUsd(left) }], text: ['bgLowText', {}], actions: [{ id: 'plans', tone: 'main', label: ['menuPlanCta', {}] }, { id: 'later', tone: 'plain', label: ['bgLater', {}], dismiss: id }], link: null }
+        }
+        return null
+      }
+      const back = subAhead(models.returns_at, now) ? models.returns_at : null
+      if (models.state === 'paused') {
+        const actions = list([add('plain'), up('plain'), key])
+        const today = back !== null && new Date(back).toDateString() === new Date(now).toDateString()
+        const text = back === null ? ['bgPausedText', {}] : (today ? ['bgPausedAt', { time: { h: back } }] : ['bgPausedUntil', { date: { t: back } }])
+        return { kind: 'paused', tone: 'warn', title: ['bgPaused', {}], text, actions, link: null }
+      }
+      if (models.state !== 'exhausted') return null
+      const others = ['cloud', 'connectors'].filter((k) => { const p = budgetPot(budgets, k); return p !== null && (p.state === 'ok' || p.state === 'added') })
+      const rest = others.length === 2 ? ['bgRestBoth', {}] : (others[0] === 'cloud' ? ['bgRestCloud', {}] : (others[0] === 'connectors' ? ['bgRestApps', {}] : null))
+      const first = add('main')
+      const second = up(first === null ? 'main' : 'plain')
+      const actions = list([first, second])
+      return { kind: 'out', tone: 'bad', title: ['bgOut', {}], text: back !== null ? ['bgOutBack', { date: { d: back } }] : ['bgOutText', {}], rest, actions: actions.length > 0 ? actions : [key], link: null }
+    }
+    /** What `budgetAlert` reads, from the budgets and, once they were read, the offers and the subscription (the host's answers, or null): the smallest top-up on sale, and the
+     *  next level up for a subscriber who may change here. */
+    const budgetView = (budgets, offers, sub, language, preferred) => {
+      let up = null
+      let topup = null
+      if (offers !== null && offers.sells === true) {
+        const currency = payCurrency(offers, sub, null, preferred).currency
+        const pack = offers.topup
+        if (pack !== null && pack.prices[currency] !== undefined) topup = { price: (payCents(pack.prices[currency].once) * pack.min / 100).toFixed(2), currency }
+        if (sub !== null && sub.managed_by === 'web' && sub.actions.change === true && offers.individual !== null) {
+          const levels = offers.individual.levels
+          const at = levels.map((l) => l.key).indexOf(sub.level_key)
+          if (at >= 0 && levels[at + 1] !== undefined) up = { key: levels[at + 1].key, name: payName(levels[at + 1].names, language) }
+        }
+      }
+      return { budgets, up, topup }
+    }
+    /** The menu's line under the plan: what is left, in dollars. Null when the account has no budgets. */
+    const budgetLine = (view, now) => {
+      const models = view !== null && view !== undefined ? budgetModels(view.budgets) : null
+      if (models === null) return null
+      const budgets = view.budgets
+      const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
+      if (budgetFree(models)) {
+        const gift = budgetGift(budgets, now)
+        if (extra > gift) return ['bgLineAdded', { left: budgetUsd(extra) }]
+        return budgets.welcome !== null ? ['bgLineGift', { left: budgetUsd(gift) }] : ['bgLineAdded', { left: budgetUsd(extra) }]
+      }
+      if (models.state === 'added') return ['bgLineAdded', { left: budgetUsd(extra) }]
+      if (models.month === null) return null
+      return ['bgLineAi', { left: budgetUsd(Math.max(0, subCents(models.month.limit) - subCents(models.month.spent))) }]
+    }
+    // </budget-words>
 
     /** Local base path of the host half's routes (same computation as kybernos-plugin). */
     const apiBase = () => {
@@ -3530,7 +3825,7 @@ ${PADLOCK_CSS}
               h(Row, { label: t('email'), value: user.email || t('none') }),
               // The plan of the ACTIVE team, as the footer chip says it (the profile's `plan` is the account's word and reads « team » as soon as the person is in
               // any team, next to a chip that says « Solo Studio »): the card said « Plan team » for a personal Solo Studio space right after the pairing.
-              h(Row, { label: t('plan'), value: (st.space_plan !== undefined && st.space_plan !== null && st.space_plan.key === 'none' ? t('planNone') : null) || (st.space_plan !== undefined && st.space_plan !== null && typeof st.space_plan.label === 'string' && st.space_plan.label !== '' ? st.space_plan.label : null) || user.plan || t('none') }),
+              h(Row, { label: t('plan'), value: planNameOf(st, user, t) }),
               h(ExtraRow, { extra: st.space_plan !== undefined && st.space_plan !== null ? st.space_plan.extra : null })))
             body.push(h('div', { key: 'wl' },
               h('div', { className: 'kbc-note', style: { marginTop: '12px' } }, t('workspaces')),
@@ -3585,7 +3880,7 @@ ${PADLOCK_CSS}
             const mine = summary !== null && summary.spaces !== null && typeof summary.spaces === 'object' ? summary.spaces[w.id] : undefined
             const live = w.id === actif && quota !== null
             const facts = mine !== undefined || live ? Object.assign({}, mine, live ? { usage: quota.usage } : {}) : null
-            const planLabel = w.id === actif ? planNameOf(st, user, t) : (mine !== undefined && mine.plan !== null && mine.plan !== undefined && typeof mine.plan.label === 'string' ? mine.plan.label : '')
+            const planLabel = w.id === actif ? planNameOf(st, user, t) : (mine !== undefined && mine.plan !== null && mine.plan !== undefined && typeof mine.plan.label === 'string' ? (mine.plan.key === 'free' ? t('paFree') : mine.plan.label) : '')
             return spaceRowOf(w, { t: t, facts: facts, activeId: actif, userName: displayName(user).value, planLabel: planLabel, skew: live ? quotaSkew(quota) : quotaSkew(summary) })
           })
           const busy = props.busy === true
@@ -4229,8 +4524,8 @@ ${PADLOCK_CSS}
         }
         const kbDate = (iso, how) => {
           const d = new Date(iso)
-          const parts = how === 'hour' ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long' }
-          if (how === 'year' || d.getFullYear() !== new Date().getFullYear()) parts.year = 'numeric'
+          const parts = how === 'clock' ? { hour: '2-digit', minute: '2-digit' } : (how === 'hour' ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long' })
+          if (how !== 'clock' && (how === 'year' || d.getFullYear() !== new Date().getFullYear())) parts.year = 'numeric'
           try { return new Intl.DateTimeFormat(upLocale(), parts).format(d) } catch (e) { return String(iso).slice(0, 10) }
         }
         const kbWord = (v) => {
@@ -4239,11 +4534,37 @@ ${PADLOCK_CSS}
           if (v.d !== undefined) return kbDate(v.d)
           if (v.t !== undefined) return kbDate(v.t, 'hour')
           if (v.y !== undefined) return kbDate(v.y, 'year')
+          if (v.h !== undefined) return kbDate(v.h, 'clock')
           if (v.n !== undefined) return Number(v.n).toLocaleString(upLocale())
           return t(v.k)
         }
         /** A sentence of <subscription-words> or <pay-words>, [key, blanks], in the person's language. */
         const kbSay = (sentence) => Object.keys(sentence[1]).reduce((text, k) => text.split('{' + k + '}').join(kbWord(sentence[1][k])), t(sentence[0]))
+        // ── What is left of the person's own budgets: the alert above the message box and the account menu's line read the same answers ──
+        const BUDGET_EXTRA_MS = 600000
+        const budgetExtras = { offers: null, sub: null }
+        /** The offers and the subscription, asked only when an alert needs them, and kept ten minutes. Null when unread. */
+        const budgetExtra = async (which) => {
+          const kept = budgetExtras[which]
+          if (kept !== null && Date.now() - kept.at < BUDGET_EXTRA_MS) return kept.value
+          const r = await callLocal(which === 'offers' ? '/offers' : '/subscription', 'GET').catch(() => null)
+          const value = r !== null && r !== undefined && r.ok === true ? (which === 'offers' ? r.offers : r.subscription) : null
+          if (value !== null) budgetExtras[which] = { at: Date.now(), value }
+          return value
+        }
+        /** The host's budgets when they are the person's active space's, else null (signed out, a team, an older server). */
+        const readBudgets = async (fresh) => {
+          const r = await callLocal(fresh === true ? '/budgets?fresh=1' : '/budgets', 'GET').catch(() => null)
+          return r !== null && r !== undefined && r.ok === true && r.active === true ? r.budgets : null
+        }
+        const readBudgetAlert = async (fresh) => {
+          const budgets = await readBudgets(fresh)
+          if (budgets === null) return null
+          // Nothing to say whatever is on sale: the two other reads wait.
+          if (budgetAlert({ budgets, up: null, topup: null }, Date.now(), null) === null) return null
+          const [offers, sub] = await Promise.all([budgetExtra('offers'), budgetExtra('sub')])
+          return budgetView(budgets, offers, sub, lang(), offers !== null ? upDefaultCurrency(payCurrencies(offers)) : null)
+        }
         /** A full page covers the rest: Tab stays among the controls of `inside` (the page `home`, or a question over it). */
         const keepTabInside = (ev, home, inside) => {
           if (ev.key !== 'Tab' || home === null || inside === null) return
@@ -4273,6 +4594,11 @@ ${PADLOCK_CSS}
           const [link, setLink] = React.useState(null) // a payment page no browser could be opened for: its address, for this page only
           const [done, setDone] = React.useState(null) // { order, paid, sub }
           const [closed, setClosed] = React.useState('expired')
+          // The question of a change of plan: { body, title, view (the previewed amounts) | null, error: { text, act } | null, again, applying }
+          const [question, setQuestion] = React.useState(null)
+          const turnRef = React.useRef(0)
+          const presetRef = React.useRef(typeof props.preset === 'string' ? props.preset : null)
+          const askBoxRef = React.useRef(null)
           const liveRef = React.useRef(true)
           const boxRef = React.useRef(null)
           const checkingRef = React.useRef(null)
@@ -4300,8 +4626,8 @@ ${PADLOCK_CSS}
           const choose = (change) => setChoice((c) => Object.assign({}, c, change))
           const go = (next) => { setNote(null); setScreen(next) }
           const forget = () => { payWrite(payStorage(), null); setPending(null); setLink(null) }
-          const confirmed = (paid, order) => {
-            forget()
+          const confirmed = (paid, order) => { forget(); succeeded(paid, order) }
+          const succeeded = (paid, order) => {
             setBusy('')
             setDone({ order: order, paid: paid, sub: null })
             go('done')
@@ -4410,13 +4736,72 @@ ${PADLOCK_CSS}
             }
             callLocal('/billing/checkout/cancel', 'POST', { session_id: order.session_id }).then(answer, () => answer({ ok: false, error: 'network' }))
           }
+          /** A change of plan: the amount first, nothing changes until the button of the question that shows it. */
+          const preview = (body, title, again) => {
+            const turn = ++turnRef.current
+            setNote(null)
+            setQuestion({ body, title, view: null, error: null, again: again === true, applying: false })
+            const answer = (r) => {
+              if (liveRef.current !== true || turnRef.current !== turn) return
+              setQuestion({ body, title, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
+            }
+            callLocal('/billing/change/preview', 'POST', body).then(answer, () => answer({ ok: false, error: 'network' }))
+          }
+          const ask = (card) => {
+            if (busy !== '' || model === null) return
+            const name = payName(offers.individual.levels.filter((l) => l.key === card.id)[0].names, lang())
+            const same = sub.level_key === card.id
+            preview({ component: card.id, interval: model.interval }, same ? [model.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name }] : ['paAskLevel', { name }], false)
+          }
+          const apply = () => {
+            if (question === null || question.view === null || question.applying) return
+            const asking = question
+            const seen = asking.view
+            const turn = ++turnRef.current
+            setQuestion(Object.assign({}, asking, { applying: true, error: null }))
+            const answer = (r) => {
+              if (liveRef.current !== true || turnRef.current !== turn) return
+              if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets }); return }
+              // Too old, or dearer than what the button said: the new amount is asked, and shown before anything else.
+              if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }
+              setQuestion(Object.assign({}, asking, { applying: false, error: payChangeError(r, true) }))
+            }
+            const body = Object.assign({}, asking.body, { proration_date: seen.proration_date, max_charge: seen.charge_now, confirm: true })
+            callLocal('/billing/change', 'POST', body).then(answer, () => answer({ ok: false, error: 'network' }))
+          }
+          // While the card is being charged the question stays: closing it would lose the answer.
+          const closeQuestion = () => { if (question !== null && question.applying) return; turnRef.current += 1; setQuestion(null) }
+          /** The provider's page, where the card is changed. */
+          const openCard = () => {
+            closeQuestion()
+            setBusy('portal')
+            setNote(null)
+            const answer = (r) => {
+              if (liveRef.current !== true) return
+              setBusy('')
+              if (r.ok !== true) { setNote({ key: payErrorKey(r), bad: true }); return }
+              const here = handed(r)
+              setNote(here !== null ? { key: 'suPageHere', url: here } : { key: 'suPageOpened' })
+            }
+            callLocal('/billing/portal', 'POST', { open: true }).then(answer, () => answer({ ok: false, error: 'network' }))
+          }
+          // An alert that named a level (« Switch to Pro ») opens its question as soon as the offers are read, once.
+          React.useEffect(() => {
+            if (model === null || presetRef.current === null || screen !== 'offers') return
+            const card = model.cards.filter((c) => c.id === presetRef.current)[0]
+            presetRef.current = null
+            if (card !== undefined && card.button !== null && card.button.id === 'change' && card.button.disabled !== true) ask(card)
+          }, [model === null, screen])
           // The top-up screen goes back to the offers it came from; opened on its own, it closes.
           const back = () => { if (screen === 'topup' && props.screen !== 'topup') go('offers'); else props.onClose() }
           React.useEffect(() => {
-            const onKey = (ev) => { if (ev.key !== 'Escape') return; ev.stopPropagation(); back() }
+            // Escape leaves the question first, then the screen.
+            const onKey = (ev) => { if (ev.key !== 'Escape') return; ev.stopPropagation(); if (question !== null) closeQuestion(); else back() }
             window.addEventListener('keydown', onKey, true)
             return () => window.removeEventListener('keydown', onKey, true)
-          }, [screen, props.onClose])
+          }, [screen, props.onClose, question])
+          // A question with no button of its own yet takes the focus itself.
+          React.useEffect(() => { if (question !== null && question.view === null) { try { askBoxRef.current.focus() } catch (e) { /* not focusable */ } } }, [question === null ? null : (question.view === null ? 'wait' : 'read')])
 
           const title = (words) => h('h2', { key: 'title', id: 'kbpay-title' }, words)
           const line = (key, words, className) => h('p', { key: key, className: className === undefined ? 'kbpay-muted' : className }, words)
@@ -4424,7 +4809,7 @@ ${PADLOCK_CSS}
           const quiet = (kb, words, onClick) => h('button', { key: kb, type: 'button', className: 'kbpay-a', 'data-kb': 'pay-' + kb, disabled: busy !== '', onClick: onClick }, words)
           const minor = () => line('minor', t('paMinor'))
           const noteRow = () => (note === null ? null : h('div', { key: 'note', className: 'kbpay-note', 'data-bad': note.bad === true ? 'true' : 'false', 'data-kb': 'pay-note', role: note.bad === true ? 'alert' : 'status' },
-            h('p', null, t(note.key)),
+            h('p', null, note.url !== undefined ? h('a', { className: 'kbpay-a', href: note.url, target: '_blank', rel: 'noopener noreferrer' }, t(note.key)) : t(note.key)),
             note.action === 'mine' ? quiet('note-mine', t('paMine'), props.onMine) : null,
             note.action === 'web' && signedIn ? quiet('note-web', t('paOnWeb'), props.onWeb) : null))
           const switchCurrency = (other) => (other === null ? null : quiet('currency', other === 'USD' ? t('paInDollars') : (other === 'EUR' ? t('paInEuros') : kbSay(['paInOther', { currency: other }])), () => choose({ currency: other })))
@@ -4443,7 +4828,7 @@ ${PADLOCK_CSS}
               h('p', { className: 'kbpay-muted kbpay-charged' }, c.charged === null ? '' : kbSay(c.charged))),
             c.button === null ? h('div', { className: 'kbpay-nobtn' }) : h('button', {
               type: 'button', className: 'kbpay-btn', 'data-tone': c.button.tone, 'data-kb': 'pay-choose-' + c.id, disabled: busy !== '' || c.button.disabled === true,
-              onClick: () => { if (c.button.id === 'start') props.onSignIn(); else if (c.button.id === 'change') props.onWeb(); else if (c.button.id === 'buy') buy('buy:' + c.id, { level: c.id }) },
+              onClick: () => { if (c.button.id === 'start') props.onSignIn(); else if (c.button.id === 'change') ask(c); else if (c.button.id === 'buy') buy('buy:' + c.id, { level: c.id }) },
             }, busy === 'buy:' + c.id ? t('paOpening') : kbSay(c.button.label)),
             h('ul', null, c.features.map((f, i) => h('li', { key: i, 'data-main': f.note === null ? undefined : 'true' }, h('span', null, kbSay(f.line)), f.note === null ? null : h('small', null, kbSay(f.note))))))
 
@@ -4536,18 +4921,48 @@ ${PADLOCK_CSS}
             ? [title(t('paGoneTitle')), line('text', t('paGoneText')), button('mine', 'main', t('paMine'), props.onMine), quiet('offers', t('paSeeOffers'), () => { go('offers'); load() })]
             : [title(t('paClosedTitle')), line('text', t(closed === 'cancelled' ? 'paCancelledText' : 'paClosedText')), button('offers', 'main', t('paSeeOffers'), () => { go('offers'); load() })])
 
+          /** The question over the offers: what the change costs and does, then one of two buttons. */
+          const questionBox = () => {
+            if (question === null || screen !== 'offers') return null
+            const q = question
+            const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null) : null
+            const shut = (kb, tone, label, onClick, focus) => h('button', { key: kb, type: 'button', className: 'kbpay-btn', 'data-tone': tone, 'data-kb': 'pay-ask-' + kb, disabled: q.applying, autoFocus: focus === true, onClick: onClick }, label)
+            const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'stop' ? props.onStop : closeQuestion), c.id === 'keep'))
+            const fix = { retry: ['paRetry', () => preview(q.body, q.title, false)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
+            let inside
+            if (q.error !== null) {
+              const how = q.error.act !== null ? fix[q.error.act] : null
+              inside = [h('p', { key: 'error', className: 'kbpay-askerr', role: 'alert', 'data-kb': 'pay-ask-error' }, kbSay(q.error.text)), how === null ? null : shut(q.error.act, 'main', t(how[0]), how[1]), shut('close', 'plain', t('close'), closeQuestion, true)]
+            } else if (words === null) {
+              inside = [h('p', { key: 'wait', className: 'kbpay-muted', role: 'status' }, t('paCalculating')), shut('close', 'plain', t('close'), closeQuestion)]
+            } else {
+              inside = [
+                q.again ? h('p', { key: 'again', className: 'kbpay-strong', role: 'status', 'data-kb': 'pay-ask-again' }, t('paRecalc')) : null,
+                words.rows.length === 0 ? null : h('dl', { key: 'rows', className: 'kbpay-box kbpay-rows' }, words.rows.map((r) => h('div', { key: r.id, 'data-row': r.id }, h('dt', null, kbSay(r.name)), h('dd', null, kbSay(r.value))))),
+                words.notes.map((n) => h('p', { key: n[0], className: 'kbpay-muted' }, kbSay(n))),
+                words.minor ? minor() : null,
+                choice(words.main, 'main'),
+                choice(words.other, 'plain'),
+              ]
+            }
+            return h('div', { className: 'kbpay-veil', onClick: (ev) => { if (ev.target === ev.currentTarget) closeQuestion() } },
+              h('div', { className: 'kbpay-ask', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'kbpay-ask-title', 'data-kb': 'pay-ask', 'data-rule': words !== null ? words.rule : undefined, ref: askBoxRef, tabIndex: -1 },
+                h('h3', { id: 'kbpay-ask-title' }, words !== null ? kbSay(words.title) : kbSay(q.title)),
+                inside))
+          }
           const body = screen === 'offers' ? offersScreen() : (screen === 'topup' ? topupScreen() : (screen === 'wait' ? waitScreen() : (screen === 'done' && done !== null ? doneScreen() : endScreen())))
-          return onBody(h('div', { className: 'kbpay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbpay-title', 'data-kb': 'upgrade-dialog', 'data-screen': asked && screen === 'wait' ? 'notyet' : screen, ref: boxRef, tabIndex: -1, onKeyDown: (ev) => keepTabInside(ev, boxRef.current, boxRef.current) },
+          return onBody(h('div', { className: 'kbpay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbpay-title', 'data-kb': 'upgrade-dialog', 'data-screen': asked && screen === 'wait' ? 'notyet' : screen, ref: boxRef, tabIndex: -1, onKeyDown: (ev) => keepTabInside(ev, boxRef.current, question !== null && askBoxRef.current !== null ? askBoxRef.current : boxRef.current) },
             screen === 'topup'
               ? h('button', { type: 'button', className: 'kbpay-x kbpay-back', onClick: back, 'aria-label': t('paBack'), 'data-kb': 'pay-back' }, h('span', { 'aria-hidden': 'true' }, '←'))
               : h('button', { type: 'button', className: 'kbpay-x', onClick: props.onClose, 'aria-label': t('close'), 'data-kb': 'upgrade-close' }, '✕'),
-            h('div', { className: 'kbpay-page', 'data-column': screen === 'offers' ? 'false' : 'true' }, body)))
+            h('div', { className: 'kbpay-page', 'data-column': screen === 'offers' ? 'false' : 'true' }, body),
+            questionBox()))
         }
         // « My subscription » (approved screens 27, 28 and 33 to 35): one full page. The host reads the server (subscription.mjs); the words and what
         // is offered come from `subscriptionModel`. Offers and added budget are PayPage's; changing plan and deleting the account still open the website.
         const SubscriptionPage = (props) => {
           const [data, again] = useAccountRead('/subscription')
-          const [ask, setAsk] = React.useState(false)
+          const [ask, setAsk] = React.useState(props.stop === true)
           const [busy, setBusy] = React.useState('')
           const [note, setNote] = React.useState(null)
           const liveRef = React.useRef(true)
@@ -4571,7 +4986,7 @@ ${PADLOCK_CSS}
             if (busy !== '') return
             setBusy(what)
             setNote(null)
-            const failed = (res) => { setBusy(''); setAsk(false); setNote({ key: subErrorKey(res), bad: true }) }
+            const failed = (res) => { setBusy(''); setAsk(false); setNote({ key: subErrorKey(res), bad: true }); if (res !== null && res !== undefined && res.error === 'managed_on_web') toWeb() }
             callLocal(path, 'POST', payload).then((r) => {
               if (liveRef.current !== true) return
               if (r === null || r === undefined || r.ok !== true) { failed(r); return }
@@ -4588,7 +5003,7 @@ ${PADLOCK_CSS}
             }).catch(() => { if (liveRef.current === true) failed({ error: 'network' }) })
           }
           const press = (id) => {
-            if (id === 'plans') { props.onPlans('offers'); return }
+            if (id === 'plans' || id === 'change') { props.onPlans('offers'); return }
             if (id === 'budget') { props.onPlans('topup'); return }
             if (id === 'card' || id === 'invoices') { send('portal', '/billing/portal', { open: true }); return }
             if (id === 'resume') { send('resume', '/subscription/resume', {}); return }
@@ -4637,7 +5052,7 @@ ${PADLOCK_CSS}
           }
 
           let question = null
-          if (ask === true && view !== null) {
+          if (ask === true && view !== null && view.subscription.actions.stop === true) {
             const words = subStopWords(view.subscription)
             question = h('div', { className: 'kbmysub-veil', onClick: (ev) => { if (ev.target === ev.currentTarget) setAsk(false) } },
               h('div', { className: 'kbmysub-ask', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'kbmysub-ask-title', 'data-kb': 'sub-ask' },
@@ -4760,6 +5175,15 @@ ${PADLOCK_CSS}
           // once the pool is used up, « Add credits »; a member gets neither. A personal space shows one allowance bar and, on Free, « Upgrade ». Percent and bars only, never money.
           const card = planCardModel({ space: entry, planInfo: planInfo, title: plan, facts: props.quota, t: t })
           const closeThen = (fn) => () => { try { props.onClose() } catch (e) { /* closed */ } fn() }
+          // What is left of the person's own budgets, in dollars, read when the menu opens. Not in the app of a phone or tablet, which keeps its own meter.
+          const budgetsPair = React.useState(null)
+          React.useEffect(() => {
+            if (inPhoneApp === true || inApp === true) return undefined
+            let on = true
+            readBudgets(false).then((b) => { if (on === true) budgetsPair[1](b) }, () => null)
+            return () => { on = false }
+          }, [])
+          const left = card.team !== true && budgetsPair[0] !== null && typeof props.onSubscription === 'function' ? budgetLine({ budgets: budgetsPair[0] }, Date.now()) : null
           const cardAction = (id) => {
             if (id === 'manage') return h('button', { key: id, type: 'button', className: 'kbfp-mcta kbfp-mghost', 'data-kb': 'menu-plan-manage', onClick: closeThen(props.onSpace) }, t('planManage'))
             if (id === 'credits') return h('button', { key: id, type: 'button', className: 'kbfp-mcta', 'data-kb': 'menu-plan-credits', onClick: closeThen(props.onUpgradePage) }, t('planAddBudget'))
@@ -4789,9 +5213,11 @@ ${PADLOCK_CSS}
                 : null,
               h('small', { className: 'kbfp-mwinnote', 'data-full': r.full === true ? 'true' : undefined }, r.note))),
             // The plan's windows in full: the Usage page of Settings (mock-up of 2026-11-26), never a page of the server.
-            typeof props.onUsage === 'function' && props.quota !== null && props.quota !== undefined && props.quota.ok === true
-              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mitem kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, h(UsageIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, t('menuUsageLimits')))
-              : null)
+            left !== null
+              ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mitem kbfp-mlimits', 'data-kb': 'menu-budget', onClick: closeThen(props.onSubscription) }, h(UsageIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, kbSay(left)))
+              : (typeof props.onUsage === 'function' && props.quota !== null && props.quota !== undefined && props.quota.ok === true
+                ? h('button', { type: 'button', role: 'menuitem', className: 'kbfp-mitem kbfp-mlimits', 'data-kb': 'menu-usage-limits', onClick: closeThen(props.onUsage) }, h(UsageIcon, { size: 18 }), h('span', { className: 'kbfp-mlab' }, t('menuUsageLimits')))
+                : null))
 
           // Blocks separated by a rule: Teams (spaces, plan, team settings) ·
           // Account · Links, then Log out. An available update goes first.
@@ -5018,6 +5444,8 @@ ${PADLOCK_CSS}
           const cardRef = React.useRef(null)
           // Offers and payment (PayPage): null, or the screen it opens on.
           const [payScreen, setPayScreen] = React.useState(null)
+          // The level whose change is asked at once (an alert's « Switch to Pro »), or null.
+          const [payPreset, setPayPreset] = React.useState(null)
           const openOffersRef = React.useRef(null)
           const wantsOffersRef = React.useRef(0)
           const [subOpen, setSubOpen] = React.useState(false)
@@ -5027,7 +5455,7 @@ ${PADLOCK_CSS}
           React.useEffect(() => {
             // `settings`: DSH's Settings on the page of the AI provider and models, for the limit strip's « use my own key » (true when it was asked for).
             // `pitch`: the next level of the plan for the active space, with its prices worded in the person's language (null when there is nothing to offer or the catalogue is out of reach).
-            try { window.__KB_UPGRADE__ = { open: () => { if (openOffersRef.current !== null) openOffersRef.current('offers') }, settings: () => { ouvrirReglagesCompte('AI provider and models', 'kybernos-models'); return true }, pitch: () => planPitchNow(spacePlanRef.current) } } catch (e) { /* no window */ }
+            try { window.__KB_UPGRADE__ = { open: (screen, preset) => { if (openOffersRef.current !== null) openOffersRef.current(screen, preset) }, settings: () => { ouvrirReglagesCompte('AI provider and models', 'kybernos-models'); return true }, pitch: () => planPitchNow(spacePlanRef.current) } } catch (e) { /* no window */ }
             return () => { try { delete window.__KB_UPGRADE__ } catch (e) { /* gone */ } }
           }, [])
           // A one-line notice above the footer (a page that could not be opened): it goes by itself.
@@ -5351,10 +5779,11 @@ ${PADLOCK_CSS}
             openAndConnect()
           }
           // « Upgrade », « See plans », a screen that needs a paid plan: the person's own plan is bought here; a team's is managed on the website.
-          const openOffers = (screen) => {
+          const openOffers = (screen, preset) => {
             if (inPhoneApp === true) return
             const entry = phase === 'connected' ? espaceActifEntry(state) : null
             if (planSpaceIsTeam(entry)) { openAccountPage('plan', entry.id); return }
+            setPayPreset(preset !== null && typeof preset === 'object' && typeof preset.level === 'string' ? preset.level : null)
             setPayScreen(screen === 'topup' ? 'topup' : 'offers')
           }
           openOffersRef.current = openOffers
@@ -5364,7 +5793,7 @@ ${PADLOCK_CSS}
             if (phase !== 'connected' || wantsOffersRef.current === 0) return
             const since = wantsOffersRef.current
             wantsOffersRef.current = 0
-            if (Date.now() - since < 600000) setPayScreen('offers')
+            if (Date.now() - since < 600000) { setPayPreset(null); setPayScreen('offers') }
           }, [phase])
           // The padlocks of the signed-out phone: the rows the locked preset lists carry a padlock (CSS, by the html attribute below) and a tap opens a sheet instead of the page.
           // Whether « Create an account » stays here (the e-mail page) or goes to the server's web page: asked when the signed-out menu opens.
@@ -5631,15 +6060,16 @@ ${PADLOCK_CSS}
                 flashAct !== null && flashAct.for === flash ? h('button', { type: 'button', className: 'kbfp-flashact', 'data-kb': 'foot-flash-action', onClick: () => { const run = flashAct.run; setFlash(''); setFlashAct(null); run() } }, flashAct.label) : null)
               : null,
             corps,
-            subOpen === true && phase === 'connected'
-              // The person's own subscription: what it opens is bought for them, whatever the active space is.
-              ? h(SubscriptionPage, { onClose: () => setSubOpen(false), onPlans: (screen) => { setSubOpen(false); setPayScreen(screen) } })
+            subOpen !== false && phase === 'connected'
+              // The person's own subscription: what it opens is bought for them, whatever the active space is. 'stop': opened on the stop question.
+              ? h(SubscriptionPage, { stop: subOpen === 'stop', onClose: () => setSubOpen(false), onPlans: (screen) => { setSubOpen(false); setPayPreset(null); setPayScreen(screen) } })
               : null,
             // Not in the phone app: it sells through its own screens (the stores' rules).
             payScreen !== null && inPhoneApp !== true
               ? h(PayPage, {
-                key: payScreen + (phase === 'connected' ? ':in' : ':out'), screen: payScreen, signedIn: phase === 'connected', onClose: () => setPayScreen(null), onSignIn: signInForOffers,
+                key: payScreen + (phase === 'connected' ? ':in' : ':out'), screen: payScreen, preset: payPreset, signedIn: phase === 'connected', onClose: () => setPayScreen(null), onSignIn: signInForOffers,
                 onMine: () => { setPayScreen(null); setSubOpen(true) },
+                onStop: () => { setPayScreen(null); setSubOpen('stop') },
                 onWeb: () => openOnWeb('plan', (Array.isArray(state.workspaces) ? state.workspaces.filter(spaceIsPersonal)[0] || {} : {}).id),
               })
               : null,
@@ -5869,6 +6299,71 @@ ${PADLOCK_CSS}
         ctx.effect(() => slots.inject('shell.quota-notice', () => slots.register(
           { name: 'shell.quota-notice', select: (owner) => (owner !== null && owner !== undefined && owner.code === 'QUOTA' ? owner : null), inject: () => ({}) }, KbQuotaNotice)),
         'kybernos-cloud: notice de quota')
+
+        // ── What is left of the budget, above the message box (mock-up screens 8, 14 and 23 to 24; words in <budget-words>) ─────────────────────────────────────
+        // Only when there is something to say: the person's own space is the active one, the chat's model is one of Kybernos's (an own API key is not paid from these budgets), and
+        // not in the phone app, which sells through its own screens. The budgets are read again every minute while the page is seen, and at once after a refused call or a payment.
+        const BUDGET_LATER = 'kybernos-cloud.budgetLater'
+        const KbBudgetAlert = (props) => {
+          const mine = props.provider === 'kybernos'
+          const [view, setView] = React.useState(null)
+          const [later, setLater] = React.useState(() => { try { return localStorage.getItem(BUDGET_LATER) } catch (e) { return null } })
+          React.useEffect(() => {
+            if (mine !== true) return undefined
+            let on = true
+            const look = (fresh) => { if (fresh !== true && document.visibilityState === 'hidden') return; readBudgetAlert(fresh).then((v) => { if (on) setView(v) }, () => null) }
+            const refused = () => look(true)
+            const changed = () => { budgetExtras.sub = null; look(true) }
+            const back = () => look(false)
+            look(false)
+            const timer = window.setInterval(back, 60000)
+            window.addEventListener('kybernos-cloud:quota-read', refused)
+            window.addEventListener('kybernos-cloud:profile-changed', changed)
+            window.addEventListener('focus', back)
+            return () => { on = false; window.clearInterval(timer); window.removeEventListener('kybernos-cloud:quota-read', refused); window.removeEventListener('kybernos-cloud:profile-changed', changed); window.removeEventListener('focus', back) }
+          }, [mine])
+          const alert = mine && view !== null ? budgetAlert(view, Date.now(), later) : null
+          if (alert === null) return null
+          const run = (action) => {
+            if (action.id === 'later') { try { localStorage.setItem(BUDGET_LATER, action.dismiss) } catch (e) { /* no storage: gone until the page is read again */ } setLater(action.dismiss); return }
+            try {
+              const door = window.__KB_UPGRADE__
+              if (action.id === 'key') door.settings()
+              else if (action.id === 'topup') door.open('topup')
+              else door.open('offers', typeof action.level === 'string' ? { level: action.level } : undefined)
+            } catch (e) { /* the account row is not mounted: nothing to open */ }
+          }
+          return h('div', { className: 'kbba', role: 'region', 'aria-label': t('bgAlert'), 'data-kb': 'budget-alert', 'data-kind': alert.kind, 'data-tone': alert.tone },
+            h('p', { className: 'kbba-title' }, kbSay(alert.title)),
+            h('p', { className: 'kbba-text' }, kbSay(alert.text), alert.rest !== undefined && alert.rest !== null ? ' ' + kbSay(alert.rest) : ''),
+            h('div', { className: 'kbba-acts' }, alert.actions.map((a) => h('button', { key: a.id + (a.level || ''), type: 'button', className: 'kbba-btn', 'data-tone': a.tone, 'data-kb': 'budget-' + a.id, onClick: () => run(a) }, kbSay(a.label)))),
+            alert.link === null || alert.link === undefined ? null : h('button', { type: 'button', className: 'kbba-link', 'data-kb': 'budget-' + alert.link.id, onClick: () => run(alert.link) }, kbSay(alert.link.label)))
+        }
+        try {
+          ctx.inject(['slots', 'modelDirectories', 'remote.session'], (scope) => {
+            const models = scope.modelDirectories
+            if (inPhoneApp === true || models === null || models === undefined || typeof models.directoryFor !== 'function') return
+            // The provider of this chat's model, as the engine's directory says it and as it changes.
+            const KbBudgetSlot = (props) => {
+              const sessionId = props !== null && props !== undefined && typeof props.sessionId === 'string' ? props.sessionId : ''
+              const [provider, setProvider] = React.useState(null)
+              React.useEffect(() => {
+                let off = null
+                try {
+                  const directory = models.directoryFor(sessionId)
+                  const read = () => { try { const c = directory.store.getSnapshot().current; setProvider(c !== null && typeof c === 'object' ? c.provider : null) } catch (e) { setProvider(null) } }
+                  read()
+                  off = directory.store.subscribe(read)
+                  if (directory.store.getSnapshot().current === null || directory.store.getSnapshot().current === undefined) Promise.resolve(directory.load()).catch(() => null)
+                } catch (e) { setProvider(null) }
+                return () => { try { if (typeof off === 'function') off() } catch (e) { /* the directory is gone */ } }
+              }, [sessionId])
+              return h(KbBudgetAlert, { provider })
+            }
+            scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-budget', order: 18 }, (props) => { try { return h(KbBudgetSlot, props) } catch (e) { return null } })), 'kybernos-cloud: what is left of the budget, above the message box')
+          })
+        } catch (e) { /* an engine without a model directory: no alert */ }
 
         // ── The failure row of a turn (`conversation.chat.node`, key `turn-error`) ─────────────────────────────────────────────────────────────
         // DSH words a failed turn from the engine's own message: « no adapter registered for provider "kybernos" » when the cloud models are gone (the connection was
@@ -6419,7 +6914,7 @@ ${PADLOCK_CSS}
           const profile = data.profile
           const plan = data.plan
           const devices = data.devices
-          const label = plan !== null && typeof plan.label === 'string' ? plan.label : null
+          const label = plan !== null && plan.key === 'free' ? t('paFree') : (plan !== null && typeof plan.label === 'string' ? plan.label : null)
           const free = plan !== null && (plan.key === 'free' || plan.key === 'none')
           const planText = () => {
             if (plan === null) return t('myaPlanUnknown')

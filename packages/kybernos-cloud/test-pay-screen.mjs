@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { offersDocument } from './lib-offers-test.mjs'
-import { offersView } from './pay.mjs'
+import { changeView, offersView } from './pay.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(join(here, 'client.js'), 'utf8')
@@ -22,7 +22,8 @@ let passed = 0
 const test = (name, run) => { run(); passed += 1; console.log('  ✓ ' + name) }
 
 const words = between('// <pay-words>', '// </pay-words>')
-const pay = new Function(words + '\nreturn { PAY_ERRORS, PAY_STORE, payErrorKey, payCurrency, payWho, payOffers, payTopup, payOrderFor, payOrderWords, payDone, payRead, payWrite, payAsksUntil }')()
+const changeWords = between('// <change-words>', '// </change-words>')
+const pay = new Function(words + changeWords + '\nreturn { PAY_ERRORS, PAY_STORE, payErrorKey, payCurrency, payWho, payOffers, payTopup, payOrderFor, payOrderWords, payDone, payRead, payWrite, payAsksUntil, payChange, payChangeError, PAY_CHANGE_ERRORS }')()
 
 const offers = offersView(offersDocument())
 const sub = (more = {}) => ({ state: 'active', managed_by: 'web', name: 'Plus', plan_key: 'solo', level_key: 'solo', interval: 'month', currency: 'EUR', next_payment: null, actions: { change: true }, ...more })
@@ -155,11 +156,90 @@ test('the payment waited for is kept a day at most, only when it is whole, and n
   assert.equal(pay.payRead(null, now), null)
 })
 
+// A preview of a change as the server sends it (contract § 3), reduced by the host.
+const previewed = (more = {}, from = {}, to = {}) => changeView({
+  from: { component: 'solo', name: 'Plus', interval: 'month', price: '24.00', ...from },
+  to: { component: 'studio', name: 'Pro', interval: 'month', price: '49.00', budgets: { models: '28.00', cloud: '6.00', connectors: '5.00' }, ...to },
+  currency: 'EUR', rule: 'charged_now', can_apply: true, charge_now: '12.50', next_payment: { date: '2026-12-30T10:00:00.000Z', amount: '49.00' }, ends_at: null, proration_date: 1795000000, ...more,
+})
+const eur = (m) => ({ m, c: 'EUR' })
+const usd = (m) => ({ m, c: 'USD' })
+
+test('a subscriber reads on each card where it leads: the other level, or the same one paid the other way', () => {
+  assert.deepEqual(card(view(true, sub()), 'studio').button.label, ['paDoLevel', { name: 'Pro' }])
+  assert.deepEqual(card(view(true, sub(), { interval: 'year' }), 'solo').button.label, ['paDoYear', {}])
+  assert.deepEqual(card(view(true, sub({ interval: 'year' }), { interval: 'month' }), 'solo').button.label, ['paDoMonth', {}])
+  assert.equal(card(view(true, sub()), 'solo').button.id, 'current')
+})
+
+test('going up: today’s charge on the saved card, what follows, the new budgets; the button says the amount', () => {
+  const q = pay.payChange(previewed(), { brand: 'visa', last4: '4242' })
+  assert.deepEqual(q.title, ['paAskLevel', { name: 'Pro' }])
+  assert.deepEqual(q.rows.map((r) => [r.id, r.value]), [
+    ['today', ['paOnCard', { price: eur('12.50'), last4: '4242' }]],
+    ['then', ['paEveryMonth', { price: eur('49.00') }]],
+    ['budgets', ['paSplit', { models: usd('28.00'), cloud: usd('6.00'), apps: usd('5.00') }]],
+  ])
+  assert.deepEqual(q.main, { id: 'apply', label: ['paPayLevel', { price: eur('12.50'), name: 'Pro' }] })
+  assert.deepEqual(q.other, { id: 'keep', label: ['paKeep', { name: 'Plus' }] })
+  assert.equal(q.minor, true, 'money leaves the card: the line for under 18')
+  assert.deepEqual(pay.payChange(previewed(), null).rows[0].value, ['paValue', { value: eur('12.50') }], 'no card known: no digits are made up')
+  const nothing = pay.payChange(previewed({ charge_now: '0.00' }), null)
+  assert.deepEqual([nothing.main.label, nothing.minor], [['paDoLevel', { name: 'Pro' }], false], 'nothing to pay today: the button does not say « pay »')
+  const yearly = pay.payChange(previewed({ charge_now: '180.00', next_payment: { date: '2027-12-30T10:00:00.000Z', amount: '228.00' } }, { component: 'solo' }, { component: 'solo', name: 'Plus', interval: 'year', price: '19.00' }), null)
+  assert.deepEqual([yearly.title, yearly.main.label, yearly.other.label], [['paAskYear', { name: 'Plus' }], ['paPayYear', { price: eur('180.00'), name: 'Plus' }], ['paKeepMonth', {}]])
+  assert.deepEqual(yearly.rows[1].value, ['paEveryYear', { price: eur('228.00') }], 'what is taken each year is the next payment, not the price per month')
+})
+
+test('going down: at once, nothing given back, and keeping is the red button', () => {
+  const q = pay.payChange(previewed({ rule: 'no_refund', charge_now: '0.00' }, { component: 'studio', name: 'Pro', price: '49.00' }, { component: 'solo', name: 'Plus', price: '24.00' }), null)
+  assert.deepEqual(q.rows[0].value, ['paEachMonthPrice', { price: eur('24.00') }])
+  assert.deepEqual(q.notes, [['paNoRefund', { name: 'Pro' }]])
+  assert.deepEqual([q.main.id, q.other.id, q.minor], ['keep', 'apply', false])
+})
+
+test('yearly to monthly cannot be scheduled: the way out is to stop, unless it already stops', () => {
+  const asked = { rule: 'at_renewal', can_apply: false, charge_now: '0.00', next_payment: { date: '2027-03-02T10:00:00.000Z', amount: '24.00' } }
+  const on = pay.payChange(previewed(asked, { interval: 'year' }, { component: 'solo', name: 'Plus' }), null)
+  assert.deepEqual(on.notes, [['paRenewalOn', { date: { d: '2027-03-02T10:00:00.000Z' } }]])
+  assert.deepEqual([on.main.id, on.other.id, on.rows.length], ['keep', 'stop', 0])
+  const stopping = pay.payChange(previewed({ ...asked, ends_at: '2027-03-02T10:00:00.000Z' }, { interval: 'year' }, { component: 'solo', name: 'Plus' }), null)
+  assert.deepEqual([stopping.notes[0][0], stopping.other], ['paRenewalStopping', null])
+})
+
+test('a change the server will not make offers no button to make it', () => {
+  const q = pay.payChange(previewed({ can_apply: false }), null)
+  assert.deepEqual([q.main.id, q.other, q.notes], ['keep', null, [['paChangeNotNow', {}]]])
+  assert.equal(previewed({ proration_date: undefined }).can_apply, false, 'with no moment of calculation there is nothing to apply')
+  assert.equal(previewed({ rule: 'other' }), null)
+})
+
+test('a refused change says what happened and offers one thing; after the button, no answer is not « nothing happened »', () => {
+  const say = (error, applying) => { const r = pay.payChangeError({ error }, applying); return [r.text[0], r.act] }
+  assert.deepEqual(say('payment_declined', true), ['paChDeclined', 'card'])
+  assert.deepEqual(say('payment_authentication_required', true), ['paChBank', 'card'])
+  assert.deepEqual(say('payment_past_due', false), ['paChPastDue', 'card'])
+  assert.deepEqual(say('interval_change_at_renewal', true), ['paRenewal', 'look'])
+  assert.deepEqual(say('managed_on_web', false), ['paChElsewhere', 'web'])
+  for (const error of ['network', 'provider', 'failed', 'toString']) assert.deepEqual(say(error, true), ['paChUnknown', 'look'], error)
+  assert.deepEqual(say('network', false), ['paChPreviewFailed', 'retry'], 'a preview changes nothing')
+  assert.equal(pay.payChangeError(null, true).act, 'look')
+  const host = readFileSync(join(here, 'pay.mjs'), 'utf8')
+  for (const w of host.match(/const CHANGE_CONFLICTS = \[([^\]]*)\]/)[1].match(/[a-z_]+/g)) assert.ok(Object.hasOwn(pay.PAY_CHANGE_ERRORS, w), 'no sentence for ' + w)
+})
+
+test('done after a change: the new level, its budgets and the next payment', () => {
+  const words = pay.payDone({ kind: 'change', name: 'Pro', budgets: { models: '28.00', cloud: '6.00', connectors: '5.00' } }, { kind: 'change' }, sub({ next_payment: { date: '2026-12-30T10:00:00.000Z', amount: '49.00', currency: 'EUR' } }))
+  assert.deepEqual(words.title, ['paDoneChange', { name: 'Pro' }])
+  assert.deepEqual(words.rows.map((r) => r.id), ['budget', 'models', 'cloud', 'apps', 'next'])
+  assert.deepEqual(pay.payDone({ kind: 'change', name: 'Plus', budgets: null }, { kind: 'change' }, null).rows, [])
+})
+
 test('every word the host can answer has a sentence, a word of the language is not one', () => {
   const host = readFileSync(join(here, 'pay.mjs'), 'utf8')
   const said = new Set([...host.matchAll(/no\('([a-z_]+)'\)/g)].map((m) => m[1]))
   const plain = ['failed', 'bad_link', 'bad_request'] // nothing more useful to say than « it did not work »
-  for (const w of [...said, 'not_connected', 'no_personal_space', 'subscription_exists', 'currency_locked', 'topup_not_usable']) {
+  for (const w of [...said, 'not_connected', 'no_personal_space', 'subscription_exists', 'currency_locked', 'topup_not_usable', 'managed_on_web']) {
     if (plain.includes(w) || w === 'already_paid') continue
     assert.notEqual(pay.payErrorKey({ error: w }), 'paErrFailed', w)
   }
@@ -183,7 +263,7 @@ test('French and English have every sentence the page can say, with the same bla
   assert.deepEqual(Object.keys(fr), keys, 'same keys, same order')
   const blanks = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join()
   for (const k of keys) assert.equal(blanks(fr[k]), blanks(en[k]), 'blanks of ' + k)
-  const said = new Set(((words + component).match(/'pa[A-Z][A-Za-z0-9]*'/g) || []).map((x) => x.slice(1, -1)))
+  const said = new Set(((words + changeWords + between('// <budget-words>', '// </budget-words>') + component).match(/'pa[A-Z][A-Za-z0-9]*'/g) || []).map((x) => x.slice(1, -1)))
   for (const k of said) assert.ok(en[k] !== undefined, 'said but not written: ' + k)
   for (const k of keys) assert.ok(said.has(k), 'written but never said: ' + k)
   for (const k of keys) assert.equal(/cr[ée]dit/i.test(fr[k] + en[k]), false, k)
@@ -191,7 +271,7 @@ test('French and English have every sentence the page can say, with the same bla
 })
 
 test('no price and no budget is written in the page: they all come from the server', () => {
-  assert.equal(/'\d+(\.\d+)? ?[€$]|[€$] ?\d/.test(words + component), false)
+  assert.equal(/'\d+(\.\d+)? ?[€$]|[€$] ?\d/.test(words + changeWords + component), false)
 })
 
 test('the page asks the host only; it waits while seen, closes the payment page to cancel, and keeps no address', () => {
@@ -205,10 +285,19 @@ test('the page asks the host only; it waits while seen, closes the payment page 
   assert.equal(/\.token\b|Authorization|sessionStorage/.test(component), false)
 })
 
+test('the page previews first, applies with the previewed moment and amount, and asks again when either is out of date', () => {
+  assert.ok(component.includes("callLocal('/billing/change/preview', 'POST', body)"))
+  assert.ok(component.includes('Object.assign({}, asking.body, { proration_date: seen.proration_date, max_charge: seen.charge_now, confirm: true })'))
+  assert.equal(component.split("callLocal('/billing/change', 'POST'").length - 1, 1, 'one place charges the card')
+  assert.ok(component.includes("if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }"))
+  assert.ok(component.includes('if (question !== null && question.applying) return'), 'the question stays while the card is being charged')
+  assert.ok(component.includes("c.id === 'keep'))"), 'the focus goes to keeping')
+})
+
 test('the page is drawn on <body>, never in the phone app, and a team is sent to the website', () => {
   assert.ok(component.includes("return onBody(h('div', { className: 'kbpay'") && component.includes("'data-kb': 'upgrade-dialog'"))
   assert.ok(/payScreen !== null && inPhoneApp !== true\s*\? h\(PayPage/.test(source))
-  assert.ok(/const openOffers = \(screen\) => \{\s*if \(inPhoneApp === true\) return[\s\S]{0,200}openAccountPage\('plan', entry\.id\)/.test(source))
+  assert.ok(/const openOffers = \(screen, preset\) => \{\s*if \(inPhoneApp === true\) return[\s\S]{0,200}openAccountPage\('plan', entry\.id\)/.test(source))
 })
 
 console.log('\nkybernos-cloud offers and payment page — ' + passed + ' checks OK')

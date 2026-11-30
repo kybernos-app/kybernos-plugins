@@ -47,7 +47,7 @@ export const PERSONAL_ONLY_BUNDLES = [
 
 /** The routes of the cloud bundle that act on what is the person's own (Kaby, its messaging doors, the Home computer, their subscription and what they buy): a team's DSH answers them
  *  `personal_only`, whatever page asks. */
-export const personalOnlyRoute = (path) => typeof path === 'string' && /^\/kybernos-cloud\/(?:kyber$|kyby\/|telegram\/|whatsapp\/|computer\/|sites(?:\/|$)|subscription(?:\/|$)|billing\/)/u.test(path)
+export const personalOnlyRoute = (path) => typeof path === 'string' && /^\/kybernos-cloud\/(?:kyber$|kyby\/|telegram\/|whatsapp\/|computer\/|sites(?:\/|$)|subscription(?:\/|$)|budgets$|billing\/)/u.test(path)
 
 const TEAM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 

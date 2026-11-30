@@ -189,19 +189,22 @@ to every new chat (user-global file first, then the project's):
   reason when the write fails. Without the route (an older host) the field stays browser-side.
 - Applies to **new** chats: DSH loads the file for the first request of a conversation.
 
-## The footer menu: Upgrade, See plans, a server that does not answer
+## The footer menu: See plans, the budget line, a server that does not answer
 
 - **Theme** (the row `menu-display`, signed in or out): its tail names the theme worn (`window.__KB_THEMES__.active()`), and a tap opens the
   sheet kept by kybernos-mobile. In the phone app it is a row of choices: the general themes and the trade theme worn (two per line then). A
   choice is `use(id)`: pressed at once, kept until the theme has changed, and a refusal is said under the row. Without the Theme plugin the row
   speaks of the displays (`window.__KB_MODE__`).
-- **Upgrade** (connected): an entry after the plan row, for a plan that has something above it. A person's own plan opens the offers inside the app
+- **See plans** (connected): an entry after the plan row, for a plan that has something above it. A person's own plan opens the offers inside the app
   (see « Offers, payment and added budget »). A team's opens the website: the host asks for the console link on the active workspace's plan page
   (`section: plan`, the call Team settings makes) and opens the system browser; that entry carries the arrow, and is not offered on a page that is not
   on loopback (a hosted DSH: the host is not the person's machine, and the server refuses a single-use link that a page started). It is not offered on
   Free (that plan keeps its pill, which opens the offers), on the top level of the individual plan or on a paid Team plan (the public catalogue,
   `GET /kybernos-cloud/plans`, says which is the top; not read = the entry stays).
 - **See plans** (signed out): opens the offers inside the app; choosing one asks to sign in first, and the offers come back after it.
+- **The budget line** (connected, the person's own space active, outside the phone app): under the plan, what is left in dollars (free, AI or
+  added budget), instead of « Usage limits »; a tap opens « My subscription ». A server that does not publish the budgets keeps the old entry,
+  and the page stays in Settings either way.
 - **A server that does not answer** (`status: 0`): `POST /kybernos-cloud/console/link` and the seam
   (`globalThis[Symbol.for('kybernos.cloud')].call`) answer with `server: { name, host, can_switch }`: the active server's label and host, and whether the
   registry names another one. The footer's notice and kybernos-mobile's panel then say « the server “X” (host) does not answer » and, when `can_switch`,
@@ -597,8 +600,8 @@ used per pot in billed dollars (no credits), the card and the latest invoice, an
 and « keep » has the focus. A plan bought in a store, or given, has no button of ours. A server without these routes answers `unsupported`
 and the page offers the web account page.
 
-**What opens what.** « See plans » and « Add budget » open the pages below. « Card » and « Invoices » open the payment provider's page in the
-browser (`POST /kybernos-cloud/billing/portal`). **Not in the app yet**: « Change plan » and « Delete my account » open the web page.
+**What opens what.** « Change plan », « See plans » and « Add budget » open the pages below. « Card » and « Invoices » open the payment provider's
+page in the browser (`POST /kybernos-cloud/billing/portal`). **Not in the app**: « Delete my account » opens the web page.
 
 | Route (same origin strictly + signed session) | Body | Answer |
 |---|---|---|
@@ -607,7 +610,7 @@ browser (`POST /kybernos-cloud/billing/portal`). **Not in the app yet**: « Chan
 | `POST /kybernos-cloud/subscription/resume` | none | `{ok, subscription, ended_now}` |
 
 A refusal is `{ok: false, error}`: `not_connected`, `no_personal_space`, `network`, `session_ended`, `unsupported`, `billing_disabled`,
-`forbidden`, `rate_limited`, `provider`, `no_subscription`, `not_billed_here`, `payment_past_due`, `change_in_progress`, `failed`. The
+`forbidden`, `managed_on_web`, `rate_limited`, `provider`, `no_subscription`, `not_billed_here`, `payment_past_due`, `change_in_progress`, `failed`. The
 server's calls are those of kybernos-server `docs/contract/in-app-subscription.md` §§ 1, 2 and 5, and `GET …/llm/billing` for the card.
 Texts: `su*` keys (French and English). Tests: `test-subscription.mjs`, `test-subscription-screen.mjs`; looked at on a sandbox against a
 fake server only (computer, light and dark, 390, 360 and 320 px).
@@ -618,8 +621,8 @@ Owner, 2026-11-30 (mock-up v6): a person buys a plan or adds budget inside the a
 `PayPage` (`client.js`, words and rules in the `<pay-words>` block) draws the offers, the top-up, the wait for a payment, its success, and a
 payment page that was closed, ran out or is unknown. The card is typed on the payment provider's page, in the system browser, never here.
 
-**Where.** The Free pill and the « Upgrade » entry of the footer menu, « See plans » signed out, « My subscription » (« See plans », « Add
-budget »), and every bundle that calls `window.__KB_UPGRADE__.open()`. Not inside the phone app (store rules). A team is managed on the website:
+**Where.** The Free pill and the « See plans » entry of the footer menu, « See plans » signed out, « My subscription » (« Change plan », « See
+plans », « Add budget »), the budget alert, and every bundle that calls `window.__KB_UPGRADE__.open(screen?, preset?)`. Not inside the phone app (store rules). A team is managed on the website:
 the same entries open its plan page there.
 
 **What is shown comes from the server.** Prices, budgets, the bounds of a top-up and the welcome budget are `GET /v1/offers` (schema 2). No
@@ -639,14 +642,41 @@ answered `already_paid` and shown as paid.
 | `POST /kybernos-cloud/billing/checkout/reopen` | `{session_id, open?}` | the page opened again, or where it stands |
 | `POST /kybernos-cloud/billing/checkout/cancel` | `{session_id}` | `{ok, state: 'abandoned'}` |
 | `POST /kybernos-cloud/billing/portal` | `{open?}` | `{ok, opened}`, `url` only when no browser opened |
+| `POST /kybernos-cloud/billing/change/preview` | `{component?, interval?}` | `{ok, preview}`: nothing changes |
+| `POST /kybernos-cloud/billing/change` | `{component?, interval?, proration_date, max_charge, confirm: true}` | `{ok: true}` |
 
 Writes and the status are same origin strictly with the signed session; the person's own space and the device token are the host's, and no return
 address is sent (the provider comes back to a neutral page of the server). Refusals, one word each: `network`, `session_ended`, `unsupported`,
 `billing_disabled`, `forbidden`, `not_found`, `rate_limited`, `provider`, `subscription_exists`, `currency_locked`, `topup_not_usable`,
-`plan_scope`, `already_paid`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`.
+`plan_scope`, `already_paid`, `managed_on_web`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`, and for a
+change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `change_in_progress`,
+`preview_expired`, `price_changed`, `payment_declined`, `payment_authentication_required`.
+
+**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives (going down: no refund is said,
+and staying is the red button). The change is sent with the moment and the amount that were shown, never more; an amount that moved is worked
+out again and shown before anything. After the button, a lost or unknown answer never says « nothing happened »: it sends to « My subscription ».
+Yearly to monthly cannot be scheduled: the question says so and offers to stop (« My subscription » opens on its stop question). A bank
+confirmation cannot be done on a change: another card is offered. Words: the `<change-words>` block.
 
 Texts: `pa*` keys (French and English). Tests: `test-billing-proxy.mjs` (host), `test-pay-screen.mjs` (screens);
 `scripts/check-pay-live.mjs` clicks through them on a sandbox against a stand-in server (`scripts/fake-billing.mjs`).
+
+## The budget alert
+
+A card above the message box (slot `conversation.input.dock`), only when there is something to say, the person's own space is the active one,
+the chat's model is a Kybernos one (an own key is not paid from these budgets) and outside the phone app. Four states, from
+`GET /kybernos-cloud/budgets` (`?fresh=1` skips the host's twenty-second memory; route: same origin strictly + signed session):
+
+| State | When | Offers |
+|---|---|---|
+| running low | Free, under a fifth of the welcome budget | See plans, Later (kept in this browser for that welcome budget) |
+| used up | Free, nothing left to spend | See plans, add budget, use an own key |
+| paused | a subscriber over a short window | add budget (only if the server says it helps), the next level, an own key |
+| AI budget used up | a subscriber's month | add budget, the next level; when it comes back and what still works |
+
+A Free account is `billed: true` with budgets of nothing, so its states are read from `welcome` and `added_budget`, never from a share used.
+The budgets are read every minute while the page is seen, after a refused call and after a payment. Words: the `<budget-words>` block, `bg*`
+keys. Tests: `test-budget-alert.mjs`; `scripts/check-budget-live.mjs` (alerts, change of plan, budget line, on a sandbox, stand-in server).
 
 ## How it works (device code flow, RFC 8628)
 

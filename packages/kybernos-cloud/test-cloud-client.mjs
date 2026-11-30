@@ -267,7 +267,7 @@ assert.ok(/view\.note === 'denied' \? t\('pairingDenied'\) : t\('pairingExpired'
 sok('la carte parle en phrases : codes internes traduits (reseau, trop_de_demandes, ...), heure de validité du code, refus / expiration distincts d une révocation')
 // The card's plan row is the ACTIVE team's plan label (what the footer chip says), not the account-level word of the profile: « Plan team » next to a chip that
 // said « Solo Studio » was measured right after a pairing.
-assert.ok(/label: t\('plan'\), value: \(st\.space_plan !== undefined && st\.space_plan !== null && st\.space_plan\.key === 'none' \? t\('planNone'\) : null\) \|\| \(st\.space_plan !== undefined && st\.space_plan !== null && typeof st\.space_plan\.label === 'string'/.test(clientSource), 'la ligne Plan de la carte lit le libelle de l espace actif avant le mot du compte (et dit « No plan » pour une equipe sans formule)')
+assert.ok(clientSource.includes("h(Row, { label: t('plan'), value: planNameOf(st, user, t) })"), 'la ligne Plan de la carte lit le libelle de l espace actif avant le mot du compte (planNameOf : « No plan » pour une equipe sans formule, « Gratuit » dans la langue de la personne)')
 sok('carte : la ligne Plan dit le plan de l espace actif (comme la pastille), le mot du compte seulement en repli')
 // The team switcher's list names the personal space the way the card and the chip do (« Personal »), not by the server's name for it (« My workspace »).
 // The rows of the list are built by spaceRowOf (pure, test-teams-menu.mjs plays it): its name and initials come from espaceVue, and the list draws exactly those.
@@ -872,7 +872,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
   assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
   assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
-  assert.ok(htmlDe(page.get('acc-plan-open')).includes('Upgrade'), 'a free plan is offered « Upgrade »')
+  assert.ok(htmlDe(page.get('acc-plan-open')).includes('See plans'), 'a free plan is offered « See plans »')
   world.calls.length = 0
   await click(page, 'acc-plan-open')
   assert.deepEqual(world.calls, ['POST /console/link {"section":"plan","open":true,"workspace_id":"11111111-2222-3333-4444-555555555555"}'], 'the plan page of the person\'s own space, opened by the host')
@@ -889,14 +889,14 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   html = page.html()
   assert.ok(html.includes('Free. No included allowance.') && !html.includes('used up'), 'an empty allowance is worded as none')
   await page.close()
-  // Credit lifts a used-up allowance: calls pass, so the page never says that nothing is left.
+  // Added budget lifts a used-up allowance: calls pass, so the page never says that nothing is left.
   world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, empty: true, lifted: true, window_seconds: 2419200 } } } }
   page = await draw(MyAccount)
-  assert.ok(page.html().includes('Free. No included allowance: your calls use your credit.') && !page.html().includes('% of your'), 'no allowance, paid from credit')
+  assert.ok(page.html().includes('Free. No budget included each month: your added budget pays.') && !page.html().includes('% of your'), 'nothing included, paid from the added budget')
   await page.close()
   world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, lifted: true, window_seconds: 2419200 } } } }
   page = await draw(MyAccount)
-  assert.ok(page.html().includes('Free. Your 28 days allowance is used up: your calls use your credit.'), 'used up, paid from credit')
+  assert.ok(page.html().includes('Free. Your 28 days limit is reached: your added budget pays.'), 'used up, paid from the added budget')
   await page.close()
   // An allowance with room says what is left of which window; a host that gives no window says what is used.
   world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 12, exhausted: false, window_seconds: 2419200 } } } }
@@ -934,10 +934,10 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = answer(card)
   page = await draw(Referral)
   html = page.html()
-  assert.ok(html.includes('You and the person you invite may each get $5.00 of credit') && html.includes('Limits apply.') && html.includes('Up to 8 more people') && html.includes('The credit lasts 90 days. The offer runs until 31 December 2026.'), 'the offer, said as « may », with its limits')
+  assert.ok(html.includes('You and the person you invite may each get $5.00 of budget') && html.includes('Limits apply.') && html.includes('Up to 8 more people') && html.includes('The budget lasts 90 days. The offer runs until 31 December 2026.'), 'the offer, said as « may », with its limits')
   assert.ok(htmlDe(page.get('rfp-code')).includes('ABCD2345'), 'the code')
   assert.ok(htmlDe(page.get('rfp-link')).includes(card.share_url), 'the link')
-  assert.ok(html.includes('2 people used it · $10.00 of credit earned.') && html.includes('m***@g***.com') && html.includes('$5.00') && html.includes('and 1 more'), 'what it brought')
+  assert.ok(html.includes('2 people used it · $10.00 of budget earned.') && html.includes('m***@g***.com') && html.includes('$5.00') && html.includes('and 1 more'), 'what it brought')
   assert.ok(page.get('rfp-have') !== null, 'the box, since the server says this account may use a code')
   // « Copied » only when the browser said so.
   pluginNavigator.clipboard = { writeText: async () => { throw new Error('refused') } }
@@ -963,7 +963,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   world.answers = { ...answer(card), '/account/redeem': { ok: true, reward_usd: '5', valid_until: null } }
   world.calls.length = 0
   await send()
-  assert.ok(htmlDe(page.get('rfp-done')).includes('The code was accepted') && htmlDe(page.get('rfp-answer')).includes('$5.00 of credit was added to your account') && htmlDe(page.get('rfp-answer')).includes('The credit does not expire.'))
+  assert.ok(htmlDe(page.get('rfp-done')).includes('The code was accepted') && htmlDe(page.get('rfp-answer')).includes('$5.00 of budget was added to your account') && htmlDe(page.get('rfp-answer')).includes('The budget does not expire.'))
   assert.equal(page.get('rfp-have'), null, 'one code per account: the box is not offered again')
   assert.ok(world.calls.includes('GET /account/referral'), 'the card is read again')
   await page.close()
@@ -1059,7 +1059,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   assert.equal(face.planNameOf({ space_plan: { key: 'none', label: null } }, { plan: 'free' }, t), 'No plan', 'no plan at all: said, not « — » and not the account\'s « free »')
   assert.equal(face.planDeEspace({ space_plan: { key: 'none', label: null } }, {}).none, true)
   assert.equal(face.planDeEspace({ space_plan: { key: 'free', label: 'Free' } }, {}).none, false)
-  assert.equal(face.planNameOf({ space_plan: { key: 'free', label: 'Free' } }, {}, t), 'Free')
+  assert.equal(face.planNameOf({ space_plan: { key: 'free', label: 'Free' } }, {}, t), 'paFree', '« Free » is said in the person’s language, whatever the server wrote')
   assert.equal(face.planNameOf({ space_plan: { key: 'solo', label: 'solo Studio' } }, {}, t), 'Solo Studio')
   assert.equal(face.planNameOf({}, {}, t), '—', 'unknown stays « — »')
   assert.equal(face.planNameOf({}, { plan: 'team' }, t), 'Team', 'no read of the space: the account\'s word, as before')

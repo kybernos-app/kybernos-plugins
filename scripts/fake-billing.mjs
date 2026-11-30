@@ -9,6 +9,8 @@
 //   billing.hang = true         hangs up on every billing route (a server that does not answer)
 //   billing.pay(sessionId)      the payment of that page is done; billing.expire(sessionId): the page ran out
 //   billing.sessions            every payment page opened, with the body that asked for it
+//   billing.pots = { state, spent, back, helps }   the AI budget of a subscriber (null: nothing used); billing.gift = '0.08' what is left of a Free account's welcome (null: never given)
+//   billing.subscribe(level, interval)   a subscription that is already there; billing.unsubscribe()   back to Free; billing.changes   every change asked for, as the app sent it
 import { offersDocument } from '../packages/kybernos-cloud/lib-offers-test.mjs'
 
 const DAY = 86400000
@@ -16,15 +18,45 @@ const FREE = { state: 'none', managed_by: null, status: null, plan: null, level:
 const pot = (state, limit, spent) => ({ state, returns_at: null, topup_helps: false, month: { limit_usd: limit, spent_usd: spent, remaining_usd: (Number(limit) - Number(spent)).toFixed(2), used_percent: Number(limit) > 0 ? Math.round(Number(spent) / Number(limit) * 100) : 100 }, windows: [] })
 
 export const createFakeBilling = (workspaceId) => {
-  const billing = { old: false, hang: false, refuse: {}, sessions: [], subscription: FREE, added: '0.00', card: null }
+  const billing = { old: false, hang: false, refuse: {}, sessions: [], changes: [], subscription: FREE, added: '0.00', card: null, pots: null, gift: '0.32' }
   let serial = 0
+  const giftEnds = new Date(Date.now() + 20 * DAY).toISOString()
+  const LEVELS = offersDocument().plans.find((p) => p.kind === 'individual').components
+  const levelOf = (key) => LEVELS.find((c) => c.key === key)
+  const perMonth = (key, interval) => levelOf(key).prices.EUR[interval]
+  billing.subscribe = (key, interval = 'month') => {
+    const name = levelOf(key).copy.en.name
+    const amount = interval === 'year' ? (Number(perMonth(key, 'year')) * 12).toFixed(2) : perMonth(key, 'month')
+    const next = new Date(Date.now() + (interval === 'year' ? 365 : 30) * DAY).toISOString()
+    billing.card = { brand: 'visa', last4: '4242' }
+    billing.subscription = { state: 'active', managed_by: 'web', status: 'active', plan: { key: 'solo', name: 'Individual' }, level: { key, name }, interval, currency: 'EUR',
+      price: { amount, per: interval }, current_period_end: next, next_payment: { date: next, amount, currency: 'EUR' }, ends_at: null, payment_failed: null, actions: { stop: true, resume: false, change: true, manage_card: true } }
+  }
+  billing.unsubscribe = () => { Object.assign(billing, { subscription: FREE, pots: null, card: null }) }
+  /** What a change of level or rhythm would cost (contract § 3), worked out from the subscription as it is. */
+  const quote = (sent) => {
+    const sub = billing.subscription
+    const from = { component: sub.level.key, interval: sub.interval }
+    const to = { component: sent.component || from.component, interval: sent.interval || from.interval }
+    const side = (x) => ({ component: x.component, name: levelOf(x.component).copy.en.name, interval: x.interval, price: perMonth(x.component, x.interval) })
+    const rule = from.interval === 'year' && to.interval === 'month' ? 'at_renewal' : (Number(perMonth(to.component, 'month')) < Number(perMonth(from.component, 'month')) ? 'no_refund' : 'charged_now')
+    const each = to.interval === 'year' ? (Number(perMonth(to.component, 'year')) * 12).toFixed(2) : perMonth(to.component, 'month')
+    const now = rule !== 'charged_now' ? '0.00' : (to.interval === from.interval ? '12.50' : (Number(each) - Number(perMonth(from.component, 'month'))).toFixed(2))
+    return { from: side(from), to: Object.assign(side(to), { budgets: levelOf(to.component).budgets }), currency: 'EUR', rule, can_apply: rule !== 'at_renewal', charge_now: now,
+      next_payment: { date: rule === 'at_renewal' ? sub.current_period_end : new Date(Date.now() + 30 * DAY).toISOString(), amount: each }, ends_at: sub.ends_at, proration_date: Math.floor(Date.now() / 1000) }
+  }
   const budgets = () => {
     const free = billing.subscription.state === 'none'
+    // A Free account: three pots of nothing; what it can spend is the welcome budget or an added one (contract § 5).
+    const spendable = Number(billing.added) > 0 || (billing.gift !== null && Number(billing.gift) > 0)
+    const none = Object.assign(pot(spendable ? 'added' : 'exhausted', '0.00', '0.00'), { topup_helps: !spendable })
+    const ai = billing.pots === null ? pot('ok', '13.00', '0.00')
+      : Object.assign(pot(billing.pots.state, '13.00', billing.pots.spent), { returns_at: billing.pots.back, topup_helps: billing.pots.helps })
     return {
       billed: true,
-      pots: { models: pot('ok', free ? '0.00' : '13.00', '0.00'), cloud: pot('ok', free ? '0.00' : '3.00', '0.00'), connectors: pot('ok', free ? '0.00' : '3.00', '0.00') },
+      pots: free ? { models: none, cloud: none, connectors: none } : { models: ai, cloud: pot('ok', '3.00', '0.00'), connectors: pot('ok', '3.00', '0.00') },
       added_budget: { remaining_usd: billing.added, next_expiry: billing.added === '0.00' ? null : new Date(Date.now() + 365 * DAY).toISOString() },
-      welcome: free ? { granted_usd: '0.50', remaining_usd: '0.32', expires_at: new Date(Date.now() + 20 * DAY).toISOString() } : null,
+      welcome: free && billing.gift !== null ? { granted_usd: '0.50', remaining_usd: billing.gift, expires_at: giftEnds } : null,
     }
   }
   const find = (id) => billing.sessions.find((s) => s.id === id)
@@ -36,23 +68,23 @@ export const createFakeBilling = (workspaceId) => {
       s.topup = { added_usd: s.body.quantity.toFixed(2), paid: s.body.quantity.toFixed(2), currency: s.body.currency, expires_at: new Date(Date.now() + 365 * DAY).toISOString() }
       return
     }
-    const level = s.body.component === 'studio' ? { key: 'studio', name: 'Pro', month: '49.00', year: '39.00' } : { key: 'solo', name: 'Plus', month: '24.00', year: '19.00' }
-    const amount = s.body.interval === 'year' ? (Number(level.year) * 12).toFixed(2) : level.month
-    const next = new Date(Date.now() + (s.body.interval === 'year' ? 365 : 30) * DAY).toISOString()
-    billing.card = { brand: 'visa', last4: '4242' }
-    billing.subscription = { state: 'active', managed_by: 'web', status: 'active', plan: { key: 'solo', name: 'Individual' }, level: { key: level.key, name: level.name }, interval: s.body.interval, currency: s.body.currency,
-      price: { amount, per: s.body.interval }, current_period_end: next, next_payment: { date: next, amount, currency: s.body.currency }, ends_at: null, payment_failed: null, actions: { stop: true, resume: false, change: true, manage_card: true } }
+    billing.subscribe(s.body.component === 'studio' ? 'studio' : 'solo', s.body.interval)
+    billing.subscription.currency = s.body.currency
+    billing.subscription.next_payment.currency = s.body.currency
   }
   billing.expire = (id) => { find(id).state = 'abandoned' }
 
   billing.routes = (call, sent, reply, req) => {
     const own = '/v1/workspaces/' + workspaceId + '/'
     const offers = call.path === '/v1/offers'
-    if (!offers && !(call.path.startsWith(own) && /^(billing\/|llm\/billing$)/.test(call.path.slice(own.length)))) return false
+    // The plan the account menu names follows the subscription; with none, the other stand-in answers as it did.
+    const planned = billing.subscription.state !== 'none' && call.path === own + 'plan'
+    if (!offers && !planned && !(call.path.startsWith(own) && /^(billing\/|llm\/billing$)/.test(call.path.slice(own.length)))) return false
     if (billing.hang === true) { req.socket.destroy(); return true }
     if (billing.old === true) { reply(404, { error: 'not_found' }); return true }
     const base = 'http://' + req.headers.host
     if (offers) { reply(200, offersDocument()); return true }
+    if (planned) { const s = billing.subscription; reply(200, { source: 'subscription', status: 'active', plan: { key: s.plan.key, name: s.level.name, kind: 'individual' }, level: s.level.name, seats: 1, credit_balance_credits: 0 }); return true }
     const rest = call.path.slice(own.length)
     const session = /^billing\/checkout\/([A-Za-z0-9_-]+)$/.exec(rest)
     const name = call.method + ' ' + (session !== null ? 'session' : rest.replace(/^billing\//, ''))
@@ -73,6 +105,15 @@ export const createFakeBilling = (workspaceId) => {
       else if (call.method === 'GET') reply(200, { state: s.state, kind: s.kind, expires_at: s.expires_at, url: s.state === 'waiting' ? s.url : null, topup: s.topup })
       else if (s.state === 'confirmed') reply(409, { error: 'already_paid' })
       else { s.state = 'abandoned'; reply(200, { state: 'abandoned' }) }
+    } else if (name === 'POST change/preview') reply(200, quote(sent))
+    else if (name === 'POST change') {
+      billing.changes.push(sent)
+      const q = quote(sent)
+      if (Number(sent.max_charge) < Number(q.charge_now)) reply(409, { error: 'price_changed', charge_now: q.charge_now, currency: q.currency, proration_date: q.proration_date })
+      else { billing.subscribe(q.to.component, q.to.interval); billing.pots = null; reply(200, { component: q.to.component, quantity: 1, interval: q.to.interval, status: 'active' }) } // the new level starts with its budget
+    } else if (name === 'POST subscription/stop') {
+      Object.assign(billing.subscription, { state: 'stopping', ends_at: billing.subscription.current_period_end, next_payment: null, actions: { stop: false, resume: true, change: true, manage_card: true } })
+      reply(200, Object.assign({}, billing.subscription, { changed: true, ended_now: false }))
     } else if (name === 'POST portal') reply(200, { url: base + '/portal' })
     else reply(404, { error: 'not_found' })
     return true

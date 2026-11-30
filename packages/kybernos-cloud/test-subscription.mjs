@@ -40,7 +40,7 @@ const BILLING = {
 }
 
 /** A stand-in: `answers` maps « METHOD path-end » to a reply; every call is kept. */
-const rig = (answers, own = { token: TOKEN, workspaceId: WS }, over = false) => {
+const rig = (answers, own = { token: TOKEN, workspaceId: WS }, over = false, now = undefined) => {
   const calls = []
   const sub = createSubscription({
     call: async (path, options) => {
@@ -49,8 +49,9 @@ const rig = (answers, own = { token: TOKEN, workspaceId: WS }, over = false) => 
       const key = method + ' ' + path.slice(('/v1/workspaces/' + WS + '/').length)
       return answers[key] || { status: 404, body: { error: 'not_found' } }
     },
-    ownSpace: () => own,
+    ownSpace: () => (typeof own === 'function' ? own() : own),
     ended: async (res) => over === true && res.status === 401,
+    ...(now === undefined ? {} : { now }),
   })
   return { sub, calls }
 }
@@ -76,8 +77,10 @@ await test('the view is the subscription, the budgets, the card and the latest i
 await test('the pots come in the page\'s order, an unknown state reads as ok, a bad date is left out', async () => {
   const b = budgetsView(BUDGETS)
   assert.deepEqual(b.pots.map((p) => p.key), ['models', 'cloud', 'connectors'])
-  assert.deepEqual(b.pots[0], { key: 'models', state: 'paused', returns_at: '2026-11-30T15:00:00.000Z', month: { limit: '13.00', spent: '4.20' } })
-  assert.deepEqual(b.pots[1], { key: 'cloud', state: 'ok', returns_at: null, month: null })
+  assert.deepEqual(b.pots[0], { key: 'models', state: 'paused', returns_at: '2026-11-30T15:00:00.000Z', topup_helps: false, month: { limit: '13.00', spent: '4.20' } })
+  assert.deepEqual(b.pots[1], { key: 'cloud', state: 'ok', returns_at: null, topup_helps: false, month: null })
+  assert.equal(budgetsView({ billed: true, pots: { models: { state: 'exhausted', topup_helps: true, month: null } } }).pots[0].topup_helps, true)
+  assert.equal(budgetsView({ billed: true, pots: { models: { state: 'exhausted', topup_helps: 'yes' } } }).pots[0].topup_helps, false, 'only a plain yes offers the purchase')
   assert.deepEqual(b.added, { remaining: '10.00', next_expiry: '2027-11-29T00:00:00.000Z' })
   assert.equal(b.welcome, null)
   assert.deepEqual(budgetsView({ billed: false, pots: {}, added_budget: null, welcome: null }), { billed: false, pots: [], added: null, welcome: null })
@@ -150,9 +153,43 @@ await test('stop and resume send no body and answer the subscription as it now i
   assert.deepEqual(calls.map((c) => [c.method, c.path.split('/').slice(4).join('/'), c.body]), [['POST', 'billing/subscription/stop', undefined], ['POST', 'billing/subscription/resume', undefined]])
 })
 
+await test('the budgets are read once and kept a moment; « fresh » and another account ask again, a refusal is never kept', async () => {
+  let at = 1000000
+  let token = TOKEN
+  const answers = { 'GET billing/budgets': { status: 502, body: {} } }
+  const { sub, calls } = rig(answers, () => ({ token, workspaceId: WS }), false, () => at)
+  assert.deepEqual(await sub.budgets(false), { ok: false, error: 'provider' })
+  answers['GET billing/budgets'] = ok(BUDGETS)
+  const first = await sub.budgets(false)
+  assert.deepEqual([first.ok, first.budgets.billed, first.budgets.pots.length, calls.length], [true, true, 3, 2])
+  at += 19000
+  assert.deepEqual(await sub.budgets(false), first)
+  assert.equal(calls.length, 2, 'kept')
+  await sub.budgets(true)
+  assert.equal(calls.length, 3, 'fresh')
+  at += 21000
+  await sub.budgets(false)
+  assert.equal(calls.length, 4, 'too old')
+  token = TOKEN + 'b'
+  await sub.budgets(false)
+  assert.equal(calls.length, 5, 'another account never reads what was kept')
+  assert.deepEqual(await rig({ 'GET billing/budgets': ok({ nope: true }) }).sub.budgets(false), { ok: false, error: 'failed' })
+  assert.deepEqual(await rig({}).sub.budgets(false), { ok: false, error: 'unsupported' })
+  const none = rig(ALL, { error: 'not_connected' })
+  assert.deepEqual(await none.sub.budgets(false), { ok: false, error: 'not_connected' })
+  assert.equal(none.calls.length, 0)
+})
+
+await test('a team\'s money asked from the app is said to be managed on the website', async () => {
+  const reply = { status: 403, body: { error: 'managed_on_web', url: 'https://example.test/account' } }
+  const { sub } = rig({ 'POST billing/subscription/stop': reply, 'GET billing/subscription': reply })
+  assert.deepEqual(await sub.stop(), { ok: false, error: 'managed_on_web' }, 'and the address it sent stays in the host')
+  assert.deepEqual(await sub.view(), { ok: false, error: 'managed_on_web' })
+})
+
 await test('the routes are guarded like writes, stopping asks to be confirmed, and a team\'s DSH has none', async () => {
   const index = readFileSync(join(here, 'index.js'), 'utf8')
-  for (const [path, method] of [['subscription', 'GET'], ['subscription/stop', 'POST'], ['subscription/resume', 'POST']]) {
+  for (const [path, method] of [['subscription', 'GET'], ['subscription/stop', 'POST'], ['subscription/resume', 'POST'], ['budgets', 'GET']]) {
     const line = index.split('\n').find((l) => l.includes("path: '/kybernos-cloud/" + path + "', method: '" + method + "'"))
     assert.ok(line !== undefined, path)
     for (const part of ['guarded: true', 'strict: true', 'session: true']) assert.ok(line.includes(part), path + ' ' + part)
@@ -160,6 +197,7 @@ await test('the routes are guarded like writes, stopping asks to be confirmed, a
   }
   const { personalOnlyRoute } = await import('./team-instances.mjs')
   assert.equal(personalOnlyRoute('/kybernos-cloud/subscription/resume'), true)
+  assert.equal(personalOnlyRoute('/kybernos-cloud/budgets'), true)
 })
 
 console.log('\nkybernos-cloud subscription — ' + passed + ' checks OK')

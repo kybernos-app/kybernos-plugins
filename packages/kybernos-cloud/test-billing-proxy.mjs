@@ -58,6 +58,9 @@ const where = (session) => route('/billing/checkout/status').run({ ...loopback, 
 const again = (body, deps = opener()) => route('/billing/checkout/reopen').run(loopback, body, deps)
 const cancel = (body) => route('/billing/checkout/cancel').run(loopback, body)
 const portal = (body, deps = opener()) => route('/billing/portal').run(loopback, body, deps)
+const preview = (body) => route('/billing/change/preview').run(loopback, body)
+const change = (body) => route('/billing/change').run(loopback, body)
+const budgets = () => route('/budgets').run({ ...loopback, url: '/kybernos-cloud/budgets?fresh=1' })
 
 console.log('the routes')
 {
@@ -224,6 +227,63 @@ console.log('the card page')
   answer = { status: 501, body: { error: 'billing_disabled' } }
   r = await portal({})
   check('no payment provider: « billing_disabled »', r.ok === false && r.error === 'billing_disabled', JSON.stringify(r))
+}
+
+console.log('a change of plan: the amount first, then the change')
+{
+  writeState(connected)
+  const quote = {
+    from: { component: 'solo', name: 'Plus', interval: 'month', price: '24.00' },
+    to: { component: 'studio', name: 'Pro', interval: 'month', price: '49.00', budgets: { models: '28.00', cloud: '6.00', connectors: '5.00' }, secret: 'kept here' },
+    currency: 'EUR', rule: 'charged_now', can_apply: true, charge_now: '12.50', next_payment: { date: '2026-12-30T10:00:00.000Z', amount: '49.00' }, ends_at: null, proration_date: 1795000000,
+  }
+  check('both are strict POSTs behind the session with a small body', ['/billing/change/preview', '/billing/change'].every((p) => { const r = route(p); return r.method === 'POST' && r.guarded === true && r.strict === true && r.session === true && r.body === true && r.cap <= 1024 }))
+  answer = { status: 200, body: quote }
+  seen.length = 0
+  let r = await preview({ component: 'studio', interval: 'month', workspace_id: ACME, quantity: 40, max_charge: '0' })
+  check('the preview asks the person\'s own space, whatever the active one, with only the level and the rhythm', r.ok === true && seen.length === 1 && seen[0].method === 'POST' && seen[0].url === '/v1/workspaces/' + MINE + '/billing/change/preview' && seen[0].auth === 'Bearer ' + TOKEN && seen[0].body === '{"component":"studio","interval":"month"}', JSON.stringify(seen))
+  check('what comes back is what the question shows', r.preview.charge_now === '12.50' && r.preview.proration_date === 1795000000 && r.preview.to.budgets.models === '28.00' && JSON.stringify(r).includes('kept here') === false, JSON.stringify(r))
+  for (const bad of [{}, { component: 'no/slash' }, { interval: 'week' }, null]) {
+    seen.length = 0
+    r = await preview(bad)
+    check('nothing is asked for ' + JSON.stringify(bad), r.ok === false && r.error === 'bad_request' && seen.length === 0, JSON.stringify(r))
+  }
+  const full = { component: 'studio', interval: 'month', proration_date: 1795000000, max_charge: '12.50', confirm: true }
+  for (const [label, body] of [['without the confirmation', { ...full, confirm: undefined }], ['without the previewed moment', { ...full, proration_date: undefined }], ['without the amount shown', { ...full, max_charge: undefined }], ['with an amount that is not one', { ...full, max_charge: '1e9' }]]) {
+    seen.length = 0
+    r = await change(body)
+    check('the card is never asked to pay ' + label, r.ok === false && r.error === 'bad_request' && seen.length === 0, JSON.stringify(r))
+  }
+  answer = { status: 200, body: { component: 'studio', quantity: 1, interval: 'month', status: 'active' } }
+  seen.length = 0
+  r = await change(full)
+  check('the change goes with the moment and the ceiling, and without the page\'s own word', JSON.stringify(r) === '{"ok":true}' && seen.length === 1 && seen[0].url === '/v1/workspaces/' + MINE + '/billing/change' && seen[0].body === '{"component":"studio","interval":"month","proration_date":1795000000,"max_charge":"12.50"}', JSON.stringify([r, seen]))
+  for (const word of ['preview_expired', 'price_changed', 'payment_declined', 'payment_authentication_required', 'no_change', 'interval_change_at_renewal']) {
+    answer = { status: 409, body: { error: word, message: 'a sentence of the server' } }
+    r = await change(full)
+    check('« ' + word + ' » comes back as its word alone', JSON.stringify(r) === JSON.stringify({ ok: false, error: word }), JSON.stringify(r))
+  }
+  answer = { status: 502, body: { error: 'change_not_applied' } }
+  r = await change(full)
+  check('a provider that did not answer', r.ok === false && r.error === 'provider', JSON.stringify(r))
+  answer = { status: 403, body: { error: 'managed_on_web', url: 'https://example.test/account' } }
+  r = await change(full)
+  check('a team\'s money: managed on the website, and the address stays here', JSON.stringify(r) === '{"ok":false,"error":"managed_on_web"}', JSON.stringify(r))
+}
+
+console.log('what is left of the budgets')
+{
+  writeState(connected)
+  answer = { status: 200, body: { billed: true, pots: { models: { state: 'ok', topup_helps: false, month: { limit_usd: '13.00', spent_usd: '1.00' } } }, added_budget: null, welcome: null } }
+  seen.length = 0
+  let r = await budgets()
+  check('read in the person\'s own space; the active one is a team, and the answer says so', r.ok === true && r.active === false && seen.length === 1 && seen[0].url === '/v1/workspaces/' + MINE + '/billing/budgets' && seen[0].auth === 'Bearer ' + TOKEN, JSON.stringify([r, seen]))
+  writeState({ ...connected, active_workspace_id: MINE })
+  r = await budgets()
+  check('the person\'s own space is the active one', r.ok === true && r.active === true && r.budgets.billed === true && JSON.stringify(r).includes(TOKEN) === false, JSON.stringify(r))
+  writeState({})
+  r = await budgets()
+  check('signed out: nothing is asked', r.ok === false && r.error === 'not_connected', JSON.stringify(r))
 }
 
 console.log('the console link: `section`')

@@ -16,6 +16,8 @@ const MANAGERS = ['web', 'app_store', 'google_play', 'owner']
 /** The pots, in the order the page lists them: AI, the computer online, linked apps. */
 export const POTS = ['models', 'cloud', 'connectors']
 const POT_STATES = ['ok', 'added', 'exhausted', 'paused']
+/** How long an answer about the budgets is reused. */
+const BUDGETS_KEPT_MS = 20000
 /** The 409 words the page has its own sentence for. */
 const CONFLICTS = ['no_subscription', 'not_billed_here', 'payment_past_due', 'change_in_progress']
 
@@ -64,7 +66,8 @@ const potView = (key, pot) => {
   if (!isObject(pot)) return null
   const m = isObject(pot.month) ? pot.month : null
   const month = m !== null && amount(m.limit_usd) !== null && amount(m.spent_usd) !== null ? { limit: amount(m.limit_usd), spent: amount(m.spent_usd) } : null
-  return { key, state: oneOf(pot.state, POT_STATES) || 'ok', returns_at: when(pot.returns_at), month }
+  // `topup_helps`: buying budget would make this pot usable now, for this person. Offer it then, and only then.
+  return { key, state: oneOf(pot.state, POT_STATES) || 'ok', returns_at: when(pot.returns_at), topup_helps: pot.topup_helps === true, month }
 }
 
 /** `GET …/billing/budgets`, reduced; null when it is not that answer. */
@@ -99,7 +102,7 @@ export const cardAndInvoice = (body) => {
  *   `call(path, { method, token })` is the plugin's server call; `ownSpace` names the person's own space and the token that reads
  *   it; `ended` says that a refusal means this computer's connection is over.
  */
-export const createSubscription = ({ call, ownSpace, ended }) => {
+export const createSubscription = ({ call, ownSpace, ended, now = Date.now }) => {
   const refusal = async (res, token) => {
     if (res.status === 200 && isObject(res.body)) return null
     if (res.status === 0) return { ok: false, error: 'network' }
@@ -107,7 +110,7 @@ export const createSubscription = ({ call, ownSpace, ended }) => {
     const code = isObject(res.body) && typeof res.body.error === 'string' ? res.body.error : ''
     if (res.status === 404) return { ok: false, error: 'unsupported' }
     if (res.status === 501) return { ok: false, error: 'billing_disabled' }
-    if (res.status === 403) return { ok: false, error: 'forbidden' }
+    if (res.status === 403) return { ok: false, error: code === 'managed_on_web' ? 'managed_on_web' : 'forbidden' }
     if (res.status === 429) return { ok: false, error: 'rate_limited' }
     if (res.status === 502) return { ok: false, error: 'provider' }
     if (res.status === 409 && CONFLICTS.indexOf(code) >= 0) return { ok: false, error: code }
@@ -148,5 +151,20 @@ export const createSubscription = ({ call, ownSpace, ended }) => {
     return { ok: true, subscription, ended_now: res.body.ended_now === true }
   }
 
-  return { view, stop: () => act('stop'), resume: () => act('resume') }
+  // What is left, for the alert above the composer and the menu's line: asked often, so an answer is kept for a moment (the server counts these reads with the subscription's).
+  let kept = null
+  const budgets = async (fresh) => {
+    const own = ownSpace()
+    if (own.error !== undefined) return { ok: false, error: own.error }
+    if (fresh !== true && kept !== null && kept.token === own.token && now() - kept.at < BUDGETS_KEPT_MS) return kept.answer
+    const res = await call(base(own) + 'billing/budgets', { token: own.token })
+    const no = await refusal(res, own.token)
+    if (no !== null) return no
+    const read = budgetsView(res.body)
+    if (read === null) return { ok: false, error: 'failed' }
+    kept = { at: now(), token: own.token, answer: { ok: true, budgets: read } }
+    return kept.answer
+  }
+
+  return { view, stop: () => act('stop'), resume: () => act('resume'), budgets }
 }
