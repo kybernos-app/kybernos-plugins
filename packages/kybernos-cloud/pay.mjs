@@ -6,6 +6,8 @@
 //   GET    /v1/workspaces/{id}/billing/checkout/{session_id}     waiting | confirmed | abandoned (« I have paid: check »)
 //   DELETE /v1/workspaces/{id}/billing/checkout/{session_id}     closes the page (« Cancel »)
 //   POST   /v1/workspaces/{id}/billing/portal                    the provider's page for the card and the invoices
+//   POST   /v1/workspaces/{id}/billing/change/preview            what a change of level or rhythm would cost: nothing changes (§ 3)
+//   POST   /v1/workspaces/{id}/billing/change                    the change itself, never above the amount shown
 //
 // The page asks this module, never the server: the device token stays here, and so does the address of a payment page unless no browser
 // could be opened for it. Only the person's own space is concerned (a team is managed on the website). No return address is sent: the
@@ -21,6 +23,8 @@ const FEATURE_KEY = /^[a-z][a-z0-9_.]{0,48}$/
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z]{2})?$/
 /** The 409 words of a purchase that the screens have their own sentence for. */
 const CONFLICTS = ['subscription_exists', 'currency_locked', 'topup_not_usable', 'plan_scope']
+/** The 409 words of a change that the screens have their own sentence for. */
+const CHANGE_CONFLICTS = ['no_subscription', 'not_billed_here', 'payment_past_due', 'no_change', 'interval_change_at_renewal', 'change_in_progress', 'preview_expired', 'price_changed', 'payment_declined', 'payment_authentication_required']
 /** Creating a payment page talks to the payment provider several times. */
 const SLOW_MS = 30000
 
@@ -124,6 +128,37 @@ export const paymentView = (body) => {
   return { state, kind: body.kind === 'topup' ? 'topup' : 'subscription', expires_at: when(body.expires_at), can_reopen: state === 'waiting' && httpUrl(body.url) !== null, topup }
 }
 
+const sideOf = (v) => {
+  if (!isObject(v) || typeof v.name !== 'string' || v.name.trim() === '' || typeof v.component !== 'string' || !COMPONENT_KEY.test(v.component)) return null
+  const interval = oneOf(v.interval, ['year', 'month'])
+  if (interval === null || amount(v.price) === null) return null
+  return { component: v.component, name: v.name.trim().slice(0, 40), interval, price: v.price }
+}
+
+/** `POST …/billing/change/preview`, reduced to what the question shows. A change that can be made carries the moment it was worked out for. */
+export const changeView = (body) => {
+  if (!isObject(body)) return null
+  const from = sideOf(body.from)
+  const to = sideOf(body.to)
+  const rule = oneOf(body.rule, ['charged_now', 'no_refund', 'at_renewal'])
+  const currency = currencyOf(body.currency)
+  const chargeNow = amount(body.charge_now)
+  if (from === null || to === null || rule === null || currency === null || chargeNow === null) return null
+  const b = isObject(body.to.budgets) ? body.to.budgets : null
+  const budgets = b !== null && amount(b.models) !== null && amount(b.cloud) !== null && amount(b.connectors) !== null ? { models: b.models, cloud: b.cloud, connectors: b.connectors } : null
+  const next = isObject(body.next_payment) && when(body.next_payment.date) !== null ? { date: body.next_payment.date, amount: amount(body.next_payment.amount) } : null
+  const proration = whole(body.proration_date, 1, 1e11)
+  return { from, to: { ...to, budgets }, rule, currency, can_apply: body.can_apply === true && proration !== null, charge_now: chargeNow, next_payment: next, ends_at: when(body.ends_at), proration_date: proration }
+}
+
+/** `{ component?, interval? }`, at least one of them; null when it is neither. */
+const changeAsked = (b) => {
+  const component = b.component === undefined ? null : b.component
+  const interval = b.interval === undefined ? null : b.interval
+  if ((component === null && interval === null) || (component !== null && (typeof component !== 'string' || !COMPONENT_KEY.test(component))) || (interval !== null && interval !== 'year' && interval !== 'month')) return null
+  return { ...(component === null ? {} : { component }), ...(interval === null ? {} : { interval }) }
+}
+
 /**
  * @param {{ call: Function, ownSpace: () => ({ token: string, workspaceId: string } | { error: string }),
  *           ended: (res: object, token: string) => Promise<boolean>,
@@ -141,11 +176,12 @@ export const createPayments = ({ call, ownSpace, ended, handOver }) => {
     if (await ended(res, token)) return no('session_ended')
     const code = isObject(res.body) && typeof res.body.error === 'string' ? res.body.error : ''
     if (res.status === 501) return no('billing_disabled')
-    if (res.status === 403) return no('forbidden')
+    // A team's money is managed on the website, whoever asks from an app.
+    if (res.status === 403) return no(code === 'managed_on_web' ? 'managed_on_web' : 'forbidden')
     if (res.status === 404) return no('not_found')
     if (res.status === 429) return no('rate_limited')
     if (res.status === 502) return no('provider')
-    if (res.status === 409 && (CONFLICTS.indexOf(code) >= 0 || code === 'already_paid')) return no(code)
+    if (res.status === 409 && (CONFLICTS.indexOf(code) >= 0 || CHANGE_CONFLICTS.indexOf(code) >= 0 || code === 'already_paid')) return no(code)
     if (res.status === 422) return no('refused')
     return no('failed')
   }
@@ -229,5 +265,33 @@ export const createPayments = ({ call, ownSpace, ended, handOver }) => {
     return url === null ? no('bad_link') : handOver(req, isObject(body) ? body : {}, url, deps, {})
   }
 
-  return { offers, start, status, reopen, cancel, portal }
+  const changeCall = async (body, path, extra) => {
+    const asked = changeAsked(isObject(body) ? body : {})
+    if (asked === null || extra === null) return no('bad_request')
+    const own = ownSpace()
+    if (own.error !== undefined) return no(own.error)
+    const res = await call('/v1/workspaces/' + encodeURIComponent(own.workspaceId) + '/billing/' + path, { method: 'POST', token: own.token, body: { ...asked, ...extra }, timeoutMs: SLOW_MS })
+    const refused = await refusal(res, own.token)
+    return refused !== null ? refused : { ok: true, body: res.body }
+  }
+
+  /** What a change would cost. Nothing changes. */
+  const preview = async (body) => {
+    const r = await changeCall(body, 'change/preview', {})
+    if (r.ok !== true) return r
+    const view = changeView(r.body)
+    return view === null ? no('failed') : { ok: true, preview: view }
+  }
+
+  /** `{ component?, interval?, proration_date, max_charge, confirm: true }`: the previewed change, never above the amount the button showed. After a refusal that is not one of the known ones, it may or may not have been made. */
+  const change = async (body) => {
+    const b = isObject(body) ? body : {}
+    if (b.confirm !== true) return no('bad_request')
+    const proration = whole(b.proration_date, 1, 1e11)
+    const max = amount(b.max_charge)
+    const r = await changeCall(b, 'change', proration === null || max === null ? null : { proration_date: proration, max_charge: max })
+    return r.ok === true ? { ok: true } : r
+  }
+
+  return { offers, start, status, reopen, cancel, portal, preview, change }
 }

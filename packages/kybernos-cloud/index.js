@@ -1151,6 +1151,13 @@ const payments = createPayments({
   ended: (res, token) => sessionEndedBy(res, token),
   handOver: (req, body, url, deps, extra) => openOrHandBack(req, body, url, deps, extra),
 })
+/** The budgets, and whether the person's own space is the active one: the alert above the composer speaks of them only then (a team has its own notices). */
+const ownBudgets = async (fresh) => {
+  const answer = await ownSubscription.budgets(fresh)
+  if (answer.ok !== true) return answer
+  const own = ownSpace()
+  return { ...answer, active: own.error === undefined && espaceActif(readState()) === own.workspaceId }
+}
 
 const statusRoute = () => {
   const state = readState()
@@ -6507,6 +6514,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/subscription', method: 'GET', guarded: true, strict: true, session: true, run: () => ownSubscription.view() },
   { path: '/kybernos-cloud/subscription/stop', method: 'POST', guarded: true, strict: true, session: true, confirm: true, run: () => ownSubscription.stop() },
   { path: '/kybernos-cloud/subscription/resume', method: 'POST', guarded: true, strict: true, session: true, run: () => ownSubscription.resume() },
+  // What is left of the person's own budgets (`?fresh=1` after a refused call or a payment).
+  { path: '/kybernos-cloud/budgets', method: 'GET', guarded: true, strict: true, session: true, run: (req) => ownBudgets(queryOf(req).get('fresh') === '1') },
   { path: '/kybernos-cloud/start', method: 'POST', guarded: true, session: true, run: startPairing },
   { path: '/kybernos-cloud/poll', method: 'POST', guarded: true, session: true, run: pollPairing },
   { path: '/kybernos-cloud/status', method: 'GET', guarded: false, run: statusRoute },
@@ -6599,6 +6608,9 @@ const ROUTES = [
   { path: '/kybernos-cloud/billing/checkout/reopen', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body, deps) => payments.reopen(req, body, deps) },
   { path: '/kybernos-cloud/billing/checkout/cancel', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.cancel(body) },
   { path: '/kybernos-cloud/billing/portal', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body, deps) => payments.portal(req, body, deps) },
+  { path: '/kybernos-cloud/billing/change/preview', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.preview(body) },
+  // The card is charged here: `payments.change` asks for {confirm: true}, sent by the button that showed the amount.
+  { path: '/kybernos-cloud/billing/change', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.change(body) },
   // The facts behind a refused model call (the quota notice): the active space's plan, its payment, and the windows of the person that are used up.
   { path: '/kybernos-cloud/quota', method: 'GET', guarded: true, run: quotaFacts },
   // Distinct paths: the router indexes by path, so a GET and a POST on one path would mask each other. The write is strict (a request that

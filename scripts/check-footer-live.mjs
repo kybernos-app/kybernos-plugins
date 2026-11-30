@@ -463,7 +463,7 @@ try {
     // Two spaces here, so the list is the top of the menu itself (its rows are `space-row`, not entries); from four spaces the top row is the `switch` entry (« Teams menu » below).
     check('the menu keeps its skeleton: the spaces, plan, Team settings, My subscription, Account, Referral, Appearance, Display, Language, Settings, Website, Help, Feedback, Log out',
       JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'subscription', 'account', 'referral', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
-    check('the plan row shows « Free » and Upgrade', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
+    check('the plan row shows « Free » and its « See plans » pill', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
     await sleep(300)
     await shot('7-connected-menu')
     await pressKey('Escape'); await until(gone('.kbfp-menu'), 3000)
@@ -616,7 +616,7 @@ try {
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Plus')
     await reload()
     await openProfileMenu()
-    check('the entry says Upgrade, without the arrow that leaves DSH (one\'s own plan stays in the app)', /Upgrade/.test((await text('[data-kb="menu-upgrade"]')) || '') && !(await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
+    check('the entry says « See plans », without the arrow that leaves DSH (one\'s own plan stays in the app)', /See plans/.test((await text('[data-kb="menu-upgrade"]')) || '') && !(await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
     fake.bodies.length = 0
     const openedBefore = await openedCount()
     await press('[data-kb="menu-upgrade"]')

@@ -1073,6 +1073,20 @@ plays the offers, buying a level (the body sent, the wait, « I have paid », re
 payment, every refusal, a server that does not answer and one without these routes, a 390 px window, right to left, both colour schemes (contrast measured on
 what is drawn), and signed out. It stops the sandbox at the end unless `--keep`.
 
+## Budget alerts, change of plan, the budget line: `scripts/check-budget-live.mjs`
+
+```bash
+export KB_SANDBOX_PORT=<your port> && source scripts/sandbox/env.sh && node scripts/check-budget-live.mjs [--shots <dir>] [--keep]
+```
+
+Same set-up as the check above; both share `scripts/pay-live-kit.mjs` (restart against the stand-in, the stand-in `open`, the page and its real clicks). The
+script puts the stand-in in each state (`billing.gift`, `billing.pots`, `billing.subscribe`) and gives the chat a stand-in model with the model picker. It
+deletes the **sandbox's** chats and sets its default model back to a provider of the person's own, before and after, because the alert depends on the model.
+
+`check-footer-live.mjs` needs a signed-out sandbox: signed out with no `KYBERNOS_CLOUD_API`, the host asks the real server its public questions (such as
+the ways to sign in), and the menu then differs from what the check expects. Start the sandbox with `KYBERNOS_CLOUD_API` pointing at a
+`scripts/fake-kybernos.mjs` and a state file holding only that address.
+
 ## Joining a team with an invitation link: `scripts/check-join-live.mjs`
 
 ```bash
