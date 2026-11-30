@@ -92,6 +92,20 @@ await ok('only the routes that live on this machine or the local network are ask
   assert.deepEqual(routes.map((r) => r.route).sort(), ['lmstudio', 'ollama-local'])
 })
 
+await ok('a name that only looks local is not asked, loopback written both ways is', async () => {
+  const routes = await kbLocalRoutes(settingsOf({
+    bare: { baseURL: 'http://localhost' },
+    v6: { baseURL: 'http://[::1]:11434/v1' },
+    b172: { baseURL: 'http://172.20.0.5:8000/v1' },
+    suffix: { baseURL: 'https://localhost.example.com/v1' },
+    numeric: { baseURL: 'https://10.1.example.com/v1' },
+    private: { baseURL: 'https://192.168.1.20.example.com/v1' },
+    userinfo: { baseURL: 'http://localhost@gateway.example/v1' },
+    public172: { baseURL: 'http://172.32.0.1/v1' }
+  }))
+  assert.deepEqual(routes.map((r) => r.route).sort(), ['b172', 'bare', 'v6'])
+})
+
 await ok('a settings service that cannot describe anything yields no route and throws nothing', async () => {
   assert.deepEqual(await kbLocalRoutes(null), [])
   assert.deepEqual(await kbLocalRoutes({ describe: async () => { throw new Error('boom') } }), [])

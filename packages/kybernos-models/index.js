@@ -388,8 +388,8 @@ export const kbLiveMount = (register, services = () => ({}), options = {}) => {
   // person « this model is declared but your local server does not have it » before a turn fails on a 404.
   register({ kind: 'exact', path: '/kybernos-models/models/declared', handler: async (req, res) => {
     if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method' }); return }
-    // A POST that only reads (one GET of the provider's model list, nothing stored, never the key back): a paired phone may ask.
-    if (kbRefused(req, res, { phoneMayRead: true })) return
+    // No exception for a paired phone: it reads the answer of the last scan in /status and asks for no new one.
+    if (kbRefused(req, res)) return
     const body = await readBody(req)
     if (!isPlainObject(body)) { sendJson(res, 400, { ok: false, error: 'bad-json' }); return }
     let svc = {}
@@ -1054,7 +1054,14 @@ const kbScoreLabels = (snapshot, match) => {
 // ── The declared/installed check, at boot ───────────────────────────────────────────────────────────────────────────────────────
 let kbDeclared = null
 // Loopback and the private ranges: a route that answers here costs no token and no API call, so it may be asked at boot.
-const KB_LOCAL_BASE = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]|10\.\d{1,3}\.|192\.168\.\d{1,3}\.|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.)/i
+// The whole host must match: `localhost.example.com` or `10.1.example.com` is somebody else's machine.
+const KB_LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/i
+const kbIsLocalBase = (baseURL) => {
+  try {
+    const url = new URL(baseURL)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && KB_LOCAL_HOST.test(url.hostname)
+  } catch (e) { return false }
+}
 
 /** `{ route, baseURL, models }` of the routes a profile declares on this machine or the local network. Never throws. */
 export const kbLocalRoutes = async (settings) => {
@@ -1069,7 +1076,7 @@ export const kbLocalRoutes = async (settings) => {
     const out = []
     for (const route of Object.keys(providers)) {
       const p = providers[route]
-      if (!isPlainObject(p) || typeof p.baseURL !== 'string' || KB_LOCAL_BASE.test(p.baseURL) !== true) continue
+      if (!isPlainObject(p) || typeof p.baseURL !== 'string' || kbIsLocalBase(p.baseURL) !== true) continue
       out.push({ route, baseURL: p.baseURL, models: Array.isArray(p.models) ? p.models : [] })
     }
     return out
