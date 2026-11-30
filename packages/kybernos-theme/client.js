@@ -4952,6 +4952,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         }
         return h('div', { className: 'kbth-mr', 'data-kb': 'theme-menu-rows' },
           locked ? h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-locked' }, kt('Ce menu est réglé par une application : tu peux seulement tout réafficher.', 'This menu is set by an app: you can only show every entry again.')) : null,
+          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Cowork.', 'The menu on screen is your theme’s. Changes made here apply to the Cowork theme.')),
           h('div', { className: 'kbth-mr-list', role: 'list' },
             view.map((v, i) => {
               const open = naming === v.id && !locked
@@ -5607,7 +5608,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const menuIn = it.M && (it.kind === 'menu' || it.rec !== undefined) && (() => { const d = presetMenuOf(it); return menuSame(d === null || d === undefined || menuIsDefault(d, rows) ? null : d, curMenu) })()
           if (it.vibe !== undefined) return stVibeOn(S, it.vibe)
           if (it.A && !it.M) return it.rec !== undefined && S.skin === it.rec.id
-          if (!it.A && it.M) return menuIn === true
+          if (!it.A && it.M) return menuIsTheirs() && menuIn === true
           return it.rec !== undefined && S.skin === it.rec.id && menuIn === true
         }
         // The names in the strip: the appearance (a vibe, one of mine, a shipped style, or custom) and the menu (one that is listed, or custom).
@@ -5618,7 +5619,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const aMod = vibeNow === undefined && ((recNow !== null && settingsDirty(S, recNow.settings)) || (recNow === null && skinNow !== null && settingsDirty(S, skinSettings(skinNow))))
         const menuNow = lib.menu
         const mItem = items.filter((it) => !it.A && it.M).concat(items.filter((it) => it.A && it.M)).find((it) => { const d = presetMenuOf(it); return menuSame(d === null || d === undefined || menuIsDefault(d, rows) ? null : d, menuNow) })
-        const mName = mItem !== undefined ? mItem.name : kt('Menu personnalisé', 'Custom menu')
+        const mName = !menuIsTheirs() ? kt('Celui du thème', 'The theme’s') : (mItem !== undefined ? mItem.name : kt('Menu personnalisé', 'Custom menu'))
         const dotOf = (() => { const t = makeTheme(props.dark ? 'dark' : 'light', optsDe(S)); return 'radial-gradient(circle at 50% 50%,' + (S.acc === null ? t.brand : S.acc) + ' 0 4px,' + t.base + ' 4.5px 100%)' })()
 
         const open = (it) => {
@@ -5654,7 +5655,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const bars = it.M ? menuView(presetMenuOf(it) === undefined ? null : presetMenuOf(it), rows).filter((v) => v.shown).length : 0
           const pvMenu = it.M ? (presetMenuOf(it) === undefined ? null : presetMenuOf(it)) : undefined
           const chips = [it.A ? kt('Apparence', 'Appearance') : null, it.M ? kt('Menu', 'Menu') : null].filter((x) => x !== null)
-          const badge = it.src === 'mine' ? (it.rec.source === 'gallery' ? kt('Galerie', 'Gallery') : kt('Les miens', 'Mine')) : (it.src === 'template' ? kt('Modèle', 'Template') : kt('Livré', 'Built-in'))
+          const badge = it.src === 'mine' ? (it.rec.source === 'gallery' ? kt('Galerie', 'Gallery') : kt('Les miens', 'Mine')) : (it.src === 'template' ? kt('Thème ajouté', 'Added theme') : kt('Livré', 'Built-in'))
           const pv = () => props.preview(it.vibe !== undefined ? stVibePatch(it.vibe).state : (it.rec !== undefined && it.rec.settings !== undefined ? { skin: it.rec.id, ...it.rec.settings } : null), pvMenu)
           return h('div', { key: it.key, className: 'kbth-pr-tile' + (used ? ' use' : ''), 'data-kb': 'theme-preset', 'data-id': it.key, 'data-src': it.src },
             h('button', { type: 'button', className: 'kbth-pr-btn', 'data-kb': 'theme-preset-open', 'aria-label': kt('Appliquer ', 'Apply ') + it.name, onClick: () => open(it), onMouseEnter: pv, onFocus: pv, onMouseLeave: () => props.preview(null), onBlur: () => props.preview(null) },
@@ -6561,6 +6562,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const t = wornTrade()
         return t !== null ? t.id : 'assistant'
       }
+      /** Whether the menu on screen is the person's own: only Cowork shows it, every other theme puts its short menu up (`themeArrangement`). */
+      const menuIsTheirs = () => activeThemeId() === 'cowork'
       /** The look on screen, with the light or dark preference the engine really holds (a person on « System » stays on it when the look comes back). */
       const themeSnapshot = () => {
         const look = lookOf(readState())

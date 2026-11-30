@@ -2311,7 +2311,7 @@ if (React === null) {
     const withLib = render(mineState)
     check('four presets of the library join the built-in ones, template first: 8 + 4 tiles, the counts say « Livrés 9 », « Les miens 3 »', count(withLib, /data-kb="theme-preset" /g) === 12 && filterOf(withLib).join() === 'Tous 12*,Livrés 9,Les miens 3', filterOf(withLib))
     const tileOf = (html, id) => { const at = html.indexOf('data-id="rec:' + id + '"'); const end = html.indexOf('data-kb="theme-preset" ', at + 10); return html.slice(at, end < 0 ? undefined : end) }
-    check('...a template is built-in-like (badge « Modèle », both chips); what I saved is « Les miens »; what the gallery installed says « Galerie » and counts as mine', /kbth-pr-src built">Modèle</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Apparence</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Menu</.test(tileOf(withLib, 't-cab')) && /data-src="template"/.test(withLib)
+    check('...a preset of an added theme is built-in-like (badge « Thème ajouté », both chips); what I saved is « Les miens »; what the gallery installed says « Galerie » and counts as mine', /kbth-pr-src built">Thème ajouté</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Apparence</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Menu</.test(tileOf(withLib, 't-cab')) && /data-src="template"/.test(withLib)
       && /kbth-pr-src mine">Les miens</.test(tileOf(withLib, 'u-bureau')) && /kbth-pr-src mine">Galerie</.test(tileOf(withLib, 'g-lumen')) && /data-id="rec:g-lumen" data-src="mine"/.test(withLib))
     check('...a menu-only preset has only the « Menu » chip, an appearance-only one only « Apparence »', /kbth-pr-chip">Menu</.test(tileOf(withLib, 'u-court')) && !/kbth-pr-chip">Apparence</.test(tileOf(withLib, 'u-court')) && !/kbth-pr-chip">Menu</.test(tileOf(withLib, 'u-bureau')))
     check('...the preset in use is marked « En cours », the strip names it, and it is not « modifié »', /kbth-pr-tile use" data-kb="theme-preset" data-id="rec:u-bureau"/.test(withLib) && /data-kb="theme-strip-a"[^>]*>(<i[^>]*><\/i>)?Bureau clair</.test(withLib) && !/data-kb="theme-modified"/.test(withLib))
@@ -2324,6 +2324,15 @@ if (React === null) {
     real.lib.menu = real.menuClean({ entries: [{ id: 'tasks', shown: false, order: 0 }], unlisted: 'show', locked: false })
     check('...a menu that is none of the listed ones is called « Menu personnalisé »', /data-kb="theme-strip-m">Menu personnalisé</.test(render(mineState)))
     real.lib.menu = null; real.lib.presets = []
+    // Every theme but Cowork puts its own short menu up: the editor must not say the person's menu is the one on screen.
+    const underTrade = (f) => {
+      const was = globalThis.document
+      const marks = { 'data-kb-mode': 'simple', 'data-kb-mode-pref': 'simple', 'data-kb-theme-id': 'droit' }
+      globalThis.document = { documentElement: { getAttribute: (k) => (marks[k] === undefined ? null : marks[k]), hasAttribute: (k) => marks[k] !== undefined, classList: { contains: () => false } } }
+      try { return f() } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was }
+    }
+    const trade = underTrade(() => render({ ...real.DEF, mode: 'dark' }))
+    check('under a trade theme the strip says the menu is the theme’s, and no menu preset is « En cours »', /data-kb="theme-strip-m">Celui du thème</.test(trade) && !/kbth-pr-tile use" data-kb="theme-preset" data-id="menu:/.test(trade), (trade.match(/data-kb="theme-strip-m">[^<]*/) || [])[0])
   }
 
   // ── the advanced editor: folded, in real tabs, the Mode in the first one ──
@@ -2623,6 +2632,13 @@ if (React === null) {
     check('Agent replies: four frames in ONE segmented control; the reply colour only once there is a frame', /role="radiogroup"[^>]*data-kb="theme-st-reply"/.test(studio('agent')) && !studio('agent').includes('Couleur de la réponse') && studio('agent', { replyBg: 'card' }).includes('Couleur de la réponse'))
     check('Agent replies: says plainly that Kybernos has no bubble there and what happens if it renames its marker', /Kybernos ne dessine aucune bulle/.test(studio('agent')) && /le cadre disparaît/.test(studio('agent')))
     const menuP = studio('menu')
+    {
+      const was = globalThis.document
+      globalThis.document = { documentElement: { getAttribute: (k) => ({ 'data-kb-mode': 'simple', 'data-kb-mode-pref': 'simple' }[k] || null), hasAttribute: () => false, classList: { contains: () => false } } }
+      let themedP = ''
+      try { themedP = studio('menu') } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was }
+      check('Menu: under a theme with its own menu a note says these changes are Cowork’s; on Cowork there is no note', /data-kb="theme-menu-themed"[^>]*>Le menu à l’écran est celui de ton thème\. Les changements faits ici valent pour le thème Cowork\./.test(themedP) && !menuP.includes('theme-menu-themed'))
+    }
     check('Menu: two parts, Entrées | Icônes; the rows of this install with up, down, rename and a switch each; Workspaces and Settings always shown; « Tout réafficher »', /role="radiogroup"[^>]*data-kb="theme-st-menutab"/.test(menuP) && count(menuP, /data-kb="theme-menu-row"/g) === 7 && count(menuP, /data-kb="theme-menu-up"/g) === 7 && count(menuP, /data-kb="theme-menu-down"/g) === 7 && count(menuP, /data-kb="theme-menu-rename"/g) === 7 && count(menuP, /data-kb="theme-menu-show"/g) === 7 && count(menuP, /data-kb="theme-menu-fixed"/g) === 2 && menuP.includes('data-kb="theme-menu-showall"'))
     check('...the first row cannot go up and the last cannot go down; « Tout réafficher » is off while nothing is hidden', /data-kb="theme-menu-up" disabled/.test(menuP) && count(menuP, /data-kb="theme-menu-up" disabled/g) === 1 && count(menuP, /data-kb="theme-menu-down" disabled/g) === 1 && /data-kb="theme-menu-showall" disabled/.test(menuP))
     const hiddenDoc = real.menuClean({ entries: MENU_ROWS.map((r, i) => ({ id: r.id, shown: r.id !== 'skills', order: i, ...(r.id === 'tasks' ? { label: { fr: 'Tâches' } } : {}) })), unlisted: 'show', locked: false })

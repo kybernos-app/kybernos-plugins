@@ -1025,7 +1025,7 @@ const KB_SS_INDEX = [
   ['about', '', 'Version', '', '', 'licence apache marque numero build', '', 'Engine'],
   // The themes listing (A7): one row, because test-settings-search.mjs:39 requires a row for every page of the menu. The listing itself
   // is drawn from A6's GET /kybernos/themes, so this row finds the page; it holds no setting of its own.
-  ['templates', '', 'From a catalogue', 'The sector templates the catalogues you added offer, each with the level the verifier answered.', '', 'templates template market marketplace install sector packs'],
+  ['templates', '', 'From a catalogue', 'The trade themes the catalogues you added offer, each with the level the verifier answered.', '', 'themes theme templates template market marketplace install sector packs'],
   // The account's two pages (kybernos-cloud); what they draw needs a signed-in account.
   ['my account', '', 'Plan', '', '', 'formule abonnement usage consommation facturation billing upgrade subscription'],
   ['my account', '', 'Password', '', '', 'mot de passe connexion securite password security'],
@@ -27486,7 +27486,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     // KB-TH-CORE-END
     // ── the page's wiring: fetch, the host bridge and the style seam (never read by the tests) ──
-    const kbThEn = (en, fr) => { try { return kbLangResolve() === 'fr' ? fr : en } catch (e) { return en } }
+    // French is the language id « kybernos » (the French of Kybernos) as well as an « fr » tag: asking for 'fr' alone left every French reader in English.
+    const kbThFr = () => { try { const base = String(kbLangResolve()).split(/[-_]/)[0]; return base === 'kybernos' || base === 'fr' } catch (e) { return false } }
+    const kbThEn = (en, fr) => (kbThFr() ? fr : en)
     /** A text the data files give in two languages ({ en, fr }) becomes the one in use, anywhere in a body; any other value is left alone. `kybers/create` wants plain strings. */
     const kbThFlat = (v) => {
       if (Array.isArray(v)) return v.map(kbThFlat)
@@ -27886,7 +27888,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const kit = kbThPlain(opts) && opts.kit === true
         const data = await kbThApi()
         const entry = kbThPlain(data) && data.ok === true ? kbTplEntries(data).find((e) => e.id === id) : undefined
-        if (entry === undefined) return fail(kbThEn('This template is not available.', 'Ce modèle n’est pas disponible.'))
+        if (entry === undefined) return fail(kbThEn('This theme is not available.', 'Ce thème n’est pas disponible.'))
         // brought in through DSH's own manager, like the gallery's card does it
         if (entry.state === 'available') {
           const r = await kbThBringIn({ action: 'stage', shipped: id })
@@ -27901,7 +27903,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           const d = kbThDefaultTicks(plan, seen)
           return { style: false, goals: [], skills: kit ? d.skills : [], teams: kit ? d.teams : [], automations: kit ? d.automations : [], demo: sample }
         })
-        if (run.ok !== true) return fail(kbThEn('The template could not be applied.', 'Le modèle n’a pas pu être appliqué.'))
+        if (run.ok !== true) return fail(kbThEn('The theme could not be applied.', 'Le thème n’a pas pu être appliqué.'))
         const made = kbThPlain(run.report) ? run.report.db : null
         if (made === 'after restart') return fail(kbThEn('Restart Kybernos to finish adding this app.', 'Redémarre Kybernos pour finir d’ajouter cette app.'))
         if (made !== 'added' && made !== 'already there') return fail('')
@@ -28021,6 +28023,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const kbThChip = (e) => (e.shipped !== null && typeof e.shipped.tag === 'string' && e.shipped.tag !== '' ? e.shipped.tag : (e.shipped !== null && kbThLabel(e.shipped.field) !== '' ? kbThLabel(e.shipped.field) : kbThLevelLabel(e.level)))
     /** The ids of the plugins a theme names that this profile does not have: `owners` is the set of owners that told their points to the registry. */
     const kbThMissing = (e, owners) => (e.shipped !== null && Array.isArray(e.shipped.needs) ? e.shipped.needs.filter((id) => !owners.has(id)) : [])
+    /** The shipped packs the Theme page already offers as a theme (Retail, Real estate, Recruiting), by folder. */
+    const KB_TH_TWINS = Object.freeze(['ecommerce', 'real-estate', 'recruitment'])
+    /** The cards of the gallery: every entry but a twin nobody added (one added or installed stays, to be opened or removed). */
+    const kbThListed = (entries) => entries.filter((e) => !(e.state === 'available' && e.shipped !== null && KB_TH_TWINS.indexOf(e.shipped.dir) >= 0))
     // </kb-themes-gallery>
     /** The owners that have told their points to the registry (`kybernos/db`…): a plugin a theme needs is installed when it is among them. */
     const kbThOwners = async () => { try { const r = await fetch('/kybernos-registry/state', { cache: 'no-store', credentials: 'same-origin' }).then((x) => x.json()); const out = new Set(); for (const p of kbThPlain(r) && Array.isArray(r.points) ? r.points : []) if (kbThPlain(p) && typeof p.id === 'string') out.add(p.id.split('#')[0]); return out } catch (e) { return new Set() } }
@@ -28141,7 +28147,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         setError(null)
         const gone = await kbThRemoveTheme(record)
         setBusy(null)
-        if (gone.removed !== true) setError(kbThEn('Kybernos did not remove the package. Your look and field were put back; the template stays listed.', 'Kybernos n’a pas retiré le paquet. Ton style et ton domaine ont été remis ; le modèle reste listé.'))
+        if (gone.removed !== true) setError(kbThEn('Kybernos did not remove the package. Your look and field were put back; the theme stays listed.', 'Kybernos n’a pas retiré le paquet. Ton style et ton domaine ont été remis ; le thème reste listé.'))
         await load()
       }
       // ── what the page shows: the gallery, a theme page, and the plan or the report as a dialog over it ──────────────────
@@ -28151,7 +28157,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const nextTrades = kbThPlain(data) && Array.isArray(data.next) ? data.next.filter((n) => kbThPlain(n) && typeof n.id === 'string') : []
       const sel = pick === null ? null : (entries.find((x) => x.id === pick) ?? null)
       const current = entries.find((x) => x.state === 'installed') ?? null
-      const lang = () => { try { return kbLangResolve() === 'fr' ? 'fr' : 'en' } catch (e) { return 'en' } }
+      const lang = () => (kbThFr() ? 'fr' : 'en')
       const pairText = (v) => { if (kbThPlain(v)) { const t = v[lang()]; return typeof t === 'string' && t !== '' ? t : kbThLabel(v) } return typeof v === 'string' ? v : '' }
       const accentOf = (e) => (e.shipped !== null && typeof e.shipped.accent === 'string' ? e.shipped.accent : null)
       const plugInfo = (id) => KB_TH_PLUGINS[id] ?? { icon: null, name: id, blurb: ['', ''] }
@@ -28234,7 +28240,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           ])
         })
         return [
-          h('div', { key: 'cr', className: 'kbgal-crumb' }, [h('button', { key: 'b', type: 'button', className: 'kbgal-crl', 'data-kb': 'theme-back', onClick: back }, kbThEn('Templates', 'Modèles')), ' › ', e.name]),
+          h('div', { key: 'cr', className: 'kbgal-crumb' }, [h('button', { key: 'b', type: 'button', className: 'kbgal-crl', 'data-kb': 'theme-back', onClick: back }, kbThEn('More themes', 'Plus de thèmes')), ' › ', e.name]),
           h('div', { key: 'hd', className: 'kbgal-thead' }, [
             h('div', { key: 'c', className: 'kbgal-cover kbgal-cover-lg' }, h(KbThCoverArt, { id: e.id, accent: accentOf(e), src: kbThCoverSrc(e) })),
             h('div', { key: 't', className: 'kbgal-ttext' }, [
@@ -28248,13 +28254,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 h('button', { key: 'r', type: 'button', className: 'kbg-open', disabled: working, 'data-kb': 'theme-remove', onClick: () => remove(e.record ?? { id: e.id, level: e.level }) }, kbThEn('Remove', 'Retirer')),
               ]
               : [
-                h('button', { key: 'i', type: 'button', className: 'kbg-talk', disabled: working, 'data-kb': 'theme-install', onClick: () => begin(e) }, busy === 'stage' || busy === 'install' || busy === 'plan' ? kbThEn('Working…', 'En cours…') : (e.state === 'added' ? kbThEn('See the plan', 'Voir le plan') : kbThEn('Install template', 'Installer le modèle'))),
+                h('button', { key: 'i', type: 'button', className: 'kbg-talk', disabled: working, 'data-kb': 'theme-install', onClick: () => begin(e) }, busy === 'stage' || busy === 'install' || busy === 'plan' ? kbThEn('Working…', 'En cours…') : (e.state === 'added' ? kbThEn('See the plan', 'Voir le plan') : kbThEn('Install theme', 'Installer le thème'))),
                 e.state === 'added' ? h('button', { key: 'r', type: 'button', className: 'kbg-open', disabled: working, 'data-kb': 'theme-remove', onClick: () => remove(e.record ?? { id: e.id, level: e.level }) }, kbThEn('Remove', 'Retirer')) : null,
               ]),
           ]),
           error !== null ? h('p', { key: 'e', className: 'kbg-note', role: 'alert' }, '⚠ ' + String(error)) : null,
-          current !== null && current.id !== e.id && !installedHere ? h('div', { key: 'rp', className: 'kbgal-banner' }, kbThEn('Installing this template also replaces the style and the field of your current one, ', 'Installer ce modèle remplace aussi le style et le métier du modèle actuel, ') + current.name + '.') : null,
-          needs.length > 0 ? h('div', { key: 'ph', className: 'kbgal-sech' }, [kbThEn('Plugins this template needs', 'Plugins dont ce modèle a besoin'), h('span', { key: 'n', className: 'kbgal-tag' }, String(needs.length))]) : null,
+          current !== null && current.id !== e.id && !installedHere ? h('div', { key: 'rp', className: 'kbgal-banner' }, kbThEn('Installing this theme also replaces the style and the field of your current one, ', 'Installer ce thème remplace aussi le style et le métier du thème actuel, ') + current.name + '.') : null,
+          needs.length > 0 ? h('div', { key: 'ph', className: 'kbgal-sech' }, [kbThEn('Plugins this theme needs', 'Plugins dont ce thème a besoin'), h('span', { key: 'n', className: 'kbgal-tag' }, String(needs.length))]) : null,
           needs.length > 0 ? h('div', { key: 'pl', className: 'kbgal-plist' }, plist) : null,
           s !== null ? h('div', { key: 'kh', className: 'kbgal-sech' }, kbThEn('What else it adds', 'Ce qu’il ajoute aussi')) : null,
           s !== null ? h('div', { key: 'kit', className: 'kbgal-kit' }, [
@@ -28266,12 +28272,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         ]
       }
       const galleryPage = () => [
-        h('div', { key: 'h', className: 'kb6-head' }, h('h1', { className: 'kb6-title' }, kbThEn('Templates', 'Modèles'))),
-        h('p', { key: 's', className: 'kbg-sub' }, kbThEn('A template gives Kybernos the words, the look and the plugins of your trade. Installing one never touches your chats, memory or workspaces.', 'Un modèle donne à Kybernos les mots, le style et les plugins de ton métier. L’installer ne touche jamais à tes conversations, à ta mémoire ni à tes espaces.')),
+        h('div', { key: 'h', className: 'kb6-head' }, h('h1', { className: 'kb6-title' }, kbThEn('More themes', 'Plus de thèmes'))),
+        h('p', { key: 's', className: 'kbg-sub' }, kbThEn('A theme gives Kybernos the words, the look and the plugins of your trade. Installing one never touches your chats, memory or workspaces.', 'Un thème donne à Kybernos les mots, le style et les plugins de ton métier. L’installer ne touche jamais à tes conversations, à ta mémoire ni à tes espaces.')),
         error !== null ? h('p', { key: 'e', className: 'kbg-note', role: 'alert' }, '⚠ ' + String(error)) : null,
-        entries.length > 0
-          ? h('ul', { key: 'g', className: 'kbgal-grid', 'data-kb': 'theme-grid' }, entries.map(tcard))
-          : h('p', { key: 'g', className: 'kbgal-muted', style: { marginTop: '22px' } }, busy === 'load' ? kbThEn('Reading the catalogue…', 'Lecture du catalogue…') : kbThEn('No template yet. Add one in Settings › Templates.', 'Aucun modèle pour l’instant. Ajoutes-en un dans Réglages › Modèles.')),
+        kbThListed(entries).length > 0
+          ? h('ul', { key: 'g', className: 'kbgal-grid', 'data-kb': 'theme-grid' }, kbThListed(entries).map(tcard))
+          : h('p', { key: 'g', className: 'kbgal-muted', style: { marginTop: '22px' } }, busy === 'load' ? kbThEn('Reading the catalogue…', 'Lecture du catalogue…') : kbThEn('No theme to add yet. Add one in Settings › More themes.', 'Aucun thème à ajouter pour l’instant. Ajoutes-en un dans Réglages › Plus de thèmes.')),
         nextTrades.length > 0 ? h('div', { key: 'nx', className: 'kbgal-next', 'data-kb': 'theme-next' }, [
           h('div', { key: 'h', className: 'kbgal-sech' }, kbThEn('Next trades', 'Prochains métiers')),
           h('ul', { key: 'u', className: 'kbgal-ngrid' }, nextTrades.map((n) => h('li', { key: n.id, className: 'kbgal-nli' }, [
@@ -28280,8 +28286,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           ]))),
         ]) : null,
         h('div', { key: 'f', className: 'kbgal-add' }, [
-          h('span', { key: 't', className: 'kbgal-muted' }, kbThEn('A template of your own, or from a catalogue? ', 'Un modèle à toi, ou d’un catalogue ? ')),
-          h('button', { key: 'b', type: 'button', className: 'kbgal-link', 'data-kb': 'theme-add-link', onClick: () => kbOpenSettingsPage(['kybernos-themes-market']) }, kbThEn('Add it in Settings › Templates', 'Ajoute-le dans Réglages › Modèles')),
+          h('span', { key: 't', className: 'kbgal-muted' }, kbThEn('A theme of your own, or from a catalogue? ', 'Un thème à toi, ou d’un catalogue ? ')),
+          h('button', { key: 'b', type: 'button', className: 'kbgal-link', 'data-kb': 'theme-add-link', onClick: () => kbOpenSettingsPage(['kybernos-themes-market']) }, kbThEn('Add it in Settings › More themes', 'Ajoute-le dans Réglages › Plus de thèmes')),
         ]),
         refused.length > 0 ? h('div', { key: 'r', className: 'kbg-note' }, refused.map((x) => h('div', { key: 'r:' + String(x.source) + String(x.id ?? '') }, '× ' + String(x.source ?? '') + ' · ' + String(x.reason ?? x.error ?? '')))) : null,
         sources.length > 0 ? h('p', { key: 'src', className: 'kbg-note' }, kbThEn('Catalogue sources: ', 'Sources du catalogue : ') + sources.map((x) => x.url).join(' · ')) : null,
@@ -28337,7 +28343,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const words = kbThWords(plan.pack)
         // The Menu line: the template's names for menu rows. Never ticked for the person (their own menu names and order are theirs); the names stay in the
         // library as part of the template either way. Only the names in the page's own language count, so a page in a language the pack does not speak draws no line.
-        const menuLang = (() => { try { const l = kbLangResolve(); return ['en', 'fr', 'es', 'ar'].indexOf(l) >= 0 ? l : '' } catch (er) { return '' } })()
+        const menuLang = (() => { try { const l = kbThFr() ? 'fr' : kbLangResolve(); return ['en', 'fr', 'es', 'ar'].indexOf(l) >= 0 ? l : '' } catch (er) { return '' } })()
         const menuIds = kbThPlain(plan.menu) && kbThPlain(plan.menu.labels) ? Object.keys(plan.menu.labels) : []
         const menuLine = kbThMenuLine(plan.menu, kbThMenuRows(menuIds), menuLang)
         const menuArrows = menuLine === null ? '' : menuLine.renames.map((r) => r.from + ' → ' + r.to).concat(menuLine.absent.map((r) => kbThRowWord(r.id) + ' → ' + r.to)).join(' · ')
@@ -28347,8 +28353,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const menuNote = menuLine === null ? null : h('p', { key: 'mn', className: 'kbg-note', 'data-kb': 'theme-menu-note' }, [
           menuLine.renames.length > 0 ? kbThEn('Renames ', 'Renomme ') + kbThJoin(menuLine.renames.map((r) => r.from + ' → ' + r.to)) + '. ' : '',
           menuLine.absent.length > 0 ? kbThJoin(menuLine.absent.map((r) => kbThRowWord(r.id) + ' → ' + r.to)) + kbThEn(' will show when that row does. ', menuLine.absent.length === 1 ? ' s’affichera quand cette ligne sera là. ' : ' s’afficheront quand ces lignes seront là. ') : '',
-          kbThEn('Replaces your menu names and order: your own names would be replaced. Not ticked: your menu stays as it is. You can apply it later from Theme › Presets.',
-            'Remplace les noms et l’ordre de ton menu : tes propres noms seraient remplacés. Décoché : ton menu reste tel quel. Tu pourras l’appliquer plus tard depuis Thème › Préréglages.'),
+          kbThEn('Replaces your menu names and order: your own names would be replaced. Not ticked: your menu stays as it is. You can apply it later from Settings › Theme › Customize › More settings › Presets.',
+            'Remplace les noms et l’ordre de ton menu : tes propres noms seraient remplacés. Décoché : ton menu reste tel quel. Tu pourras l’appliquer plus tard depuis Réglages › Thème › Personnaliser › Plus de réglages › Préréglages.'),
         ])
         const tiles = [
           kbThPlain(plan.style) ? tile('style', 'palette', kbThEn('Style', 'Style'), styleName, swh('theme-switch-style', kbThEn('Style', 'Style'), ticks.style === true, false, false, () => setTicks(Object.assign({}, ticks, { style: ticks.style !== true })))) : null,
@@ -28374,8 +28380,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           ])),
         ]))
         const primary = ids.length > 0 && miss.length > 0
-          ? kbThEn('Install template and ' + String(miss.length) + (miss.length === 1 ? ' plugin' : ' plugins'), 'Installer le modèle et ' + String(miss.length) + (miss.length === 1 ? ' plugin' : ' plugins'))
-          : kbThEn('Install template', 'Installer le modèle')
+          ? kbThEn('Install theme and ' + String(miss.length) + (miss.length === 1 ? ' plugin' : ' plugins'), 'Installer le thème et ' + String(miss.length) + (miss.length === 1 ? ' plugin' : ' plugins'))
+          : kbThEn('Install theme', 'Installer le thème')
         return h('div', { key: 'veil', className: 'kbgal-veil', 'data-kb': 'theme-plan', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) closeDialog() } },
           h('div', { className: 'kbgal-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbgal-dt', tabIndex: -1, ref: (el) => { if (el !== null && !el.contains(document.activeElement)) el.focus() } }, [
             h('div', { key: 'hd', className: 'kbgal-dhead' }, [
@@ -28417,8 +28423,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               rejects.length > 0 ? h('div', { key: 'x', className: 'kbg-note' }, rejects.map((x) => h('div', { key: 'x:' + x.file }, '× ' + (kbThStr(x.file) ?? '') + ' · ' + (Array.isArray(x.errors) ? x.errors.join('; ') : '')))) : null,
             ]) : null,
             h('div', { key: 'co', className: 'kbgal-consent' }, [
-              swh('theme-consent', kbThEn('I have read what this template adds', 'J’ai lu ce que ce modèle ajoute'), consent, false, false, () => setConsent(!consent)),
-              h('span', { key: 't' }, kbThEn('I have read what this template adds. Skills, AI agent teams and automations are instructions the agents follow.', 'J’ai lu ce que ce modèle ajoute. Les compétences, les équipes d’agents IA et les automatisations sont des instructions que les agents suivent.')),
+              swh('theme-consent', kbThEn('I have read what this theme adds', 'J’ai lu ce que ce thème ajoute'), consent, false, false, () => setConsent(!consent)),
+              h('span', { key: 't' }, kbThEn('I have read what this theme adds. Skills, AI agent teams and automations are instructions the agents follow.', 'J’ai lu ce que ce thème ajoute. Les compétences, les équipes d’agents IA et les automatisations sont des instructions que les agents suivent.')),
             ]),
             h('div', { key: 'a', className: 'kbgal-acts' }, [
               h('button', { key: 'c', type: 'button', className: 'kbg-open', 'data-kb': 'theme-cancel', disabled: busy === 'install', onClick: closeDialog }, kbThEn('Cancel', 'Annuler')),
@@ -28445,17 +28451,17 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               report.db !== undefined && report.db !== 'skipped' ? line(kbThEn('Tables', 'Tables'), report.db) : null,
               report.plugins !== undefined && report.plugins !== null ? line(kbThEn('Plugins switched on', 'Plugins activés'), report.plugins.switched.length) : null,
             ]),
-            report.menu === 'applied' ? h('div', { key: 'rm', className: 'kbgal-banner', 'data-kb': 'theme-menu-done' }, kbThEn('Your menu now carries this template’s names. To go back, open Theme › Presets.', 'Ton menu porte maintenant les noms de ce modèle. Pour revenir en arrière, ouvre Thème › Préréglages.')) : null,
+            report.menu === 'applied' ? h('div', { key: 'rm', className: 'kbgal-banner', 'data-kb': 'theme-menu-done' }, kbThEn('Your menu now carries this theme’s names. To go back, open Settings › Theme › Customize › More settings › Presets.', 'Ton menu porte maintenant les noms de ce thème. Pour revenir en arrière, ouvre Réglages › Thème › Personnaliser › Plus de réglages › Préréglages.')) : null,
             report.plugins !== undefined && report.plugins !== null && report.plugins.ok === true ? h('div', { key: 'rs', className: 'kbgal-banner', 'data-kb': 'theme-restart-note' }, [
-              h('div', { key: 't' }, kbThEn('Tables appears once Kybernos has restarted, and the template’s tables are made then. Chats that are running stop for a moment.', 'Tables apparaît quand Kybernos a redémarré, et les tables du modèle sont créées à ce moment-là. Les conversations en cours s’arrêtent un instant.')),
+              h('div', { key: 't' }, kbThEn('Tables appears once Kybernos has restarted, and the theme’s tables are made then. Chats that are running stop for a moment.', 'Tables apparaît quand Kybernos a redémarré, et les tables du thème sont créées à ce moment-là. Les conversations en cours s’arrêtent un instant.')),
               restart === 'running' ? h('div', { key: 'w' }, kbThEn('Restarting… this page reloads by itself.', 'Redémarrage… cette page se recharge toute seule.'))
                 : h('button', { key: 'b', type: 'button', className: 'kbg-talk', 'data-kb': 'theme-restart', onClick: relaunch }, kbThEn('Restart Kybernos now', 'Redémarrer Kybernos maintenant')),
               restart === 'busy' ? h('div', { key: 'y' }, kbThEn('An installation is still running: try again in a minute.', 'Une installation est en cours : réessaie dans une minute.')) : null,
               restart === 'error' ? h('div', { key: 'e' }, kbThEn('Kybernos could not restart from here. Restart it by hand; the plugins are already switched on.', 'Kybernos n’a pas pu redémarrer d’ici. Redémarre-le à la main ; les plugins sont déjà activés.')) : null,
             ]) : null,
-            report.plugins !== undefined && report.plugins !== null && report.plugins.ok !== true ? h('div', { key: 'rf', className: 'kbgal-banner', 'data-kb': 'theme-plugins-failed' }, kbThEn('The plugins could not be switched on (' + String(report.plugins.error) + '). The rest of the template is in place; switch them on in Settings › Kybernos Suite.', 'Les plugins n’ont pas pu être activés (' + String(report.plugins.error) + '). Le reste du modèle est en place ; active-les dans Réglages › Kybernos Suite.')) : null,
+            report.plugins !== undefined && report.plugins !== null && report.plugins.ok !== true ? h('div', { key: 'rf', className: 'kbgal-banner', 'data-kb': 'theme-plugins-failed' }, kbThEn('The plugins could not be switched on (' + String(report.plugins.error) + '). The rest of the theme is in place; switch them on in Settings › Kybernos Suite.', 'Les plugins n’ont pas pu être activés (' + String(report.plugins.error) + '). Le reste du thème est en place ; active-les dans Réglages › Kybernos Suite.')) : null,
             h('div', { key: 'a', className: 'kbgal-acts' }, [
-              h('button', { key: 'c', type: 'button', className: 'kbg-open', 'data-kb': 'theme-back-to-themes', onClick: back }, kbThEn('Back to templates', 'Retour aux modèles')),
+              h('button', { key: 'c', type: 'button', className: 'kbg-open', 'data-kb': 'theme-back-to-themes', onClick: back }, kbThEn('Back to the themes', 'Retour aux thèmes')),
               firstRow() !== null ? h('button', { key: 'o', type: 'button', className: 'kbg-talk', 'data-kb': 'theme-open', onClick: () => { closeDialog(); openFirst() } }, kbThEn('Open ', 'Ouvrir ') + kbRowWord(firstRow())) : null,
             ]),
           ]))
@@ -34292,7 +34298,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         setBusy('remove')
         const answer = await route(body)
         setBusy(null)
-        answerOf(answer, say(['Source retirée : les modèles déjà installés restent.', 'Source removed: the templates already installed stay.']))
+        answerOf(answer, say(['Source retirée : les thèmes déjà installés restent.', 'Source removed: the themes already installed stay.']))
       }
       const pin = (s) => s.pinned === true
         ? say(['Clé épinglée', 'Key pinned']) + (s.keyId !== '' ? ' · ' + s.keyId : '')
@@ -34361,7 +34367,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         if (r.ok !== true) { setError(r.error); return }
         kbThRemember(folder.trim())
         kbThPending.id = r.id
-        try { window.__KB_OPEN__({ view: 'themes' }) } catch (e) { setError(say(['Ajouté. Ouvre les modèles pour voir le plan.', 'Added. Open templates to see the plan.'])) }
+        try { window.__KB_OPEN__({ view: 'themes' }) } catch (e) { setError(say(['Ajouté. Ouvre les thèmes pour voir le plan.', 'Added. Open the themes to see the plan.'])) }
       }
       const text = (v) => (kbThPlain(v) ? (typeof v[lang] === 'string' && v[lang] !== '' ? v[lang] : (typeof v.en === 'string' ? v.en : '')) : (typeof v === 'string' ? v : ''))
       const pv = check.phase === 'ok' ? check.preview : null
@@ -34383,8 +34389,8 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       return h('div', { className: 'kbtm-folder', 'data-kb': 'kb-tpl-folder' },
         h('label', { className: 'kbtm-src-field' },
           h('span', null, say(['Dossier sur cet ordinateur', 'Folder on this computer'])),
-          h('input', { type: 'text', className: 'kbtm-src-in kbtm-folder-in', 'data-kb': 'kb-tpl-folder-path', value: folder, spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', placeholder: '~/templates/acme-vet-clinic', 'aria-describedby': 'kbtm-folder-hint', onChange: (e) => setFolder(e.target.value) })),
-        h('p', { id: 'kbtm-folder-hint', className: 'kbtm-note' }, say(['Le chemin complet, par exemple ~/modeles/clinique-veto. Il est vérifié pendant que tu le tapes ; rien n’est installé avant ton clic.', 'The whole path, for example ~/templates/acme-vet-clinic. It is checked as you type; nothing is installed before you click.'])),
+          h('input', { type: 'text', className: 'kbtm-src-in kbtm-folder-in', 'data-kb': 'kb-tpl-folder-path', value: folder, spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', placeholder: '~/themes/acme-vet-clinic', 'aria-describedby': 'kbtm-folder-hint', onChange: (e) => setFolder(e.target.value) })),
+        h('p', { id: 'kbtm-folder-hint', className: 'kbtm-note' }, say(['Le chemin complet, par exemple ~/themes/clinique-veto. Il est vérifié pendant que tu le tapes ; rien n’est installé avant ton clic.', 'The whole path, for example ~/themes/acme-vet-clinic. It is checked as you type; nothing is installed before you click.'])),
         (recent.length > 0 && folder.trim() === '' ? h('div', { className: 'kbtm-recent', 'data-kb': 'kb-tpl-recent' },
           h('span', { className: 'kbtm-note' }, say(['Récents', 'Recent'])),
           recent.map((r) => h('button', { key: r, type: 'button', className: 'kbtm-chip', title: r, onClick: () => setFolder(r) }, r))) : null),
@@ -34494,10 +34500,10 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       return h('div', { className: 'kbtm-page', 'data-kb': 'kb-market', 'aria-busy': etat.phase === 'loading' ? 'true' : 'false' },
         h('div', { className: 'kbtm-head' },
           h('div', { className: 'kbtm-headrow' },
-            pageHead({ className: 'kbtm-h1', id: 'kybernos-plugin', page: 'templates', title: say(['Modèles', 'Templates']) }),
-            h('button', { type: 'button', className: 'kbm-btn kbtm-open kbtm-secondary', 'data-kb': 'kb-tpl-open-gallery', onClick: () => { try { window.__KB_OPEN__({ view: 'themes' }) } catch (e) { /* the page is not there */ } } }, say(['Ouvrir les modèles', 'Open Templates']))),
-          h('p', { className: 'kbtm-sub' }, say(['Ajoute des modèles à Kybernos, depuis un dossier de cet ordinateur ou depuis un catalogue. Pour en choisir un pour ton travail, ouvre les modèles ici, ou crée une app depuis la page Apps.', 'Add templates to Kybernos, from a folder on this computer or from a catalogue. To pick one for your work, open the templates here, or start an app from the Apps page.']))),
-        h('div', { className: 'kbtm-tabs', role: 'tablist', 'aria-label': say(['Ajouter un modèle', 'Add a template']) },
+            pageHead({ className: 'kbtm-h1', id: 'kybernos-plugin', page: 'templates', title: say(['Plus de thèmes', 'More themes']) }),
+            h('button', { type: 'button', className: 'kbm-btn kbtm-open kbtm-secondary', 'data-kb': 'kb-tpl-open-gallery', onClick: () => { try { window.__KB_OPEN__({ view: 'themes' }) } catch (e) { /* the page is not there */ } } }, say(['Voir les thèmes', 'Browse themes']))),
+          h('p', { className: 'kbtm-sub' }, say(['Ajoute des thèmes à Kybernos, depuis un dossier de cet ordinateur ou depuis un catalogue. Pour en choisir un pour ton travail, ouvre-les ici, ou crée une app depuis la page Apps.', 'Add themes to Kybernos, from a folder on this computer or from a catalogue. To pick one for your work, open them here, or start an app from the Apps page.']))),
+        h('div', { className: 'kbtm-tabs', role: 'tablist', 'aria-label': say(['Ajouter un thème', 'Add a theme']) },
           tabButton('folder', say(['Depuis un dossier', 'From a folder'])),
           tabButton('catalogue', say(['Depuis un catalogue', 'From a catalogue']))),
         h('div', { id: 'kbtm-panel', role: 'tabpanel', className: 'kbtm-panel', 'aria-labelledby': 'kbtm-tab-' + tab },
@@ -34573,7 +34579,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         kbFeatureOn('templates').then((on) => {
           if (on !== true || gone) return
           leave = slots.inject('settings.section', () => slots.register(
-            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Modèles', 'Templates'], kbMarketLang()) },
+            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Plus de thèmes', 'More themes'], kbMarketLang()) },
             KbThemesMarket))
         }).catch(() => { /* no section: the rest of the plugin is there */ })
         return () => { gone = true; if (typeof leave === 'function') leave() }

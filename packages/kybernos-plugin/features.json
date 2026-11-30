@@ -3,14 +3,14 @@
   "features": {
     "templates": {
       "defaut": "developpement",
-      "role": "Templates: the Settings page that installs a ready-made workspace for a trade, its gallery view and the templates the rest of the app offers from it",
+      "role": "More themes: the Settings page that installs a ready-made workspace for a trade, its gallery view and what the rest of the app offers from it",
       "carte": {
-        "titre": "Templates",
+        "titre": "More themes",
         "glyphe": "bricks",
         "famille": "create",
         "promesse": {
-          "fr": "Installe un espace de travail prêt pour un métier : sa page de réglages, sa galerie et les modèles proposés ailleurs dans l’application.",
-          "en": "Installs a ready-made workspace for a trade: its Settings page, its gallery and the templates offered elsewhere in the app."
+          "fr": "Ajoute d’autres thèmes, avec un espace de travail prêt pour un métier : une page de réglages, une galerie et ce qu’ils proposent ailleurs dans l’application.",
+          "en": "Adds more themes, each with a ready-made workspace for a trade: a Settings page, a gallery and what they offer elsewhere in the app."
         }
       }
     }

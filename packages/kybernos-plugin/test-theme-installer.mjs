@@ -912,7 +912,9 @@ ok('the page wires the form through the one door: ports.preset reads the seam wi
   const dialog = src.slice(src.indexOf('const planDialog = () => {'), src.indexOf('const reportDialog = () => {'))
   assert.match(dialog, /swh\('theme-switch-menu', menuTitle, ticks\.menu === true/)
   assert.match(dialog, /'data-kb': 'theme-menu-note'/)
-  assert.match(dialog, /Not ticked: your menu stays as it is\. You can apply it later from Theme › Presets\./)
+  assert.match(dialog, /Not ticked: your menu stays as it is\. You can apply it later from Settings › Theme › Customize › More settings › Presets\./)
+  // French is the language id « kybernos »: the line is asked in 'fr', or a French page would draw no Menu line at all
+  assert.match(dialog, /const l = kbThFr\(\) \? 'fr' : kbLangResolve\(\)/)
   // the Apps page's template add never changes the look or the menu: its ticks name neither
   const add = src.slice(src.indexOf('// <kb-templates-seam>'), src.indexOf('// </kb-templates-seam>'))
   assert.match(add, /style: false, goals: \[\]/)

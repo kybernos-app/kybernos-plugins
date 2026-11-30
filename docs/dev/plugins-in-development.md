@@ -11,7 +11,7 @@ A plugin that is not ready for users is **switched off in the code**, and shown 
 | Auto Routing | `kybernos-auto` | satellite |
 | Knowledge Base | `kybernos-knowledge` | satellite |
 | Widget | `kybernos-pulse` | satellite |
-| Templates | `templates` | switch of the core |
+| More themes | `templates` | switch of the core |
 
 Change this table in the same commit as the manifest (`scripts/test-in-development.mjs` checks the names).
 

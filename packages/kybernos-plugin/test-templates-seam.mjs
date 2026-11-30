@@ -77,6 +77,25 @@ console.log('the door')
   check('and publishes one on a window that has none', empty.__KB_TEMPLATES__ !== undefined && empty.__KB_TEMPLATES__.v === 1)
 }
 
+console.log('the gallery language')
+{
+  const LANG = cut('    const kbThFr = ', '    /** A text the data files give in two languages')
+  const word = (id) => new Function('kbLangResolve', LANG + "\nreturn kbThEn('Added', 'Ajouté')")(() => id)
+  check('French is asked as « kybernos » or as an fr tag, every other language reads English', ['kybernos', 'fr', 'fr-FR'].every((l) => word(l) === 'Ajouté') && ['en', 'ar', 'de-DE'].every((l) => word(l) === 'Added'), ['kybernos', 'fr', 'fr-FR', 'en', 'ar'].map(word))
+  const broken = new Function('kbLangResolve', LANG + "\nreturn kbThEn('Added', 'Ajouté')")(() => { throw new Error('not yet') })
+  check('...and English when the language cannot be read', broken === 'Added', broken)
+}
+
+console.log('the gallery cards')
+{
+  const G = new Function(HELPERS + '\nreturn { kbThEntries, kbThListed }')()
+  const shown = (data) => G.kbThListed(G.kbThEntries(data)).map((e) => e.id).join()
+  check('a pack the Theme page already offers as a theme is not listed a second time', shown({ shipped: SHIPPED }) === 'kybernos-themes/plain', shown({ shipped: SHIPPED }))
+  const had = shown({ shipped: SHIPPED, plugins: [{ id: 'kybernos-themes/real-estate' }], installed: [{ id: 'kybernos-themes/ecommerce' }] })
+  check('...but one already added or installed stays, to be opened or removed', had === 'kybernos-themes/real-estate,kybernos-themes/plain,kybernos-themes/ecommerce', had)
+  check('...and the gallery draws that list', /'data-kb': 'theme-grid' \}, kbThListed\(entries\)\.map\(tcard\)/.test(SRC))
+}
+
 console.log('list')
 {
   const m = fresh({ dbs: [{ id: 'db1', template: 'real-estate' }, { id: 'db2', template: null }] })
