@@ -1,15 +1,16 @@
 // The first run on a real GUI: the conversation with Kaby, on a computer and as the phone app shows it. It plays the opening picture, the sign-in
-// turn, the ten fields of work, the person's own field (with a model, with a model that is too slow, without a model), the warning of the confidential
-// fields on free models, a failing install and its retry, the cards after the first answer, a replay, an own key, the chat with no model, light and
+// turn, the ten fields of work, the person's own field (with a model, with a model that is too slow, without a model), a failing install and its retry, the cards after the first answer, a replay, an own key, the chat with no model, light and
 // dark, three sizes, Arabic (right to left), reduced motion and the phone's marks. It keeps a screenshot of every screen it looks at.
 //
 // SANDBOX ONLY (`source scripts/sandbox/env.sh`): it rewrites the first-run state and the model settings of the instance it runs against, so the
 // user's own `dsh web` must never be the target (exit 3). Nothing leaves the machine: a model that runs inside this script (an OpenAI-shaped server
-// on 127.0.0.1) answers the chat and the suggestion; the account, free-models, skills, teams, automations and memory routes are answered here over
+// on 127.0.0.1) answers the chat and the suggestion; the account, skills, teams, automations and memory routes are answered here over
 // CDP. What it reads and writes for real: the host's onboarding and suggestion routes, the domain packs, the chat, and the key seam.
 //
 // Named check-* on purpose: it needs a running sandbox and Chrome, so CI must not run it.
-//   bash scripts/sandbox/start.sh && source scripts/sandbox/env.sh && node scripts/check-onboarding-live.mjs
+//   KBFAKE_API_KEY=any bash scripts/sandbox/start.sh && source scripts/sandbox/env.sh && node scripts/check-onboarding-live.mjs
+// The sandbox needs that variable (this run's own model asks for a key), no account signed in (else the chat refuses the turn), and the whole run takes
+// about 12 minutes: give it a long enough KB_SANDBOX_TTL.
 //   KB_SHOT_DIR=/some/dir keeps the screenshots · KB_OB_ONLY=phone (or a list: first,fields,own,install,replay,key,nomodel,look,arabic,motion,phone)
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -95,6 +96,8 @@ const writeSettings = async (theme) => {
   let text = patchBackup.replace(/(- id: llm-pi-ai\n\s+config:\n\s+providers:\n)/, (all) => all + provider)
   text = text.replace(/(- id: agent-default-model[\s\S]*?config:\s*\n\s*provider: )([^\n]+)(\n\s*model: )([^\n]+)/, (all, a, p0, b) => a + 'kbfake' + b + 'kb-fake-1')
   text = text.replace(/(- id: ui-theme[\s\S]*?preference: )([a-z]+)/, (all, a) => a + theme)
+  // This check reads English. A sandbox on another engine language reloads the page about 5 s after each load to follow it, in the middle of a turn.
+  text = text.replace(/(- id: locale\n[\s\S]*?preference: )([A-Za-z-]+)/, (all, a) => a + 'en')
   writeFileSync(patchFile, text)
   await sleep(8000)
 }
@@ -132,7 +135,6 @@ const answers = (url, method, postData) => {
   if (path === '/kybernos-cloud/disconnect') { said('cloud-disconnect'); return { ok: true } }
   if (path.startsWith('/kybernos-cloud/memory/')) { said('memory', { body }); return { ok: true, memory: { id: 'mem_1', content: body.content } } }
   if (path === '/modeles-locaux/machine') return { ok: true, machine: { platform: 'darwin', ramGo: 16, ollama: { present: world.localModel, models: world.localModel ? ['qwen3.5:9b'] : [] } } }
-  if (path === '/free-llms/auto-enable') { said('free-enable', { body }); return { ok: true, models: ['free-model'] } }
   if (path === '/kybernos/model/auto') { said('model-auto', { body }); return { ok: true, switched: false, reason: 'already-usable' } }
   if (path === '/kybernos-models/key/check') { said('key-check'); return { ok: true, result: 'ok' } }
   if (path === '/kybernos-skills/skills' && method === 'GET') return { ok: true, skills: world.skills.map((name) => ({ name })) }
@@ -213,11 +215,6 @@ const firstRun = async (more, opts = {}) => {
   }
   return true
 }
-const viaFree = async () => {
-  await say('Other ways to start'); await press('[data-ob-first="free"]')
-  await press('[data-ob-first="ack"]'); await say('Use free models')
-  return onTurn('field')
-}
 const pickField = async (id) => press('.kb-ob-fields [data-pack="' + id + '"]')
 const pickGoal = () => press('button.kb-ob-goal')
 const kitReady = async () => {
@@ -228,7 +225,7 @@ const kitReady = async () => {
 try {
   // No window leaves for a real page, and the time the opening picture stays is noted.
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.open = () => null; (() => { const s = { on: null, off: null }; window.__kbSplash = s; new MutationObserver(() => { const there = document.querySelector('.kb-ob-splash') !== null; if (there && s.on === null) s.on = performance.now(); if (!there && s.on !== null && s.off === null) s.off = performance.now() }).observe(document, { childList: true, subtree: true }) })()` })
-  await page.send('Fetch.enable', { patterns: ['kybernos-cloud/', 'modeles-locaux/machine', 'free-llms/auto-enable', 'kybernos/model/auto', 'kybernos-models/key/check', 'kybernos-skills/skills', 'kybernos-skills/install', 'kybernos/domain/skill', 'kybernos/create', 'kybernos/load', 'kybernos/tasks'].map((x) => ({ urlPattern: '*/' + x + '*', requestStage: 'Request' })) })
+  await page.send('Fetch.enable', { patterns: ['kybernos-cloud/', 'modeles-locaux/machine', 'kybernos/model/auto', 'kybernos-models/key/check', 'kybernos-skills/skills', 'kybernos-skills/install', 'kybernos/domain/skill', 'kybernos/create', 'kybernos/load', 'kybernos/tasks'].map((x) => ({ urlPattern: '*/' + x + '*', requestStage: 'Request' })) })
   await motion(false)
   await size(1280, 800)
 
@@ -244,7 +241,7 @@ try {
     await onTurn('signin')
     await waitFor(page, `(() => { const h = document.querySelector('.kb-ob h1'); return !!h })()`, 5000)
     check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('h1').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
-    check('Google, Apple, e-mail and the other ways are drawn', (await ob(`return ['Continue with Google','Continue with Apple','Continue with email','Other ways to start'].every((t) => [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === t))`)) === true)
+    check('Google, Apple, e-mail and the other ways are drawn (a server without e-mail codes)', (await ob(`return ['Continue with Google','Continue with Apple','Continue with email','Other ways to start'].every((t) => [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === t))`)) === true)
     check('the four languages are offered', (await ob(`return [...r.querySelectorAll('select.kb-ob-lang option')].map((o) => o.value).join()`)) === 'en,fr,es,ar')
     await fits('sign-in 1280')
     await shot('02-signin-dark-1280')
@@ -261,34 +258,27 @@ try {
     await escape()
     check('Escape on the first step leaves the first run open and undone', (await ob(`return true`)) === true && savedState().completed === false)
     await say('Other ways to start')
-    await shotBoth('05-other-ways-dark')
-    await press('[data-ob-first="free"]')
-    check('free models wait for « I understand »', (await ob(`return [...r.querySelectorAll('button.kb-ob-primary')].pop().disabled`)) === true && !world.calls.some((c) => c.name === 'free-enable'))
-    await shotBoth('06-free-models-dark')
-    await press('[data-ob-first="ack"]'); await say('Use free models')
-    check('then they are switched on, with the acknowledgement', world.calls.some((c) => c.name === 'free-enable' && c.body.acknowledged === true))
+    await shotBoth('05-no-account-dark')
+    check('without an account: the key, and no free model', (await ob(`return r.querySelector('[data-ob-first="key"]') !== null && r.querySelector('[data-ob-first="free"]') === null`)) === true)
+    await press('[data-ob-first="key"]')
+    check('the key has its own page', (await ob(`return r.querySelector('.kb-ob-page h1') !== null && r.querySelector('.kb-ob-top') === null`)) === true)
+    await shotBoth('06-key-page-dark')
+    await press('.kb-ob-back'); await say('Skip for now')
     check('and the next question is the field of work', await onTurn('field'))
   }
 
-  /* ── 2. the ten fields, with free models: the two confidential ones warn first ── */
+  /* ── 2. the ten fields, with a model on this computer ── */
   if (wanted('fields')) {
     console.log('\n# the ten fields of work')
-    await firstRun()
-    check('free models connected', await viaFree())
+    await firstRun({ localModel: true })
+    check('with a model already there, the first question is the field', await onTurn('field'))
     const ids = await ob(`return [...r.querySelectorAll('.kb-ob-fields [data-pack]')].map((e) => e.getAttribute('data-pack'))`)
     check('ten fields of work', Array.isArray(ids) && ids.length === 10, JSON.stringify(ids))
     await shot('10-fields-dark-1280')
     await size(406, 880, true); innerPhoneWidth = true; await fits('fields 406'); await shot('10-fields-dark-406'); await size(1280, 800); innerPhoneWidth = false
     for (const id of ids || []) {
       await pickField(id)
-      const confidential = id === 'droit' || id === 'sante'
-      if (confidential) {
-        check(id + ': the warning about free models comes before any goal', await onTurn('conf'))
-        await shotBoth('11-' + id + '-warning-dark')
-        await say('Keep free models')
-      }
       check(id + ': the goals follow', await onTurn('goal'), String(await turn()))
-      if (!confidential) check(id + ': no warning for this field', (await ob(`return [...r.querySelectorAll('.kb-ob-turn')].every((t) => t.getAttribute('data-turn') !== 'conf')`)) === true)
       await pickGoal()
       const ready = await kitReady()
       await sleep(300)
@@ -351,13 +341,15 @@ try {
     await say('See what I’ll add')
     const first = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('data-ob-keep')`)
     const failing = typeof first === 'string' && first.startsWith('s:') ? first.slice(2) : null
+    // The screen names a skill in plain words, not by its id.
+    const failingName = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('aria-label')`)
     check('the kit has a skill to fail', failing !== null, String(first))
     world.fail = failing !== null ? [failing] : []
     // The failure happens on a phone-wide window, where the retry sits far under the kit.
     await size(406, 880, true)
     await press('[data-ob-first="run"]')
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-failed') !== null`, 20000)
-    check('the item that failed is named, with « Try again », and the run does not finish behind it', (await ob(`return r.querySelector('.kb-ob-failed li').textContent`)) === failing && (await ob(`return r.querySelector('[data-ob-first="retry"]') !== null`)) === true && savedState().completed === false, JSON.stringify(savedState().completed))
+    check('the item that failed is named, with « Try again », and the run does not finish behind it', (await ob(`return r.querySelector('.kb-ob-failed li').textContent`)) === failingName &&(await ob(`return r.querySelector('[data-ob-first="retry"]') !== null`)) === true && savedState().completed === false, JSON.stringify(savedState().completed))
     const seen = (sel) => ob(`const e = r.querySelector(${JSON.stringify(sel)}); if (!e) return false; const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight + 1`)
     check('« Try again » is on screen', (await seen('[data-ob-first="retry"]')) === true)
     await shot('30-install-failed-dark-406')
@@ -419,7 +411,7 @@ try {
   if (wanted('key')) {
     console.log('\n# an own API key')
     await firstRun()
-    await say('Other ways to start'); await say('Your own API key')
+    await say('Other ways to start'); await press('[data-ob-first="key"]')
     check('the key field is there', (await ob(`return r.querySelector('input[data-ob-first="key"]') !== null`)) === true, String(await text()).slice(0, 200))
     await shotBoth('50-key-dark')
     await type('input[data-ob-first="key"]', 'sk-ant-api03-sandbox-only-not-a-real-key-0000000000000000000000000000'); await submit('input[data-ob-first="key"]')
@@ -436,13 +428,11 @@ try {
     await firstRun()
     await say('Other ways to start'); await say('Skip for now'); await onTurn('field')
     await pickField('fin'); await onTurn('goal'); await pickGoal(); await kitReady()
-    check('without a model the kit offers free models and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="run"]') === null`)) === true)
+    check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="run"]') === null`)) === true)
     await shot('60-no-model-kit-dark-1280')
     await size(406, 880, true); innerPhoneWidth = true; await fits('no model 406'); await shot('60-no-model-kit-dark-406'); await size(1280, 800); innerPhoneWidth = false
     await say('Skip')
-    await sleep(500)
-    if ((await ob(`return r.querySelector('.kb-ob-where') !== null`)) === true) await shotBoth('61-skip-where-to-start-dark')
-    check('« Skip » asks where to start', (await ob(`return (r.querySelector('.kb-ob-where h1') || {}).textContent`)) === 'Where to start?')
+    check('« Skip » ends the first run, and the host records it', (await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)) !== null && savedState().completed === true, JSON.stringify(savedState()))
   }
 
   /* ── 8. light and dark, three sizes ── */
