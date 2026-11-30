@@ -1,8 +1,8 @@
 // The first run, played end to end on a real DOM against a stand-in host: the KB-OB-CORE and KB-OB-UI blocks of
 // packages/kybernos-plugin/client.js run as they are. It holds the promises the screen makes: nothing is installed before the tap on the
 // first task (or « Continue »), a switched-off item is never installed, a failed one is named and can be tried again, automations are created
-// switched off and asking, a confidential field on free models is warned before any task, a replay installs nothing twice, and a model is
-// never faked. Needs jsdom (KYBERNOS_JSDOM=<path of its entry> when it is not resolvable); SKIPPED otherwise.
+// switched off and asking, a replay installs nothing twice, a model is never faked, and the first screen signs a person in without a code to
+// copy. Needs jsdom (KYBERNOS_JSDOM=<path of its entry> when it is not resolvable); SKIPPED otherwise.
 // Usage: node scripts/test-onboarding-flow.mjs   (exit 0 = everything passes)
 import { readFileSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -56,7 +56,6 @@ const run = async (opts = {}) => {
     '/kybernos/tasks': (b) => (b.action === 'list' ? { ok: true, tasks: (opts.installedAutos || []).map((name) => ({ name })) } : { ok: !failing.has(b.task.name) }),
     '/kybernos-skills/install': (b) => ({ ok: !failing.has(b.name) }),
     '/kybernos/domain/skill': (b) => ({ ok: !failing.has(b.name) }),
-    '/free-llms/auto-enable': (b) => ({ ok: b.acknowledged === true }),
     '/kybernos/model/auto': () => ({ ok: true, switched: true, provider: 'x', model: 'm', scope: 'new' }),
     '/kybernos/onboarding/suggest': () => (opts.suggest !== undefined ? opts.suggest : { ok: false, error: 'timeout' }),
     '/kybernos-cloud/memory/add': () => ({ ok: true, memory: { id: 5 } }),
@@ -89,7 +88,7 @@ const run = async (opts = {}) => {
   if (opts.themes !== undefined) win.__KB_THEMES__ = opts.themes(posted)
   const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
   const wizard = api.kbObMount(env)
-  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
+  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, ...(opts.emailCode === true ? { emailCode: true, legal: opts.legal !== undefined ? opts.legal : null } : {}), appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
   const S = wizard.state
   const $ = (sel) => win.document.querySelector(sel)
   const $$ = (sel) => Array.from(win.document.querySelectorAll(sel))
@@ -102,16 +101,7 @@ const run = async (opts = {}) => {
   await settle()
   const field = async (id) => { await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
   const goal = async () => { await click($('button.kb-ob-goal')) }
-  const freeModels = async () => {
-    await click(byText(T('si.other')))
-    await click($('[data-ob-first="free"]'))
-    const ack = $('input[type="checkbox"]')
-    ack.checked = true
-    ack.dispatchEvent(new win.Event('change', { bubbles: true }))
-    await settle()
-    await click(byText(T('free.go')) || $$('button.kb-ob-primary').pop())
-  }
-  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, freeModels, looks, close: () => wizard.close() }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, looks, close: () => wizard.close() }
 }
 
 /* ── 1. A first run signed in: nothing installed before the tap, a switched-off row stays out ── */
@@ -165,35 +155,75 @@ const run = async (opts = {}) => {
   eq('retry asks for the failed one only', r.installs().length, before + 1)
 }
 
-/* ── 3. Confidential fields on free models: warned before any task ── */
+/* ── 3. The computer's own sign-in: the address typed on the first screen, the code on the page above (no code to copy) ── */
 {
-  for (const id of ['droit', 'sante']) {
-    const r = await run()
-    eq(id + ': a new person starts on the sign-in turn', r.S.history[0], 'signin')
-    await r.freeModels()
-    eq(id + ': free models connected', r.S.model, 'free')
-    await r.field(id)
-    eq(id + ': the warning comes right after the field, before any goal or task', [r.S.history[r.S.history.length - 1], r.installs().length, r.sent.length], ['conf', 0, 0])
-    eq(id + ': it says prompts may be kept', r.text().includes(r.T('conf.s')), true)
-  }
-  const other = await run()
-  await other.freeModels()
-  await other.field('edu')
-  eq('another field on free models: no warning', other.S.history[other.S.history.length - 1], 'goal')
-  const cloud = await run({ ready: 'cloud' })
-  await cloud.field('sante')
-  eq('a confidential field on the account\'s models: no warning', cloud.S.history[cloud.S.history.length - 1], 'goal')
+  const legal = { terms: { version: '1', url: 'https://acme.test/terms' }, privacy: { version: '1', url: 'https://acme.test/privacy' } }
+  const r = await run({ emailCode: true, legal })
+  const asked = []
+  r.win.__KB_SIGNIN__ = { v: 1, open: (a) => { asked.push(a) } }
+  eq('the words of the first screen', [r.$('.kb-ob h1').textContent, r.$('.kb-ob-prose p').textContent], [r.T('hi.t'), r.T('hi.s.mail')])
+  eq('Google and Apple are drawn greyed « Soon »', [...r.$$('button[data-ob-soon]')].map((b) => [b.getAttribute('data-ob-soon'), b.disabled, b.textContent.includes(r.T('si.soon'))]), [['google', true, true], ['apple', true, true]])
+  eq('one field, one button, the sentence of the documents with its links, and one small link', [r.$('input[data-ob-first="mail"]') !== null, r.byText(r.T('si.go')) !== undefined, r.$$('.kb-ob-terms a').map((a) => a.getAttribute('href')), r.byText(r.T('si.key')) !== undefined], [true, true, ['https://acme.test/terms', 'https://acme.test/privacy'], true])
+  eq('no drawing beside it, and no « in your browser »', [r.$$('.kb-ob-scene').length, r.text().includes(r.T('si.browser'))], [0, false])
+  const send = async () => { const input = r.$('input[data-ob-first="mail"]'); input.form.dispatchEvent(new r.win.Event('submit', { bubbles: true, cancelable: true })); await settle() }
+  await send()
+  eq('an empty field opens nothing', asked.length, 0)
+  const input = r.$('input[data-ob-first="mail"]')
+  input.value = ' lea@example.test '
+  input.dispatchEvent(new r.win.Event('input', { bubbles: true }))
+  await send()
+  eq('the page is asked for that address, the documents accepted, and no pairing is started', [asked.length, asked[0].email, asked[0].accepted, r.calls.filter((c) => c.path === '/kybernos-cloud/start').length], [1, 'lea@example.test', true, 0])
+  r.win.document.dispatchEvent(new r.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle()
+  eq('its keys are its own while it is open', [r.S.signing, r.S.history], [true, ['signin']])
+  asked[0].onClose(); await settle()
+  eq('closed: back on the first screen, the address kept', [r.S.signing, r.$('input[data-ob-first="mail"]').value.trim()], [false, 'lea@example.test'])
+  await send()
+  asked[1].onDone({ ok: true, connected: true, state: { user: { email: 'lea@example.test' } }, models: { count: 3 } }); await settle(); await settle()
+  eq('signed in: the model is chosen and the first question comes', [r.S.model, r.S.conn, r.S.history], ['cloud', 'lea@example.test', ['signin', 'field']])
+  const browser = await run({ emailCode: true })
+  const wants = []
+  browser.win.__KB_SIGNIN__ = { v: 1, open: (a) => { wants.push(a) } }
+  eq('no document published: no sentence', browser.$$('.kb-ob-terms').length, 0)
+  const field = browser.$('input[data-ob-first="mail"]')
+  field.value = 'a@example.test'
+  field.dispatchEvent(new browser.win.Event('input', { bubbles: true }))
+  field.form.dispatchEvent(new browser.win.Event('submit', { bubbles: true, cancelable: true })); await settle()
+  eq('and nothing is accepted for the person', wants[0].accepted, false)
+  wants[0].onBrowser(); await settle()
+  eq('sent to the browser by the page: the pairing, as before', browser.calls.filter((c) => c.path === '/kybernos-cloud/start').length, 1)
+  const old = await run({ emailCode: true })
+  const i3 = old.$('input[data-ob-first="mail"]')
+  i3.value = 'a@example.test'
+  i3.dispatchEvent(new old.win.Event('input', { bubbles: true }))
+  i3.form.dispatchEvent(new old.win.Event('submit', { bubbles: true, cancelable: true })); await settle()
+  eq('without the page (an older Kybernos Cloud): the pairing', old.calls.filter((c) => c.path === '/kybernos-cloud/start').length, 1)
+  const app = await run({ emailCode: true, userAgent: 'Mozilla/5.0 (iPhone) KybernosHost/0.1.0 (ios)' })
+  eq('the phone app keeps its own doors', [app.$$('input[data-ob-first="mail"]').length, app.byText(app.T('si.email')) !== undefined], [0, true])
 }
 
-/* ── 4. Free models need « I understand » ── */
+/* ── 4. Without an account: a key of one's own, no free model ── */
 {
-  const r = await run()
-  await r.click(r.byText(r.T('si.other')))
-  await r.click(r.$('[data-ob-first="free"]'))
-  const go = r.$$('button.kb-ob-primary').pop()
-  eq('the button waits for the checkbox', go.disabled, true)
-  await r.click(go)
-  eq('and nothing is wired without it', r.calls.filter((c) => c.path === '/free-llms/auto-enable').length, 0)
+  const r = await run({ emailCode: true })
+  r.win.__KB_MODELS__ = { saveKey: async () => ({ ok: true }) }
+  await r.click(r.byText(r.T('si.key')))
+  eq('the screen without an account offers the key, the way back and « later », nothing free', [r.text().includes(r.T('other.t')), r.text().includes(r.T('hi.s.key')), r.$$('button.kb-ob-row').map((b) => b.querySelector('b').textContent), r.byText(r.T('other.account')) !== undefined, r.byText(r.T('other.later')) !== undefined],
+    [true, true, [r.T('other.key')], true, true])
+  await r.click(r.$('[data-ob-first="key"]'))
+  eq('the key has a page of its own: a way back, no header, no steps, no drawing', [r.$('.kb-ob-page h1').textContent, r.$$('.kb-ob-back').length, r.$$('.kb-ob-top, .kb-ob-side, .kb-ob-scene, .kb-ob-thread').length], [r.T('key.t'), 1, 0])
+  eq('three services and « Other »', r.$$('.kb-ob-chip').map((c) => c.textContent.trim()), ['Anthropic', 'OpenAI', 'Google', r.T('key.more')])
+  eq('it says what a key is, who charges for it and where it stays', ['key.what', 'key.pay', 'key.s'].map((k) => r.text().includes(r.T(k))), [true, true, true])
+  eq('with where to find it, and the way back to the sign-in', [r.$('.kb-ob-links a') !== null, r.byText(r.T('key.signin')) !== undefined], [true, true])
+  await r.click(r.$('.kb-ob-back'))
+  eq('the arrow goes back one screen', [r.S.view, r.$$('.kb-ob-page').length], ['other', 0])
+  await r.click(r.$('[data-ob-first="key"]'))
+  await r.click(r.byText(r.T('key.signin')))
+  eq('« Sign in instead » is the first screen again', [r.S.view, r.$('input[data-ob-first="mail"]') !== null], [null, true])
+  await r.click(r.byText(r.T('si.key')))
+  await r.click(r.byText(r.T('other.later')))
+  await r.field('edu'); await r.goal()
+  eq('skipped for now, the kit offers the sign-in and the other ways, no free model', [r.byText(r.T('nomodel.signin')) !== undefined, r.byText(r.T('nomodel.other')) !== undefined, r.text().includes(r.T('nomodel.free'))], [true, true, false])
+  await r.click(r.byText(r.T('nomodel.signin')))
+  eq('signing in from the kit stays on it', [r.S.view, r.S.history[r.S.history.length - 1], r.$('input[data-ob-first="mail"]') !== null], ['signin', 'kit', true])
 }
 
 /* ── 5. A replay installs nothing twice ── */

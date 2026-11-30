@@ -41513,11 +41513,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // The ids are the ones the previous wizard stored in onboarding.json: an existing file stays valid.
     const KB_OB_MODES = ['code', 'bureau']
     // Where each provider hands out keys. The wizard only shows the address: it opens nothing by itself.
+    /** The providers drawn as chips on the key page. */
+    const KB_OB_KEY_CHIPS = ['anthropic', 'openai', 'google']
     const KB_OB_PROVIDERS = [
       { id: 'anthropic', name: 'Anthropic', logo: 'anthropic', host: 'console.anthropic.com', path: '/settings/keys' },
       { id: 'openai', name: 'OpenAI', logo: 'openai', host: 'platform.openai.com', path: '/api-keys' },
       { id: 'deepseek', name: 'DeepSeek', logo: 'deepseek', host: 'platform.deepseek.com', path: '/api_keys' },
-      { id: 'google', name: 'Google Gemini', logo: 'google', host: 'aistudio.google.com', path: '/apikey' },
+      { id: 'google', name: 'Google Gemini', short: 'Google', logo: 'google', host: 'aistudio.google.com', path: '/apikey' },
       { id: 'other', name: null, logo: null, host: null, path: '' },
     ]
     // [en, fr, es, ar]. English is the fallback of every other language.
@@ -41551,12 +41553,25 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'typing': ['Kaby is writing…', 'Kaby écrit…', 'Kaby está escribiendo…', 'Kaby يكتب…'],
       'hi.t': ['Hi, I’m Kaby.', 'Salut, moi c’est Kaby.', 'Hola, soy Kaby.', 'مرحبًا، أنا Kaby.'],
       'hi.s': ['Sign in and we start.', 'Connecte-toi et on commence.', 'Inicia sesión y empezamos.', 'سجّل الدخول ولنبدأ.'],
+      'hi.s.mail': ['Sign in or create your account. Free to try, no bank card.', 'Connecte-toi ou crée ton compte. Essai sans carte bancaire.', 'Inicia sesión o crea tu cuenta. Prueba sin tarjeta bancaria.', 'سجّل الدخول أو أنشئ حسابك. تجربة دون بطاقة مصرفية.'],
+      'hi.s.key': ['Add your key and we start.', 'Ajoute ta clé et on commence.', 'Añade tu clave y empezamos.', 'أضف مفتاحك ونبدأ.'],
       'si.google': ['Continue with Google', 'Continuer avec Google', 'Continuar con Google', 'المتابعة عبر Google'],
       'si.apple': ['Continue with Apple', 'Continuer avec Apple', 'Continuar con Apple', 'المتابعة عبر Apple'],
       'si.email': ['Continue with email', 'Continuer avec un e-mail', 'Continuar con el correo', 'المتابعة بالبريد الإلكتروني'],
       'si.na': ['{name} sign-in isn’t offered by this server.', 'La connexion {name} n’est pas proposée par ce serveur.', 'Este servidor no ofrece el acceso con {name}.', 'تسجيل الدخول عبر {name} غير متاح على هذا الخادم.'],
       'si.nocloud': ['Accounts aren’t available on this install.', 'Les comptes ne sont pas disponibles sur cette installation.', 'Las cuentas no están disponibles en esta instalación.', 'الحسابات غير متاحة في هذا التثبيت.'],
       'si.other': ['Other ways to start', 'Autres façons de commencer', 'Otras formas de empezar', 'طرق أخرى للبدء'],
+      'si.or': ['or', 'ou', 'o', 'أو'],
+      'si.soon': ['Soon', 'Bientôt', 'Pronto', 'قريبًا'],
+      'si.mail': ['Your email', 'Ton e-mail', 'Tu correo', 'بريدك الإلكتروني'],
+      'si.go': ['Continue', 'Continuer', 'Continuar', 'متابعة'],
+      'si.code': ['We send you a 6-digit code. No password.', 'On t’envoie un code à 6 chiffres. Pas de mot de passe.', 'Te enviamos un código de 6 cifras. Sin contraseña.', 'نرسل إليك رمزًا من 6 أرقام. دون كلمة مرور.'],
+      'si.accept.both': ['By continuing, you accept the {terms} and the {privacy}.', 'En continuant, tu acceptes les {terms} et la {privacy}.', 'Al continuar, aceptas las {terms} y la {privacy}.', 'بالمتابعة، فإنك تقبل {terms} و{privacy}.'],
+      'si.accept.terms': ['By continuing, you accept the {terms}.', 'En continuant, tu acceptes les {terms}.', 'Al continuar, aceptas las {terms}.', 'بالمتابعة، فإنك تقبل {terms}.'],
+      'si.accept.privacy': ['By continuing, you accept the {privacy}.', 'En continuant, tu acceptes la {privacy}.', 'Al continuar, aceptas la {privacy}.', 'بالمتابعة، فإنك تقبل {privacy}.'],
+      'si.terms': ['Terms of use', 'Conditions d’utilisation', 'Condiciones de uso', 'شروط الاستخدام'],
+      'si.privacy': ['Privacy policy', 'Politique de confidentialité', 'Política de privacidad', 'سياسة الخصوصية'],
+      'si.key': ['I have my own API key', 'J’ai ma propre clé API', 'Tengo mi propia clave API', 'لدي مفتاح API خاص بي'],
       'si.browser': ['You finish signing in in your browser.', 'La connexion se termine dans ton navigateur.', 'El acceso se completa en tu navegador.', 'يكتمل تسجيل الدخول في متصفحك.'],
       // the phone app already holds the account (it could not hand it to this host): only the assistant's own approval is left
       'si.step': ['The assistant needs your approval once.', 'L’assistant a besoin de ton accord, une seule fois.', 'El asistente necesita tu aprobación una vez.', 'يحتاج المساعد إلى موافقتك مرة واحدة.'],
@@ -41574,27 +41589,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'err.denied': ['The request was refused.', 'La demande a été refusée.', 'La solicitud fue rechazada.', 'رُفض الطلب.'],
       'err.net': ['Kybernos couldn’t be reached.', 'Kybernos est injoignable.', 'No se pudo contactar con Kybernos.', 'تعذّر الوصول إلى Kybernos.'],
       'acct': ['Kybernos account', 'Compte Kybernos', 'Cuenta Kybernos', 'حساب Kybernos'],
-      'other.t': ['Other ways to start', 'Autres façons de commencer', 'Otras formas de empezar', 'طرق أخرى للبدء'],
-      'other.free': ['Free models', 'Modèles gratuits', 'Modelos gratuitos', 'نماذج مجانية'],
-      'other.free.d': ['No account, no card', 'Sans compte ni carte', 'Sin cuenta ni tarjeta', 'بلا حساب ولا بطاقة'],
+      'other.t': ['Start without an account', 'Commencer sans compte', 'Empezar sin cuenta', 'ابدأ دون حساب'],
       'other.key': ['Your own API key', 'Ta clé API', 'Tu propia clave API', 'مفتاح API الخاص بك'],
       'other.key.d': ['Anthropic, OpenAI, Google and more', 'Anthropic, OpenAI, Google et d’autres', 'Anthropic, OpenAI, Google y más', 'Anthropic وOpenAI وGoogle وغيرها'],
       'other.local': ['A model on this computer', 'Un modèle sur cet ordinateur', 'Un modelo en este equipo', 'نموذج على هذا الحاسوب'],
       'other.local.d': ['Private, works offline', 'Privé, fonctionne hors ligne', 'Privado, funciona sin conexión', 'خاص ويعمل دون اتصال'],
       'other.account': ['Sign in with an account', 'Se connecter avec un compte', 'Acceder con una cuenta', 'تسجيل الدخول بحساب'],
       'other.later': ['Skip for now', 'Passer pour l’instant', 'Omitir por ahora', 'تخطَّ الآن'],
-      'free.t': ['Free models', 'Modèles gratuits', 'Modelos gratuitos', 'نماذج مجانية'],
       'free.s': ['Your prompts may be kept to improve them.', 'Tes messages peuvent être conservés pour les améliorer.', 'Tus mensajes pueden conservarse para mejorarlos.', 'قد يُحتفظ بطلباتك لتحسين هذه النماذج.'],
       'free.ack': ['I understand', 'J’ai compris', 'Entendido', 'أفهم ذلك'],
-      'free.go': ['Use free models', 'Utiliser les modèles gratuits', 'Usar modelos gratuitos', 'استخدم النماذج المجانية'],
       'free.fail': ['Free models couldn’t be turned on.', 'Impossible d’activer les modèles gratuits.', 'No se pudieron activar los modelos gratuitos.', 'تعذّر تفعيل النماذج المجانية.'],
-      'key.t': ['Your API key', 'Ta clé API', 'Tu clave API', 'مفتاح API'],
-      'key.s': ['It stays on this computer.', 'Elle reste sur cet ordinateur.', 'Se queda en este equipo.', 'يبقى على هذا الحاسوب.'],
-      'key.s.phone': ['It stays in your Kybernos.', 'Elle reste dans ton Kybernos.', 'Se queda en tu Kybernos.', 'يبقى داخل Kybernos الخاص بك.'],
-      'key.ph': ['Paste your key', 'Colle ta clé', 'Pega tu clave', 'الصق مفتاحك'],
-      'key.get': ['Get a key at {host}', 'Obtenir une clé sur {host}', 'Consigue una clave en {host}', 'احصل على مفتاح من {host}'],
-      'key.doc': ['How to get a {name} key', 'Comment obtenir une clé {name}', 'Cómo conseguir una clave de {name}', 'كيف تحصل على مفتاح {name}'],
-      'key.save': ['Save key', 'Enregistrer la clé', 'Guardar clave', 'احفظ المفتاح'],
+      'key.t': ['Add your API key', 'Ajoute ta clé API', 'Añade tu clave API', 'أضف مفتاح API'],
+      'key.what': ['It is a secret code given by an AI service. With it, you don’t need a Kybernos account.', 'C’est un code secret donné par un service d’IA. Avec elle, tu n’as pas besoin de compte Kybernos.', 'Es un código secreto que te da un servicio de IA. Con ella, no necesitas una cuenta de Kybernos.', 'إنه رمز سري تمنحك إياه خدمة ذكاء اصطناعي. وبه لا تحتاج إلى حساب Kybernos.'],
+      'key.pay': ['Note: the AI service charges you for what you use.', 'Attention : le service d’IA te fait payer l’usage.', 'Atención: el servicio de IA te cobra por el uso.', 'تنبيه: تحاسبك خدمة الذكاء الاصطناعي على الاستخدام.'],
+      'key.more': ['Other', 'Autre', 'Otro', 'أخرى'],
+      'key.where': ['Where do I find my key?', 'Où trouver ma clé ?', '¿Dónde encuentro mi clave?', 'أين أجد مفتاحي؟'],
+      'key.signin': ['Sign in instead', 'Plutôt me connecter', 'Prefiero iniciar sesión', 'أفضّل تسجيل الدخول'],
+      'key.s': ['The key stays on this computer.', 'La clé reste sur cet ordinateur.', 'La clave se queda en este equipo.', 'يبقى المفتاح على هذا الحاسوب.'],
+      'key.s.phone': ['The key stays in your Kybernos.', 'La clé reste dans ton Kybernos.', 'La clave se queda en tu Kybernos.', 'يبقى المفتاح داخل Kybernos الخاص بك.'],
+      'key.ph': ['Paste your key here', 'Colle ta clé ici', 'Pega tu clave aquí', 'الصق مفتاحك هنا'],
+      'key.save': ['Check and start', 'Vérifier et commencer', 'Comprobar y empezar', 'تحقّق وابدأ'],
       'key.checking': ['Checking…', 'Vérification…', 'Comprobando…', 'جارٍ التحقق…'],
       'key.anyway': ['Save without checking', 'Enregistrer sans vérifier', 'Guardar sin comprobar', 'احفظ دون تحقق'],
       'key.err.format': ['That doesn’t look like a key.', 'Ça ne ressemble pas à une clé.', 'Eso no parece una clave.', 'هذا لا يبدو مفتاحًا.'],
@@ -41619,7 +41633,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'loc.fail': ['The download didn’t finish.', 'Le téléchargement n’a pas abouti.', 'La descarga no terminó.', 'لم يكتمل التنزيل.'],
       'loc.busy': ['Another download is running.', 'Un autre téléchargement est en cours.', 'Hay otra descarga en curso.', 'هناك تنزيل آخر قيد التشغيل.'],
       'loc.connect': ['The model couldn’t be connected.', 'Le modèle n’a pas pu être connecté.', 'No se pudo conectar el modelo.', 'تعذّر ربط النموذج.'],
-      'conn.free': ['Free models', 'Modèles gratuits', 'Modelos gratuitos', 'نماذج مجانية'],
       'conn.key': ['{name} key', 'Clé {name}', 'Clave de {name}', 'مفتاح {name}'],
       'conn.local': ['{id} on this computer', '{id} sur cet ordinateur', '{id} en este equipo', '{id} على هذا الحاسوب'],
       'conn.later': ['Later', 'Plus tard', 'Más tarde', 'لاحقًا'],
@@ -41632,12 +41645,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'offer.t': ['That sounds close to {name}.', 'Ça ressemble à {name}.', 'Se parece a {name}.', 'يبدو هذا قريبًا من {name}.'],
       'offer.use': ['Use {name}', 'Prendre {name}', 'Usar {name}', 'استخدم {name}'],
       'offer.keep': ['Keep it general', 'Rester général', 'Mantenerlo general', 'أبقِه عامًا'],
-      'conf.t': ['Free models may keep your prompts.', 'Les modèles gratuits peuvent conserver tes messages.', 'Los modelos gratuitos pueden conservar tus mensajes.', 'قد تحتفظ النماذج المجانية بطلباتك.'],
-      'conf.s': ['For confidential information, choose another model before you start.', 'Pour des informations confidentielles, choisis un autre modèle avant de commencer.', 'Para información confidencial, elige otro modelo antes de empezar.', 'للمعلومات السرية، اختر نموذجًا آخر قبل أن تبدأ.'],
-      'conf.local': ['Use a model on this computer', 'Utiliser un modèle sur cet ordinateur', 'Usar un modelo en este equipo', 'استخدم نموذجًا على هذا الحاسوب'],
-      'conf.key': ['Use my own API key', 'Utiliser ma clé API', 'Usar mi clave API', 'استخدم مفتاح API الخاص بي'],
-      'conf.acct': ['Use a Kybernos model', 'Utiliser un modèle Kybernos', 'Usar un modelo Kybernos', 'استخدم نموذج Kybernos'],
-      'conf.keep': ['Keep free models', 'Garder les modèles gratuits', 'Seguir con los gratuitos', 'أبقِ النماذج المجانية'],
       'goal.t': ['What would you like to start with?', 'Par quoi veux-tu commencer ?', '¿Por dónde quieres empezar?', 'بماذا تودّ أن تبدأ؟'],
       'goal.own': ['Your own goal', 'Ton propre objectif', 'Tu propio objetivo', 'هدفك الخاص'],
       'goal.own.ph': ['Write your goal', 'Écris ton objectif', 'Escribe tu objetivo', 'اكتب هدفك'],
@@ -41668,6 +41675,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'opening': ['Opening your chat…', 'J’ouvre ton chat…', 'Abriendo tu chat…', 'جارٍ فتح محادثتك…'],
       'nomodel.t': ['This chat can’t answer yet.', 'Ce chat ne peut pas encore répondre.', 'Este chat aún no puede responder.', 'لا يمكن لهذه المحادثة الرد بعد.'],
       'nomodel.free': ['Use free models', 'Utiliser les modèles gratuits', 'Usar modelos gratuitos', 'استخدم النماذج المجانية'],
+      'nomodel.signin': ['Sign in', 'Me connecter', 'Iniciar sesión', 'تسجيل الدخول'],
       'nomodel.other': ['Other ways', 'Autres solutions', 'Otras opciones', 'طرق أخرى'],
       'about.t': ['Tell Kaby about you', 'Parle de toi à Kaby', 'Cuéntale a Kaby sobre ti', 'أخبر Kaby عنك'],
       'about.s': ['All optional.', 'Tout est facultatif.', 'Todo es opcional.', 'كل ذلك اختياري.'],
@@ -42089,11 +42097,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       .join('\n')
 
     /* ── The conversation ──────────────────────────────────────────────────────────────────────────────────── */
-    /** A field whose information is confidential, on models that may keep prompts: the warning comes before any task. */
-    const kbObConfidential = (fieldId, model) => KB_OB_SENSITIVE.indexOf(fieldId) >= 0 && model === 'free'
     /** Whether the chat can answer: a way to a model is there, and an account brings at least one. */
     const kbObCanAnswer = (s) => {
-      if (s.model === 'key' || s.model === 'local' || s.model === 'free') return true
+      if (s.model === 'key' || s.model === 'local') return true
       if (s.model === 'cloud' || s.ready === 'cloud') return s.accountModels === null || s.accountModels === undefined || s.accountModels > 0
       return s.ready !== null && s.ready !== undefined
     }
@@ -42281,11 +42287,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         history: [], view: null, typing: false, drawn: new Set(),
         ready: null, hasCloud: false, hasLocal: false, machine: null, social: null, siNote: null, appAccount: false,
         model: null, conn: null, accountEmail: null, accountModels: null, memoryId: null, saved: {},
-        packs: [], field: null, customField: '', fieldAnswered: false, confAnswered: false, confChoice: null,
+        packs: [], field: null, customField: '', fieldAnswered: false,
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
-        freeAck: false, freeFail: false, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
+        mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
       let root = null
@@ -42390,7 +42396,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         render(false)
         later('pace', () => { S.typing = false; render(true); if (turn === 'kit') kitLoad() }, KB_OB_PACE_MS)
       }
-      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.confAnswered && kbObConfidential(S.field, S.model) ? 'conf' : (!S.goalAnswered ? 'goal' : 'kit')))
+      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : 'kit'))
       const show = (view) => { stop('poll'); S.view = view; S.siNote = null; render(true) }
       /** A reply pill tapped: the conversation goes back to that question, and what came after it is asked again. */
       const editTurn = (turn) => {
@@ -42403,7 +42409,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.typing = false
         S.view = null
         if (turn === 'signin' || turn === 'field') { S.fieldAnswered = false; S.ownField = false }
-        if (turn === 'signin' || turn === 'field' || turn === 'conf') { S.confAnswered = false }
         if (turn !== 'kit') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
         S.failed = []; S.added = false; S.off = new Set()
         render(true)
@@ -42437,20 +42442,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return
         }
         const turn = current()
-        if (turn === 'conf') { S.confAnswered = true; S.confChoice = label }
-        // From the kit (« this chat can't answer yet »): stay there, unless a confidential field now sits on free models.
-        if (turn === 'kit' && !(kbObConfidential(S.field, model) && !S.confAnswered)) { render(true); return }
+        // From the kit (« this chat can't answer yet »): stay there.
+        if (turn === 'kit') { render(true); return }
         next()
-      }
-      const wireFree = async () => {
-        if (S.busy || S.freeAck !== true) return
-        S.busy = true; S.freeFail = false; render(false)
-        const r = await call('/free-llms/auto-enable', 'POST', { acknowledged: true, hasOwnModel: S.ready !== null })
-        S.busy = false
-        if (root === null) return
-        if (r === null || r.ok !== true) { S.freeFail = true; render(false); return }
-        autoSelect('opencode-free')
-        connected('free', T('conn.free'))
       }
       // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
       const shellSigns = () => {
@@ -42615,7 +42609,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const pickField = (id, words) => {
         S.field = id; S.customField = words || ''; S.fieldAnswered = true; S.ownField = false; S.offer = null
-        S.goals = []; S.customGoal = ''; S.goalAnswered = false; S.confAnswered = false; S.kitGeneral = false; S.off = new Set()
+        S.goals = []; S.customGoal = ''; S.goalAnswered = false; S.kitGeneral = false; S.off = new Set()
         const p = pack()
         if (p !== null) { S.mode = kbObModeOf(p); S.agents = kbObAgentsOf(p).preset }
         next()
@@ -42791,15 +42785,76 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       })
       const toSettings = (names) => { if (!S.standalone) { finished = true; env.post({ ...completeBody(), model: 'later' }) } close(); env.openSettings(names) }
 
-      /* ── the views of « a way to a model » (under the sign-in, the confidential warning, or the kit) ── */
-      const signinView = () => {
+      /* ── the views of « a way to a model » (under the sign-in, or the kit) ── */
+      // The computer's own sign-in (screen s1 of the approved journey): the address is typed here, the code on the page the Kybernos Cloud
+      // bundle opens above (`window.__KB_SIGNIN__`). The phone app keeps its own door, and a host or server without e-mail codes the browser.
+      const inShell = () => { try { return /\bKybernosHost\/\S+ \((ios|android)\)/.test(String(win.navigator.userAgent)) } catch (e) { return false } }
+      const byMail = () => S.hasCloud === true && S.emailCode === true && S.appAccount !== true && !inShell()
+      const signInSeam = () => { try { const x = win.__KB_SIGNIN__; return x !== undefined && x !== null && x.v === 1 && typeof x.open === 'function' ? x : null } catch (e) { return null } }
+      /** The documents the server publishes that this screen can link to: only web addresses. */
+      const documents = () => ['terms', 'privacy'].filter((id) => S.legal !== null && typeof S.legal === 'object' && S.legal[id] !== null && typeof S.legal[id] === 'object' && webUrl(S.legal[id].url) !== null)
+      const openMail = () => {
+        const email = S.mailDraft.trim()
+        if (email === '') return
+        const seam = signInSeam()
+        if (seam === null) { startCloud(); return } // an older Kybernos Cloud bundle: the code in the browser, as before
+        const back = (then) => (value) => { S.signing = false; if (root !== null) then(value) }
+        S.signing = true
+        try {
+          // The yes to the documents is the one of the person who had the sentence under their eyes.
+          seam.open({ email: email, accepted: documents().length > 0, onDone: back((r) => cloudIn(r.state, r.models)), onClose: back(() => render(true)), onBrowser: back(() => startCloud()) })
+        } catch (e) { S.signing = false; startCloud() }
+      }
+      const termsLine = () => {
+        const have = documents()
+        if (have.length === 0) return null
+        const p = h('p', 'kb-ob-terms')
+        for (const part of T('si.accept.' + (have.length === 2 ? 'both' : have[0])).split(/(\{terms\}|\{privacy\})/)) {
+          const id = part === '{terms}' ? 'terms' : (part === '{privacy}' ? 'privacy' : null)
+          if (id === null) { if (part !== '') p.appendChild(doc.createTextNode(part)); continue }
+          const a = ext(T('si.' + id), S.legal[id].url)
+          a.className = 'kb-ob-doc'
+          add(p, a)
+        }
+        return p
+      }
+      const mailView = () => {
         const box = h('div', 'kb-ob-stack')
+        // Drawn and greyed until their sign-in is plugged in.
+        const soon = (key, ico) => {
+          const b = second(T(key), () => {}, ico)
+          b.disabled = true
+          b.setAttribute('data-ob-soon', ico)
+          return add(b, h('small', 'kb-ob-soon', T('si.soon')))
+        }
+        add(box, soon('si.google', 'google'), soon('si.apple', 'apple'), h('div', 'kb-ob-or', T('si.or')))
+        const f = h('form', 'kb-ob-mail')
+        f.noValidate = true
+        const input = h('input', 'kb-ob-input')
+        input.type = 'email'
+        input.value = S.mailDraft
+        input.placeholder = T('si.mail')
+        input.setAttribute('aria-label', T('si.mail'))
+        input.setAttribute('autocomplete', 'email')
+        input.setAttribute('data-ob-first', 'mail')
+        input.setAttribute('data-ob-keep', 'mail')
+        input.addEventListener('input', () => { S.mailDraft = input.value })
+        const go = h('button', 'kb-ob-btn kb-ob-cta')
+        go.type = 'submit'
+        go.appendChild(h('span', '', T('si.go')))
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); if (S.mailDraft.trim() === '') { input.focus(); return } openMail() })
+        add(box, add(f, input, go), note(T('si.code'), 'fine'), termsLine())
+        return add(box, link(T('si.key'), () => show('other')))
+      }
+      const signinView = () => {
         // the app holds the person's account already: one button, not three doors that all open the same page
         if (S.appAccount && S.hasCloud) {
           const a = primary(T('si.approve'), () => signIn('email'), 'account')
           a.setAttribute('data-ob-first', 'approve')
-          return add(box, a, note(T('si.step')), link(T('si.other'), () => show('other')))
+          return add(h('div', 'kb-ob-stack'), a, note(T('si.step')), link(T('si.other'), () => show('other')))
         }
+        if (byMail()) return mailView()
+        const box = h('div', 'kb-ob-stack')
         const g = primary(T('si.google'), () => signIn('google'), 'google')
         g.setAttribute('data-ob-first', 'google')
         add(box, g, second(T('si.apple'), () => signIn('apple'), 'apple'), second(T('si.email'), () => signIn('email'), 'mail'))
@@ -42836,44 +42891,37 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.view === 'err') {
           return add(box, h('p', 'kb-ob-lead', T('err.t')), note(T(S.error === 'expired' || S.error === 'denied' ? 'err.' + S.error : 'err.net'), 'bad'), primary(T('retry'), startCloud), link(T('si.other'), () => show('other')))
         }
+        if (S.view === 'signin') return signinView()
         if (S.view === 'other') {
           add(box, h('p', 'kb-ob-lead', T('other.t')))
-          const first = option('gift', T('other.free'), T('other.free.d'), () => show('free'))
-          first.setAttribute('data-ob-first', 'free')
-          add(box, first, option('key', T('other.key'), T('other.key.d'), () => show('key')))
+          const first = option('key', T('other.key'), T('other.key.d'), () => show('key'))
+          first.setAttribute('data-ob-first', 'key')
+          add(box, first)
           if (S.hasLocal) add(box, option('cpu', T('other.local'), T('other.local.d'), () => show('local')))
           if (current() === 'signin') add(box, link(T('other.account'), () => show(null)))
           if (current() === 'signin' && !S.standalone) add(box, link(T('other.later'), () => { S.model = S.ready === null ? 'later' : null; S.conn = T('conn.later'); next() }))
           if (current() !== 'signin') add(box, link(T('cancel'), () => show(null)))
           return box
         }
-        if (S.view === 'free') {
-          add(box, h('p', 'kb-ob-lead', T('free.t')), note(T('free.s')))
-          const go = primary(T('free.go'), wireFree, 'gift')
-          go.disabled = S.freeAck !== true || S.busy
-          const ack = checkbox(T('free.ack'), S.freeAck, (v) => { S.freeAck = v; go.disabled = !v || S.busy })
-          ack.firstChild.setAttribute('data-ob-first', 'ack')
-          add(box, ack, go)
-          if (S.freeFail) add(box, note(T('free.fail'), 'bad'))
-          return add(box, link(T('si.other'), () => show('other')))
-        }
         if (S.view === 'key') {
-          add(box, h('p', 'kb-ob-lead', T('key.t')), note(T(S.phone ? 'key.s.phone' : 'key.s')))
+          add(box, h('h1', 'kb-ob-title', T('key.t')), note(T('key.what')))
           const chips = h('div', 'kb-ob-chips')
           chips.setAttribute('role', 'group')
-          const listed = KB_OB_PROVIDERS.filter((p) => p.id !== 'other')
+          // The three best known, and the one chosen or recognised from the key; every other one is behind « Other ».
+          const listed = KB_OB_PROVIDERS.filter((p) => KB_OB_KEY_CHIPS.indexOf(p.id) >= 0 || (p.id === S.provider && p.id !== 'other'))
           if (!listed.some((p) => p.id === S.provider)) listed.push({ id: S.provider, name: provName(S.provider) })
           for (const p of listed) {
-            const c = button('kb-ob-chip', p.name, () => { S.provider = p.id; S.keyMsg = null; render(false) })
+            const c = button('kb-ob-chip', p.short || p.name, () => { S.provider = p.id; S.keyMsg = null; render(false) })
             c.setAttribute('aria-pressed', S.provider === p.id ? 'true' : 'false')
             add(chips, c)
           }
-          add(chips, button('kb-ob-chip kb-ob-chip-own', T('prov.more'), openProviders))
+          add(chips, button('kb-ob-chip kb-ob-chip-own', T('key.more'), openProviders))
           add(box, chips)
           const known = KB_OB_PROVIDERS.find((p) => p.id === S.provider)
-          if (known !== undefined && known.host !== null) add(box, ext(T('key.get', { host: known.host }), 'https://' + known.host + known.path))
-          else if (webUrl(S.provDoc) !== null) add(box, ext(T('key.doc', { name: provName(S.provider) }), S.provDoc))
-          if (modelsSeam() === null) return add(box, primary(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), link(T('si.other'), () => show('other')))
+          const where = known !== undefined && known.host !== null ? 'https://' + known.host + known.path : webUrl(S.provDoc)
+          const ways = add(h('div', 'kb-ob-links'), where !== null ? ext(T('key.where'), where) : null,
+            current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other')))
+          if (modelsSeam() === null) return add(box, primary(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), ways)
           const f = h('form', 'kb-ob-inline')
           const input = h('input', 'kb-ob-input')
           input.type = 'password'
@@ -42884,7 +42932,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           input.setAttribute('spellcheck', 'false')
           input.setAttribute('data-ob-first', 'key')
           input.disabled = S.keyMsg === 'checking'
-          const save = h('button', 'kb-ob-btn kb-ob-primary')
+          const save = h('button', 'kb-ob-btn kb-ob-cta')
           save.type = 'submit'
           save.appendChild(h('span', '', T(S.keyMsg === 'unreach' ? 'retry' : 'key.save')))
           save.disabled = S.keyMsg === 'checking' || kbObKeyShape(S.keyDraft) === null
@@ -42895,11 +42943,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             save.disabled = kbObKeyShape(S.keyDraft) === null
           })
           f.addEventListener('submit', (ev) => { ev.preventDefault(); if (!save.disabled) submitKey() })
-          add(box, add(f, input, save))
+          add(box, add(f, input, note(T('key.pay'), 'fine'), save))
           if (S.keyMsg === 'checking') add(box, waiting(T('key.checking')))
           else if (S.keyMsg !== null) add(box, note(T('key.err.' + S.keyMsg, { name: provName(S.provider) }), 'bad'))
           if (S.keyMsg === 'unreach') add(box, second(T('key.anyway'), saveKey))
-          return add(box, link(T('si.other'), () => show('other')))
+          return add(box, note(T(S.phone ? 'key.s.phone' : 'key.s'), 'fine'), ways)
         }
         if (S.view === 'providers') {
           add(box, h('p', 'kb-ob-lead', T('prov.more')))
@@ -42987,14 +43035,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.ownField) add(box, inline('fieldDraft', T('field.own'), T('field.own.ph'), T('cont'), ownField, 60))
         return box
       }
-      const confChoices = () => {
-        const box = h('div', 'kb-ob-stack')
-        const done = (view) => () => show(view)
-        if (S.hasLocal) add(box, option('cpu', T('conf.local'), T('other.local.d'), done('local')))
-        add(box, option('key', T('conf.key'), T('other.key.d'), done('key')))
-        if (S.hasCloud) add(box, option('account', T('conf.acct'), T('si.browser'), () => startCloud()))
-        return add(box, link(T('conf.keep'), () => { S.confAnswered = true; S.confChoice = T('conf.keep'); next() }))
-      }
       const goalChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
@@ -43077,10 +43117,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (!canAnswer()) {
           if (S.view !== null) return add(box, modelView())
           add(box, h('p', 'kb-ob-lead', T('nomodel.t')))
-          const go = primary(T('nomodel.free'), wireFree, 'gift')
-          go.disabled = S.freeAck !== true || S.busy
-          add(box, note(T('free.s')), checkbox(T('free.ack'), S.freeAck, (v) => { S.freeAck = v; go.disabled = !v || S.busy }), go)
-          if (S.freeFail) add(box, note(T('free.fail'), 'bad'))
+          if (S.hasCloud) add(box, primary(T('nomodel.signin'), () => show('signin'), 'account'))
           const cont = second(T('cont'), () => withKit(() => finalize(null, '')))
           cont.disabled = loading
           return add(box, add(h('div', 'kb-ob-pair'), link(T('nomodel.other'), () => show('other')), cont))
@@ -43101,10 +43138,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
 
       /* ── the thread ── */
+      /** The line under the greeting: why the person is asked, or what the screen they opened is for. */
+      const hiLine = () => {
+        if (S.appAccount && S.hasCloud) return 'hi.step'
+        if (S.view === 'other' || S.view === 'local' || S.view === 'installing') return 'hi.s.key'
+        return byMail() ? 'hi.s.mail' : 'hi.s'
+      }
       const turnOf = (id) => {
-        if (id === 'signin') return { say: [T('hi.t'), T(S.appAccount && S.hasCloud ? 'hi.step' : 'hi.s')], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
+        if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
         if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
-        if (id === 'conf') return { say: [T('conf.t'), T('conf.s')], reply: S.confChoice, choices: () => (S.view === null ? confChoices() : modelView()) }
         if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
         return { say: [null, T('kit.s')], reply: null, choices: kitChoices }
       }
@@ -43153,7 +43195,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const nav = h('nav', 'kb-ob-side')
         nav.setAttribute('aria-label', T('steps'))
         const steps = ['signin', 'field', 'goal', 'kit']
-        const at = current() === 'conf' ? 'goal' : current()
+        const at = current()
         const ol = h('ol', '')
         for (const id of steps) {
           if (id === 'signin' && S.history.indexOf('signin') < 0) continue
@@ -43181,6 +43223,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
+      /** « Add your API key » is a page of its own: a way back, and nothing else around it. */
+      const keyPage = () => {
+        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : 'other'))
+        back.setAttribute('aria-label', T('cancel'))
+        return add(h('div', 'kb-ob-page'), back, modelView())
+      }
+
       /** The newest message at the top of the reading column (as far as the column scrolls). */
       const toNewest = () => {
         const main = root !== null ? root.querySelector('.kb-ob-main') : null
@@ -43198,9 +43247,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
-        // The first question shows its ten photographs on the whole width: no drawing beside or above them.
+        // The sign-in, and the first question with its ten photographs, take the whole width: no drawing beside or above them.
         const step = current()
-        const pictured = step === 'field'
+        const pictured = step === 'field' || step === 'signin'
+        const paged = S.view === 'key' || S.view === 'providers'
         root.setAttribute('data-step', step === null ? '' : step)
         // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
         if (S.splash || (S.view !== null && S.view !== 'wait') || S.standalone || S.history.length > 1) root.setAttribute('data-kb-ob-back', '')
@@ -43210,15 +43260,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         style.textContent = kbObAccentCss(S.packs)
         add(root, style)
         if (S.splash) { const s = splash(); add(root, s); if (focus === true) s.focus({ preventScroll: true }); return }
-        add(root, header())
+        if (!paged) add(root, header())
         const body = h('div', 'kb-ob-body')
         const main = h('main', 'kb-ob-main')
         const alone = S.standalone
-        if (!alone) add(body, side())
-        if (!alone && !pictured) add(main, add(h('div', 'kb-ob-hero'), scene()))
-        add(main, thread())
+        if (!alone && !paged) add(body, side())
+        if (!alone && !pictured && !paged) add(main, add(h('div', 'kb-ob-hero'), scene()))
+        add(main, paged ? keyPage() : thread())
         add(body, main)
-        if (!alone && !pictured) add(body, scene())
+        if (!alone && !pictured && !paged) add(body, scene())
         add(root, body)
         const live = h('div', 'kb-ob-sr')
         live.setAttribute('aria-live', 'polite')
@@ -43246,6 +43296,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const close = () => {
         for (const name of Object.keys(timers)) stop(name)
         S.keyDraft = ''
+        S.signing = false
         if (keyHandler !== null) { try { doc.removeEventListener('keydown', keyHandler, true) } catch (e) { /* gone */ } keyHandler = null }
         if (faceHandler !== null) { try { win.removeEventListener('kb-kaby-profile', faceHandler) } catch (e) { /* gone */ } faceHandler = null }
         const el = root
@@ -43264,6 +43315,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.hasLocal = init.hasLocal === true
         S.machine = init.machine !== undefined ? init.machine : null
         S.social = init.social !== undefined ? init.social : null
+        S.emailCode = init.emailCode === true
+        S.legal = init.legal !== undefined ? init.legal : null
         S.appAccount = init.appAccount === true
         S.packs = Array.isArray(init.packs) ? init.packs : []
         S.accountEmail = typeof init.accountEmail === 'string' ? init.accountEmail : null
@@ -43289,7 +43342,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             const mine = p.id === S.saved.domain && !(S.kitAlone && !(Array.isArray(S.saved.goals) && S.saved.goals.length > 0))
             S.field = p.id; S.fieldAnswered = true; S.customField = mine && typeof S.saved.customField === 'string' ? S.saved.customField : ''
             S.goals = mine && Array.isArray(S.saved.goals) ? S.saved.goals.slice() : []
-            S.goalAnswered = mine; S.confAnswered = true
+            S.goalAnswered = mine
             S.history = mine ? ['field', 'goal', 'kit'] : ['field', 'goal']
           }
         } else if (S.standalone) S.history = ['signin']
@@ -43301,7 +43354,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('role', 'dialog')
         root.setAttribute('aria-modal', 'true')
         keyHandler = (ev) => {
-          if (root === null) return
+          // The sign-in page is above: its keys are its own.
+          if (root === null || S.signing === true) return
           if (S.splash) { ev.preventDefault(); ev.stopPropagation(); endSplash(); return }
           if (ev.key !== 'Escape') return
           ev.stopPropagation()
@@ -43344,7 +43398,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const local = both[1]
       const hasCloud = cloud !== null && typeof cloud === 'object' && cloud.ok === true
       const machine = local !== null && typeof local === 'object' && local.ok === true && local.machine !== undefined ? local.machine : null
-      const out = { hasCloud, hasLocal: machine !== null, machine, ready: null, accountEmail: null, accountModels: null, social: null }
+      const out = { hasCloud, hasLocal: machine !== null, machine, ready: null, accountEmail: null, accountModels: null, social: null, emailCode: false, legal: null }
       if (hasCloud && cloud.connected === true) {
         out.ready = 'cloud'
         const st = cloud.state !== undefined && cloud.state !== null && typeof cloud.state === 'object' ? cloud.state : {}
@@ -43355,6 +43409,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (hasCloud) {
           const so = await kbObGet(env, '/kybernos-cloud/sign-in-options')
           if (so !== null && so.ok === true) out.social = { google: so.google === true, apple: so.apple === true }
+          out.emailCode = so !== null && so.ok === true && so.email === true
+          if (out.emailCode) {
+            const legal = await kbObGet(env, '/kybernos-cloud/legal')
+            if (legal !== null && legal.ok === true) out.legal = { terms: legal.terms, privacy: legal.privacy }
+          }
         }
       }
       return out
@@ -43554,6 +43613,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-chip:hover:not(:disabled){background:var(--ob-raised)}.kb-ob-chip:active{transform:scale(.985)}',
       '.kb-ob-chip[aria-pressed="true"]{border-color:var(--ob-ink);background:var(--ob-raised)}',
       '.kb-ob-chip-own{border-style:dashed;background:transparent;color:var(--ob-sec)}',
+      // the sign-in by e-mail, and the page of the key
+      '.kb-ob[data-step="signin"] .kb-ob-thread{max-width:440px}',
+      '.kb-ob-soon{padding:2px 8px;border-radius:999px;background:var(--ob-raised);color:var(--ob-sec);font-size:12px;font-weight:600}',
+      // the name and « Soon » stay on one line on a narrow phone
+      '.kb-ob .kb-ob-btn[data-ob-soon]{gap:8px;padding-inline:10px;font-size:15px;white-space:nowrap}',
+      '.kb-ob-or{display:flex;align-items:center;gap:12px;color:var(--ob-sec);font-size:13px}.kb-ob-or::before,.kb-ob-or::after{content:"";flex:1;height:1px;background:var(--ob-line)}',
+      '.kb-ob-mail{display:flex;flex-direction:column;gap:8px}',
+      // the same red as the sign-in page it opens (the « brand » colour of the app is near white in the dark theme); a theme may set --kb-cta-red
+      '.kb-ob .kb-ob-cta{width:100%;border-color:transparent;background:var(--kb-cta-red,#d92d20);color:#fff}.kb-ob .kb-ob-cta:hover:not(:disabled){background:var(--kb-cta-red,#d92d20);filter:brightness(1.08)}',
+      '.kb-ob .kb-ob-fine{font-size:13px;text-align:center}.kb-ob-terms{font-size:13px;color:var(--ob-sec);text-align:center}.kb-ob .kb-ob-doc{color:inherit;text-underline-offset:3px}',
+      '.kb-ob-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}',
+      '.kb-ob-page{max-width:420px;margin-inline:auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;padding-block:48px 8px}',
+      '.kb-ob-page .kb-ob-title{font-size:26px;line-height:1.25;text-align:center}.kb-ob-page .kb-ob-note{text-align:center}.kb-ob-page .kb-ob-chips{justify-content:center}',
+      '.kb-ob-page .kb-ob-inline{flex-direction:column}.kb-ob-page .kb-ob-inline .kb-ob-input{flex:none}',
+      '.kb-ob .kb-ob-back{position:absolute;inset-block-start:max(12px,var(--kb-sat,env(safe-area-inset-top,0px)));inset-inline-start:12px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:22px}.kb-ob .kb-ob-back:hover{background:var(--ob-card)}.kb-ob[dir="rtl"] .kb-ob-back{transform:scaleX(-1)}',
       '.kb-ob-suggested{border-color:var(--ob-ink)}.kb-ob-chip small{font-size:13px;color:var(--ob-ink)}',
       '.kb-ob-inline{display:flex;flex-wrap:wrap;gap:8px}.kb-ob-inline .kb-ob-input{flex:1;min-width:200px}',
       '.kb-ob-input{width:100%;min-height:52px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);font-size:16px}',
