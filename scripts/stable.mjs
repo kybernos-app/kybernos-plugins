@@ -1,0 +1,253 @@
+#!/usr/bin/env node
+// The app you use, kept apart from the code you change.
+//
+//   node scripts/stable.mjs status
+//   node scripts/stable.mjs promote [ref]     put a validated version (default: dev) under the app you use
+//   node scripts/stable.mjs rollback          go back to what ran before the last promote
+//
+// `promote` and `rollback` only describe what they would do until `--apply` is added.
+// Options: --apply, --no-gate (skip the tests of the new version), --force (although a chat is running), --port <n> (default 3080).
+//
+// Layout, outside the repository (`KB_STABLE_ROOT`, default `~/.kybernos-stable`):
+//   versions/<commit>/   one clone per promoted version, never edited
+//   current              a link to the version the profile loads
+//   state.json           current, previous, history
+//   backups/<stamp>/     the profile before each change, and a copy of the data
+//   restart              a program that restarts the app you use (without it, you restart it yourself)
+//
+// See docs/dev/stable-and-dev.md.
+import { spawnSync } from 'node:child_process'
+import { accessSync, chmodSync, constants, cpSync, existsSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { cookieDeSession } from './cdp-lib.mjs'
+import { applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile } from './stable-lib.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const args = process.argv.slice(2)
+const flag = (name) => args.includes(name)
+const option = (name, fallback) => (args.indexOf(name) >= 0 ? args[args.indexOf(name) + 1] : fallback)
+const words = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--port')
+
+const root = resolve(process.env.KB_STABLE_ROOT || join(homedir(), '.kybernos-stable'))
+const dshHome = resolve(process.env.DSH_HOME || join(homedir(), '.dsh'))
+const profileDir = join(dshHome, 'profiles', 'web')
+const current = join(root, 'current')
+const statePath = join(root, 'state.json')
+const port = Number(option('--port', 3080))
+
+const say = (...lines) => { for (const l of lines) console.log(l) }
+const stop = (message, code = 1) => { console.error(message); process.exit(code) }
+const run = (command, argv, options = {}) => spawnSync(command, argv, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options })
+const git = (dir, ...argv) => {
+  const r = run('git', ['-C', dir, ...argv])
+  if (r.status !== 0) stop('git ' + argv.join(' ') + ' failed: ' + String(r.stderr).trim())
+  return r.stdout.trim()
+}
+const readJson = (path, fallback) => { try { return JSON.parse(readFileSync(path, 'utf8')) } catch (e) { return fallback } }
+const isRunnable = (path) => { try { accessSync(path, constants.X_OK); return statSync(path).isFile() } catch (e) { return false } }
+
+/** The checkout versions are taken from: the main one of this repository (a version's own clone points back to it through `origin`). */
+const sourceTree = () => {
+  if (process.env.KB_SOURCE_TREE) return realpathSync(process.env.KB_SOURCE_TREE)
+  const main = dirname(git(here, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
+  if (existsSync(root) && realpathSync(main).startsWith(realpathSync(root) + '/')) return realpathSync(git(main, 'config', 'remote.origin.url'))
+  return realpathSync(main)
+}
+/** The ways the profile may spell the source tree: its real path, and the `~/kybernos-plugins` alias when it leads there. */
+const spellings = (tree) => {
+  const alias = join(homedir(), 'kybernos-plugins')
+  try { if (lstatSync(alias).isSymbolicLink() && realpathSync(alias) === tree) return [tree, alias] } catch (e) { /* no alias */ }
+  return [tree]
+}
+
+const state = () => readJson(statePath, { current: null, previous: null, backup: null, history: [] })
+const writeState = (next) => { mkdirSync(root, { recursive: true }); writeFileSync(statePath, JSON.stringify(next, null, 2) + '\n') }
+const pointed = () => { try { return basename(readlinkSync(current)) } catch (e) { return null } }
+
+const busyChats = (dir) => {
+  const r = run('node', [join(dir, 'scripts', 'dsh-relance.mjs'), 'actives', '--json', '--port', String(port)])
+  try {
+    const j = JSON.parse(r.stdout)
+    return (j.current ? 1 : 0) + (Array.isArray(j.others) ? j.others.length : 0)
+  } catch (e) { return null }
+}
+
+/** The clone of one commit, made once. The installed dependencies git does not hold are copied beside it (links stay links). */
+const prepare = (tree, sha) => {
+  const dir = join(root, 'versions', sha)
+  const done = join(dir, '.kb-ready')
+  if (existsSync(done)) return dir
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dirname(dir), { recursive: true })
+  const cloned = run('git', ['clone', '--quiet', '--local', '--no-checkout', tree, dir])
+  if (cloned.status !== 0) stop('clone failed: ' + cloned.stderr.trim())
+  git(dir, 'checkout', '--quiet', '--detach', sha)
+  for (const name of readdirSync(join(tree, 'packages'))) {
+    const from = join(tree, 'packages', name, 'node_modules')
+    if (existsSync(from) && existsSync(join(dir, 'packages', name))) cpSync(from, join(dir, 'packages', name, 'node_modules'), { recursive: true, verbatimSymlinks: true })
+  }
+  writeFileSync(done, new Date().toISOString() + '\n')
+  return dir
+}
+
+const gate = (dir) => {
+  const log = join(dir, '.kb-gate.log')
+  const env = { ...process.env }
+  delete env.DSH_HOME
+  for (const script of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) {
+    say('  testing: ' + script + '…')
+    const out = openSync(log, 'a')
+    const r = spawnSync('node', [join('scripts', script + '.mjs')], { cwd: dir, env, stdio: ['ignore', out, out] })
+    closeSync(out)
+    if (r.status !== 0) return { ok: false, log }
+  }
+  return { ok: true, log }
+}
+
+/** A copy of the person's data (not of the engine, the caches or the installed packages). On macOS the copy is an APFS clone: instant, no space taken. */
+const copyData = (dest) => {
+  const skip = new Set(['backups', 'cache', 'chrome-debug', 'lifecycle', 'logs', 'profiles', 'speech-to-text', 'teams'])
+  const cp = process.platform === 'darwin' ? '-cRP' : '-RP'
+  let failed = 0
+  const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); if (run('cp', [cp, from, to]).status !== 0) failed += 1 }
+  for (const name of readdirSync(dshHome)) {
+    if (skip.has(name)) continue
+    if (name !== 'kybernos') { copy(join(dshHome, name), join(dest, name)); continue }
+    for (const sub of readdirSync(join(dshHome, name))) if (sub !== 'moteur' && sub !== 'paquets') copy(join(dshHome, name, sub), join(dest, name, sub))
+  }
+  return failed
+}
+
+const errLog = join(dshHome, 'logs', 'dsh-web.err.log')
+const logFrom = (offset) => { try { return readFileSync(errLog).subarray(offset).toString('utf8') } catch (e) { return '' } }
+const logSize = () => { try { return statSync(errLog).size } catch (e) { return 0 } }
+const pause = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** The app answers a signed-in request, its plugins answer, and no more entries fail to start than before. */
+const healthy = async ({ offset, before }) => {
+  const base = 'http://127.0.0.1:' + port
+  const answers = async (path) => {
+    const c = cookieDeSession('127.0.0.1:' + port)
+    if (c === null) return false
+    try { return (await fetch(base + path, { headers: { cookie: c.nom + '=' + c.valeur } })).status === 200 } catch (e) { return false }
+  }
+  const deadline = Date.now() + 120000
+  while (Date.now() < deadline) {
+    if (await answers('/') && await answers('/kybernos-models/status')) {
+      await pause(4000)
+      const now = notActivated(logFrom(offset))
+      return now <= before ? { ok: true } : { ok: false, why: now + ' entries did not start (before: ' + before + ')' }
+    }
+    await pause(2000)
+  }
+  return { ok: false, why: 'the app did not answer on port ' + port }
+}
+
+const restart = async () => {
+  const program = join(root, 'restart')
+  if (!isRunnable(program)) return { done: false }
+  const offset = logSize()
+  const before = notActivated(logFrom(Math.max(0, offset - 400000)))
+  const r = run(program, [], { env: { ...process.env, DSH_HOME: dshHome } })
+  if (r.status !== 0) return { done: true, ok: false, why: 'the restart program failed' }
+  return { done: true, ...(await healthy({ offset, before })) }
+}
+
+/** Puts `current` back on a version, or removes the link when there was none (the profile then loads the code being changed again). */
+const leave = (version) => {
+  if (version !== null) pointAt(current, join(root, 'versions', version))
+  else rmSync(current, { force: true })
+}
+
+const status = () => {
+  const tree = sourceTree()
+  const s = state()
+  const dev = git(tree, 'rev-parse', '--short=12', 'dev')
+  const plan = pointed() === null ? null : planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current })
+  say('code being changed : ' + tree + ' (dev ' + dev + ')')
+  say('app you use loads  : ' + (pointed() === null ? 'the code being changed (not separated yet)' : pointed()))
+  if (plan !== null && plan.links.length > 0) say('  ⚠ ' + plan.links.length + ' package link(s) of the profile still point into the code being changed')
+  if (s.current !== null) say('behind dev by      : ' + git(tree, 'rev-list', '--count', s.current + '..dev') + ' commit(s)')
+  say('can go back to     : ' + (s.previous ?? (s.backup !== null ? 'the profile as it was before the last change' : 'nothing yet')))
+}
+
+const promote = async () => {
+  const tree = sourceTree()
+  const sha = git(tree, 'rev-parse', '--short=12', (words[1] || 'dev') + '^{commit}')
+  const s = state()
+  const from = pointed()
+  say('version in use : ' + (from ?? 'the code being changed'))
+  say('new version    : ' + sha + ' — ' + git(tree, 'log', '-1', '--format=%s', sha))
+  if (s.current !== null && s.current !== sha) say(...git(tree, 'log', '--no-merges', '--format=  + %s', s.current + '..' + sha).split('\n').filter(Boolean).slice(0, 15))
+  const plan = planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current })
+  say('profile        : ' + plan.links.length + ' package link(s) to re-point' + (plan.links.length === 0 ? ' (already separated)' : ''))
+  if (!flag('--apply')) { say('', 'Nothing was changed. Add --apply to do it.'); return }
+
+  const chats = busyChats(here + '/..')
+  if (chats !== 0 && !flag('--force')) stop((chats === null ? 'Cannot tell whether a chat is running.' : chats + ' chat(s) running.') + ' Nothing was changed (--force to go on).')
+  const dir = prepare(tree, sha)
+  if (!flag('--no-gate')) {
+    const g = gate(dir)
+    if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
+  const backup = join(root, 'backups', stamp)
+  // The copy of the data holds the keys: only its owner may read it.
+  mkdirSync(backup, { recursive: true, mode: 0o700 })
+  chmodSync(root, 0o700)
+  saveProfile(profileDir, join(backup, 'profile'))
+  const lost = copyData(join(backup, 'data'))
+  say('saved          : ' + backup + (lost > 0 ? ' (' + lost + ' item(s) could not be copied)' : ''))
+
+  const undo = async (why) => {
+    say('✗ ' + why + ' — going back')
+    leave(from)
+    restoreProfile(join(backup, 'profile'))
+    const back = await restart()
+    stop(back.done && back.ok ? 'Back to the previous version, and it answers.' : 'The profile is back as before. Restart Kybernos and check it.')
+  }
+
+  pointAt(current, dir)
+  applyRelink(planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current }))
+  const satellites = readJson(join(dir, 'docs', 'beta', 'satellites.json'), {})
+  const reasons = installerReasons({ profileDir, toRoot: current, core: (satellites.socle?.bundles ?? []).map((b) => b.nom) })
+  if (reasons.length > 0) {
+    say('the packages changed, running the installer:', ...reasons.map((r) => '  · ' + r))
+    const r = run('node', [join(current, 'scripts', 'dsh-lifecycle.mjs'), 'upgrade', '--source', current], { stdio: 'inherit', env: { ...process.env, DSH_HOME: dshHome } })
+    if (r.status !== 0) await undo('the installer refused this version')
+  }
+  const started = await restart()
+  if (started.done && !started.ok) await undo(started.why)
+
+  const previous = from === sha ? s.previous : from
+  writeState({ current: sha, previous, backup, history: [...s.history, { at: new Date().toISOString(), action: 'promote', from, to: sha }].slice(-30) })
+  const versions = join(root, 'versions')
+  const byAge = readdirSync(versions).sort((a, b) => statSync(join(versions, a)).mtimeMs - statSync(join(versions, b)).mtimeMs)
+  for (const old of expired(byAge, 3, [sha, previous])) rmSync(join(versions, old), { recursive: true, force: true })
+  for (const old of expired(readdirSync(join(root, 'backups')).sort(), 2, [stamp])) rmSync(join(root, 'backups', old), { recursive: true, force: true })
+  say(started.done ? '✓ ' + sha + ' is running and answers.' : '✓ ' + sha + ' is in place. Restart Kybernos to load it.')
+}
+
+const rollback = async () => {
+  const s = state()
+  if (s.backup === null || !existsSync(join(s.backup, 'profile', 'saved.json'))) stop('Nothing to go back to.')
+  say('version in use : ' + (pointed() ?? 'the code being changed'))
+  say('going back to  : ' + (s.previous ?? 'the profile as it was before the last change'))
+  say('data           : kept as it is now (the copy made before the change stays in ' + join(s.backup, 'data') + ')')
+  if (!flag('--apply')) { say('', 'Nothing was changed. Add --apply to do it.'); return }
+  const chats = busyChats(here + '/..')
+  if (chats !== 0 && !flag('--force')) stop((chats === null ? 'Cannot tell whether a chat is running.' : chats + ' chat(s) running.') + ' Nothing was changed (--force to go on).')
+  leave(s.previous)
+  restoreProfile(join(s.backup, 'profile'))
+  const started = await restart()
+  writeState({ current: s.previous, previous: null, backup: null, history: [...s.history, { at: new Date().toISOString(), action: 'rollback', from: s.current, to: s.previous }].slice(-30) })
+  if (started.done && !started.ok) stop('Went back, but ' + started.why + '.')
+  say(started.done ? '✓ went back, and the app answers.' : '✓ went back. Restart Kybernos to load it.')
+}
+
+const commands = { status, promote, rollback }
+if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | promote [ref] [--apply] | rollback [--apply]', 64)
+if (!existsSync(join(profileDir, 'package.json'))) stop('No DSH profile at ' + profileDir)
+await commands[words[0]]()

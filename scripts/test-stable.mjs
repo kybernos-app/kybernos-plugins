@@ -1,0 +1,156 @@
+// `stable.mjs` keeps the app a person uses apart from the code being changed. This plays it on throw-away folders: a source
+// repository with two versions, and a profile that loads its packages straight from it, as a developer's profile does.
+//
+//   node scripts/test-stable.mjs
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expired, installerReasons, moved, notActivated } from './stable-lib.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-')))
+let passed = 0
+let failed = 0
+const check = (label, fn) => {
+  try { fn(); passed += 1; console.log('  ok   ' + label) } catch (e) { failed += 1; console.log('  FAIL ' + label + '  -- ' + e.message.split('\n')[0]) }
+}
+
+const tree = join(sandbox, 'source')
+const home = join(sandbox, 'dsh')
+const profile = join(home, 'profiles', 'web')
+const root = join(sandbox, 'stable')
+const put = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text) }
+const git = (...argv) => { const r = spawnSync('git', ['-C', tree, ...argv], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout.trim() }
+const link = (path, target) => { mkdirSync(dirname(path), { recursive: true }); symlinkSync(target, path) }
+
+put(join(tree, '.gitignore'), 'node_modules/\n')
+put(join(tree, 'packages', 'alpha', 'package.json'), '{"name":"@local/alpha"}\n')
+put(join(tree, 'packages', 'alpha', 'version.txt'), 'one\n')
+put(join(tree, 'packages', 'maison', 'extra', 'index.js'), 'export default 1\n')
+put(join(tree, 'docs', 'beta', 'satellites.json'), JSON.stringify({ socle: { bundles: [{ nom: '@local/alpha' }] } }))
+put(join(tree, 'packages', 'maison', 'node_modules', '.marker'), 'installed\n')
+spawnSync('git', ['init', '-q', '-b', 'dev', tree])
+git('config', 'user.email', 'test@example.invalid')
+git('config', 'user.name', 'test')
+git('add', '-A')
+git('commit', '-q', '-m', 'first version')
+const first = git('rev-parse', '--short=12', 'dev')
+
+const pkgText = JSON.stringify({ name: 'web', dependencies: { '@local/alpha': 'link:' + join(tree, 'packages', 'alpha'), left: '1.0.0' }, dsh: { profile: { bundles: ['@local/alpha'] } } }, null, 2) + '\n'
+put(join(profile, 'package.json'), pkgText)
+const lockText = "importers:\n  .:\n    dependencies:\n      '@local/alpha':\n        specifier: link:" + join(tree, 'packages', 'alpha') + '\n        version: link:../../../source/packages/alpha\n'
+put(join(profile, 'pnpm-lock.yaml'), lockText)
+link(join(profile, 'node_modules', '@local', 'alpha'), join(tree, 'packages', 'alpha'))
+link(join(profile, 'node_modules', 'extra'), '../../../../source/packages/maison/extra')
+link(join(profile, 'node_modules', 'elsewhere'), join(sandbox, 'not-the-source'))
+put(join(home, 'sessions', 'chat.jsonl'), 'a chat\n')
+put(join(home, 'kybernos', 'moteur', 'engine.bin'), 'engine\n')
+put(join(home, 'kybernos', 'memory.json'), '{}\n')
+
+const stable = (...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--force', '--no-gate', '--port', '1'], {
+  encoding: 'utf8', env: { ...process.env, HOME: sandbox, DSH_HOME: home, KB_STABLE_ROOT: root, KB_SOURCE_TREE: tree }
+})
+const current = join(root, 'current')
+const loads = () => readFileSync(join(profile, 'node_modules', '@local', 'alpha', 'version.txt'), 'utf8').trim()
+
+check('a path of the source tree moves under the new root, any other stays', () => {
+  assert.equal(moved('/a/src/packages/x', ['/a/src'], '/b/current'), '/b/current/packages/x')
+  assert.equal(moved('/a/src-other/x', ['/a/src'], '/b/current'), null)
+})
+
+const dry = stable('promote')
+check('without --apply nothing is written', () => {
+  assert.equal(dry.status, 0, dry.stderr)
+  assert.match(dry.stdout, /Nothing was changed/)
+  assert.match(dry.stdout, /2 package link\(s\) to re-point/)
+  assert.equal(existsSync(root), false)
+  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), pkgText)
+})
+
+const done = stable('promote', '--apply')
+check('promote makes the version and points the profile at it', () => {
+  assert.equal(done.status, 0, done.stdout + done.stderr)
+  assert.equal(readlinkSync(current), join(root, 'versions', first))
+  assert.equal(JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8')).dependencies['@local/alpha'], 'link:' + join(current, 'packages', 'alpha'))
+  assert.equal(readlinkSync(join(profile, 'node_modules', '@local', 'alpha')), join(current, 'packages', 'alpha'))
+  assert.equal(readlinkSync(join(profile, 'node_modules', 'extra')), join(current, 'packages', 'maison', 'extra'))
+  assert.equal(readlinkSync(join(profile, 'node_modules', 'elsewhere')), join(sandbox, 'not-the-source'))
+  assert.match(readFileSync(join(profile, 'pnpm-lock.yaml'), 'utf8'), /version: link:..\/..\/..\/stable\/current\/packages\/alpha/)
+  assert.equal(existsSync(join(root, 'versions', first, 'packages', 'maison', 'node_modules', '.marker')), true)
+  assert.match(done.stdout, /Restart Kybernos to load it/)
+})
+
+check('the data is copied beside it, not the engine', () => {
+  const backup = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')).backup
+  assert.equal(readFileSync(join(backup, 'data', 'sessions', 'chat.jsonl'), 'utf8'), 'a chat\n')
+  assert.equal(existsSync(join(backup, 'data', 'kybernos', 'memory.json')), true)
+  assert.equal(existsSync(join(backup, 'data', 'kybernos', 'moteur')), false)
+  assert.equal(lstatSync(backup).mode & 0o077, 0)
+})
+
+writeFileSync(join(tree, 'packages', 'alpha', 'version.txt'), 'two\n')
+git('commit', '-q', '-am', 'second version')
+const second = git('rev-parse', '--short=12', 'dev')
+check('a change of the code does not reach the app until it is promoted', () => assert.equal(loads(), 'one'))
+
+const next = stable('promote', '--apply')
+check('the next promote switches the version', () => {
+  assert.equal(next.status, 0, next.stdout + next.stderr)
+  assert.equal(loads(), 'two')
+  assert.equal(JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')).previous, first)
+})
+
+const back = stable('rollback', '--apply')
+check('rollback returns to the version before', () => {
+  assert.equal(back.status, 0, back.stdout + back.stderr)
+  assert.equal(readlinkSync(current), join(root, 'versions', first))
+  assert.equal(loads(), 'one')
+  assert.equal(readFileSync(join(home, 'sessions', 'chat.jsonl'), 'utf8'), 'a chat\n')
+})
+
+// A restart program that always fails: the promote must undo itself.
+put(join(root, 'restart'), '#!/bin/sh\nexit 1\n')
+chmodSync(join(root, 'restart'), 0o755)
+const broken = stable('promote', second, '--apply')
+check('a version that does not start is undone', () => {
+  assert.notEqual(broken.status, 0)
+  assert.match(broken.stdout, /going back/)
+  assert.equal(readlinkSync(current), join(root, 'versions', first))
+  assert.equal(loads(), 'one')
+})
+rmSync(join(root, 'restart'))
+
+// From a profile never separated, rollback gives the profile back exactly.
+rmSync(root, { recursive: true, force: true })
+put(join(profile, 'package.json'), pkgText)
+put(join(profile, 'pnpm-lock.yaml'), lockText)
+for (const [path, target] of [[join(profile, 'node_modules', '@local', 'alpha'), join(tree, 'packages', 'alpha')], [join(profile, 'node_modules', 'extra'), '../../../../source/packages/maison/extra']]) {
+  rmSync(path)
+  symlinkSync(target, path)
+}
+stable('promote', '--apply')
+const undone = stable('rollback', '--apply')
+check('rollback of the first separation puts the profile back as it was', () => {
+  assert.equal(undone.status, 0, undone.stdout + undone.stderr)
+  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), pkgText)
+  assert.equal(readFileSync(join(profile, 'pnpm-lock.yaml'), 'utf8'), lockText)
+  assert.equal(readlinkSync(join(profile, 'node_modules', 'extra')), '../../../../source/packages/maison/extra')
+  assert.equal(existsSync(current), false)
+})
+
+check('a core package not linked yet, or a package gone, asks for the installer', () => {
+  assert.deepEqual(installerReasons({ profileDir: profile, toRoot: tree, core: ['@local/alpha'] }), [])
+  assert.deepEqual(installerReasons({ profileDir: profile, toRoot: tree, core: ['@local/beta'] }), ['@local/beta is new and not linked yet'])
+})
+check('old versions go, never the ones in use', () => assert.deepEqual(expired(['a', 'b', 'c', 'd', 'e'], 2, ['a']), ['b', 'c']))
+check('the count of entries that did not start is the last one said', () => {
+  assert.equal(notActivated('dsh: warning: 5 entries did not activate\n…\ndsh: warning: 1 entry did not activate\n'), 1)
+  assert.equal(notActivated('all fine'), 0)
+})
+
+rmSync(sandbox, { recursive: true, force: true })
+console.log('\nSTABLE APP — ' + passed + ' checks passed, ' + failed + ' failed')
+process.exit(failed === 0 ? 0 : 1)
