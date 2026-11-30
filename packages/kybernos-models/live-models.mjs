@@ -287,3 +287,70 @@ export const probeModel = async (req, ctx = {}) => {
   const key = await keyFor(ctx.credentials, target.keyRef)
   return probeProtocol({ baseURL: target.baseURL, model: req.model, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
 }
+
+
+// ── What a profile DECLARES versus what the provider really has ─────────────────────────────────────────────────────────────────
+// The engine reads a route's `models` and believes it: a model named there that the local server never pulled is accepted at
+// selection, and every turn then fails on the provider's own 404, with nothing said at boot. This is the missing comparison.
+
+/** The ids a profile declares, keeping the order and dropping the empties and the repeats. Pure. */
+export const declaredOf = (profile, extra) => {
+  const from = (list) => (Array.isArray(list) ? list : [list]).map((m) => {
+    if (typeof m === 'string') return m
+    if (!isObj(m)) return ''
+    return typeof m.id === 'string' ? m.id : (typeof m.model === 'string' ? m.model : '')
+  })
+  const merged = [...from(isObj(profile) && profile.models !== undefined ? profile.models : []), ...from(extra === undefined ? [] : extra)]
+  const seen = new Set()
+  const out = []
+  for (const id of merged) {
+    const clean = String(id).trim()
+    if (clean === '' || seen.has(clean)) continue
+    seen.add(clean)
+    out.push(clean)
+  }
+  return out
+}
+
+/**
+ * Which declared models the provider lists. Pure: `live` is the answer of `fetchLive` (ids, or `{id}` objects).
+ * Never says « missing » for something it did not see listed AND could not ask about: `reachable` is the caller's business.
+ */
+export const declaredAgainstLive = (declared, live) => {
+  const ids = new Set((Array.isArray(live) ? live : []).map((m) => (typeof m === 'string' ? m : (isObj(m) && typeof m.id === 'string' ? m.id : ''))).filter((x) => x !== ''))
+  const models = (Array.isArray(declared) ? declared : []).map((id) => ({ id, installed: ids.has(id) }))
+  const missing = models.filter((m) => m.installed !== true).map((m) => m.id)
+  return { declared: models.length, installed: models.length - missing.length, missing, models }
+}
+
+/**
+ * The whole answer for one route: what it declares, and whether the provider really has it. `reachable: false` means « I could not
+ * ask » (server off, network gone, key refused) and is never read as « not installed » — a local server that is simply not running
+ * must not make every model look missing. Never throws.
+ * @param {{route:string,baseURL?:string,api?:string,key?:string,models?:string[]}} req
+ * @param {{settings?:object,credentials?:object,entry?:object|null,fetch?:Function,timeoutMs?:number}} ctx
+ */
+export const checkDeclared = async (req, ctx = {}) => {
+  const route = typeof req.route === 'string' ? req.route : ''
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(route) !== true) return { ok: false, error: 'bad-route' }
+  const profile = await profileOf(ctx.settings, route)
+  const declared = declaredOf(profile, req.models)
+  const target = resolveTarget(req, profile, ctx.entry === undefined ? null : ctx.entry)
+  if (target.ok !== true) return { ok: false, error: target.error, reachable: false, declared: declared.length, missing: [], models: declared.map((id) => ({ id, installed: null })) }
+  const key = target.typedKey !== null ? target.typedKey : await keyFor(ctx.credentials, target.keyRef)
+  const live = await fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
+  if (live.ok !== true) {
+    return {
+      ok: true,
+      reachable: false,
+      why: live.error,
+      status: live.status === undefined ? null : live.status,
+      url: listingUrl(target.baseURL, target.api),
+      ...declaredAgainstLive(declared, []),
+      installed: 0,
+      missing: [],
+      models: declared.map((id) => ({ id, installed: null }))
+    }
+  }
+  return { ok: true, reachable: true, url: live.url, ...declaredAgainstLive(declared, live.models) }
+}
