@@ -19,6 +19,13 @@ One word, « Thème », for what used to be a display, a field of work and a loo
   (nothing is applied), « Utiliser ce thème » applies it, « Annuler » goes back one choice (this tab only), the moon switches light and dark,
   « Kit de départ » opens the core's starter kit for that field of work, without changing the theme. In Assistant there is no « Personnaliser »; in
   Cowork, Creator and the trades it opens the editor described below (« Thèmes » comes back).
+- **The preview** (`ThemePreview`) is drawn in the page, not captured: the theme looked at, on a computer (start screen, chat) or a phone (start screen,
+  chat, menu, Settings), scaled to the room left. It shows what choosing the theme would show on this device: the look it would wear (`previewState`), its
+  menu rows (`previewRows`), the phone layout of its display, the person's wallpaper and icon set where the theme keeps them. A tap inside it changes
+  the screen shown and nothing else. The start screen's card drawings and words are the core's own (`window.__KB_NC_PREVIEW__`), as are the accent
+  (`window.__KB_ACCENT__`), the brand and the menu icons; a trade's request and cards from its pack (`GET /kybernos/domains`; without it, examples of its own). The chats, names
+  and answers are invented. A trade is drawn with the simple start screen, which the app itself does not have yet. `test-themes.mjs` holds the drawing
+  to the core's cards, words, accent and menu.
 - **What a choice moves** (`themeUse`): the display (`window.__KB_MODE__.set(pref, { theme })`, which reloads the page unless the move is between
   Assistant and the trades; the Theme page reopens after that reload), the look and the field of work. A trade wears its own look the first time and the
   person's changes to it afterwards; entering a trade keeps the person's look and field, leaving it gives them back. Accessibility settings and text size

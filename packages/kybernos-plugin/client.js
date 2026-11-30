@@ -6889,6 +6889,20 @@ const KB_NC_ART = {
   folder: '<path class="tint" d="M8 11a3 3 0 0 1 3-3h13l4 4h25a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z"/><rect class="paper bk" style="--r:-2deg" x="8" y="17" width="48" height="24" rx="3"/><rect class="ink2" x="14" y="24" width="18" height="2.2" rx="1.1"/><rect class="ink3" x="14" y="29" width="26" height="2.2" rx="1.1"/><rect class="acc2" x="14" y="34" width="12" height="2.2" rx="1.1"/>',
   file: '<rect class="paper tint bk" style="--r:7deg" x="22" y="3" width="26" height="36" rx="3"/><rect class="paper" x="15" y="5" width="28" height="36" rx="3"/><rect class="ink2" x="20" y="12" width="14" height="2.2" rx="1.1"/><rect class="ink3" x="20" y="17" width="18" height="2.2" rx="1.1"/><rect class="ink3" x="20" y="22" width="18" height="2.2" rx="1.1"/><circle class="acc pop" cx="25" cy="32" r="2.4"/><circle class="acc2 pop" style="--d:.1s" cx="32" cy="32" r="2.4"/><circle class="ink3 pop" style="--d:.2s" cx="39" cy="32" r="2.4"/>',
 }
+// What the Theme page draws its preview of the start screen with (`window.__KB_NC_PREVIEW__`): the app's own card drawings and words, so the
+// preview cannot show something else than the app. `card(id)` is the drawing as markup (null for an id with none); the styles are the
+// `.kb8-sl-stage` ones of the new chat. Read by kybernos-theme (test-themes.mjs holds the two together).
+try {
+  if (typeof window !== 'undefined') {
+    window.__KB_NC_PREVIEW__ = Object.freeze({
+      v: 1,
+      card: (id) => (Object.prototype.hasOwnProperty.call(KB_NC_ART, id) ? '<svg viewBox="0 0 64 44" aria-hidden="true">' + KB_NC_ART[id] + '</svg>' : null),
+      label: (id) => kbt('kbnc.t.' + id),
+      phoneTitle: () => kbt('kbnc.hero.phone'),
+      seeAll: () => kbt('kbnc.ph.all'),
+    })
+  }
+} catch (e) { /* outside a browser */ }
 // The headline of the new-chat page: a different line each time a new chat page appears (KB_NC_HERO_COUNT lines per
 // language, the dictionary keys `kbnc.hero.<n>`). `last` is the index shown the previous time: never the same twice in a row.
 const KB_NC_HERO_COUNT = 28
@@ -9770,6 +9784,8 @@ body:not([data-ds-dark-theme]){--kybernos-accent:color-mix(in srgb,#ff7a1a 86%,#
 html[data-kbth-brand~="light"] body:not([data-ds-dark-theme]){--kybernos-accent:var(--dsw-alias-brand-primary);--kybernos-on-accent:var(--dsw-alias-label-primary-foreground)}
 html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-mix(in srgb,var(--dsw-alias-brand-primary) 90%,#fff);--kybernos-on-accent:var(--dsw-alias-label-primary-foreground)}
 `
+    // The same two colours for a page that draws the app under another look (the Theme page's preview), where this page's own token would be the wrong one.
+    try { window.__KB_ACCENT__ = Object.freeze({ accent: '#ff7a1a', onAccent: '#0f1115' }) } catch (e) { /* outside a browser */ }
     ctx.effect(() => styles.insert(KB_ACCENT_CSS), 'kybernos: accent token')
     // DSH's Settings from outside the sidebar + the guard on DSH's account launcher (see <kb-open-settings>).
     ctx.effect(() => kbInstallLauncherGuard(), 'kybernos: guard on the account launcher, Settings seam')

@@ -2984,12 +2984,12 @@ window.__ModuleLoader__.load({
       const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
       /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
        *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. */
-      const lockedMenu = (id) => {
-        if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id)) return null
+      const lockedArrangement = (id, trade) => {
         const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
-        if (id === 'locked-simple' && wornTrade() !== null) menu.entries = tradeEntries()
+        if (id === 'locked-simple' && trade) menu.entries = tradeEntries()
         return menuClean(menu, true)
       }
+      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null) : null)
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -3424,7 +3424,7 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
 .kbth-hubtop{grid-area:top;display:grid;grid-template-columns:1fr auto;grid-template-areas:"back moon" "title title";align-items:center;gap:4px 12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 4px}
 .kbth-hubback{grid-area:back;justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 6px 0 0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;cursor:pointer}
 .kbth-hubback:hover{color:var(--dsw-alias-label-primary)}
-.kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbth-hubttl{grid-area:title;margin:0;font-size:22px;font-weight:700;line-height:1.25}
 .kbth-tlist{grid-area:list;min-height:0;overflow-y:auto;padding:4px 18px 14px}
 .kbth-tlab{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
@@ -3442,12 +3442,12 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
 .kbth-habout b{font-size:15px}
 .kbth-habout p{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
 .kbth-kit{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0;border:0;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.kbth-hubhd{grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(14px + env(safe-area-inset-top,0px)) 26px 10px}
-.kbth-hubname{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kbth-hubhd{grid-area:bar;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"name devs act" "note note note";align-items:center;gap:8px 16px;padding:calc(14px + env(safe-area-inset-top,0px)) 26px 10px}
+.kbth-hubname{grid-area:name;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kbth-hubname b{font-size:16px}
 .kbth-hubname span{font-size:13px;color:var(--dsw-alias-label-secondary)}
-.kbth-hubname .kbth-peek{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);font-size:11px;font-weight:600;vertical-align:2px}
-.kbth-hubact{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+.kbth-hubname .kbth-peek{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);font-size:11px;font-weight:600;vertical-align:2px}
+.kbth-hubact{grid-area:act;justify-self:end;display:flex;align-items:center;gap:10px}
 .kbth-go,.kbth-undo,.kbth-yours{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 20px;border-radius:12px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
 /* The app's accent and its ink (the core's), moved a step away from the ink: some trades read at 4.1 to 4.3 without it. */
 .kbth-go{border:0;background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 92%,#000);color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground,#0f1115));cursor:pointer}
@@ -3456,14 +3456,182 @@ body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-ac
 .kbth-yours{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
 .kbth-go:disabled,.kbth-undo:disabled{opacity:.6;cursor:default}
 .kbth-hubback:focus-visible,.kbth-moon:focus-visible,.kbth-go:focus-visible,.kbth-undo:focus-visible,.kbth-kit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kbth-hubnote{flex-basis:100%;margin:0;font-size:13px;text-align:end;color:var(--dsw-alias-label-secondary)}
+.kbth-hubnote{grid-area:note;margin:0;font-size:13px;text-align:end;color:var(--dsw-alias-label-secondary)}
 .kbth-hubnote:empty{display:none}
-.kbth-stage{grid-area:stage;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:8px 26px 26px}
-.kbth-bigpic{width:min(100%,720px);max-height:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--dsw-alias-border-l1);border-radius:18px}
+.kbth-stage{grid-area:stage;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0;min-height:0;padding:8px 26px 16px}
+/* The drawing is laid out of the flow: the room it is measured against never depends on the size it was last given. */
+.kbth-pvbox{position:relative;flex:1 1 0;align-self:stretch;min-width:0;min-height:0}
+.kbth-pvsize{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.kbth-devs{grid-area:devs;display:inline-flex;gap:2px;padding:3px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}
+.kbth-screens{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.kbth-devs button,.kbth-screens button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.kbth-screens button{border-radius:999px}
+.kbth-devs button:hover,.kbth-screens button:hover{color:var(--dsw-alias-label-primary)}
+.kbth-devs button[aria-pressed="true"]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
+.kbth-screens button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}
+.kbth-devs button:focus-visible,.kbth-screens button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+/* The drawn app. Its colours are the variables previewPaint sets on .kbth-pv; sizes are the real ones, the whole drawing is scaled. */
+.kbth-pv{position:absolute;top:0;left:0;transform-origin:0 0;direction:ltr;text-align:start;font-family:var(--pv-font);font-size:14px;line-height:1.35;color:var(--pv-t1);user-select:none}
+.kbth-pv p,.kbth-pv ul,.kbth-pv li{margin:0;padding:0}
+.kbth-pv [data-go]{cursor:pointer}
+.kbth-pv-grow{flex:1}
+.kbth-pv-pc{display:flex;flex-direction:column;width:1040px;height:716px;border-radius:14px;overflow:hidden;background:var(--pv-base);box-shadow:0 0 0 1px var(--pv-line),0 18px 44px rgba(0,0,0,.22)}
+.kbth-pv-top{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;background:var(--pv-side);border-bottom:1px solid var(--pv-line)}
+.kbth-pv-top i{width:11px;height:11px;border-radius:50%;background:var(--dsw-alias-state-error-primary)}
+.kbth-pv-top i:nth-child(2){background:var(--dsw-alias-state-warn-primary)}
+.kbth-pv-top i:nth-child(3){background:var(--dsw-alias-state-success-primary)}
+.kbth-pv-body{flex:1;display:flex;min-height:0}
+.kbth-pv-rail{flex:none;display:flex;flex-direction:column;gap:2px;width:248px;box-sizing:border-box;padding:14px 10px 10px;overflow:hidden;background:var(--pv-side);border-right:1px solid var(--pv-line)}
+.kbth-pv-logo{flex:none;display:flex;align-items:center;gap:12px;padding:0 6px 14px;font-size:19px;font-weight:800}
+.kbth-pv-logo>svg{opacity:.75}
+.kbth-pv-new{flex:none;display:flex;align-items:center;gap:10px;height:42px;margin-bottom:8px;padding:0 9px;border-radius:calc(12px * var(--pv-rad));background:var(--pv-new);color:var(--pv-onnew);font-weight:700}
+.kbth-pv-new i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:calc(8px * var(--pv-rad));background:rgba(0,0,0,.14)}
+.kbth-pv-nav{flex:none;display:flex;align-items:center;gap:10px;min-height:31px;padding:0 10px;border-radius:calc(9px * var(--pv-rad));white-space:nowrap}
+.kbth-pv-nav>span:last-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kbth-pv-nav.is-on{background:var(--pv-hov)}
+.kbth-pv-ic{flex:none;display:flex;align-items:center;justify-content:center;width:16px;height:16px}
+.kbth-pv-ic.is-plain::before{content:"";width:11px;height:11px;border:1.5px solid currentColor;border-radius:3px}
+.kbth-pv-sech{flex:none;padding:14px 10px 4px;font-size:12px;color:var(--pv-t3)}
+.kbth-pv-nav.is-fold>svg{color:var(--pv-acc)}
+.kbth-pv-nav.is-chat{padding-left:34px}
+.kbth-pv-nav.is-chat.is-flat{padding-left:10px}
+.kbth-pv-nav.is-chat>span{flex:1}
+.kbth-pv-nav small{font-size:11px;color:var(--pv-t3)}
+.kbth-pv-acct{flex:none;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:calc(12px * var(--pv-rad));background:var(--pv-card)}
+.kbth-pv-av{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:calc(9px * var(--pv-rad));background:var(--pv-new);color:var(--pv-onnew)}
+.kbth-pv-acct b,.kbth-pv-acct small{display:block}
+.kbth-pv-acct b{font-size:13px}
+.kbth-pv-acct small{font-size:11.5px;color:var(--pv-t3)}
+.kbth-pv-acct>svg{margin-left:auto;color:var(--pv-t3)}
+.kbth-pv-main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;background:var(--pv-base)}
+.kbth-pv-main>*{position:relative}
+.kbth-pv-main>.kbth-pv-wall{position:absolute;inset:0}
+.kbth-pv-start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 40px}
+.kbth-pv-hero{display:flex;align-items:center;gap:14px;margin-bottom:6px;font-size:30px;font-weight:700;letter-spacing:-.015em;text-align:center}
+.kbth-pv-ctx{display:flex;gap:18px;width:100%;max-width:640px;padding-left:6px;font-size:13px}
+.kbth-pv-ctx span,.kbth-pv-pick{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.kbth-pv-comp{display:flex;flex-direction:column;justify-content:space-between;gap:10px;width:100%;max-width:640px;box-sizing:border-box;min-height:104px;padding:13px 13px 11px 16px;border:1px solid color-mix(in srgb,var(--pv-acc) 35%,var(--pv-line));border-radius:calc(18px * var(--pv-rad));background:var(--pv-card)}
+.kbth-pv-ph{color:var(--pv-t3)}
+.kbth-pv-bar{display:flex;align-items:center;gap:10px;font-size:13px}
+.kbth-pv-round{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--pv-hov)}
+.kbth-pv-round.is-send{background:var(--pv-send);color:#fff}
+.kbth-pv-sugg{display:inline-flex;align-items:center;gap:8px;max-width:640px;padding:7px 14px;border:1px solid var(--pv-acc);border-radius:calc(99px * var(--pv-rad));background:color-mix(in srgb,var(--pv-acc) 12%,var(--pv-card));font-size:13px;font-weight:600;white-space:nowrap}
+.kbth-pv-sugg>span{overflow:hidden;text-overflow:ellipsis}
+.kbth-pv-sugg>svg{flex:none;color:var(--pv-acc)}
+.kbth-pv-cards{display:flex;justify-content:center;gap:10px;max-width:100%;margin-top:4px}
+.kbth-pv-cards.is-all{gap:8px}
+.kbth-pv-card{flex:none;display:flex;flex-direction:column;width:82px;height:90px;overflow:hidden;border-radius:calc(14px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv .is-all>.kbth-pv-card{width:76px}
+.kbth-pv .kbth-pv-card .kbth-pv-stage{flex:none;height:54px}
+.kbth-pv .kbth-pv-card .kbth-pv-stage svg{width:58px;height:40px;filter:none;transform:none;transition:none}
+.kbth-pv .kbth-pv-card b{flex:1;display:flex;align-items:center;justify-content:center;padding:0 3px;font-size:10.5px;font-weight:600;line-height:1.15;text-align:center}
+.kbth-pv-all{margin-top:6px;font-size:13px;color:var(--pv-link)}
+.kbth-pv-chath{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;padding:0 20px;border-bottom:1px solid var(--pv-line);font-weight:700}
+.kbth-pv-chath>span:last-child{display:flex;gap:14px;opacity:.7}
+.kbth-pv-msgs{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;width:100%;max-width:700px;box-sizing:border-box;min-height:0;margin:0 auto;padding:16px 30px;overflow:hidden}
+.kbth-pv-me{align-self:flex-end;max-width:78%;padding:10px 15px;border-radius:calc(18px * var(--pv-rad));background:var(--pv-bubble);color:var(--pv-bubble-ink)}
+.kbth-pv-bot{align-self:flex-start;max-width:92%}
+.kbth-pv .kbth-pv-bot p{margin-bottom:7px}
+.kbth-pv .kbth-pv-bot ul{padding-left:20px;list-style:disc}
+.kbth-pv .kbth-pv-bot li{margin:4px 0}
+.kbth-pv-file{align-self:flex-start;display:flex;align-items:center;gap:12px;min-width:270px;padding:10px 14px 10px 10px;border-radius:calc(14px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line);font-size:13.5px}
+.kbth-pv-file i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:calc(10px * var(--pv-rad));background:var(--pv-acc);color:var(--pv-on)}
+.kbth-pv-file b,.kbth-pv-file small{display:block}
+.kbth-pv-file small{color:var(--pv-t3)}
+.kbth-pv-rate{display:flex;gap:14px;opacity:.7}
+.kbth-pv-rate.is-stars{gap:3px;font-size:21px;line-height:1}
+.kbth-pv-under{flex:none;display:flex;justify-content:center;padding:0 30px 18px}
+.kbth-pv .kbth-pv-under .kbth-pv-comp{min-height:90px}
+/* The phone */
+.kbth-pv-mob{width:412px;height:822px;box-sizing:border-box;padding:11px;border-radius:62px;background:#0b0b0d;box-shadow:inset 0 0 0 2px #3a3a40,0 18px 44px rgba(0,0,0,.28)}
+.kbth-pv-scr{position:relative;display:flex;flex-direction:column;width:390px;height:800px;overflow:hidden;border-radius:51px;background:var(--pv-base);font-size:15px}
+.kbth-pv-scr>*{position:relative}
+.kbth-pv-scr>.kbth-pv-wall{position:absolute;inset:0}
+.kbth-pv-scr.is-menu{background:var(--pv-side)}
+.kbth-pv-status{position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;height:48px;box-sizing:border-box;padding:4px 28px 0 36px;font-size:15.5px;font-weight:700}
+.kbth-pv-isle{position:absolute;top:12px;left:139px;width:112px;height:32px;border-radius:99px;background:#000}
+.kbth-pv-sig{display:flex;align-items:center;gap:6px}
+.kbth-pv-mh{flex:none;display:flex;align-items:center;gap:16px;height:52px;padding:0 18px;font-size:17px;font-weight:700}
+.kbth-pv-mt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pv-mhb{display:flex;align-items:center;justify-content:center;min-width:28px;height:36px}
+.kbth-pv-home{flex:none;width:134px;height:5px;margin:6px auto 8px;border-radius:99px;background:var(--pv-t1);opacity:.65}
+.kbth-pv-mstart{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;min-height:0;padding:0 16px 14px}
+.kbth-pv .kbth-pv-mstart>.kbth-pv-hero{justify-content:center;gap:12px;margin:0 0 auto;padding-top:100px;font-size:24px}
+.kbth-pv .kbth-pv-mstart>.kbth-pv-sugg{align-self:center;max-width:100%;box-sizing:border-box;font-size:13.5px}
+.kbth-pv-mall{align-self:flex-end;font-size:14.5px;font-weight:600;color:var(--pv-link)}
+.kbth-pv-slider{display:flex;gap:10px;margin-right:-16px;padding:1px;overflow:hidden}
+.kbth-pv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:1px}
+.kbth-pv .kbth-pv-slider>.kbth-pv-card{width:112px;height:108px}
+.kbth-pv .kbth-pv-grid>.kbth-pv-card{width:auto;height:96px}
+.kbth-pv .kbth-pv-slider .kbth-pv-stage{height:66px}
+.kbth-pv .kbth-pv-grid .kbth-pv-stage{height:56px}
+.kbth-pv .kbth-pv-slider .kbth-pv-stage svg,.kbth-pv .kbth-pv-grid .kbth-pv-stage svg{width:66px;height:46px}
+.kbth-pv .kbth-pv-slider>.kbth-pv-card b,.kbth-pv .kbth-pv-grid>.kbth-pv-card b{font-size:12.5px}
+.kbth-pv-mcomp{flex:none;display:flex;flex-direction:column;gap:12px;padding:14px 12px 12px 16px;border-radius:calc(24px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-ph{font-size:16px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-bar{font-size:14px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-round{width:38px;height:38px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-pick{min-height:36px;padding:0 12px;border-radius:99px;background:var(--pv-hov)}
+.kbth-pv .kbth-pv-mcomp.is-large{gap:34px;padding-top:18px}
+.kbth-pv .kbth-pv-mcomp.is-large .kbth-pv-ph{font-size:19px}
+.kbth-pv .kbth-pv-mcomp.is-large .kbth-pv-round{width:48px;height:48px}
+.kbth-pv-mchat{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;padding:0 16px 12px}
+.kbth-pv .kbth-pv-mchat>.kbth-pv-msgs{max-width:none;margin:0;padding:0}
+.kbth-pv .kbth-pv-mchat .kbth-pv-me{max-width:86%}
+.kbth-pv .kbth-pv-mchat .kbth-pv-file{align-self:stretch;min-width:0}
+.kbth-pv .kbth-pv-mchat .kbth-pv-rate svg{width:21px;height:21px}
+.kbth-pv .kbth-pv-mchat .kbth-pv-rate.is-stars{font-size:28px}
+.kbth-pv-drawer{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0;padding:4px 14px 0;overflow:hidden;font-size:16px}
+.kbth-pv-list{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0;overflow:hidden}
+.kbth-pv .kbth-pv-drawer .kbth-pv-logo{gap:24px;padding:6px 6px 14px;font-size:24px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-new{height:48px;font-size:16px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-new i{width:30px;height:30px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav{gap:14px;min-height:42px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-ic,.kbth-pv .kbth-pv-drawer .kbth-pv-ic svg{width:20px;height:20px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav.is-chat{min-height:40px;padding-left:44px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav.is-chat.is-flat{padding-left:10px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-sech{padding-top:12px;font-size:13px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct{margin-top:6px;padding:10px 12px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct b{font-size:15px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct small{font-size:13px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-av{width:40px;height:40px}
+.kbth-pv .kbth-pv-drawer.is-large{font-size:19px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-nav{min-height:52px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-nav.is-chat{min-height:50px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-new{height:58px;font-size:19px}
+.kbth-pv-set{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;padding:0 16px;overflow:hidden;font-size:15.5px}
+.kbth-pv-help{display:flex;align-items:center;justify-content:center;gap:5px;min-width:28px;height:36px;font-size:14px;font-weight:600}
+.kbth-pv-help i{display:flex;align-items:center;justify-content:center;width:20px;height:20px;font-style:normal;font-weight:800}
+.kbth-pv-help.is-boxed{min-width:36px;border:1.5px solid var(--pv-line);border-radius:calc(10px * var(--pv-rad))}
+.kbth-pv-help.is-named{padding:0 12px;border:1.5px solid var(--pv-line);border-radius:99px}
+.kbth-pv-help.is-named i{width:auto}
+.kbth-pv-grp{flex:none;margin:6px 4px -2px;font-size:12px;font-weight:700;color:var(--pv-t3)}
+.kbth-pv-box{flex:none;display:flex;flex-direction:column;padding:0 14px;border-radius:calc(16px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv-box.is-flat{padding:0 2px;border-radius:0;border-bottom:1px solid var(--pv-line);background:transparent;box-shadow:none}
+.kbth-pv-mr{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:8px 0}
+.kbth-pv-mr+.kbth-pv-mr{border-top:1px solid var(--pv-line)}
+.kbth-pv-mr.is-stacked{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+.kbth-pv-mr b,.kbth-pv-mr small{display:block}
+.kbth-pv-mr b{font-weight:600}
+.kbth-pv-mr small{font-size:12.5px;color:var(--pv-t3)}
+.kbth-pv-info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:6px;border:1.5px solid currentColor;border-radius:50%;font-size:10px;font-weight:800;vertical-align:1px;opacity:.65}
+.kbth-pv-go{margin-left:auto;opacity:.5}
+.kbth-pv-chip{padding:4px 11px;border:1.5px solid var(--pv-link);border-radius:99px;font-size:13px;font-weight:700;color:var(--pv-link)}
+.kbth-pv-chip.is-plain{padding:0;border:0}
+.kbth-pv-sw{position:relative;flex:none;width:48px;height:29px;border-radius:99px;background:var(--pv-acc)}
+.kbth-pv-sw::after{content:"";position:absolute;top:3px;right:3px;width:23px;height:23px;border-radius:50%;background:#fff}
+.kbth-pv-tabs{flex:none;display:flex;gap:4px;border-bottom:1px solid var(--pv-line)}
+.kbth-pv-tabs span{padding:8px 14px;font-weight:600;opacity:.65}
+.kbth-pv-tabs span.is-on{border-bottom:3px solid var(--pv-link);opacity:1}
+.kbth-pv-prof{flex:none;display:flex;align-items:center;gap:12px;padding:10px 0}
+.kbth-pv .kbth-pv-prof .kbth-pv-av{width:42px;height:42px;border-radius:50%}
+.kbth-pv-prof b,.kbth-pv-prof small{display:block}
+.kbth-pv-prof small{color:var(--pv-t3)}
+
 .kbth-editor{display:flex;flex-direction:column;align-items:stretch;gap:12px}
 .kbth-editor>.kbth-hubback{align-self:flex-start}
 @media (max-width: 760px){
-.kbth-hub{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top top" "stage stage" "list list" "about bar"}
+.kbth-hub{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"top top" "devs devs" "stage stage" "note note" "list list" "about bar"}
 .kbth-hubtop,.kbth-tlist,.kbth-habout{border-inline-end:0}
 .kbth-hubtop{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"back title moon";padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 .kbth-hubttl{font-size:16px}
@@ -3474,13 +3642,30 @@ body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-ac
 .kbth-tcard{width:92px}
 .kbth-habout{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;gap:0}
 .kbth-habout p{display:none}
-.kbth-hubhd{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)) 0;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);justify-content:flex-end;align-content:center}
+/* The bar comes apart: the device switch goes above the drawing, the buttons to the bottom corner. */
+.kbth-hubhd{display:contents}
 .kbth-habout{background:var(--dsw-alias-bg-layer-1)}
 .kbth-hubname{display:none}
-.kbth-hubact{gap:8px}
+.kbth-devs{justify-self:center;margin-top:8px}
+.kbth-hubact{grid-area:bar;justify-self:stretch;align-self:stretch;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)) 0;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .kbth-go,.kbth-undo,.kbth-yours{padding:0 14px}
-.kbth-hubnote{max-width:220px}
-.kbth-stage{padding:12px 14px}
+.kbth-hubnote{padding:0 14px 8px;text-align:center}
+.kbth-stage{gap:6px;padding:8px 8px 6px}
+.kbth-screens button{min-height:32px;padding:0 11px}
+}
+/* A low phone keeps the room for the drawing: no group titles, smaller cards. */
+@media (max-width:760px) and (max-height:700px){
+.kbth-hub .kbth-tlab{display:none}
+.kbth-hub .kbth-tcard{width:68px;font-size:12px}
+.kbth-hub .kbth-tlist{padding-top:6px;padding-bottom:6px}
+.kbth-hub .kbth-habout{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+.kbth-hub .kbth-devs{margin-top:2px}
+.kbth-hub .kbth-devs button{min-height:30px}
+.kbth-hub .kbth-screens button{min-height:28px}
+}
+@media (min-width:761px) and (max-width:1100px){
+.kbth-hubhd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name act" "devs devs" "note note"}
+.kbth-devs{justify-self:start}
 }
 
 /* A single column: the side preview was removed (it was of no use). */
@@ -6295,13 +6480,15 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         if (!ok) tabSet(THEME_REOPEN_KEY, null)
         return ok
       }
+      /** The look `to` gets when it replaces `from`, or null when the one on screen stays (between two general themes). The preview draws the same one. */
+      const lookFor = (rec, from, to) => (to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null))
       /**
        * Everything but the display: the look being left is kept, the new one is worn, the field follows. Between two general themes nothing but the record moves.
        * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed.
        */
       const themeMove = async (rec, from, to) => {
         if (from.kind === 'general') rec.own = themeSnapshot(); else rec.looks[from.id] = themeSnapshot()
-        const look = to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null)
+        const look = lookFor(rec, from, to)
         if (!themeWear(look)) return { ok: false, field: true }
         rec.id = to.id
         let field = true
@@ -6417,7 +6604,312 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
 
       // ══════════════════════════════════════════════════════════════════════
-      // 5c. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » opens the editor.
+      // 5c. THE DRAWN PREVIEW — what a theme looks like: the app on a computer and on a phone, drawn at their real size and scaled to the page.
+      //
+      //   Drawn, not photographed, so it follows the theme at once. What could drift from the app is taken from the app: the colours from the function
+      //   that paints it (makeTheme), the look from the rule that would wear it (lookFor), the menu from the arrangement that would apply
+      //   (themeArrangement), the row names and line icons from the menu's registry, the card drawings and their words from the core
+      //   (`window.__KB_NC_PREVIEW__`), a trade's first cards and examples from its pack (/kybernos/domains). test-themes.mjs holds these links.
+      //   Nothing in it is a control (aria-hidden): the pills under it change the screen, a click on a drawn row does the same.
+      // ══════════════════════════════════════════════════════════════════════
+      const PV_SIZE = Object.freeze({ computer: Object.freeze([1040, 716]), phone: Object.freeze([412, 822]) })
+      const PV_SCREENS = Object.freeze({ computer: Object.freeze(['start', 'chat']), phone: Object.freeze(['start', 'chat', 'menu', 'settings']) })
+      /** The app's own accent, lent by the core (`window.__KB_ACCENT__`), for a look that sets no colour of its own; null without the core. */
+      const pvAccent = () => { try { const a = window.__KB_ACCENT__; return a !== undefined && a !== null && typeof a.accent === 'string' && typeof a.onAccent === 'string' ? a : null } catch (e) { return null } }
+      /** Engine colours no theme sets, so the drawing shows them as the app does (read in the app, DSH 0.2.3-alpha.3): the ground behind a card
+       *  drawing and the person's bubble when the look gives none. The default dark look has its own (WARM_EXTRA). */
+      const PV_ENGINE = Object.freeze({ platform: Object.freeze({ dark: '#353638', light: '#F5F6F7' }), bubble: Object.freeze({ dark: '#2C2C2E', light: '#EDF3FE' }) })
+      /** The first cards of the start screen: the short one (six), Creator's and Cowork's full ones. A trade puts its pack's `home` ahead of the short ones. */
+      const PV_CARDS = Object.freeze(['doc', 'slides', 'sheet', 'image', 'game', 'website'])
+      const PV_CARDS_FULL = Object.freeze({
+        cowork: Object.freeze(['website', 'slides', 'doc', 'sheet', 'image', 'app', 'video', 'automation']),
+        creator: Object.freeze(['image', 'video', 'audio', 'model3d', 'slides', 'website', 'app', 'game'])
+      })
+      const PV_PRES_KEYS = Object.freeze(Array.from(new Set(PRES_TOKENS.map((t) => t[0]))))
+      const pvScreenName = (s) => ({ start: kt('Nouveau chat', 'New chat'), chat: kt('Discussion', 'Chat'), menu: 'Menu', settings: kt('Réglages', 'Settings') }[s])
+
+      /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies. */
+      const themeArrangement = (t) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade'))
+      const previewRows = (t) => menuView(themeArrangement(t), menuRows()).filter((r) => r.shown)
+      /** The state the page would be in on theme `t`: today's settings under the look that theme would wear. */
+      const previewState = (t) => {
+        const from = themeById(activeThemeId())
+        const look = t === from ? null : lookFor(themeRead() || { own: null, looks: {} }, from, t)
+        return { ...readState(), ...(look === null ? themeSnapshot() : look) }
+      }
+      /** The phone layout theme `t` shows: the person's own settings, else what the short display asks for. */
+      const previewPres = (t, S) => {
+        const asked = t.pref === 'complete' ? {} : lockedPresentation()
+        const out = {}
+        PV_PRES_KEYS.forEach((k) => { out[k] = S[k] !== undefined && S[k] !== DEF[k] ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
+        return out
+      }
+      /** The colours, letters and corners of a state, as the variables the drawing reads. */
+      const previewPaint = (S) => {
+        const dark = S.mode === 'dark' || (S.mode !== 'light' && schemeSombre(readState()))
+        const mode = dark ? 'dark' : 'light'
+        const T = makeTheme(mode, optsDe(S))
+        const plain = pvAccent()
+        const own = plain === null || accentsPropres(S).indexOf(mode) >= 0
+        // As the core's accent sheet does it: its orange as it is on the dark scheme, mixed 14 % toward black on the light one; a look's own brand lifted 10 % toward white on the dark one.
+        const acc = own ? (dark ? mix(T.acc, '#FFFFFF', 0.1) : T.acc) : (dark ? plain.accent : mix(plain.accent, '#000000', 0.14))
+        const bubble = bulleDe(S, T, dark)
+        const font = FONTS.find((f) => f.id === S.fontText) || FONTS[0]
+        const wall = WPS.find((w) => w.id === S.wp && w.id !== 'none') || null
+        const natural = estNaturel(S)
+        const warm = natural && dark
+        const onBrand = natural ? T.onBrand : (dark ? '#0F1115' : '#FFFFFF')
+        return {
+          dark,
+          wall: wall === null ? null : { background: wall.css, opacity: Math.max(0, Math.min(100, Number(S.wpVis))) / 100 },
+          vars: {
+            '--pv-base': T.base, '--pv-side': T.side, '--pv-card': T.input, '--pv-t1': T.t1, '--pv-t3': T.t3, '--pv-line': T.b2, '--pv-hov': T.hov,
+            // The app's accent (switches, chips, the suggestion); the « New chat » button wears the brand colour itself; « send » is the engine's blue.
+            '--pv-acc': acc, '--pv-on': own ? T.onAcc : plain.onAccent, '--pv-link': own ? T.accText : mix(acc, dark ? '#FFFFFF' : '#000000', dark ? 0.2 : 0.22),
+            '--pv-new': T.brand, '--pv-onnew': onBrand, '--pv-send': T.biz,
+            '--pv-bubble': bubble.bg !== null ? bubble.bg : (warm ? WARM_EXTRA['specific-bubble'] : PV_ENGINE.bubble[mode]), '--pv-bubble-ink': bubble.text !== null ? bubble.text : T.t1,
+            '--pv-font': font.stack, '--pv-rad': String(RADIUS_ECHELLE[S.radius] === undefined ? 1 : RADIUS_ECHELLE[S.radius]),
+            '--pv-msg': Math.max(12, Math.min(17, Math.round(Number(S.fs) || 15))) + 'px',
+            // The tokens the card drawings of the core read, for this theme and not for the page around it.
+            '--dsw-alias-bg-layer-1': T.l1, '--dsw-alias-bg-layer-3': T.l3, '--dsw-alias-bg-module-platform': warm ? WARM_EXTRA['alias-bg-module-platform'] : PV_ENGINE.platform[mode], '--dsw-alias-border-l2': T.b2,
+            '--dsw-alias-label-primary': T.t1, '--dsw-alias-label-primary-foreground': onBrand, '--kb8-acc': T.brand === T.t1 ? T.biz : T.brand
+          }
+        }
+      }
+
+      /** The domain packs, asked once (a refusal is not kept: the next look asks again). */
+      let packsKept = null
+      const packsLoad = async () => {
+        if (packsKept !== null) return packsKept
+        try {
+          const j = await (await fetch('/kybernos/domains', { cache: 'no-store', credentials: 'same-origin' })).json()
+          if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.packs)) packsKept = j.packs
+        } catch (e) { /* no pack: the drawing keeps its own examples */ }
+        return packsKept === null ? [] : packsKept
+      }
+      /** A pack's text in the page language, else English, else '' . */
+      const pvText = (v) => {
+        if (typeof v === 'string') return v
+        if (v === null || typeof v !== 'object') return ''
+        const l = lang(); const two = l === 'kybernos' ? 'fr' : String(l).slice(0, 2).toLowerCase()
+        return typeof v[two] === 'string' ? v[two] : (typeof v.en === 'string' ? v.en : '')
+      }
+      /** The invented exchange a theme's chat screen shows (a sample, never somebody's data). */
+      const pvTalk = (id) => {
+        const t = (q, intro, points, file, meta, chats) => ({ q, intro, points, file, meta, chats: chats === undefined ? [] : chats })
+        switch (id) {
+          case 'assistant': return t(kt('Résume ce document', 'Summarize this document'), kt('Voici l’essentiel :', 'Here is the gist:'), [kt('Le projet commence en mars.', 'The project starts in March.'), kt('Le budget prévu est de 2 000 €.', 'The planned budget is €2,000.'), kt('Deux points restent à confirmer.', 'Two points are still to confirm.')], kt('Résumé', 'Summary'), kt('Document · 1 page', 'Document · 1 page'), [kt('Idées pour l’anniversaire', 'Birthday ideas'), kt('Recette du soir', 'Tonight’s recipe'), kt('Lettre au propriétaire', 'Letter to the landlord')])
+          case 'cowork': return t(kt('Prépare le compte rendu de la réunion', 'Write up the meeting'), kt('Le compte rendu est prêt :', 'The write-up is ready:'), [kt('3 décisions prises.', '3 decisions made.'), kt('4 tâches à faire, avec un nom.', '4 tasks, each with a name.'), kt('Prochaine réunion jeudi.', 'Next meeting on Thursday.')], kt('Compte rendu', 'Minutes'), kt('Document · 2 pages', 'Document · 2 pages'), [kt('Budget du trimestre', 'Quarterly budget'), kt('Planning de l’équipe', 'Team schedule'), kt('Réponse au fournisseur', 'Reply to the supplier')])
+          case 'creator': return t(kt('Fais une affiche pour la fête du quartier', 'Make a poster for the street party'), kt('J’ai préparé deux affiches :', 'I made two posters:'), [kt('Une très colorée, pour les enfants.', 'A very colorful one, for the children.'), kt('Une sobre, pour les commerçants.', 'A quiet one, for the shopkeepers.')], kt('Affiches', 'Posters'), kt('Image · 2 versions', 'Image · 2 versions'), [kt('Logo du club de foot', 'Football club logo'), kt('Vidéo de présentation', 'Introduction video'), kt('Menu du restaurant', 'Restaurant menu')])
+          case 'edu': return t(kt('Prépare mon plan de révision', 'Plan my revision'), kt('Ton plan sur 3 semaines :', 'Your 3-week plan:'), [kt('Semaine 1 : maths, 4 séances courtes.', 'Week 1: maths, 4 short sessions.'), kt('Semaine 2 : histoire et français.', 'Week 2: history and French.'), kt('Semaine 3 : examens blancs.', 'Week 3: mock exams.')], kt('Planning de révision', 'Revision plan'), kt('Tableau · 3 semaines', 'Table · 3 weeks'))
+          case 'sante': return t(kt('Rédige le compte rendu', 'Write up the visit'), kt('Voici le brouillon :', 'Here is the draft:'), [kt('Motif : douleur au genou.', 'Reason: knee pain.'), kt('Examen : mouvements normaux.', 'Exam: normal movement.'), kt('Suite : contrôle dans 3 semaines.', 'Next: check-up in 3 weeks.')], kt('Compte rendu', 'Visit note'), kt('Document · 1 page', 'Document · 1 page'))
+          case 'immo': return t(kt('Réponds aux nouvelles demandes', 'Answer the new requests'), kt('3 réponses sont prêtes à relire :', '3 replies are ready to read:'), [kt('Appartement T3 : visite jeudi.', 'Two-bedroom flat: visit on Thursday.'), kt('Maison avec jardin : dossier demandé.', 'House with a garden: file requested.'), kt('Studio : déjà loué, autre choix proposé.', 'Studio: already let, another one offered.')], kt('Réponses', 'Replies'), kt('Brouillons · 3', 'Drafts · 3'))
+          case 'droit': return t(kt('Relis ce contrat', 'Review this contract'), kt('3 points à vérifier :', '3 points to check:'), [kt('Durée : le contrat se renouvelle seul.', 'Term: the contract renews by itself.'), kt('Pénalités : aucune limite.', 'Penalties: no limit.'), kt('Départ : préavis de 6 mois.', 'Leaving: 6 months’ notice.')], kt('Liste des risques', 'Risk list'), kt('Document · 2 pages', 'Document · 2 pages'))
+          case 'fin': return t(kt('Rapproche les comptes', 'Reconcile the accounts'), kt('2 écarts trouvés :', '2 gaps found:'), [kt('Virement du 4 : il manque.', 'Transfer of the 4th: missing.'), kt('Frais de banque : comptés deux fois.', 'Bank fees: counted twice.')], kt('Rapprochement', 'Reconciliation'), kt('Tableur · 2 onglets', 'Spreadsheet · 2 tabs'))
+          case 'com': return t(kt('Trie les demandes du jour', 'Sort today’s requests'), kt('12 demandes triées :', '12 requests sorted:'), [kt('3 urgentes (livraison).', '3 urgent (delivery).'), kt('7 questions simples.', '7 simple questions.'), kt('2 retours de produit.', '2 product returns.')], kt('Demandes du jour', 'Today’s requests'), kt('Tableau · 12 lignes', 'Table · 12 rows'))
+          case 'mkt': return t(kt('Écris les posts de la semaine', 'Write this week’s posts'), kt('Voici tes 3 posts :', 'Here are your 3 posts:'), [kt('Lundi : les coulisses.', 'Monday: behind the scenes.'), kt('Mercredi : l’avis d’un client.', 'Wednesday: a customer’s word.'), kt('Vendredi : l’offre de la semaine.', 'Friday: the offer of the week.')], kt('Les 3 posts', 'The 3 posts'), kt('Document · 1 page', 'Document · 1 page'))
+          case 'dev': return t(kt('Relis cette modification', 'Review this change'), kt('2 remarques :', '2 remarks:'), [kt('Il manque un test sur la connexion.', 'A sign-in test is missing.'), kt('Un nom de variable n’est pas clair.', 'One variable name is unclear.')], kt('Relecture', 'Review'), kt('Note · 2 points', 'Note · 2 points'))
+          case 'recrutement': return t(kt('Trie les candidatures', 'Sort the applications'), kt('Sur 14 CV :', 'Out of 14 CVs:'), [kt('4 correspondent bien.', '4 fit well.'), kt('6 sont à creuser.', '6 need a closer look.'), kt('4 sont hors sujet.', '4 are off the mark.')], kt('Tri des CV', 'CV sorting'), kt('Tableau · 14 lignes', 'Table · 14 rows'))
+          default: return t('', '', [], '', '')
+        }
+      }
+      /** What the drawing of theme `t` says: the exchange, the earlier chats, the suggestion (trades only) and the cards. A trade's come from its pack when it is here. */
+      const previewData = (t, packs) => {
+        const talk = pvTalk(t.id)
+        const pack = t.kind === 'trade' && Array.isArray(packs) ? (packs.find((p) => p !== null && typeof p === 'object' && p.id === t.pack) || null) : null
+        const goals = pack !== null && Array.isArray(pack.goals) ? pack.goals.filter((g) => g !== null && typeof g === 'object') : []
+        const starter = goals.length > 0 ? pvText(goals[0].starter) : ''
+        const titles = goals.slice(1, 4).map((g) => pvText(g.title)).filter((x) => x !== '')
+        const home = pack !== null && Array.isArray(pack.home) ? pack.home : []
+        const q = starter !== '' ? starter : talk.q
+        return {
+          ...talk,
+          q,
+          chats: titles.length > 0 ? titles : talk.chats,
+          suggestion: t.kind === 'trade' ? q : null,
+          cards: t.fullHome ? PV_CARDS_FULL[t.id].slice() : Array.from(new Set(home.concat(PV_CARDS))).slice(0, 6)
+        }
+      }
+
+      /** The icons of the drawing's own furniture (24 box, stroked). The menu rows wear the app's. */
+      const PV_ICONS = Object.freeze({
+        plus: 'M12 5v14M5 12h14', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', panel: 'M4 5h16v14H4zM9 5v14', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+        down: 'M6 9l6 6 6-6', up: 'M12 19V5M6 11l6-6 6 6', mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7',
+        dots: 'M5 12h.01M12 12h.01M19 12h.01', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', thumbUp: 'M7 11v9H4v-9zM7 11l4-7c2 0 2.5 1.5 2 3.5L12.500 10H18a2 2 0 0 1 2 2.4l-1.2 6a2 2 0 0 1-2 1.6H7', thumbDown: 'M17 13V4h3v9zM17 13l-4 7c-2 0-2.5-1.5-2-3.5l.5-2.5H6a2 2 0 0 1-2-2.4l1.2-6A2 2 0 0 1 7.200 4H17',
+        user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5', updown: 'M8 9l4-4 4 4M8 15l4 4 4-4', spark: 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z', folder: 'M3 6h6l2 2h10v11H3z',
+        menu: 'M4 7h16M4 12h16M4 17h10', back: 'M15 18l-6-6 6-6', doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'
+      })
+      const pvIc = (name, size) => h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: PV_ICONS[name] }))
+      /** The « standard mode » picture beside the folder: the app's own agents icon when the menu lends it. */
+      const pvAgents = () => { try { const f = window.__KB_MENU_CLASSIC__; const svg = typeof f === 'function' ? f('teams', 14) : null; if (typeof svg === 'string') return h('span', { className: 'kbth-pv-ic', dangerouslySetInnerHTML: { __html: svg } }) } catch (e) { /* none */ } return null }
+      const pvBrand = () => { try { const b = window.__KB_BRAND__; return b !== undefined && b !== null && typeof b === 'object' ? b : null } catch (e) { return null } }
+      const pvKit = () => { try { const k = window.__KB_NC_PREVIEW__; return k !== undefined && k !== null && k.v === 1 ? k : null } catch (e) { return null } }
+      const pvWord = (size) => { const b = pvBrand(); return b !== null && typeof b.Wordmark === 'function' ? h(b.Wordmark, { size }) : h('b', null, 'Kybernos') }
+      const pvMark = (height) => { const b = pvBrand(); return b !== null && typeof b.Mark === 'function' ? h(b.Mark, { height }) : null }
+      /** A menu row's icon as the app draws it: the theme's icon set, else the app's line icon, else a plain square (a plugin's row). */
+      const pvRowIcon = (S, row) => {
+        let svg = null
+        try {
+          if (row.icon !== null) {
+            if (S.iconSet !== 'classic') svg = iconSvg(S.iconSet, row.icon, false, 16)
+            if (svg === null && typeof window.__KB_MENU_CLASSIC__ === 'function') svg = window.__KB_MENU_CLASSIC__(row.icon, 16)
+          }
+        } catch (e) { svg = null }
+        return typeof svg === 'string' ? h('span', { className: 'kbth-pv-ic', dangerouslySetInnerHTML: { __html: svg } }) : h('span', { className: 'kbth-pv-ic is-plain' })
+      }
+      const pvCards = (ids) => {
+        const kit = pvKit()
+        if (kit === null) return []
+        return ids.map((id) => {
+          const art = kit.card(id)
+          return typeof art !== 'string' ? null : h('span', { key: id, className: 'kbth-pv-card', 'data-card': id }, h('span', { className: 'kb8-sl-stage kbth-pv-stage', dangerouslySetInnerHTML: { __html: art } }), h('b', null, kit.label(id)))
+        })
+      }
+      const pvNewChat = () => h('div', { className: 'kbth-pv-new', 'data-go': 'start' }, h('i', null, pvIc('plus', 15)), kt('Nouveau chat', 'New chat'))
+      const pvRows = (S, rows) => rows.map((r) => h('span', { key: r.id, className: 'kbth-pv-nav', 'data-row': r.id }, pvRowIcon(S, r), h('span', null, r.name)))
+      const pvHistory = (t, d, screen, phone) => {
+        const times = [kt('18 h', '6 pm'), kt('14 h', '2 pm'), kt('hier', 'Sun'), kt('lun.', 'Mon')]
+        const folders = t.id === 'cowork'
+        return [
+          h('div', { key: 'sech', className: 'kbth-pv-sech' }, folders ? kt('Espaces de travail', 'Workspaces') : kt('Conversations', 'Chats')),
+          folders ? h('span', { key: 'fold', className: 'kbth-pv-nav is-fold' }, pvIc('folder', 16), h('span', null, kt('Mes documents', 'My documents'))) : null
+        ].concat([d.q].concat(d.chats).map((title, i) => h('span', { key: 'chat' + i, className: 'kbth-pv-nav is-chat' + (folders ? '' : ' is-flat') + (i === 0 && screen === 'chat' ? ' is-on' : ''), 'data-go': 'chat' },
+          h('span', null, title), phone ? pvIc('dots', 16) : h('small', null, times[i % times.length]))))
+      }
+      const pvAccount = () => h('div', { className: 'kbth-pv-acct' }, h('span', { className: 'kbth-pv-av' }, pvIc('user', 17)), h('span', null, h('b', null, 'Sacha'), h('small', null, kt('Mon compte', 'My account'))), pvIc('updown', 15))
+      const pvChoice = (t) => (t.fullHome ? 'deepseek-v4.1-flash' : kt('Choix de l’IA', 'AI choice'))
+      // The size of the person's messages follows their text size (`--pv-msg`): written on the element, it is a value computed per theme.
+      const pvWrite = (t, words) => h('div', { className: 'kbth-pv-comp' }, h('span', { className: 'kbth-pv-ph', style: { fontSize: 'calc(var(--pv-msg) - 1px)' } }, words),
+        h('div', { className: 'kbth-pv-bar' }, h('span', { className: 'kbth-pv-round' }, pvIc('plus', 16)),
+          h('span', { className: 'kbth-pv-pick' }, pvIc('shield', 14), t.fullHome ? kt('Accès complet', 'Full access') : kt('Agit sans demander', 'Acts without asking'), pvIc('down', 14)),
+          h('span', { className: 'kbth-pv-grow' }), h('span', { className: 'kbth-pv-pick' }, pvChoice(t), pvIc('down', 14)), pvIc('mic', 17),
+          h('span', { className: 'kbth-pv-round is-send' }, pvIc('up', 16))))
+      const pvSuggestion = (d) => (d.suggestion === null ? null : h('span', { className: 'kbth-pv-sugg', 'data-go': 'chat' }, pvIc('spark', 15), h('span', null, d.suggestion)))
+      const pvMessages = (t, d, rating) => h('div', { className: 'kbth-pv-msgs', style: { fontSize: 'var(--pv-msg)' } },
+        h('div', { className: 'kbth-pv-me' }, d.q),
+        h('div', { className: 'kbth-pv-bot' }, h('p', null, d.intro), h('ul', null, d.points.map((p) => h('li', { key: p }, p)))),
+        h('div', { className: 'kbth-pv-file' }, h('i', null, pvIc(t.id === 'creator' ? 'image' : 'doc', 20)), h('span', null, h('b', null, d.file), h('small', null, d.meta))),
+        rating === 'stars' ? h('div', { className: 'kbth-pv-rate is-stars' }, '☆☆☆☆☆') : h('div', { className: 'kbth-pv-rate' }, pvIc('copy', 17), pvIc('thumbUp', 17), pvIc('thumbDown', 17)))
+
+      const pvComputer = (v) => {
+        const { t, d, S, rows, screen, paint } = v
+        const main = screen === 'chat'
+          ? [
+              h('div', { key: 'head', className: 'kbth-pv-chath' }, h('span', null, d.q), h('span', null, pvIc('share', 18), pvIc('dots', 18))),
+              h(React.Fragment, { key: 'msgs' }, pvMessages(t, d, 'thumbs')),
+              h('div', { key: 'under', className: 'kbth-pv-under' }, pvWrite(t, kt('Répondre…', 'Reply…')))
+            ]
+          : h('div', { className: 'kbth-pv-start' },
+              h('div', { className: 'kbth-pv-hero' }, pvMark(38), t.fullHome ? kt('Les idées sont les bienvenues', 'Ideas are welcome') : kt('Que veux-tu faire ?', 'What do you want to do?')),
+              h('div', { className: 'kbth-pv-ctx' }, h('span', null, pvIc('folder', 14), kt('Mes documents', 'My documents'), pvIc('down', 14)), t.fullHome ? h('span', null, pvAgents(), kt('Mode standard', 'Standard mode'), pvIc('down', 14)) : null),
+              pvWrite(t, t.fullHome ? kt('Décris ce que tu veux construire…', 'Describe what you want to build…') : kt('Demande à Kaby', 'Ask Kaby')),
+              pvSuggestion(d),
+              h('div', { className: 'kbth-pv-cards' + (t.fullHome ? ' is-all' : '') }, pvCards(d.cards)),
+              t.fullHome ? null : h('span', { className: 'kbth-pv-all' }, pvKit() === null ? kt('Tout voir', 'See all') : pvKit().seeAll()))
+        return h('div', { className: 'kbth-pv-pc' },
+          h('div', { className: 'kbth-pv-top' }, h('i'), h('i'), h('i')),
+          h('div', { className: 'kbth-pv-body' },
+            h('div', { className: 'kbth-pv-rail' },
+              h('div', { className: 'kbth-pv-logo' }, pvWord(19), h('span', { className: 'kbth-pv-grow' }), pvIc('search', 16), pvIc('panel', 16)),
+              pvNewChat(), pvRows(S, rows), pvHistory(t, d, screen, false), h('span', { className: 'kbth-pv-grow' }), pvAccount()),
+            h('div', { className: 'kbth-pv-main' }, paint.wall === null ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall }), main)))
+      }
+
+      const pvStatus = () => h('div', { className: 'kbth-pv-status' }, h('span', null, '9:41'), h('span', { className: 'kbth-pv-isle' }),
+        h('span', { className: 'kbth-pv-sig' },
+          h('svg', { viewBox: '0 0 18 12', width: 18, height: 12, fill: 'currentColor' }, [[0, 8, 4], [5, 5, 7], [10, 2.5, 9.5], [15, 0, 12]].map((r) => h('rect', { key: r[0], x: r[0], y: r[1], width: 3, height: r[2], rx: 1 }))),
+          h('svg', { viewBox: '0 0 26 12', width: 26, height: 12, fill: 'none', stroke: 'currentColor' }, h('rect', { x: 0.5, y: 0.5, width: 22, height: 11, rx: 3 }), h('rect', { x: 2.5, y: 2.5, width: 15, height: 7, rx: 1.5, fill: 'currentColor', stroke: 'none' }), h('path', { d: 'M24.500 4v4', strokeWidth: 2, strokeLinecap: 'round' }))))
+      const pvTop = (left, title, right) => h('div', { className: 'kbth-pv-mh' }, left, h('span', { className: 'kbth-pv-mt' }, title), right === undefined ? null : right)
+      const pvTap = (icon, go) => h('span', { className: 'kbth-pv-mhb', 'data-go': go }, pvIc(icon, 22))
+      const pvPhoneWrite = (t, words, large) => h('div', { className: 'kbth-pv-mcomp' + (large ? ' is-large' : '') }, h('span', { className: 'kbth-pv-ph' }, words),
+        h('div', { className: 'kbth-pv-bar' }, h('span', { className: 'kbth-pv-round' }, pvIc('plus', large ? 21 : 16)), h('span', { className: 'kbth-pv-grow' }), h('span', { className: 'kbth-pv-pick' }, pvChoice(t), pvIc('down', 14)), h('span', { className: 'kbth-pv-round is-send' }, pvIc('up', large ? 21 : 16))))
+      const pvSettings = (p) => {
+        const frame = 'kbth-pv-box' + (p.cardsFrame === 'flat' ? ' is-flat' : '')
+        const group = (name) => (p.groupTitles === 'shown' ? h('div', { className: 'kbth-pv-grp' }, name) : null)
+        const row = (title, desc, control) => h('div', { className: 'kbth-pv-mr' + (p.rowsLayout === 'stacked' ? ' is-stacked' : '') },
+          h('span', null, h('b', null, title, desc !== '' && p.rowsDescription === 'info' ? h('span', { className: 'kbth-pv-info' }, 'i') : null), desc !== '' && p.rowsDescription === 'below' ? h('small', null, desc) : null), control)
+        const link = (title) => h('div', { key: title, className: 'kbth-pv-mr' }, h('b', null, title), h('span', { className: 'kbth-pv-go' }, '›'))
+        const chip = (x) => h('span', { className: 'kbth-pv-chip' + (p.chipsStyle === 'plain' ? ' is-plain' : '') }, x)
+        const tabs = [kt('Profil', 'Profile'), kt('Voix', 'Voice'), kt('Mémoire', 'Memory')]
+        return h('div', { className: 'kbth-pv-set' },
+          h('div', { className: 'kbth-pv-prof' }, h('span', { className: 'kbth-pv-av' }, pvIc('user', 20)), h('span', null, h('b', null, 'Sacha'), h('small', null, kt('Mon compte', 'My account')))),
+          group('Kaby'),
+          p.tabsNav === 'tabs' ? h('div', { className: 'kbth-pv-tabs' }, tabs.map((x, i) => h('span', { key: x, className: i === 0 ? 'is-on' : undefined }, x))) : h('div', { className: frame }, tabs.map(link)),
+          h('div', { className: frame },
+            row(kt('Voix de Kaby', 'Kaby’s voice'), kt('Pour lire les réponses à voix haute.', 'To read answers aloud.'), chip('Claire')),
+            row(kt('Réponses courtes', 'Short answers'), kt('Kaby va droit au but.', 'Kaby gets to the point.'), h('span', { className: 'kbth-pv-sw' })),
+            row(kt('Langue', 'Language'), '', chip(kt('Français', 'English')))),
+          group(kt('Application', 'App')),
+          h('div', { className: frame }, [kt('Thème', 'Theme'), kt('Utilisation', 'Usage'), kt('À propos', 'About')].map(link)))
+      }
+      const pvPhone = (v) => {
+        const { t, d, S, rows, screen, paint, pres } = v
+        const kit = pvKit()
+        // A wallpaper shows where the app's main area is see-through: the start screen and a chat, not the menu nor Settings.
+        const wall = paint.wall === null || (screen !== 'start' && screen !== 'chat') ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall })
+        let body
+        if (screen === 'chat') {
+          body = h(React.Fragment, null, pvTop(pvTap('menu', 'menu'), d.q, pvTap('dots', 'chat')), h('div', { className: 'kbth-pv-mchat' }, pvMessages(t, d, pres.rating), pvPhoneWrite(t, kt('Répondre…', 'Reply…'), false)))
+        } else if (screen === 'menu') {
+          body = h('div', { className: 'kbth-pv-drawer' + (pres.drawerSize === 'large' ? ' is-large' : '') },
+            h('div', { className: 'kbth-pv-logo' }, pvWord(24), h('span', { className: 'kbth-pv-grow' }), pvIc('search', 22), pvIc('panel', 22)),
+            pvNewChat(),
+            h('div', { className: 'kbth-pv-list' }, pvRows(S, rows),
+              pres.drawerPanels === 'shown' ? [kt('Tâches d’automatisation', 'Automation tasks'), kt('Revue de code', 'Code review')].map((x) => h('span', { key: x, className: 'kbth-pv-nav is-panel' }, h('span', { className: 'kbth-pv-ic is-plain' }), h('span', null, x))) : null,
+              pvHistory(t, d, screen, true)),
+            pvAccount())
+        } else if (screen === 'settings') {
+          body = h(React.Fragment, null, pvTop(pvTap('back', 'menu'), kt('Réglages', 'Settings'), h('span', { className: 'kbth-pv-help is-' + pres.helpButton }, h('i', null, '?'), pres.helpButton === 'named' ? kt('Aide', 'Help') : null)), pvSettings(pres))
+        } else {
+          const cards = pres.newChatCards === 'hidden' ? null : h(React.Fragment, null,
+            h('span', { className: 'kbth-pv-mall' }, kit === null ? kt('Tout voir', 'See all') : kit.seeAll()),
+            h('div', { className: pres.newChatCards === 'grid' ? 'kbth-pv-grid' : 'kbth-pv-slider' }, pvCards(d.cards.slice(0, pres.newChatCards === 'grid' ? 6 : 4))))
+          body = h(React.Fragment, null, pvTop(pvTap('menu', 'menu'), kt('Nouveau chat', 'New chat')),
+            h('div', { className: 'kbth-pv-mstart' }, h('div', { className: 'kbth-pv-hero' }, pvMark(29), kit === null ? kt('Par où commencer ?', 'Where to start?') : kit.phoneTitle()),
+              pvSuggestion(d), cards, pvPhoneWrite(t, kt('Demande à Kaby', 'Ask Kaby'), pres.composerSize === 'large')))
+        }
+        return h('div', { className: 'kbth-pv-mob' }, h('div', { className: 'kbth-pv-scr' + (screen === 'menu' ? ' is-menu' : '') }, wall, pvStatus(), body, h('span', { className: 'kbth-pv-home' })))
+      }
+
+      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. */
+      function ThemePreview (props) {
+        const { theme: t, device, screen } = props
+        const box = React.useRef(null)
+        const [scale, setScale] = React.useState(null)
+        const [packs, setPacks] = React.useState(() => packsKept || [])
+        React.useEffect(() => {
+          let on = true
+          packsLoad().then((p) => { if (on) setPacks(p) })
+          return () => { on = false }
+        }, [])
+        const [w, ht] = PV_SIZE[device]
+        React.useEffect(() => {
+          const el = box.current
+          if (el === null) return undefined
+          const fit = () => { if (el.clientWidth > 0 && el.clientHeight > 0) setScale(Math.min(1, (el.clientWidth - 4) / w, (el.clientHeight - 4) / ht)) }
+          fit()
+          if (typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(fit)
+          seen.observe(el)
+          return () => seen.disconnect()
+        }, [w, ht])
+        const S = previewState(t)
+        const paint = previewPaint(S)
+        const v = { t, d: previewData(t, packs), S, rows: previewRows(t), screen, paint, pres: device === 'phone' ? previewPres(t, S) : null }
+        if (v.pres !== null) paint.vars['--pv-msg'] = ({ compact: 15, standard: 16.5, large: 19, xlarge: 21.5 }[v.pres.messageSize] || 16.5) + 'px'
+        const go = (e) => {
+          const el = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-go]') : null
+          if (el !== null) props.onScreen(el.getAttribute('data-go'))
+        }
+        const k = scale === null ? 1 : scale
+        return h('div', { className: 'kbth-pvbox', ref: box },
+          h('div', { className: 'kbth-pvsize', style: { width: Math.round(w * k) + 'px', height: Math.round(ht * k) + 'px', visibility: scale === null ? 'hidden' : 'visible' } },
+            h('div', { className: 'kbth-pv', 'data-kb': 'theme-preview', 'data-device': device, 'data-screen': screen, 'data-theme': t.id, 'data-scheme': paint.dark ? 'dark' : 'light', 'aria-hidden': 'true', onClick: go, style: { ...paint.vars, width: w + 'px', height: ht + 'px', transform: 'scale(' + k + ')' } },
+              device === 'phone' ? pvPhone(v) : pvComputer(v))))
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5d. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » opens the editor.
       // ══════════════════════════════════════════════════════════════════════
       const COVER_ROUTE = '/kybernos-theme/covers/'
       const coverUrl = (id) => { try { return new URL(COVER_ROUTE.slice(1) + id + '.jpg', document.baseURI).pathname } catch (e) { return COVER_ROUTE + id + '.jpg' } }
@@ -6426,6 +6918,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const HUB_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
       const HUB_CHECK = 'M20 6L9 17l-5-5'
       const HUB_PLUS = 'M12 5v14M5 12h14'
+      const HUB_DEVICES = Object.freeze([['computer', 'M3 4h18v12H3zM8 20h8M12 16v4'], ['phone', 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2']])
+      /** A narrow window shows the phone first: it is what the person holds. */
+      const hubFirstDevice = () => { try { return window.matchMedia('(max-width: 760px)').matches === true ? 'phone' : 'computer' } catch (e) { return 'computer' } }
       /** The cell of Settings pressed before « Theme »: where « Réglages » goes back to. */
       let settingsLast = ''
       const rememberSettingsCell = (e) => {
@@ -6464,6 +6959,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const active = themeById(activeThemeId())
         const [picked, setPicked] = React.useState(null)
         const [note, setNote] = React.useState('')
+        const [device, setDevice] = React.useState(hubFirstDevice)
+        const [wanted, setScreen] = React.useState('start')
+        const screen = PV_SCREENS[device].indexOf(wanted) >= 0 ? wanted : 'start'
         const strip = React.useRef(null)
         // The theme on may sit past the edge of the strip (a phone, a low window): bring it into view when the page opens, when the theme changes and when
         // the list takes its size (a phone shows the page after drawing it).
@@ -6514,12 +7012,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             kitSeam === null ? null : h('button', { type: 'button', className: 'kbth-kit', 'data-kb': 'theme-kit', onClick: () => { try { kitSeam.openKit(sel.pack) } catch (e) { setNote(kt('Le kit de départ ne s’ouvre pas. Réessaie.', 'The starter kit does not open. Try again.')) } } }, hubIcon(HUB_PLUS, 14), kt('Kit de départ', 'Starter kit'))),
           h('div', { className: 'kbth-hubhd' },
             h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name), mine ? null : h('span', { className: 'kbth-peek' }, kt('Aperçu', 'Preview'))), h('span', null, words.tag)),
+            h('div', { className: 'kbth-devs', role: 'group', 'aria-label': kt('Appareil montré', 'Device shown') }, HUB_DEVICES.map(([id, d]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-device', 'data-id': id, 'aria-pressed': device === id ? 'true' : 'false', onClick: () => setDevice(id) }, hubIcon(d, 16), id === 'phone' ? kt('Téléphone', 'Phone') : kt('Ordinateur', 'Computer')))),
             h('div', { className: 'kbth-hubact' },
               themeCanUndo() ? h('button', { type: 'button', className: 'kbth-undo', 'data-kb': 'theme-undo', disabled: busy, onClick: undo }, kt('Annuler', 'Undo')) : null,
               main),
             h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-note' }, note)),
           h('div', { className: 'kbth-stage' },
-            h('img', { key: sel.id, className: 'kbth-bigpic', src: coverUrl(sel.id), alt: '', onError: (e) => { e.currentTarget.style.visibility = 'hidden' } })))
+            h(ThemePreview, { theme: sel, device, screen, onScreen: setScreen }),
+            h('div', { className: 'kbth-screens', role: 'group', 'aria-label': kt('Écran montré', 'Screen shown') }, PV_SCREENS[device].map((id) => h('button', { key: id, type: 'button', 'data-kb': 'theme-screen', 'data-id': id, 'aria-pressed': screen === id ? 'true' : 'false', onClick: () => setScreen(id) }, pvScreenName(id))))))
       }
 
       /** Settings › Theme: the themes first; the editor (every setting) behind « Personnaliser » and the settings search. */
@@ -6562,6 +7062,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines,
           seamTemplate, seamTemplateMenu, seamApplyInput,
           THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
+          PV_SIZE, PV_SCREENS, PV_ENGINE, PV_CARDS, PV_CARDS_FULL, PV_PRES_KEYS, lookFor, themeArrangement, previewRows, previewState, previewPres, previewPaint, previewData, ThemePreview,
         },
         apply(ctx) {
           // Tag macOS Electron host so hiddenInset traffic lights get clean top-left sidebar clearance.
