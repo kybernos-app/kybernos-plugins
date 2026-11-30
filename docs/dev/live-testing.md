@@ -1087,6 +1087,16 @@ deletes the **sandbox's** chats and sets its default model back to a provider of
 the ways to sign in), and the menu then differs from what the check expects. Start the sandbox with `KYBERNOS_CLOUD_API` pointing at a
 `scripts/fake-kybernos.mjs` and a state file holding only that address.
 
+## « Share this project » on a team: `scripts/check-share-team-live.mjs`
+
+```bash
+export KB_SANDBOX_PORT=<your port> && source scripts/sandbox/env.sh && node scripts/check-share-team-live.mjs [--shots <dir>] [--keep]
+```
+
+Same kit as the two checks above (`runPayLive` takes the spaces, the active one and routes of its own). A made-up team: the list with each role as a word and no
+form, the one button (the computer opens the members page of the website, for that team's space), a refused link and the next try, a simple member, a server that
+lists nobody or answers an error, a 390 px window, right to left, the other colour scheme, a personal space, and that nothing was written about the members.
+
 ## Joining a team with an invitation link: `scripts/check-join-live.mjs`
 
 ```bash

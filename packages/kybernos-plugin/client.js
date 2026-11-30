@@ -2051,8 +2051,6 @@ const KB_FR_EN = {
   ' siège supplémentaire à ': ' extra seat at ',
   ' sièges supplémentaires à ': ' extra seats at ',
   ' chacun.': ' each.',
-  ' invitation envoyée': ' invitation sent',
-  ' invitations envoyées': ' invitations sent',
   ' exception': ' exception',
   ' exceptions': ' exceptions',
   ' membre': ' member',
@@ -10999,7 +10997,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
       } catch (e) { return null }
     }
-    const KB_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const kbSpJson = (r) => r.json().catch(() => null)
     const kbSpPost = (url, corps) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) })
     // The origin THIS page is served from: the host that serves a shared file locally (`/kybernos/s/<token>`).
@@ -11037,20 +11034,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const infoPair = React.useState(null)
       const info = infoPair[0]
       const setInfo = infoPair[1]
-      const mailPair = React.useState('')
-      const mailTxt = mailPair[0]
-      const setMailTxt = mailPair[1]
-      // The role an invitation gives: `member` unless the person picks `admin` (which asks to be confirmed, see admConfirm).
-      const invRolePair = React.useState('member')
-      const invRole = invRolePair[0]
-      const setInvRole = invRolePair[1]
-      const rmPair = React.useState(null)
-      const rmConfirm = rmPair[0]
-      const setRmConfirm = rmPair[1]
-      // Waiting for the « Administrator » confirmation: '#invite' (the invitation in the box) or the user_id of a member being promoted.
-      const admPair = React.useState(null)
-      const admConfirm = admPair[0]
-      const setAdmConfirm = admPair[1]
       const tickPair = React.useState(0)
       const setTick = tickPair[1]
       const cardRef = React.useRef(null)
@@ -11129,7 +11112,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           const j = await kbSpJson(r)
           if (r.status === 404 || r.status === 405 || (j !== null && j.error === 'indisponible')) { setMem({ state: 'unavail', list: [], error: null }); return }
           if (j === null || j.ok !== true) { setMem({ state: 'err', list: [], error: (j !== null && j.error) ? String(j.error) : 'HTTP ' + r.status }); return }
-          setMem({ state: 'ok', list: Array.isArray(j.members) ? j.members : [], error: null })
+          setMem({ state: 'ok', list: Array.isArray(j.members) ? j.members : [], error: null, space: typeof j.workspace_id === 'string' ? j.workspace_id : null })
         } catch (e) { setMem({ state: 'err', list: [], error: String((e && e.message) || e) }) }
       }
       React.useEffect(() => { if (projet === true && equipe === true) chargerMembres() }, [equipe, projet])
@@ -11342,79 +11325,34 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const monLigne = liste.find((m) => m !== null && m.user_id === moi.id)
         const monRole = monLigne !== undefined ? monLigne.role : null
         const admin = monRole === 'owner' || monRole === 'admin'
-        // The server's two roles for a person who is not the owner. Anything else reads as the lesser one: a value that is not `admin` never makes an administrator.
-        const roleOf = (r) => (r === 'admin' ? 'admin' : 'member')
-        const bruts = mailTxt.split(/[\s,;]+/).filter((x) => x !== '')
-        const invalides = bruts.filter((x) => KB_EMAIL_RE.test(x) !== true)
-        const valide = bruts.length > 0 && invalides.length === 0
-        const membresDispo = equipe === true && mem.state === 'ok'
-        const invitationsOk = membresDispo === true && admin === true
-        const raisonInv = connecte !== true ? null : (perso === true ? T('kbsd.personal.short') : (mem.state === 'unavail' ? T('kbsd.invite.unavail') : (mem.state === 'ok' && admin !== true ? T('kbsd.invite.adminonly') : null)))
-        const appelMembres = async (url, corpsReq) => {
-          const r = await kbSpPost(url, corpsReq)
-          const j = await kbSpJson(r)
-          if (r.status === 404 || r.status === 405 || (j !== null && j.error === 'indisponible')) return { unavail: true }
-          if (j === null || j.ok !== true) return { err: (j !== null && j.error) ? String(j.error) : 'HTTP ' + r.status }
-          return { ok: true }
-        }
-        // The host answers the refusals it knows as one word (already_member, seat_limit, forbidden, rate_limited): say it in words.
-        const motInvitation = (w) => (['already_member', 'seat_limit', 'forbidden', 'rate_limited'].indexOf(w) !== -1 ? T('kbsd.err.invite.' + w) : w)
-        const inviter = async () => {
-          if (valide !== true || busy === true) return
-          // An administrator approves what the team installs, manages members and reads the audit: the first press shows that in one sentence, the second invites.
-          if (invRole === 'admin' && admConfirm !== '#invite') { setAdmConfirm('#invite'); return }
-          setAdmConfirm(null)
+        // The server's roles, as words. Anything it names that is neither the owner nor an administrator reads as a member: the lesser one.
+        const roleWord = (r) => T(r === 'owner' ? 'kbsd.owner' : (r === 'admin' ? 'kbsd.role.admin' : 'kbsd.role.member'))
+        // A team is changed on the website only: the server refuses a device (`403 managed_on_web`), so that a stolen one cannot change it. The Cloud
+        // host opens the members page there, signed in; with no browser of its own it hands back an address it checked is on the account's server.
+        const ouvrirLeSite = async () => {
+          if (busy === true) return
           setBusy(true)
           setNote(null)
-          let ok = 0
+          const space = typeof mem.space === 'string' ? mem.space : (actif !== null ? actif.id : null)
+          let opened = false
           try {
-            for (const e of bruts) {
-              const res = await appelMembres('/kybernos-cloud/members/invite', { email: e, role: roleOf(invRole) })
-              if (res.unavail === true) { dire('err', T('kbsd.invite.unavail')); break }
-              if (res.err !== undefined) { dire('err', T('kbsd.err.invite', { e: e, m: motInvitation(res.err) })); break }
-              ok += 1
+            const j = await kbSpPost('/kybernos-cloud/console/link', Object.assign({ section: 'members', open: true }, space !== null ? { workspace_id: space } : {})).then(kbSpJson)
+            if (j !== null && j.ok === true && j.opened === true) opened = true
+            else if (j !== null && j.ok === true && typeof j.url === 'string') {
+              // Opened plainly, and the link to this page cut after: `noopener` would hide a blocked tab.
+              const tab = window.open(j.url, '_blank')
+              opened = tab !== null && tab !== undefined
+              if (opened) { try { tab.opener = null } catch (e1) { /* another origin already */ } }
             }
-            if (ok > 0) { setMailTxt(''); dire('ok', ok + (ok > 1 ? kbe(' invitations sent') : kbe(' invitation sent'))); await chargerMembres() }
-          } catch (e2) { dire('err', T('kbsd.err.invite', { e: '', m: String((e2 && e2.message) || e2) })) } finally { setBusy(false) }
+          } catch (e2) { opened = false } finally { setBusy(false) }
+          dire(opened ? 'ok' : 'err', T(opened ? 'kbsd.members.web.opened' : 'kbsd.members.web.failed'))
         }
-        const poserRole = async (m, r) => {
-          setAdmConfirm(null)
-          setBusy(true)
-          setNote(null)
-          try {
-            const res = await appelMembres('/kybernos-cloud/members/invite', { user_id: m.user_id, role: roleOf(r) })
-            if (res.unavail === true) dire('err', T('kbsd.invite.unavail'))
-            else if (res.err !== undefined) dire('err', T('kbsd.err.role', { m: res.err }))
-            else { dire('ok', T('kbsd.ok.role')); await chargerMembres() }
-          } catch (e2) { dire('err', T('kbsd.err.role', { m: String((e2 && e2.message) || e2) })) } finally { setBusy(false) }
-        }
-        // The selector of a member's row: back to the role the member has asks nothing and sends nothing; a lesser role goes at once; the
-        // administrator role waits for the button « Confirm » of the row.
-        const changerRole = (m, r) => {
-          if (roleOf(r) === roleOf(m.role)) { setAdmConfirm(null); return undefined }
-          if (roleOf(r) === 'admin') { setAdmConfirm(m.user_id); return undefined }
-          return poserRole(m, r)
-        }
-        const retirer = async (m) => {
-          if (rmConfirm !== m.user_id) { setRmConfirm(m.user_id); return }
-          setRmConfirm(null)
-          setBusy(true)
-          setNote(null)
-          try {
-            const res = await appelMembres('/kybernos-cloud/members/remove', { user_id: m.user_id })
-            if (res.unavail === true) dire('err', T('kbsd.invite.unavail'))
-            else if (res.err !== undefined) dire('err', T('kbsd.err.remove', { m: res.err }))
-            else { dire('ok', T('kbsd.ok.removed')); await chargerMembres() }
-          } catch (e2) { dire('err', T('kbsd.err.remove', { m: String((e2 && e2.message) || e2) })) } finally { setBusy(false) }
-        }
-        const roleSelect = (valeur, onChange, disabled, mark) => h('select', { className: 'kbsp-sel', value: valeur, disabled: disabled === true || busy === true, 'data-kb': mark, onChange: (e) => onChange(e.target.value) },
-          h('option', { value: 'member' }, T('kbsd.role.member')),
-          h('option', { value: 'admin' }, T('kbsd.role.admin')))
         // The server names its members (`name`, `email`); the id is only the last resort, for one it names no further.
         const nomMembre = (m) => (m.user_id === moi.id ? (moi.name || moi.email || T('kbsd.you')) : (m.name || m.email || T('kbsd.member') + ' ' + String(m.user_id).slice(0, 8)))
         const tri = liste.slice().sort((x, y) => (x.role === 'owner' ? 0 : 1) - (y.role === 'owner' ? 0 : 1))
         const accesEquipe = acc.access === 'team' ? (acc.role === 'edit' ? 'edit' : 'view') : 'off'
         const equipeOk = equipe === true
+        const raison = equipeOk !== true ? null : (mem.state === 'unavail' ? T('kbsd.members.unavail') : (mem.state === 'ok' && admin !== true ? T('kbsd.members.adminonly') : null))
         corps = h('div', { className: 'kbsp-body' },
           h('div', { className: 'kbsp-whatrow' },
             h('button', { type: 'button', className: 'kbsp-what' + (info === 'what' ? ' on' : ''), 'data-kb': 'share-whats', 'aria-expanded': info === 'what', onClick: () => setInfo(info === 'what' ? null : 'what') }, Icon('info', 14), ' ', T('kbsd.whats'))),
@@ -11425,28 +11363,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('div', { className: 'kbsp-boxtxt' }, T('kbsd.personal.b'))) : null),
           blocNonConnecte,
           blocPerso,
-          h('div', { className: 'kbsp-inv' + (invitationsOk !== true ? ' off' : ''), 'data-kb': 'share-invite' },
-            h('input', { className: 'kbsp-in', type: 'text', value: mailTxt, placeholder: T('kbsd.email.ph'), 'aria-label': T('kbsd.email.ph'), disabled: invitationsOk !== true || busy === true, 'data-kb': 'share-email', onChange: (e) => { setAdmConfirm(null); setMailTxt(e.target.value) }, onKeyDown: (e) => { if (e.key === 'Enter') inviter() } }),
-            roleSelect(invRole, (r) => { setAdmConfirm(null); setInvRole(roleOf(r)) }, invitationsOk !== true, 'share-invite-role'),
-            h('button', { type: 'button', className: 'kb6-btn kb6-btn-primary kbsp-invbtn', 'data-kb': 'share-invite-btn', disabled: invitationsOk !== true || valide !== true || busy === true, onClick: inviter }, admConfirm === '#invite' && invRole === 'admin' ? T('kbsd.confirm') : T('kbsd.invite'))),
-          (admConfirm === '#invite' && invRole === 'admin' ? h('div', { className: 'kbsp-hint', role: 'status', 'data-kb': 'share-admin-confirm' }, T('kbsd.admin.confirm')) : null),
-          (invalides.length > 0 && invitationsOk === true ? h('div', { className: 'kbsp-msg kbsp-msg-err', 'data-kb': 'share-email-invalid' }, T('kbsd.email.invalid', { e: invalides.join(', ') })) : null),
-          (raisonInv !== null && perso !== true ? h('div', { className: 'kbsp-hint', 'data-kb': 'share-invite-reason' }, raisonInv) : null),
           (equipeOk === true && mem.state === 'loading' ? h('div', { className: 'kbsp-hint', 'data-kb': 'share-loading' }, T('kbsd.loading')) : null),
           (equipeOk === true && mem.state === 'err' ? h('div', { className: 'kbsp-msg kbsp-msg-err', 'data-kb': 'share-members-err' }, T('kbsd.err.members', { m: mem.error })) : null),
-          (equipeOk === true && mem.state === 'ok' ? h('div', { className: 'kbsp-members', 'data-kb': 'share-members' }, tri.map((m) => {
-            const estMoi = m.user_id === moi.id
-            const proprio = m.role === 'owner'
-            return h('div', { className: 'kbsp-member', key: m.user_id, 'data-kb': 'share-member' },
-              h('span', { className: 'kbsp-av' }, nomMembre(m).trim().slice(0, 1).toUpperCase()),
-              h('span', { className: 'kbsp-mname', title: m.user_id }, nomMembre(m), estMoi && (moi.name || moi.email) ? h('span', { className: 'kbsp-you' }, ' · ' + T('kbsd.you')) : null),
-              proprio === true ? h('span', { className: 'kbsp-owner' }, T('kbsd.owner'))
-                : h('span', { className: 'kbsp-mctl' },
-                  roleSelect(admConfirm === m.user_id ? 'admin' : roleOf(m.role), (r) => changerRole(m, r), admin !== true, 'share-member-role'),
-                  (admConfirm === m.user_id ? h('button', { type: 'button', className: 'kbsp-ibtn confirm', 'data-kb': 'share-member-admin-confirm', disabled: busy === true, onClick: () => poserRole(m, 'admin') }, T('kbsd.confirm')) : null),
-                  (estMoi !== true ? h('button', { type: 'button', className: 'kbsp-ibtn kbsp-rm' + (rmConfirm === m.user_id ? ' confirm' : ''), 'data-kb': 'share-member-remove', disabled: admin !== true || busy === true, title: T('kbsd.remove'), 'aria-label': T('kbsd.remove'), onClick: () => retirer(m) }, rmConfirm === m.user_id ? T('kbsd.remove.confirm') : Icon('trash', 14)) : null)))
-          })) : null),
-          (equipeOk === true && mem.state === 'ok' && admConfirm !== null && admConfirm !== '#invite' ? h('div', { className: 'kbsp-hint', role: 'status', 'data-kb': 'share-admin-confirm' }, T('kbsd.admin.confirm')) : null),
+          (equipeOk === true && mem.state === 'ok' ? h('div', { className: 'kbsp-members', 'data-kb': 'share-members' }, tri.map((m) => h('div', { className: 'kbsp-member', key: m.user_id, 'data-kb': 'share-member' },
+            h('span', { className: 'kbsp-av' }, nomMembre(m).trim().slice(0, 1).toUpperCase()),
+            h('span', { className: 'kbsp-mname', title: m.user_id }, nomMembre(m), m.user_id === moi.id && (moi.name || moi.email) ? h('span', { className: 'kbsp-you' }, ' · ' + T('kbsd.you')) : null),
+            h('span', { className: 'kbsp-mrole', 'data-kb': 'share-member-role' }, roleWord(m.role))))) : null),
+          (raison !== null ? h('div', { className: 'kbsp-hint', 'data-kb': 'share-members-reason' }, raison) : null),
+          (equipeOk === true ? h('button', { type: 'button', className: 'kb6-btn kbsp-wide', 'data-kb': 'share-members-web', disabled: busy === true, onClick: ouvrirLeSite }, T('kbsd.members.web'), h('span', { 'aria-hidden': 'true' }, ' ↗')) : null),
           h('div', { className: 'kbsp-teamrow' + (equipeOk !== true ? ' off' : ''), 'data-kb': 'share-team-access' },
             h('span', { className: 'kbsp-tile' }, Icon('users', 18)),
             h('span', { className: 'kbsp-txt' },
@@ -37042,7 +36966,6 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kbsp-ibtn{border:none;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:10px;min-width:28px;height:28px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;flex:none;font:inherit;font-size:12px}
 .kbsp-ibtn:hover:enabled,.kbsp-ibtn.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kbsp-ibtn:disabled{opacity:.5;cursor:default}
-.kbsp-ibtn.confirm{color:var(--dsw-alias-state-error-primary)}
 .kbsp-body{display:flex;flex-direction:column;gap:8px;padding:4px 16px 12px;overflow-y:auto;min-height:0}
 .kbsp-rows{display:flex;flex-direction:column;gap:4px}
 .kbsp-row{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid transparent;border-radius:10px;background:transparent;cursor:pointer;text-align:start;width:100%;color:inherit;font:inherit}
@@ -37065,31 +36988,25 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kbsp-hint{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);padding:0 2px}
 .kbsp-msg{font-size:12px;line-height:1.45;padding:8px 10px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);word-break:break-word}
 .kbsp-msg-ok{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
-.kbsp-msg-err{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.kbsp-msg-err{color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 85%,var(--dsw-alias-label-primary));border-color:var(--dsw-alias-state-error-primary)}
 .kbsp-link{font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 .kbsp-foot{padding:10px 16px 16px}
 .kbsp-wide{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.kbsp-wide:disabled,.kbsp-invbtn:disabled{opacity:.5;cursor:default}
+.kbsp-wide:disabled{opacity:.5;cursor:default}
 .kbsp-whatrow{display:flex}
 .kbsp-what{display:inline-flex;align-items:center;gap:6px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;padding:2px 0;border-radius:10px}
 .kbsp-what:hover,.kbsp-what.on{color:var(--dsw-alias-label-primary)}
-.kbsp-inv{display:flex;align-items:center;gap:6px}
-.kbsp-inv.off{opacity:.55}
-.kbsp-in{flex:1;min-width:0;height:36px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;padding:0 10px}
-.kbsp-in:focus{outline:1px solid var(--dsw-alias-brand-primary);outline-offset:0}
 .kbsp-sel{flex:none;height:36px;max-width:132px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px;cursor:pointer}
 .kbsp-sel:disabled{opacity:.55;cursor:default}
-.kbsp-invbtn{flex:none;height:36px;padding:0 12px;font-size:13px}
 .kbsp-members{display:flex;flex-direction:column;gap:2px;max-height:180px;overflow-y:auto}
 .kbsp-member{display:flex;align-items:center;gap:10px;padding:6px 2px}
 .kbsp-av{width:28px;height:28px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600}
 .kbsp-mname{flex:1;min-width:0;font-size:13px;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbsp-you{color:var(--dsw-alias-label-secondary)}
-.kbsp-owner{flex:none;font-size:12px;color:var(--dsw-alias-label-secondary);padding-inline-end:8px}
-.kbsp-mctl{display:inline-flex;align-items:center;gap:2px;flex:none}
+.kbsp-mrole{flex:none;font-size:12px;color:var(--dsw-alias-label-secondary);padding-inline-end:8px}
 .kbsp-teamrow{display:flex;align-items:center;gap:12px;padding:8px 0 0;border-top:1px solid var(--dsw-alias-border-l1);margin-top:2px}
 .kbsp-teamrow.off{opacity:.6}
-@media (max-width:600px){.kbsp-inv{flex-wrap:wrap}.kbsp-in{flex-basis:100%}.kbsp-sel{flex:1;max-width:none}}
+@media (max-width:600px){.kbsp-sel{flex:1;max-width:none}}
 `), 'kybers: mockup v7 styles')
     ctx.effect(() => styles.insert(`
 /* The Publish button of a page of the Creations and its dialog (KbPublishDialog); the card, head and body are the Share dialog's (.kbsp-*). */

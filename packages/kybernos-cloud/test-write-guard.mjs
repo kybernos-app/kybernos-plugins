@@ -82,7 +82,6 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 const DELETES = [
   ['/kybernos-cloud/memory/delete', { id: '33333333-3333-4333-8333-333333333333' }],
-  ['/kybernos-cloud/members/remove', { workspace_id: WS, user_id: USER }],
   ['/kybernos-cloud/team/lessons/delete', { id: 4 }],
   ['/kybernos-cloud/team/skills/delete', { id: '44444444-4444-4444-8444-444444444444' }],
   ['/kybernos-cloud/team/automations/delete', { id: 12 }],

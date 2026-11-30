@@ -544,7 +544,9 @@ checked for each tool where DSH is installed, `NO_DSH_ENGINE=1` skips them).
 
 ## Share panel: members
 
-`POST /kybernos-cloud/members/invite` with `{email, role}` creates a pending invitation (`POST /v1/workspaces/{id}/invitations`, which sends the mail; answers `invited: true`) and with `{user_id, role}` adds an existing user (`POST …/members`); the refusals the panel can act on come back as one word: `already_member`, `seat_limit`, `forbidden`, `rate_limited`.
+`GET /kybernos-cloud/members` lists the members of a space. Nothing here changes them: on a team the server refuses a device
+(`403 managed_on_web`), so inviting, removing and changing a role are done on the website, which the panel opens with
+`console/link` (`section: 'members'`).
 
 ## Why a separate package
 

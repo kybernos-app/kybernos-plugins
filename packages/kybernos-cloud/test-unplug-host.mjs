@@ -38,11 +38,6 @@ const api = createServer((req, res) => {
     const url = req.url.split('?')[0]
     if (url === '/v1/public/legal') return send(200, legal)
     if (url === '/v1/models') return send(200, { data: [] })
-    if (url === `/v1/workspaces/${WS}/invitations` && req.method === 'POST') return send(201, { id: 'inv-1' })
-    if (url === `/v1/workspaces/${WS}/members` && req.method === 'POST') {
-      if (typeof body.user_id !== 'string') return send(400, { error: 'invalid_request', message: 'user_id required' })
-      return send(200, { ok: true })
-    }
     return send(404, { error: 'not_found', message: 'No such route.' }) // the new server's answer to a path it does not have (/v1/shares, /v1/chats)
   })
 })
@@ -112,19 +107,6 @@ console.log('a connection of THIS server is left alone')
 {
   writeFileSync(stateFile, JSON.stringify({ token: NEW_TOKEN, api: API, user: { id: 'u-1', plan: 'solo' }, workspaces: [{ id: WS, name: 'Mine' }], active_workspace_id: WS }), { mode: 0o600 })
   check('its state is read as connected', (await hit('/kybernos-cloud/status', 'GET')).body.connected === true)
-}
-
-console.log('inviting people')
-{
-  seen.length = 0
-  const mail = await hit('/kybernos-cloud/members/invite', 'POST', { email: 'Someone@Example.test', role: 'member' })
-  const call = seen.find((c) => c.method === 'POST')
-  check('an e-mail address is an INVITATION (the new server answers 400 to it on /members)', mail.body.ok === true && call !== undefined && call.url === `/v1/workspaces/${WS}/invitations` && JSON.stringify(call.body) === JSON.stringify({ email: 'someone@example.test', role: 'member' }), JSON.stringify([mail.body, call]))
-  check('with the account token and nothing else', call !== undefined && call.auth === 'Bearer ' + NEW_TOKEN)
-  seen.length = 0
-  const user = await hit('/kybernos-cloud/members/invite', 'POST', { user_id: '01a11cce-0000-7000-8000-000000000001', role: 'admin' })
-  const call2 = seen.find((c) => c.method === 'POST')
-  check('a user id stays an upsert of the role on /members', user.body.ok === true && call2 !== undefined && call2.url === `/v1/workspaces/${WS}/members` && call2.body.user_id === '01a11cce-0000-7000-8000-000000000001' && call2.body.role === 'admin')
 }
 
 console.log('public links and hosted chats (paused on the new server)')
