@@ -349,6 +349,65 @@ section('the drawn preview, held to the app')
   check('without the core the drawing still has an accent, the look\'s own', /^#[0-9a-f]{6}$/i.test(T.previewPaint({ ...T.DEF, mode: 'dark' }).vars['--pv-acc']))
 }
 
+section('« Personnaliser »: what a change moves, and what puts it back')
+{
+  win.__KB_MENU_ENTRIES__ = { v: 1, list: () => ['kyber', 'aiteams', 'deliverables', 'tasks', 'dashboards', 'connectors', 'skills'].map((id) => ({ id, icon: id, name: id })) }
+  const shownIn = (preset, pref, theme) => { attrs.clear(); display(pref, theme); return T.lockedMenu(preset).entries.filter((e) => e.shown).map((e) => e.id).join() }
+  const rowsOf = (id) => T.peMenuRows(T.themeById(id)).map((r) => r.id + ':' + r.shown).join()
+  fresh({}, 'simple', 'droit')
+  events.length = 0
+  check('a row put away from a trade\'s menu is stored, and the menus are asked to read again', T.themeHide('droit', ['tasks']) === true && json(record().hidden) === json({ droit: ['tasks'] }) && events.indexOf('kb-menu-prefs-change') >= 0 && events.indexOf('kb-locked-presets-ready') >= 0)
+  check('the app puts up that trade\'s menu without it', shownIn('locked-simple', 'simple', 'droit') === 'aiteams,deliverables,dashboards')
+  check('...and no other menu changes: another trade, Assistant, Creator', shownIn('locked-simple', 'simple', 'edu') === 'aiteams,deliverables,tasks,dashboards' && shownIn('locked-simple', 'simple') === 'tasks,connectors' && shownIn('locked-creator', 'creator') === 'tasks,connectors,deliverables')
+  attrs.clear(); display('simple', 'droit')
+  check('the drawing leaves it out too, and the list keeps it, switched off', T.previewRows(T.themeById('droit')).map((r) => r.id).join() === 'aiteams,deliverables,dashboards' && rowsOf('droit') === 'aiteams:true,deliverables:true,tasks:false,dashboards:true')
+  check('putting it back leaves no trace in the record', T.peShowRow(T.themeById('droit'), 'tasks', true) === true && record().hidden === undefined && rowsOf('droit').indexOf('false') < 0)
+  check('Creator has its own list', T.themeHide('creator', ['deliverables']) && shownIn('locked-creator', 'creator') === 'tasks,connectors' && shownIn('locked-simple', 'simple') === 'tasks,connectors')
+  const dirty = T.themeParse({ v: 1, id: 'droit', hidden: { droit: ['tasks', 'tasks', 'settings', 5, 'not an id!'], cowork: ['skills'], assistant: ['tasks'], nobody: ['tasks'] } })
+  check('a stored list is checked: Creator and the trades only, row ids once each, never one a menu cannot lose', json(dirty.hidden) === json({ droit: ['tasks'] }), dirty.hidden)
+  check('a record with nothing put away has no such field', !('hidden' in T.themeParse({ v: 1, id: 'cowork' })))
+
+  fresh({}, 'complete')
+  T.lib.menu = null
+  const cowork = T.themeById('cowork')
+  check('Cowork\'s rows are the person\'s own menu: switching one off edits that menu', T.peShowRow(cowork, 'skills', false) === true && T.lib.menu !== null && rowsOf('cowork').includes('skills:false') && record() === null)
+  check('...and switching it back on gives the default menu', T.peShowRow(cowork, 'skills', true) === true && T.lib.menu === null)
+
+  for (const from of ['cowork', 'droit']) {
+    fresh({ mode: 'light' }, 'complete')
+    const stop = T.themesStart(); await settle()
+    if (from !== 'cowork') { await T.themeUse(from); await settle() }
+    const t = T.themeById(from)
+    check(from + ': a theme just taken is « D’origine », with nothing to reset', T.peIsOwn(t, T.readState()) === true && T.peUntouched(t) === true)
+    const before = T.peSnapshot(t)
+    T.themeWear({ acc: '#1b7f76', fs: 13 }); T.peShowRow(t, 'tasks', false)
+    check(from + ': a change is no longer « D’origine »', T.peIsOwn(t, T.readState()) === false && T.peUntouched(t) === false)
+    check(from + ': « Annuler » puts back the look, the size and the menu', T.peRestore(t, before) === true && T.peSnapshot(t) === before, [T.peSnapshot(t), before])
+    T.themeWear({ acc: '#1b7f76', fs: 13 }); T.peShowRow(t, 'tasks', false)
+    check(from + ': « D’origine » clears the look and keeps the size and the menu', T.peWearOwn(t, false) === true && T.peIsOwn(t, T.readState()) === true && T.readState().fs === 13 && rowsOf(from).includes('tasks:false') && T.peUntouched(t) === false)
+    check(from + ': « Réinitialiser » gives the usual size and the whole menu back too', T.peWearOwn(t, true) === true && T.peUntouched(t) === true && T.readState().fs === T.DEF.fs && rowsOf(from).indexOf('false') < 0)
+    T.themeHide('creator', []); stop()
+  }
+  fresh({ mode: 'dark' }, 'complete')
+  T.themeWear({ mode: 'light' })
+  check('light or dark is the person\'s on Cowork: it does not count against « D’origine »', T.peIsOwn(T.themeById('cowork'), T.readState()) === true && T.peOwnLook(T.themeById('cowork')).mode === undefined && T.peOwnLook(T.themeById('droit')).mode === 'dark')
+
+  check('the colours, backgrounds and corners offered are all settings the page knows', T.PE_COLORS.length === 8 && T.PE_COLORS.every((c) => /^#[0-9a-f]{6}$/.test(c[0])) && T.PE_WALLS.every((x) => T.WPS.some((w) => w.id === x.id)) && T.PE_SHAPES.every((x) => T.ENUMS.radius.indexOf(x[0]) >= 0))
+  const bad = Array.from({ length: 40 }, () => T.peSurprise()).filter((p) => { const ok = T.sanitiserImport(JSON.parse(json(p))); return Object.keys(p).some((k) => json(ok[k]) !== json(p[k])) })
+  check('« Me surprendre » only draws valid settings', bad.length === 0, bad.slice(0, 2))
+  const loose = T.ST_VIBES.flatMap((v) => Object.keys(T.peStyle(v).state)).filter((k) => T.THEME_LOOK_KEYS.indexOf(k) < 0)
+  check('a style chosen here sets a look and nothing else: the text size and the pills stay the person\'s', loose.length === 0 && T.PE_KEEPS.every((k) => T.ST_VIBES.every((v) => !(k in T.peStyle(v).state))), loose)
+  fresh({ fs: 16, wgUsage: false }, 'complete')
+  const dev = T.ST_VIBES.find((v) => v.id === 'dev')
+  T.themeWear(T.peStyle(dev).state); T.ldSet(T.peStyle(dev).loop)
+  check('a style worn shows as the one on, whatever the size', T.peStyleOn(T.readState(), dev) === true && T.readState().fs === 16 && T.readState().wgUsage === false && T.ST_VIBES.filter((v) => T.peStyleOn(T.readState(), v)).length === 1)
+  check('...and « D’origine » takes its waiting animation off too', T.peIsOwn(T.themeById('cowork'), T.readState()) === false && T.peWearOwn(T.themeById('cowork'), false) === true && T.ld.S.sel.length === 0 && T.peIsOwn(T.themeById('cowork'), T.readState()) === true)
+  T.themeWear(T.peStyle(dev).state)
+  check('after a dark style, « D’origine » gives a general theme the light or dark the person had chosen', T.readState().mode === 'dark' && T.peWearOwn(T.themeById('cowork'), false, 'light') === true && T.readState().mode === 'light')
+  check('...and a trade keeps its own', T.peWearOwn(T.themeById('droit'), false, 'light') === true && T.readState().mode === 'dark')
+  win.__KB_MENU_ENTRIES__ = undefined
+}
+
 section('the page (react-dom/server)')
 {
   let React = null
@@ -405,6 +464,29 @@ section('the page (react-dom/server)')
     const en = textOf(draw(P.ThemeHub))
     check('English page: no French left', !/Réglages|Pour tous|Par métier|Personnaliser|Annuler|Thème|Actif|Santé/.test(en) && /Settings/.test(en) && /For everyone/.test(en), en.slice(0, 200))
     check('French page: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf((LANG = 'kybernos', draw(P.ThemeHub)))))
+
+    // « Personnaliser » of a trade just taken.
+    win.__KB_MENU_ENTRIES__ = { v: 1, list: () => ['aiteams', 'deliverables', 'tasks', 'dashboards'].map((id) => ({ id, icon: id, name: id })) }
+    fresh({ ...R.tradeLook(R.themeById('droit')) }, 'simple', 'droit')
+    const custom = () => toHtml(React.createElement(P.ThemeCustom, { done: () => {}, openEditor: () => {} }))
+    const c = custom()
+    const idsOf = (kb) => [...c.matchAll(new RegExp('data-kb="' + kb + '" data-id="([a-z0-9-]+)"', 'g'))].map((m) => m[1]).join()
+    check('the head has the way back, the actions, « Terminé » and the way to every setting', ['theme-custom-back', 'theme-actions-open', 'theme-custom-done', 'theme-more-settings', 'theme-keep'].every((k) => kbs(c).indexOf(k) >= 0) && kbs(c).indexOf('theme-actions') < 0)
+    check('seven styles, « D’origine » first and pressed', idsOf('theme-style') === 'theme,epure,work,dev,study,chill,night' && /data-id="theme" aria-pressed="true"/.test(c) && (c.match(/class="kbth-pe-sty"[^>]*aria-pressed="true"/g) || []).length === 1)
+    check('six rows, all folded', idsOf('theme-row') === 'accent,mode,letters,wall,menu,shape' && !c.includes('kbth-pe-rb'))
+    const values = [...c.matchAll(/<span class="kbth-pe-val">(?:<i[^>]*><\/i>)?([^<]*)<\/span>/g)].map((m) => m[1])
+    check('each row says what it holds, « Nouveau chat » counted in the menu', json(values) === json(['Du thème', 'Sombre', 'Classique', 'Aucun', '5 lignes', 'Coins nets']), values)
+    check('the drawing says which part a click opens', ['menu', 'accent', 'letters', 'wall'].every((z) => c.includes('data-zone="' + z + '"')) && c.includes('data-pen="✎ Arrière-plan"'))
+    check('the drawing of the Theme page does not', !draw(P.ThemeHub).includes('data-zone'))
+    check('it covers the screen like the themes', c.includes('class="kbth-hub kbth-pe" data-kb="theme-custom" data-theme-picked="droit"') && SOURCE.includes('.kbth-hub[data-kb="theme-custom"][data-theme-picked]{max-width:none}'))
+    P.themeHide('droit', ['tasks'])
+    check('a row put away is counted out', custom().includes('>4 lignes<'))
+    check('French: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf(c)))
+    LANG = 'en'
+    const ce = textOf(custom())
+    check('English: no French left', !/Personnaliser|Thèmes|Terminé|Garder|Couleur|Clair ou sombre|Lettres|Arrière-plan|lignes|Forme|Plus de réglages|Plus d’actions|D’origine/.test(ce) && /Customize/.test(ce) && /More settings/.test(ce), ce.slice(0, 300))
+    LANG = 'kybernos'
+    win.__KB_MENU_ENTRIES__ = undefined
   }
 }
 

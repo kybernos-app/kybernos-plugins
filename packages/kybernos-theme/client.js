@@ -2983,13 +2983,17 @@ window.__ModuleLoader__.load({
       /** The Settings-page layout the phone's Simple preset asks for (`{}` when it asks for none). */
       const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
       /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
-       *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. */
-      const lockedArrangement = (id, trade) => {
+       *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. `hidden`: the rows of the menu the
+       *  person put away on « Personnaliser ». */
+      const lockedArrangement = (id, trade, hidden) => {
         const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
         if (id === 'locked-simple' && trade) menu.entries = tradeEntries()
+        if (Array.isArray(hidden)) menu.entries.forEach((e) => { if (hidden.indexOf(e.id) >= 0) e.shown = false })
         return menuClean(menu, true)
       }
-      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null) : null)
+      /** The rows the person put away from the menu a locked preset draws now: Creator's own, or the worn trade's. */
+      const lockedHidden = (id) => { const t = id === 'locked-creator' ? themeById('creator') : wornTrade(); return t === null ? [] : themeHidden(t.id) }
+      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null, lockedHidden(id)) : null)
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -3666,6 +3670,88 @@ body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-ac
 @media (min-width:761px) and (max-width:1100px){
 .kbth-hubhd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name act" "devs devs" "note note"}
 .kbth-devs{justify-self:start}
+}
+
+/* « Personnaliser »: the same two columns; whole styles and six folded rows on the side, the drawing beside. */
+.kbth-hub[data-kb="theme-custom"][data-theme-picked]{max-width:none}
+.kbth-pe button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-pe [data-kb="theme-actions-open"] path{stroke-width:3.4}
+.kbth-pe-styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px;padding:2px}
+.kbth-pe-sty{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;padding:0;border:0;border-radius:10px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:center;cursor:pointer}
+.kbth-pe-sty i{display:flex;height:42px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden}
+.kbth-pe-sty u{width:36%;text-decoration:none}
+.kbth-pe-sty s{display:flex;flex:1;flex-direction:column;justify-content:flex-end;text-decoration:none}
+.kbth-pe-sty em{display:block;height:38%}
+.kbth-pe-sty span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-sty[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-pe-sty[aria-pressed="true"] i{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-pe-sty.is-add i{align-items:center;justify-content:center;border-style:dashed;color:var(--dsw-alias-label-primary)}
+.kbth-pe-rows{border:1px solid var(--dsw-alias-border-l2);border-radius:14px;overflow:hidden}
+.kbth-pe-row+.kbth-pe-row{border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-pe-rh{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 12px 0 14px;border:0;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.kbth-pe .kbth-pe-rh:focus-visible{outline-offset:-3px}
+.kbth-pe-rh:hover,.kbth-pe-rh[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}
+.kbth-pe-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-rh .kbth-pe-lab{font-weight:600}
+.kbth-pe-val{display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.kbth-pe-rh>svg{flex:none;color:var(--dsw-alias-label-secondary);transition:transform .15s}
+.kbth-pe-rh[aria-expanded="true"]>svg{transform:rotate(180deg)}
+.kbth-pe-rb{padding:2px 14px 14px}
+.kbth-pe-dot{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round}
+.kbth-pe-dots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px;padding:3px 0}
+.kbth-pe-dots button{width:100%;max-width:36px;aspect-ratio:1;padding:0;border:0;border-radius:50%;corner-shape:round;cursor:pointer}
+/* Eight in a row: the phone's smallest button size for Settings would push the row out, and the phone plugin would then stack it one under the other. */
+.kbth-pe .kbth-pe-dots button{min-width:0;min-height:0}
+.kbth-pe .kbth-pe-dots button[aria-pressed="true"]{outline:3px solid var(--dsw-alias-label-primary);outline-offset:2px}
+.kbth-pe-seg{display:flex;flex-wrap:wrap;gap:6px}
+.kbth-pe-seg+.kbth-pe-seg{margin-top:9px}
+.kbth-pe-seg button{min-height:34px;padding:0 13px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.kbth-pe-seg button[aria-pressed="true"]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
+.kbth-pe-walls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:2px}
+.kbth-pe-walls button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:0;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer}
+.kbth-pe-walls i{display:block;height:40px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px}
+.kbth-pe-walls span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-walls button[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-pe-walls button[aria-pressed="true"] i{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-pe-line{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:0;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+/* The whole line is the switch, and already tall: without these two, the wider tap area a phone adds around every switch hangs on a far box and covers the page. */
+.kbth-pe-line{position:relative}
+.kbth-pe .kbth-pe-line::before{content:none}
+.kbth-pe-line>.kbth-pv-ic{color:var(--dsw-alias-label-secondary)}
+.kbth-pe-line>i{position:relative;flex:none;width:44px;height:26px;border-radius:99px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-label-primary) 28%,transparent)}
+.kbth-pe-line>i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;corner-shape:round;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:inset-inline-start .15s}
+.kbth-pe-line[aria-checked="true"]>i{background:var(--kybernos-accent,var(--dsw-alias-brand-primary))}
+.kbth-pe-line[aria-checked="true"]>i::after{inset-inline-start:21px}
+.kbth-pe-line:disabled{opacity:.5;cursor:default}
+.kbth-pe-none{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kbth-pe .kbth-pe-more{min-height:42px;margin-top:6px;font-size:14px}
+.kbth-pe .kbth-hubtop{position:relative}
+.kbth-pe-pop{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));inset-inline-end:18px;z-index:5;display:flex;flex-direction:column;min-width:224px;padding:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 16px 40px rgba(0,0,0,.28)}
+.kbth-pe-pop button{display:flex;align-items:center;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.kbth-pe-pop button:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 9%,transparent)}
+.kbth-pe-pop button:disabled{opacity:.4;cursor:default}
+.kbth-pe-pop hr{margin:4px 8px;border:0;border-top:1px solid var(--dsw-alias-border-l2)}
+.kbth-pe-veil{display:none}
+.kbth-pe-done{min-height:42px;padding:0 20px;border:0;border-radius:12px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+/* A part of the drawing under the pointer: its outline and the pencil with the row it opens (the innermost part only). */
+.kbth-pv [data-zone]{position:relative;cursor:pointer}
+.kbth-pv [data-zone]:hover:not(:has([data-zone]:hover)){outline:2px dashed var(--pv-acc);outline-offset:-3px}
+.kbth-pv [data-zone]:hover:not(:has([data-zone]:hover))::after{content:attr(data-pen);position:absolute;top:6px;right:6px;z-index:3;padding:3px 9px;border-radius:99px;background:var(--pv-acc);color:var(--pv-on);font-family:var(--pv-font);font-size:12px;font-weight:600;letter-spacing:0;line-height:1.4;white-space:nowrap}
+/* The title is a single line: its pencil sits above it, not on its words. */
+.kbth-pv [data-zone="letters"]:hover:not(:has([data-zone]:hover)){outline-offset:6px}
+.kbth-pv [data-zone="letters"]:hover:not(:has([data-zone]:hover))::after{top:auto;bottom:calc(100% + 12px);right:-6px}
+@media (min-width:761px){
+.kbth-hub[data-kb="theme-custom"]{grid-template-areas:"top bar" "list stage" "list stage"}
+}
+@media (max-width:760px){
+.kbth-hub[data-kb="theme-custom"]{grid-template-areas:"top top" "devs devs" "stage stage" "note note" "list list" "list list"}
+.kbth-hub[data-kb="theme-custom"]>.kbth-tlist{display:block;max-height:38vh;max-height:38dvh;overflow-x:hidden;overflow-y:auto;padding:4px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.kbth-pe .kbth-hubact{display:none}
+/* The actions come up from the bottom, over everything else. */
+.kbth-pe .kbth-hubtop{position:static}
+.kbth-pe-veil{display:block;position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.5)}
+.kbth-pe-pop{position:fixed;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));inset-inline:8px;min-width:0;padding:8px;border-radius:18px}
+.kbth-pe-pop button{min-height:46px;font-size:15.5px}
 }
 
 /* A single column: the side preview was removed (it was of no use). */
@@ -5619,8 +5705,13 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const trialRef = React.useRef(null)
         trialRef.current = trial
         const [exportFmt, setExportFmt] = React.useState('yaml')  // displayed export format (not stored)
-        const [advTab, setAdvTab] = React.useState('couleurs')   // open tab of the advanced editor
-        const [classicOpen, setClassicOpen] = React.useState(false) // the advanced editor sits folded under the window
+        // `props.start`: the tab « Personnaliser » asked for (its « Galerie de styles » and « Importer… »): the editor opens on it, unfolded and in view.
+        const [advTab, setAdvTab] = React.useState(props.start || 'couleurs')   // open tab of the advanced editor
+        const [classicOpen, setClassicOpen] = React.useState(props.start !== undefined) // the advanced editor sits folded under the window
+        React.useEffect(() => {
+          if (props.start === undefined) return
+          try { const el = document.querySelector('[data-kb="theme-classic"]'); if (el !== null) el.scrollIntoView({ block: 'start' }) } catch (e) { /* the page stays where it is */ }
+        }, [])
         // Undo: the looks before each change (the page's state and the animation store), at most 40; a burst of changes (a slider drag) is one step.
         const histRef = React.useRef([])
         const histAt = React.useRef(0)
@@ -6373,7 +6464,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       //   what the person had before a trade theme (their own look and field) and each trade's look as they left it, so leaving a trade gives theirs back.
       //   A choice made elsewhere (the phone's sheet, ⌘K, the app) is picked up by `themesReconcile`.
       // ══════════════════════════════════════════════════════════════════════
-      const THEME_KEY = 'kybernos.theme.active.v1'          // { v, id, own, looks, field }
+      const THEME_KEY = 'kybernos.theme.active.v1'          // { v, id, own, looks, field, hidden? }
       const THEME_UNDO_KEY = 'kybernos.theme.undo.v1'       // sessionStorage: survives the reload a change of display costs, not the tab
       const THEME_REOPEN_KEY = 'kybernos.theme.reopen.v1'   // sessionStorage: come back to the Theme page after that reload
       const FIELD_URL = '/kybernos/onboarding'
@@ -6395,19 +6486,38 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const fieldClean = (raw) => (raw !== null && typeof raw === 'object' && typeof raw.profil === 'string' && MENU_ID.test(raw.profil)
         ? { profil: raw.profil, goals: Array.isArray(raw.goals) ? raw.goals.filter((g) => typeof g === 'string').slice(0, 20) : [] }
         : null)
-      /** The record out of any value, or null. */
+      /** A stored list of menu rows put away: row ids only, once each, never one a menu cannot lose. */
+      const hiddenClean = (list) => (Array.isArray(list) ? Array.from(new Set(list.filter((x) => typeof x === 'string' && MENU_ID.test(x) && MENU_NEVER.indexOf(x) < 0))).slice(0, MENU_ENTRIES_MAX) : [])
+      /** The record out of any value, or null. `hidden` is there only when a short menu (Creator's, a trade's) lost a row. */
       const themeParse = (r) => {
         if (r === null || typeof r !== 'object' || themeById(r.id) === null) return null
         const looks = {}
+        const hidden = {}
         THEMES.forEach((t) => {
-          if (t.kind !== 'trade' || r.looks === null || typeof r.looks !== 'object') return
-          const l = lookClean(r.looks[t.id])
-          if (l !== null) looks[t.id] = l
+          if (t.kind === 'trade' && r.looks !== null && typeof r.looks === 'object') {
+            const l = lookClean(r.looks[t.id])
+            if (l !== null) looks[t.id] = l
+          }
+          if ((t.kind === 'trade' || t.id === 'creator') && r.hidden !== null && typeof r.hidden === 'object') {
+            const list = hiddenClean(r.hidden[t.id])
+            if (list.length > 0) hidden[t.id] = list
+          }
         })
-        return { v: 1, id: r.id, own: lookClean(r.own), looks, field: fieldClean(r.field) }
+        const rec = { v: 1, id: r.id, own: lookClean(r.own), looks, field: fieldClean(r.field) }
+        if (Object.keys(hidden).length > 0) rec.hidden = hidden
+        return rec
       }
       const themeRead = () => { try { return themeParse(JSON.parse(localStorage.getItem(THEME_KEY) || 'null')) } catch (e) { return null } }
       const themeWrite = (rec) => { try { localStorage.setItem(THEME_KEY, JSON.stringify(rec)); return true } catch (e) { return false } }
+      /** The rows the person put away from the short menu of theme `id`. */
+      const themeHidden = (id) => { const rec = themeRead(); return rec === null || rec.hidden === undefined || rec.hidden[id] === undefined ? [] : rec.hidden[id] }
+      /** Stores them and has the menus read the theme again. False when the browser would not keep them. */
+      const themeHide = (id, list) => {
+        const rec = themeRead() || { v: 1, id: activeThemeId(), own: null, looks: {}, field: null }
+        if (!themeWrite(themeParse({ ...rec, hidden: { ...(rec.hidden || {}), [id]: list } }))) return false
+        themeRefresh()
+        return true
+      }
       const tabGet = (k) => { try { return JSON.parse(window.sessionStorage.getItem(k) || 'null') } catch (e) { return null } }
       const tabSet = (k, v) => { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, JSON.stringify(v)) } catch (e) { /* no storage: no « Annuler » after a reload */ } }
 
@@ -6631,8 +6741,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const PV_PRES_KEYS = Object.freeze(Array.from(new Set(PRES_TOKENS.map((t) => t[0]))))
       const pvScreenName = (s) => ({ start: kt('Nouveau chat', 'New chat'), chat: kt('Discussion', 'Chat'), menu: 'Menu', settings: kt('Réglages', 'Settings') }[s])
 
-      /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies. */
-      const themeArrangement = (t) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade'))
+      /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies, less the rows put away (`hidden`, the stored ones when not said). */
+      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade', hidden === undefined ? themeHidden(t.id) : hidden))
       const previewRows = (t) => menuView(themeArrangement(t), menuRows()).filter((r) => r.shown)
       /** The state the page would be in on theme `t`: today's settings under the look that theme would wear. */
       const previewState = (t) => {
@@ -6768,7 +6878,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           return typeof art !== 'string' ? null : h('span', { key: id, className: 'kbth-pv-card', 'data-card': id }, h('span', { className: 'kb8-sl-stage kbth-pv-stage', dangerouslySetInnerHTML: { __html: art } }), h('b', null, kit.label(id)))
         })
       }
-      const pvNewChat = () => h('div', { className: 'kbth-pv-new', 'data-go': 'start' }, h('i', null, pvIc('plus', 15)), kt('Nouveau chat', 'New chat'))
+      const pvNewChat = (zone) => h('div', { className: 'kbth-pv-new', 'data-go': 'start', ...zone }, h('i', null, pvIc('plus', 15)), kt('Nouveau chat', 'New chat'))
+      /** A part of the drawing « Personnaliser » opens a row from: the row's id, and the words of the pencil shown over it. Nothing on a drawing that only shows. */
+      const pvZone = (v, id) => (v.zones !== true ? {} : { 'data-zone': id, 'data-pen': '✎ ' + ({ menu: 'Menu', accent: kt('Couleur', 'Colour'), letters: kt('Lettres', 'Letters'), wall: kt('Arrière-plan', 'Background') }[id]) })
       const pvRows = (S, rows) => rows.map((r) => h('span', { key: r.id, className: 'kbth-pv-nav', 'data-row': r.id }, pvRowIcon(S, r), h('span', null, r.name)))
       const pvHistory = (t, d, screen, phone) => {
         const times = [kt('18 h', '6 pm'), kt('14 h', '2 pm'), kt('hier', 'Sun'), kt('lun.', 'Mon')]
@@ -6782,7 +6894,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const pvAccount = () => h('div', { className: 'kbth-pv-acct' }, h('span', { className: 'kbth-pv-av' }, pvIc('user', 17)), h('span', null, h('b', null, 'Sacha'), h('small', null, kt('Mon compte', 'My account'))), pvIc('updown', 15))
       const pvChoice = (t) => (t.fullHome ? 'deepseek-v4.1-flash' : kt('Choix de l’IA', 'AI choice'))
       // The size of the person's messages follows their text size (`--pv-msg`): written on the element, it is a value computed per theme.
-      const pvWrite = (t, words) => h('div', { className: 'kbth-pv-comp' }, h('span', { className: 'kbth-pv-ph', style: { fontSize: 'calc(var(--pv-msg) - 1px)' } }, words),
+      const pvWrite = (t, words, zone) => h('div', { className: 'kbth-pv-comp', ...zone }, h('span', { className: 'kbth-pv-ph', style: { fontSize: 'calc(var(--pv-msg) - 1px)' } }, words),
         h('div', { className: 'kbth-pv-bar' }, h('span', { className: 'kbth-pv-round' }, pvIc('plus', 16)),
           h('span', { className: 'kbth-pv-pick' }, pvIc('shield', 14), t.fullHome ? kt('Accès complet', 'Full access') : kt('Agit sans demander', 'Acts without asking'), pvIc('down', 14)),
           h('span', { className: 'kbth-pv-grow' }), h('span', { className: 'kbth-pv-pick' }, pvChoice(t), pvIc('down', 14)), pvIc('mic', 17),
@@ -6800,22 +6912,22 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           ? [
               h('div', { key: 'head', className: 'kbth-pv-chath' }, h('span', null, d.q), h('span', null, pvIc('share', 18), pvIc('dots', 18))),
               h(React.Fragment, { key: 'msgs' }, pvMessages(t, d, 'thumbs')),
-              h('div', { key: 'under', className: 'kbth-pv-under' }, pvWrite(t, kt('Répondre…', 'Reply…')))
+              h('div', { key: 'under', className: 'kbth-pv-under' }, pvWrite(t, kt('Répondre…', 'Reply…'), pvZone(v, 'accent')))
             ]
           : h('div', { className: 'kbth-pv-start' },
-              h('div', { className: 'kbth-pv-hero' }, pvMark(38), t.fullHome ? kt('Les idées sont les bienvenues', 'Ideas are welcome') : kt('Que veux-tu faire ?', 'What do you want to do?')),
+              h('div', { className: 'kbth-pv-hero', ...pvZone(v, 'letters') }, pvMark(38), t.fullHome ? kt('Les idées sont les bienvenues', 'Ideas are welcome') : kt('Que veux-tu faire ?', 'What do you want to do?')),
               h('div', { className: 'kbth-pv-ctx' }, h('span', null, pvIc('folder', 14), kt('Mes documents', 'My documents'), pvIc('down', 14)), t.fullHome ? h('span', null, pvAgents(), kt('Mode standard', 'Standard mode'), pvIc('down', 14)) : null),
-              pvWrite(t, t.fullHome ? kt('Décris ce que tu veux construire…', 'Describe what you want to build…') : kt('Demande à Kaby', 'Ask Kaby')),
+              pvWrite(t, t.fullHome ? kt('Décris ce que tu veux construire…', 'Describe what you want to build…') : kt('Demande à Kaby', 'Ask Kaby'), pvZone(v, 'accent')),
               pvSuggestion(d),
               h('div', { className: 'kbth-pv-cards' + (t.fullHome ? ' is-all' : '') }, pvCards(d.cards)),
               t.fullHome ? null : h('span', { className: 'kbth-pv-all' }, pvKit() === null ? kt('Tout voir', 'See all') : pvKit().seeAll()))
         return h('div', { className: 'kbth-pv-pc' },
           h('div', { className: 'kbth-pv-top' }, h('i'), h('i'), h('i')),
           h('div', { className: 'kbth-pv-body' },
-            h('div', { className: 'kbth-pv-rail' },
+            h('div', { className: 'kbth-pv-rail', ...pvZone(v, 'menu') },
               h('div', { className: 'kbth-pv-logo' }, pvWord(19), h('span', { className: 'kbth-pv-grow' }), pvIc('search', 16), pvIc('panel', 16)),
-              pvNewChat(), pvRows(S, rows), pvHistory(t, d, screen, false), h('span', { className: 'kbth-pv-grow' }), pvAccount()),
-            h('div', { className: 'kbth-pv-main' }, paint.wall === null ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall }), main)))
+              pvNewChat(pvZone(v, 'accent')), pvRows(S, rows), pvHistory(t, d, screen, false), h('span', { className: 'kbth-pv-grow' }), pvAccount()),
+            h('div', { className: 'kbth-pv-main', ...pvZone(v, 'wall') }, paint.wall === null ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall }), main)))
       }
 
       const pvStatus = () => h('div', { className: 'kbth-pv-status' }, h('span', null, '9:41'), h('span', { className: 'kbth-pv-isle' }),
@@ -6874,7 +6986,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         return h('div', { className: 'kbth-pv-mob' }, h('div', { className: 'kbth-pv-scr' + (screen === 'menu' ? ' is-menu' : '') }, wall, pvStatus(), body, h('span', { className: 'kbth-pv-home' })))
       }
 
-      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. */
+      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. With `onZone`, the computer drawing says which part was clicked. */
       function ThemePreview (props) {
         const { theme: t, device, screen } = props
         const box = React.useRef(null)
@@ -6898,10 +7010,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         }, [w, ht])
         const S = previewState(t)
         const paint = previewPaint(S)
-        const v = { t, d: previewData(t, packs), S, rows: previewRows(t), screen, paint, pres: device === 'phone' ? previewPres(t, S) : null }
+        const zones = typeof props.onZone === 'function'
+        const v = { t, d: previewData(t, packs), S, rows: previewRows(t), screen, paint, zones, pres: device === 'phone' ? previewPres(t, S) : null }
         if (v.pres !== null) paint.vars['--pv-msg'] = ({ compact: 15, standard: 16.5, large: 19, xlarge: 21.5 }[v.pres.messageSize] || 16.5) + 'px'
         const go = (e) => {
-          const el = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-go]') : null
+          const at = (mark) => (e.target && typeof e.target.closest === 'function' ? e.target.closest('[' + mark + ']') : null)
+          const zone = zones ? at('data-zone') : null
+          if (zone !== null) { props.onZone(zone.getAttribute('data-zone')); return }
+          const el = at('data-go')
           if (el !== null) props.onScreen(el.getAttribute('data-go'))
         }
         const k = scale === null ? 1 : scale
@@ -6912,7 +7028,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
 
       // ══════════════════════════════════════════════════════════════════════
-      // 5d. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » opens the editor.
+      // 5d. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » changes the one on.
       // ══════════════════════════════════════════════════════════════════════
       const COVER_ROUTE = '/kybernos-theme/covers/'
       const coverUrl = (id) => { try { return new URL(COVER_ROUTE.slice(1) + id + '.jpg', document.baseURI).pathname } catch (e) { return COVER_ROUTE + id + '.jpg' } }
@@ -6924,6 +7040,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const HUB_DEVICES = Object.freeze([['computer', 'M3 4h18v12H3zM8 20h8M12 16v4'], ['phone', 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2']])
       /** A narrow window shows the phone first: it is what the person holds. */
       const hubFirstDevice = () => { try { return window.matchMedia('(max-width: 760px)').matches === true ? 'phone' : 'computer' } catch (e) { return 'computer' } }
+      /** The two switches around the drawing: which device it shows, and which screen. */
+      const hubDevices = (device, pick) => h('div', { className: 'kbth-devs', role: 'group', 'aria-label': kt('Appareil montré', 'Device shown') }, HUB_DEVICES.map(([id, d]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-device', 'data-id': id, 'aria-pressed': device === id ? 'true' : 'false', onClick: () => pick(id) }, hubIcon(d, 16), id === 'phone' ? kt('Téléphone', 'Phone') : kt('Ordinateur', 'Computer'))))
+      const hubScreens = (device, screen, pick) => h('div', { className: 'kbth-screens', role: 'group', 'aria-label': kt('Écran montré', 'Screen shown') }, PV_SCREENS[device].map((id) => h('button', { key: id, type: 'button', 'data-kb': 'theme-screen', 'data-id': id, 'aria-pressed': screen === id ? 'true' : 'false', onClick: () => pick(id) }, pvScreenName(id))))
       /** The cell of Settings pressed before « Theme »: where « Réglages » goes back to. */
       let settingsLast = ''
       const rememberSettingsCell = (e) => {
@@ -7002,7 +7121,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           ? h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-use', disabled: busy, onClick: choose }, busy ? kt('Un instant…', 'One moment…') : kt('Utiliser ce thème', 'Use this theme'))
           : (sel.id === 'assistant'
               ? h('span', { className: 'kbth-yours', 'data-kb': 'theme-yours' }, hubIcon(HUB_CHECK, 14), kt('Ton thème', 'Your theme'))
-              : h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-customize', disabled: busy, onClick: props.openEditor }, kt('Personnaliser', 'Customize')))
+              : h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-customize', disabled: busy, onClick: props.customize }, kt('Personnaliser', 'Customize')))
         return h('div', { className: 'kbth-hub', 'data-kb': 'theme-hub', 'data-theme-picked': sel.id },
           h('div', { className: 'kbth-hubtop' },
             h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-back', onClick: settingsBack }, hubIcon(HUB_BACK, 16), kt('Réglages', 'Settings')),
@@ -7015,28 +7134,280 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             kitSeam === null ? null : h('button', { type: 'button', className: 'kbth-kit', 'data-kb': 'theme-kit', onClick: () => { try { kitSeam.openKit(sel.pack) } catch (e) { setNote(kt('Le kit de départ ne s’ouvre pas. Réessaie.', 'The starter kit does not open. Try again.')) } } }, hubIcon(HUB_PLUS, 14), kt('Kit de départ', 'Starter kit'))),
           h('div', { className: 'kbth-hubhd' },
             h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name), mine ? null : h('span', { className: 'kbth-peek' }, kt('Aperçu', 'Preview'))), h('span', null, words.tag)),
-            h('div', { className: 'kbth-devs', role: 'group', 'aria-label': kt('Appareil montré', 'Device shown') }, HUB_DEVICES.map(([id, d]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-device', 'data-id': id, 'aria-pressed': device === id ? 'true' : 'false', onClick: () => setDevice(id) }, hubIcon(d, 16), id === 'phone' ? kt('Téléphone', 'Phone') : kt('Ordinateur', 'Computer')))),
+            hubDevices(device, setDevice),
             h('div', { className: 'kbth-hubact' },
               themeCanUndo() ? h('button', { type: 'button', className: 'kbth-undo', 'data-kb': 'theme-undo', disabled: busy, onClick: undo }, kt('Annuler', 'Undo')) : null,
               main),
             h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-note' }, note)),
           h('div', { className: 'kbth-stage' },
             h(ThemePreview, { theme: sel, device, screen, onScreen: setScreen }),
-            h('div', { className: 'kbth-screens', role: 'group', 'aria-label': kt('Écran montré', 'Screen shown') }, PV_SCREENS[device].map((id) => h('button', { key: id, type: 'button', 'data-kb': 'theme-screen', 'data-id': id, 'aria-pressed': screen === id ? 'true' : 'false', onClick: () => setScreen(id) }, pvScreenName(id))))))
+            hubScreens(device, screen, setScreen)))
       }
 
-      /** Settings › Theme: the themes first; the editor (every setting) behind « Personnaliser » and the settings search. */
-      function ThemeSection (props) {
-        const [editor, setEditor] = React.useState(false)
+      // ══════════════════════════════════════════════════════════════════════
+      // 5e. « PERSONNALISER » — the theme on, changed in place: whole styles, six folded rows and the drawn app, where a
+      //     click on a part opens its row. Every change is a setting of this page (`S`), the animation store or a menu,
+      //     so the editor behind « Plus de réglages » shows the same thing.
+      // ══════════════════════════════════════════════════════════════════════
+      /** The eight colours offered: [hex, French, English]. */
+      const PE_COLORS = Object.freeze([['#e5483b', 'Rouge', 'Red'], ['#c25e0a', 'Brique', 'Brick'], ['#f59e0b', 'Orange', 'Orange'], ['#1b7f76', 'Sarcelle', 'Teal'], ['#22c55e', 'Vert', 'Green'], ['#3b82f6', 'Bleu', 'Blue'], ['#6c4df6', 'Violet', 'Purple'], ['#c2255c', 'Framboise', 'Raspberry']])
+      /** The three corner shapes: [id, French value, English value, French button, English button]. */
+      const PE_SHAPES = Object.freeze([['sharp', 'Coins nets', 'Sharp corners', 'Nets', 'Sharp'], ['standard', 'Coins normaux', 'Regular corners', 'Normaux', 'Regular'], ['soft', 'Coins ronds', 'Round corners', 'Ronds', 'Round']])
+      /** The backgrounds offered here, under a short name (every one is in the editor); the one on is added when it is another. */
+      const PE_WALLS = Object.freeze([
+        { id: 'none', fr: 'Aucun', en: 'None' }, { id: 'carreaux', fr: 'Carreaux', en: 'Grid' }, { id: 'points', fr: 'Points', en: 'Dots' }, { id: 'peche', fr: 'Pêche', en: 'Peach' },
+        { id: 'menthe', fr: 'Menthe', en: 'Mint' }, { id: 'aurore', fr: 'Aurore', en: 'Aurora' }, { id: 'ocean', fr: 'Océan', en: 'Ocean' }, { id: 'iespace', fr: 'Espace', en: 'Space' }
+      ])
+      const peWallName = (id) => { const short = PE_WALLS.find((x) => x.id === id); if (short !== undefined) return kt(short.fr, short.en); const w = WPS.find((x) => x.id === id); return w === undefined ? id : w.name }
+      /** What a style of the editor also sets and one chosen here leaves alone: the person's text size and the pills under the message box. */
+      const PE_KEEPS = Object.freeze(['fs', 'wgSessions', 'wgChanges', 'wgUsage'])
+      /** A style as chosen here: its look and its waiting animation. */
+      const peStyle = (v) => { const p = stVibePatch(v); const state = { ...p.state }; PE_KEEPS.forEach((k) => { delete state[k] }); return { state, loop: p.loop } }
+      const peStyleOn = (S, v) => { const p = peStyle(v); return Object.keys(p.state).every((k) => settingText(S[k]) === settingText(p.state[k])) && ld.S.sel.length === 1 && ld.S.sel[0] === v.think && ld.S.pack === v.pack }
+      /** What a theme looks like before the person changes it: a trade's own look, else Kybernos's (light or dark then stays the person's). */
+      const peOwnLook = (t) => {
+        const look = t.kind === 'trade' ? tradeLook(t) : lookOf(DEF)
+        if (t.kind !== 'trade') delete look.mode
+        return look
+      }
+      /** Is the waiting animation one a style set (and not the person's own choice)? */
+      const peStyledLoop = () => ST_VIBES.some((v) => ld.S.sel.length === 1 && ld.S.sel[0] === v.think && ld.S.pack === v.pack)
+      /** Does state `S` still look like theme `t` came? */
+      const peIsOwn = (t, S) => {
+        const own = peOwnLook(t)
+        return Object.keys(own).every((k) => settingText(S[k]) === settingText(own[k])) && !peStyledLoop()
+      }
+      const peLoop = (loop) => { if (settingText({ sel: ld.S.sel, pack: ld.S.pack }) !== settingText({ sel: loop.sel, pack: loop.pack })) ldSet({ sel: loop.sel.slice(), pack: loop.pack }) }
+      /** The rows of theme `t`'s menu, each shown or not: Cowork's is the person's own menu; a short one is the theme's, less the rows the person put away. */
+      const peMenuRows = (t) => {
+        const rows = menuRows()
+        if (t.id === 'cowork') return menuView(lib.menu, rows)
+        const hidden = themeHidden(t.id)
+        return menuView(themeArrangement(t, []), rows).filter((r) => r.shown).map((r) => ({ ...r, shown: hidden.indexOf(r.id) < 0 }))
+      }
+      /** Shows or hides a menu row of theme `t`; false when the change could not be kept. */
+      const peShowRow = (t, id, shown) => {
+        if (t.id !== 'cowork') return themeHide(t.id, themeHidden(t.id).filter((x) => x !== id).concat(shown ? [] : [id]))
+        const next = menuEdit(lib.menu, menuRows(), (list) => { const x = list.find((y) => y.id === id); if (x !== undefined) x.shown = shown })
+        if (next !== undefined) menuUse(next)
+        return next !== undefined
+      }
+      /** Everything « Personnaliser » can change in the state: the look on screen (light or dark as the engine really holds it) and the text size. */
+      const peNow = () => ({ ...themeSnapshot(), fs: readState().fs })
+      const peUntouched = (t) => { const now = peNow(); return peIsOwn(t, now) && now.fs === DEF.fs && (t.id === 'cowork' ? lib.menu === null : themeHidden(t.id).length === 0) }
+      /** Everything one change here can move, as text: what « Annuler » puts back. */
+      const peSnapshot = (t) => JSON.stringify({ look: peNow(), loop: { sel: ld.S.sel, pack: ld.S.pack }, menu: t.id === 'cowork' ? lib.menu : themeHidden(t.id) })
+      const peRestore = (t, text) => {
+        const was = JSON.parse(text)
+        if (!themeWear(was.look)) return false
+        peLoop(was.loop)
+        if (t.id !== 'cowork') return themeHide(t.id, was.menu)
+        menuUse(was.menu)
+        return true
+      }
+      /** The theme's own look and waiting animation again; with `all` (« Réinitialiser ») the usual text size and its whole menu too. A general theme says nothing
+       *  of light or dark: `mode`, the one the person last chose, comes back with it (a style tried in between set its own). */
+      const peWearOwn = (t, all, mode) => {
+        const look = peOwnLook(t)
+        if (look.mode === undefined && typeof mode === 'string') look.mode = mode
+        if (!themeWear(all === true ? { ...look, fs: DEF.fs } : look)) return false
+        if (peStyledLoop()) peLoop(LD_DEF)
+        if (all !== true) return true
+        if (t.id !== 'cowork') return themeHide(t.id, [])
+        menuUse(null)
+        return true
+      }
+      /** « Me surprendre » here: a colour, light or dark, letters and corners, drawn among the ones offered. */
+      const peSurprise = () => {
+        const draw = (list) => list[Math.floor(Math.random() * list.length)]
+        return { skin: 'custom', ov: {}, acc: draw(PE_COLORS)[0], mode: draw(['light', 'dark']), fontText: draw(ST_FONTS)[0], radius: draw(PE_SHAPES)[0] }
+      }
+      /** The three tones a style tile shows (its side, its page and its accent), the ones the drawing of that look wears. */
+      const peTones = (look) => {
+        const v = previewPaint({ ...readState(), ...look }).vars
+        return { side: v['--pv-side'], base: v['--pv-base'], acc: v['--pv-acc'] }
+      }
+      const PE_DOTS = 'M5 12h.01M12 12h.01M19 12h.01'
+      const PE_DOWN = 'M6 9l6 6 6-6'
+
+      function ThemeCustom (props) {
+        const [, bump] = React.useReducer((x) => x + 1, 0)
+        React.useEffect(() => themesSeam.subscribe(bump), [])
+        React.useEffect(() => { lib.subs.add(bump); libPull(true); return () => { lib.subs.delete(bump) } }, [])
         React.useEffect(() => {
-          const open = () => setEditor(true)
+          const reg = menuRegistry()
+          if (reg === null || typeof reg.subscribe !== 'function') return undefined
+          let off = null
+          try { off = reg.subscribe(() => bump()) } catch (e) { off = null }
+          return () => { try { if (typeof off === 'function') off() } catch (e) { /* already detached */ } }
+        }, [])
+        const t = themeById(activeThemeId())
+        const [open, setOpen] = React.useState(null)
+        const [more, setMore] = React.useState(false)
+        const [note, setNote] = React.useState('')
+        const [device, setDevice] = React.useState(hubFirstDevice)
+        const [wanted, setScreen] = React.useState('start')
+        const screen = PV_SCREENS[device].indexOf(wanted) >= 0 ? wanted : 'start'
+        const history = React.useRef([])
+        // Light or dark as the person last chose it (here, or before coming): a style tried in between does not change it.
+        const ownMode = React.useRef(readState().mode)
+        const rowsBox = React.useRef(null)
+        // Assistant has nothing to change here: a choice made elsewhere sends the person back to the themes. Another theme starts a history of its own.
+        React.useEffect(() => { history.current = []; if (t.id === 'assistant') props.done() }, [t.id])
+        // A row opened from the drawing comes into view.
+        React.useEffect(() => {
+          if (open === null || rowsBox.current === null) return
+          const row = rowsBox.current.querySelector('[data-kb="theme-row"][data-id="' + open + '"]')
+          if (row !== null && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
+        }, [open])
+        // While the actions are open, Escape closes them and nothing else (not the Settings behind), and so does a press outside them. In a small window the veil
+        // closes them on the click that ends the tap, so that nothing under it is pressed by the same tap.
+        React.useEffect(() => {
+          if (!more) return undefined
+          const key = (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); setMore(false) }
+          const down = (e) => {
+            const to = e.target
+            if (to !== null && typeof to.closest === 'function' && to.closest('.kbth-pe-pop,.kbth-pe-veil,[data-kb="theme-actions-open"]') !== null) return
+            setMore(false)
+          }
+          document.addEventListener('keydown', key, true)
+          document.addEventListener('mousedown', down)
+          return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', down) }
+        }, [more])
+        const words = themeWords(t.id)
+        const S = readState()
+        const dark = S.mode === 'dark' || (S.mode !== 'light' && schemeSombre(S))
+        const own = peOwnLook(t)
+        const notKept = () => kt('Ce réglage n’a pas été gardé. Réessaie.', 'This setting was not kept. Try again.')
+        /** One change: made, then said (`done`) or said that it was not kept; remembered for « Annuler » only when it moved something. */
+        const step = (fn, done) => {
+          const before = peSnapshot(t)
+          const ok = fn() !== false
+          if (peSnapshot(t) !== before) {
+            history.current.push(before)
+            if (history.current.length > 40) history.current.shift()
+          }
+          setMore(false)
+          setNote(ok ? (done || '') : notKept())
+          bump()
+        }
+        const set = (patch) => step(() => seamApply(seamCtx, patch) === null)
+        const undo = () => {
+          const last = history.current.pop()
+          setMore(false)
+          if (last === undefined) return
+          const back = peRestore(t, last)
+          if (!back) history.current.push(last)
+          setNote(back ? kt('Dernier changement annulé', 'Last change undone') : notKept())
+          bump()
+        }
+        const style = (v) => step(() => { const p = peStyle(v); if (seamApply(seamCtx, p.state) !== null) return false; peLoop(p.loop); return true })
+        const keep = () => {
+          setMore(false)
+          const rec = libAdd(kt('Mon look', 'My look'), 'me', presetFromState(readState(), { font: true, radius: true, icons: true, chat: true, glass: true }))
+          setNote(rec === null
+            ? kt('Tes styles sont au maximum. Supprimes-en un dans « Plus de réglages ».', 'Your styles are full. Delete one under “More settings”.')
+            : kt('Look gardé sous « ' + rec.name + ' »', 'Look kept as “' + rec.name + '”'))
+          bump()
+        }
+
+        const pressed = (on) => (on ? 'true' : 'false')
+        const tile = (id, name, look, on, tap) => {
+          const tones = peTones(look)
+          return h('button', { key: id, type: 'button', className: 'kbth-pe-sty', 'data-kb': 'theme-style', 'data-id': id, 'aria-pressed': pressed(on), onClick: tap },
+            h('i', { 'aria-hidden': 'true' }, h('u', { style: { background: tones.side } }), h('s', { style: { background: tones.base } }, h('em', { style: { background: tones.acc } }))),
+            h('span', null, name))
+        }
+        const styles = h('div', { className: 'kbth-pe-styles', role: 'group', 'aria-label': 'Styles' },
+          tile('theme', kt('D’origine', 'Original'), own, peIsOwn(t, S), () => step(() => peWearOwn(t, false, ownMode.current))),
+          ST_VIBES.map((v) => tile(v.id, kt(v.fr, v.en).replace(/ \(.*\)$/, ''), peStyle(v).state, peStyleOn(S, v), () => style(v))),
+          h('button', { type: 'button', className: 'kbth-pe-sty is-add', 'data-kb': 'theme-keep', title: kt('Garder ce look', 'Keep this look'), onClick: keep }, h('i', { 'aria-hidden': 'true' }, hubIcon(HUB_PLUS, 18)), h('span', null, kt('Garder', 'Keep'))))
+
+        const seg = (items, current, tap) => h('div', { className: 'kbth-pe-seg' }, items.map(([id, label]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-value', 'data-id': id, 'aria-pressed': pressed(id === current), onClick: () => tap(id) }, label)))
+        const row = (id, label, value, body) => h('div', { key: id, className: 'kbth-pe-row', 'data-kb': 'theme-row', 'data-id': id },
+          h('button', { type: 'button', className: 'kbth-pe-rh', 'aria-expanded': pressed(open === id), onClick: () => setOpen(open === id ? null : id) },
+            h('span', { className: 'kbth-pe-lab' }, label), h('span', { className: 'kbth-pe-val' }, value), hubIcon(PE_DOWN, 15)),
+          open === id ? h('div', { className: 'kbth-pe-rb' }, body()) : null)
+
+        const accent = (typeof S.acc === 'string' ? S.acc : peTones({}).acc).toLowerCase()
+        const colour = PE_COLORS.find((c) => c[0] === accent)
+        const colourName = settingText(S.acc) === settingText(own.acc) ? kt('Du thème', 'From the theme') : (colour !== undefined ? kt(colour[1], colour[2]) : kt('Autre', 'Other'))
+        const font = ST_FONTS.find((f) => f[0] === S.fontText)
+        const fontName = font !== undefined ? kt(font[1], font[2]) : (FONTS.find((f) => f.id === S.fontText) || FONTS[0]).name
+        const offered = PE_WALLS.map((w) => w.id)
+        const walls = offered.concat(offered.indexOf(S.wp) < 0 ? [S.wp] : []).map((id) => WPS.find((w) => w.id === id)).filter((w) => w !== undefined)
+        const menu = peMenuRows(t)
+        // « Nouveau chat » is always the first line of a menu: counted, and never put away.
+        const lines = 1 + menu.filter((r) => r.shown).length
+        const menuLine = (id, name, icon, shown, tap) => h('button', { key: id, type: 'button', className: 'kbth-pe-line', role: 'switch', 'data-kb': 'theme-menu-switch', 'data-id': id, 'aria-checked': pressed(shown), disabled: tap === null, onClick: tap === null ? undefined : tap }, icon, h('span', { className: 'kbth-pe-lab' }, name), h('i', { 'aria-hidden': 'true' }))
+        const shape = PE_SHAPES.find((x) => x[0] === S.radius) || PE_SHAPES[1]
+        const rows = h('div', { className: 'kbth-pe-rows', ref: rowsBox },
+          row('accent', kt('Couleur', 'Colour'), [h('i', { key: 'dot', className: 'kbth-pe-dot', style: { background: accent } }), colourName],
+            () => h('div', { className: 'kbth-pe-dots' }, PE_COLORS.map((c) => h('button', { key: c[0], type: 'button', 'data-kb': 'theme-value', 'data-id': c[0], style: { background: c[0] }, 'aria-label': kt(c[1], c[2]), title: kt(c[1], c[2]), 'aria-pressed': pressed(accent === c[0]), onClick: () => set({ acc: c[0] }) })))),
+          row('mode', kt('Clair ou sombre', 'Light or dark'), dark ? kt('Sombre', 'Dark') : kt('Clair', 'Light'),
+            () => seg([['light', kt('Clair', 'Light')], ['dark', kt('Sombre', 'Dark')]], dark ? 'dark' : 'light', (mode) => { ownMode.current = mode; set({ mode }) })),
+          row('letters', kt('Lettres', 'Letters'), fontName, () => [
+            h(React.Fragment, { key: 'font' }, seg(ST_FONTS.map((f) => [f[0], kt(f[1], f[2])]), S.fontText, (fontText) => set({ fontText }))),
+            device !== 'computer' ? null : h(React.Fragment, { key: 'size' }, seg(ST_SIZES.map((z) => [z[0], kt(z[2], z[3])]), ST_SIZE_ID(S.fs), (id) => set({ fs: ST_SIZES.find((z) => z[0] === id)[1] })))
+          ]),
+          row('wall', kt('Arrière-plan', 'Background'), peWallName(S.wp), () => h('div', { className: 'kbth-pe-walls' }, walls.map((w) => h('button', { key: w.id, type: 'button', 'data-kb': 'theme-value', 'data-id': w.id, 'aria-pressed': pressed(w.id === S.wp), onClick: () => set({ wp: w.id }) },
+            h('i', { 'aria-hidden': 'true', style: { background: w.id === 'none' ? peTones({}).base : w.css } }), h('span', null, peWallName(w.id)))))),
+          row('menu', 'Menu', lines + ' ' + (lines > 1 ? kt('lignes', 'rows') : kt('ligne', 'row')), () => [
+            menuLine('new-chat', kt('Nouveau chat', 'New chat'), h('span', { key: 'ic', className: 'kbth-pv-ic' }, pvIc('plus', 16)), true, null),
+            menu.map((r) => menuLine(r.id, r.name, h(React.Fragment, { key: 'ic' }, pvRowIcon(S, r)), r.shown, () => { step(() => peShowRow(t, r.id, !r.shown)); if (device === 'phone') setScreen('menu') })),
+            menu.length > 0 ? null : h('p', { key: 'none', className: 'kbth-pe-none' }, kt('Les autres lignes apparaissent ici dès que Kybernos affiche son menu.', 'The other rows appear here as soon as Kybernos shows its menu.'))
+          ]),
+          row('shape', kt('Forme', 'Shape'), kt(shape[1], shape[2]), () => seg(PE_SHAPES.map((x) => [x[0], kt(x[3], x[4])]), S.radius, (radius) => set({ radius }))))
+
+        const item = (kb, label, tap, off) => h('button', { type: 'button', 'data-kb': kb, disabled: off === true, onClick: () => tap() }, label)
+        const veil = !more ? null : h('div', { className: 'kbth-pe-veil', 'aria-hidden': 'true', onClick: () => setMore(false) })
+        // A dialog and not a menu: the phone plugin turns every menu into a sheet of its own and takes the levels of the boxes around it away, so its header
+        // came over these Settings. A dialog is left where it is drawn, and Back still closes it (an Escape).
+        const pop = !more ? null : h('div', { className: 'kbth-pe-pop', role: 'dialog', 'aria-label': kt('Plus d’actions', 'More actions'), 'data-kb': 'theme-actions' },
+          item('theme-act-keep', kt('Garder ce look…', 'Keep this look…'), keep),
+          item('theme-act-undo', kt('Annuler', 'Undo'), undo, history.current.length === 0),
+          item('theme-act-reset', kt('Réinitialiser', 'Reset'), () => step(() => peWearOwn(t, true, ownMode.current), kt('Revenu au thème d’origine', 'Back to the original theme')), peUntouched(t)),
+          h('hr'),
+          item('theme-act-surprise', kt('Me surprendre', 'Surprise me'), () => step(() => seamApply(seamCtx, peSurprise()) === null)),
+          item('theme-act-gallery', kt('Galerie de styles', 'Style gallery'), () => props.openEditor('galerie')),
+          item('theme-act-import', kt('Importer…', 'Import…'), () => props.openEditor('partage')))
+
+        return h('div', { className: 'kbth-hub kbth-pe', 'data-kb': 'theme-custom', 'data-theme-picked': t.id },
+          h('div', { className: 'kbth-hubtop' },
+            h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-custom-back', onClick: props.done }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
+            h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-actions-open', 'aria-haspopup': 'dialog', 'aria-expanded': pressed(more), 'aria-label': kt('Plus d’actions', 'More actions'), title: kt('Plus d’actions', 'More actions'), onClick: () => setMore(!more) }, hubIcon(PE_DOTS, 18)),
+            h('h2', { className: 'kbth-hubttl' }, kt('Personnaliser', 'Customize')),
+            veil, pop),
+          h('div', { className: 'kbth-tlist' },
+            h('h3', { className: 'kbth-tlab' }, 'Styles'),
+            styles,
+            rows,
+            h('button', { type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-more-settings', onClick: () => props.openEditor() }, hubIcon(HUB_PLUS, 15), kt('Plus de réglages', 'More settings'))),
+          h('div', { className: 'kbth-hubhd' },
+            h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name)), h('span', null, words.tag)),
+            hubDevices(device, (id) => { setDevice(id); setOpen(null) }),
+            h('div', { className: 'kbth-hubact' }, h('button', { type: 'button', className: 'kbth-pe-done', 'data-kb': 'theme-custom-done', onClick: props.done }, kt('Terminé', 'Done'))),
+            h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-custom-note' }, note)),
+          h('div', { className: 'kbth-stage' },
+            h(ThemePreview, { theme: t, device, screen, onScreen: setScreen, onZone: device === 'computer' ? (zone) => { setMore(false); setOpen(zone) } : undefined }),
+            hubScreens(device, screen, setScreen)))
+      }
+
+      /** Settings › Theme: the themes first, « Personnaliser » for the one on, and the editor (every setting) behind « Plus de réglages » and the settings search. */
+      function ThemeSection (props) {
+        // { page: 'hub' | 'custom' | 'editor', tab: the editor tab asked for }
+        const [view, setView] = React.useState({ page: 'hub' })
+        const go = (page, tab) => setView({ page, tab })
+        React.useEffect(() => {
+          const open = () => go('editor')
           window.addEventListener('kb-theme-editor', open)
           return () => window.removeEventListener('kb-theme-editor', open)
         }, [])
-        if (!editor) return h(ThemeHub, { openEditor: () => setEditor(true) })
+        if (view.page === 'hub') return h(ThemeHub, { customize: () => go('custom') })
+        if (view.page === 'custom') return h(ThemeCustom, { done: () => go('hub'), openEditor: (tab) => go('editor', typeof tab === 'string' ? tab : undefined) })
         return h('div', { className: 'kbth-editor' },
-          h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-to-hub', onClick: () => setEditor(false) }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
-          h(Page, props))
+          h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-to-hub', onClick: () => go('hub') }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
+          h(Page, { ...props, start: view.tab }))
       }
 
       // ══════════════════════════════════════════════════════════════════════
@@ -7066,6 +7437,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           seamTemplate, seamTemplateMenu, seamApplyInput,
           THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
           PV_SIZE, PV_SCREENS, PV_ENGINE, PV_CARDS, PV_CARDS_FULL, PV_PRES_KEYS, lookFor, themeArrangement, previewRows, previewState, previewPres, previewPaint, previewData, ThemePreview,
+          PE_COLORS, PE_SHAPES, PE_WALLS, PE_KEEPS, peStyle, peStyleOn, peOwnLook, peIsOwn, peMenuRows, peShowRow, peUntouched, peSnapshot, peRestore, peWearOwn, peSurprise, peTones, ThemeCustom, hiddenClean, themeRead, themeHidden, themeHide, themeWear,
         },
         apply(ctx) {
           // Tag macOS Electron host so hiddenInset traffic lights get clean top-left sidebar clearance.
