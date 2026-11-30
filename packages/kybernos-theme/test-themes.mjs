@@ -405,6 +405,29 @@ section('« Personnaliser »: what a change moves, and what puts it back')
   T.themeWear(T.peStyle(dev).state)
   check('after a dark style, « D’origine » gives a general theme the light or dark the person had chosen', T.readState().mode === 'dark' && T.peWearOwn(T.themeById('cowork'), false, 'light') === true && T.readState().mode === 'light')
   check('...and a trade keeps its own', T.peWearOwn(T.themeById('droit'), false, 'light') === true && T.readState().mode === 'dark')
+
+  // The phone: the settings of each screen of the drawing.
+  const valuesOf = (w) => (w.opts === undefined ? [w.on, w.off] : w.opts.map((o) => o[0]))
+  check('every phone setting is offered once, beside one screen of the drawn phone, two or three first', json(Object.keys(T.PRES_SCREENS)) === json(T.PV_SCREENS.phone) && json([...T.PRES_KEYS].sort()) === json([...T.PV_PRES_KEYS].sort()) && Object.values(T.PRES_SCREENS).every((x) => x.keys.length >= 2 && x.keys.length <= 3) && T.PRES_SCREENS.settings.rest.length === 4, T.PRES_KEYS)
+  const odd = T.PRES_KEYS.filter((k) => json(valuesOf(T.PE_PRES[k]).sort()) !== json([...T.ENUMS[k]].sort()))
+  check('...each with exactly the values the page stores', odd.length === 0 && Object.keys(T.PE_PRES).length === T.PRES_KEYS.length, odd)
+  fresh({}, 'simple', 'droit')
+  const droit = T.themeById('droit')
+  const shownOn = () => T.previewPres(droit, T.readState()).rowsLayout
+  // The page as the short display marks it, on a small screen: the only place its phone preset applies.
+  const marks = document.documentElement.classList
+  win.matchMedia = () => ({ matches: true })
+  document.documentElement.classList = { ...marks, contains: (c) => c === 'kb-simple' }
+  const asked = [shownOn(), T.presTokens(T.readState()).indexOf('rows-inline') >= 0]
+  const untouched = T.peSnapshot(droit)
+  check('a setting chosen at its usual value wins over what the short display asks for, in the drawing and on the page', T.pePick('rowsLayout', T.DEF.rowsLayout) === true && json(asked) === json(['inline', true]) && shownOn() === 'stacked' && T.presTokens(T.readState()).indexOf('rows-inline') < 0 && json(T.readState().presMine) === json(['rowsLayout']))
+  delete win.matchMedia
+  document.documentElement.classList = marks
+  check('...it counts as a change, and « D’origine » keeps it', T.peUntouched(droit) === false && T.peWearOwn(droit, false) === true && shownOn() === 'stacked')
+  check('« Annuler » puts the phone settings back', T.peRestore(droit, untouched) === true && T.peSnapshot(droit) === untouched && shownOn() === 'inline')
+  T.pePick('rating', 'stars')
+  check('« Réinitialiser » forgets them', T.peWearOwn(droit, true) === true && T.readState().rating === T.DEF.rating && T.readState().presMine.length === 0 && T.peUntouched(droit) === true)
+  check('the list of chosen settings is cleaned; no theme carries it nor the settings', json(T.valeursValides({ presMine: ['rating', 'nope', 5, 'rating', 'tabsNav'] }).presMine) === json(['rating', 'tabsNav']) && !('presMine' in T.valeursValides({ presMine: 'rating' })) && T.PRES_KEYS.concat(['presMine']).every((k) => T.THEME_LOOK_KEYS.indexOf(k) < 0))
   win.__KB_MENU_ENTRIES__ = undefined
 }
 
@@ -486,6 +509,20 @@ section('the page (react-dom/server)')
     const ce = textOf(custom())
     check('English: no French left', !/Personnaliser|Thèmes|Terminé|Garder|Couleur|Clair ou sombre|Lettres|Arrière-plan|lignes|Forme|Plus de réglages|Plus d’actions|D’origine/.test(ce) && /Customize/.test(ce) && /More settings/.test(ce), ce.slice(0, 300))
     LANG = 'kybernos'
+
+    // The same view in a small window: the phone is drawn first, with the settings of its start screen.
+    win.matchMedia = () => ({ matches: true })
+    const p = custom()
+    const ids = (kb) => [...p.matchAll(new RegExp('data-kb="' + kb + '" data-id="([A-Za-z0-9-]+)"', 'g'))].map((m) => m[1]).join()
+    check('beside the phone: the settings of the screen shown, then « Sur cet appareil » and the six rows', ids('theme-screen-settings') === 'start' && ids('theme-pres') === 'newChatCards,composerSize' && ids('theme-row') === 'accent,mode,letters,wall,menu,shape' && p.indexOf('Écran « Nouveau chat »') < p.indexOf('Sur cet appareil') && p.indexOf('Sur cet appareil') > 0)
+    check('...no whole styles nor « Plus de réglages » there, and the start screen has nothing more to unfold', ['theme-style', 'theme-keep', 'theme-more-settings', 'theme-pres-rest'].every((k) => kbs(p).indexOf(k) < 0))
+    check('...a two-value setting is a switch, the others a choice', /role="switch"[^>]*data-kb="theme-pres" data-id="composerSize" aria-checked="false"/.test(p) && /data-id="newChatCards"/.test(p) && /En ligne/.test(p) && /Grande zone pour écrire/.test(p))
+    check('French: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf(p)))
+    LANG = 'en'
+    const pe = textOf(custom())
+    check('English: no French left', !/Écran|Sur cet appareil|Cartes de départ|Grande zone|En ligne|Grille|Cachées/.test(pe) && /On this device/.test(pe) && /Starter cards/.test(pe), pe.slice(0, 300))
+    LANG = 'kybernos'
+    delete win.matchMedia
     win.__KB_MENU_ENTRIES__ = undefined
   }
 }

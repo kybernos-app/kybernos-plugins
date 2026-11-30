@@ -939,6 +939,8 @@ window.__ModuleLoader__.load({
         // offers to make, on a phone: ONE slider of the illustrated cards with « See all » (`slider`, the default: the owner's mock-up of 2026-11-24), all of them in a grid on the page (`grid`), or none (`hidden`).
         // The search is touch comfort (TOUCH_RULES), not a setting of its own.
         drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider',
+        // `presMine`: the phone settings the person chose on « Personnaliser ». Theirs even at the usual value: a display that asks for another one does not win over it (`presIsMine`).
+        presMine: Object.freeze([]),
         // `rating`: how an answer is rated on a phone (the row under it, list item 31): two thumbs (`thumbs`, the default since 2026-11-24: the owner's rule, in Simple AND Complete; up = a 5 sent at once, with the
         // share box shown under it, down = a 1 that opens the sheet) or the five stars (`stars`, a choice). Wider than 600 px: stars, whatever this says.
         rating: 'thumbs',
@@ -962,6 +964,14 @@ window.__ModuleLoader__.load({
       const ENUMS = { glassEffect: ['frosted', 'liquid'], bgFit: ['cover', 'fill', 'center', 'stretch'], radius: ['sharp', 'standard', 'soft'], focusRing: ['accent', 'double', 'thick'], iconSet: ICON_SET_IDS, sideTone: ['auto', 'darker', 'lighter', 'tinted'], shadow: ['none', 'soft'], replyBg: ['none', 'card', 'outline', 'tint'],
         tabsNav: ['tabs', 'list'], rowsLayout: ['stacked', 'inline'], rowsDescription: ['below', 'info'], helpButton: ['boxed', 'bare', 'named'], cardsFrame: ['boxed', 'flat'], chipsStyle: ['pill', 'plain'], groupTitles: ['shown', 'hidden'],
         drawerSize: ['standard', 'large'], drawerPanels: ['shown', 'hidden'], composerSize: ['standard', 'large'], newChatCards: ['slider', 'grid', 'hidden'], rating: ['stars', 'thumbs'], messageSize: ['compact', 'standard', 'large', 'xlarge'], notifCounters: ['shown', 'hidden'] }
+      /** The phone settings « Personnaliser » offers beside each screen of the phone drawn: a few first, `rest` behind « more settings ». */
+      const PRES_SCREENS = Object.freeze({
+        start: Object.freeze({ keys: Object.freeze(['newChatCards', 'composerSize']), rest: Object.freeze([]) }),
+        chat: Object.freeze({ keys: Object.freeze(['messageSize', 'rating']), rest: Object.freeze([]) }),
+        menu: Object.freeze({ keys: Object.freeze(['drawerSize', 'drawerPanels']), rest: Object.freeze([]) }),
+        settings: Object.freeze({ keys: Object.freeze(['rowsLayout', 'rowsDescription', 'helpButton']), rest: Object.freeze(['tabsNav', 'cardsFrame', 'chipsStyle', 'groupTitles']) })
+      })
+      const PRES_KEYS = Object.freeze(Object.keys(PRES_SCREENS).reduce((all, id) => all.concat(PRES_SCREENS[id].keys, PRES_SCREENS[id].rest), []))
       /** Your bubble: one of DSH's own / the accent / a soft tone / a dark one, or any colour (a hex). The three text colours are a hex or null (= the colour of the app). */
       const BUBBLE_CHOICES = ['auto', 'accent', 'soft', 'dark']
       const HEX_KEYS = ['textUser', 'replyColor', 'textReply']
@@ -975,6 +985,7 @@ window.__ModuleLoader__.load({
         BOOLS.forEach((k) => { if (typeof raw[k] === 'boolean') out[k] = raw[k] })
         if (typeof raw.bubbleUser === 'string') { if (BUBBLE_CHOICES.indexOf(raw.bubbleUser) >= 0) out.bubbleUser = raw.bubbleUser; else if (validHex(raw.bubbleUser)) out.bubbleUser = toHex(HEX(raw.bubbleUser)) }
         HEX_KEYS.forEach((k) => { if (raw[k] === null) out[k] = null; else if (typeof raw[k] === 'string' && validHex(raw[k])) out[k] = toHex(HEX(raw[k])) })
+        if (Array.isArray(raw.presMine)) out.presMine = PRES_KEYS.filter((k) => raw.presMine.indexOf(k) >= 0)
         return out
       }
       /** What an imported file is allowed to set: only known keys, of valid type and
@@ -1004,7 +1015,7 @@ window.__ModuleLoader__.load({
       }
 
       // ── Export: the SAME state, in three real formats ─────────────────────────────────────────────
-      const yamlScalaire = (v) => (v === null ? 'null' : (typeof v === 'string' ? JSON.stringify(v) : String(v)))
+      const yamlScalaire = (v) => (v === null ? 'null' : (typeof v === 'string' || Array.isArray(v) ? JSON.stringify(v) : String(v)))
       const exportEtat = (S) => { const o = {}; Object.keys(DEF).forEach((k) => { o[k] = S[k] }); return o }
       /** `format`: 'json' | 'yaml' | 'css'. Returns the text of the file. */
       const exportTexte = (format, S) => {
@@ -1037,7 +1048,7 @@ window.__ModuleLoader__.load({
           if (out.ov === null || typeof out.ov !== 'object') out.ov = {}
           // A damaged stored value (by hand, or by an older version) falls back to the default.
           const ok = valeursValides(s)
-          Object.keys(ENUMS).concat(Object.keys(RANGES), BOOLS, HEX_KEYS, ['bubbleUser']).forEach((k) => { out[k] = ok[k] !== undefined ? ok[k] : DEF[k] })
+          Object.keys(ENUMS).concat(Object.keys(RANGES), BOOLS, HEX_KEYS, ['bubbleUser', 'presMine']).forEach((k) => { out[k] = ok[k] !== undefined ? ok[k] : DEF[k] })
           return out
         } catch (e) { return { ...DEF } }
       }
@@ -1542,10 +1553,12 @@ window.__ModuleLoader__.load({
           return root.classList.contains('kb-kaby')
         } catch (e) { return false }
       }
-      /** The tokens that are on: a person's own setting (anything but the default) wins; the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
+      /** Is phone setting `k` the person's own: anything but the usual value, or the usual one chosen on « Personnaliser » over what a display asks for. */
+      const presIsMine = (S, k) => S[k] !== undefined && (S[k] !== DEF[k] || (Array.isArray(S.presMine) && S.presMine.indexOf(k) >= 0))
+      /** The tokens that are on: a person's own setting wins (`presIsMine`); the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
       const presTokens = (S) => {
         const locked = presSimplePhone() ? lockedPresentation() : {}
-        return PRES_TOKENS.filter((t) => (S[t[0]] !== undefined && S[t[0]] !== DEF[t[0]] ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
+        return PRES_TOKENS.filter((t) => (presIsMine(S, t[0]) ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
       }
       const INFO_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg>'
       let presSeq = 0
@@ -3466,6 +3479,14 @@ body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-ac
 /* The drawing is laid out of the flow: the room it is measured against never depends on the size it was last given. */
 .kbth-pvbox{position:relative;flex:1 1 0;align-self:stretch;min-width:0;min-height:0}
 .kbth-pvsize{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+/* The phone screens before and after the one shown: cut at the edge of the room, dimmed, each on the side its name has in the screen switch (mirrored on a right-to-left page). */
+.kbth-pvpeek{position:absolute;top:50%;overflow:hidden;transform:translateY(-50%);opacity:.34;cursor:pointer;transition:opacity .15s}
+.kbth-pvpeek:hover{opacity:.7}
+.kbth-pvpeek.is-before,[dir="rtl"] .kbth-pvpeek.is-after{left:0;right:auto}
+.kbth-pvpeek.is-after,[dir="rtl"] .kbth-pvpeek.is-before{left:auto;right:0}
+.kbth-pvpeek>.kbth-pv{pointer-events:none}
+.kbth-pvpeek.is-before>.kbth-pv,[dir="rtl"] .kbth-pvpeek.is-after>.kbth-pv{left:auto;right:0;transform-origin:100% 0}
+[dir="rtl"] .kbth-pvpeek.is-before>.kbth-pv{left:0;right:auto;transform-origin:0 0}
 .kbth-devs{grid-area:devs;display:inline-flex;gap:2px;padding:3px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}
 .kbth-screens{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 .kbth-devs button,.kbth-screens button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -3716,6 +3737,15 @@ body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-ac
 .kbth-pe-line{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:0;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 /* The whole line is the switch, and already tall: without these two, the wider tap area a phone adds around every switch hangs on a far box and covers the page. */
 .kbth-pe-line{position:relative}
+/* The settings of a phone screen: one framed list, a switch on its line, a few choices under their name. */
+.kbth-pe-sets{margin-bottom:6px}
+.kbth-pe-sets>*+*{border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-pe-sets>.kbth-pe-set{box-sizing:border-box;min-height:52px;padding:8px 12px 8px 14px;border-radius:0;font-weight:600}
+.kbth-pe-set.is-choice{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;font-size:14px}
+.kbth-pe-set.is-choice b{font-weight:600}
+.kbth-pe-set .kbth-pe-seg{gap:5px}
+.kbth-pe-set .kbth-pe-seg button{padding:0 10px}
+.kbth-pe-here{margin-top:14px}
 .kbth-pe .kbth-pe-line::before{content:none}
 .kbth-pe-line>.kbth-pv-ic{color:var(--dsw-alias-label-secondary)}
 .kbth-pe-line>i{position:relative;flex:none;width:44px;height:26px;border-radius:99px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-label-primary) 28%,transparent)}
@@ -6754,7 +6784,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const previewPres = (t, S) => {
         const asked = t.pref === 'complete' ? {} : lockedPresentation()
         const out = {}
-        PV_PRES_KEYS.forEach((k) => { out[k] = S[k] !== undefined && S[k] !== DEF[k] ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
+        PV_PRES_KEYS.forEach((k) => { out[k] = presIsMine(S, k) ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
         return out
       }
       /** The colours, letters and corners of a state, as the variables the drawing reads. */
@@ -6986,11 +7016,16 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         return h('div', { className: 'kbth-pv-mob' }, h('div', { className: 'kbth-pv-scr' + (screen === 'menu' ? ' is-menu' : '') }, wall, pvStatus(), body, h('span', { className: 'kbth-pv-home' })))
       }
 
-      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. With `onZone`, the computer drawing says which part was clicked. */
+      /** The room a side screen needs to be worth drawing, and the gap it leaves to the phone, in pixels of the page. */
+      const PV_PEEK_MIN = 90
+      const PV_PEEK_GAP = 34
+      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. With `onZone`, the computer drawing says which part was clicked.
+       *  Where there is room, the phone shows the screens before and after beside it, dimmed: a click brings one forward. */
       function ThemePreview (props) {
         const { theme: t, device, screen } = props
         const box = React.useRef(null)
         const [scale, setScale] = React.useState(null)
+        const [room, setRoom] = React.useState(0)
         const [packs, setPacks] = React.useState(() => packsKept || [])
         React.useEffect(() => {
           let on = true
@@ -7001,7 +7036,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         React.useEffect(() => {
           const el = box.current
           if (el === null) return undefined
-          const fit = () => { if (el.clientWidth > 0 && el.clientHeight > 0) setScale(Math.min(1, (el.clientWidth - 4) / w, (el.clientHeight - 4) / ht)) }
+          const fit = () => { if (el.clientWidth > 0 && el.clientHeight > 0) { setScale(Math.min(1, (el.clientWidth - 4) / w, (el.clientHeight - 4) / ht)); setRoom(el.clientWidth) } }
           fit()
           if (typeof ResizeObserver !== 'function') return undefined
           const seen = new ResizeObserver(fit)
@@ -7021,10 +7056,21 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           if (el !== null) props.onScreen(el.getAttribute('data-go'))
         }
         const k = scale === null ? 1 : scale
+        const side = (room - w * k) / 2 - PV_PEEK_GAP
+        const sideScale = k * 0.84
+        // Drawn only: the screen switch under the drawing is the way for a keyboard.
+        const peek = (where, step) => {
+          const other = PV_SCREENS[device][PV_SCREENS[device].indexOf(screen) + step]
+          if (device !== 'phone' || scale === null || other === undefined || side < PV_PEEK_MIN) return null
+          return h('div', { className: 'kbth-pvpeek is-' + where, 'data-kb': 'theme-peek', 'data-id': other, 'aria-hidden': 'true', title: pvScreenName(other), onClick: () => props.onScreen(other), style: { width: Math.round(Math.min(side, w * sideScale)) + 'px', height: Math.round(ht * sideScale) + 'px' } },
+            h('div', { className: 'kbth-pv', style: { ...paint.vars, width: w + 'px', height: ht + 'px', transform: 'scale(' + sideScale + ')' } }, pvPhone({ ...v, screen: other })))
+        }
         return h('div', { className: 'kbth-pvbox', ref: box },
+          peek('before', -1),
           h('div', { className: 'kbth-pvsize', style: { width: Math.round(w * k) + 'px', height: Math.round(ht * k) + 'px', visibility: scale === null ? 'hidden' : 'visible' } },
             h('div', { className: 'kbth-pv', 'data-kb': 'theme-preview', 'data-device': device, 'data-screen': screen, 'data-theme': t.id, 'data-scheme': paint.dark ? 'dark' : 'light', 'aria-hidden': 'true', onClick: go, style: { ...paint.vars, width: w + 'px', height: ht + 'px', transform: 'scale(' + k + ')' } },
-              device === 'phone' ? pvPhone(v) : pvComputer(v))))
+              device === 'phone' ? pvPhone(v) : pvComputer(v))),
+          peek('after', 1))
       }
 
       // ══════════════════════════════════════════════════════════════════════
@@ -7194,23 +7240,27 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
       /** Everything « Personnaliser » can change in the state: the look on screen (light or dark as the engine really holds it) and the text size. */
       const peNow = () => ({ ...themeSnapshot(), fs: readState().fs })
-      const peUntouched = (t) => { const now = peNow(); return peIsOwn(t, now) && now.fs === DEF.fs && (t.id === 'cowork' ? lib.menu === null : themeHidden(t.id).length === 0) }
+      const peUntouched = (t) => {
+        const now = peNow()
+        const S = readState()
+        return peIsOwn(t, now) && now.fs === DEF.fs && S.presMine.length === 0 && PRES_KEYS.every((k) => S[k] === DEF[k]) && (t.id === 'cowork' ? lib.menu === null : themeHidden(t.id).length === 0)
+      }
       /** Everything one change here can move, as text: what « Annuler » puts back. */
-      const peSnapshot = (t) => JSON.stringify({ look: peNow(), loop: { sel: ld.S.sel, pack: ld.S.pack }, menu: t.id === 'cowork' ? lib.menu : themeHidden(t.id) })
+      const peSnapshot = (t) => JSON.stringify({ look: peNow(), pres: pePres(readState()), loop: { sel: ld.S.sel, pack: ld.S.pack }, menu: t.id === 'cowork' ? lib.menu : themeHidden(t.id) })
       const peRestore = (t, text) => {
         const was = JSON.parse(text)
-        if (!themeWear(was.look)) return false
+        if (!themeWear({ ...was.look, ...was.pres })) return false
         peLoop(was.loop)
         if (t.id !== 'cowork') return themeHide(t.id, was.menu)
         menuUse(was.menu)
         return true
       }
-      /** The theme's own look and waiting animation again; with `all` (« Réinitialiser ») the usual text size and its whole menu too. A general theme says nothing
+      /** The theme's own look and waiting animation again; with `all` (« Réinitialiser ») the usual text size, the usual phone settings and its whole menu too. A general theme says nothing
        *  of light or dark: `mode`, the one the person last chose, comes back with it (a style tried in between set its own). */
       const peWearOwn = (t, all, mode) => {
         const look = peOwnLook(t)
         if (look.mode === undefined && typeof mode === 'string') look.mode = mode
-        if (!themeWear(all === true ? { ...look, fs: DEF.fs } : look)) return false
+        if (!themeWear(all === true ? { ...look, fs: DEF.fs, ...pePres(DEF) } : look)) return false
         if (peStyledLoop()) peLoop(LD_DEF)
         if (all !== true) return true
         if (t.id !== 'cowork') return themeHide(t.id, [])
@@ -7227,6 +7277,26 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const v = previewPaint({ ...readState(), ...look }).vars
         return { side: v['--pv-side'], base: v['--pv-base'], acc: v['--pv-acc'] }
       }
+      /** The phone settings in plain words: a switch (`on` / `off` are the values it stores) or a few choices `[value, French, English]`. */
+      const PE_PRES = Object.freeze({
+        newChatCards: { fr: 'Cartes de départ', en: 'Starter cards', opts: [['slider', 'En ligne', 'In a row'], ['grid', 'Grille', 'Grid'], ['hidden', 'Cachées', 'Hidden']] },
+        composerSize: { fr: 'Grande zone pour écrire', en: 'Large message box', on: 'large', off: 'standard' },
+        messageSize: { fr: 'Taille du texte', en: 'Text size', opts: [['compact', 'Petit', 'Small'], ['standard', 'Moyen', 'Medium'], ['large', 'Grand', 'Large'], ['xlarge', 'Très grand', 'Very large']] },
+        rating: { fr: 'Noter une réponse', en: 'Rate an answer', opts: [['stars', 'Étoiles', 'Stars'], ['thumbs', 'Pouces', 'Thumbs']] },
+        drawerSize: { fr: 'Grand menu', en: 'Large menu', on: 'large', off: 'standard' },
+        drawerPanels: { fr: 'Lignes en plus', en: 'Extra rows', on: 'shown', off: 'hidden' },
+        rowsLayout: { fr: 'Valeur d’un réglage', en: 'A setting’s value', opts: [['stacked', 'Dessous', 'Below'], ['inline', 'À côté', 'Beside']] },
+        rowsDescription: { fr: 'Explications', en: 'Explanations', opts: [['below', 'Visibles', 'Shown'], ['info', 'Derrière « i »', 'Behind “i”']] },
+        helpButton: { fr: 'Bouton « ? »', en: '“?” button', opts: [['boxed', 'Carré', 'Square'], ['bare', 'Seul', 'Alone'], ['named', '« ? Aide »', '“? Help”']] },
+        tabsNav: { fr: 'Onglets de Kaby', en: 'Kaby’s tabs', opts: [['tabs', 'En haut', 'At the top'], ['list', 'En liste', 'As a list']] },
+        cardsFrame: { fr: 'Cadres autour des cartes', en: 'Frames around cards', on: 'boxed', off: 'flat' },
+        chipsStyle: { fr: 'Contour des pastilles', en: 'Outlined chips', on: 'pill', off: 'plain' },
+        groupTitles: { fr: 'Titres des groupes', en: 'Group titles', on: 'shown', off: 'hidden' }
+      })
+      /** The phone settings of state `S` as the person holds them: each value, and which ones they chose. */
+      const pePres = (S) => PRES_KEYS.reduce((out, k) => { out[k] = S[k]; return out }, { presMine: S.presMine.slice() })
+      /** One phone setting chosen here: kept as the person's own, so that it wins over what a display asks for, even at the usual value. */
+      const pePick = (k, value) => { const mine = readState().presMine; return themeWear({ [k]: value, presMine: PRES_KEYS.filter((x) => x === k || mine.indexOf(x) >= 0) }) }
       const PE_DOTS = 'M5 12h.01M12 12h.01M19 12h.01'
       const PE_DOWN = 'M6 9l6 6 6-6'
 
@@ -7248,6 +7318,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const [device, setDevice] = React.useState(hubFirstDevice)
         const [wanted, setScreen] = React.useState('start')
         const screen = PV_SCREENS[device].indexOf(wanted) >= 0 ? wanted : 'start'
+        // The extra settings of the screen shown, unfolded or not: another screen starts folded.
+        const [rest, setRest] = React.useState(false)
+        const pickScreen = (id) => { setScreen(id); setRest(false) }
         const history = React.useRef([])
         // Light or dark as the person last chose it (here, or before coming): a style tried in between does not change it.
         const ownMode = React.useRef(readState().mode)
@@ -7354,23 +7427,49 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             h('i', { 'aria-hidden': 'true', style: { background: w.id === 'none' ? peTones({}).base : w.css } }), h('span', null, peWallName(w.id)))))),
           row('menu', 'Menu', lines + ' ' + (lines > 1 ? kt('lignes', 'rows') : kt('ligne', 'row')), () => [
             menuLine('new-chat', kt('Nouveau chat', 'New chat'), h('span', { key: 'ic', className: 'kbth-pv-ic' }, pvIc('plus', 16)), true, null),
-            menu.map((r) => menuLine(r.id, r.name, h(React.Fragment, { key: 'ic' }, pvRowIcon(S, r)), r.shown, () => { step(() => peShowRow(t, r.id, !r.shown)); if (device === 'phone') setScreen('menu') })),
+            menu.map((r) => menuLine(r.id, r.name, h(React.Fragment, { key: 'ic' }, pvRowIcon(S, r)), r.shown, () => { step(() => peShowRow(t, r.id, !r.shown)); if (device === 'phone') pickScreen('menu') })),
             menu.length > 0 ? null : h('p', { key: 'none', className: 'kbth-pe-none' }, kt('Les autres lignes apparaissent ici dès que Kybernos affiche son menu.', 'The other rows appear here as soon as Kybernos shows its menu.'))
           ]),
           row('shape', kt('Forme', 'Shape'), kt(shape[1], shape[2]), () => seg(PE_SHAPES.map((x) => [x[0], kt(x[3], x[4])]), S.radius, (radius) => set({ radius }))))
+
+        // Beside the phone: the settings of the screen shown, then the look, which is this device's (the phone keeps its own).
+        const onPhone = device === 'phone'
+        const pres = onPhone ? previewPres(t, S) : null
+        const presRow = (k) => {
+          const w = PE_PRES[k]
+          const label = kt(w.fr, w.en)
+          if (w.opts === undefined) {
+            const on = pres[k] === w.on
+            return h('button', { key: k, type: 'button', className: 'kbth-pe-line kbth-pe-set', role: 'switch', 'data-kb': 'theme-pres', 'data-id': k, 'aria-checked': pressed(on), onClick: () => step(() => pePick(k, on ? w.off : w.on)) }, h('span', { className: 'kbth-pe-lab' }, label), h('i', { 'aria-hidden': 'true' }))
+          }
+          return h('div', { key: k, className: 'kbth-pe-set is-choice', role: 'group', 'aria-label': label, 'data-kb': 'theme-pres', 'data-id': k }, h('b', null, label),
+            seg(w.opts.map((o) => [o[0], kt(o[1], o[2])]), pres[k], (value) => step(() => pePick(k, value))))
+        }
+        const here = PRES_SCREENS[screen]
+        const named = pvScreenName(screen)
+        const screenSettings = !onPhone ? null : [
+          h('h3', { key: 'title', className: 'kbth-tlab' }, kt('Écran « ' + named + ' »', '“' + named + '” screen')),
+          h('div', { key: 'rows', className: 'kbth-pe-rows kbth-pe-sets', 'data-kb': 'theme-screen-settings', 'data-id': screen }, here.keys.concat(rest ? here.rest : []).map(presRow)),
+          here.rest.length === 0 ? null : h('button', { key: 'more', type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-pres-rest', 'aria-expanded': pressed(rest), onClick: () => setRest(!rest) },
+            rest ? kt('− Moins', '− Less') : [h(React.Fragment, { key: 'plus' }, hubIcon(HUB_PLUS, 15)), kt(here.rest.length + ' autres réglages', here.rest.length + ' more settings')]),
+          h('h3', { key: 'device', className: 'kbth-tlab kbth-pe-here' }, kt('Sur cet appareil', 'On this device'))
+        ]
 
         const item = (kb, label, tap, off) => h('button', { type: 'button', 'data-kb': kb, disabled: off === true, onClick: () => tap() }, label)
         const veil = !more ? null : h('div', { className: 'kbth-pe-veil', 'aria-hidden': 'true', onClick: () => setMore(false) })
         // A dialog and not a menu: the phone plugin turns every menu into a sheet of its own and takes the levels of the boxes around it away, so its header
         // came over these Settings. A dialog is left where it is drawn, and Back still closes it (an Escape).
         const pop = !more ? null : h('div', { className: 'kbth-pe-pop', role: 'dialog', 'aria-label': kt('Plus d’actions', 'More actions'), 'data-kb': 'theme-actions' },
-          item('theme-act-keep', kt('Garder ce look…', 'Keep this look…'), keep),
+          onPhone ? null : item('theme-act-keep', kt('Garder ce look…', 'Keep this look…'), keep),
           item('theme-act-undo', kt('Annuler', 'Undo'), undo, history.current.length === 0),
           item('theme-act-reset', kt('Réinitialiser', 'Reset'), () => step(() => peWearOwn(t, true, ownMode.current), kt('Revenu au thème d’origine', 'Back to the original theme')), peUntouched(t)),
-          h('hr'),
-          item('theme-act-surprise', kt('Me surprendre', 'Surprise me'), () => step(() => seamApply(seamCtx, peSurprise()) === null)),
-          item('theme-act-gallery', kt('Galerie de styles', 'Style gallery'), () => props.openEditor('galerie')),
-          item('theme-act-import', kt('Importer…', 'Import…'), () => props.openEditor('partage')))
+          onPhone ? null : [
+            h('hr', { key: 'rule' }),
+            h(React.Fragment, { key: 'looks' },
+              item('theme-act-surprise', kt('Me surprendre', 'Surprise me'), () => step(() => seamApply(seamCtx, peSurprise()) === null)),
+              item('theme-act-gallery', kt('Galerie de styles', 'Style gallery'), () => props.openEditor('galerie')),
+              item('theme-act-import', kt('Importer…', 'Import…'), () => props.openEditor('partage')))
+          ])
 
         return h('div', { className: 'kbth-hub kbth-pe', 'data-kb': 'theme-custom', 'data-theme-picked': t.id },
           h('div', { className: 'kbth-hubtop' },
@@ -7379,18 +7478,19 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             h('h2', { className: 'kbth-hubttl' }, kt('Personnaliser', 'Customize')),
             veil, pop),
           h('div', { className: 'kbth-tlist' },
-            h('h3', { className: 'kbth-tlab' }, 'Styles'),
-            styles,
-            rows,
-            h('button', { type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-more-settings', onClick: () => props.openEditor() }, hubIcon(HUB_PLUS, 15), kt('Plus de réglages', 'More settings'))),
+            onPhone ? [screenSettings, h(React.Fragment, { key: 'look' }, rows)] : [
+              h('h3', { key: 'title', className: 'kbth-tlab' }, 'Styles'),
+              h(React.Fragment, { key: 'look' }, styles, rows),
+              h('button', { key: 'more', type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-more-settings', onClick: () => props.openEditor() }, hubIcon(HUB_PLUS, 15), kt('Plus de réglages', 'More settings'))
+            ]),
           h('div', { className: 'kbth-hubhd' },
             h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name)), h('span', null, words.tag)),
             hubDevices(device, (id) => { setDevice(id); setOpen(null) }),
             h('div', { className: 'kbth-hubact' }, h('button', { type: 'button', className: 'kbth-pe-done', 'data-kb': 'theme-custom-done', onClick: props.done }, kt('Terminé', 'Done'))),
             h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-custom-note' }, note)),
           h('div', { className: 'kbth-stage' },
-            h(ThemePreview, { theme: t, device, screen, onScreen: setScreen, onZone: device === 'computer' ? (zone) => { setMore(false); setOpen(zone) } : undefined }),
-            hubScreens(device, screen, setScreen)))
+            h(ThemePreview, { theme: t, device, screen, onScreen: pickScreen, onZone: device === 'computer' ? (zone) => { setMore(false); setOpen(zone) } : undefined }),
+            hubScreens(device, screen, pickScreen)))
       }
 
       /** Settings › Theme: the themes first, « Personnaliser » for the one on, and the editor (every setting) behind « Plus de réglages » and the settings search. */
@@ -7437,7 +7537,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           seamTemplate, seamTemplateMenu, seamApplyInput,
           THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
           PV_SIZE, PV_SCREENS, PV_ENGINE, PV_CARDS, PV_CARDS_FULL, PV_PRES_KEYS, lookFor, themeArrangement, previewRows, previewState, previewPres, previewPaint, previewData, ThemePreview,
-          PE_COLORS, PE_SHAPES, PE_WALLS, PE_KEEPS, peStyle, peStyleOn, peOwnLook, peIsOwn, peMenuRows, peShowRow, peUntouched, peSnapshot, peRestore, peWearOwn, peSurprise, peTones, ThemeCustom, hiddenClean, themeRead, themeHidden, themeHide, themeWear,
+          PRES_SCREENS, PRES_KEYS, PE_PRES, pePres, pePick, presIsMine, PE_COLORS, PE_SHAPES, PE_WALLS, PE_KEEPS, peStyle, peStyleOn, peOwnLook, peIsOwn, peMenuRows, peShowRow, peUntouched, peSnapshot, peRestore, peWearOwn, peSurprise, peTones, ThemeCustom, hiddenClean, themeRead, themeHidden, themeHide, themeWear,
         },
         apply(ctx) {
           // Tag macOS Electron host so hiddenInset traffic lights get clean top-left sidebar clearance.
