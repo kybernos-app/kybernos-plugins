@@ -576,10 +576,16 @@ console.log('── real I/O ──')
     mkdirSync(join(home, 'kybernos-workers'), { recursive: true })
     writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({ workerId: 'claude-code', driverId: 'claude-code' }))
     const contexts = []
+    const sessionListeners = []
     process.env.DSH_HOME = home
-    apply({ get: (n) => (n === 'systemPrompt' ? { context: (c) => contexts.push(c) } : undefined), effect: (fn) => fn(), inject: () => {} })
+    apply({
+      get: (n) => (n === 'systemPrompt' ? { context: (c) => contexts.push(c) } : undefined),
+      effect: (fn) => fn(),
+      inject: () => {},
+      on: (ev, fn) => { if (ev === 'session/event') sessionListeners.push(fn); return () => {} }
+    })
     if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome
-    const order = (id) => contexts[0].text({ agent: { session: { id } } })
+    const order = (id, extra = {}) => contexts[0].text({ agent: { session: { id } }, session: { id }, ...extra })
     const SEAM = Symbol.for('kybernos.askSessions')
     ok('a chat of the person gets the order to delegate to the active worker', /MANDATORY/.test(order('chat-1')))
     globalThis[SEAM] = { isDoor: (id) => id === 'door-1' }
@@ -587,6 +593,43 @@ console.log('── real I/O ──')
     globalThis[SEAM] = { isDoor: () => { throw new Error('boom') } }
     ok('a seam that throws changes nothing', /MANDATORY/.test(order('chat-1')))
     delete globalThis[SEAM]
+
+    // DSH-06 (worker-order-stays): active-worker.json must not hijack other sessions or turns after switching back to a normal model.
+    writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({
+      workerId: 'claude-code',
+      driverId: 'claude-code',
+      sessionId: 'chat-1',
+      baseProvider: 'kybernos',
+      baseModel: 'glm-4.7',
+      updatedAt: '2026-11-30T10:00:00.000Z'
+    }))
+    ok('session-scoped active worker applies to its owning session with matching base model', /MANDATORY/.test(order('chat-1', { modelSelection: { provider: 'kybernos', model: 'glm-4.7' } })))
+    ok('session-scoped active worker does NOT leak into a different session', order('chat-2', { modelSelection: { provider: 'kybernos', model: 'glm-4.7' } }) === '')
+    ok('switching to a different normal model suppresses the delegation order and clears stale active-worker.json',
+      order('chat-1', { modelSelection: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } }) === ''
+      && existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === false)
+
+    // Recording a model/selection session event clears active-worker.json immediately (even outside the composer picker).
+    writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({
+      workerId: 'claude-code',
+      driverId: 'claude-code',
+      sessionId: 'chat-1'
+    }))
+    ok('host subscribes to session/event to detect normal model switches', sessionListeners.length > 0)
+    for (const fn of sessionListeners) fn({ id: 'chat-2' }, { type: 'model/selection', data: { provider: 'kybernos', model: 'glm-4.7' } })
+    ok('a model/selection event in another session does not erase chat-1 active worker', existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === true)
+    for (const fn of sessionListeners) fn({ id: 'chat-1' }, { type: 'model/selection', data: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } })
+    ok('a model/selection event in the owning session clears active-worker.json and stops prompt injection',
+      existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === false && order('chat-1') === '')
+
+    // P2 #1: reading a legacy active-worker.json without updatedAt must NOT stamp now (which would defeat lastModelSelectionAt > activeMs).
+    writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({
+      workerId: 'claude-code',
+      driverId: 'claude-code',
+      sessionId: 'chat-1'
+    }))
+    ok('legacy active-worker.json without updatedAt is still suppressed after a prior model/selection in the same session',
+      order('chat-1') === '' && existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === false)
   } finally { rmSync(dossier, { recursive: true, force: true }) }
 }
 

@@ -490,7 +490,7 @@ window.__ModuleLoader__.load({
 .kbus-pill.is-warn .kbus-n{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbus-pill.is-err .kbus-n{color:var(--dsw-alias-state-error-primary,#f87171)}
 .kbus-wrap{position:relative;display:inline-flex}
-.kbus-pop{position:absolute;bottom:calc(100% + 10px);left:0;z-index:70;width:min(340px,calc(100vw - 48px));max-height:min(560px,calc(100vh - 180px));overflow-y:auto;text-align:left;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:18px;padding:12px 18px;color:var(--dsw-alias-label-primary,#e8eaec);box-shadow:0 16px 44px rgba(0,0,0,.30);font-size:14px}
+.kbus-pop{position:absolute;bottom:calc(100% + 10px);left:var(--kbus-pop-left,0px);box-sizing:border-box;z-index:70;width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(560px,calc(100vh - 180px));overflow-y:auto;text-align:left;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:18px;padding:12px 18px;color:var(--dsw-alias-label-primary,#e8eaec);box-shadow:0 16px 44px rgba(0,0,0,.30);font-size:14px}
 .kbus-head{display:flex;align-items:center;gap:8px;min-height:32px}
 .kbus-name{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-x{width:30px;height:30px;border:0;background:transparent;border-radius:8px;color:var(--dsw-alias-label-tertiary,#8a9096);cursor:pointer;margin-right:-8px;padding:0}
@@ -498,8 +498,8 @@ window.__ModuleLoader__.load({
 .kbus-pop h3{margin:10px 0 4px;font-size:18px;font-weight:700;line-height:1.25}
 .kbus-pop p{margin:0;font-size:14px;line-height:1.45;color:var(--dsw-alias-label-secondary,#cfd3d6)}
 .kbus-sep{height:1px;background:var(--dsw-alias-border-l1,rgba(255,255,255,.06));margin:12px 0}
-.kbus-lim{display:grid;gap:12px;margin:6px 0 0}
-.kbus-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px}
+.kbus-lim{display:grid;gap:12px;margin:6px 0 0;min-width:0}
+.kbus-r{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-width:0;font-size:13.5px}
 .kbus-r .kbus-v{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,#cfd3d6);white-space:nowrap}
 .kbus-r .kbus-v b{color:var(--dsw-alias-label-primary,#e8eaec);font-weight:600}
 .kbus-meter{height:6px;border-radius:3px;background:var(--dsw-alias-border-l2,rgba(255,255,255,.10));overflow:hidden;margin:5px 0 0}
@@ -563,7 +563,7 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 .kbus-sec{margin:26px 0 0}
 .kbus-sec>h3{margin:0 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px;font-weight:600}
 .kbus-sec>h3 small{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary,#8a9096)}
-.kbus-card{border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:14px;background:var(--dsw-alias-bg-layer-2,transparent);padding:14px 16px}
+.kbus-card{box-sizing:border-box;min-width:0;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:14px;background:var(--dsw-alias-bg-layer-2,transparent);padding:14px 16px}
 .kbus-card.warn{border-color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbus-card.err{border-color:var(--dsw-alias-state-error-primary,#f87171)}
 .kbus-card h4{margin:0;font-size:14px;font-weight:600}
@@ -759,6 +759,19 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('circle', { cx: 8, cy: 8, r, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeDasharray: filled.toFixed(2) + ' ' + c.toFixed(2), transform: 'rotate(-90 8 8)' }))
       }
 
+      /** Computes a horizontal offset (relative to the chip wrapper) that keeps the usage popover inside the viewport. */
+      const clampPopOffset = (anchorRect, popWidth, viewportWidth, margin, rtl) => {
+        const m = typeof margin === 'number' && Number.isFinite(margin) ? margin : 16
+        const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) ? viewportWidth : 0
+        if (vw <= 760 || !isObj(anchorRect) || typeof anchorRect.left !== 'number' || !Number.isFinite(anchorRect.left)) return null
+        const pw = typeof popWidth === 'number' && Number.isFinite(popWidth) && popWidth > 0 ? popWidth : Math.min(340, Math.max(0, vw - m * 2))
+        const anchorRight = typeof anchorRect.right === 'number' && Number.isFinite(anchorRect.right) ? anchorRect.right : anchorRect.left
+        const desired = rtl === true ? anchorRight - pw : anchorRect.left
+        const maxLeft = Math.max(m, vw - m - pw)
+        const clamped = Math.min(Math.max(desired, m), maxLeft)
+        return Math.round(clamped - anchorRect.left)
+      }
+
       function Chip (props) {
         const sessionId = props.sessionId
         const up = typeof props.useProjection === 'function' ? props.useProjection : null
@@ -777,7 +790,9 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const [price, setPrice] = React.useState(undefined)
         const [month, setMonth] = React.useState(null)
         const [ctxInsight, setCtxInsight] = React.useState(null)
+        const [popLeft, setPopLeft] = React.useState(null)
         const wrap = React.useRef(null)
+        const popRef = React.useRef(null)
         useLangTick()
 
         const model = isObj(selection) && isObj(selection.lastUsed) ? selection.lastUsed : null
@@ -824,6 +839,21 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           document.addEventListener('mousedown', away)
           return () => { window.removeEventListener('keydown', esc, true); document.removeEventListener('mousedown', away) }
         }, [open])
+        React.useEffect(() => {
+          if (!open) { setPopLeft(null); return undefined }
+          const align = () => {
+            try {
+              if (wrap.current === null) return
+              const rect = wrap.current.getBoundingClientRect()
+              const pw = popRef.current !== null ? (popRef.current.getBoundingClientRect().width || 340) : 340
+              const rtl = typeof document !== 'undefined' && document.documentElement !== null && document.documentElement.dir === 'rtl'
+              setPopLeft(clampPopOffset(rect, pw, typeof window !== 'undefined' ? window.innerWidth : 0, 16, rtl))
+            } catch (e) { /* keep default offset */ }
+          }
+          align()
+          window.addEventListener('resize', align)
+          return () => window.removeEventListener('resize', align)
+        }, [open])
 
         const tokens = isObj(usage) ? { u: usage.uncachedInputTokens | 0, o: usage.outputTokens | 0, cr: usage.cacheReadTokens | 0, cw: usage.cacheWriteTokens | 0 } : null
         const windows = isObj(plan) ? plan.windows : []
@@ -845,7 +875,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         }
         if (label === null) return null
 
-        const card = !open ? null : h('div', { className: 'kbus-pop', role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
+        const card = !open ? null : h('div', { className: 'kbus-pop', ref: popRef, style: popLeft !== null ? { '--kbus-pop-left': popLeft + 'px' } : undefined, role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
           h('div', { className: 'kbus-head' },
             h('span', { className: 'kbus-name' }, svg(onPlan ? ICON.gauge : ICON.coin), L('title')),
             h('button', { type: 'button', className: 'kbus-x', 'data-act': 'close', 'aria-label': L('close'), onClick: () => setOpen(false) }, svg(ICON.x, 14))),
@@ -1230,7 +1260,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.

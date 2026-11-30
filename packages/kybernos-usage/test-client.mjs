@@ -473,4 +473,21 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   ok('workers block renders worker limits, cache hit, active count, and explicit auth-required notice', el !== null && el.props['data-kb'] === 'kybernos-usage-workers' && txt.includes('Codex Work') && txt.includes('91 % left') && txt.includes('1 active') && txt.includes('cache 84 %') && txt.includes('Sign in with Google to see Antigravity limits.'), txt)
   globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
+
+// ── usage popover card viewport clamping at 1280px (no right/left overflow) ──
+{
+  ok('usage popover uses border-box sizing and CSS variable left offset', /\.kbus-pop\{[^}]*box-sizing:border-box/.test(T.CSS) && /\.kbus-pop\{[^}]*left:var\(--kbus-pop-left,0px\)/.test(T.CSS))
+  ok('usage card rows wrap cleanly instead of overflowing horizontally', /\.kbus-r\{[^}]*flex-wrap:wrap/.test(T.CSS) && /\.kbus-r\{[^}]*min-width:0/.test(T.CSS))
+  ok('clampPopOffset helper is exported', typeof T.clampPopOffset === 'function')
+  if (typeof T.clampPopOffset === 'function') {
+    const rightSide = T.clampPopOffset({ left: 1080, right: 1140 }, 340, 1280, 16, false)
+    ok('1280px far-right chip shifts card left so right edge stays 16px inside viewport', rightSide === -156 && 1080 + rightSide + 340 === 1264, String(rightSide))
+    const leftSide = T.clampPopOffset({ left: 320, right: 380 }, 340, 1280, 16, false)
+    ok('1280px roomy chip keeps offset 0 (aligned to chip left)', leftSide === 0, String(leftSide))
+    const rtlLeft = T.clampPopOffset({ left: 100, right: 160 }, 340, 1280, 16, true)
+    ok('1280px RTL chip near left edge clamps inside viewport left margin', rtlLeft === -84 && 100 + rtlLeft === 16, String(rtlLeft))
+    const mobile = T.clampPopOffset({ left: 300, right: 360 }, 340, 760, 16, false)
+    ok('mobile viewport (<= 760px) yields null so fixed mobile sheet CSS applies', mobile === null, String(mobile))
+  }
+}
 process.exit(fail ? 1 : 0)

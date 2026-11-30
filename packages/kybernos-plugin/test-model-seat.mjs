@@ -25,8 +25,8 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS }')()
-const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap } = rules
+const rules = new Function(block + '\nreturn { kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
+const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
 const group = (id, name, models) => ({ id, name, models })
 const model = (id, name, extra) => Object.assign({ id, name }, extra || {})
@@ -143,6 +143,61 @@ console.log('the wiring (read from the shipped source)')
     const rows = seat.match(/say\(\[[^\]]*\]\)/g) || []
     return rows.length >= 8 && rows.every((r) => r.split("', '").length === 2)
   })())
+  check('DSH-06: slot inject passes sessionId so active-worker bindings are session-scoped', /inject: \(sessionId\) =>[\s\S]{0,220}sessionId:/.test(seat))
+  check('DSH-06: switching to a normal model awaits clearing active-worker on the host', /await commitWorkerSel\(null\)/.test(seat))
+  check('DSH-06: P1#1 mount reconciles from host GET /kybernos-workers/active-worker and never blindly POSTs localStorage on mount',
+    /fetch\('\/kybernos-workers\/active-worker',\s*\{\s*cache:\s*'no-store'/.test(seat)
+    && !/React\.useEffect\(\(\) => \{\s*syncActiveWorkerToHost\(workerSel/.test(seat))
+  check('DSH-06: P1#2 commitWorkerSel passes sessionId on clear so Session B never wipes Session A',
+    /syncActiveWorkerToHost\(next,\s*sessionId\)/.test(seat) && /kbSelClearLocalWorker\(window\.localStorage,\s*sessionId\)/.test(seat))
+  check('DSH-06: P1#3 tracks ownPickRef and watches snap.status for external same-model re-picks',
+    /ownPickRef/.test(seat) && /kbSelShouldClearWorkerOnSnap\(/.test(seat))
+  check('DSH-06: selecting a worker records sessionId and baseProvider/baseModel for host mismatch detection', /baseProvider:/.test(seat) && /baseModel:/.test(seat))
+}
+
+console.log('DSH-06 pure reconciliation & isolation rules (P1#1, P1#2, P1#3, P2#2)')
+{
+  const makeStorage = (init = {}) => {
+    const map = new Map(Object.entries(init))
+    return {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: (k) => map.delete(k),
+      _map: map
+    }
+  }
+  const WORKER_A = { workerId: 'claude-code', driverId: 'claude-code', modelId: 'claude-sonnet-4-6', sessionId: 'sess-a', baseProvider: 'kybernos', baseModel: 'glm-4.7' }
+  const LEGACY_WORKER = { workerId: 'claude-code', driverId: 'claude-code', modelId: 'claude-sonnet-4-6' }
+
+  check('P2#2: kbSelReadLocalWorker rejects legacy untagged localStorage entry when sessionId is known',
+    typeof kbSelReadLocalWorker === 'function'
+    && kbSelReadLocalWorker(makeStorage({ 'kb.composer.workerSel.v1': JSON.stringify(LEGACY_WORKER) }), 'sess-a') === null
+    && kbSelReadLocalWorker(makeStorage({ 'kb.composer.workerSel.v1': JSON.stringify(WORKER_A) }), 'sess-a')?.workerId === 'claude-code'
+    && kbSelReadLocalWorker(makeStorage({ 'kb.composer.workerSel.v1': JSON.stringify(WORKER_A) }), 'sess-b') === null)
+
+  const stKeep = makeStorage({ 'kb.composer.workerSel.v1': JSON.stringify(WORKER_A) })
+  check('P1#2: kbSelClearLocalWorker in Session B preserves Session A localStorage entry',
+    typeof kbSelClearLocalWorker === 'function'
+    && (kbSelClearLocalWorker(stKeep, 'sess-b'), stKeep._map.has('kb.composer.workerSel.v1') === true))
+
+  const stClear = makeStorage({ 'kb.composer.workerSel.v1': JSON.stringify(WORKER_A) })
+  check('P1#2: kbSelClearLocalWorker in Session A clears Session A localStorage entry',
+    typeof kbSelClearLocalWorker === 'function'
+    && (kbSelClearLocalWorker(stClear, 'sess-a'), stClear._map.has('kb.composer.workerSel.v1') === false))
+
+  check('P1#1: kbSelReconcileHostWorker clears local state when host cleared active-worker (never resurrects)',
+    typeof kbSelReconcileHostWorker === 'function'
+    && kbSelReconcileHostWorker(null, 'sess-a', { provider: 'kybernos', model: 'glm-4.7' }).action === 'clear-local'
+    && kbSelReconcileHostWorker(WORKER_A, 'sess-b', { provider: 'kybernos', model: 'glm-4.7' }).action === 'clear-local'
+    && kbSelReconcileHostWorker(WORKER_A, 'sess-a', { provider: 'kybernos', model: 'glm-4.7' }).action === 'keep'
+    && kbSelReconcileHostWorker(WORKER_A, 'sess-a', { provider: 'deepseek-official', model: 'deepseek-v4-pro' }).action === 'clear-both')
+
+  check('P1#1 & P1#3: kbSelShouldClearWorkerOnSnap clears on null->diverged baseModel AND on external snap.status==="selecting" (same-model re-pick)',
+    typeof kbSelShouldClearWorkerOnSnap === 'function'
+    && kbSelShouldClearWorkerOnSnap(WORKER_A, '', { status: 'ready', current: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } }, false) === true
+    && kbSelShouldClearWorkerOnSnap(WORKER_A, '', { status: 'ready', current: { provider: 'kybernos', model: 'glm-4.7' } }, false) === false
+    && kbSelShouldClearWorkerOnSnap(WORKER_A, 'kybernos/glm-4.7', { status: 'selecting', current: { provider: 'kybernos', model: 'glm-4.7' } }, false) === true
+    && kbSelShouldClearWorkerOnSnap(WORKER_A, 'kybernos/glm-4.7', { status: 'selecting', current: { provider: 'kybernos', model: 'glm-4.7' } }, true) === false)
 }
 
 console.log('the model name in the chip shows whole: it steps down from 15 to 12 px, and only then keeps the ellipsis')

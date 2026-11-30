@@ -44137,6 +44137,76 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return g
       })
     }
+    const KB_WORKER_SEL_KEY = 'kb.composer.workerSel.v1'
+    /** Reads the session's cached Composer worker selection; ignores untagged legacy or foreign-session entries when sessionId is known. */
+    const kbSelReadLocalWorker = (storage, sessionId) => {
+      try {
+        if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return null
+        const raw = storage.getItem(KB_WORKER_SEL_KEY)
+        const parsed = raw ? JSON.parse(raw) : null
+        if (parsed === null || typeof parsed !== 'object' || typeof parsed.workerId !== 'string' || parsed.workerId === '' || typeof parsed.modelId !== 'string') return null
+        const sid = typeof sessionId === 'string' ? sessionId : ''
+        const parsedSid = typeof parsed.sessionId === 'string' ? parsed.sessionId : ''
+        if (sid !== '' && parsedSid !== sid) return null
+        return parsed
+      } catch (e) { return null }
+    }
+    /** Removes cached Composer worker selection only if untagged or owned by this session (never wipes another session's entry). */
+    const kbSelClearLocalWorker = (storage, sessionId) => {
+      try {
+        if (storage === null || storage === undefined || typeof storage.removeItem !== 'function') return false
+        const sid = typeof sessionId === 'string' ? sessionId : ''
+        if (sid !== '' && typeof storage.getItem === 'function') {
+          const raw = storage.getItem(KB_WORKER_SEL_KEY)
+          if (raw) {
+            try {
+              const parsed = JSON.parse(raw)
+              const parsedSid = parsed !== null && typeof parsed === 'object' && typeof parsed.sessionId === 'string' ? parsed.sessionId : ''
+              if (parsedSid !== '' && parsedSid !== sid) return false
+            } catch (e) { /* corrupt entry: remove it */ }
+          }
+        }
+        storage.removeItem(KB_WORKER_SEL_KEY)
+        return true
+      } catch (e) { return false }
+    }
+    const kbSelBaseDiverged = (workerSel, current) => {
+      if (workerSel === null || workerSel === undefined || typeof workerSel !== 'object') return false
+      if (current === null || current === undefined || typeof current !== 'object') return false
+      const bp = typeof workerSel.baseProvider === 'string' ? workerSel.baseProvider : ''
+      const bm = typeof workerSel.baseModel === 'string' ? workerSel.baseModel : ''
+      const cp = typeof current.provider === 'string' ? current.provider : ''
+      const cm = typeof current.model === 'string' ? current.model : ''
+      if (bp !== '' && cp !== '' && cp !== bp) return true
+      if (bm !== '' && cm !== '' && cm !== bm) return true
+      return false
+    }
+    /** Reconciles local Composer state against the host's authoritative GET /kybernos-workers/active-worker response. */
+    const kbSelReconcileHostWorker = (hostActive, sessionId, current) => {
+      if (hostActive === null || hostActive === undefined || typeof hostActive !== 'object' || typeof hostActive.workerId !== 'string' || hostActive.workerId === '') {
+        return { action: 'clear-local' }
+      }
+      const sid = typeof sessionId === 'string' ? sessionId : ''
+      const hostSid = typeof hostActive.sessionId === 'string' ? hostActive.sessionId : ''
+      if (sid !== '' && hostSid !== '' && hostSid !== sid) {
+        return { action: 'clear-local' }
+      }
+      if (kbSelBaseDiverged(hostActive, current)) {
+        return { action: 'clear-both' }
+      }
+      return { action: 'keep', active: hostActive }
+    }
+    /** Determines whether a store snapshot transition should clear the active Composer worker selection. */
+    const kbSelShouldClearWorkerOnSnap = (workerSel, prevKey, snap, ownPick) => {
+      if (workerSel === null || workerSel === undefined || typeof workerSel !== 'object') return false
+      if (snap === null || snap === undefined || typeof snap !== 'object') return false
+      if (snap.status === 'selecting' && ownPick !== true) return true
+      const cur = snap.current !== null && typeof snap.current === 'object' ? snap.current : null
+      if (kbSelBaseDiverged(workerSel, cur)) return true
+      const nextKey = cur !== null ? String(cur.provider || '') + '/' + String(cur.model || '') : ''
+      if (typeof prevKey === 'string' && prevKey !== '' && nextKey !== '' && nextKey !== prevKey) return true
+      return false
+    }
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -44164,6 +44234,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const p = props !== null && props !== undefined ? props : {}
       const lang = kbMarketLang()
       const say = (row) => marketSay(row, lang)
+      const sessionId = typeof p.sessionId === 'string' ? p.sessionId : ''
       const store = p.store !== null && p.store !== undefined && typeof p.store.getSnapshot === 'function' ? p.store : null
       const load = typeof p.load === 'function' ? p.load : null
       const select = typeof p.select === 'function' ? p.select : null
@@ -44178,13 +44249,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const [hovered, setHovered] = React.useState(null)
       const [railTip, setRailTip] = React.useState(null)
       const [skillTip, setSkillTip] = React.useState(null)
-      const [workerSel, setWorkerSel] = React.useState(() => {
-        try {
-          const raw = window.localStorage.getItem('kb.composer.workerSel.v1')
-          const parsed = raw ? JSON.parse(raw) : null
-          return parsed !== null && typeof parsed === 'object' && typeof parsed.workerId === 'string' && typeof parsed.modelId === 'string' ? parsed : null
-        } catch (e) { return null }
-      })
+      const [workerSel, setWorkerSel] = React.useState(() => kbSelReadLocalWorker(typeof window !== 'undefined' ? window.localStorage : null, sessionId))
       const [favs, setFavs] = React.useState(() => {
         try {
           const raw = window.localStorage.getItem('kb.model.favorites.v1')
@@ -44350,29 +44415,89 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const currentName = workerSel !== null ? workerSel.modelLabel : llmCurrentName
       const displayEffortName = workerSel !== null ? (KB_EFFORT_LABELS[workerSel.effort] || workerSel.effort || '') : effortName
       const aria = currentName !== '' ? 'Select model, current ' + currentName + (displayEffortName !== '' ? ', reasoning effort ' + displayEffortName : '') : 'Select model'
-      const syncActiveWorkerToHost = (next) => {
+      const syncActiveWorkerToHost = (next, clearSessionId) => {
         try {
-          if (typeof fetch !== 'function') return
-          fetch('/kybernos-workers/active-worker', {
+          if (typeof fetch !== 'function') return Promise.resolve()
+          const payload = next === null && typeof clearSessionId === 'string' && clearSessionId !== ''
+            ? { active: null, sessionId: clearSessionId }
+            : { active: next }
+          return fetch('/kybernos-workers/active-worker', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ active: next })
+            body: JSON.stringify(payload)
           }).catch(() => { /* optional host sync */ })
-        } catch (e) { /* ignore */ }
+        } catch (e) { return Promise.resolve() }
       }
-      React.useEffect(() => {
-        if (workerSel !== null) syncActiveWorkerToHost(workerSel)
-      }, [])
+      const prevModelKeyRef = React.useRef(current !== null ? String(current.provider || '') + '/' + String(current.model || '') : '')
+      const currentRef = React.useRef(current)
+      currentRef.current = current
+      const syncGenRef = React.useRef(0)
+      const ownPickRef = React.useRef(false)
+      const clearLocalWorkerState = () => {
+        setWorkerSel(null)
+        try {
+          const cleared = kbSelClearLocalWorker(window.localStorage, sessionId)
+          if (cleared) {
+            window.__KB_ACTIVE_WORKER__ = null
+            window.dispatchEvent(new CustomEvent('kb:worker-select', { detail: null }))
+          }
+        } catch (e) { /* storage optional */ }
+      }
       const commitWorkerSel = (next) => {
+        syncGenRef.current += 1
         setWorkerSel(next)
         try {
-          if (next === null) window.localStorage.removeItem('kb.composer.workerSel.v1')
-          else window.localStorage.setItem('kb.composer.workerSel.v1', JSON.stringify(next))
-          window.__KB_ACTIVE_WORKER__ = next
-          window.dispatchEvent(new CustomEvent('kb:worker-select', { detail: next }))
+          if (next === null) {
+            const cleared = kbSelClearLocalWorker(window.localStorage, sessionId)
+            if (cleared) {
+              window.__KB_ACTIVE_WORKER__ = null
+              window.dispatchEvent(new CustomEvent('kb:worker-select', { detail: null }))
+            }
+          } else {
+            window.localStorage.setItem(KB_WORKER_SEL_KEY, JSON.stringify(next))
+            window.__KB_ACTIVE_WORKER__ = next
+            window.dispatchEvent(new CustomEvent('kb:worker-select', { detail: next }))
+          }
         } catch (e) { /* storage optional */ }
-        syncActiveWorkerToHost(next)
+        return syncActiveWorkerToHost(next, sessionId)
       }
+      // On mount (and session change), treat the host's GET /kybernos-workers/active-worker as authoritative.
+      // Never blindly POST localStorage back to the host on mount (would resurrect a host-cleared binding).
+      React.useEffect(() => {
+        setWorkerSel(kbSelReadLocalWorker(typeof window !== 'undefined' ? window.localStorage : null, sessionId))
+        if (typeof fetch !== 'function') return undefined
+        let gone = false
+        const gen = syncGenRef.current
+        fetch('/kybernos-workers/active-worker', { cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((r) => (r !== null && r !== undefined && r.ok === true ? r.json() : null))
+          .then((j) => {
+            if (gone === true || syncGenRef.current !== gen || j === null || j === undefined || j.ok !== true) return
+            const verdict = kbSelReconcileHostWorker(j.active, sessionId, currentRef.current)
+            if (verdict.action === 'clear-local') {
+              clearLocalWorkerState()
+            } else if (verdict.action === 'clear-both') {
+              commitWorkerSel(null)
+            } else if (verdict.action === 'keep') {
+              setWorkerSel(verdict.active)
+              try {
+                window.localStorage.setItem(KB_WORKER_SEL_KEY, JSON.stringify(verdict.active))
+                window.__KB_ACTIVE_WORKER__ = verdict.active
+              } catch (e) { /* storage optional */ }
+            }
+          })
+          .catch(() => { /* optional workers plugin */ })
+        return () => { gone = true }
+      }, [sessionId])
+      // Watch model directory transitions: clears workerSel if snap.current loads/changes away from baseModel
+      // OR if an external caller triggers snap.status === 'selecting' (including same-model re-picks via /model).
+      React.useEffect(() => {
+        const nextKey = current !== null ? String(current.provider || '') + '/' + String(current.model || '') : ''
+        const prevKey = prevModelKeyRef.current
+        prevModelKeyRef.current = nextKey
+        if (kbSelShouldClearWorkerOnSnap(workerSel, prevKey, snap, ownPickRef.current)) {
+          commitWorkerSel(null)
+        }
+      }, [snap !== null ? snap.status : '', current !== null ? current.provider : '', current !== null ? current.model : '', workerSel !== null ? workerSel.workerId : '', workerSel !== null ? workerSel.baseProvider : '', workerSel !== null ? workerSel.baseModel : ''])
       const selectWorkerModel = (wi, wm, requestedEffort, keepOpen) => {
         if (wi === null || wm === null) return
         const efforts = Array.isArray(wm.efforts) ? wm.efforts : []
@@ -44390,7 +44515,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           modelLabel: wm.label || wm.id,
           resolvedModelId: resolvedId,
           effort: ef,
-          accent: wi.accent || '#3b82f6'
+          accent: wi.accent || '#3b82f6',
+          sessionId: sessionId,
+          baseProvider: current !== null && typeof current.provider === 'string' ? current.provider : '',
+          baseModel: current !== null && typeof current.model === 'string' ? current.model : ''
         }
         commitWorkerSel(nextSel)
         setHovered({ kind: 'worker', worker: wi, model: wm })
@@ -44412,6 +44540,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (select === null) return
         setBusy(true)
         setErr('')
+        ownPickRef.current = true
         try {
           const selection = { provider, model }
           if (reasoningEffort !== undefined) selection.reasoningEffort = reasoningEffort
@@ -44421,12 +44550,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             const message = result.error !== null && result.error !== undefined && typeof result.error.message === 'string' ? result.error.message : say(['refusé', 'refused'])
             setErr((code !== '' ? code + ' — ' : '') + message)
           } else {
-            commitWorkerSel(null)
+            await commitWorkerSel(null)
             setOpen(false)
           }
         } catch (e) {
           setErr(String(e && e.message ? e.message : e))
-        } finally { setBusy(false) }
+        } finally { ownPickRef.current = false; setBusy(false) }
       }
       const move = (ev) => {
         if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return
@@ -44811,11 +44940,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             try {
               const dir = models.directoryFor(sessionId)
               return {
+                sessionId: typeof sessionId === 'string' ? sessionId : '',
                 store: dir !== null && dir !== undefined ? dir.store : null,
                 load: () => (dir !== null && dir !== undefined ? dir.load() : Promise.resolve()),
                 select: (selection) => (dir !== null && dir !== undefined ? dir.select(selection) : Promise.resolve({ ok: true })),
               }
-            } catch (e) { return { store: null, load: () => Promise.resolve(), select: () => Promise.resolve({ ok: true }) } }
+            } catch (e) { return { sessionId: typeof sessionId === 'string' ? sessionId : '', store: null, load: () => Promise.resolve(), select: () => Promise.resolve({ ok: true }) } }
           },
         }, KbModelSeat)), 'kybers: the composer’s model seat (Kybernos first)')
       })

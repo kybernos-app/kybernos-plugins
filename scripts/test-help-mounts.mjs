@@ -79,7 +79,7 @@ const EXEMPT = new Map([
     check: (source) => !source.includes('createElement') && !source.includes('document.body'),
   }],
   ['kybernos-relance', {
-    reason: 'headless: watches /plugins/events and reloads the page, draws no DOM',
+    reason: 'headless no-op client: DSH 0.2.x handles graph sync via dsh-client-hmr, draws no DOM',
     check: (source) => !source.includes('createElement') && !source.includes('document.body'),
   }],
 ])
