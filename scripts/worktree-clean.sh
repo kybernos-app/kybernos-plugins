@@ -36,13 +36,27 @@ printf 'base: %s (%s)\n' "$base" "$(git rev-parse --short "$base")"
 removable=()
 branches=()
 
+# Snapshot process working directories once to avoid `lsof | grep -q` SIGPIPE (exit 141) under pipefail.
+cwds="$(lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' || true)"
+in_use_dir() {
+  local target="$1" line
+  while IFS= read -r line; do
+    case "$line" in
+      "$target"|"$target"/*) return 0 ;;
+    esac
+  done <<< "$cwds"
+  return 1
+}
+
 printf '\nworktrees:\n'
-while IFS=$'\t' read -r wt br; do
+while IFS=$'\t' read -r wt br lk; do
   [ -n "$wt" ] || continue
   [ "$wt" = "$main_wt" ] && continue
   name="$(basename "$wt")"
+  if [ "$lk" = 1 ]; then printf '  keep   %-34s locked\n' "$name"; continue; fi
   if [ ! -d "$wt" ]; then printf '  keep   %-34s missing on disk (run: git worktree prune)\n' "$name"; continue; fi
-  if [ "$(cd "$wt" && pwd -P)" = "$here" ]; then printf '  keep   %-34s this is the worktree you are in\n' "$name"; continue; fi
+  wt_real="$(cd "$wt" && pwd -P)"
+  if [ "$wt_real" = "$here" ]; then printf '  keep   %-34s this is the worktree you are in\n' "$name"; continue; fi
   tip="$(git -C "$wt" rev-parse HEAD)"
   if ! git merge-base --is-ancestor "$tip" "$base"; then
     printf '  keep   %-34s %s commit(s) not in %s\n' "$name" "$(git rev-list --count "$base..$tip")" "$base"; continue
@@ -53,13 +67,13 @@ while IFS=$'\t' read -r wt br; do
   fi
   other="$(printf '%s\n' "$status" | grep '^??' | sed 's/^?? //' | grep -vE '^(\.vitest/|node_modules/|dist/|coverage/|\.railway/)$' || true)"
   if [ -n "$other" ]; then printf '  keep   %-34s untracked files: %s\n' "$name" "$(echo "$other" | head -3 | tr '\n' ' ')"; continue; fi
-  if lsof -a -d cwd 2>/dev/null | grep -q " $wt"; then printf '  keep   %-34s a process is working in it\n' "$name"; continue; fi
+  if in_use_dir "$wt" || in_use_dir "$wt_real"; then printf '  keep   %-34s a process is working in it\n' "$name"; continue; fi
   printf '  REMOVE %-34s (%s) everything is in %s\n' "$name" "${br#refs/heads/}" "$base"
   removable+=("$wt")
-done < <(git worktree list --porcelain | awk -v RS= -F'\n' '{w="";b="";for(i=1;i<=NF;i++){if($i~/^worktree /)w=substr($i,10);if($i~/^branch /)b=substr($i,8)} print w"\t"b}')
+done < <(git worktree list --porcelain | awk -v RS= -F'\n' '{w="";b="";l=0;for(i=1;i<=NF;i++){if($i~/^worktree /)w=substr($i,10);if($i~/^branch /)b=substr($i,8);if($i~/^locked($| )/)l=1} print w"\t"b"\t"l}')
 
 # Branches checked out in a worktree that stays are not touched; the ones of the worktrees to remove are free once those are gone.
-checked_out() { git worktree list --porcelain | awk '/^branch /{print substr($0,19)}' | grep -qx "$1"; }
+checked_out() { git worktree list --porcelain | awk -v b="refs/heads/$1" '$0 == "branch " b { f = 1 } END { exit !f }'; }
 printf '\nlocal branches:\n'
 for b in $(git for-each-ref --format='%(refname:short)' refs/heads); do
   default="${base#origin/}"
