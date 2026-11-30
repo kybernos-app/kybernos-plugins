@@ -309,6 +309,7 @@ window.__ModuleLoader__.load({
         suErrBusy: 'Un changement est déjà en cours. Réessaie dans un instant.',
         suErrNone: 'Il n’y a plus d’abonnement en cours.',
         suErrElsewhere: 'Cet abonnement se gère là où il a été acheté.',
+        suErrTeam: 'L’abonnement d’une équipe se gère sur le site.',
         suErrEnded: 'Ta connexion a pris fin. Reconnecte-toi.',
         suErrFailed: 'Quelque chose a mal tourné. Réessaie.',
         suFree: 'Gratuit',
@@ -562,6 +563,7 @@ window.__ModuleLoader__.load({
         paErrUnsupported: 'L’achat dans l’app n’est pas encore possible avec ce serveur.',
         paErrDisabled: 'Ce serveur ne prend pas encore les paiements.',
         paErrForbidden: 'Ce compte ne peut pas payer ici.',
+        paErrTeam: 'L’abonnement d’une équipe se gère sur le site.',
         paErrRate: 'Trop d’essais. Attends une minute, puis réessaie.',
         paErrProvider: 'Le service de paiement ne répond pas. Réessaie dans un instant.',
         paErrEnded: 'Ta connexion a pris fin. Reconnecte-toi.',
@@ -1036,6 +1038,7 @@ window.__ModuleLoader__.load({
         suErrBusy: 'A change is already under way. Try again in a moment.',
         suErrNone: 'There is no current subscription.',
         suErrElsewhere: 'This subscription is managed where it was bought.',
+        suErrTeam: 'A team’s subscription is managed on the website.',
         suErrEnded: 'Your session has ended. Sign in again.',
         suErrFailed: 'Something went wrong. Try again.',
         suFree: 'Free',
@@ -1289,6 +1292,7 @@ window.__ModuleLoader__.load({
         paErrUnsupported: 'Buying inside the app is not possible with this server yet.',
         paErrDisabled: 'This server does not take payments yet.',
         paErrForbidden: 'This account cannot pay here.',
+        paErrTeam: 'A team’s subscription is managed on the website.',
         paErrRate: 'Too many tries. Wait a minute, then try again.',
         paErrProvider: 'The payment service is not answering. Try again in a moment.',
         paErrEnded: 'Your session has ended. Sign in again.',
@@ -2452,7 +2456,7 @@ ${PADLOCK_CSS}
     const SUB_ERRORS = {
       unsupported: 'suUnsupported', network: 'suErrNetwork', injoignable: 'suErrNetwork', billing_disabled: 'suErrDisabled', forbidden: 'suErrForbidden', rate_limited: 'suErrRate',
       provider: 'suErrProvider', payment_provider_error: 'suErrProvider', payment_past_due: 'suErrPastDue', change_in_progress: 'suErrBusy', no_subscription: 'suErrNone',
-      not_billed_here: 'suErrElsewhere', managed_on_web: 'suErrElsewhere', session_ended: 'suErrEnded', not_connected: 'suErrEnded', 'non connecte': 'suErrEnded',
+      not_billed_here: 'suErrElsewhere', managed_on_web: 'suErrTeam', session_ended: 'suErrEnded', not_connected: 'suErrEnded', 'non connecte': 'suErrEnded',
     }
     const subErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : ''; return Object.prototype.hasOwnProperty.call(SUB_ERRORS, error) ? SUB_ERRORS[error] : 'suErrFailed' }
     const SUB_POTS = { models: 'suPotModels', cloud: 'suPotCloud', connectors: 'suPotConnectors' }
@@ -2564,7 +2568,7 @@ ${PADLOCK_CSS}
     const PAY_ERRORS = {
       network: 'paErrNetwork', unsupported: 'paErrUnsupported', billing_disabled: 'paErrDisabled', forbidden: 'paErrForbidden', rate_limited: 'paErrRate', provider: 'paErrProvider',
       session_ended: 'paErrEnded', not_connected: 'paErrEnded', no_personal_space: 'paErrNoSpace', subscription_exists: 'paErrSubscribed', currency_locked: 'paErrCurrency',
-      topup_not_usable: 'paErrNoTopup', refused: 'paErrRefused', not_found: 'paErrRefused', managed_on_web: 'paChElsewhere',
+      topup_not_usable: 'paErrNoTopup', refused: 'paErrRefused', not_found: 'paErrRefused', managed_on_web: 'paErrTeam',
     }
     const payErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : 'network'; return Object.prototype.hasOwnProperty.call(PAY_ERRORS, error) ? PAY_ERRORS[error] : 'paErrFailed' }
     /** The short line under a level's name, for the levels the app has words for. */
@@ -2819,7 +2823,7 @@ ${PADLOCK_CSS}
       no_subscription: ['paChNone', 'reload'], not_billed_here: ['paChElsewhere', 'reload'], payment_past_due: ['paChPastDue', 'card'], no_change: ['paChSame', 'reload'],
       change_in_progress: ['paChBusy', 'retry'], payment_declined: ['paChDeclined', 'card'], payment_authentication_required: ['paChBank', 'card'],
       session_ended: ['paErrEnded', null], not_connected: ['paErrEnded', null], rate_limited: ['paErrRate', 'retry'], forbidden: ['paErrForbidden', null],
-      billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paChElsewhere', 'web'],
+      billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paErrTeam', 'web'],
       interval_change_at_renewal: ['paRenewal', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
     }
     const payChangeError = (res, applying) => {
@@ -4642,6 +4646,10 @@ ${PADLOCK_CSS}
             return false
           }
           const lost = (r) => { if (r.error !== 'not_found') return false; forget(); go('gone'); return true }
+          /** A team's money is handled on the website only (`managed_on_web`): the page opens there. True when the answer said so. */
+          const sentToWeb = (r) => { if (r.error !== 'managed_on_web') return false; if (signedIn) props.onWeb(); return true }
+          /** A refusal in words, with the way to the website when that is where it is handled. */
+          const refusal = (r) => ({ key: payErrorKey(r), bad: true, action: sentToWeb(r) ? 'web' : null })
           const check = (order, manual) => {
             // One question at a time: a press that comes while one is in the air is answered by it.
             if (checkingRef.current !== null) { if (manual) { checkingRef.current.manual = true; setBusy('check') } return }
@@ -4697,7 +4705,7 @@ ${PADLOCK_CSS}
               setBusy('')
               // The account's currency is fixed at its first purchase: show the other one.
               if (r.error === 'currency_locked' && model.other !== null) choose({ currency: model.other })
-              setNote({ key: payErrorKey(r), bad: true, action: r.error === 'subscription_exists' ? 'mine' : (r.error === 'unsupported' || r.error === 'billing_disabled' ? 'web' : null) })
+              setNote({ key: payErrorKey(r), bad: true, action: r.error === 'subscription_exists' ? 'mine' : (sentToWeb(r) || r.error === 'unsupported' || r.error === 'billing_disabled' ? 'web' : null) })
             }
             callLocal('/billing/checkout', 'POST', Object.assign({ open: true }, made.body)).then(answer, () => answer({ ok: false, error: 'network' }))
           }
@@ -4710,7 +4718,7 @@ ${PADLOCK_CSS}
               if (liveRef.current !== true) return
               setBusy('')
               if (r.ok === true) { onOk(r); return }
-              if (!lost(r)) setNote({ key: payErrorKey(r), bad: true })
+              if (!lost(r)) setNote(refusal(r))
             }
             callLocal(path, 'POST', payload).then(answer, () => answer({ ok: false, error: 'network' }))
           }
@@ -4732,7 +4740,7 @@ ${PADLOCK_CSS}
               if (r.ok === true) { forget(); setClosed('cancelled'); go('closed'); return }
               // Paid (or on its way): say so instead of cancelling.
               if (r.error === 'already_paid') { checkRef.current(order, true); return }
-              if (!lost(r)) setNote({ key: payErrorKey(r), bad: true })
+              if (!lost(r)) setNote(refusal(r))
             }
             callLocal('/billing/checkout/cancel', 'POST', { session_id: order.session_id }).then(answer, () => answer({ ok: false, error: 'network' }))
           }
@@ -4743,6 +4751,7 @@ ${PADLOCK_CSS}
             setQuestion({ body, title, view: null, error: null, again: again === true, applying: false })
             const answer = (r) => {
               if (liveRef.current !== true || turnRef.current !== turn) return
+              if (r.ok !== true) sentToWeb(r)
               setQuestion({ body, title, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
             }
             callLocal('/billing/change/preview', 'POST', body).then(answer, () => answer({ ok: false, error: 'network' }))
@@ -4764,6 +4773,7 @@ ${PADLOCK_CSS}
               if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets }); return }
               // Too old, or dearer than what the button said: the new amount is asked, and shown before anything else.
               if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }
+              sentToWeb(r)
               setQuestion(Object.assign({}, asking, { applying: false, error: payChangeError(r, true) }))
             }
             const body = Object.assign({}, asking.body, { proration_date: seen.proration_date, max_charge: seen.charge_now, confirm: true })
@@ -4779,7 +4789,7 @@ ${PADLOCK_CSS}
             const answer = (r) => {
               if (liveRef.current !== true) return
               setBusy('')
-              if (r.ok !== true) { setNote({ key: payErrorKey(r), bad: true }); return }
+              if (r.ok !== true) { setNote(refusal(r)); return }
               const here = handed(r)
               setNote(here !== null ? { key: 'suPageHere', url: here } : { key: 'suPageOpened' })
             }

@@ -2502,14 +2502,9 @@ const shareRevoke = async (req, body) => {
 }
 
 // ── Members of a space (« Share » card) ──────────────────────────────────────
-// Read: GET /v1/workspaces/:id/members (member key accepted). Write
-// (invitation, removal): today the server only opens it to the master key
-// (the kybernos-workspace-invite EF calls it with requesting_user_id) — a user
-// key gets 403/404/405/501. These cases return `{ok:false,
-// error:'indisponible'}`: the card shows it as it is, with no false success.
+// Read only: GET /v1/workspaces/:id/members (member key accepted). Inviting, removing someone and changing a role are done on the website (the
+// server refuses a device on a team, `403 managed_on_web`, so that a stolen one cannot change it): the panel opens it through `console/link`.
 const MEMBER_ROLES = ['owner', 'admin', 'member']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Target space: the requested one if it exists in the account, else the active one. */
 const memberSpace = (state, wanted) => {
@@ -2540,54 +2535,6 @@ const membersGet = async (req) => {
     .filter((m) => m !== null && typeof m === 'object' && typeof m.user_id === 'string')
     .map((m) => ({ user_id: m.user_id, role: MEMBER_ROLES.indexOf(m.role) !== -1 ? m.role : 'member', status: typeof m.status === 'string' ? m.status : 'active', created_at: typeof m.created_at === 'string' ? m.created_at : null, ...(typeof m.name === 'string' && m.name.trim() !== '' ? { name: m.name.trim().slice(0, 120) } : {}), ...(typeof m.email === 'string' && m.email.trim() !== '' ? { email: m.email.trim().slice(0, 254) } : {}) }))
   return { ok: true, workspace_id: wid, members, status: 200 }
-}
-
-/** The refusals of `POST /invitations` that the Share panel can act on, as ONE word each (`already_member`, `seat_limit`, `forbidden`,
- *  `rate_limited`); any other refusal keeps the server's own code. The server's sentence is never passed on. */
-const inviteError = (res) => {
-  const code = res && res.body && typeof res.body.error === 'string' ? res.body.error.trim().toLowerCase() : ''
-  if (code === 'already_member' || code === 'seat_limit') return code
-  if (res.status === 403) return 'forbidden'
-  if (res.status === 429) return 'rate_limited'
-  return shareError(res, 'invitation refusee')
-}
-
-const membersInvite = async (req, body) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const wid = memberSpace(state, body.workspace_id)
-  if (wid === null) return { ok: false, error: 'espace_absent' }
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const userId = typeof body.user_id === 'string' ? body.user_id.trim() : ''
-  if (email === '' && userId === '') return { ok: false, error: 'email requis' }
-  if (email !== '' && EMAIL_RE.test(email) !== true) return { ok: false, error: 'email invalide' }
-  if (userId !== '' && UUID_RE.test(userId) !== true) return { ok: false, error: 'user_id invalide' }
-  // The EF's contract: admin | member — never owner from here.
-  const role = body.role === 'admin' ? 'admin' : (body.role === 'member' ? 'member' : '')
-  if (role === '') return { ok: false, error: 'role invalide (admin|member)' }
-  // The new server separates the two: an e-mail address is an INVITATION (`POST …/invitations`, a link valid 7 days; 501 when the
-  // server sends no e-mail, which the page words as « not available on this server »), a user id is an upsert of the role
-  // (`POST …/members`). Sending `{email, role}` to `/members` is a 400 `invalid_request`.
-  const byEmail = email !== ''
-  const res = byEmail
-    ? await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/invitations', { method: 'POST', token: state.token, body: { email, role } })
-    : await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/members', { method: 'POST', token: state.token, body: { role, user_id: userId } })
-  if (memberUnavailable(res)) return { ok: false, error: 'indisponible', status: res.status }
-  if (res.status !== 200 && res.status !== 201) return { ok: false, status: res.status, error: byEmail ? inviteError(res) : shareError(res, 'invitation refusee') }
-  return byEmail ? { ok: true, invited: true, status: res.status } : { ok: true, status: res.status }
-}
-
-const membersRemove = async (req, body) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const wid = memberSpace(state, body.workspace_id)
-  if (wid === null) return { ok: false, error: 'espace_absent' }
-  const userId = typeof body.user_id === 'string' ? body.user_id.trim() : ''
-  if (UUID_RE.test(userId) !== true) return { ok: false, error: 'user_id invalide' }
-  const res = await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/members', { method: 'DELETE', token: state.token, body: { user_id: userId } })
-  if (memberUnavailable(res)) return { ok: false, error: 'indisponible', status: res.status }
-  if (res.status !== 200) return { ok: false, status: res.status, error: shareError(res, 'retrait refuse') }
-  return { ok: true, status: 200 }
 }
 
 const artifactList = async (req) => {
@@ -6617,8 +6564,6 @@ const ROUTES = [
   // names no origin is refused) and needs the signed session: it changes a file every agent reads, and an agent has a shell (L3-04).
   { path: '/kybernos-cloud/instructions', method: 'GET', guarded: true, run: instructionsRead },
   { path: '/kybernos-cloud/instructions/save', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 16384, run: instructionsSave },
-  { path: '/kybernos-cloud/members/invite', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: membersInvite },
-  { path: '/kybernos-cloud/members/remove', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: membersRemove },
   // Account memory (cloud feature no. 2): read, write, list and settings.
   // Each path is DISTINCT (the router indexes by path: two routes on
   // `/memory` would mask each other — observed by the host test).

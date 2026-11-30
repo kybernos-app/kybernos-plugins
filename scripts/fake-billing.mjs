@@ -75,6 +75,8 @@ export const createFakeBilling = (workspaceId) => {
   billing.expire = (id) => { find(id).state = 'abandoned' }
 
   billing.routes = (call, sent, reply, req) => {
+    // The link to a page of the website (« Open the website »): a page of this stand-in server itself.
+    if (call.path === '/v1/console/link' && call.method === 'POST') { reply(200, { url: 'http://' + req.headers.host + '/account#' + (sent.section || 'plan'), expires_in: 60 }); return true }
     const own = '/v1/workspaces/' + workspaceId + '/'
     const offers = call.path === '/v1/offers'
     // The plan the account menu names follows the subscription; with none, the other stand-in answers as it did.

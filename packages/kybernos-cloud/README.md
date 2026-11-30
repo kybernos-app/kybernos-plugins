@@ -544,7 +544,9 @@ checked for each tool where DSH is installed, `NO_DSH_ENGINE=1` skips them).
 
 ## Share panel: members
 
-`POST /kybernos-cloud/members/invite` with `{email, role}` creates a pending invitation (`POST /v1/workspaces/{id}/invitations`, which sends the mail; answers `invited: true`) and with `{user_id, role}` adds an existing user (`POST …/members`); the refusals the panel can act on come back as one word: `already_member`, `seat_limit`, `forbidden`, `rate_limited`.
+`GET /kybernos-cloud/members` lists the members of a space. Nothing here changes them: on a team the server refuses a device
+(`403 managed_on_web`), so inviting, removing and changing a role are done on the website, which the panel opens with
+`console/link` (`section: 'members'`).
 
 ## Why a separate package
 
@@ -651,6 +653,9 @@ address is sent (the provider comes back to a neutral page of the server). Refus
 `plan_scope`, `already_paid`, `managed_on_web`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`, and for a
 change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `change_in_progress`,
 `preview_expired`, `price_changed`, `payment_declined`, `payment_authentication_required`.
+
+**A team's money.** The app buys and manages for a person's own space only. Should the server answer `managed_on_web` (a team's workspace),
+these screens and « My subscription » say that a team's subscription is managed on the website, and open it.
 
 **Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives (going down: no refund is said,
 and staying is the red button). The change is sent with the moment and the amount that were shown, never more; an amount that moved is worked

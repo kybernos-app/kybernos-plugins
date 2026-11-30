@@ -4,6 +4,9 @@
 //
 //   await runPayLive(async (kit) => { await kit.openBySeam(); kit.check('…', cond) })
 //
+// Options, for a check of another screen (scripts/check-share-team-live.mjs): `spaces` the account is in (the personal one first), `active` the id of the one it
+// stands in, and `routes` of its own, asked before the billing ones.
+//
 // Sandbox only: it refuses :3080 (exit 3) and any DSH home that is not under .kybernos-sandbox. It restarts the sandbox and stops it when it ends
 // (`--keep` leaves it running). `--shots <dir>` saves the pictures. Exit 0 all good, 1 a check failed, 3 not run.
 import { spawnSync } from 'node:child_process'
@@ -15,7 +18,7 @@ import { openLivePage, waitFor } from './live-page.mjs'
 import { DEVICE_TOKEN, ME, PERSONAL as P, startFakeKybernos } from './fake-kybernos.mjs'
 import { createFakeBilling } from './fake-billing.mjs'
 
-export async function runPayLive(scenes) {
+export async function runPayLive(scenes, options = {}) {
   const here = dirname(fileURLToPath(import.meta.url))
   const host = process.env.KB_HOST || '127.0.0.1:3080'
   if (host.endsWith(':3080')) { console.error('○ not run: this check must run against the sandbox (source scripts/sandbox/env.sh), never the real DSH on :3080'); process.exit(3) }
@@ -45,12 +48,14 @@ export async function runPayLive(scenes) {
 
   // ── The stand-in Kybernos, and the sandbox pointed at it ─────────────────────────────────────────────────────────────
   const billing = createFakeBilling(P.id)
-  const fake = await startFakeKybernos({ spaces: [P], routes: billing.routes })
+  const spaces = options.spaces || [P]
+  const routes = options.routes === undefined ? billing.routes : (...a) => options.routes(...a) === true || billing.routes(...a)
+  const fake = await startFakeKybernos({ spaces, routes })
   const stateFile = join(DSH_HOME, 'kybernos-cloud-pay-check.json')
-  const writeState = (connected) => {
+  const writeState = (connected, active = options.active || P.id) => {
     mkdirSync(dirname(stateFile), { recursive: true })
     writeFileSync(stateFile, JSON.stringify(connected
-      ? { token: DEVICE_TOKEN, api: fake.url, user: Object.assign({}, ME, { plan: 'free' }), workspaces: [P], active_workspace_id: P.id, device_label: 'Sandbox', refreshed_at: new Date().toISOString() }
+      ? { token: DEVICE_TOKEN, api: fake.url, user: Object.assign({}, ME, { plan: 'free' }), workspaces: spaces, active_workspace_id: active, device_label: 'Sandbox', refreshed_at: new Date().toISOString() }
       : { api: fake.url }, null, 2), { mode: 0o600 })
   }
   const sandbox = (script, env) => spawnSync('bash', [join(here, 'sandbox', script)], { env, encoding: 'utf8', timeout: 240000 })

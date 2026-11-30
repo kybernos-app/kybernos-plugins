@@ -196,7 +196,11 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   await shot('change-recalculated-fr')
   delete billing.refuse['POST change']
   await press(kb('pay-ask-keep'))
-  await refused(403, 'managed_on_web', 'web', 'change-managed-on-web-fr')
+  const websites = () => openedByHost().filter((u) => u.endsWith('/account#plan')).length
+  const websitesBefore = websites()
+  const teamSaid = await refused(403, 'managed_on_web', 'web', 'change-managed-on-web-fr')
+  await until(() => websites() === websitesBefore + 1)
+  check('a team’s plan: said as such, and the website opens', /équipe se gère sur le site/.test(teamSaid) && websites() === websitesBefore + 1, [teamSaid, openedByHost()])
   await press(kb('pay-ask-close'))
   billing.refuse['POST change/preview'] = [500, 'internal']
   await press(kb('pay-choose-studio'))
