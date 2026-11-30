@@ -3,11 +3,12 @@
 // `@local/kybernos-no-process` swaps the engine's program launcher for an in-app one; loaded on a computer it misses `@deepseek-ai/dsh-subprocess`, nine entries stay
 // inactive and the installer rolls the whole install back (seen on a clean Debian arm64, scripts/check-headless-linux.mjs). Hermetic: a throw-away HOME and a short PATH.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inactifsParDefaut, activesResolues } from './lifecycle-engine.mjs'
+import { listerContenu } from './paquet.mjs'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 let fails = 0
@@ -33,5 +34,22 @@ try {
   check('...and a computer bundle on', /ACTIVE/.test(line('kybernos-multi-device')))
   check('listing writes nothing in the home', !existsSync(join(home, '.dsh', 'kybernos', 'satellites-actives.json')) && readdirSync(home).filter((f) => f !== '.dsh').length === 0)
 } finally { rmSync(home, { recursive: true, force: true }) }
+
+// The same, from what a person who downloads a release actually has: ONLY the files the archive carries. Until 2026-11-30 the manifest was not one of them, so the installer
+// found nothing to leave off, switched the phone-only bundle on and rolled the install back (the 0.1.2 archive does exactly that), while every check on the checkout was green.
+const extracted = mkdtempSync(join(tmpdir(), 'kb-fresh-archive-'))
+const archiveHome = mkdtempSync(join(tmpdir(), 'kb-fresh-archive-home-'))
+try {
+  for (const file of listerContenu(REPO)) {
+    mkdirSync(dirname(join(extracted, file)), { recursive: true })
+    copyFileSync(join(REPO, file), join(extracted, file))
+  }
+  const env = { HOME: archiveHome, DSH_HOME: join(archiveHome, '.dsh'), PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(':') }
+  const r = spawnSync(process.execPath, [join(extracted, 'scripts', 'dsh-lifecycle.mjs'), 'satellites', '--liste'], { env, encoding: 'utf8', timeout: 60000 })
+  const line = (name) => (r.stdout.split('\n').find((l) => l.includes(name)) || '')
+  check('from the files of an archive, the satellite list reads the manifest', r.status === 0, (r.stderr || r.stdout).trim().split('\n').pop().slice(0, 120))
+  check('...and the phone-only bundle is off there too', /inactive/.test(line('kybernos-no-process')) && !/ACTIVE/.test(line('kybernos-no-process')), line('kybernos-no-process').slice(0, 80))
+  check('...and a computer bundle is on', /ACTIVE/.test(line('kybernos-multi-device')))
+} finally { for (const dir of [extracted, archiveHome]) rmSync(dir, { recursive: true, force: true }) }
 
 process.exit(fails === 0 ? 0 : 1)
