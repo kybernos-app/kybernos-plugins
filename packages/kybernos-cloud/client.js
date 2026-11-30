@@ -1210,7 +1210,7 @@ body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
 .kbsi-a:disabled,body[data-ds-dark-theme] .kbsi-a:disabled{color:var(--dsw-alias-label-tertiary, #8a887f);cursor:default}
 .kbsi-digits{position:relative;display:flex;gap:8px;margin:6px 0;direction:ltr}
 .kbsi-code{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:text}
-.kbsi-digits i{flex:1;min-width:0;height:60px;display:flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l3, #45453f);border-radius:12px;background:var(--dsw-alias-bg-layer-2, #252523);font-style:normal;font-size:25px;font-weight:700}
+.kbsi-digits i{flex:1;min-width:0;height:60px;display:flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l3, #45453f);border-radius:12px;background:var(--dsw-alias-bg-layer-2, #252523);font-style:normal;font-size:24px;font-weight:700}
 .kbsi-code:focus~i.kbsi-cur{border:2px solid #3b82f6}
 .kbsi-digits.kbsi-bad .kbsi-code~i{border:2px solid var(--dsw-alias-state-error-primary, #ff7466)}
 .kbsi a:focus-visible,.kbsi button:focus-visible,.kbsi .kbsi-mail:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
