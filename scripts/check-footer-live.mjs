@@ -1,5 +1,5 @@
 // The sidebar footer on a REAL page: ONE button (the profile row, or « Sign in / Sign up »), the menu it opens in both states, the links,
-// the Upgrade dialog with every state of « Subscribe », and DSH's account popover never showing.
+// where « Upgrade » and « See plans » lead, and DSH's account popover never showing.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-footer-live.mjs [--shots /tmp/shots] [--frozen]
 //   --frozen: a build whose plugins are frozen (docs/tests/soft-takeoff/plugins.json): the place of the Servers page, which is off there, is not checked
@@ -7,14 +7,13 @@
 // Background: the settings seat of DSH's sidebar renders the ACCOUNT launcher (slot `settings.launcher`); its trigger opens a popover
 // « Settings / Feedback / Sign in ». The footer used to click that trigger to reach Settings. Now the core plugin owns the seam
 // (`window.__kbOpenDshSettings`, plus a capture-phase guard on the launcher) and the footer is ours: packages/kybernos-plugin/client.js
-// (<kb-open-settings>) and packages/kybernos-cloud/client.js (CloudFoot, OffMenu, UserMenu, UpgradeDialog).
+// (<kb-open-settings>) and packages/kybernos-cloud/client.js (CloudFoot, OffMenu, UserMenu, PayPage).
 //
 // What is real: the DSH page, the sidebar footer, our menus, DSH's Settings dialog, its account launcher and popover, every click (CDP mouse
 // events), and for the not-connected scenes the host's status route. What is answered in the page (nothing leaves the machine, the device
-// token is never involved): the cloud status of the connected scenes, the pairing start/poll, the catalogue, the quote, the payment and
-// portal calls of the Upgrade dialog (the host routes themselves are proven by packages/kybernos-cloud/test-billing-proxy.mjs), the console
-// link, the reads of the Settings pages « My account » and « Referral » (their host half is proven by test-account-pages.mjs), and `window.open`
-// (recorded, never followed).
+// token is never involved): the cloud status of the connected scenes, the pairing start/poll, the catalogue, the offers and the subscription
+// the offers page reads (that page and its payments are checked by scripts/check-pay-live.mjs), the console link, the reads of the Settings
+// pages « My account » and « Referral » (their host half is proven by test-account-pages.mjs), and `window.open` (recorded, never followed).
 //
 // The menu's Team settings opens the APP in the browser (the console link, section plan, asked of the host which opens the system browser): no frame.
 // Account and Referral open the Settings pages « My account » and « Referral » that kybernos-cloud draws here (no console link; the web page only where the
@@ -24,9 +23,9 @@
 // The menus are also driven with the KEYBOARD ONLY (audit A1-29): Enter opens one with the focus on its first item, the arrows walk it round the ends, Home / End jump, Escape and
 // Tab close it and give the focus back to the button that opened it. The keys are real key events (CDP Input.dispatchKeyEvent), nothing is focused by the page after the first focus.
 //
-// « Upgrade » (audit V-40): the menu has an entry for a plan that has something above it (not Free, which keeps its pill and the dialog; not the top level, not a paid
-// Team plan; where the page can open) that asks the host for the console link on the PLAN page, like Team settings; signed out, « See plans » opens the server's own
-// `/account#plan`. A server that does not answer (audit V-41) is NAMED in the footer's notice and on the phone link's page, with « Switch server » (Settings › Servers).
+// « Upgrade » (audit V-40): the menu has an entry for a plan that has something above it (not Free, which keeps its pill; not the top level,
+// not a paid Team plan). One's own plan: the offers open in the app, as does « See plans » signed out. A server that does not answer (audit
+// V-41) is NAMED in the footer's notice and on the phone link's page, with « Switch server » (Settings › Servers).
 // The phone link has no menu entry and no window: it is the page Settings › Remote control (kybernos-mobile), whose states are checked here too.
 // Everything these scenes press is answered in the page (the console link, the pairing, the catalogue): nothing reaches the sandbox's host or a server.
 //
@@ -35,6 +34,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage, waitFor, showAllSettingsPages, openThemeEditor } from './live-page.mjs'
+import { offersView } from '../packages/kybernos-cloud/pay.mjs'
+import { offersDocument } from '../packages/kybernos-cloud/lib-offers-test.mjs'
 
 const host = process.env.KB_HOST || '127.0.0.1:3080'
 if (host.endsWith(':3080')) { console.error('○ not run: this check must run against the sandbox (source scripts/sandbox/env.sh), never the real DSH on :3080'); process.exit(3) }
@@ -62,7 +63,7 @@ const ACCOUNT = { ok: true, connected: true, profile: { email: 'dev@example.test
 const REFERRAL = { ok: true, connected: true, card: { code: 'ABCD2345', share_url: 'https://dev.kybernos.app/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: null }, redeemed: 0, earned_usd: '0', people: [], referred: false, can_redeem: true, cannot_redeem: null, people_left: null } }
 const PAIRING = { ok: true, connected: false, status: 'pending', pairing: { user_code: 'KB4-7QX2', activation_url: 'https://server.example.test/cloud/cli/activate?deviceId=d1', expires_at: '2099-01-01T00:00:00Z' } }
 const price = (cur, amount, interval) => ({ currency: cur, amount, mode: 'unit', interval })
-const PLANS = { ok: true, credits_per_usd: 3680, tax_basis: 'exclusive', plans: [
+const PLANS = { ok: true, plans: [
   { key: 'free', kind: 'free', name: 'Free', currencies: [], intervals: [], components: [{ key: 'free', name: 'Free', features: ['byok'], allowances: [], prices: [] }] },
   { key: 'solo', kind: 'individual', name: 'Individual', currencies: ['EUR', 'USD'], intervals: ['year', 'month'], monthly_premium_pct: 26, components: [
     { key: 'solo', name: 'Plus', display: { usage_multiple: 1 }, features: ['byok', 'connections', 'hosted_runs', 'computers'], allowances: [{ window_seconds: 2592000, member_credits: 18400 }], prices: [price('USD', '19.00', 'year'), price('USD', '24.00', 'month'), price('EUR', '17.00', 'year'), price('EUR', '21.00', 'month')] },
@@ -75,10 +76,13 @@ const PLANS = { ok: true, credits_per_usd: 3680, tax_basis: 'exclusive', plans: 
     { key: 'pack', name: 'Top-up', features: [], allowances: [], prices: [price('USD', '15.00', 'month'), price('EUR', '14.00', 'month')] },
   ] },
 ] }
+// What the offers page reads, as the host answers it: the offers of a server, and a person on Free.
+const OFFERS = { ok: true, offers: offersView(offersDocument()) }
+const FREE_SUB = { ok: true, subscription: { state: 'none', managed_by: null, actions: {} }, budgets: null, card: null, invoice: null }
 // The phone link's own status route (kybernos-mobile): offered, with two phones already linked, unless a scene says otherwise.
 const REMOTE_OFFERED = { ok: true, available: true, running: true, connected: true, configured: true, entitled: true, relay: 'idle', pairing: null, max_devices: 5,
   devices: [{ id: 'd1', label: 'Pixel 9', online: true, state: 'serving' }, { id: 'd2', label: 'iPhone', online: false, state: 'offline' }] }
-const fake = { quota: null, summary: null, teamOpen: null, status: null, calls: [], bodies: [], pair: null, plans: null, plansDelay: 0, checkout: null, portal: null, quote: null, link: null, pairingPending: false, start: null, remote: REMOTE_OFFERED, sync: null, push: null }
+const fake = { quota: null, summary: null, teamOpen: null, status: null, calls: [], bodies: [], pair: null, plans: null, link: null, pairingPending: false, start: null, remote: REMOTE_OFFERED, sync: null, push: null }
 const body64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64')
 
 const agentsBefore = existsSync(join(DSH_HOME, 'AGENTS.md')) ? readFileSync(join(DSH_HOME, 'AGENTS.md'), 'utf8') : null
@@ -150,16 +154,12 @@ const answerFor = (path, req) => {
   if (path === '/kybernos-cloud/account') { fake.calls.push('account'); return { body: ACCOUNT } }
   if (path === '/kybernos-cloud/account/referral') { fake.calls.push('account-referral'); return { body: REFERRAL } }
   if (path === '/kybernos-cloud/account/redeem') { fake.bodies.push({ path, body: sent() }); return { body: { ok: false, error: 'unknown' } } }
-  // The catalogue is always answered here (the account menu reads it to know whether a plan is the top one): « cannot be read » unless a scene sets it. The routes that
-  // pay or sign someone in never reach the sandbox's host: with no answer set they say « no payment provider ».
-  if (path === '/kybernos-cloud/plans') fake.calls.push('plans')
-  if (path === '/kybernos-cloud/plans') return { body: fake.plans !== null ? fake.plans : { ok: false, status: 0, error: 'injoignable' }, delay: fake.plans !== null ? fake.plansDelay : 0 }
-  if (path === '/kybernos-cloud/billing/checkout' || path === '/kybernos-cloud/billing/portal') {
-    const set = path.endsWith('checkout') ? fake.checkout : fake.portal
-    fake.bodies.push({ path, body: sent() })
-    return { body: set === null ? { ok: false, status: 501, error: 'billing_disabled' } : (typeof set === 'function' ? set() : set) }
-  }
-  if (path === '/kybernos-cloud/plans/quote' && fake.quote !== null) { const u = new URL(req.url); fake.calls.push('quote:' + u.search); return { body: fake.quote(u.searchParams) } }
+  // The catalogue is always answered here (the account menu reads it to know whether a plan is the top one): « cannot be read » unless a scene sets it. So are the offers
+  // and the subscription of the offers page. A route that pays never reaches the sandbox's host: it says « no payment provider ».
+  if (path === '/kybernos-cloud/plans') { fake.calls.push('plans'); return { body: fake.plans !== null ? fake.plans : { ok: false, status: 0, error: 'injoignable' } } }
+  if (path === '/kybernos-cloud/offers') { fake.calls.push('offers'); return { body: OFFERS } }
+  if (path === '/kybernos-cloud/subscription') { fake.calls.push('subscription'); return { body: FREE_SUB } }
+  if (path.startsWith('/kybernos-cloud/billing/')) { fake.bodies.push({ path, body: sent() }); return { body: { ok: false, error: 'billing_disabled' } } }
   // The team menu's reads and the choice of a team (the Teams menu scenes): answered here when a scene gives them, by the sandbox's own host otherwise.
   if (path === '/kybernos-cloud/quota' && fake.quota !== null) { fake.calls.push('quota'); return { body: fake.quota } }
   if (path === '/kybernos-cloud/spaces/summary' && fake.summary !== null) { fake.calls.push('summary'); return { body: fake.summary } }
@@ -180,8 +180,7 @@ const interceptor = async () => {
     const path = new URL(p.request.url).pathname
     const a = answerFor(path, p.request)
     if (a === null) { page.send('Fetch.continueRequest', { requestId: p.requestId }); return }
-    const go = () => page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: body64(a.body) })
-    if (a.delay > 0) setTimeout(go, a.delay); else go()
+    page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: body64(a.body) })
   })
 }
 
@@ -268,13 +267,6 @@ const keyboardMenu = async (label, trigger, menu) => {
   s = await spot()
   check(label + ': Tab closes the menu too and the focus is back on the button (not left on the page behind)', s.open !== true && s.trigger === true && !(await exists(menu)), s)
 }
-const openUpgrade = async (want = 'upgrade-plan-solo') => {
-  await openProfileMenu()
-  await press('[data-kb="menu-plan-cta"]')
-  if ((await waitFor(page, `document.querySelector('[data-kb="upgrade-dialog"]') !== null`, 4000)) === null) return false
-  return (await waitFor(page, `document.querySelector('[data-kb="${want}"], [data-kb="upgrade-load-error"], [data-kb="upgrade-none"]') !== null`, 6000)) !== null
-}
-
 let notRun = null
 let offCard = null
 try {
@@ -318,7 +310,7 @@ try {
     await keyboardMenu('Signed out', '[data-kb="foot-signin"]', '[data-kb="off-menu"]')
 
     // Links: Website, Help (in DSH's language), Create an account (the server's own account page).
-    for (const entry of ['website', 'help', 'signup', 'plans']) {
+    for (const entry of ['website', 'help', 'signup']) {
       const n = await openedCount()
       // The menu is shut before it is opened (a press on the button while the previous menu is still going away would close it again and lose the entry's click),
       // and the entry is pressed again if the page recorded no window.open for it (three tries): the record is what the checks below read.
@@ -335,7 +327,14 @@ try {
     check('Website opens the constant https://kybernos.app', o[0] === 'https://kybernos.app', o)
     check('Help opens https://help.kybernos.app/<DSH language>/ (English here)', o[1] === 'https://help.kybernos.app/en/', o)
     check('Create an account opens the server\'s own /account page', typeof server === 'string' && o[2] === server.replace(/\/+$/, '') + '/account', { o, server })
-    check('See plans opens the server\'s own plan page (/account#plan: the app signs the person in, then shows the plans)', typeof server === 'string' && o[3] === server.replace(/\/+$/, '') + '/account#plan', { o, server })
+    await until(gone('[data-kb="off-menu"]'), 3000)
+    await press('[data-kb="foot-signin"]'); await until(() => exists('[data-kb="menu-plans"]'), 4000)
+    const beforePlans = await openedCount()
+    await press('[data-kb="menu-plans"]')
+    await until(() => exists('.kbpay[data-screen="offers"] [data-kb="pay-card-solo"]'), 5000)
+    check('See plans opens the offers in the app: nothing opened in the browser, the menu closed', (await exists('.kbpay[data-screen="offers"] [data-kb="pay-card-solo"]')) && (await openedCount()) === beforePlans && !(await exists('[data-kb="off-menu"]')))
+    await key('Escape', 'Escape'); await until(gone('.kbpay'), 3000)
+    check('Escape closes the offers', !(await exists('.kbpay')))
 
     // The Settings entry reaches DSH's own dialog.
     await press('[data-kb="foot-signin"]')
@@ -587,9 +586,9 @@ try {
     await openProfileMenu()
 
     // ── Upgrade (V-40): the plan page of the app, in the browser ───────────────────────────────────────────────────────────────────────────────────────────
-    // An entry for a plan that has something above it: Plus is offered it, Pro (the top level) and a paid Team plan are not, Free has its pill (and the dialog).
-    // It asks the host for the console link on the PLAN page of the active workspace, like Team settings: nothing is bought, nothing is drawn in DSH.
-    console.log('Upgrade — an entry for a plan that has something above it; the plan page, in the browser')
+    // An entry for a plan that has something above it: Plus is offered it, Pro (the top level) and a paid Team plan are not, Free has its pill.
+    // One's own plan is changed in the app: the entry opens the offers page, and nothing is bought by opening it.
+    console.log('Upgrade — an entry for a plan that has something above it; one\'s own opens the offers in the app')
     fake.plans = PLANS
     fake.link = null
     for (const [label, status, wantEntry, wantPill] of [
@@ -609,22 +608,21 @@ try {
       const at = list.indexOf('upgrade')
       check(label + ': ' + (wantEntry ? 'the menu has « Upgrade », right after the plan and before Team settings' : 'no « Upgrade » entry'),
         (at >= 0) === wantEntry && (!wantEntry || (at === list.indexOf('plan-card') + 1 && list.indexOf('space-settings') === at + 1)), list)
-      check(label + ': the Free pill is ' + (wantPill ? 'there (it opens the dialog)' : 'not there'), (await exists('[data-kb="menu-plan-cta"]')) === wantPill, list)
+      check(label + ': the Free pill is ' + (wantPill ? 'there (it opens the offers)' : 'not there'), (await exists('[data-kb="menu-plan-cta"]')) === wantPill, list)
       if (wantEntry) { await sleep(300); await shot('v40-upgrade-entry') }
     }
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Plus')
     await reload()
     await openProfileMenu()
-    check('the entry says Upgrade and carries the arrow that leaves DSH', /Upgrade/.test((await text('[data-kb="menu-upgrade"]')) || '') && (await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
+    check('the entry says Upgrade, without the arrow that leaves DSH (one\'s own plan stays in the app)', /Upgrade/.test((await text('[data-kb="menu-upgrade"]')) || '') && !(await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
     fake.bodies.length = 0
     const openedBefore = await openedCount()
     await press('[data-kb="menu-upgrade"]')
-    await until(() => linkAsks().length >= 1, 5000)
+    await until(() => exists('.kbpay[data-screen="offers"]'), 5000)
     await settle()
-    const upLink = linkAsks()
-    check('Upgrade asks the host for a console link on the PLAN page of the active workspace, opened by the host (Team settings\' own mechanism)', upLink.length === 1 && upLink[0].body.section === 'plan' && upLink[0].body.open === true && upLink[0].body.workspace_id === W_PERSONAL, upLink)
-    check('it opens no dialog, draws nothing in DSH\'s content zone, closes the menu, and the page opened nothing itself (the host did)', !(await exists('[data-kb="upgrade-dialog"]')) && !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')) && (await openedCount()) === openedBefore)
-    check('no payment route was asked: nothing is bought from here', !fake.bodies.some((b) => /billing/.test(b.path)), fake.bodies)
+    check('Upgrade opens the offers in the app: no console link, nothing opened in the browser, the menu closed, nothing bought',
+      (await exists('.kbpay[data-screen="offers"]')) && linkAsks().length === 0 && (await openedCount()) === openedBefore && !(await exists('.kbfp-menu')) && !fake.bodies.some((b) => /billing/.test(b.path)), fake.bodies)
+    await key('Escape', 'Escape'); await until(gone('.kbpay'), 3000)
     fake.plans = { ok: false, status: 0, error: 'injoignable' }
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Pro')
     const planReads2 = fake.calls.filter((c) => c === 'plans').length
@@ -644,7 +642,7 @@ try {
     fake.link = { ok: false, status: 0, error: 'injoignable', server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }
     await reload()
     await openProfileMenu()
-    await press('[data-kb="menu-upgrade"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     let said = (await text('[data-kb="foot-flash"]')) || ''
     check('the notice names the server that does not answer: its label and its host', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said), said)
@@ -711,7 +709,7 @@ try {
     await sleep(300)
     check('390 px: the menu fits the window and « Upgrade » is in it', within(await rect('.kbfp-menu')) && within(await rect('[data-kb="menu-upgrade"]')), { menu: await rect('.kbfp-menu'), entry: await rect('[data-kb="menu-upgrade"]') })
     await shot('v40-upgrade-390')
-    await press('[data-kb="menu-upgrade"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     await sleep(300)
     check('390 px: the notice that names the server fits, « Switch server » with it', within(await rect('[data-kb="foot-flash"]')) && within(await rect('[data-kb="foot-switch-server"]')), { notice: await rect('[data-kb="foot-flash"]'), action: await rect('[data-kb="foot-switch-server"]') })
@@ -897,148 +895,7 @@ try {
     await shot('11b-kybernos-section')
     await clean()
 
-    // ── 8. The Upgrade dialog ─────────────────────────────────────────────────────────────────────────────────
-    console.log('Upgrade — the pricing table and Subscribe')
-    fake.plans = PLANS
-    fake.quote = (q) => ({ ok: true, quote: { currency: q.get('currency'), interval: q.get('interval'), total: String(Number(q.get('quantity')) * (q.get('interval') === 'year' ? 468 : 49)) + '.00', monthly_total: String(Number(q.get('quantity')) * 39) + '.00', tax_basis: 'exclusive', lines: [] } })
-
-    fake.plansDelay = 1500
-    const before = (await opened()).length
-    await openProfileMenu()
-    await press('[data-kb="menu-plan-cta"]')
-    check('the Upgrade button opens a dialog of ours', (await waitFor(page, `document.querySelector('[data-kb="upgrade-dialog"]') !== null`, 4000)) !== null && (await opened()).length === before)
-    check('while the catalogue loads it says so', await exists('[data-kb="upgrade-loading"]'))
-    await waitFor(page, `document.querySelector('[data-kb="upgrade-plan-solo"]') !== null`, 6000)
-    fake.plansDelay = 0
-    const cards = await val(`Array.from(document.querySelectorAll('[data-kb^="upgrade-plan-"]')).map((e) => e.getAttribute('data-kb').replace('upgrade-plan-', ''))`)
-    check('a personal workspace sees the individual levels, from the server\'s catalogue', JSON.stringify(cards) === JSON.stringify(['solo', 'studio']), cards)
-    const plus = (await text('[data-kb="upgrade-plan-solo"]')) || ''
-    check('a level shows its price per month, how it is billed, its usage and its credits', /Plus/.test(plus) && /\$19/.test(plus) && /billed yearly/.test(plus) && /Usage ×1/.test(plus) && /18,400 credits/.test(plus), plus)
-    check('the yearly/monthly switch and the currency switch are there; the dialog says prices exclude tax', (await exists('[data-kb="upgrade-interval"]')) && (await exists('[data-kb="upgrade-currency"]')) && /exclude tax/.test((await text('[data-kb="upgrade-dialog"]')) || ''))
-    await shot('8-upgrade-dialog')
-    await val(`(() => { const b = document.querySelector('[data-kb="upgrade-interval"] button:not(.on)'); if (b) b.click() })()`)
-    await until(async () => /\$24/.test((await text('[data-kb="upgrade-plan-solo"]')) || ''), 4000)
-    check('monthly switches the prices (and does not pretend to be yearly)', /\$24/.test((await text('[data-kb="upgrade-plan-solo"]')) || '') && /billed monthly/.test((await text('[data-kb="upgrade-plan-solo"]')) || ''))
-    await val(`(() => { const b = document.querySelector('[data-kb="upgrade-interval"] button:not(.on)'); if (b) b.click() })()`)
-
-    // Subscribe: success
-    fake.checkout = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-studio"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    await until(() => exists('[data-kb="upgrade-opened"]'), 5000)
-    const sub = fake.bodies.filter((b) => b.path === '/kybernos-cloud/billing/checkout')
-    check('Subscribe asks the host for that level\'s checkout, for the active workspace, in the system browser', sub.length === 1 && sub[0].body.plan === 'solo' && sub[0].body.component === 'studio' && sub[0].body.quantity === 1 && sub[0].body.interval === 'year' && sub[0].body.currency === 'USD' && sub[0].body.workspace_id === W_PERSONAL && sub[0].body.open === true, sub)
-    check('the dialog says the payment page is open, and offers to refresh the plan', (await exists('[data-kb="upgrade-opened"]')) && (await exists('[data-kb="upgrade-refresh"]')))
-    check('no token anywhere in what the page sent', JSON.stringify(sub).indexOf('kys-') < 0)
-    await shot('9-upgrade-opened')
-    fake.calls.length = 0
-    await press('[data-kb="upgrade-refresh"]')
-    await until(async () => fake.calls.includes('refresh') && !(await exists('[data-kb="upgrade-dialog"]')), 5000)
-    check('« I have paid » reads the account again and closes the dialog', fake.calls.includes('refresh') && !(await exists('[data-kb="upgrade-dialog"]')), fake.calls)
-
-    // Subscribe: every refusal says what happened and what to do.
-    const refuse = async (status, code, say, re, buttons) => {
-      fake.checkout = { ok: false, status, error: code }
-      await openUpgrade()
-      await press('[data-kb="upgrade-subscribe-solo"]')
-      await until(async () => (await exists('[data-kb="upgrade-error"]')) && ((await exists('[data-kb="upgrade-portal"]')) || (await exists('[data-kb="upgrade-retry"]')) || buttons === 'none'), 5000)
-      const err = await text('[data-kb="upgrade-error"]')
-      const portal = await exists('[data-kb="upgrade-portal"]')
-      const retry = await exists('[data-kb="upgrade-retry"]')
-      check(status + ' ' + code + ': ' + say, new RegExp(re).test(err || '') && portal === (buttons === 'portal') && retry === (buttons === 'retry'), { err, portal, retry })
-    }
-    await refuse(501, 'billing_disabled', '« payments are not available on this server », no button', 'not available on this server', 'none')
-    check('no payment provider: no Subscribe button can be pressed any more', (await val(`Array.from(document.querySelectorAll('[data-kb^="upgrade-subscribe-"]')).every((b) => b.disabled === true)`)) === true)
-    await shot('10-upgrade-501')
-    await clean()
-    await refuse(403, 'forbidden', 'an owner or admin must do it, no button', 'owner or admin', 'none')
-    await clean()
-    await refuse(409, 'already_subscribed', 'already subscribed or another currency: the billing portal is offered', 'already has a subscription', 'portal')
-    fake.portal = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-portal"]')
-    await until(async () => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/portal') && (await exists('[data-kb="upgrade-opened"]')), 5000)
-    check('the portal button asks the host for the workspace\'s billing portal, in the system browser', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/portal' && b.body.workspace_id === W_PERSONAL && b.body.open === true), fake.bodies)
-    check('and the dialog says it is open', await exists('[data-kb="upgrade-opened"]'))
-    await clean()
-    await refuse(422, 'interval_not_sold', 'not possible, with a retry', 'not possible', 'retry')
-    await clean()
-    let n = 0
-    fake.checkout = () => { n += 1; return n === 1 ? { ok: false, status: 502, error: 'bad_gateway' } : { ok: true, opened: true } }
-    await openUpgrade()
-    await press('[data-kb="upgrade-subscribe-solo"]')
-    await until(async () => (await exists('[data-kb="upgrade-error"]')) && (await exists('[data-kb="upgrade-retry"]')), 5000)
-    check('502: « nothing was charged » and a retry', /Nothing was charged/.test((await text('[data-kb="upgrade-error"]')) || '') && (await exists('[data-kb="upgrade-retry"]')), await text('[data-kb="upgrade-error"]'))
-    await press('[data-kb="upgrade-retry"]')
-    await until(() => exists('[data-kb="upgrade-opened"]'), 5000)
-    check('the retry goes through', await exists('[data-kb="upgrade-opened"]'))
-    await clean()
-    fake.checkout = { ok: false, status: 0, error: 'injoignable' }
-    await openUpgrade()
-    await press('[data-kb="upgrade-subscribe-solo"]')
-    await until(async () => (await exists('[data-kb="upgrade-error"]')) && (await exists('[data-kb="upgrade-retry"]')), 5000)
-    check('a server that does not answer: said, with a retry', /did not answer/.test((await text('[data-kb="upgrade-error"]')) || '') && (await exists('[data-kb="upgrade-retry"]')), await text('[data-kb="upgrade-error"]'))
-    await clean()
-
-    // The catalogue itself failing.
-    fake.plans = { ok: false, status: 0, error: 'injoignable' }
-    await openUpgrade()
-    check('a catalogue that cannot be read says so and offers to try again', (await exists('[data-kb="upgrade-load-error"]')) && /could not be loaded/.test((await text('[data-kb="upgrade-load-error"]')) || ''))
-    fake.plans = PLANS
-    await press('[data-kb="upgrade-load-error"] button')
-    await until(() => exists('[data-kb="upgrade-plan-solo"]'), 5000)
-    check('the retry loads it', await exists('[data-kb="upgrade-plan-solo"]'))
-    await key('Escape', 'Escape'); await until(gone('[data-kb="upgrade-dialog"]'), 3000)
-    check('Escape closes the dialog', !(await exists('[data-kb="upgrade-dialog"]')))
-    await reload()
-
-    // A team workspace buys seats, priced by the server's quote.
-    fake.status = CLOUD(W_TEAM)
-    await reload()
-    check('(a team workspace opens the dialog)', await openUpgrade('upgrade-plan-team'))
-    check('it sees the team plan with a seat stepper, not the individual levels', (await exists('[data-kb="upgrade-plan-team"]')) && !(await exists('[data-kb="upgrade-plan-solo"]')))
-    await val(`document.querySelector('[data-kb="upgrade-seats-more"]').click()`)
-    await val(`document.querySelector('[data-kb="upgrade-seats-more"]').click()`)
-    await until(async () => /Total\s*\$1,872(\.00)? per year/.test((await text('[data-kb="upgrade-total"]')) || ''), 6000) // the quote of 4 seats is asked of the server (answered in the page)
-    check('the total is the server\'s quote for the seats chosen (graduated prices are never computed here)', /Total\s*\$1,872(\.00)? per year/.test((await text('[data-kb="upgrade-total"]')) || '') && fake.calls.some((c) => /quantity=4/.test(c) && /interval=year/.test(c)), { total: await text('[data-kb="upgrade-total"]'), calls: fake.calls.slice(-3) })
-    fake.checkout = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-team"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    check('Subscribe sends the seats', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout' && b.body.plan === 'team' && b.body.quantity === 4 && b.body.workspace_id === W_TEAM), fake.bodies)
-    await shot('11-upgrade-team')
-    await clean()
-
-    // Top-up credits are a pack bought once.
-    fake.status = CLOUD(W_PERSONAL)
-    await reload()
-    await openUpgrade()
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-topup"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    check('top-up credits are bought as packs, with no interval', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout' && b.body.plan === 'topup' && b.body.quantity === 1 && b.body.interval === undefined), fake.bodies)
     check('and no native popover showed in any of these scenes', (await nativeSeen()).length === 0, await nativeSeen())
-
-    // The dialog follows DSH's tokens: once in the other scheme (then put back).
-    await clean()
-    const schemeNow = async () => val(`document.documentElement.getAttribute('data-kb-theme')`)
-    const startScheme = await schemeNow()
-    const flip = startScheme === 'dark' ? 'Light' : 'Dark'
-    await openProfileMenu()
-    await val(`(() => { const b = document.querySelector('.kbfp-menu [data-kb="menu-appearance"] button[aria-label="${flip}"]'); if (b) b.click() })()`)
-    await until(async () => (await schemeNow()) === flip.toLowerCase(), 4000)
-    await press('[data-kb="menu-plan-cta"]')
-    await waitFor(page, `document.querySelector('[data-kb="upgrade-plan-solo"]') !== null`, 6000)
-    await sleep(300)
-    await shot('12-upgrade-' + flip.toLowerCase())
-    const surface = await val(`(() => { const d = document.querySelector('.kbup'); const cs = getComputedStyle(d); return { bg: cs.backgroundColor, fg: cs.color } })()`)
-    check('the dialog is drawn in the DSH scheme (its surface and text colours differ)', surface !== null && surface.bg !== surface.fg, surface)
-    await key('Escape', 'Escape'); await until(gone('[data-kb="upgrade-dialog"]'), 3000)
-    await openProfileMenu()
-    await val(`(() => { const b = document.querySelector('.kbfp-menu [data-kb="menu-appearance"] button[aria-label="${startScheme === 'dark' ? 'Dark' : 'Light'}"]'); if (b) b.click() })()`)
-    await until(async () => (await schemeNow()) === startScheme, 4000)
-    check('and the scheme is put back', (await schemeNow()) === startScheme, { startScheme, now: await schemeNow() })
     // ── Teams menu (plan « Équipes », steps 1, 2, 3 and 7) ────────────────────────────────────────────────────────────────────────────────────────────
     // The account menu lists the person's spaces while there are at most three of them (Personal + 2 teams), the plan card follows the role and shows percent and bars only, a switch
     // opens its own DSH (the card says « Starting… »), and a team space has its cues where the person writes. The host's answers are given in the page (the account, the usage, the
@@ -1114,7 +971,7 @@ try {
           check('3: each team row carries its own colour, two different ones, the personal tile none', rows[1].hue !== null && rows[2].hue !== null && rows[1].hue !== rows[2].hue && rows[0].hue === null, rows.map((r) => r.hue))
           check('3: the percent is the team\'s pool for an admin (84% and 12%), shown with a bar', JSON.stringify(rows.map((r) => r.pct)) === JSON.stringify(['3', '84', '12']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-usage"] .kbfp-usebar').length`)) === 3, rows.map((r) => r.pct))
           const text3 = (await text('.kbfp-menu [data-kb="menu-block-teams"]')) || ''
-          check('3: no dollar, euro or credit in the list', !/[$€]|credit/i.test(text3.replace(/Add credits/g, '')), text3)
+          check('3: no dollar, euro or credit in the list', !/[$€]|credit/i.test(text3.replace(/Add budget/g, '')), text3)
         }
       } else {
         check(count + ': the menu itself holds no list, the row says « Switch team »', (await rowsOf('.kbfp-menu')).length === 0 && /Switch team/.test((await text('.kbfp-menu [data-kb="menu-switch"]')) || ''))
@@ -1154,7 +1011,7 @@ try {
       const c = await cardOf()
       const who = role + ' · ' + label + ': '
       check(who + 'the Team bar (30 days), then their own 5 hours and 7 days', c !== null && JSON.stringify(c.rows.map((r) => [r.win, r.label])) === JSON.stringify([['team', 'Team'], ['you', 'You'], ['you', 'You']]) && c.rows[0].pct === expect.team[0] && c.rows[0].level === expect.team[1], c)
-      check(who + (expect.manage ? 'Manage is there' : 'no Manage') + ', ' + (expect.credits ? 'Add credits is there (the pool is used up)' : 'no Add credits'), c !== null && c.manage === expect.manage && c.credits === expect.credits, c)
+      check(who + (expect.manage ? 'Manage is there' : 'no Manage') + ', ' + (expect.credits ? 'Add budget is there (the pool is used up)' : 'no Add budget'), c !== null && c.manage === expect.manage && c.credits === expect.credits, c)
       check(who + (expect.back ? 'the full bar says when it is back (« Back in about 3 h »)' : 'no time of return anywhere, each bar says how long its window is'), c !== null && (expect.back ? /Back in about 3.h/.test(c.rows[0].note) && c.rows[0].pct === '100' : (!/back|reset/i.test(c.text) && /Last 30 days/.test(c.rows[0].note) && /Last 5 hours/.test(c.rows[1].note) && /Last 7 days/.test(c.rows[2].note))), c && c.rows)
       if (expect.cap === true) check(who + 'the capped window says where the cap was set', c !== null && /a cap set in Acme/.test(c.rows[2].note), c && c.rows[2])
       check(who + 'no dollar, euro or credit amount in the card', c !== null && !/[$€]|\d+\s*credits?/i.test(c.text), c && c.text)
@@ -1165,7 +1022,7 @@ try {
         fake.bodies.length = 0
         await press('.kbfp-menu [data-kb="menu-plan-credits"]')
         await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link'), 4000)
-        check('admin · full: Add credits opens the web plan page of this team through the console link', fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link' && b.body.section === 'plan' && b.body.workspace_id === W_TEAM && b.body.open === true), fake.bodies)
+        check('admin · full: Add budget opens the web plan page of this team through the console link', fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link' && b.body.section === 'plan' && b.body.workspace_id === W_TEAM && b.body.open === true), fake.bodies)
         await openProfileMenu()
         fake.bodies.length = 0
         await press('.kbfp-menu [data-kb="menu-plan-manage"]')

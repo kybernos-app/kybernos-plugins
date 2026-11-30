@@ -18,8 +18,8 @@ export const STUDIO = { id: '33333333-3333-4333-8333-333333333333', name: 'Studi
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', date: new Date().toUTCString() }); res.end(JSON.stringify(body)) }
 const win = (kind, seconds, percent) => ({ kind, window_seconds: seconds, scope: 'plan', limit_usd: '10.00', spent_usd: '1.00', remaining_usd: '9.00', exhausted: false, used_percent: percent, resets_at: null })
 
-/** @param {{ spaces?: object[], invites?: Record<string, { workspace: object, inviter: string | null, email: string, role: string, full?: boolean }>, busy?: string[], boom?: string[] }} options
- *  `busy` and `boom`: invitation tokens the server answers 429 and 500 to. */
+/** @param {{ spaces?: object[], invites?: Record<string, { workspace: object, inviter: string | null, email: string, role: string, full?: boolean }>, busy?: string[], boom?: string[], routes?: Function }} options
+ *  `busy` and `boom`: invitation tokens the server answers 429 and 500 to. `routes(call, sent, reply, req)` answers first and returns true when it did (scripts/fake-billing.mjs). */
 export async function startFakeKybernos(options = {}) {
   const fake = { calls: [], spaces: (options.spaces || [PERSONAL, ACME]).slice(), consumed: new Set(), noPlan: new Set(), createdHavePlan: false, down: false, url: '', close: null }
   const invites = options.invites || {}
@@ -39,6 +39,7 @@ export async function startFakeKybernos(options = {}) {
       if (fake.down === true && url.startsWith('/v1/invitations/')) { req.socket.destroy(); return }
       let sent = {}
       try { sent = JSON.parse(raw || '{}') } catch (e) { sent = {} }
+      if (options.routes !== undefined && options.routes(call, sent, (status, body) => json(res, status, body), req) === true) return
       if (req.method === 'POST' && (url === '/v1/invitations/preview' || url === '/v1/invitations/accept')) {
         const token = typeof sent.token === 'string' ? sent.token : ''
         const accept = url.endsWith('/accept')

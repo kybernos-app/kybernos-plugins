@@ -983,12 +983,13 @@ clicks:
   (`configured: false`), not in the plan (`entitled: false`) or unreadable it says so (`mobile-not-offered`, `mobile-paywall`, `mobile-poll-error`). The footer has no phone
   button of its own. `check-remote-and-connect-live.mjs` plays the page itself, with Kaby Connect (see below).
 - **Upgrade and « See plans »** (every answer is in the page; nothing is bought and no server is called): connected on Plus the menu has « Upgrade »
-  right after the plan and before Team settings, with the arrow that leaves DSH; on Free there is the pill and no entry (it opens the dialog), on Pro (the
-  top level) and on a paid Team plan there is none, and when the catalogue cannot be read the entry stays. Pressing it asks the host for the console link on the
-  active workspace's `plan` page with `open: true` (Team settings' own call), opens no dialog and draws nothing in DSH. Signed out, the menu is Sign in,
-  Create an account, **See plans** (the server's own `/account#plan`, recorded and never followed), Appearance, Display, Language, Settings, Website, Help, Send feedback.
-  Every payment route of the page is answered here as « no payment provider » unless a scene sets it; the phone link's gestures (pair, approve, revoke) are
-  answered too (refused unless a scene sets `fake.pair`). The hosted-page rule (no entry off loopback) is unit-tested (`test-cloud-client.mjs`), not played live.
+  right after the plan and before Team settings, without the arrow that leaves DSH; on Free there is the pill and no entry, on Pro (the top level) and
+  on a paid Team plan there is none, and when the catalogue cannot be read the entry stays. Pressing it opens the offers page in the app: no console
+  link, no browser, no payment route. Signed out, the menu is Sign in, Create an account, **See plans** (the same offers page), Appearance, Display,
+  Language, Settings, Website, Help, Send feedback. The offers and the subscription are answered here; every payment route as « no payment provider ».
+  The phone link's gestures (pair, approve, revoke) are answered too (refused unless a scene sets `fake.pair`). The hosted-page rule (no entry off
+  loopback) is unit-tested (`test-cloud-client.mjs`), not played live. The offers page itself, its payments and its refusals are
+  `check-pay-live.mjs`'s.
 - **A server that does not answer** (the host's answer carries `server: { name, host, can_switch }`): the footer's notice names it (“label” and host) and offers
   « Switch server » when another server exists (Settings opens on Servers; skipped, visibly, in a sandbox without the Servers module), and none when it is the only
   one; the phone link's page says the same and its « Switch server » goes to Settings › Servers. Three scenes run again at **390 px** (the drawer opened by
@@ -1004,16 +1005,11 @@ clicks:
   the file is put back as it was at the end). The models line says the list updates by itself; « Import models » and « Send DSH chats » are
   under a folded « Advanced » (unfolded by the check): the first calls its host route (answered in the page) and a refused re-import says so,
   the second asks « Send the list now? » first and calls its route only after « Yes, send » (Cancel sends nothing).
-- **The Upgrade dialog** (the catalogue, quote, checkout and portal are answered in the page; the host routes behind them are proven by
-  `packages/kybernos-cloud/test-billing-proxy.mjs`): loading, the levels of a personal workspace, yearly/monthly and currency, Subscribe
-  and what the dialog says after it, then every refusal — 501 (no payment provider), 403 (not an owner or admin), 409 (the billing portal is
-  offered and works), 422 and 502 and an unreachable server (a retry) — a catalogue that cannot be read, a team workspace's seats priced
-  by the server's quote, top-up packs.
 - **The Teams menu** (the account, the usage, the choice of a team and « is the route applied » are answered in the page; every click is real): with 1 and 3
   spaces the menu lists them itself (tile in the team's colour, name, « Admin · 6 members » or « you · plan », usage percent with its bar, check on the active one,
   « Create a team »), with 4 and 6 the top row stays « Switch team » and opens the full list next to the menu; the plan card by role and by state (member / admin ×
   normal / 75 % / used up with its time of return / a cap set by an admin: the Team bar for 30 days and the person's own 5 hours and 7 days, « Manage » for an owner or
-  admin and « Add credits » only once the pool is used up, both through the console link, never a dollar, euro or credit amount, never a time of return for a window that
+  admin and « Add budget » only once the pool is used up, both through the console link, never a dollar, euro or credit amount, never a time of return for a window that
   has room); the personal free card; a click on a team (real click on a row: the card says « Starting… », busy and not pressable, no meter, until the host has answered with the team's address,
   which is opened in a window named after the team; this DSH keeps its own space; a DSH that could not be started is said in the notice); the cues of a team space (the memory pill in the team's colour, none
   in the personal space, a folder pill only when `state.space_folder` names a folder, « Message Acme… », « What is Acme working on? », in a conversation's dock too);
@@ -1058,6 +1054,19 @@ the NEW team's header, including one sent 1 ms after the host call started (it l
 `space/active` answered in about 0.2 s there. No request ever carried the previous team. What a switch did not stop then: a message typed in the OLD chat before the new chat opens
 (about 0.8 s after the click) is billed to the NEW team, and so is a turn already waiting for its model (its second request carries the new header). **Since**: a DSH answers one space for good,
 so none of this can happen (the follow-the-chat switch and the turn guard that were added in between are retired too).
+
+## Offers, payment and added budget: `scripts/check-pay-live.mjs`
+
+```bash
+export KB_SANDBOX_PORT=<your port> && source scripts/sandbox/env.sh && node scripts/check-pay-live.mjs [--shots <dir>] [--keep]
+```
+
+Sandbox only (it refuses :3080 and any `DSH_HOME` outside `.kybernos-sandbox`; macOS only). The real DSH page and the real host routes against a **stand-in
+server** (`scripts/fake-billing.mjs`, the shapes of kybernos-server's `docs/contract/in-app-subscription.md`): nothing is paid and no real server is called. The
+payment page is « opened » by a stand-in `open` command put first on the sandbox's `PATH`, which only records the address (checked before the sandbox starts). It
+plays the offers, buying a level (the body sent, the wait, « I have paid », reopening, the automatic confirmation), added budget, an expired and an unknown
+payment, every refusal, a server that does not answer and one without these routes, a 390 px window, right to left, both colour schemes (contrast measured on
+what is drawn), and signed out. It stops the sandbox at the end unless `--keep`.
 
 ## Joining a team with an invitation link: `scripts/check-join-live.mjs`
 

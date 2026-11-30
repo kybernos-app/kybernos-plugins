@@ -2077,18 +2077,13 @@ const billingFailure = (res) => {
 }
 const queryOf = (req) => { try { return new URL(String(req.url), 'http://localhost').searchParams } catch (e) { return new URLSearchParams() } }
 
-/** GET /kybernos-cloud/plans?currency=: the plans on sale (levels, seat bands, top-up packs), from the active server. Public: no token is sent. */
+/** GET /kybernos-cloud/plans?currency=: the plans on sale, from the active server, for the next level the limit strip offers. Public: no token is sent. */
 const plansRoute = async (req) => {
   const currency = (queryOf(req).get('currency') || '').trim()
   if (currency !== '' && CURRENCY_RE.test(currency) !== true) return { ok: false, status: 400, error: 'unknown_currency' }
   const res = await apiCall('/v1/plans' + (currency === '' ? '' : '?currency=' + encodeURIComponent(currency.toUpperCase())))
   if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || Array.isArray(res.body.plans) !== true) return billingFailure(res)
-  return {
-    ok: true,
-    plans: res.body.plans,
-    credits_per_usd: typeof res.body.credits_per_usd === 'number' ? res.body.credits_per_usd : null,
-    tax_basis: ['inclusive', 'exclusive', 'not_stated'].indexOf(res.body.tax_basis) >= 0 ? res.body.tax_basis : 'not_stated',
-  }
+  return { ok: true, plans: res.body.plans }
 }
 
 /** Opens an http(s) address in the system browser, from the process that runs on the person's machine. True when it was handed over, false when it could not be (no desktop,

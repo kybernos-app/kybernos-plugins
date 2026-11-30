@@ -197,8 +197,8 @@ try {
     for (const d of roots) { const txt = readFileSync(join('packages', d, 'client.js'), 'utf8').split('\n'); txt.forEach((l, i) => { if (re.test(l)) hits.push(d + '/client.js:' + (i + 1) + ' ' + l.trim().slice(0, 140)) }) }
     note('the desktop plugins\' client.js lines that name cancel / resume / downgrade (' + roots.length + ' files searched)', hits)
     const portalLines = []
-    for (const d of roots) { const txt = readFileSync(join('packages', d, 'client.js'), 'utf8').split('\n'); txt.forEach((l, i) => { if (/data-kb': 'upgrade-portal'|upPortal:/.test(l)) portalLines.push(d + '/client.js:' + (i + 1) + ' ' + l.trim().slice(0, 140)) }) }
-    note('the desktop\'s only portal control', portalLines)
+    for (const d of roots) { const txt = readFileSync(join('packages', d, 'client.js'), 'utf8').split('\n'); txt.forEach((l, i) => { if (/billing\/portal/.test(l)) portalLines.push(d + '/client.js:' + (i + 1) + ' ' + l.trim().slice(0, 140)) }) }
+    note('the desktop\'s calls of the payment portal', portalLines)
   }
 
   if (ONLY.includes('j0809')) {
@@ -264,13 +264,11 @@ try {
     check('after a manual reload the page shows the paid plan', /plus/i.test(String(wR)), String(wR).slice(0, 160))
     await B.close(); B = null
 
-    // what the desktop says while a checkout is open in the browser (read from the source, as the desktop cannot be paid here)
+    // what the desktop does while a checkout is open in the browser (read from the source; the page itself is played by scripts/check-pay-live.mjs)
     const src = readFileSync('packages/kybernos-cloud/client.js', 'utf8').split('\n')
     const lines = []
-    src.forEach((l, i) => { if (/upOpened:|upOpenedRefresh:/.test(l)) lines.push('packages/kybernos-cloud/client.js:' + (i + 1) + ' ' + l.trim().slice(0, 150)) })
-    note('the desktop dialog while the payment page is open (it waits for a press; no timer)', lines)
-    const timers = src.filter((l) => /upgrade-opened|upOpened/.test(l)).length
-    note('desktop: lines that mention the opened banner', timers)
+    src.forEach((l, i) => { if (/billing\/checkout\/status|paWaitTitle:/.test(l)) lines.push('packages/kybernos-cloud/client.js:' + (i + 1) + ' ' + l.trim().slice(0, 150)) })
+    note('the desktop page while the payment page is open (it asks for the state by itself)', lines)
 
     // expiry and failure that the server does not hear about
     const state = await S.control('/__/stripe')

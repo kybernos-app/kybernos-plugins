@@ -77,7 +77,7 @@ console.log('the catalogue of the footer menu (public: no token goes out)')
   seen.length = 0
   answer = { status: 200, body: { plans: [{ key: 'solo', kind: 'individual' }], tax_basis: 'exclusive' } }
   const r = await mod.plansRoute({ url: '/kybernos-cloud/plans?currency=eur' })
-  check('the catalogue comes back, signed out too', r.ok === true && r.plans.length === 1 && r.tax_basis === 'exclusive', JSON.stringify(r))
+  check('the catalogue comes back, signed out too, and only its plans', r.ok === true && r.plans.length === 1 && Object.keys(r).join() === 'ok,plans', JSON.stringify(r))
   check('one GET /v1/plans?currency=EUR, with no Authorization header', seen.length === 1 && seen[0].url === '/v1/plans?currency=EUR' && seen[0].auth === null, JSON.stringify(seen))
   seen.length = 0
   const bad = await mod.plansRoute({ url: '/kybernos-cloud/plans?currency=eu%2Fr' })
