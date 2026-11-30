@@ -1,13 +1,18 @@
-// The host routes behind the upgrade popup: the plans and their quotes (public data), the payment page, the customer portal, and the `section` of the console link.
+// The host routes behind the offers and payment screens (pay.mjs), the plan catalogue of the footer menu, and the `section` of the
+// console link. A stand-in server only: nothing is bought, no real server is called.
 //   node packages/kybernos-cloud/test-billing-proxy.mjs
 //
-// The popup is a page of DSH and the device token must never reach it. What matters here: the token goes out in an Authorization header and nowhere else (and not at all on
-// the public calls), only the account's own workspaces are asked for, the server's SENTENCES never reach the page (a status and an error code do), the payment page is opened
-// in the system browser (the opener is injected: no real browser here), and a server that does not know `section` or does not trust our return addresses still works.
+// The screens are a page of DSH and the device token must never reach them. What matters here: the token goes out in an Authorization
+// header and nowhere else (and not at all on the public calls), only the person's own space buys, the server's SENTENCES never reach the
+// page (a word does), a payment page is opened in the system browser (the opener is injected: no real browser here) and its address stays
+// in the host when it was opened, an offers document the app does not know sells nothing, and the console link still works with a server
+// that does not know `section`.
 import { createServer } from 'node:http'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { offersDocument } from './lib-offers-test.mjs'
+import { offersView, paymentView } from './pay.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -15,9 +20,10 @@ const check = (name, ok, detail) => {
   if (!ok) failed += 1
 }
 
-const W1 = '11111111-1111-4111-8111-111111111111'
-const WX = '99999999-9999-4999-8999-999999999999'
+const MINE = '11111111-1111-4111-8111-111111111111'
+const ACME = '22222222-2222-4222-8222-222222222222'
 const TOKEN = 'kys-secret-token-0123456789'
+const PAGE = 'https://checkout.stripe.test/c/pay/cs_test_123#secret'
 
 const seen = []
 let answer = null
@@ -26,7 +32,7 @@ const api = createServer((req, res) => {
   req.on('data', (c) => { raw += c })
   req.on('end', () => {
     seen.push({ method: req.method, url: req.url, auth: req.headers.authorization || null, body: raw })
-    const a = typeof answer === 'function' ? answer(req.url, raw) : answer
+    const a = typeof answer === 'function' ? answer(req.method, req.url, raw) : answer
     res.writeHead(a.status, { 'content-type': 'application/json' })
     res.end(JSON.stringify(a.body))
   })
@@ -38,142 +44,186 @@ const dir = mkdtempSync(join(tmpdir(), 'kb-billing-proxy-'))
 process.env.KYBERNOS_CLOUD_API = origin
 process.env.KYBERNOS_CLOUD_STATE = join(dir, 'state.json')
 const writeState = (state) => writeFileSync(process.env.KYBERNOS_CLOUD_STATE, JSON.stringify(state))
-const connected = { token: TOKEN, user: { email: 'a@b.test' }, workspaces: [{ id: W1, name: 'Acme' }], active_workspace_id: W1 }
+// The active space is a team: what is bought is still bought for the person's own space.
+const connected = { token: TOKEN, user: { email: 'a@b.test' }, workspaces: [{ id: MINE, name: 'My workspace', personal: true }, { id: ACME, name: 'Acme' }], active_workspace_id: ACME }
 
 const mod = await import('./index.js')
-const route = (p) => mod.ROUTES.find((r) => r.path === p)
-const req = (url) => ({ url, socket: { remoteAddress: '127.0.0.1' }, headers: {} })
-const loopback = { socket: { remoteAddress: '127.0.0.1' }, headers: {} }
+const route = (p) => mod.ROUTES.find((r) => r.path === '/kybernos-cloud' + p)
+const loopback = { url: '/', socket: { remoteAddress: '127.0.0.1' }, headers: {} }
+const opened = []
+const opener = (result = true) => ({ openExternal: async (url) => { opened.push(url); return result } })
+const offers = () => route('/offers').run(loopback)
+const buy = (body, deps = opener()) => route('/billing/checkout').run(loopback, body, deps)
+const where = (session) => route('/billing/checkout/status').run({ ...loopback, url: '/kybernos-cloud/billing/checkout/status?session=' + encodeURIComponent(session) })
+const again = (body, deps = opener()) => route('/billing/checkout/reopen').run(loopback, body, deps)
+const cancel = (body) => route('/billing/checkout/cancel').run(loopback, body)
+const portal = (body, deps = opener()) => route('/billing/portal').run(loopback, body, deps)
 
 console.log('the routes')
 {
-  const g = (p) => route(p)
-  check('the plans and the quote are strict, guarded GETs', ['/kybernos-cloud/plans', '/kybernos-cloud/plans/quote'].every((p) => g(p) !== undefined && g(p).method === 'GET' && g(p).guarded === true && g(p).strict === true))
-  check('checkout and portal are strict, guarded POSTs with a small body', ['/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/portal'].every((p) => g(p) !== undefined && g(p).method === 'POST' && g(p).guarded === true && g(p).strict === true && g(p).body === true && g(p).cap <= 4096))
+  const strict = (p, method) => { const r = route(p); return r !== undefined && r.method === method && r.guarded === true && r.strict === true }
+  check('the catalogue and the offers are strict, guarded GETs', strict('/plans', 'GET') && strict('/offers', 'GET'))
+  check('buying, reopening, cancelling and the card page are strict POSTs behind the session, with a small body',
+    ['/billing/checkout', '/billing/checkout/reopen', '/billing/checkout/cancel', '/billing/portal'].every((p) => strict(p, 'POST') && route(p).session === true && route(p).body === true && route(p).cap <= 1024))
+  check('reading where a payment stands asks for the session too (it can apply the payment)', strict('/billing/checkout/status', 'GET') && route('/billing/checkout/status').session === true)
+  check('the old quote route is gone', route('/plans/quote') === undefined)
+  const { personalOnlyRoute } = await import('./team-instances.mjs')
+  check('a team\'s own DSH serves none of the billing routes', ['/billing/checkout', '/billing/checkout/status', '/billing/checkout/reopen', '/billing/checkout/cancel', '/billing/portal'].every((p) => personalOnlyRoute('/kybernos-cloud' + p) === true) && personalOnlyRoute('/kybernos-cloud/offers') === false)
 }
 
-console.log('plans and quotes (public: no token goes out)')
+console.log('the catalogue of the footer menu (public: no token goes out)')
 {
   writeState({})
   seen.length = 0
-  answer = { status: 200, body: { plans: [{ key: 'solo', kind: 'individual' }], credits_per_usd: 3680, tax_basis: 'exclusive' } }
-  const r = await mod.plansRoute(req('/kybernos-cloud/plans?currency=eur'))
-  check('the catalogue comes back (even signed out: it is public)', r.ok === true && r.plans.length === 1 && r.credits_per_usd === 3680 && r.tax_basis === 'exclusive', JSON.stringify(r))
-  check('one GET /v1/plans?currency=EUR, with no Authorization header', seen.length === 1 && seen[0].method === 'GET' && seen[0].url === '/v1/plans?currency=EUR' && seen[0].auth === null, JSON.stringify(seen))
+  answer = { status: 200, body: { plans: [{ key: 'solo', kind: 'individual' }], tax_basis: 'exclusive' } }
+  const r = await mod.plansRoute({ url: '/kybernos-cloud/plans?currency=eur' })
+  check('the catalogue comes back, signed out too, and only its plans', r.ok === true && r.plans.length === 1 && Object.keys(r).join() === 'ok,plans', JSON.stringify(r))
+  check('one GET /v1/plans?currency=EUR, with no Authorization header', seen.length === 1 && seen[0].url === '/v1/plans?currency=EUR' && seen[0].auth === null, JSON.stringify(seen))
   seen.length = 0
-  const bad = await mod.plansRoute(req('/kybernos-cloud/plans?currency=eu%2Fr'))
+  const bad = await mod.plansRoute({ url: '/kybernos-cloud/plans?currency=eu%2Fr' })
   check('a currency that is not three letters is refused with no call', bad.ok === false && bad.status === 400 && seen.length === 0, JSON.stringify(bad))
-  answer = { status: 400, body: { error: 'unknown_currency', message: 'Unknown currency XXX. Sentence of the server.' } }
-  const unknown = await mod.plansRoute(req('/kybernos-cloud/plans?currency=xxx'))
-  check('a refusal is a status and a code, never the server\'s sentence', unknown.ok === false && unknown.status === 400 && unknown.error === 'unknown_currency' && JSON.stringify(unknown).indexOf('Sentence') < 0, JSON.stringify(unknown))
-  answer = { status: 200, body: { nothing: true } }
-  check('an answer that is not a catalogue is a failure, not a crash', (await mod.plansRoute(req('/kybernos-cloud/plans'))).ok === false)
+  answer = { status: 400, body: { error: 'unknown_currency', message: 'Sentence of the server.' } }
+  const unknown = await mod.plansRoute({ url: '/kybernos-cloud/plans?currency=xxx' })
+  check('a refusal is a status and a code, never the server\'s sentence', unknown.ok === false && unknown.error === 'unknown_currency' && JSON.stringify(unknown).indexOf('Sentence') < 0, JSON.stringify(unknown))
+}
 
-  answer = { status: 200, body: { tax_basis: 'inclusive', currency: 'USD', interval: 'year', total: '468.00', monthly_total: '39.00', lines: [{ label: 'Per seat', quantity: 12, unit: '39.00', subtotal: '468.00' }], extra: 'dropped' } }
+console.log('the offers (public: no token goes out)')
+{
+  writeState(connected)
+  answer = { status: 200, body: offersDocument() }
   seen.length = 0
-  const q = await mod.planQuote(req('/kybernos-cloud/plans/quote?plan=team&currency=usd&quantity=12&interval=year'))
-  check('the quote comes back reduced to what the popup shows', q.ok === true && q.quote.total === '468.00' && q.quote.monthly_total === '39.00' && q.quote.interval === 'year' && q.quote.lines.length === 1 && q.quote.lines[0].quantity === 12 && JSON.stringify(q).indexOf('dropped') < 0, JSON.stringify(q))
-  check('one GET on /v1/plans/team/quote with the query, no Authorization', seen.length === 1 && seen[0].url === '/v1/plans/team/quote?currency=USD&quantity=12&interval=year' && seen[0].auth === null, JSON.stringify(seen))
-  seen.length = 0
-  const worse = await Promise.all(['plan=../v1/me&currency=usd', 'plan=team&currency=us', 'plan=team&currency=usd&quantity=0', 'plan=team&currency=usd&quantity=1e3', 'plan=team&currency=usd&interval=week', 'plan=solo&currency=usd&component=a%20b'].map((qs) => mod.planQuote(req('/kybernos-cloud/plans/quote?' + qs))))
-  check('a plan, currency, quantity, interval or level that is not well formed is refused with no call', worse.every((x) => x.ok === false && x.status === 400) && seen.length === 0, JSON.stringify(worse))
+  const r = await offers()
+  check('one GET /v1/offers with no Authorization header', seen.length === 1 && seen[0].url === '/v1/offers' && seen[0].auth === null, JSON.stringify(seen))
+  const o = r.offers
+  check('the two levels, their budgets and their prices', r.ok === true && o.sells === true && o.individual.key === 'solo' && o.individual.levels.map((l) => l.key).join() === 'solo,studio'
+    && o.individual.levels[0].names.en === 'Plus' && o.individual.levels[0].budgets.models === '13.00' && o.individual.levels[1].prices.EUR.month === '49.00' && o.individual.levels[1].times === 2.15, JSON.stringify(o.individual))
+  check('the top-up and its bounds, the welcome budget, the months of a year', o.topup.min === 10 && o.topup.max === 2000 && o.topup.months === 12 && o.topup.component === 'pack' && o.topup.prices.USD.once === '1.00' && o.free.welcome.amount === '0.50' && o.free.welcome.days === 30 && o.months_in_year === 12 && o.tax_basis === 'inclusive', JSON.stringify(o))
+  check('nothing about the team plan or the versions goes to the page', JSON.stringify(o).indexOf('band:0') < 0 && JSON.stringify(o).indexOf('plan_version') < 0 && JSON.stringify(o).indexOf('sha256') < 0)
+
+  check('an unknown schema sells nothing', offersView(offersDocument({ schema: 3 })) === null && offersView({ plans: [] }) === null && offersView(null) === null)
+  const credits = offersDocument()
+  for (const p of credits.plans) for (const c of p.components) delete c.budgets
+  delete credits.plans[3].pack.budget_usd
+  check('a catalogue with no budgets in dollars sells no level and no top-up', offersView(credits).individual === null && offersView(credits).topup === null)
+  check('a server that sells nothing online is said so', offersView(offersDocument({ channels: { web: { provider: 'none' } } })).sells === false)
+  const free = offersDocument()
+  delete free.plans[0].welcome_credit
+  check('no welcome budget: none is made up', offersView(free).free.welcome === null)
+  const odd = offersDocument()
+  odd.plans[1].components[0].budgets.models = '<b>'
+  odd.plans[1].components[1].prices = { EUR: { month: '-1' }, euro: { month: '5.00' } }
+  odd.plans[3].pack.max_qty = 5
+  check('a figure that is not an amount, or bounds that cross, leave the item out', offersView(odd).individual === null && offersView(odd).topup === null)
+
+  answer = { status: 200, body: { schema: 1, plans: [] } }
+  check('the old document is « unsupported »', JSON.stringify(await offers()) === JSON.stringify({ ok: false, error: 'unsupported' }))
+  for (const [status, word] of [[404, 'unsupported'], [429, 'rate_limited'], [500, 'failed']]) {
+    answer = { status, body: { error: 'x', message: 'Sentence.' } }
+    check('offers: ' + status + ' is « ' + word + ' »', JSON.stringify(await offers()) === JSON.stringify({ ok: false, error: word }))
+  }
 }
 
 console.log('the payment page')
 {
   writeState(connected)
-  const stripe = 'https://checkout.stripe.test/c/pay/cs_test_123'
-  answer = { status: 200, body: { url: stripe, session_id: 'cs_test_123' } }
+  const created = { status: 200, body: { url: PAGE, session_id: 'cs_test_123', expires_at: '2026-11-30T12:35:00.000Z' } }
+  answer = created
   seen.length = 0
-  const opened = []
-  const opener = (result) => async (url) => { opened.push(url); return result }
-  let r = await mod.billingCheckout(loopback, { plan: 'solo', component: 'studio', currency: 'usd', interval: 'year', open: true }, { openExternal: opener(true) })
-  check('open: the host opens the payment page itself and does not hand it to the page', r.ok === true && r.opened === true && r.url === undefined && opened.length === 1 && opened[0] === stripe, JSON.stringify(r))
+  opened.length = 0
+  let r = await buy({ plan: 'solo', component: 'studio', currency: 'USD', interval: 'year', open: true })
+  check('the host opens the payment page itself and does not hand its address to the page', r.ok === true && r.opened === true && r.url === undefined && opened.length === 1 && opened[0] === PAGE, JSON.stringify(r))
+  check('the page gets the session and its end', r.session_id === 'cs_test_123' && r.expires_at === '2026-11-30T12:35:00.000Z' && JSON.stringify(r).indexOf('secret') < 0, JSON.stringify(r))
   const sent = seen.length === 1 ? JSON.parse(seen[0].body) : null
-  check('one POST to the workspace\'s checkout, the token as Authorization, the active workspace', seen.length === 1 && seen[0].method === 'POST' && seen[0].url === '/v1/workspaces/' + W1 + '/billing/checkout' && seen[0].auth === 'Bearer ' + TOKEN, JSON.stringify(seen))
-  check('the body names the plan, the level, a quantity of 1, the currency upper-cased and the interval', sent !== null && sent.plan === 'solo' && sent.component === 'studio' && sent.quantity === 1 && sent.currency === 'USD' && sent.interval === 'year', JSON.stringify(sent))
-  check('the person comes back to the server\'s own account page, on this workspace\'s plan', sent !== null && sent.success_url === origin + '/account?paid=1#plan&ws=' + W1 && sent.cancel_url === origin + '/account?paid=0#plan&ws=' + W1, JSON.stringify(sent))
-  check('the token is nowhere in the answer', JSON.stringify(r).indexOf(TOKEN) < 0)
+  check('one POST to the person\'s own space, whatever the active one, with the token', seen.length === 1 && seen[0].method === 'POST' && seen[0].url === '/v1/workspaces/' + MINE + '/billing/checkout' && seen[0].auth === 'Bearer ' + TOKEN, JSON.stringify(seen))
+  check('the body is the purchase and nothing else: no return address, no other space', JSON.stringify(sent) === JSON.stringify({ plan: 'solo', quantity: 1, currency: 'USD', component: 'studio', interval: 'year' }), JSON.stringify(sent))
+  seen.length = 0
+  await buy({ plan: 'topup', quantity: 25, currency: 'EUR', open: true, workspace_id: ACME, success_url: 'https://evil.test' })
+  check('a top-up: the quantity, and what the page adds is dropped', seen[0].url === '/v1/workspaces/' + MINE + '/billing/checkout' && seen[0].body === JSON.stringify({ plan: 'topup', quantity: 25, currency: 'EUR' }), JSON.stringify(seen))
 
   opened.length = 0
-  r = await mod.billingCheckout(loopback, { plan: 'team', quantity: 5, currency: 'EUR', open: true }, { openExternal: opener(false) })
-  check('no browser to open: the address comes back, opened: false', r.ok === true && r.opened === false && r.url === stripe, JSON.stringify(r))
-  const openedBefore = opened.length
-  r = await mod.billingCheckout(loopback, { plan: 'team', quantity: 5, currency: 'EUR' }, { openExternal: opener(true) })
-  check('without the wish to open, nothing is opened and the address comes back', r.ok === true && r.url === stripe && r.opened === undefined && opened.length === openedBefore, JSON.stringify(r))
-  r = await mod.billingCheckout({ socket: { remoteAddress: '10.1.2.3' }, headers: {} }, { plan: 'team', quantity: 5, currency: 'EUR', open: true }, { openExternal: opener(true) })
-  check('a peer that is not on this machine never makes the host open a browser', r.ok === true && r.opened === false && r.url === stripe, JSON.stringify(r))
+  r = await buy({ plan: 'solo', component: 'solo', currency: 'EUR', open: true }, opener(false))
+  check('no browser to open: the address comes back, opened: false', r.ok === true && r.opened === false && r.url === PAGE && r.session_id === 'cs_test_123', JSON.stringify(r))
+  const before = opened.length
+  r = await route('/billing/checkout').run({ socket: { remoteAddress: '10.1.2.3' }, headers: {} }, { plan: 'solo', currency: 'EUR', open: true }, opener())
+  check('a caller that is not on this machine never makes the host open a browser', r.ok === true && r.opened === false && r.url === PAGE && opened.length === before, JSON.stringify(r))
 
   seen.length = 0
-  const other = await mod.billingCheckout(loopback, { workspace_id: WX, plan: 'solo', currency: 'usd' }, {})
   const worse = await Promise.all([
-    { plan: '../x', currency: 'usd' }, { plan: 'solo', currency: 'dollar' }, { plan: 'solo', currency: 'usd', quantity: 0 }, { plan: 'solo', currency: 'usd', quantity: 1.5 },
-    { plan: 'solo', currency: 'usd', interval: 'week' }, { plan: 'solo', currency: 'usd', component: 'a b' },
-  ].map((b) => mod.billingCheckout(loopback, b, {})))
-  check('a workspace that is not the account\'s is refused with no call', other.ok === false && other.error === 'espace_inconnu' && seen.length === 0, JSON.stringify(other))
-  check('a body that is not well formed is refused with no call', worse.every((x) => x.ok === false && x.status === 400) && seen.length === 0, JSON.stringify(worse))
+    { plan: '../x', currency: 'USD' }, { plan: 'solo', currency: 'usd' }, { plan: 'solo', currency: 'USD', quantity: 0 }, { plan: 'solo', currency: 'USD', quantity: 1.5 },
+    { plan: 'solo', currency: 'USD', interval: 'week' }, { plan: 'solo', currency: 'USD', component: 'a b' }, null,
+  ].map((b) => buy(b)))
+  check('a body that is not well formed is refused with no call', worse.every((x) => x.ok === false && x.error === 'bad_request') && seen.length === 0, JSON.stringify(worse))
 
   writeState({})
   seen.length = 0
-  const none = await mod.billingCheckout(loopback, { plan: 'solo', currency: 'usd' }, {})
-  check('not connected: nothing is called', none.ok === false && none.connected === false && seen.length === 0, JSON.stringify(none))
+  check('not connected: nothing is called', (await buy({ plan: 'solo', currency: 'USD' })).error === 'not_connected' && seen.length === 0)
+  writeState({ ...connected, workspaces: [{ id: ACME, name: 'Acme' }] })
+  check('no space of one\'s own: nothing is called', (await buy({ plan: 'solo', currency: 'USD' })).error === 'no_personal_space' && seen.length === 0)
   writeState(connected)
 
   // What the person is told depends on the status and the code; the server's own sentence never goes through.
-  for (const [status, code] of [[501, 'billing_disabled'], [403, 'forbidden'], [409, 'already_subscribed'], [422, 'seats_below_members'], [502, 'bad_gateway'], [404, 'not_found'], [429, 'rate_limited']]) {
+  for (const [status, code, word] of [[501, 'billing_disabled', 'billing_disabled'], [403, 'forbidden', 'forbidden'], [404, 'not_found', 'not_found'], [409, 'subscription_exists', 'subscription_exists'],
+    [409, 'currency_locked', 'currency_locked'], [409, 'topup_not_usable', 'topup_not_usable'], [409, 'something_new', 'failed'], [422, 'quantity_out_of_range', 'refused'],
+    [429, 'rate_limited', 'rate_limited'], [502, 'payment_provider_error', 'provider'], [500, 'boom', 'failed']]) {
     answer = { status, body: { error: code, message: 'The sentence of the server, with a Bearer ' + TOKEN } }
-    const f = await mod.billingCheckout(loopback, { plan: 'team', quantity: 3, currency: 'usd' }, {})
-    check(status + ' ' + code + ' comes back as a status and a code only', f.ok === false && f.status === status && f.error === code && JSON.stringify(f).indexOf('sentence') < 0 && JSON.stringify(f).indexOf(TOKEN) < 0, JSON.stringify(f))
+    const f = await buy({ plan: 'solo', currency: 'USD' })
+    check(status + ' ' + code + ' comes back as « ' + word + ' » and nothing else', JSON.stringify(f) === JSON.stringify({ ok: false, error: word }), JSON.stringify(f))
   }
-  answer = { status: 500, body: { error: 'Not a code: Because Of Spaces' } }
-  const odd = await mod.billingCheckout(loopback, { plan: 'team', quantity: 3, currency: 'usd' }, {})
-  check('an error that is not a code is reduced to « refuse »', odd.ok === false && odd.error === 'refuse', JSON.stringify(odd))
   answer = { status: 200, body: { url: 'javascript:alert(1)', session_id: 's' } }
-  const js = await mod.billingCheckout(loopback, { plan: 'team', quantity: 3, currency: 'usd' }, {})
-  check('a payment page that is not http(s) is never handed over', js.ok === false && js.error === 'lien_invalide' && js.url === undefined, JSON.stringify(js))
-
-  // A server whose web app is not on its trusted list refuses the return addresses: ask again without them.
-  let calls = 0
-  seen.length = 0
-  answer = (url, raw) => {
-    calls += 1
-    const b = JSON.parse(raw)
-    if (b.success_url !== undefined) return { status: 422, body: { error: 'invalid_redirect', message: 'no' } }
-    return { status: 200, body: { url: stripe, session_id: 's' } }
-  }
-  const retried = await mod.billingCheckout(loopback, { plan: 'team', quantity: 3, currency: 'usd' }, {})
-  check('invalid_redirect: asked again without the return addresses, and it works', retried.ok === true && retried.url === stripe && calls === 2 && JSON.parse(seen[1].body).success_url === undefined, JSON.stringify([retried, calls]))
+  opened.length = 0
+  check('a payment page that is not http(s) is never opened nor handed over', JSON.stringify(await buy({ plan: 'solo', currency: 'USD', open: true })) === JSON.stringify({ ok: false, error: 'bad_link' }) && opened.length === 0)
+  answer = { status: 200, body: { url: PAGE, session_id: '../../etc' } }
+  check('a session id that could change the address of the next calls is refused', (await buy({ plan: 'solo', currency: 'USD', open: true })).error === 'failed' && opened.length === 0)
 }
 
-console.log('the workspace of a call')
-{
-  // No `workspace_id` and none chosen yet: the first workspace is the active one (the footer card shows it too).
-  writeState({ token: TOKEN, user: { email: 'a@b.test' }, workspaces: [{ id: W1, name: 'Acme' }] })
-  answer = { status: 200, body: { url: 'https://checkout.stripe.test/c/pay/cs_1', session_id: 'cs_1' } }
-  seen.length = 0
-  const r = await mod.billingCheckout(loopback, { plan: 'solo', component: 'solo', currency: 'usd' }, {})
-  check('with no active workspace chosen, the first one is used', r.ok === true && seen.length === 1 && seen[0].url === '/v1/workspaces/' + W1 + '/billing/checkout', JSON.stringify([r, seen]))
-}
-
-console.log('the customer portal')
+console.log('where the payment stands')
 {
   writeState(connected)
-  const portal = 'https://billing.stripe.test/p/session/test_abc'
-  answer = { status: 200, body: { url: portal } }
+  const waiting = { session_id: 'cs_test_123', kind: 'subscription', state: 'waiting', url: PAGE, expires_at: '2026-11-30T12:35:00.000Z', topup: null }
+  answer = { status: 200, body: waiting }
   seen.length = 0
-  const opened = []
-  let r = await mod.billingPortal(loopback, { open: true }, { openExternal: async (u) => { opened.push(u); return true } })
-  check('the portal opens in the system browser', r.ok === true && r.opened === true && opened[0] === portal && r.url === undefined, JSON.stringify(r))
-  check('one POST to the workspace\'s portal with the token and a return address', seen.length === 1 && seen[0].url === '/v1/workspaces/' + W1 + '/billing/portal' && seen[0].auth === 'Bearer ' + TOKEN && JSON.parse(seen[0].body).return_url === origin + '/account?back=1#plan&ws=' + W1, JSON.stringify(seen))
-  answer = { status: 404, body: { error: 'not_found', message: 'Nothing bought yet.' } }
-  r = await mod.billingPortal(loopback, {}, {})
-  check('nothing bought yet: a 404 and a code', r.ok === false && r.status === 404 && r.error === 'not_found', JSON.stringify(r))
+  let r = await where('cs_test_123')
+  check('one GET on that payment page, with the token', seen.length === 1 && seen[0].method === 'GET' && seen[0].url === '/v1/workspaces/' + MINE + '/billing/checkout/cs_test_123' && seen[0].auth === 'Bearer ' + TOKEN, JSON.stringify(seen))
+  check('waiting: it can be opened again, and its address stays in the host', r.ok === true && r.state === 'waiting' && r.can_reopen === true && JSON.stringify(r).indexOf('secret') < 0, JSON.stringify(r))
+  opened.length = 0
+  r = await again({ session_id: 'cs_test_123', open: true })
+  check('reopen: the same page, opened by the host', r.ok === true && r.opened === true && r.url === undefined && opened[0] === PAGE && r.state === 'waiting', JSON.stringify(r))
+  answer = { status: 200, body: { ...waiting, url: null } }
+  opened.length = 0
+  r = await again({ session_id: 'cs_test_123', open: true })
+  check('reopen when it can no longer be: nothing is opened, the answer says where it stands', r.ok === true && r.opened === undefined && r.can_reopen === false && opened.length === 0, JSON.stringify(r))
+  answer = { status: 200, body: { ...waiting, state: 'confirmed', url: null, kind: 'topup', topup: { added_usd: '25.00', paid: '25.00', currency: 'EUR', expires_at: '2027-11-30T12:00:00.000Z' } } }
+  r = await where('cs_test_123')
+  check('a confirmed top-up says what was added, what was paid and until when', r.state === 'confirmed' && r.kind === 'topup' && r.topup.added === '25.00' && r.topup.paid === '25.00' && r.topup.currency === 'EUR' && r.topup.expires_at === '2027-11-30T12:00:00.000Z', JSON.stringify(r))
+  check('an answer the app does not know is a failure', paymentView({ state: 'paid' }) === null && paymentView(null) === null)
+  seen.length = 0
+  check('a session id that is not one is refused with no call', (await where('a/b')).error === 'bad_request' && (await again({})).error === 'bad_request' && (await cancel({ session_id: 7 })).error === 'bad_request' && seen.length === 0)
+  for (const [status, word] of [[404, 'not_found'], [502, 'provider'], [429, 'rate_limited']]) {
+    answer = { status, body: { error: 'x' } }
+    check('status: ' + status + ' is « ' + word + ' »', (await where('cs_test_123')).error === word)
+  }
+
+  answer = { status: 200, body: { session_id: 'cs_test_123', state: 'abandoned' } }
+  seen.length = 0
+  r = await cancel({ session_id: 'cs_test_123' })
+  check('cancel closes the page at the server', r.ok === true && r.state === 'abandoned' && seen.length === 1 && seen[0].method === 'DELETE' && seen[0].url === '/v1/workspaces/' + MINE + '/billing/checkout/cs_test_123' && seen[0].body === '', JSON.stringify([r, seen]))
+  answer = { status: 409, body: { error: 'already_paid' } }
+  check('cancel after paying: « already paid »', (await cancel({ session_id: 'cs_test_123' })).error === 'already_paid')
+}
+
+console.log('the card page')
+{
+  writeState(connected)
+  const page = 'https://billing.stripe.test/p/session/test_abc'
+  answer = { status: 200, body: { url: page } }
+  seen.length = 0
+  opened.length = 0
+  let r = await portal({ open: true, workspace_id: ACME })
+  check('it opens in the system browser', r.ok === true && r.opened === true && opened[0] === page && r.url === undefined, JSON.stringify(r))
+  check('one POST to the person\'s own space, with no return address', seen.length === 1 && seen[0].url === '/v1/workspaces/' + MINE + '/billing/portal' && seen[0].auth === 'Bearer ' + TOKEN && seen[0].body === '{}', JSON.stringify(seen))
   answer = { status: 501, body: { error: 'billing_disabled' } }
-  r = await mod.billingPortal(loopback, {}, {})
-  check('no payment provider: 501 billing_disabled', r.ok === false && r.status === 501 && r.error === 'billing_disabled', JSON.stringify(r))
-  seen.length = 0
-  r = await mod.billingPortal(loopback, { workspace_id: WX }, {})
-  check('a workspace that is not the account\'s is refused with no call', r.ok === false && r.error === 'espace_inconnu' && seen.length === 0)
+  r = await portal({})
+  check('no payment provider: « billing_disabled »', r.ok === false && r.error === 'billing_disabled', JSON.stringify(r))
 }
 
 console.log('the console link: `section`')
@@ -182,14 +232,14 @@ console.log('the console link: `section`')
   const link = { status: 200, body: { url: origin + '/api/auth/magic-link/verify?token=abc&callbackURL=%2Faccount', expires_in: 60 } }
   answer = link
   seen.length = 0
-  let r = await mod.consoleLink(loopback, { section: 'overview', workspace_id: W1 }, {})
-  check('the section is forwarded with the workspace', r.ok === true && seen.length === 1 && JSON.parse(seen[0].body).section === 'overview' && JSON.parse(seen[0].body).workspace_id === W1, JSON.stringify(seen))
+  let r = await mod.consoleLink(loopback, { section: 'overview', workspace_id: ACME }, {})
+  check('the section is forwarded with the workspace', r.ok === true && seen.length === 1 && JSON.parse(seen[0].body).section === 'overview' && JSON.parse(seen[0].body).workspace_id === ACME, JSON.stringify(seen))
   seen.length = 0
   r = await mod.consoleLink(loopback, { section: '../../etc' }, {})
   check('a section that is not a short slug is dropped, not forwarded', r.ok === true && seen.length === 1 && JSON.parse(seen[0].body).section === undefined, JSON.stringify(seen))
   // An older server ignores the field (the link lands on its plan page: nothing to do) or refuses the body: ask again without it.
   seen.length = 0
-  answer = (url, raw) => (JSON.parse(raw).section !== undefined ? { status: 422, body: { error: 'validation' } } : link)
+  answer = (method, url, raw) => (JSON.parse(raw).section !== undefined ? { status: 422, body: { error: 'validation' } } : link)
   r = await mod.consoleLink(loopback, { section: 'overview' }, {})
   check('a server that refuses the body: asked again without `section`, and the link still comes', r.ok === true && seen.length === 2 && JSON.parse(seen[1].body).section === undefined, JSON.stringify([r, seen]))
   answer = { status: 403, body: { error: 'email_not_verified' } }

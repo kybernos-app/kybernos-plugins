@@ -165,7 +165,8 @@ test('the page asks the host only, confirms a stop, and starts on « keep »', (
   assert.ok(component.includes("send('resume', '/subscription/resume', {})"))
   assert.equal((component.match(/'\/subscription\/stop'/g) || []).length, 1, 'one way to stop: the red button of the question')
   assert.ok(component.includes("'data-kb': 'sub-keep', autoFocus: true"))
-  assert.ok(component.includes('back_to_app: true'))
+  assert.ok(component.includes("send('portal', '/billing/portal', { open: true })"), 'the card and the invoices open the payment provider\'s page, from the host')
+  assert.ok(component.includes("props.onPlans('offers')") && component.includes("props.onPlans('topup')"), 'offers and added budget are sold here')
   assert.equal(/localStorage|sessionStorage|\.token\b|Authorization/.test(component), false)
 })
 

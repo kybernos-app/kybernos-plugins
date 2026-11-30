@@ -175,10 +175,12 @@ try {
     ['/kybernos-cloud/computer/suspend', {}],
     // The person's press that moves THIS cloud computer onto the newest version (nothing is sent: the guard answers first).
     ['/kybernos-cloud/computer/update/start', {}],
-    // A single-use link that opens the account's console, and the two payment pages.
+    // A single-use link that opens the account's console, and what buying asks of the server.
     ['/kybernos-cloud/console/link', {}],
     ['/kybernos-cloud/billing/checkout', { workspace_id: WS, plan: 'team' }],
-    ['/kybernos-cloud/billing/portal', { workspace_id: WS }],
+    ['/kybernos-cloud/billing/checkout/reopen', { session_id: 'cs_test_1' }],
+    ['/kybernos-cloud/billing/checkout/cancel', { session_id: 'cs_test_1' }],
+    ['/kybernos-cloud/billing/portal', {}],
     // The Publish button: a page of the Creations goes online, or comes down (the file named does not exist here, so nothing is read and nothing is sent).
     ['/kybernos-cloud/sites/plan', { path: '/nowhere/index.html' }],
     ['/kybernos-cloud/sites/publish', { path: '/nowhere/index.html', slug: 'essai-kaby' }],

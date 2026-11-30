@@ -25,6 +25,7 @@ const when = (v) => (typeof v === 'string' && v.length <= 40 && Number.isFinite(
 const currencyOf = (v) => (typeof v === 'string' && /^[A-Z]{3}$/.test(v) ? v : null)
 const words = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 60) : null)
 const oneOf = (v, list) => (list.indexOf(v) >= 0 ? v : null)
+const keyOf = (v) => (isObject(v) && typeof v.key === 'string' && /^[A-Za-z0-9:_-]{1,64}$/.test(v.key) ? v.key : null)
 
 /** `GET …/billing/subscription`, reduced; null when it is not that answer. */
 export const subscriptionView = (body) => {
@@ -45,6 +46,10 @@ export const subscriptionView = (body) => {
     state,
     managed_by: oneOf(body.managed_by, MANAGERS),
     name: level !== null ? level : plan,
+    // Which of the offers this is, so that the offers screen can mark it.
+    plan_key: keyOf(body.plan),
+    level_key: keyOf(body.level),
+    interval: oneOf(body.interval, ['year', 'month']),
     currency: currencyOf(body.currency),
     price,
     next_payment: next,

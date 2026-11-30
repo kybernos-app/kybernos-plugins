@@ -779,8 +779,8 @@ try {
     '/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route',
     // The cloud computer a chat hands its work to, read and set by the composer's menu (computer-turn.mjs).
     '/kybernos-cloud/computer/target', '/kybernos-cloud/computer/target/set',
-    // The Upgrade dialog: the plans and their quotes, the payment page and the billing portal (test-billing-proxy.mjs holds their rules).
-    '/kybernos-cloud/plans', '/kybernos-cloud/plans/quote', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/portal',
+    // The footer menu's catalogue; the offers, the payment page, where it stands and the card page (pay.mjs; test-billing-proxy.mjs holds their rules).
+    '/kybernos-cloud/plans', '/kybernos-cloud/offers', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/status', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal',
     // « My subscription » (subscription.mjs; test-subscription.mjs holds its rules).
     '/kybernos-cloud/subscription', '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
     // The Publish button of Creations (site-page.mjs; test-site-page.mjs holds its rules).
