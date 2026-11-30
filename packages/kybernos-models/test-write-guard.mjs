@@ -71,6 +71,7 @@ const GUARDED = [
   ['POST', '/kybernos-models/key/check', { provider: 'openai', key: 'sk-test-0123456789abcdef' }],
   ['POST', '/kybernos-models/models/live', { route: 'opencode-go' }],
   ['POST', '/kybernos-models/models/probe', { route: 'opencode-go', model: 'm-1' }],
+  ['POST', '/kybernos-models/models/declared', { route: 'opencode-go' }],
   ['POST', '/kybernos-models/providers/park', { slug: 'acme', profile: PROFILE, models: ['a-1'] }],
   ['POST', '/kybernos-models/providers/take', { slug: 'acme' }],
   ['POST', '/kybernos-models/providers/forget', { slug: 'acme' }],

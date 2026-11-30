@@ -220,6 +220,11 @@ window.__ModuleLoader__.load({
         'kb.ds.err.ctx': { kybernos: 'la fenêtre de contexte doit être un nombre positif (131072, 256K, 1M)', en: 'the context window must be a positive count (131072, 256K, 1M)' },
         'kb.ds.err.max': { kybernos: 'les tokens de sortie doivent être un nombre positif (8192, 64K, 1M)', en: 'max output tokens must be a positive count (8192, 64K, 1M)' },
         'kb.fetch.btn': { kybernos: 'Récupérer les modèles disponibles', en: 'Fetch available models' },
+        // The check DSH does not make: a model declared in a local route that the server never pulled is accepted at selection,
+        // then every turn fails on the provider's own 404. Said here, before the turn, and never confused with « server off ».
+        'kb.decl.missing': { kybernos: '{n} modèle(s) déclaré(s) ne sont pas installés sur le serveur local — {liste}', en: '{n} declared model(s) are not installed on the local server — {list}' },
+        'kb.decl.recheck': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
+        'kb.decl.off': { kybernos: 'Serveur local injoignable ({route}) : ses modèles ne peuvent pas être vérifiés', en: 'Local server unreachable ({route}): its models cannot be checked' },
         'kb.fetch.busy': { kybernos: 'Interrogation du fournisseur…', en: 'Asking the provider…' },
         'kb.fetch.needsurl': { kybernos: 'Renseigne d’abord l’URL de base, puis récupère.', en: 'Enter the base URL first, then fetch.' },
         'kb.fetch.empty': { kybernos: 'Le fournisseur n’a listé aucun modèle. Ajoute-les à la main.', en: 'The provider listed no models. Add them by hand.' },
@@ -2993,6 +2998,18 @@ window.__ModuleLoader__.load({
             // The helper-not-answering sentence stands on its own; any other reason follows « Load failed: ».
             (KBM.loadError === m('kb.models.hostdown') ? '' : m('kb.models.loaderror') + sep()) + String(KBM.loadError),
             h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'reload', onClick: () => { kbMLoad() } }, m('kb.models.reload'))) : null,
+          // A local route that declares a model its server does not have: the engine accepts the selection and fails on the
+          // provider's 404, turn after turn. Said here, with the names, and re-checkable without spending a token.
+          kbMMissingDeclared().length > 0
+            ? h('div', { className: 'kbm-warn', 'data-kbm': 'declared-missing' },
+              m('kb.decl.missing', {
+                n: String(kbMMissingDeclared().reduce((s, r) => s + r.missing.length, 0)),
+                list: kbMMissingDeclared().map((r) => r.missing.join(', ') + ' (' + r.route + ')').join(' · ')
+              }),
+              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'declared-recheck', onClick: () => { kbMCheckDeclared() } }, m('kb.decl.recheck')))
+            : kbMUnreachableDeclared().length > 0
+              ? h('div', { className: 'kbm-note', 'data-kbm': 'declared-off' }, m('kb.decl.off', { route: kbMUnreachableDeclared().map((r) => r.route).join(', ') }))
+              : null,
           // Two tabs, one visible content at a time:
           //  · « Providers » shows DSH's NATIVE UX (the rows with
           //    Edit/Delete under our panel) — the data-kbm-tab attribute
@@ -3780,6 +3797,36 @@ window.__ModuleLoader__.load({
         KBM.contract = (unknown.length === 0 && missing.length === 0) ? 'ok'
           : 'ecart : ' + (unknown.length > 0 ? 'host seul ' + unknown.join(',') : '') + (missing.length > 0 ? ' panneau seul ' + missing.join(',') : '')
         KBM.hostVersion = body.version === undefined ? null : body.version
+        // What the LOCAL routes declare versus what their servers really list (the check the engine does not make). Null until
+        // the host's boot scan has run; `reachable: false` means « could not ask », which paints nothing.
+        KBM.declared = body.declared === undefined ? null : body.declared
+      }
+
+      /** Asks every local route again, then keeps the answer. No external call, no token spent. */
+      const kbMCheckDeclared = async () => {
+        try {
+          const res = await fetch('/kybernos-models/models/declared', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ all: true })
+          })
+          const body = await res.json()
+          if (body !== null && body !== undefined && body.ok === true && body.declared !== undefined) KBM.declared = body.declared
+        } catch (e) { /* the panel keeps what it had */ }
+        try { kbmNotify() } catch (e) { /* no renderer */ }
+      }
+
+      /** The declared models whose local server says they are absent, as `[]` of `{ route, missing }`. */
+      const kbMMissingDeclared = () => {
+        const d = KBM.declared
+        if (d === null || d === undefined || Array.isArray(d.routes) !== true) return []
+        return d.routes.filter((r) => r !== null && r !== undefined && r.reachable === true && Array.isArray(r.missing) && r.missing.length > 0)
+      }
+      /** True when a local server could not be asked at all: said apart, never counted as a missing model. */
+      const kbMUnreachableDeclared = () => {
+        const d = KBM.declared
+        if (d === null || d === undefined || Array.isArray(d.routes) !== true) return []
+        return d.routes.filter((r) => r !== null && r !== undefined && r.reachable !== true)
       }
 
       /** Writing a control. Two channels, never mixed. */

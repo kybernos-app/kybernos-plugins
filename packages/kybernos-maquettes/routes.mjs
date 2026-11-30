@@ -139,27 +139,37 @@ export function mountRoutes (webServer, host, { editorScript, log = () => {} }) 
   })
 
   // The files of a registered folder, to the sandboxed page. Everything the page may touch is behind the token.
-  webServer.register({ kind: 'prefix', path: ROUTE + '/v', handler: async (req, res) => {
-    try {
-      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
-      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, error: 'method-not-allowed' })
-      const url = new URL(req.url, 'http://127.0.0.1')
-      const rest = url.pathname.slice((ROUTE + '/v').length).replace(/^\//, '')
-      const slash = rest.indexOf('/')
-      const token = slash < 0 ? rest : rest.slice(0, slash)
-      let rel
-      try { rel = slash < 0 ? '' : rest.slice(slash + 1).split('/').map(decodeURIComponent).join('/') } catch (e) { return send(res, 404, { ok: false, error: 'not-found' }) }
-      const headers = { 'Cache-Control': 'no-store', 'Content-Security-Policy': SANDBOX, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*' }
-      if (rel === '__ky/edit.js') {
-        if (host.who(token) === null) return send(res, 404, { ok: false, error: 'not-found' })
-        res.writeHead(200, { ...headers, 'Content-Type': 'text/javascript; charset=utf-8' })
-        return res.end(req.method === 'HEAD' ? undefined : editorScript())
-      }
-      const r = await host.serve(token, rel, { raw: url.searchParams.get('raw') === '1', base: `${ROUTE}/v/${token}` })
-      if (!r.ok) return send(res, r.status || 404, { ok: false, error: r.code || 'not-found' }, headers)
-      res.writeHead(200, { ...headers, 'Content-Type': r.type, 'Content-Length': r.body.length })
-      return res.end(req.method === 'HEAD' ? undefined : r.body)
-    } catch (e) { log(`view: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
-  } })
+  // `serveView` is also mounted on DSH's pre-auth `webserver/request` seam (see index.js): from 0.2.3 the engine refuses a frame
+  // sandboxed without `allow-same-origin` as cross-site before any route runs, so the registered route alone leaves the maquette
+  // editor without its files. The registration stays for engines that have no seam.
+  webServer.register({ kind: 'prefix', path: ROUTE + '/v', handler: serveView(host, editorScript, log) })
   log('routes mounted')
+}
+
+/**
+ * Answers one `GET/HEAD <ROUTE>/v/<token>/…`: the files of the folder that token was minted for, and the frame's own editor
+ * script. The token is the whole key (held in memory), so this needs no session cookie — which is exactly what a sandboxed frame
+ * cannot send. Every answer carries the CSP that keeps that frame from talking to anybody but this listener.
+ */
+export const serveView = (host, editorScript, log = () => {}) => async (req, res) => {
+  try {
+    if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+    const url = new URL(req.url, 'http://127.0.0.1')
+    const rest = url.pathname.slice((ROUTE + '/v').length).replace(/^\//, '')
+    const slash = rest.indexOf('/')
+    const token = slash < 0 ? rest : rest.slice(0, slash)
+    let rel
+    try { rel = slash < 0 ? '' : rest.slice(slash + 1).split('/').map(decodeURIComponent).join('/') } catch (e) { return send(res, 404, { ok: false, error: 'not-found' }) }
+    const headers = { 'Cache-Control': 'no-store', 'Content-Security-Policy': SANDBOX, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*' }
+    if (rel === '__ky/edit.js') {
+      if (host.who(token) === null) return send(res, 404, { ok: false, error: 'not-found' })
+      res.writeHead(200, { ...headers, 'Content-Type': 'text/javascript; charset=utf-8' })
+      return res.end(req.method === 'HEAD' ? undefined : editorScript())
+    }
+    const r = await host.serve(token, rel, { raw: url.searchParams.get('raw') === '1', base: `${ROUTE}/v/${token}` })
+    if (!r.ok) return send(res, r.status || 404, { ok: false, error: r.code || 'not-found' }, headers)
+    res.writeHead(200, { ...headers, 'Content-Type': r.type, 'Content-Length': r.body.length })
+    return res.end(req.method === 'HEAD' ? undefined : r.body)
+  } catch (e) { log(`view: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
 }
