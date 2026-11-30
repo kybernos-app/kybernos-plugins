@@ -4255,8 +4255,25 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-pr-rel{position:relative}
 .kbth-pr-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .kbth-pr-h{margin:0;font-size:15px;font-weight:700;color:var(--dsw-alias-label-primary)}
-.kbth-pr-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.kbth-pr-tile{position:relative;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+/* One row that slides. A tile is sized so that half of the next one stays in sight, which is what says « there is more »: four and a half, fewer when the row
+   is narrow. The 4 px of padding keep the focus ring and the « in use » ring from being cut by the scrolling box; the ⋯ menu is drawn beside the box, and the
+   z-index keeps it over the window below (sticky, 3). */
+.kbth-pr-slider{position:relative;z-index:4;min-width:0}
+/* the box that is measured holds the row only: a query container around the ⋯ menu would hold it in on the phone, where it rises from the bottom of the screen */
+.kbth-pr-box{container-type:inline-size}
+.kbth-pr-tiles{--kbth-pr-n:4;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - var(--kbth-pr-n) * 8px) / (var(--kbth-pr-n) + .5));gap:8px;margin:-4px;padding:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:4px;scrollbar-width:none}
+.kbth-pr-tiles::-webkit-scrollbar{display:none}
+@container (max-width:559px){.kbth-pr-tiles{--kbth-pr-n:3}}
+@container (max-width:439px){.kbth-pr-tiles{--kbth-pr-n:2}}
+@container (max-width:289px){.kbth-pr-tiles{--kbth-pr-n:1}}
+.kbth-pr-arrow{appearance:none;position:absolute;z-index:6;top:13px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--dsw-alias-border-l3);border-radius:50%;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 4px 12px rgba(0,0,0,.28);cursor:pointer}
+.kbth-pr-arrow.prev{inset-inline-start:2px}
+.kbth-pr-arrow.next{inset-inline-end:2px}
+.kbth-pr-arrow:hover{border-color:var(--dsw-alias-border-l4)}
+.kbth-pr-arrow:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+[dir="rtl"] .kbth-pr-arrow>svg{transform:scaleX(-1)}
+@media (hover:none) and (pointer:coarse){.kbth-pr-arrow{display:none}}
+.kbth-pr-tile{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;scroll-snap-align:start;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .kbth-pr-tile:hover{border-color:var(--dsw-alias-border-l4)}
 .kbth-pr-tile.use{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}
 .kbth-pr-btn{appearance:none;display:flex;flex-direction:column;width:100%;padding:0;border:0;border-radius:inherit;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer}
@@ -4272,12 +4289,15 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-pr-tm{display:flex;flex-wrap:wrap;gap:4px}
 .kbth-pr-src,.kbth-pr-chip{padding:0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .kbth-pr-src.mine{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-label-primary)}
-.kbth-pr-more{appearance:none;position:absolute;right:6px;top:62px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.kbth-pr-more{appearance:none;position:absolute;inset-inline-end:6px;top:62px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
 .kbth-pr-more:hover,.kbth-pr-more[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.kbth-pr-ov{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l4);border-radius:12px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+/* The rename box and the delete question lie over their tile, in the same cell: on a narrow tile they make it (and the row) taller instead of being cut. */
+.kbth-pr-tile>.kbth-pr-btn,.kbth-pr-tile>.kbth-pr-ov{grid-area:1/1}
+.kbth-pr-ov{z-index:7;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:10px;overflow-wrap:anywhere;border:1px solid var(--dsw-alias-border-l4);border-radius:12px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+.kbth-pr-ov>.kbth-in{box-sizing:border-box}
 .kbth-pr-row{display:flex;flex-wrap:wrap;gap:6px}
 .kbth-pop{position:absolute;z-index:30;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;min-width:190px;padding:5px;border:1px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 10px 28px rgba(0,0,0,.28)}
-.kbth-pr-tile>.kbth-pop{top:92px;right:6px}
+.kbth-pr-slider>.kbth-pop{top:0;left:0;right:auto}
 .kbth-pi{appearance:none;padding:7px 10px;border:0;border-radius:7px;background:none;font:inherit;font-size:13px;text-align:start;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbth-pi:hover,.kbth-pi:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
 .kbth-pi.dng{color:var(--dsw-alias-state-error-primary)}
@@ -4346,8 +4366,6 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-adv-cols{grid-template-columns:minmax(0,1fr)}
 .kbth-adv-tabs{flex-direction:row;overflow-x:auto;overflow-y:hidden;position:static;padding-bottom:4px}
 .kbth-adv-tab{flex:0 0 auto}
-.kbth-pr-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-.kbth-pr-tile>.kbth-pop{left:6px;right:6px;min-width:0}
 .kbth-pr-strip{gap:8px 12px}
 .kbth-mr-names{grid-template-columns:minmax(0,1fr);padding-left:0}
 .kbth-mr-b{min-width:32px;height:32px}
@@ -5591,6 +5609,18 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const t = makeTheme(m, { acc: st.acc === undefined ? null : st.acc, ov: st.ov || {}, lvl: 0, cb: false, tint: 0, dom: '', sideTone: st.sideTone || 'auto' })
         return { bg: t.base, side: t.side, line: t.t4, accent: st.acc === undefined || st.acc === null ? t.brand : st.acc }
       }
+      /**
+       * Where the row of presets must stand, in pixels from its start, for tile number `i` to show whole: `at` when it already does. `step` is a tile and its
+       * gap, `full` the number of whole tiles in view; `lead` keeps the tile before `i` in sight. Every answer is the start of a tile (where the row snaps).
+       */
+      const presetRowAt = (i, at, step, full, lead) => {
+        if (i < 0 || !(step > 0)) return at
+        const first = i * step
+        const last = (i - full + 1) * step
+        if (at <= first + 1 && at >= last - 1) return at
+        if (lead) return Math.max(0, (i - 1) * step)
+        return Math.max(0, at > first ? first : last)
+      }
 
       function PresetsBlock(props) {
         const S = props.S
@@ -5666,19 +5696,141 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
               h('span', { className: 'kbth-pr-tt' }, h('span', { className: 'kbth-pr-nm' }, it.name),
                 h('span', { className: 'kbth-pr-tm' }, h('span', { className: 'kbth-pr-src ' + (mine ? 'mine' : 'built') }, badge), chips.map((ch) => h('span', { key: ch, className: 'kbth-pr-chip' }, ch))))),
             h('button', { type: 'button', className: 'kbth-pr-more', 'data-kb': 'theme-preset-more', 'aria-label': kt('Plus pour ', 'More for ') + it.name, 'aria-haspopup': 'menu', 'aria-expanded': menuFor === it.key ? 'true' : 'false', onClick: () => setMenuFor(menuFor === it.key ? null : it.key) }, '…'),
-            menuFor === it.key ? h('div', { className: 'kbth-pop', role: 'menu', 'data-kb': 'theme-preset-menu' },
-              h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-apply', onClick: () => open(it) }, kt('Appliquer…', 'Apply…')),
-              !mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-dup', onClick: () => dup(it) }, kt('Dupliquer dans Les miens', 'Duplicate to Mine')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-rename', onClick: () => { setMenuFor(null); setRenaming({ id: it.id, text: it.name }) } }, kt('Renommer', 'Rename')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-export', onClick: () => exportOne(it) }, kt('Exporter en fichier', 'Export as a file')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi dng', 'data-kb': 'theme-preset-delete', onClick: () => { setMenuFor(null); setConfirming(it.id) } }, kt('Supprimer…', 'Delete…')) : null) : null,
             renaming !== null && renaming.id === it.id ? h('div', { className: 'kbth-pr-ov', 'data-kb': 'theme-preset-renaming' },
               h('input', { className: 'kbth-in', maxLength: PRESET_NAME_MAX, value: renaming.text, autoFocus: true, 'aria-label': kt('Nouveau nom', 'New name'), 'data-kb': 'theme-preset-rename-in', onInput: (e) => setRenaming({ id: it.id, text: e.target.value }), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); doRename() } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } } }),
               h('div', { className: 'kbth-pr-row' }, h('button', { type: 'button', className: 'kbth-btn kbth-ldpri', 'data-kb': 'theme-preset-rename-ok', onClick: doRename }, kt('Enregistrer', 'Save')), h('button', { type: 'button', className: 'kbth-btn', onClick: () => setRenaming(null) }, kt('Annuler', 'Cancel')))) : null,
             confirming === it.id ? h('div', { className: 'kbth-pr-ov', 'data-kb': 'theme-preset-confirm' },
-              h('span', null, kt('Supprimer « ' + it.name + ' » ?', 'Delete “' + it.name + '”?')),
+              // The role also keeps the phone's settings layout off this box: it turns « a text and its buttons » into a side-by-side row, which a tile has no room for.
+              h('span', { role: 'alert' }, kt('Supprimer « ' + it.name + ' » ?', 'Delete “' + it.name + '”?')),
               h('div', { className: 'kbth-pr-row' }, h('button', { type: 'button', className: 'kbth-btn kbth-danger kbth-gr-err', 'data-kb': 'theme-preset-delete-yes', onClick: () => { libRemove(it.id); setConfirming(null); props.say({ ok: true, text: kt('« ' + it.name + ' » supprimé.', '“' + it.name + '” deleted.') }) } }, kt('Supprimer', 'Delete')), h('button', { type: 'button', className: 'kbth-btn', onClick: () => setConfirming(null) }, kt('Garder', 'Keep')))) : null)
         }
+
+        // The row slides on its own (trackpad, touch, keyboard focus); two arrows serve the mouse, each drawn only while there is more on its side.
+        const rowRef = React.useRef(null)
+        const popRef = React.useRef(null)
+        const touched = React.useRef(false)          // the person has moved the row or picked a filter: it is not moved for them again
+        const filterWas = React.useRef(filter)
+        const endsWere = React.useRef('')
+        const [ends, setEnds] = React.useState({ prev: false, next: false })
+        const rowEnds = () => {
+          const el = rowRef.current
+          if (el === null) return
+          const at = Math.abs(el.scrollLeft)          // negative on a right-to-left page
+          const next = { prev: at > 2, next: at < el.scrollWidth - el.clientWidth - 2 }
+          const said = '' + next.prev + next.next
+          if (said !== endsWere.current) { endsWere.current = said; setEnds(next) }
+        }
+        const rowMeasure = () => {
+          const el = rowRef.current
+          const first = el === null ? null : el.firstElementChild
+          if (first === null || !(el.clientWidth > 0)) return null
+          const step = first.getBoundingClientRect().width + 8
+          return { el, step, full: Math.max(1, Math.floor(el.clientWidth / step)), dir: getComputedStyle(el).direction === 'rtl' ? -1 : 1 }
+        }
+        const rowShow = (i, lead) => {
+          const m = rowMeasure()
+          if (m === null) return
+          const at = Math.abs(m.el.scrollLeft)
+          const to = presetRowAt(i, at, m.step, m.full, lead)
+          if (to !== at) m.el.scrollLeft = m.dir * to
+        }
+        const rowPage = (way) => {
+          const m = rowMeasure()
+          if (m === null) return
+          touched.current = true
+          const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          m.el.scrollBy({ left: m.dir * way * m.full * m.step, behavior: calm ? 'auto' : 'smooth' })
+        }
+        const moreButton = () => (rowRef.current === null ? null : rowRef.current.querySelector('[data-kb="theme-preset-more"][aria-expanded="true"]'))
+        // The ⋯ menu stands beside the scrolling box (which would cut it), under its button; it follows the button and closes once that has slid away.
+        const placeMenu = () => {
+          const pop = popRef.current
+          const btn = moreButton()
+          if (pop === null || btn === null) return
+          const el = rowRef.current
+          const room = el.parentElement.clientWidth
+          const x = btn.parentElement.offsetLeft - el.scrollLeft + btn.offsetLeft
+          if (x + btn.offsetWidth <= 0 || x >= room) { setMenuFor(null); return }
+          const want = getComputedStyle(el).direction === 'rtl' ? x : x + btn.offsetWidth - pop.offsetWidth
+          pop.style.left = Math.round(Math.max(0, Math.min(want, room - pop.offsetWidth))) + 'px'
+          pop.style.top = Math.round(btn.parentElement.offsetTop + btn.offsetTop + btn.offsetHeight + 4) + 'px'
+        }
+        // The tile in use is in view when the page opens, also when the library arrives from disk or the row gets its width later. With two in use (an appearance
+        // and a menu) the appearance wins.
+        const usedLook = shown.findIndex((it) => it.A && inUse(it))
+        const usedAt = usedLook >= 0 ? usedLook : shown.findIndex(inUse)
+        const settle = React.useRef(null)
+        settle.current = () => { if (!touched.current) rowShow(usedAt, true); rowEnds(); placeMenu() }
+        React.useEffect(() => {
+          const el = rowRef.current
+          if (el === null || typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(() => { try { settle.current() } catch (e) { /* gone */ } })
+          seen.observe(el)
+          return () => { try { seen.disconnect() } catch (e) { /* gone */ } }
+        }, [])
+        React.useEffect(() => {
+          // A filter starts again at the beginning of the row.
+          if (filterWas.current !== filter) { filterWas.current = filter; touched.current = true; if (rowRef.current !== null) rowRef.current.scrollLeft = 0 }
+        }, [filter])
+        React.useEffect(() => { if (!touched.current) rowShow(usedAt, true) }, [usedAt])
+        React.useEffect(() => { rowEnds() })
+        // A name being typed or a deletion being asked is shown on a whole tile, also when it started on the half one.
+        const overId = renaming !== null ? renaming.id : confirming
+        React.useEffect(() => { if (overId !== null) rowShow(shown.findIndex((it) => it.id === overId && it.kind === 'rec'), false) }, [overId])
+        // The menu: its tile comes fully into view and the keyboard goes to its first line. Escape closes it (and nothing else) and goes back to ⋯; a press
+        // anywhere else closes it too (on the phone, that is the dimmed page behind it).
+        React.useEffect(() => {
+          if (menuFor === null) return undefined
+          rowShow(shown.findIndex((it) => it.key === menuFor), false)
+          placeMenu()
+          const first = popRef.current === null ? null : popRef.current.querySelector('button')
+          if (first !== null) first.focus({ preventScroll: true })
+          const key = (e) => {
+            if (e.key !== 'Escape') return
+            e.preventDefault(); e.stopPropagation()
+            const btn = moreButton()
+            if (btn !== null) btn.focus({ preventScroll: true })
+            setMenuFor(null)
+          }
+          const down = (e) => {
+            const t = e.target
+            if (popRef.current !== null && popRef.current.contains(t)) return
+            if (t.closest && t.closest('[data-kb="theme-preset-more"]')) return   // ⋯ opens and closes by itself
+            setMenuFor(null)
+          }
+          document.addEventListener('keydown', key, true)
+          document.addEventListener('mousedown', down, true)
+          return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', down, true) }
+        }, [menuFor])
+
+        const menuIt = shown.find((it) => it.key === menuFor)
+        const menuEl = menuIt === undefined ? null : (() => {
+          const mine = !presetBuiltin(menuIt)
+          const line = (kb, label, tap, danger) => h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi' + (danger === true ? ' dng' : ''), 'data-kb': kb, onClick: tap }, label)
+          return h('div', { className: 'kbth-pop', role: 'menu', ref: popRef, 'aria-label': kt('Plus pour ', 'More for ') + menuIt.name, 'data-kb': 'theme-preset-menu', 'data-id': menuIt.key },
+            line('theme-preset-apply', kt('Appliquer…', 'Apply…'), () => open(menuIt)),
+            !mine ? line('theme-preset-dup', kt('Dupliquer dans Les miens', 'Duplicate to Mine'), () => dup(menuIt)) : null,
+            mine ? line('theme-preset-rename', kt('Renommer', 'Rename'), () => { setMenuFor(null); setRenaming({ id: menuIt.id, text: menuIt.name }) }) : null,
+            mine ? line('theme-preset-export', kt('Exporter en fichier', 'Export as a file'), () => exportOne(menuIt)) : null,
+            mine ? line('theme-preset-delete', kt('Supprimer…', 'Delete…'), () => { setMenuFor(null); setConfirming(menuIt.id) }, true) : null)
+        })()
+        const arrow = (way, on, label) => h('button', { type: 'button', className: 'kbth-pr-arrow ' + way, 'data-kb': 'theme-preset-' + way, hidden: !on, 'aria-label': label, title: label, onClick: () => rowPage(way === 'prev' ? -1 : 1) },
+          h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' }, h('path', { d: way === 'prev' ? 'M10 3.5 5.5 8l4.5 4.5' : 'M6 3.5 10.5 8 6 12.5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' })))
+        const byHand = () => { touched.current = true }
+        // A browser leaves a half-seen button where it is when the keyboard reaches it: its tile is slid in. Not for a mouse press, which would move the tile
+        // from under the pointer before the click lands.
+        const byKeyboard = (e) => {
+          const t = e.target
+          if (typeof t.matches !== 'function' || !t.matches(':focus-visible')) return
+          const el = rowRef.current
+          const own = t.closest('[data-kb="theme-preset"]')
+          if (el !== null && own !== null) rowShow(Array.prototype.indexOf.call(el.children, own), false)
+        }
+        const row = h('div', { className: 'kbth-pr-slider', 'data-kb': 'theme-preset-slider', hidden: shown.length === 0, onPointerDownCapture: byHand, onKeyDownCapture: byHand, onTouchStartCapture: byHand, onWheelCapture: (e) => { if (e.deltaX !== 0 || e.shiftKey) byHand() } },
+          arrow('prev', ends.prev, kt('Préréglages précédents', 'Previous presets')),
+          h('div', { className: 'kbth-pr-box' }, h('div', { className: 'kbth-pr-tiles', 'data-kb': 'theme-preset-list', ref: rowRef, onFocus: byKeyboard, onScroll: () => { rowEnds(); placeMenu() } }, shown.map(tile))),
+          arrow('next', ends.next, kt('Préréglages suivants', 'Next presets')),
+          menuEl)
 
         const strip = h('div', { className: 'kbth-pr-strip', 'data-kb': 'theme-strip' },
           h('div', { className: 'kbth-pr-sp' }, h('span', { className: 'kbth-pr-k' }, kt('Apparence', 'Appearance')), h('span', { className: 'kbth-pr-v', 'data-kb': 'theme-strip-a' }, h('i', { className: 'kbth-pr-dot', style: { background: dotOf } }), aName, aMod ? h('span', { className: 'kbth-tone kbth-tone-mod', 'data-kb': 'theme-modified' }, kt('modifié', 'modified')) : null)),
@@ -5697,13 +5849,13 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           props.note !== null && props.note !== undefined ? h('div', { className: props.note.ok ? 'kbth-ok kbth-gr-ok' : 'kbth-bad kbth-gr-err', role: 'status', 'data-kb': 'theme-note' }, props.note.text) : null,
           h('div', { className: 'kbth-pr-head' },
             h('h3', { className: 'kbth-pr-h' }, kt('Préréglages', 'Presets')),
-            seg({ label: kt('Afficher les préréglages', 'Show presets'), kb: 'theme-preset-filter', items: counts.map((f) => ({ id: f[0], label: f[1] + ' ' + f[2], on: filter === f[0], tap: () => setFilter(f[0]) })) }),
+            seg({ label: kt('Afficher les préréglages', 'Show presets'), kb: 'theme-preset-filter', items: counts.map((f) => ({ id: f[0], label: f[1] + ' ' + f[2], on: filter === f[0], tap: () => { setMenuFor(null); setFilter(f[0]) } })) }),
             h('span', { className: 'kbth-st-sp' }),
             h('button', { type: 'button', className: 'kbth-btn', 'data-kb': 'theme-surprise', onClick: props.surprise }, kt('Me surprendre', 'Surprise me')),
             h('button', { type: 'button', className: 'kbth-btn', 'data-kb': 'theme-open-gallery', onClick: () => props.openClassic('galerie') }, kt('Galerie', 'Gallery')),
             h('label', { className: 'kbth-btn', style: { cursor: 'pointer' } }, kt('Importer…', 'Import…'), h('input', { type: 'file', accept: '.json,application/json', 'data-kb': 'theme-import', style: { display: 'none' }, onChange: (e) => { const input = e.target; const f = input.files && input.files[0]; if (f) props.importFile(f); input.value = '' } }))),
           h('p', { className: 'kbth-hint' }, kt('Un préréglage est un réglage enregistré. Il peut changer l’apparence, le menu, ou les deux. Rien ne change tant que tu n’en choisis pas un.', 'A preset is a saved setup. It can change the appearance, the menu, or both. Nothing changes until you pick one.')),
-          h('div', { className: 'kbth-pr-tiles', 'data-kb': 'theme-preset-list' }, shown.map(tile)),
+          row,
           shown.length === 0 ? h('div', { className: 'kbth-empty' }, kt('Aucun préréglage ici : règle l’apparence ou le menu, puis « Enregistrer comme préréglage ».', 'No preset here yet: set the appearance or the menu, then “Save as preset”.')) : null)
       }
 
@@ -7536,7 +7688,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           ICON_ENTRIES, ICON_HUES, ICON_SETS, ICON_SET_IDS, iconInner, iconSvg, iconRegistry, appliquerIcones,
           optsDe, bulleDe, encreSur, BUBBLE_CHOICES, HEX_KEYS, Studio, StBoundary, ST_VIBES, ST_FONTS, ST_SIZES, ST_SPEEDS, ST_INKS, ST_ZONES, ST_RAND, stVibePatch, stLookKeys, stSurprise, stDshBubble,
           MENU_KEY, MENU_EVENT, MENU_SURFACES, menuSurfaceClean, menuHasContent, surfaceRows, surfaceView, surfaceEdit, menuSurfacesDefault, LOCKED_PRESETS, lockedMenu, menuClean, menuSame, menuUse, menuRegistry, menuRows, menuView, menuIsDefault, menuEdit, menuShowAll, menuFull, menuLines, menuLabelKey, MENU_BUILTINS, MENU_NEVER,
-          selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines,
+          selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines, presetRowAt,
           seamTemplate, seamTemplateMenu, seamApplyInput,
           THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
           PV_SIZE, PV_SCREENS, PV_ENGINE, PV_CARDS, PV_CARDS_FULL, PV_PRES_KEYS, lookFor, themeArrangement, previewRows, previewState, previewPres, previewPaint, previewData, ThemePreview,
