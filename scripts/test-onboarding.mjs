@@ -13,7 +13,7 @@ const brand = src.match(/\/\/ KB-BRAND-CORE-BEGIN([\s\S]*?)\/\/ KB-BRAND-CORE-EN
 const core = src.match(/\/\/ KB-OB-CORE-BEGIN([\s\S]*?)\/\/ KB-OB-CORE-END/)
 const ui = src.match(/\/\/ KB-OB-UI-BEGIN([\s\S]*?)\/\/ KB-OB-UI-END/)
 if (core === null || ui === null) { console.error('BLOCKS KB-OB-CORE / KB-OB-UI NOT FOUND in packages/kybernos-plugin/client.js'); process.exit(1) }
-const names = 'KB_OB_LANGS, KB_OB_MODES, KB_OB_PROVIDERS, KB_OB_T, kbObPickLang, kbObText, kbObHasModel, kbObIsDark, kbObKeyShape, kbObProviderFromKey, kbObNeedModel, kbObModelDown, kbObNoModel, kbObPackText, kbObPackOf, kbObGoalsOf, kbObKitOf, kbObMenuOverlay, kbObFold, kbObDomainFromText, kbObMix, kbObContrast, kbObInk, kbObAccentCss, KB_OB_SURFACE, kbObCronLabel, kbObAutoMade, kbObKitDefaults, kbObMemoryText, kbObSkillText, KB_OB_PRESETS, kbObModeOf, kbObAgentsOf, KB_OB_HOME_TILE, kbObTileOrder, kbObTileSort, kbObFieldSkills, kbObFieldConnectors, kbObSections, kbObThemeOf, kbObThemeSeam, kbObThemeApplied, KB_OB_SENSITIVE, kbObConfidential, kbObCanAnswer, kbObStarterOf, kbObKitRows, kbObKitTodo, kbObAnswered, kbObAfterRead, kbObAfterWrite, kbObAfterNext, KB_OB_AFTER'
+const names = 'KB_OB_LANGS, KB_OB_MODES, KB_OB_PROVIDERS, KB_OB_T, kbObPickLang, kbObText, kbObHasModel, kbObIsDark, kbObKeyShape, kbObProviderFromKey, kbObNeedModel, kbObModelDown, kbObNoModel, kbObPackText, kbObPackOf, kbObGoalsOf, kbObKitOf, kbObMenuOverlay, kbObFold, kbObDomainFromText, kbObMix, kbObContrast, kbObInk, kbObAccentCss, KB_OB_SURFACE, kbObCronLabel, kbObAutoMade, kbObKitDefaults, kbObMemoryText, kbObSkillText, KB_OB_PRESETS, kbObModeOf, kbObAgentsOf, KB_OB_HOME_TILE, kbObTileOrder, kbObTileSort, kbObFieldSkills, kbObFieldConnectors, kbObSections, kbObThemeOf, kbObThemeSeam, kbObThemeApplied, KB_OB_SENSITIVE, kbObConfidential, kbObCanAnswer, kbObStarterOf, kbObKitRows, kbObKitTodo, kbObAnswered, kbObAfterRead, kbObAfterWrite, kbObAfterNext, KB_OB_AFTER, kbObThemes, kbObThemeFor, kbObThemeTaken, kbObStartInAssistant, kbObCover, KB_OB_STARTED'
 const mod = await import('data:text/javascript,' + encodeURIComponent(core[1] + '\nexport { ' + names + ' }'))
 
 let fails = 0
@@ -175,6 +175,47 @@ eq('kit theme: the seam is read in try/catch and applied only when it accepts',
     idIsTheArgument: await appliedWith({ __KB_THEME_APPLY__: (id) => (id === 'cabinet-medical' ? { ok: true } : { ok: false }) }, 'recrutement-ssii'),
   },
   { absent: null, notAFunction: null, getterThrows: null, noWindow: null, found: true, ok: true, refused: false, throws: false, undefinedAnswer: false, garbage: false, missing: false, appliedNoWindow: false, promised: true, idIsTheArgument: false })
+
+/* ── 5b'''. The answer to the first question is a theme (2026-11-30) ──────── */
+const themeSeam = (over = {}) => ({ v: 1, list: () => [{ id: 'assistant', kind: 'general' }, { id: 'cowork', kind: 'general' }, { id: 'droit', kind: 'trade' }], reloads: () => false, use: async () => ({ ok: true }), ...over })
+eq('the Theme seam is taken only whole, in try/catch',
+  [mod.kbObThemes({}), mod.kbObThemes({ __KB_THEMES__: { v: 1, list: () => [], use: () => null } }), mod.kbObThemes({ __KB_THEMES__: themeSeam({ v: 2 }) }), mod.kbObThemes(null), mod.kbObThemes({ __KB_THEMES__: themeSeam() }) !== null], [null, null, null, null, true])
+eq('a trade answers its theme; « Something else », own words and a field with no theme answer Assistant',
+  ['droit', 'general', 'nope', 'cowork'].map((f) => mod.kbObThemeFor(themeSeam(), f)), ['droit', 'assistant', 'assistant', 'assistant'])
+const used = []
+const taking = (over) => ({ __KB_THEMES__: themeSeam({ use: async (id) => { used.push(id); return { ok: true } }, ...over }) })
+eq('the theme is taken only when the page stays, and only a yes counts',
+  [await mod.kbObThemeTaken(taking(), 'droit'), await mod.kbObThemeTaken(taking({ reloads: () => true }), 'droit'), await mod.kbObThemeTaken(taking({ use: async () => ({ ok: false }) }), 'droit'),
+    await mod.kbObThemeTaken(taking({ use: async () => { throw new Error('no') } }), 'droit'), await mod.kbObThemeTaken(taking({ list: () => { throw new Error('no') } }), 'droit'), await mod.kbObThemeTaken({}, 'droit'), used],
+  [true, false, false, false, false, false, ['droit']])
+eq('each card shows the photograph of its theme; « Something else » shows the one of Assistant, and an id never leaves the folder',
+  [mod.kbObCover('edu'), mod.kbObCover('general'), mod.kbObCover('a/b')], ['/kybernos-theme/covers/edu.jpg', '/kybernos-theme/covers/assistant.jpg', '/kybernos-theme/covers/a%2Fb.jpg'])
+/** A page as the display left it, and what was asked of its seam. */
+const displayPage = (o = {}) => {
+  const asked = []
+  const stored = o.stored || new Map()
+  const seam = { state: () => ({ pref: o.seamPref || 'auto', mode: o.mode || 'complete' }), set: async (v) => { asked.push(v); return o.taken !== false } }
+  const w = {
+    asked, stored, ticks: 0,
+    document: { documentElement: { getAttribute: (k) => ({ 'data-kb-mode': o.mode || 'complete', 'data-kb-mode-source': o.source || 'default' })[k] || null } },
+    sessionStorage: o.noStorage === true ? { getItem: () => { throw new Error('no') }, setItem: () => {} } : { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, v) },
+    setTimeout: (fn) => { w.ticks += 1; if (w.ticks === o.late) w.__KB_MODE__ = seam; setTimeout(fn, 0) },
+    __KB_MODE__: o.seam === false || o.late !== undefined ? undefined : seam,
+  }
+  return w
+}
+const starts = async (o) => { const w = displayPage(o); return [await mod.kbObStartInAssistant(w), w.asked] }
+eq('a new person on a computer is put in Assistant before the first run opens', await starts(), [true, ['simple']])
+const once = new Map()
+await mod.kbObStartInAssistant(displayPage({ stored: once }))
+eq('once a tab: a choice that was not kept never draws the page twice', [await starts({ stored: once }), once.get(mod.KB_OB_STARTED)], [[false, []], '1'])
+eq('the phone app, a touch screen, a choice made before, a page with no display and one with no storage are left as they are',
+  [await starts({ source: 'shell' }), await starts({ source: 'touch', mode: 'simple' }), await starts({ source: 'choice' }), await starts({ seam: false }), await starts({ noStorage: true }), await starts({ seamPref: 'creator' }), await starts({ taken: false })],
+  [[false, []], [false, []], [false, []], [false, []], [false, []], [false, []], [false, ['simple']]])
+const chosen = displayPage({ source: 'choice' })
+await mod.kbObStartInAssistant(chosen)
+eq('a display that comes a moment later is waited for; nothing is waited for where nothing will be asked', [await starts({ late: 3 }), await mod.kbObStartInAssistant(null), chosen.ticks], [[true, ['simple']], false, 0])
+eq('only a first run asks for it, and a page that is not drawn again still gets the first run', /j\.firstRun === true && \(await kbObStartInAssistant\(win\)\)\) \{ win\.setTimeout\(\(\) => show\(j\), 8000\); return \}/.test(src), true)
 
 /* ── 5c. The menu wording a pack gives ───────────────────────────────────── */
 const health = pack('sante')

@@ -1020,7 +1020,7 @@ const KB_SS_INDEX = [
   ['atlas', '', 'Update', 'The Atlas reads your files and plugins only when you ask.', '', 'carte graphe relations projets cartographie mapa'],
   ['kybernos suite', '', 'Check for updates', '', '', 'plugins modules extensions installer catalogue'],
   ['built-in plugins', '', 'Session plugins', 'Inspect the plugins this deployment ships.', '', 'plugins integres extensions moteur'],
-  ['about', '', 'Replay welcome', 'Redo your field, your goal and your starter kit.', 'replay', 'rejouer accueil bienvenue premiers pas onboarding tutoriel profession bienvenida repetir'],
+  ['about', '', 'Replay welcome', 'Choose your theme, your goal and your starter kit again.', 'replay', 'rejouer accueil bienvenue premiers pas onboarding tutoriel profession bienvenida repetir'],
   ['about', '', 'Check for updates automatically', '', '', 'mise a jour version reseau github npm verification actualizacion'],
   ['about', '', 'Version', '', '', 'licence apache marque numero build', '', 'Engine'],
   // The themes listing (A7): one row, because test-settings-search.mjs:39 requires a row for every page of the menu. The listing itself
@@ -1059,7 +1059,7 @@ const KB_SS_PAGE_KW = {
 // English (DSH's own rows of General, Agent presets, Built-in plugins) is not listed: it keeps its English text, which is what the page shows. A
 // description left empty is one we have not seen drawn in French: never paraphrased. The related words stay French/English/Spanish for every language.
 const KB_SS_FR = {
-  'about|Replay welcome': ['Rejouer l’accueil', 'Refais ton domaine, ton objectif et ton kit de départ.'],
+  'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
   'general|Onboarding': ['Premiers pas', 'Les pages d’accueil sont passées à l’installation du plugin. Rejoue-les pour refaire ton domaine, ton objectif et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
   'general|Study model': ['Modèle d’étude', ''],
@@ -41543,11 +41543,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'send': ['Send', 'Envoyer', 'Enviar', 'إرسال'],
       'edit': ['Change', 'Modifier', 'Cambiar', 'تغيير'],
       'step.signin': ['Sign in', 'Connexion', 'Acceso', 'تسجيل الدخول'],
-      'step.field': ['Your field', 'Ton domaine', 'Tu sector', 'مجالك'],
-      'step.goal': ['Your goal', 'Ton objectif', 'Tu objetivo', 'هدفك'],
-      'step.kit': ['Kit and first task', 'Kit et première tâche', 'Kit y primera tarea', 'الحزمة والمهمة الأولى'],
+      'step.field': ['You', 'Toi', 'Tú', 'أنت'],
+      'step.goal': ['Your goal', 'Ton but', 'Tu meta', 'هدفك'],
+      'step.kit': ['Let’s go', 'C’est parti', 'Vamos', 'لننطلق'],
       'steps': ['Steps', 'Étapes', 'Pasos', 'الخطوات'],
-      'side.kaby': ['Your work assistant', 'Ton assistant de travail', 'Tu asistente de trabajo', 'مساعدك في العمل'],
+      'side.kaby': ['Your assistant', 'Ton assistant', 'Tu asistente', 'مساعدك'],
       'typing': ['Kaby is writing…', 'Kaby écrit…', 'Kaby está escribiendo…', 'Kaby يكتب…'],
       'hi.t': ['Hi, I’m Kaby.', 'Salut, moi c’est Kaby.', 'Hola, soy Kaby.', 'مرحبًا، أنا Kaby.'],
       'hi.s': ['Sign in and we start.', 'Connecte-toi et on commence.', 'Inicia sesión y empezamos.', 'سجّل الدخول ولنبدأ.'],
@@ -41623,9 +41623,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'conn.key': ['{name} key', 'Clé {name}', 'Clave de {name}', 'مفتاح {name}'],
       'conn.local': ['{id} on this computer', '{id} sur cet ordinateur', '{id} en este equipo', '{id} على هذا الحاسوب'],
       'conn.later': ['Later', 'Plus tard', 'Más tarde', 'لاحقًا'],
-      'field.t': ['What’s your field?', 'Quel est ton domaine ?', '¿Cuál es tu sector?', 'ما مجالك؟'],
-      'field.s': ['Pick one, or write your own.', 'Choisis-en un, ou écris le tien.', 'Elige uno o escribe el tuyo.', 'اختر مجالًا أو اكتب مجالك.'],
-      'field.own': ['Write your own field', 'Écrire mon domaine', 'Escribir mi sector', 'أكتب مجالي'],
+      'field.t': ['What do you do?', 'Tu fais quoi ?', '¿A qué te dedicas?', 'ماذا تعمل؟'],
+      'field.s': ['Choose your theme. You can change it any time.', 'Choisis ton thème. Tu peux le changer quand tu veux.', 'Elige tu tema. Puedes cambiarlo cuando quieras.', 'اختر سمتك. يمكنك تغييرها متى شئت.'],
+      'field.own': ['Write my answer', 'Écrire ma réponse', 'Escribir mi respuesta', 'أكتب إجابتي'],
+      'field.base': ['The basic theme', 'Le thème de base', 'El tema básico', 'السمة الأساسية'],
       'field.own.ph': ['For example: architecture, journalism…', 'Par exemple : architecture, journalisme…', 'Por ejemplo: arquitectura, periodismo…', 'مثلًا: الهندسة المعمارية، الصحافة…'],
       'think': ['Kaby is looking…', 'Kaby regarde…', 'Kaby lo está mirando…', 'Kaby يبحث…'],
       'offer.t': ['That sounds close to {name}.', 'Ça ressemble à {name}.', 'Se parece a {name}.', 'يبدو هذا قريبًا من {name}.'],
@@ -41801,6 +41802,54 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return r !== null && r !== undefined && typeof r === 'object' && r.ok === true
       } catch (e) { return false }
     }
+    /** The Theme plugin's seam (`window.__KB_THEMES__`), or null where no theme can be chosen. */
+    const kbObThemes = (w) => {
+      try {
+        const t = w.__KB_THEMES__
+        return t !== null && t !== undefined && t.v === 1 && typeof t.list === 'function' && typeof t.use === 'function' && typeof t.reloads === 'function' ? t : null
+      } catch (e) { return null }
+    }
+    /** The theme an answer to the first question stands for: the trade theme of the field, else Assistant (« Something else », own words). */
+    const kbObThemeFor = (themes, field) => (themes.list().some((t) => t.id === field && t.kind === 'trade') ? field : 'assistant')
+    /**
+     * Takes that theme whole, only when that does not draw the page again: the first run still has the answers to save and the first task to send.
+     * False when there is no seam, the page would be drawn again, or the theme was refused; the caller then wears the field's colours alone.
+     */
+    const kbObThemeTaken = async (w, field) => {
+      const themes = kbObThemes(w)
+      if (themes === null) return false
+      try {
+        const id = kbObThemeFor(themes, field)
+        if (themes.reloads(id) !== false) return false
+        const r = await themes.use(id)
+        return r !== null && r !== undefined && r.ok === true
+      } catch (e) { return false }
+    }
+    /** Set for the tab once Assistant has been asked for: a choice that could not be kept never draws the page again twice. */
+    const KB_OB_STARTED = 'kybernos.ob.assistant'
+    /**
+     * A new person on a computer starts in Assistant (owner, 2026-11-30). Asked before the first run opens, so that the theme picked there is taken
+     * on the same page. Only a computer where nothing was ever chosen (`source` is « default »: neither a choice, the phone app, nor a touch screen).
+     * True when the page is being drawn again; the first run then opens on that page. Never throws.
+     */
+    const kbObStartInAssistant = async (w) => {
+      try {
+        const root = w.document.documentElement
+        if (root.getAttribute('data-kb-mode') !== 'complete' || root.getAttribute('data-kb-mode-source') !== 'default') return false
+        if (w.sessionStorage.getItem(KB_OB_STARTED) !== null) return false
+        // The display's seam is mounted by its own bundle, which may come a moment after this one.
+        const seamNow = () => { const m = w.__KB_MODE__; return m !== null && m !== undefined && typeof m.set === 'function' && typeof m.state === 'function' ? m : null }
+        for (let i = 0; i < 40 && seamNow() === null; i += 1) await new Promise((resolve) => w.setTimeout(resolve, 100))
+        const seam = seamNow()
+        if (seam === null) return false
+        const now = seam.state()
+        if (now.pref !== 'auto' || now.mode !== 'complete') return false
+        w.sessionStorage.setItem(KB_OB_STARTED, '1')
+        return (await seam.set('simple')) === true
+      } catch (e) { return false }
+    }
+    /** Where the Theme plugin serves the photograph of each theme; « Something else » shows Assistant's. */
+    const kbObCover = (packId) => '/kybernos-theme/covers/' + (packId === 'general' ? 'assistant' : encodeURIComponent(packId)) + '.jpg'
     /** A skill's one-line description in a language (its own language, else English). */
     const kbObSkillText = (lang, skill) => kbObPackText(lang, skill.d)
     /** A text for matching: lower case, no accents. */
@@ -42709,8 +42758,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         render(false)
         dropPairing()
         if (S.fieldAnswered) {
+          // The answer to the first question is a theme: taken whole where that keeps this page, else the field's colours and shapes alone. Before the
+          // answers are saved: a trade theme notes what Kaby followed until now, and leaving it gives that back.
           const themeId = kbObThemeOf(pack())
-          S.theme = themeId !== null && (await kbObThemeApplied(win, themeId)) ? themeId : null
+          const whole = await kbObThemeTaken(win, S.field)
+          S.theme = themeId !== null && (whole || (await kbObThemeApplied(win, themeId))) ? themeId : null
           await memoryWrite()
         }
         await starterModel()
@@ -42900,6 +42952,22 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
 
       /* ── the choices of each question ── */
+      /** One field of work as a photograph card. The field's drawing sits under the picture and shows when there is none to load. */
+      const fieldCard = (p) => {
+        const card = h('button', 'kb-ob-field')
+        card.type = 'button'
+        card.setAttribute('data-pack', p.id)
+        const shot = h('span', 'kb-ob-shot')
+        const picture = h('img', '')
+        picture.alt = ''
+        picture.setAttribute('decoding', 'async')
+        picture.addEventListener('error', () => { try { picture.remove() } catch (e) { /* gone */ } })
+        picture.src = kbObCover(p.id)
+        add(shot, icon(p.icon), picture)
+        add(card, shot, add(h('span', 'kb-ob-field-text'), h('b', '', P(p.name)), h('small', '', p.id === 'general' ? T('field.base') : P(p.tagline))))
+        card.addEventListener('click', (ev) => { ev.preventDefault(); pickField(p.id, '') })
+        return card
+      }
       const fieldChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
@@ -42912,11 +42980,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return add(box, use, second(T('offer.keep'), () => pickField('general', S.customField)))
         }
         const grid = h('div', 'kb-ob-fields')
-        for (const p of S.packs) {
-          const row = option(p.icon, P(p.name), P(p.tagline), () => pickField(p.id, ''))
-          row.setAttribute('data-pack', p.id)
-          add(grid, row)
-        }
+        for (const p of S.packs) add(grid, fieldCard(p))
         add(box, grid)
         // one « Skip » a screen: the header's (below), the same place on every question
         add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) })))
@@ -43134,6 +43198,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
+        // The first question shows its ten photographs on the whole width: no drawing beside or above them.
+        const step = current()
+        const pictured = step === 'field'
+        root.setAttribute('data-step', step === null ? '' : step)
         // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
         if (S.splash || (S.view !== null && S.view !== 'wait') || S.standalone || S.history.length > 1) root.setAttribute('data-kb-ob-back', '')
         else root.removeAttribute('data-kb-ob-back')
@@ -43147,10 +43215,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const main = h('main', 'kb-ob-main')
         const alone = S.standalone
         if (!alone) add(body, side())
-        if (!alone) add(main, add(h('div', 'kb-ob-hero'), scene()))
+        if (!alone && !pictured) add(main, add(h('div', 'kb-ob-hero'), scene()))
         add(main, thread())
         add(body, main)
-        if (!alone) add(body, scene())
+        if (!alone && !pictured) add(body, scene())
         add(root, body)
         const live = h('div', 'kb-ob-sr')
         live.setAttribute('aria-live', 'polite')
@@ -43299,10 +43367,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // About is the one Settings page every preset shows; the row goes through its seam (`__KB_ABOUT_EXTRA__`, kybernos-maintenance).
     // KB-OB-ABOUT-START
     const KB_OB_ABOUT = {
-      en: ['Replay welcome', 'Redo your field, your goal and your starter kit.', 'Replay'],
-      fr: ['Rejouer l’accueil', 'Refais ton domaine, ton objectif et ton kit de départ.', 'Rejouer'],
-      es: ['Repetir la bienvenida', 'Vuelve a elegir tu ámbito, tu objetivo y tu kit inicial.', 'Repetir'],
-      ar: ['إعادة الترحيب', 'اختر مجالك وهدفك وحزمة البداية من جديد.', 'إعادة'],
+      en: ['Replay welcome', 'Choose your theme, your goal and your starter kit again.', 'Replay'],
+      fr: ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.', 'Rejouer'],
+      es: ['Repetir la bienvenida', 'Vuelve a elegir tu tema, tu meta y tu kit inicial.', 'Repetir'],
+      ar: ['إعادة الترحيب', 'اختر سمتك وهدفك وحزمة البداية من جديد.', 'إعادة'],
     }
     const kbObAboutWords = (lang) => { const l = String(lang).split(/[-_]/)[0]; return KB_OB_ABOUT[l === 'kybernos' ? 'fr' : l] || KB_OB_ABOUT.en }
     /** Shuts Settings (the new chat « Skip » opens would stay behind the dialog), then asks the boot below for the welcome. */
@@ -43398,7 +43466,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       try {
         win.fetch('/kybernos/onboarding', { headers: { accept: 'application/json' } })
           .then((r) => r.json())
-          .then((j) => { if (j !== null && j !== undefined && j.ok === true && j.completed === false) show(j) })
+          .then(async (j) => {
+            if (j === null || j === undefined || j.ok !== true || j.completed !== false) return
+            // Drawn again in Assistant: the first run opens on that page. A page that is not drawn again after all still gets it.
+            if (j.firstRun === true && (await kbObStartInAssistant(win))) { win.setTimeout(() => show(j), 8000); return }
+            show(j)
+          })
           .catch(() => { /* an older host: no route, nothing to show */ })
       } catch (e) { /* no fetch (test harness) */ }
       // « Replay » (the button at the top of Kybernos Settings) and the starter kit on its own (`action: 'kit'`, from the pages that suggest it).
@@ -43462,8 +43535,20 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-row:hover{background:var(--ob-raised)}.kb-ob-row:active{transform:scale(.985)}.kb-ob-row-slim{min-height:44px}',
       '.kb-ob-row-text{flex:1;min-width:0;display:flex;flex-direction:column}.kb-ob-row-text b{font-weight:600}.kb-ob-row-text small{font-size:14px;color:var(--ob-sec)}',
       '.kb-ob-glyph{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:11px;background:var(--ob-raised);color:var(--ob-ink)}',
-      '.kb-ob [data-pack] .kb-ob-glyph{background:color-mix(in srgb,var(--ob-accent) 16%,transparent)}',
-      '.kb-ob-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}',
+      // the first question: one photograph a field, all of them at once
+      '.kb-ob[data-step="field"] .kb-ob-thread{max-width:1000px}',
+      '.kb-ob-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}',
+      '.kb-ob-field{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--ob-line);border-radius:14px;overflow:hidden;background:var(--ob-card);text-align:start;transition:transform .12s}',
+      '.kb-ob-field:hover{background:var(--ob-raised);border-color:var(--ob-sec)}.kb-ob-field:active{transform:scale(.985)}.kb-ob-field:focus-visible{outline-offset:1px}',
+      '.kb-ob-shot{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;background:var(--ob-raised);color:var(--ob-ink)}.kb-ob-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%}',
+      '.kb-ob-field-text{display:flex;flex-direction:column;gap:2px;padding:10px}.kb-ob-field-text b{font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.kb-ob-field-text small{font-size:13px;line-height:1.4;color:var(--ob-sec)}',
+      // all ten at once: in a lower window the photographs get shorter before anything has to scroll
+      '@media (min-width:840px){.kb-ob-shot{max-height:max(64px,calc((100vh - 430px) / 2))}}',
+      '@media (max-width:839px){.kb-ob-fields{grid-template-columns:repeat(4,minmax(0,1fr))}}',
+      '@media (min-width:700px) and (max-width:839px){.kb-ob-shot{max-height:max(64px,calc((100vh - 510px) / 3))}}',
+      '@media (max-width:699px){.kb-ob-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+      // a small screen: two columns, a shorter picture and the name alone
+      '@media (max-width:600px){.kb-ob-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kb-ob-shot{aspect-ratio:12/5}.kb-ob-field-text{padding:6px 10px}.kb-ob-field-text b{font-size:16px;line-height:1.3}.kb-ob-field-text small{display:none}}',
       '.kb-ob-chips{display:flex;flex-wrap:wrap;gap:8px}',
       '.kb-ob-chip{display:inline-flex;align-items:center;gap:8px;min-height:46px;max-width:100%;padding-block:8px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);text-align:start;transition:transform .12s}',
       '.kb-ob-chip:hover:not(:disabled){background:var(--ob-raised)}.kb-ob-chip:active{transform:scale(.985)}',
@@ -43508,7 +43593,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '@keyframes kb-ob-wave{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}',
       '@keyframes kb-ob-bob{0%,100%{transform:none}50%{transform:translateY(-4px)}}',
       '@keyframes kb-ob-leave{to{opacity:0;transform:scale(1.01)}}',
-      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-chip,.kb-ob-switch i{transition:none}}',
+      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i{transition:none}}',
       // wider screens: the scene, then the steps
       '@media (min-width:1000px){.kb-ob-body>.kb-ob-scene{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:390px;flex:none;padding:24px;border-inline-start:1px solid var(--ob-line);background:var(--ob-side)}.kb-ob-hero{display:none}',
       '.kb-ob-caption{padding-block:6px;padding-inline:14px;border-radius:999px;background:var(--ob-card);border:1px solid var(--ob-line);font-size:15px;max-width:100%;text-align:center;overflow-wrap:anywhere}}',
@@ -43516,7 +43601,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-side ol{display:flex;flex-direction:column;gap:4px}.kb-ob-side li{min-height:40px;display:flex;align-items:center;padding-inline:12px;border-radius:12px;color:var(--ob-sec);font-size:15px}.kb-ob-side li[aria-current="step"]{background:var(--ob-card);color:var(--ob-text);font-weight:600}.kb-ob-side li.kb-ob-past{color:var(--ob-text)}',
       '.kb-ob-card{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--ob-card)}.kb-ob-card div{display:flex;flex-direction:column}.kb-ob-card small{font-size:13px;color:var(--ob-sec)}.kb-ob-card .kb-ob-face{width:36px;height:36px}.kb-ob-main{padding-block-start:28px}}',
       // phones: bigger text, one column
-      '@media (max-width:600px){.kb-ob-fields{grid-template-columns:1fr}.kb-ob-name b{display:none}.kb-ob-note,.kb-ob-wait,.kb-ob .kb-ob-link,.kb-ob-row-text small,.kb-ob-item small,.kb-ob-pill{font-size:15.5px}.kb-ob-item .kb-ob-src,.kb-ob-extra small,.kb-ob-chip small{font-size:15.5px}.kb-ob-pair>.kb-ob-btn{flex:1}}',
+      '@media (max-width:600px){.kb-ob-name b{display:none}.kb-ob-note,.kb-ob-wait,.kb-ob .kb-ob-link,.kb-ob-row-text small,.kb-ob-item small,.kb-ob-pill{font-size:15.5px}.kb-ob-item .kb-ob-src,.kb-ob-extra small,.kb-ob-chip small{font-size:15.5px}.kb-ob-pair>.kb-ob-btn{flex:1}}',
       '.kb-ob-phone .kb-ob-note,.kb-ob-phone .kb-ob-row-text small{font-size:15.5px}',
       // the two cards after the first answer sit in the chat, outside the first-run layer
       '.kb-ob-dock{display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:748px;margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:15px;max-height:50vh;overflow-y:auto}',

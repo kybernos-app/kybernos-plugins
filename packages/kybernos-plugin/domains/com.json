@@ -6,16 +6,16 @@
   "accent": "#C25E0A",
   "icon": "bag",
   "name": {
-    "en": "Commerce",
+    "en": "Retail",
     "fr": "Commerce",
     "es": "Comercio",
     "ar": "التجارة"
   },
   "tagline": {
-    "en": "Shops, operations, customer service, freelancers",
-    "fr": "Boutiques, opérations, service client, indépendants",
-    "es": "Tiendas, operaciones, atención al cliente, autónomos",
-    "ar": "المتاجر والعمليات وخدمة العملاء والعاملون المستقلون"
+    "en": "Shops and customers",
+    "fr": "Boutiques et clients",
+    "es": "Tiendas y clientes",
+    "ar": "المتاجر والزبائن"
   },
   "keywords": [
     "boutique",

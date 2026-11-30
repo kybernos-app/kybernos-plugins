@@ -29,7 +29,7 @@ and logged, it never stops the host).
 |---|---|
 | `v`, `id`, `order` | format version `1`; `^[a-z][a-z0-9-]{1,23}$`, the file name without `.json`; a number 1 to 99, the order fields are listed in (the catch-all is 99) |
 | `accent`, `icon` | the field's colour (`#rrggbb`) and one of the icons the first run draws (`cap heart house scales trend bag mega code wand users`) |
-| `name`, `tagline` | texts `{ "en": "…", "fr": "…" }`: `en` required, another language falls back to `en` (the shipped packs also write `es` and `ar` for the names, taglines, goal titles, first questions and automation names) |
+| `name`, `tagline` | the words of the field's card here and on the Theme page (a test refuses a drift); texts `{ "en": "…", "fr": "…" }`: `en` required, another language falls back to `en` (the shipped packs also write `es` and `ar` for the names, taglines, goal titles, first questions and automation names) |
 | `ai.guidance` | optional, English, at most 600 characters, plain text: how Kaby should work in this field. Added to the system prompt of new chats once the first run is finished; the person reads it (« How Kaby works for you ») and edits or removes it under My account. It is an instruction, never a guarantee |
 | `keywords` | lower-case words (no accents) that point a sentence to this field (« kiné en libéral à Lyon » finds health): matched at the start of a word |
 | `home` | ids of the new-chat templates this field wants first (`doc sheet slides automation website plugin…`) |
@@ -53,10 +53,12 @@ checks it) and says what it needs when no app is connected.
 One conversation with Kaby: each question is a message, its choices sit under it and fold into a reply the person can tap to change.
 
 1. **Sign in** (skipped when a model already answers): Google, Apple, e-mail (a way the server does not offer says so), « Other ways to start » (free models behind « I understand », an own key, a model on this computer).
-2. **Field**: the packs (name, tagline, colour, icon), « Write your own field », « Skip ». With a model that answers, the person's words are matched to a pack by one bounded call (`/kybernos/onboarding/suggest`, 8 s); without one the packs' keywords may only offer a field.
+2. **Field** (« What do you do? »): one card per pack, all ten at once: the photograph of its theme (`/kybernos-theme/covers/<id>.jpg`, `general` showing Assistant's; the pack's icon when the picture cannot load), its name and tagline (`general`: « The basic theme »), « Write my answer ». « Skip » is in the header. With a model that answers, the person's words are matched to a pack by one bounded call (`/kybernos/onboarding/suggest`, 8 s); without one the packs' keywords may only offer a field.
 3. **Confidential fields** (`droit`, `sante`) on free models: told before any task that prompts may be kept, with the other ways to a model.
 4. **Goal**: the pack's goals, « Your own goal ».
 5. **Kit and first task**: the skills (with their source), at most one team, the automations, the suggested apps (never connected), the field's instruction. « See what I'll add » opens one switch per item. **Nothing is installed before the tap on the first task or « Continue ».**
+
+**The answer is a theme** (Settings › Theme). At the end the first run takes it through `window.__KB_THEMES__` (a field's own theme, else Assistant), only where that does not load the page again; otherwise only the field's colours are worn, so a person who replays the welcome from Cowork or Creator keeps their display. A person on a computer who never chose a display is put in Assistant before the first run opens (the page loads once more, once per tab).
 
 The chat then opens with the task sent. After its first answer, one card at a time above the box: « Tell Kaby about you » (website, public profile, anything else; « Learn my business » only if ticked), then once, with an account and never in the phone app, a quiet card to the plans (no price, no card form). Skipping leads to « Where to start? ».
 
@@ -106,7 +108,7 @@ only** skills, teams and automations (never removed by a switch); **never touche
 | Page titles, Creations tiles | `kbDomainTitle`, `kbObTileSort` (one subscription in `KybersMain`) | **wired** |
 | Skills and Connectors sections | `window.__KB_DOMAIN__` read by `kybernos-skills` and `kybernos-composio` | **wired** |
 | Saved choice | `onboarding.json` | **wired** |
-| Theme per field | theme presets (`theme-presets.json`, plain data), applied through the public seam `applyPreset` (`packages/kybernos-theme/preset-store.mjs:200`) and its browser door `__KB_THEME_APPLY__`; the first run calls it when the person takes the kit; it can be changed in Settings › Theme | **wired** |
+| Theme per field | the Theme page's theme of that field (`window.__KB_THEMES__`); where taking it would load the page again, only its preset (`theme-presets.json`, plain data) through `__KB_THEME_APPLY__` (`applyPreset`, `packages/kybernos-theme/preset-store.mjs`). Done at the end of the first run; changed in Settings › Theme | **wired** |
 | « What do you want to see first » | order of the menu and the home | next |
 | Dashboards | `*.miniapp.json` and `presets.mjs`. Sources are internal only; tiles fed by a connected app need a new source kind. Until then a dashboard shows samples marked as such | next |
 | Connectors | suggested in the Connectors page (Discover section, Yours line); each needs the person's authorisation | **wired** (suggest only) |

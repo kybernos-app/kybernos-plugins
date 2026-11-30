@@ -6,16 +6,16 @@
   "accent": "#6C4DF6",
   "icon": "cap",
   "name": {
-    "en": "Education",
-    "fr": "Éducation",
-    "es": "Educación",
-    "ar": "التعليم"
+    "en": "School and studies",
+    "fr": "École et études",
+    "es": "Escuela y estudios",
+    "ar": "المدرسة والدراسة"
   },
   "tagline": {
-    "en": "Students, teachers, schools",
-    "fr": "Étudiants, enseignants, écoles",
-    "es": "Estudiantes, profesorado, centros",
-    "ar": "الطلاب والمعلمون والمدارس"
+    "en": "Pupils, students, teachers",
+    "fr": "Élèves, étudiants, profs",
+    "es": "Alumnos, estudiantes, profes",
+    "ar": "التلاميذ والطلاب والأساتذة"
   },
   "keywords": [
     "etudiant",
