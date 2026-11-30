@@ -220,7 +220,7 @@ test('a refused change says what happened and offers one thing; after the button
   assert.deepEqual(say('payment_authentication_required', true), ['paChBank', 'card'])
   assert.deepEqual(say('payment_past_due', false), ['paChPastDue', 'card'])
   assert.deepEqual(say('interval_change_at_renewal', true), ['paRenewal', 'look'])
-  assert.deepEqual(say('managed_on_web', false), ['paChElsewhere', 'web'])
+  assert.deepEqual(say('managed_on_web', false), ['paErrTeam', 'web'])
   for (const error of ['network', 'provider', 'failed', 'toString']) assert.deepEqual(say(error, true), ['paChUnknown', 'look'], error)
   assert.deepEqual(say('network', false), ['paChPreviewFailed', 'retry'], 'a preview changes nothing')
   assert.equal(pay.payChangeError(null, true).act, 'look')
@@ -292,6 +292,18 @@ test('the page previews first, applies with the previewed moment and amount, and
   assert.ok(component.includes("if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }"))
   assert.ok(component.includes('if (question !== null && question.applying) return'), 'the question stays while the card is being charged')
   assert.ok(component.includes("c.id === 'keep'))"), 'the focus goes to keeping')
+})
+
+test('a refusal « managed on the website » says it is a team’s and opens the website, whatever was asked', () => {
+  assert.equal(pay.payErrorKey({ error: 'managed_on_web' }), 'paErrTeam')
+  assert.ok(component.includes("const sentToWeb = (r) => { if (r.error !== 'managed_on_web') return false; if (signedIn) props.onWeb(); return true }"))
+  assert.ok(component.includes("const refusal = (r) => ({ key: payErrorKey(r), bad: true, action: sentToWeb(r) ? 'web' : null })"))
+  // The payment itself, a call about the open payment page, cancelling it, the card page, the preview and the change.
+  assert.ok(component.includes("sentToWeb(r) || r.error === 'unsupported'"), 'the payment')
+  assert.equal(component.split('if (!lost(r)) setNote(refusal(r))').length - 1, 2, 'the open payment page, and cancelling it')
+  assert.ok(component.includes('if (r.ok !== true) { setNote(refusal(r)); return }'), 'the card page')
+  assert.ok(component.includes('if (r.ok !== true) sentToWeb(r)'), 'the preview')
+  assert.match(component, /sentToWeb\(r\)\s+setQuestion\(Object\.assign\(\{\}, asking, \{ applying: false, error: payChangeError\(r, true\) \}\)\)/, 'the change')
 })
 
 test('the page is drawn on <body>, never in the phone app, and a team is sent to the website', () => {

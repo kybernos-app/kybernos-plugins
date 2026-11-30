@@ -140,6 +140,9 @@ test('stopping is said before it is done, differently after a refused payment', 
 
 test('every refusal has a sentence, a word of the language is not a refusal', () => {
   assert.equal(page.subErrorKey({ error: 'unsupported' }), 'suUnsupported')
+  assert.equal(page.subErrorKey({ error: 'managed_on_web' }), 'suErrTeam', 'a team’s subscription, not one bought elsewhere')
+  assert.equal(page.subErrorKey({ error: 'not_billed_here' }), 'suErrElsewhere')
+  assert.ok(source.includes("if (res !== null && res !== undefined && res.error === 'managed_on_web') toWeb()"), 'and the website opens')
   assert.equal(page.subErrorKey({ error: 'toString' }), 'suErrFailed')
   assert.equal(page.subErrorKey(null), 'suErrFailed')
 })

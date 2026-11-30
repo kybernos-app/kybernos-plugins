@@ -15,6 +15,8 @@ import { DEVICE_TOKEN, PERSONAL as P } from './fake-kybernos.mjs'
 import { runPayLive } from './pay-live-kit.mjs'
 
 await runPayLive(async ({ billing, fake, page, check, section, openedByHost, writeState, val, pressKey, until, press, kb, exists, seen, gone, text, screen, onScreen, settle, shot, reload, forgetPayment, size, scheme, language, openFromPill, openBySeam, offersReady, closePage, askNow, lastSession, switchScheme, checkRound, checkLayout, checkContrast, sleep }) => {
+  /** How many times the host opened the website's plan page (the system browser is a stand-in). */
+  const websites = () => openedByHost().filter((u) => u.endsWith('/account#plan')).length
   await size(1280, 713)
   await scheme('dark')
   await language('kybernos')
@@ -88,6 +90,14 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, wri
   check('« See my subscription » opens it', (await seen('.kbmysub')) === true && (await gone('.kbpay')) === true)
   await seen(kb('sub-budget'))
   await shot('sub-active-fr')
+  billing.refuse['POST portal'] = [403, 'managed_on_web']
+  const opened = websites()
+  await press(kb('sub-card'))
+  await seen(kb('sub-note'))
+  await until(() => websites() === opened + 1)
+  check('on « My subscription » too: said as a team’s, and the website opens', /équipe se gère sur le site/.test(await text(kb('sub-note'))) && websites() === opened + 1, [await text(kb('sub-note')), openedByHost()])
+  await shot('sub-team-fr')
+  delete billing.refuse['POST portal']
 
   section('Added budget, from « My subscription »')
   await press(kb('sub-budget'))
@@ -171,6 +181,26 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, wri
   check('payments off here: the website is offered', await exists(kb('pay-note-web')))
   await noteAfter(403, 'forbidden')
   await noteAfter(422, 'not_purchasable')
+  // A team’s money is the website’s (`managed_on_web`): said, and the website opens.
+  let sites = websites()
+  const team = await noteAfter(403, 'managed_on_web')
+  await until(() => websites() === sites + 1)
+  check('a team’s plan: said, the website is opened and offered', /équipe se gère sur le site/.test(team) && (await exists(kb('pay-note-web'))) && websites() === sites + 1, [team, openedByHost()])
+  await shot('error-team-fr')
+  await press(kb('pay-choose-solo'))
+  await onScreen('wait')
+  billing.refuse['DELETE session'] = [403, 'managed_on_web']
+  sites = websites()
+  await press(kb('pay-cancel'))
+  await seen(kb('pay-note'))
+  await until(() => websites() === sites + 1)
+  check('cancelling refused the same way: said, with the website', (await screen()) === 'wait' && /équipe se gère sur le site/.test(await text(kb('pay-note'))) && (await exists(kb('pay-note-web'))) && websites() === sites + 1, await text(kb('pay-note')))
+  await shot('error-team-wait-fr')
+  delete billing.refuse['DELETE session']
+  await press(kb('pay-cancel'))
+  await onScreen('closed')
+  await press(kb('pay-offers'))
+  await offersReady()
   billing.hang = true
   await press(kb('pay-choose-solo'))
   await seen(kb('pay-note'))
