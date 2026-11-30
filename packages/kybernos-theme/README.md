@@ -87,6 +87,12 @@ ONE section for everything that can be applied. A preset changes the **appearanc
 - **Mine**: what you saved, imported or installed from the gallery. Renamed in place, exported (a `kybernos-theme-preset` file), deleted after a
   confirmation. Up to 100, names up to 40 characters and unique.
 - The badge on a tile says where it comes from (Built-in, Added theme, Mine, Gallery); the filter says *All | Built-in | Mine* with the counts.
+- The tiles are **one row that slides** (2026-11-30): four whole ones and half of the fifth at the settings width, 3.5, 2.5 or 1.5 as the row narrows (a
+  container query on `.kbth-pr-box`), so a cut tile always says there is more. Trackpad, touch and the keyboard slide it; two arrows serve a mouse, each
+  drawn only while there is more on its side (none on a touch screen). The tile in use is whole in view when the page opens (the appearance one when an
+  appearance and a menu are both in use) until the person moves the row; another filter starts at the beginning. The **⋯** menu is drawn beside the
+  scrolling box, which would cut it (on a phone it rises from the bottom, as every menu there), and closes on Escape or on a press elsewhere. The rename
+  box and the delete question share their tile's cell: a narrow tile grows instead of cutting them.
 - **Hover** a tile and the window previews it (a preview is page state drawn in the window only, never the real interface; leaving it puts nothing back
   because nothing changed). **Click** it and an **Apply sheet** opens with a tick per part: *Appearance*, *Menu*, and *Accessibility* when the preset
   holds those settings. A part that comes from outside (a file, the gallery, an added theme) starts with the Menu line **unticked** and accessibility
@@ -161,6 +167,8 @@ Folded by default, in real tabs (`role="tab"`, arrow keys), each showing only it
 
 **Hooks for a live test** (`data-kb`, never the translated text): the strip `theme-strip` (`theme-strip-a`, `theme-strip-m`, `theme-modified`, `theme-undo`,
 `theme-reset`, `theme-save`); a preset tile `theme-preset` with `data-id` (`vibe:<id>`, `menu:<id>`, `rec:<id>`) and `data-src` (`builtin`, `template`, `mine`);
+the row of tiles `theme-preset-slider` (the row itself `theme-preset-list`, its arrows `theme-preset-prev`, `theme-preset-next`), a tile's `theme-preset-more`
+and the one menu `theme-preset-menu` (beside the row, with the tile's `data-id`);
 the window `theme-studio`, `theme-st-window`, its parts `theme-zone` / `data-zone` and its chips `data-chip`; a panel `theme-st-panel` with `data-panel`;
 the tabs `theme-adv-tab` with `data-id` (`couleurs lettres formes fond effets icones menu animation accessibilite partage galerie`); the menu rows
 `theme-menu-row`, `theme-menu-up`, `theme-menu-down`, `theme-menu-rename`, `theme-menu-show`, `theme-menu-showall`; Import / Export `theme-import-adv`,
