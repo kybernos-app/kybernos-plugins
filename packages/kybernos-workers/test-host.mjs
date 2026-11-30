@@ -143,6 +143,34 @@ console.log('── policy: computing the new patch ──')
   ok('a home-made provider gets the same line, with its own provider and tool name', g.ok && gl.nous && gl.nomOutil === 'subagent_gemini' && g.apres.includes('provider: gemini'))
 }
 
+console.log('── Claude Code and Codex: their bundles already mount these rows ──')
+{
+  // The `cordis.patch.yml` of @deepseek-ai/dsh-subagent-claude-code and -codex (0.2.3-alpha.3), the bundles a profile selects.
+  const bundle = (id) => `- insert:\n    - id: subagent-${id}\n      name: '@deepseek-ai/dsh-subagent-${id}'\n    - id: tool-subagent-${id}\n      name: '@deepseek-ai/dsh-tool-subagent'\n      config:\n        provider: ${id}\n        toolName: subagent_${id.replace(/-/g, '_')}\n        maxDepth: provider-managed\n`
+  // What DSH ends up loading: its loader keys the rows by id (the last one wins), and its registries refuse a tool or a provider
+  // twice ('tool "subagent_claude_code" is already registered' at every start).
+  const charge = (...patches) => {
+    const rows = [...new Map(patches.flatMap((t) => analyserPatch(t)).filter((r) => r.champs.name !== undefined).map((r) => [r.id, r])).values()]
+    const noms = rows.map((r) => (r.config.toolName !== undefined ? 'tool ' + r.config.toolName : 'package ' + r.champs.name))
+    return { rows, deux: noms.filter((n, i) => noms.indexOf(n) !== i) }
+  }
+  for (const w of [claude, codex]) {
+    const connexion = `- insert:\n    - id: subagent-${w.id}\n      name: '${w.paquet}'\n`
+    const ecrit = calculerPolitique({ worker: w, texte: connexion, expose: true, arrierePlan: true, horodatage: 'x' })
+    const c = charge(bundle(w.id), ecrit.apres ?? '')
+    const outil = c.rows.find((r) => r.config.toolName === w.outil.toolName)
+    ok(w.id + ': saving the policy beside its bundle loads one tool, with the chosen background setting', ecrit.ok === true && c.deux.length === 0 && outil.config.enableRunInBackground === 'true', c.deux.join(', '))
+    const coupe = calculerPolitique({ worker: w, texte: ecrit.apres, expose: false, arrierePlan: false, horodatage: 'y' })
+    const d = charge(bundle(w.id), coupe.apres ?? '')
+    ok(w.id + ': switching it off switches off the bundle’s tool too', coupe.ok === true && d.deux.length === 0 && d.rows.find((r) => r.config.toolName === w.outil.toolName).champs.disabled === 'true', d.deux.join(', '))
+    // The line an earlier version wrote, under its own id: still ours, and saving the same policy again repairs it.
+    const ancien = connexion + blocOutil(w, { expose: true, arrierePlan: true }, 'z').replace('- id: ' + w.outil.id, '- id: kybernos-workers-' + w.id)
+    const repare = calculerPolitique({ worker: w, texte: ancien, expose: true, arrierePlan: true, horodatage: 'w' })
+    const e = charge(bundle(w.id), repare.apres ?? '')
+    ok(w.id + ': an older line (kybernos-workers-' + w.id + ') is ours, and saving again moves it to the bundle’s id', etatProfil(ancien, w).ligne.nous === true && repare.ok === true && repare.action === 'modification' && !repare.apres.includes('- id: kybernos-workers-' + w.id) && e.deux.length === 0, JSON.stringify(repare.error ?? e.deux))
+  }
+}
+
 console.log('── activation: mounting a connection of ours ──')
 {
   const A = (o) => calculerActivation({ worker: gemini, texte: PATCH, horodatage: '20261008-120000', ...o })
@@ -637,7 +665,7 @@ console.log('── registry ──')
 ok('8 workers: 7 connections (2 official, 4 home-made, 1 ACP) and 1 MCP connector', WORKERS.map((w) => w.genre).join() === 'connexion,connexion,connexion,connexion,connexion,connexion,connexion,mcp')
 ok('display order: Claude Code, Codex, Gemini, Antigravity, OpenCode, Qwen, Hermes, ZCode', WORKERS.map((w) => w.id).join() === 'claude-code,codex,gemini,antigravity,opencode,qwen,hermes,zcode')
 ok('every connection has its tool line, named like the provider’s README', claude.outil.toolName === 'subagent_claude_code' && codex.outil.toolName === 'subagent_codex' && gemini.outil.toolName === 'subagent_gemini' && claude.outil.provider === 'claude-code')
-ok('tool ids are unique and this module’s own', new Set(WORKERS.filter((w) => w.outil).map((w) => w.outil.id)).size === 7 && WORKERS.filter((w) => w.outil).every((w) => w.outil.id.startsWith('kybernos-workers-')))
+ok('tool ids are unique: this module’s own, except where the official bundle already mounts the row', new Set(WORKERS.filter((w) => w.outil).map((w) => w.outil.id)).size === 7 && WORKERS.filter((w) => w.outil).every((w) => w.outil.id === (['claude-code', 'codex'].includes(w.id) ? 'tool-subagent-' : 'kybernos-workers-') + w.id))
 ok('the four home-made connections and the ACP one are mounted by this module, the rest by the Tools screen', WORKERS.filter((w) => w.activation === 'workers').map((w) => w.id).join() === 'gemini,antigravity,opencode,qwen,hermes')
 ok('they load by a subpath of the ONE shared package, and keep the old bare name as an accepted alias', WORKERS.filter((w) => String(w.paquet).startsWith('@local/dsh-subagent-maison/')).every((w) => w.paquet === '@local/dsh-subagent-maison/' + w.id && w.dossier === '@local/dsh-subagent-maison' && w.anciensNoms.join() === 'dsh-subagent-' + w.id))
 ok('every connection says how its sign-in is verified', WORKERS.filter((w) => w.genre === 'connexion').every((w) => ['json-loggedIn', 'code', 'count', 'hermes', 'env'].includes(w.auth.format)))

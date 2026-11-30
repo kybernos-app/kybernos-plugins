@@ -13786,7 +13786,9 @@ function boot(ctx) {
           L.push('          enabled: true')
           L.push('          maxAttempts: 10')
         } else {
-          L.push('    - id: ' + entry.id)
+          // A connection package is a DSH bundle that mounts the row `subagent-<id>`: under that id the loader keeps one of the two,
+          // under another it loads both and refuses the second provider at every start.
+          L.push('    - id: subagent-' + entry.id)
           L.push("      name: '" + entry.connection + "'")
         }
         return L.join('\n') + '\n'

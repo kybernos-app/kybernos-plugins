@@ -206,6 +206,13 @@ try {
     assert.deepEqual(there(files), files, path + ': the real pair does write ' + files.join(', ') + ' (the answer was ' + real.text.slice(0, 120) + ')')
     ok(path + ': no header 403 · foreign Origin 403 · no cookie 401 · forged cookie 401 · nothing written · the real pair answers')
   }
+  // Claude Code and Codex ship as bundles that mount `subagent-<id>`: the Tools tab writes its row under that id, so the loader
+  // keeps one of the two (under another id DSH refuses the second provider at every start).
+  for (const family of ['claude-code', 'codex']) {
+    const r = await send('/kybernos/tools/apply', { origin, cookie: cookie() }, { family, action: 'install', profile: 'web', dry: true })
+    assert.ok(JSON.parse(r.text).block.includes('    - id: subagent-' + family + '\n'), 'tools/apply ' + family + ': the row takes the bundle\'s id: ' + r.text.slice(0, 300))
+  }
+  ok('/kybernos/tools/apply mounts Claude Code and Codex under the row ids of their bundles')
   // The routes that read keep their rule: i18n-job and workspace-skills / -connectors / -instructions answer a GET with the strict or lax Origin check alone.
   for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating', '/kybernos/workspace-skills?workspaceId=w-write-guard', '/kybernos/workspace-connectors?workspaceId=w-write-guard']) {
     const r = await send(path, {}, {}, 'GET')

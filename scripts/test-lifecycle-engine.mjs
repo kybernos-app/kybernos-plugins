@@ -520,5 +520,58 @@ ok('le cache de racine tombe quand le moteur change', /RACINE_CACHE = null[\s\S]
   ok('migrerProfil: an agent-team row that only carries accepted keys is not touched', migrerProfil({ fs: fsDur, profilDir: e6, cible: '0.2.2-rc.5' }).nettoyes.length === 0 && /maxTasks: 128\n    defaultEnabled: true/.test(lire(e6)))
 }
 
+// ── migrerProfil: Claude Code / Codex rows written under Kybernos' own ids take the id of the bundle that mounts them ──
+{
+  const fsDur = { existe: existsSync, lire: (p) => readFileSync(p, 'utf8'), ecrire: writeFileSync }
+  const profil = (nom, patch, bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-subagent-claude-code', '@deepseek-ai/dsh-subagent-codex']) => {
+    const d = join(R, nom)
+    mkdirSync(d, { recursive: true })
+    writeFileSync(join(d, 'package.json'), JSON.stringify({ dsh: { profile: { bundles } } }))
+    writeFileSync(join(d, 'cordis.patch.yml'), patch)
+    return d
+  }
+  const lire = (d) => readFileSync(join(d, 'cordis.patch.yml'), 'utf8')
+  // The shape of a real profile (2026-11-30): two entries failed at every start with « already registered ».
+  const avant = `- insert:
+    # Claude Code, mounted by hand
+    - id: subagent-claude-code
+      name: "@deepseek-ai/dsh-subagent-claude-code"
+- id: llm
+  config:
+    models:
+      - id: codex
+- insert:
+    - id: kybernos-workers-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        enableRunInBackground: true
+- insert:
+    - id: codex
+      name: '@deepseek-ai/dsh-subagent-codex'
+- id: codex
+  disabled: true
+`
+  const a = profil('rows-a', avant)
+  const ra = migrerProfil({ fs: fsDur, profilDir: a, cible: '0.2.3-alpha.3' })
+  const attendu = avant
+    .replace('- id: kybernos-workers-claude-code', '- id: tool-subagent-claude-code')
+    .replace("    - id: codex\n      name", "    - id: subagent-codex\n      name")
+    .replace('\n- id: codex\n  disabled', '\n- id: subagent-codex\n  disabled')
+  ok('migrerProfil: the two colliding rows (and the entry aimed at one) take the bundle ids; nothing else changes, a model named "codex" included',
+    lire(a) === attendu && ra.renommes.map((r) => r.ancien + '>' + r.nouveau).join() === 'kybernos-workers-claude-code>tool-subagent-claude-code,codex>subagent-codex', JSON.stringify(ra) + '\n' + lire(a))
+  ok('migrerProfil: a second run renames nothing', migrerProfil({ fs: fsDur, profilDir: a, cible: '0.2.3-alpha.3' }).renommes.length === 0 && lire(a) === attendu)
+  const b = profil('rows-b', avant, ['@deepseek-ai/dsh-base'])
+  ok('migrerProfil: without the bundle in the profile nothing collides, nothing is renamed', migrerProfil({ fs: fsDur, profilDir: b, cible: '0.2.3-alpha.3' }).renommes.length === 0 && lire(b) === avant)
+  const deja = avant + '- id: tool-subagent-claude-code\n  disabled: true\n'
+  const c = profil('rows-c', deja)
+  const rc = migrerProfil({ fs: fsDur, profilDir: c, cible: '0.2.3-alpha.3' })
+  ok('migrerProfil: the bundle id is already used in the file: that row is left as it is and named (renaming could undo a switch)', rc.gardes.includes('kybernos-workers-claude-code') && lire(c).includes('- id: kybernos-workers-claude-code') && rc.renommes.map((r) => r.ancien).join() === 'codex', JSON.stringify(rc))
+  const autre = "- insert:\n    - id: codex\n      name: '@someone/else'\n"
+  const d = profil('rows-d', autre)
+  ok('migrerProfil: a row called "codex" that loads something else is not ours', migrerProfil({ fs: fsDur, profilDir: d, cible: '0.2.3-alpha.3' }).renommes.length === 0 && lire(d) === autre)
+}
+
 console.log(ko === 0 ? `\nMOTEUR DE CYCLE DE VIE — ${n} assertions, 0 échec` : `\n✗ ${ko} échec(s) sur ${n}`)
 process.exit(ko === 0 ? 0 : 1)

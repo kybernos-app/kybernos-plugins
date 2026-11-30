@@ -85,7 +85,9 @@ a second line would register the provider twice.
   setup is judged by its own bare package `dsh-subagent-<cli>`: the package must be the one the line loads), and, for ZCode, that `~/.dsh/mcp/zcode-mcp-server.mjs` exists.
 - Writes only on *Save* and *Turn on* (nothing else is ever written): first `cordis.patch.yml.bak-workers-<worker>-<YYYYMMDD-HHMMSS>` (or
   `bak-workers-activate-<worker>-…`), then an atomic rewrite of `cordis.patch.yml` that adds or edits a
-  `@deepseek-ai/dsh-tool-subagent` entry (`kybernos-workers-<worker>`; `disabled: true` when not allowed) or adds the
+  `@deepseek-ai/dsh-tool-subagent` entry (`kybernos-workers-<worker>`, except Claude Code and Codex: their DSH bundle
+  mounts that row itself, so ours is `tool-subagent-<worker>` and replaces it, because two ids would register the tool
+  twice; `disabled: true` when not allowed) or adds the
   `- id: subagent-<worker>` line (`name: "@local/dsh-subagent-maison/<worker>"`) that loads the connector. DSH applies it by
   itself. Turning on a connection whose package is not in the profile is refused: DSH would fail to load it. A machine that
   was set up by hand (old bare name `dsh-subagent-<cli>`) reads as already turned on, so no second line is added; it is "installed" only while its own bare link exists.
