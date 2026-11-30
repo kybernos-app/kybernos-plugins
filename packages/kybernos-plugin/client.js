@@ -44164,6 +44164,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const p = props !== null && props !== undefined ? props : {}
       const lang = kbMarketLang()
       const say = (row) => marketSay(row, lang)
+      const sessionId = typeof p.sessionId === 'string' ? p.sessionId : ''
       const store = p.store !== null && p.store !== undefined && typeof p.store.getSnapshot === 'function' ? p.store : null
       const load = typeof p.load === 'function' ? p.load : null
       const select = typeof p.select === 'function' ? p.select : null
@@ -44182,7 +44183,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         try {
           const raw = window.localStorage.getItem('kb.composer.workerSel.v1')
           const parsed = raw ? JSON.parse(raw) : null
-          return parsed !== null && typeof parsed === 'object' && typeof parsed.workerId === 'string' && typeof parsed.modelId === 'string' ? parsed : null
+          if (parsed === null || typeof parsed !== 'object' || typeof parsed.workerId !== 'string' || typeof parsed.modelId !== 'string') return null
+          if (typeof parsed.sessionId === 'string' && parsed.sessionId !== '' && sessionId !== '' && parsed.sessionId !== sessionId) return null
+          return parsed
         } catch (e) { return null }
       })
       const [favs, setFavs] = React.useState(() => {
@@ -44350,19 +44353,25 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const currentName = workerSel !== null ? workerSel.modelLabel : llmCurrentName
       const displayEffortName = workerSel !== null ? (KB_EFFORT_LABELS[workerSel.effort] || workerSel.effort || '') : effortName
       const aria = currentName !== '' ? 'Select model, current ' + currentName + (displayEffortName !== '' ? ', reasoning effort ' + displayEffortName : '') : 'Select model'
-      const syncActiveWorkerToHost = (next) => {
+      const syncActiveWorkerToHost = (next, clearSessionId) => {
         try {
-          if (typeof fetch !== 'function') return
-          fetch('/kybernos-workers/active-worker', {
+          if (typeof fetch !== 'function') return Promise.resolve()
+          const payload = next === null && typeof clearSessionId === 'string' && clearSessionId !== ''
+            ? { active: null, sessionId: clearSessionId }
+            : { active: next }
+          return fetch('/kybernos-workers/active-worker', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ active: next })
+            body: JSON.stringify(payload)
           }).catch(() => { /* optional host sync */ })
-        } catch (e) { /* ignore */ }
+        } catch (e) { return Promise.resolve() }
       }
+      const prevModelKeyRef = React.useRef(current !== null ? String(current.provider || '') + '/' + String(current.model || '') : '')
+      // Reconcile host active-worker.json on mount (and session change) even when workerSel is null,
+      // so stale bindings left on disk cannot keep injecting delegation orders into normal turns.
       React.useEffect(() => {
-        if (workerSel !== null) syncActiveWorkerToHost(workerSel)
-      }, [])
+        syncActiveWorkerToHost(workerSel, sessionId)
+      }, [sessionId])
       const commitWorkerSel = (next) => {
         setWorkerSel(next)
         try {
@@ -44371,8 +44380,18 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           window.__KB_ACTIVE_WORKER__ = next
           window.dispatchEvent(new CustomEvent('kb:worker-select', { detail: next }))
         } catch (e) { /* storage optional */ }
-        syncActiveWorkerToHost(next)
+        return syncActiveWorkerToHost(next)
       }
+      // If the session's underlying LLM model changes externally (e.g. /model, phone picker, native picker),
+      // clear the composer's worker selection so UI and host stay in sync.
+      React.useEffect(() => {
+        const nextKey = current !== null ? String(current.provider || '') + '/' + String(current.model || '') : ''
+        const prevKey = prevModelKeyRef.current
+        prevModelKeyRef.current = nextKey
+        if (prevKey !== '' && nextKey !== '' && nextKey !== prevKey && workerSel !== null) {
+          commitWorkerSel(null)
+        }
+      }, [current !== null ? current.provider : '', current !== null ? current.model : ''])
       const selectWorkerModel = (wi, wm, requestedEffort, keepOpen) => {
         if (wi === null || wm === null) return
         const efforts = Array.isArray(wm.efforts) ? wm.efforts : []
@@ -44390,7 +44409,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           modelLabel: wm.label || wm.id,
           resolvedModelId: resolvedId,
           effort: ef,
-          accent: wi.accent || '#3b82f6'
+          accent: wi.accent || '#3b82f6',
+          sessionId: sessionId,
+          baseProvider: current !== null && typeof current.provider === 'string' ? current.provider : '',
+          baseModel: current !== null && typeof current.model === 'string' ? current.model : ''
         }
         commitWorkerSel(nextSel)
         setHovered({ kind: 'worker', worker: wi, model: wm })
@@ -44421,7 +44443,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             const message = result.error !== null && result.error !== undefined && typeof result.error.message === 'string' ? result.error.message : say(['refusé', 'refused'])
             setErr((code !== '' ? code + ' — ' : '') + message)
           } else {
-            commitWorkerSel(null)
+            await commitWorkerSel(null)
             setOpen(false)
           }
         } catch (e) {
@@ -44811,11 +44833,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             try {
               const dir = models.directoryFor(sessionId)
               return {
+                sessionId: typeof sessionId === 'string' ? sessionId : '',
                 store: dir !== null && dir !== undefined ? dir.store : null,
                 load: () => (dir !== null && dir !== undefined ? dir.load() : Promise.resolve()),
                 select: (selection) => (dir !== null && dir !== undefined ? dir.select(selection) : Promise.resolve({ ok: true })),
               }
-            } catch (e) { return { store: null, load: () => Promise.resolve(), select: () => Promise.resolve({ ok: true }) } }
+            } catch (e) { return { sessionId: typeof sessionId === 'string' ? sessionId : '', store: null, load: () => Promise.resolve(), select: () => Promise.resolve({ ok: true }) } }
           },
         }, KbModelSeat)), 'kybers: the composer’s model seat (Kybernos first)')
       })

@@ -143,6 +143,10 @@ console.log('the wiring (read from the shipped source)')
     const rows = seat.match(/say\(\[[^\]]*\]\)/g) || []
     return rows.length >= 8 && rows.every((r) => r.split("', '").length === 2)
   })())
+  check('DSH-06: slot inject passes sessionId so active-worker bindings are session-scoped', /inject: \(sessionId\) =>[\s\S]{0,220}sessionId:/.test(seat))
+  check('DSH-06: switching to a normal model awaits clearing active-worker on the host', /await commitWorkerSel\(null\)/.test(seat))
+  check('DSH-06: on mount, stale active-worker state is reconciled even when workerSel is null', /syncActiveWorkerToHost\(workerSel/.test(seat) && !/if \(workerSel !== null\) syncActiveWorkerToHost\(workerSel\)/.test(seat))
+  check('DSH-06: selecting a worker records sessionId and baseProvider/baseModel for host mismatch detection', /baseProvider:/.test(seat) && /baseModel:/.test(seat))
 }
 
 console.log('the model name in the chip shows whole: it steps down from 15 to 12 px, and only then keeps the ellipsis')

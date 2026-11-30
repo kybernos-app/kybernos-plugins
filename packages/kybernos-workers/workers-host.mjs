@@ -796,7 +796,7 @@ const SAFE_TOOL_RE = /^subagent_[a-z0-9_]{1,40}$/
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9._:/-]{0,120}$/i
 
 /** Sanitizes the active Composer external worker binding (metadata only, never prompt text). */
-export function sanitizeActiveWorker (raw, now = new Date()) {
+export function sanitizeActiveWorker (raw, now = new Date(), opts = {}) {
   if (raw === null || raw === undefined || typeof raw !== 'object') return null
   const workerId = typeof raw.workerId === 'string' && SAFE_ID_RE.test(raw.workerId.trim()) ? raw.workerId.trim() : ''
   const driverId = typeof raw.driverId === 'string' && SAFE_ID_RE.test(raw.driverId.trim()) ? raw.driverId.trim() : ''
@@ -809,6 +809,12 @@ export function sanitizeActiveWorker (raw, now = new Date()) {
   const modelId = cleanStr(raw.modelId, 120)
   const resolvedModelId = cleanStr(raw.resolvedModelId || modelId, 120)
   const effort = cleanStr(raw.effort, 24).toLowerCase()
+  const sessionId = typeof raw.sessionId === 'string' && SAFE_ID_RE.test(raw.sessionId.trim()) ? raw.sessionId.trim() : ''
+  const baseProvider = cleanStr(raw.baseProvider, 120)
+  const baseModel = cleanStr(raw.baseModel, 120)
+  const rawUpdatedAt = !opts?.refreshTimestamp && typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt))
+    ? raw.updatedAt
+    : (now instanceof Date ? now.toISOString() : new Date().toISOString())
   return {
     workerId,
     driverId,
@@ -818,13 +824,52 @@ export function sanitizeActiveWorker (raw, now = new Date()) {
     resolvedModelId,
     effort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].includes(effort) ? effort : '',
     toolName,
-    updatedAt: now instanceof Date ? now.toISOString() : new Date().toISOString()
+    ...(sessionId !== '' ? { sessionId } : {}),
+    ...(baseProvider !== '' ? { baseProvider } : {}),
+    ...(baseModel !== '' ? { baseModel } : {}),
+    updatedAt: rawUpdatedAt
   }
 }
 
+/**
+ * Checks whether an active external worker binding still applies to the current turn's context.
+ * Returns `{ inject, stale }` so the host can both suppress prompt injection and clear stale bindings
+ * when the session has moved on to a different normal LLM model.
+ */
+export function evaluateActiveWorker (active, context = null) {
+  if (!active || typeof active !== 'object' || typeof active.toolName !== 'string' || !SAFE_TOOL_RE.test(active.toolName)) {
+    return { inject: false, stale: false }
+  }
+  if (context === null || context === undefined || typeof context !== 'object') {
+    return { inject: true, stale: false }
+  }
+  const turnSessionId = context?.session?.id ?? context?.agent?.session?.id ?? context?.agent?.sessionId ?? context?.agent?.id ?? ''
+  if (typeof active.sessionId === 'string' && active.sessionId !== '' && typeof turnSessionId === 'string' && turnSessionId !== '' && active.sessionId !== turnSessionId) {
+    return { inject: false, stale: false }
+  }
+  const sel = context?.modelSelection
+  if (sel && typeof sel === 'object') {
+    const hasBaseProvider = typeof active.baseProvider === 'string' && active.baseProvider !== ''
+    const hasBaseModel = typeof active.baseModel === 'string' && active.baseModel !== ''
+    if (hasBaseProvider && typeof sel.provider === 'string' && sel.provider !== '' && sel.provider !== active.baseProvider) {
+      return { inject: false, stale: true }
+    }
+    if (hasBaseModel && typeof sel.model === 'string' && sel.model !== '' && sel.model !== active.baseModel) {
+      return { inject: false, stale: true }
+    }
+  }
+  if (typeof context?.lastModelSelectionAt === 'number' && Number.isFinite(context.lastModelSelectionAt)) {
+    const activeMs = typeof active.updatedAt === 'string' ? Date.parse(active.updatedAt) : NaN
+    if (!Number.isFinite(activeMs) || context.lastModelSelectionAt > activeMs) {
+      return { inject: false, stale: true }
+    }
+  }
+  return { inject: true, stale: false }
+}
+
 /** Formats the system prompt directive when the user explicitly selected an external worker in the Composer. */
-export function formatActiveWorkerPrompt (active) {
-  if (!active || typeof active !== 'object' || typeof active.toolName !== 'string' || !SAFE_TOOL_RE.test(active.toolName)) return ''
+export function formatActiveWorkerPrompt (active, context = null) {
+  if (!evaluateActiveWorker(active, context).inject) return ''
   const label = active.workerLabel || active.driverId || 'external worker'
   const modelPart = active.modelLabel
     ? ` with model "${active.modelLabel}"` + (active.resolvedModelId && active.resolvedModelId !== active.modelLabel ? ` (${active.resolvedModelId})` : '')
@@ -1408,12 +1453,19 @@ export function monterWorkers (webServer, deps, liens = {}) {
     }
     const corps = await corpsJson(req, res)
     if (corps === undefined) return undefined
+    if (!('active' in corps)) return envoyer(res, 400, { ok: false, error: 'missing-active' })
     const now = deps.maintenant()
-    const next = corps.active === null || corps.active === undefined ? null : sanitizeActiveWorker(corps.active, now)
+    const next = corps.active === null || corps.active === undefined ? null : sanitizeActiveWorker(corps.active, now, { refreshTimestamp: true })
     if (corps.active !== null && corps.active !== undefined && next === null) {
       return envoyer(res, 400, { ok: false, error: 'invalid-active-worker' })
     }
-    if (!('active' in corps)) return envoyer(res, 400, { ok: false, error: 'missing-active' })
+    if (next === null && typeof corps.sessionId === 'string' && corps.sessionId.trim() !== '') {
+      const current = typeof deps.lireActiveWorker === 'function' ? sanitizeActiveWorker(deps.lireActiveWorker()) : activeWorkerCache
+      if (current !== null && typeof current.sessionId === 'string' && current.sessionId !== '' && current.sessionId !== corps.sessionId.trim()) {
+        activeWorkerCache = current
+        return envoyer(res, 200, { ok: true, active: current, cleared: false })
+      }
+    }
     activeWorkerCache = next
     if (typeof deps.ecrireActiveWorker === 'function') {
       try { deps.ecrireActiveWorker(next) } catch (e) { return envoyer(res, 500, { ok: false, error: 'write-failed', detail: String(e?.message ?? e) }) }
