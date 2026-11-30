@@ -6470,11 +6470,12 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const modeSeamNow = () => { try { const m = window.__KB_MODE__; return m !== undefined && m !== null && typeof m.set === 'function' && typeof m.state === 'function' ? m : null } catch (e) { return null } }
       /** Does moving the display to `t` draw the page again? (Between Assistant and a trade it does not.) */
       const themeReloads = (m, t) => { try { const a = m.state(); const b = m.wouldBe(t.pref); return b.mode !== a.mode || (t.pref === 'creator') !== (a.pref === 'creator') } catch (e) { return false } }
-      /** Asks the display to follow; true when it did, or when no display seam runs here (the look and the field are then all a theme is). */
-      const themeDisplay = async (t) => {
+      /** Asks the display to follow; true when it did, or when no display seam runs here (the look and the field are then all a theme is).
+       *  `here`: the choice was made on the Theme page, which comes back after the reload this change may cost. A choice from elsewhere leaves the person where they were. */
+      const themeDisplay = async (t, here) => {
         const m = modeSeamNow()
         if (m === null) return true
-        if (themeReloads(m, t)) tabSet(THEME_REOPEN_KEY, true)
+        if (here === true && themeReloads(m, t)) tabSet(THEME_REOPEN_KEY, true)
         let ok = false
         try { ok = (await m.set(t.pref, t.kind === 'trade' ? { theme: t.id } : undefined)) === true } catch (e) { ok = false }
         if (!ok) tabSet(THEME_REOPEN_KEY, null)
@@ -6500,8 +6501,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         themeWrite(rec)
         return { ok: true, field }
       }
-      /** Chooses a theme. Answers `{ ok, id, field?, reason? }`; never throws. */
-      const themeUse = async (id) => {
+      /** Chooses a theme. Answers `{ ok, id, field?, reason? }`; never throws. `opts.here`: chosen on the Theme page (see themeDisplay). */
+      const themeUse = async (id, opts) => {
         const to = themeById(id)
         if (to === null) return { ok: false, reason: 'unknown theme' }
         if (themeBusy) return { ok: false, reason: 'busy' }
@@ -6515,7 +6516,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const moved = await themeMove(rec, from, to)
           if (!moved.ok) return { ok: false, reason: 'the page could not store the look' }
           tabSet(THEME_UNDO_KEY, before)
-          if (!(await themeDisplay(to))) {
+          if (!(await themeDisplay(to, opts !== undefined && opts !== null && opts.here === true))) {
             // The display did not follow: the person keeps what they had, whole.
             themeWear(before.look)
             themeWrite({ ...before.record, id: from.id })
@@ -6529,7 +6530,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
       const themeCanUndo = () => { const u = tabGet(THEME_UNDO_KEY); return u !== null && typeof u === 'object' && themeById(u.id) !== null && lookClean(u.look) !== null }
       /** « Annuler »: the theme, the look and the field as they were before the last choice. */
-      const themeUndo = async () => {
+      const themeUndo = async (opts) => {
         if (!themeCanUndo()) return { ok: false, reason: 'nothing to undo' }
         if (themeBusy) return { ok: false, reason: 'busy' }
         const u = tabGet(THEME_UNDO_KEY)
@@ -6543,7 +6544,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           let field = true
           if (from.kind === 'trade' || to.kind === 'trade') field = await fieldWrite(fieldClean(u.field) || { profil: to.pack, goals: [] })
           tabSet(THEME_UNDO_KEY, null)
-          if (!(await themeDisplay(to))) return { ok: false, reason: 'the display did not change' }
+          if (!(await themeDisplay(to, opts !== undefined && opts !== null && opts.here === true))) return { ok: false, reason: 'the display did not change' }
           themeRefresh()
           return { ok: true, id: to.id, field }
         } catch (e) { return { ok: false, reason: String(e !== null && e.message ? e.message : e) } } finally { themeBusy = false; themePublish(); themeTell() }
@@ -6981,8 +6982,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const said = (r) => setNote(r.ok !== true
           ? kt('Le thème n’a pas changé. Réessaie.', 'The theme did not change. Try again.')
           : (r.field === false ? kt('Les conseils à Kaby n’ont pas changé.', 'Kaby’s advice did not change.') : ''))
-        const choose = () => { setNote(''); themeUse(sel.id).then(said) }
-        const undo = () => { setNote(''); themeUndo().then((r) => { setPicked(null); said(r) }) }
+        const choose = () => { setNote(''); themeUse(sel.id, { here: true }).then(said) }
+        const undo = () => { setNote(''); themeUndo({ here: true }).then((r) => { setPicked(null); said(r) }) }
         const card = (t) => {
           const w = themeWords(t.id)
           return h('button', { key: t.id, type: 'button', className: 'kbth-tcard', 'aria-pressed': sel.id === t.id ? 'true' : 'false', 'aria-label': w.name + (active.id === t.id ? ' · ' + kt('Actif', 'In use') : ''), 'data-kb': 'theme-card', 'data-id': t.id, onClick: () => { setPicked(t.id); setNote('') } },

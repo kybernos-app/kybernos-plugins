@@ -27,7 +27,7 @@ One word, « Thème », for what used to be a display, a field of work and a loo
   and answers are invented. A trade is drawn with the simple start screen, which the app itself does not have yet. `test-themes.mjs` holds the drawing
   to the core's cards, words, accent and menu.
 - **What a choice moves** (`themeUse`): the display (`window.__KB_MODE__.set(pref, { theme })`, which reloads the page unless the move is between
-  Assistant and the trades; the Theme page reopens after that reload), the look and the field of work. A trade wears its own look the first time and the
+  Assistant and the trades; after a choice made on the Theme page that page reopens, a choice made elsewhere leaves the person where they were), the look and the field of work. A trade wears its own look the first time and the
   person's changes to it afterwards; entering a trade keeps the person's look and field, leaving it gives them back. Accessibility settings and text size
   never travel with a theme. A display that refuses leaves everything as it was; a field of work that cannot be saved is said, and the theme goes on.
 - **A trade's menu** is Assistant's with other rows: Teams, Creations, Automations, Dashboards, and no Kaby row (`locked-simple` answers so while
