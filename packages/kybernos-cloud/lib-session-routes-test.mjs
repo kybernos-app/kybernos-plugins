@@ -35,7 +35,7 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/instructions/save', '/kybernos-cloud/telegram/pairing', '/kybernos-cloud/telegram/pairing/cancel', '/kybernos-cloud/telegram/unlink',
   '/kybernos-cloud/whatsapp/pairing', '/kybernos-cloud/whatsapp/pairing/cancel', '/kybernos-cloud/whatsapp/unlink', '/kybernos-cloud/kyby/computer',
   '/kybernos-cloud/computer/open', '/kybernos-cloud/computer/resume', '/kybernos-cloud/computer/suspend', '/kybernos-cloud/computer/target/set', '/kybernos-cloud/computer/update/start', '/kybernos-cloud/console/link',
-  '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/portal', '/kybernos-cloud/invitation/preview',
+  '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal', '/kybernos-cloud/invitation/preview',
   // « My subscription »: stopping and resuming are the person's click.
   '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
   // The Settings page « Referral »: using somebody's code is a write on the account.
