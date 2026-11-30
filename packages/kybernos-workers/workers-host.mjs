@@ -812,9 +812,9 @@ export function sanitizeActiveWorker (raw, now = new Date(), opts = {}) {
   const sessionId = typeof raw.sessionId === 'string' && SAFE_ID_RE.test(raw.sessionId.trim()) ? raw.sessionId.trim() : ''
   const baseProvider = cleanStr(raw.baseProvider, 120)
   const baseModel = cleanStr(raw.baseModel, 120)
-  const rawUpdatedAt = !opts?.refreshTimestamp && typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt))
-    ? raw.updatedAt
-    : (now instanceof Date ? now.toISOString() : new Date().toISOString())
+  const rawUpdatedAt = opts?.refreshTimestamp === true
+    ? (now instanceof Date ? now.toISOString() : new Date().toISOString())
+    : (typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt)) ? raw.updatedAt : '')
   return {
     workerId,
     driverId,

@@ -621,6 +621,15 @@ console.log('── real I/O ──')
     for (const fn of sessionListeners) fn({ id: 'chat-1' }, { type: 'model/selection', data: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } })
     ok('a model/selection event in the owning session clears active-worker.json and stops prompt injection',
       existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === false && order('chat-1') === '')
+
+    // P2 #1: reading a legacy active-worker.json without updatedAt must NOT stamp now (which would defeat lastModelSelectionAt > activeMs).
+    writeFileSync(join(home, 'kybernos-workers', 'active-worker.json'), JSON.stringify({
+      workerId: 'claude-code',
+      driverId: 'claude-code',
+      sessionId: 'chat-1'
+    }))
+    ok('legacy active-worker.json without updatedAt is still suppressed after a prior model/selection in the same session',
+      order('chat-1') === '' && existsSync(join(home, 'kybernos-workers', 'active-worker.json')) === false)
   } finally { rmSync(dossier, { recursive: true, force: true }) }
 }
 
