@@ -29,9 +29,10 @@ node scripts/stable.mjs promote --apply
 
 Without `--apply` nothing is written. With it, the command:
 
-1. refuses while a chat is running (`--force` goes on);
+1. refuses while a chat is running (`--force` goes on), and asks again just before touching the app;
 2. clones the commit (default: `dev`) into `~/.kybernos-stable/versions/<commit>`;
-3. runs the tests of that clone, and stops there if one is red (`--no-gate` skips them);
+3. runs the tests of that clone, and stops there if one is red (`--no-gate` skips them; a clone that passed is not
+   tested again);
 4. saves the profile and copies your data to `~/.kybernos-stable/backups/<stamp>` (on macOS an APFS clone: instant, no
    space taken until files change; readable by you only, since it holds your keys);
 5. points `current` at the clone and the profile at `current`;
@@ -80,6 +81,7 @@ of your messaging channels. `scripts/dev-instance.sh refresh` rebuilds its profi
 ## Rules
 
 - A merge into `dev` does not change the app you use. Promoting is a decision of its owner.
+- Work in progress is looked at on the development install, never on `3080`: the app you use does not load it.
 - Commands that write the real profile (`kybernos-update`, `dsh-lifecycle.mjs satellites`) are run **from
   `~/.kybernos-stable/current`**. Run from a development checkout, they link the app you use back to code being edited.
 - `~/.kybernos-stable/versions/` is never edited. A fix goes to `dev`, then is promoted.

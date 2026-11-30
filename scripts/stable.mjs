@@ -66,12 +66,19 @@ const state = () => readJson(statePath, { current: null, previous: null, backup:
 const writeState = (next) => { mkdirSync(root, { recursive: true }); writeFileSync(statePath, JSON.stringify(next, null, 2) + '\n') }
 const pointed = () => { try { return basename(readlinkSync(current)) } catch (e) { return null } }
 
-const busyChats = (dir) => {
-  const r = run('node', [join(dir, 'scripts', 'dsh-relance.mjs'), 'actives', '--json', '--port', String(port)])
+const busyChats = () => {
+  const program = process.env.KB_STABLE_ACTIVES || join(here, 'dsh-relance.mjs')
+  const r = run('node', [program, 'actives', '--json', '--port', String(port)])
   try {
     const j = JSON.parse(r.stdout)
     return (j.current ? 1 : 0) + (Array.isArray(j.others) ? j.others.length : 0)
   } catch (e) { return null }
+}
+/** A restart cuts a chat in the middle of its work: stop here unless none is running, or `--force`. */
+const refuseWhileBusy = (outcome) => {
+  if (flag('--force')) return
+  const chats = busyChats()
+  if (chats !== 0) stop((chats === null ? 'Cannot tell whether a chat is running.' : chats + ' chat(s) running.') + ' ' + outcome + ' (--force to go on).')
 }
 
 /** The clone of one commit, made once. The installed dependencies git does not hold are copied beside it (links stay links). */
@@ -183,15 +190,23 @@ const promote = async () => {
   if (s.current !== null && s.current !== sha) say(...git(tree, 'log', '--no-merges', '--format=  + %s', s.current + '..' + sha).split('\n').filter(Boolean).slice(0, 15))
   const plan = planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current })
   say('profile        : ' + plan.links.length + ' package link(s) to re-point' + (plan.links.length === 0 ? ' (already separated)' : ''))
+  if (from === null) {
+    // Until the first promotion the app loads the checkout itself, uncommitted work included.
+    const loose = git(tree, 'status', '--porcelain', '--', 'packages').split('\n').filter(Boolean).length
+    if (loose > 0) say('⚠ ' + loose + ' file(s) under packages/ are not committed: they are not in this version, so the app stops showing them')
+  }
   if (!flag('--apply')) { say('', 'Nothing was changed. Add --apply to do it.'); return }
 
-  const chats = busyChats(here + '/..')
-  if (chats !== 0 && !flag('--force')) stop((chats === null ? 'Cannot tell whether a chat is running.' : chats + ' chat(s) running.') + ' Nothing was changed (--force to go on).')
+  refuseWhileBusy('Nothing was changed')
   const dir = prepare(tree, sha)
-  if (!flag('--no-gate')) {
+  const tested = join(dir, '.kb-tested')
+  if (!flag('--no-gate') && !existsSync(tested)) {
     const g = gate(dir)
     if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
+    writeFileSync(tested, new Date().toISOString() + '\n')
   }
+  // Asked again: the tests take minutes, long enough for a chat to have started.
+  refuseWhileBusy('The version is ready and the app was not touched: run this again when they are done')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
   const backup = join(root, 'backups', stamp)
   // The copy of the data holds the keys: only its owner may read it.
@@ -237,8 +252,7 @@ const rollback = async () => {
   say('going back to  : ' + (s.previous ?? 'the profile as it was before the last change'))
   say('data           : kept as it is now (the copy made before the change stays in ' + join(s.backup, 'data') + ')')
   if (!flag('--apply')) { say('', 'Nothing was changed. Add --apply to do it.'); return }
-  const chats = busyChats(here + '/..')
-  if (chats !== 0 && !flag('--force')) stop((chats === null ? 'Cannot tell whether a chat is running.' : chats + ' chat(s) running.') + ' Nothing was changed (--force to go on).')
+  refuseWhileBusy('Nothing was changed')
   leave(s.previous)
   restoreProfile(join(s.backup, 'profile'))
   const started = await restart()

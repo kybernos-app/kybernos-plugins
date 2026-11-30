@@ -32,6 +32,8 @@ put(join(tree, 'packages', 'alpha', 'version.txt'), 'one\n')
 put(join(tree, 'packages', 'maison', 'extra', 'index.js'), 'export default 1\n')
 put(join(tree, 'docs', 'beta', 'satellites.json'), JSON.stringify({ socle: { bundles: [{ nom: '@local/alpha' }] } }))
 put(join(tree, 'packages', 'maison', 'node_modules', '.marker'), 'installed\n')
+// The tests of a version, here one line each in a file outside it.
+for (const name of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) put(join(tree, 'scripts', name + '.mjs'), "import { appendFileSync } from 'node:fs'\nappendFileSync(process.env.KB_TEST_RUNS, '" + name + "\\n')\n")
 spawnSync('git', ['init', '-q', '-b', 'dev', tree])
 git('config', 'user.email', 'test@example.invalid')
 git('config', 'user.name', 'test')
@@ -49,10 +51,13 @@ link(join(profile, 'node_modules', 'elsewhere'), join(sandbox, 'not-the-source')
 put(join(home, 'sessions', 'chat.jsonl'), 'a chat\n')
 put(join(home, 'kybernos', 'moteur', 'engine.bin'), 'engine\n')
 put(join(home, 'kybernos', 'memory.json'), '{}\n')
+// A chat that is running from the second time one asks.
+const actives = join(sandbox, 'actives.mjs')
+put(actives, "import { appendFileSync, readFileSync } from 'node:fs'\nappendFileSync(process.env.KB_TEST_ASKED, 'x')\nconst n = readFileSync(process.env.KB_TEST_ASKED, 'utf8').length\nconsole.log(JSON.stringify({ current: null, others: n === 2 ? [{}] : [] }))\n")
 
-const stable = (...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--force', '--no-gate', '--port', '1'], {
-  encoding: 'utf8', env: { ...process.env, HOME: sandbox, DSH_HOME: home, KB_STABLE_ROOT: root, KB_SOURCE_TREE: tree }
-})
+const environment = { ...process.env, HOME: sandbox, DSH_HOME: home, KB_STABLE_ROOT: root, KB_SOURCE_TREE: tree, KB_STABLE_ACTIVES: actives, KB_TEST_ASKED: join(sandbox, 'asked'), KB_TEST_RUNS: join(sandbox, 'runs') }
+const cli = (...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--port', '1'], { encoding: 'utf8', env: environment })
+const stable = (...argv) => cli(...argv, '--force', '--no-gate')
 const current = join(root, 'current')
 const loads = () => readFileSync(join(profile, 'node_modules', '@local', 'alpha', 'version.txt'), 'utf8').trim()
 
@@ -69,6 +74,30 @@ check('without --apply nothing is written', () => {
   assert.equal(existsSync(root), false)
   assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), pkgText)
 })
+
+put(join(tree, 'packages', 'alpha', 'draft.txt'), 'not committed\n')
+check('before the first promote, work not committed is announced', () => assert.match(stable('promote').stdout, /1 file\(s\) under packages\/ are not committed/))
+rmSync(join(tree, 'packages', 'alpha', 'draft.txt'))
+
+const cut = cli('promote', '--apply')
+check('a chat that started during the tests stops the switch, and the app is untouched', () => {
+  assert.notEqual(cut.status, 0)
+  assert.match(cut.stderr, /1 chat\(s\) running\. The version is ready and the app was not touched/)
+  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), pkgText)
+  assert.equal(existsSync(join(root, 'current')), false)
+})
+const again = cli('promote', '--apply')
+check('the next run does not test the same version twice', () => {
+  assert.equal(again.status, 0, again.stdout + again.stderr)
+  assert.equal(readFileSync(join(sandbox, 'runs'), 'utf8').trim().split('\n').length, 4)
+})
+rmSync(root, { recursive: true, force: true })
+put(join(profile, 'package.json'), pkgText)
+put(join(profile, 'pnpm-lock.yaml'), lockText)
+for (const [path, target] of [[join(profile, 'node_modules', '@local', 'alpha'), join(tree, 'packages', 'alpha')], [join(profile, 'node_modules', 'extra'), '../../../../source/packages/maison/extra']]) {
+  rmSync(path)
+  symlinkSync(target, path)
+}
 
 const done = stable('promote', '--apply')
 check('promote makes the version and points the profile at it', () => {
