@@ -6,16 +6,16 @@
   "accent": "#4F5BD5",
   "icon": "users",
   "name": {
-    "en": "Recruitment",
+    "en": "Recruiting",
     "fr": "Recrutement",
     "es": "Selección de personal",
     "ar": "التوظيف"
   },
   "tagline": {
-    "en": "IT services firms, staffing and search",
-    "fr": "ESN, SSII et cabinets de recrutement",
-    "es": "Consultoras TI, trabajo temporal y selección",
-    "ar": "شركات الخدمات التقنية ووكالات التوظيف"
+    "en": "Finding talent",
+    "fr": "Trouver des talents",
+    "es": "Encontrar talento",
+    "ar": "البحث عن المواهب"
   },
   "keywords": [
     "recrutement",

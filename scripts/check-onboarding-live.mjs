@@ -317,7 +317,7 @@ try {
     check('with a model already there, the first question is the field', await onTurn('field'))
     check('and no opening picture', (await ob(`return r.querySelector('.kb-ob-splash') === null`)) === true)
     const asked0 = modelAsked.filter((x) => x === 'suggest').length
-    await say('Write your own field'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist in private practice'); await submit('input[data-ob-first="fieldDraft"]')
+    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist in private practice'); await submit('input[data-ob-first="fieldDraft"]')
     await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="offer"]') !== null`, 20000)
     check('with a model: the host asks it, and its field is only offered', modelAsked.filter((x) => x === 'suggest').length === asked0 + 1 && (await ob(`return r.querySelector('[data-ob-first="offer"]').textContent`)) === 'Use Health', JSON.stringify(modelAsked.slice(-3)))
     await shotBoth('20-own-field-offer-dark')
@@ -325,7 +325,7 @@ try {
     check('accepted with a tap', await onTurn('goal'))
     await firstRun({ localModel: true })
     await onTurn('field')
-    await say('Write your own field'); await type('input[data-ob-first="fieldDraft"]', 'slow food workshop'); await submit('input[data-ob-first="fieldDraft"]')
+    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'slow food workshop'); await submit('input[data-ob-first="fieldDraft"]')
     await sleep(700)
     check('while the model thinks, Kaby says so', String(await text()).includes('Kaby is looking…'))
     await shotBoth('21-own-field-thinking-dark')
@@ -336,7 +336,7 @@ try {
     await firstRun()
     await say('Other ways to start'); await say('Skip for now'); await onTurn('field')
     const asked1 = modelAsked.length
-    await say('Write your own field'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist'); await submit('input[data-ob-first="fieldDraft"]'); await sleep(600)
+    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist'); await submit('input[data-ob-first="fieldDraft"]'); await sleep(600)
     check('without a model nothing is asked of any model', modelAsked.length === asked1)
     check('the words of the packs may still offer a field, or the general one is taken', (await ob(`return r.querySelector('[data-ob-first="offer"]') !== null`)) === true || (await turn()) === 'goal', String(await turn()))
     await shotBoth('23-own-field-no-model-dark')

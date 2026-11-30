@@ -86,6 +86,7 @@ const run = async (opts = {}) => {
   win.__KB_SEND__ = (task, done) => { sent.push(task); done('s1') }
   const looks = []
   win.__KB_THEME_APPLY__ = async (id) => { looks.push(id); return { ok: true, id } }
+  if (opts.themes !== undefined) win.__KB_THEMES__ = opts.themes(posted)
   const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
   const wizard = api.kbObMount(env)
   wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
@@ -294,6 +295,46 @@ const run = async (opts = {}) => {
   eq('and leaves look and field alone too', [same.looks, same.posted], [[], []])
   const bare = await run({ ready: 'cloud', standalone: true, kitOnly: true, kitDomain: 'edu', saved: { ...saved, goals: [] } })
   eq('with no goal saved, a kit asked by name asks for it first (never an unanswered question above the kit)', [bare.S.field, bare.S.history, bare.S.goalAnswered], ['edu', ['field', 'goal'], false])
+}
+
+/* ── 11. The first question: one photograph a field, all on one screen ── */
+{
+  const r = await run({ ready: 'cloud' })
+  const cards = r.$$('.kb-ob-fields button.kb-ob-field')
+  eq('each field is a photograph of its theme; « Something else » shows the one of Assistant', cards.map((c) => c.querySelector('img').getAttribute('src')), PACKS.map((p) => '/kybernos-theme/covers/' + (p.id === 'general' ? 'assistant' : p.id) + '.jpg'))
+  eq('with its name and one line, and no drawing beside or above them', [cards.every((c) => c.querySelector('b').textContent !== '' && c.querySelector('small').textContent !== ''), r.$$('.kb-ob-scene').length, r.$('.kb-ob').getAttribute('data-step')], [true, 0, 'field'])
+  eq('the words of the screen', [r.$('.kb-ob h1').textContent, r.$('.kb-ob-prose p').textContent, r.byText('Write my answer') !== undefined, r.$('.kb-ob-field[data-pack="general"] small').textContent], ['What do you do?', 'Choose your theme. You can change it any time.', true, 'The basic theme'])
+  cards[0].querySelector('img').dispatchEvent(new r.win.Event('error'))
+  eq('a picture that cannot be loaded leaves the drawing of the field', [cards[0].querySelector('img'), cards[0].querySelector('.kb-ob-shot svg') !== null], [null, true])
+  await r.field('edu')
+  eq('further on the drawing is back', [r.$$('.kb-ob-scene').length > 0, r.$('.kb-ob').getAttribute('data-step')], [true, 'goal'])
+}
+
+/* ── 12. The answer is taken as a theme where that keeps the page ── */
+{
+  const themed = async (field, over = {}) => {
+    const used = []
+    const r = await run({
+      ready: 'cloud',
+      themes: (posted) => ({
+        v: 1,
+        list: () => [{ id: 'assistant', kind: 'general' }, { id: 'cowork', kind: 'general' }].concat(PACKS.filter((p) => p.id !== 'general').map((p) => ({ id: p.id, kind: 'trade' }))),
+        reloads: () => over.reloads === true,
+        use: async (id) => { used.push([id, posted.filter((p) => p.action === 'complete').length]); return { ok: over.refused !== true } },
+      }),
+    })
+    if (field === null) await r.click(r.byText(r.T('skip')))
+    else { await r.field(field); await r.goal(); await r.click(r.$('[data-ob-first="run"]')) }
+    await settle(); await settle()
+    const saved = r.posted.filter((p) => p.action === 'complete')
+    return [used, r.looks, saved.map((p) => p.theme)]
+  }
+  const edu = PACKS.find((p) => p.id === 'edu').theme
+  eq('a trade is taken as its theme, before the answers are saved, with no second look on top', await themed('edu'), [[['edu', 0]], [], [edu]])
+  eq('« Something else » takes Assistant', await themed('general'), [[['assistant', 0]], [], [null]])
+  eq('where taking it would draw the page again, only the colours of the field are worn, as before', await themed('edu', { reloads: true }), [[], [edu], [edu]])
+  eq('and the same when the theme is refused', await themed('edu', { refused: true }), [[['edu', 0]], [edu], [edu]])
+  eq('« Skip » takes nothing', await themed(null), [[], [], [null]])
 }
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')

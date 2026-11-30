@@ -35,9 +35,11 @@ One word, « Thème », for what used to be a display, a field of work and a loo
 - **A choice made elsewhere** (the phone's sheet, the command palette) reaches the same result through `kb-mode-change` (`themesReconcile`).
 - **Storage**: `localStorage` `kybernos.theme.active.v1` (`{ v: 1, id, own, looks, field }`); `sessionStorage` `kybernos.theme.undo.v1` and
   `kybernos.theme.reopen.v1`.
-- **The one way to read it** from another bundle: `window.__KB_THEMES__` (`{ v: 1, list(), active(), use(id), canUndo(), undo(), busy(), subscribe(fn) }`;
-  `active()` is `{ id, kind, name, fullHome }`), the window event `kb-theme-change`, and on `<html>`: `data-kb-theme-active="<id>"` and
-  `data-kb-home="full|simple"`.
+- **The one way to read it** from another bundle: `window.__KB_THEMES__` (`{ v: 1, list(), active(), use(id), reloads(id), canUndo(), undo(), busy(),
+  subscribe(fn) }`; `active()` is `{ id, kind, name, fullHome }`, `reloads(id)` says whether taking that theme would load the page again), the window
+  event `kb-theme-change`, and on `<html>`: `data-kb-theme-active="<id>"` and `data-kb-home="full|simple"`.
+- **The first run** (core plugin) asks « What do you do? » with these pictures and takes the answer through the seam, only where `reloads` is false;
+  a test refuses a trade whose name or line differs from its field pack's.
 - **Pictures**: `covers/<id>.jpg`, served at `/kybernos-theme/covers/<id>.jpg` (restart `dsh web` after adding the routes), admitted in git by
   `scripts/garde-depot.mjs` for these twelve names only.
 - Tests: `test-themes.mjs`.

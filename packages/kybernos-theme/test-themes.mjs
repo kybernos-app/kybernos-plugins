@@ -111,6 +111,13 @@ section('the catalogue')
     check(lang + ': every theme has a name, a short name, a line and what it changes', words.every((w) => [w.name, w.short, w.tag, w.about].every((x) => typeof x === 'string' && x !== '')))
     if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator|Cowork/g, '')), json(words))
     else check('fr: « tu », never « vous »', !/\b(vous|votre|vos)\b/i.test(json(words)))
+    const said = lang === 'en' ? 'en' : 'fr'
+    const off = T.THEMES.filter((t) => t.kind === 'trade').filter((t) => {
+      const pack = JSON.parse(readFileSync(new URL('../kybernos-plugin/domains/' + t.pack + '.json', import.meta.url), 'utf8'))
+      const w = T.themeWords(t.id)
+      return w.name !== pack.name[said] || w.tag !== pack.tagline[said]
+    }).map((t) => t.id)
+    check(lang + ': a trade has the same name and line here and on the first screen of the app (its pack)', off.length === 0, off)
   }
   LANG = 'kybernos'
 }
@@ -232,6 +239,12 @@ section('choosing a theme, and « Annuler »')
   host.down = true
   const half = await T.themeUse('fin')
   check('advice that cannot be changed is said, the theme still goes on', half.ok === true && half.field === false && look().acc === '#1e6b4a', half)
+
+  const draws = () => json(['assistant', 'droit', 'cowork', 'creator', 'astronomy'].map((id) => win.__KB_THEMES__.reloads(id)))
+  fresh({}, 'complete')
+  check('the seam says whether taking a theme would draw the page again: from Cowork, all but itself', draws() === json([true, true, false, true, false]), draws())
+  fresh({}, 'simple')
+  check('from Assistant a trade keeps the page', draws() === json([false, false, true, true, false]), draws())
 
   fresh({}, 'simple')
   check('an unknown theme is refused; the one already on is a yes that moves nothing', (await T.themeUse('astronomy')).ok === false && (await T.themeUse('assistant')).ok === true && seam.calls.length === 0 && host.posts.length === 0)

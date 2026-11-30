@@ -6586,6 +6586,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name })),
         active: () => { const t = themeById(activeThemeId()); return { id: t.id, kind: t.kind, name: themeWords(t.id).name, fullHome: t.fullHome } },
         use: (id) => themeUse(id),
+        /** Whether taking `id` would draw the page again (false for an id with no theme, and where no display seam runs). */
+        reloads: (id) => { const t = themeById(id); const m = modeSeamNow(); return t !== null && m !== null && themeReloads(m, t) },
         canUndo: () => themeCanUndo(),
         undo: () => themeUndo(),
         busy: () => themeBusy,
