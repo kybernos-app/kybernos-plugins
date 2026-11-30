@@ -546,6 +546,35 @@ bundler nor an import of a neighbouring file. This package therefore keeps the c
 isolated from the `@local/kybernos` plugin (the local plugin for Agent Teams), which avoids
 write collisions and makes each half deliverable independently.
 
+## Signing in with a code sent by e-mail (`signin-email.mjs`)
+
+Owner, 2026-11-29: nobody copies a code from one screen to another to get in. A full-page screen (`SignInScreen` in `client.js`) signs this
+computer in with a code typed in the app, through the host routes below.
+
+**When the page shows.** Every sign-in entry (footer menu, « Create an account », a padlock, `kybernos-cloud:open`) opens it instead of the
+code card, when `GET /kybernos-cloud/sign-in-options` says `email: true`. Otherwise (older host or server, server unreachable) the code card
+of the device flow shows as before; so it does inside the phone app (no sign-up there, store rules) and while a pairing is pending. Steps:
+address, six digits (typed or pasted, sent at the sixth), « one last step » when the server asks for the terms (the code is used up, so a yes
+asks for a new one), the second factor or a backup code. Google and Apple are drawn, greyed and marked « Soon ». The yes to the terms is sent
+only when the sentence naming the documents of `GET /kybernos-cloud/legal` was on screen. Texts: `si*` keys (French and English). Tests:
+`test-signin-screen.mjs`; looked at on a sandbox against a fake server only (computer, 360 px, light and dark).
+
+| Route (`POST`, same origin strictly + signed session) | Body | Answer |
+|---|---|---|
+| `/kybernos-cloud/signin/code` | `{email, lang?}` | `{ok, resend_after}` |
+| `/kybernos-cloud/signin/verify` | `{email, code, accept_terms?}` | the claimed-pairing answer, plus `new_account`; or `{step: 'second_factor'}` |
+| `/kybernos-cloud/signin/second-factor` | `{code, backup?}` | the claimed-pairing answer |
+| `/kybernos-cloud/signin/cancel` | none | `{ok}` |
+
+`GET /kybernos-cloud/sign-in-options` says `email: true` when the server offers it. A refusal is `{ok: false, error}` with one word per
+sentence: `bad_email`, `wrong_code`, `expired`, `too_many_tries`, `rate_limited` (+ `retry_after`), `locked`, `closed`, `terms_required`,
+`start_again`, `second_factor_unavailable`, `busy`, `unsupported` (offer the device flow), `network`, `failed`.
+
+The server's calls are `send-verification-otp`, `sign-in/email-otp` (and the second factor), `POST /v1/device/enroll` (ADR 0069), then
+`sign-out`: only the device token is kept, as after a pairing. Every `/api/auth/*` call names the API's own `Origin` (the server refuses
+Node's `fetch` without it). The address, the code, the second step's challenge and the session are never
+logged, never written and never handed to the page. Run against a fake server only (`test-signin-email.mjs`).
+
 ## How it works (device code flow, RFC 8628)
 
 ```

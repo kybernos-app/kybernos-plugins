@@ -711,6 +711,8 @@ try {
   // qu'un nombre en dur, qui ne dit rien de ce qui manque.
   const expectedPaths = [
     '/kybernos-cloud/start', '/kybernos-cloud/poll', '/kybernos-cloud/status',
+    // Signing in with a code sent by e-mail (test-signin-email.mjs holds its rules).
+    '/kybernos-cloud/signin/code', '/kybernos-cloud/signin/verify', '/kybernos-cloud/signin/second-factor', '/kybernos-cloud/signin/cancel',
     '/kybernos-cloud/refresh', '/kybernos-cloud/disconnect', '/kybernos-cloud/models',
     '/kybernos-cloud/models/sync', '/kybernos-cloud/artifacts', '/kybernos-cloud/artifacts/push',
     '/kybernos-cloud/artifacts/detail',

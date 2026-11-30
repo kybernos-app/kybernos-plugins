@@ -58,6 +58,7 @@ import { createDoorSessions } from './door-sessions.mjs'
 import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
+import { createEmailSignIn } from './signin-email.mjs'
 import { identityOf } from './computer-identity.mjs'
 import { lireSecretSession, writeGuard } from './session-guard.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
@@ -944,6 +945,12 @@ const apiFetch = async (path, options = {}) => {
     const got = await readBoundedText(res, Number.isFinite(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : MAX_RESPONSE_BYTES)
     if (got.tooLarge === true) return { status: 0, body: null, error: 'response_too_large' }
     if (got.error !== undefined) return { status: 0, body: null, error: got.error }
+    // `wantHeaders`: the sign-in reads the session, the wait and the second step's cookie; nothing else is handed over, and only to who asks.
+    const wanted = Array.isArray(options.wantHeaders) ? options.wantHeaders : []
+    const seen = wanted.length === 0 ? null : {
+      headers: Object.fromEntries(wanted.filter((n) => n !== 'set-cookie').map((n) => [n, res.headers.get(n)])),
+      cookies: wanted.includes('set-cookie') ? res.headers.getSetCookie() : [],
+    }
     // `raw`: the caller wants the text as it came (a logo is an SVG, not JSON); it checks what it got.
     if (options.raw === true) return { status: res.status, body: null, text: got.text }
     let parsed = null
@@ -954,7 +961,7 @@ const apiFetch = async (path, options = {}) => {
     const grace = res.headers !== undefined && res.headers !== null && typeof res.headers.get === 'function' ? res.headers.get('x-kybernos-mfa-grace-ends') : null
     // The server's own clock, for the times it names (a used-up window comes back at ITS time; the person's clock can be hours off).
     const date = res.headers !== undefined && res.headers !== null && typeof res.headers.get === 'function' ? res.headers.get('date') : null
-    return { status: res.status, body: parsed, grace: typeof grace === 'string' && grace !== '' ? grace : null, date: typeof date === 'string' && date !== '' ? date : null }
+    return { status: res.status, body: parsed, grace: typeof grace === 'string' && grace !== '' ? grace : null, date: typeof date === 'string' && date !== '' ? date : null, ...seen }
   } catch (e) {
     return { status: 0, body: null, error: String((e && e.message) || e) }
   } finally {
@@ -1036,6 +1043,42 @@ const startPairing = async () => {
   return { ok: true, connected: false, status: 'pending', pairing: publicPairing(state) }
 }
 
+/** This computer's token has arrived (a claimed pairing, or the enrolment after a sign-in by e-mail code): it is kept, the account is read and
+ *  its models are imported. `from` says which server it came from and how this computer is named there. */
+const adoptToken = async (claimed, from = {}) => {
+  const next = {
+    token: claimed.token,
+    user: claimed.user !== undefined ? claimed.user : null,
+    expires_at: claimed.expires_at !== undefined ? claimed.expires_at : null,
+    connected_at: new Date().toISOString(),
+    api: from.api !== undefined ? from.api : resolveApi(),
+    device_label: from.device_label !== undefined ? from.device_label : deviceLabel(),
+  }
+  writeState(next)
+  // Connected again: « session ended » is over (the pairing already cleared it; this is for a claim that came by another way).
+  try { rmSync(endedFile(), { force: true }) } catch (e) { /* already absent */ }
+  // The claim carries the person, not their workspaces: read them (and the active space's plan) NOW, so the card, the model route's
+  // workspace header and the Team features start from the right space instead of the account-level word, until a page asks. This
+  // imports the catalogue too (cause `claim`); a server that cannot answer the lists leaves the claim standing, and the import
+  // below is the old behaviour.
+  const fresh = await readProfile('claim').catch(() => null)
+  if (fresh !== null && fresh.ok === true && fresh.connected === true) {
+    return { ok: true, connected: true, state: fresh.state, models: fresh.models, import_error: fresh.import_error }
+  }
+  if (fresh !== null && fresh.connected === false && fresh.status === 'revoked') return { ok: true, connected: false, status: 'revoked' }
+  // Sign-in = catalogue import (cloud feature no. 1). The import never
+  // throws and never calls into question the claim that has just succeeded:
+  // an unavailable catalogue shows, gets resynchronised, blocks nothing.
+  const imported = await importCatalog('claim')
+  return {
+    ok: true,
+    connected: true,
+    state: publicState(next),
+    models: imported.summary !== undefined ? imported.summary : null,
+    import_error: imported.ok === true ? undefined : imported.error,
+  }
+}
+
 const pollPairingOnce = async () => {
   const state = readState()
   if (isConnected(state)) return { ok: true, connected: true, state: publicState(state) }
@@ -1054,46 +1097,16 @@ const pollPairingOnce = async () => {
   const verdicts = ['pending', 'claimed', 'denied', 'expired']
   if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || verdicts.indexOf(res.body.status) < 0) return { ok: false, error: 'reponse_illisible', status: res.status }
   const status = res.body.status
-  if (status === 'claimed' && typeof res.body.token === 'string') {
-    // End of the pairing: the device secret and the code disappear here.
-    const next = {
-      token: res.body.token,
-      user: res.body.user !== undefined ? res.body.user : null,
-      expires_at: res.body.expires_at !== undefined ? res.body.expires_at : null,
-      connected_at: new Date().toISOString(),
-      api: state.api !== undefined ? state.api : resolveApi(),
-      device_label: state.device_label !== undefined ? state.device_label : deviceLabel(),
-    }
-    writeState(next)
-    // Connected again: « session ended » is over (the pairing already cleared it; this is for a claim that came by another way).
-    try { rmSync(endedFile(), { force: true }) } catch (e) { /* already absent */ }
-    // The claim carries the person, not their workspaces: read them (and the active space's plan) NOW, so the card, the model route's
-    // workspace header and the Team features start from the right space instead of the account-level word, until a page asks. This
-    // imports the catalogue too (cause `claim`); a server that cannot answer the lists leaves the claim standing, and the import
-    // below is the old behaviour.
-    const fresh = await readProfile('claim').catch(() => null)
-    if (fresh !== null && fresh.ok === true && fresh.connected === true) {
-      return { ok: true, connected: true, state: fresh.state, models: fresh.models, import_error: fresh.import_error }
-    }
-    if (fresh !== null && fresh.connected === false && fresh.status === 'revoked') return { ok: true, connected: false, status: 'revoked' }
-    // Sign-in = catalogue import (cloud feature no. 1). The import never
-    // throws and never calls into question the claim that has just succeeded:
-    // an unavailable catalogue shows, gets resynchronised, blocks nothing.
-    const imported = await importCatalog('claim')
-    return {
-      ok: true,
-      connected: true,
-      state: publicState(next),
-      models: imported.summary !== undefined ? imported.summary : null,
-      import_error: imported.ok === true ? undefined : imported.error,
-    }
-  }
+  // End of the pairing: the device secret and the code disappear here.
+  if (status === 'claimed' && typeof res.body.token === 'string') return adoptToken(res.body, state)
   if (status === 'pending') {
     return { ok: true, connected: false, status: 'pending', pairing: publicPairing(state) }
   }
   // denied / expired: the request is dead, we forget everything (the user will
   // start another one; the server never re-mints a request that has already been handled).
-  clearState()
+  // Only that request: a sign-in by e-mail code that finished while this poll was away keeps its connection.
+  const now = readState()
+  if (now !== null && now.device_secret === state.device_secret) clearState()
   return { ok: true, connected: false, status }
 }
 
@@ -1105,6 +1118,16 @@ const pollPairing = () => {
   pollFlight = pollPairingOnce().finally(() => { pollFlight = null })
   return pollFlight
 }
+
+// Signing in with a code sent by e-mail, typed in the app (signin-email.mjs). `apiFetch`, not `apiCall`: the bearer of these calls is a
+// short session, and a refusal of it says nothing about the device token.
+const emailSignIn = createEmailSignIn({
+  call: (path, options) => apiFetch(path, options),
+  adopt: (claimed) => adoptToken(claimed),
+  connected: () => { const state = readState(); return isConnected(state) ? { ok: true, connected: true, state: publicState(state) } : null },
+  identity: () => ({ client: CLIENT_NAME, version: CLIENT_VERSION, device_label: deviceLabel() }),
+  origin: () => new URL(resolveApi()).origin,
+})
 
 const statusRoute = () => {
   const state = readState()
@@ -5296,13 +5319,14 @@ const legalRoute = async () => {
 }
 
 /** GET /kybernos-cloud/sign-in-options: which social sign-ins the active server offers (`GET /v1/public/social`, public: asked before any account).
- *  Only the two names the first-run screen draws; an unreachable server or an unreadable answer says « not offered », never « offered ». */
+ *  The two names the sign-in screens draw, and `email`: a code by e-mail (false only when the server says so; unknown stays unsaid). An
+ *  unreachable server or an unreadable answer says « not offered », never « offered ». */
 const signInOptionsRoute = async () => {
   const res = await apiCall('/v1/public/social')
   const list = res.status === 200 && res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.providers) ? res.body.providers : null
   if (list === null) return { ok: false, google: false, apple: false, error: res.status === 0 ? 'reseau' : 'indisponible' }
   const has = (id) => list.some((p) => p !== null && typeof p === 'object' && p.id === id)
-  return { ok: true, google: has('google'), apple: has('apple') }
+  return { ok: true, google: has('google'), apple: has('apple'), email: res.body.email_codes === true }
 }
 
 // Kybernos connections (ADR 0008 of the server): the routes the connectors page calls, and three native tools for the agents. Nothing is
@@ -6560,6 +6584,11 @@ const ROUTES = [
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
+  // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
+  { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },
+  { path: '/kybernos-cloud/signin/verify', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.verify(body) },
+  { path: '/kybernos-cloud/signin/second-factor', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.secondFactor(body) },
+  { path: '/kybernos-cloud/signin/cancel', method: 'POST', guarded: true, strict: true, session: true, run: () => emailSignIn.cancel() },
   { path: '/kybernos-cloud/start', method: 'POST', guarded: true, session: true, run: startPairing },
   { path: '/kybernos-cloud/poll', method: 'POST', guarded: true, session: true, run: pollPairing },
   { path: '/kybernos-cloud/status', method: 'GET', guarded: false, run: statusRoute },
