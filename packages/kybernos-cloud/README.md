@@ -575,6 +575,31 @@ The server's calls are `send-verification-otp`, `sign-in/email-otp` (and the sec
 Node's `fetch` without it). The address, the code, the second step's challenge and the session are never
 logged, never written and never handed to the page. Run against a fake server only (`test-signin-email.mjs`).
 
+## My subscription (`subscription.mjs`)
+
+Owner, 2026-11-29: a single person's subscription is managed inside the app; the server's web pages are for teams and the console.
+
+**Where.** The « My subscription » entry of the footer menu (`SubscriptionPage` in `client.js`, a full page). It is about the person's own space whatever
+the active one is, so it is not offered on a team's card, nor inside the phone app (store rules). It shows the plan and its price, the budget
+used per pot in billed dollars (no credits), the card and the latest invoice, and stops or resumes the subscription. A stop is asked first,
+and « keep » has the focus. A plan bought in a store, or given, has no button of ours. A server without these routes answers `unsupported`
+and the page offers the web account page.
+
+**Not in the app yet**: « Change plan », « Add budget » and « Delete my account » open the web page; on Free, « See plans » and « Add budget »
+open the Upgrade dialog. « Card » and « Invoices » open the payment provider's portal in the browser, asked with `back_to_app: true`.
+
+| Route (same origin strictly + signed session) | Body | Answer |
+|---|---|---|
+| `GET /kybernos-cloud/subscription` | none | `{ok, workspace_id, subscription, budgets, card, invoice}`; `budgets`, `card` and `invoice` are `null` when their read failed |
+| `POST /kybernos-cloud/subscription/stop` | `{confirm: true}` | `{ok, subscription, ended_now}` |
+| `POST /kybernos-cloud/subscription/resume` | none | `{ok, subscription, ended_now}` |
+
+A refusal is `{ok: false, error}`: `not_connected`, `no_personal_space`, `network`, `session_ended`, `unsupported`, `billing_disabled`,
+`forbidden`, `rate_limited`, `provider`, `no_subscription`, `not_billed_here`, `payment_past_due`, `change_in_progress`, `failed`. The
+server's calls are those of kybernos-server `docs/contract/in-app-subscription.md` §§ 1, 2 and 5, and `GET …/llm/billing` for the card.
+Texts: `su*` keys (French and English). Tests: `test-subscription.mjs`, `test-subscription-screen.mjs`; looked at on a sandbox against a
+fake server only (computer, light and dark, 390, 360 and 320 px).
+
 ## How it works (device code flow, RFC 8628)
 
 ```

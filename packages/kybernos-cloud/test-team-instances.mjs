@@ -96,13 +96,13 @@ try {
   }
   ok('every bundle kept out of a team\'s profile is a real bundle of this repository (' + PERSONAL_ONLY_BUNDLES.length + ')')
 
-  for (const path of ['/kybernos-cloud/kyber', '/kybernos-cloud/kyby/mandate', '/kybernos-cloud/kyby/native/set', '/kybernos-cloud/telegram/pairing', '/kybernos-cloud/whatsapp/unlink', '/kybernos-cloud/computer/open', '/kybernos-cloud/sites', '/kybernos-cloud/sites/publish', '/kybernos-cloud/computer/claimed']) {
+  for (const path of ['/kybernos-cloud/kyber', '/kybernos-cloud/kyby/mandate', '/kybernos-cloud/kyby/native/set', '/kybernos-cloud/telegram/pairing', '/kybernos-cloud/whatsapp/unlink', '/kybernos-cloud/computer/open', '/kybernos-cloud/sites', '/kybernos-cloud/sites/publish', '/kybernos-cloud/computer/claimed', '/kybernos-cloud/subscription', '/kybernos-cloud/subscription/stop']) {
     assert.equal(personalOnlyRoute(path), true, path + ' belongs to the account')
   }
   for (const path of ['/kybernos-cloud/status', '/kybernos-cloud/computers', '/kybernos-cloud/computers/publish', '/kybernos-cloud/kyberx', '/kybernos-cloud/space/active', '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/memory/list', '/other/kybernos-cloud/kyber', undefined, 7]) {
     assert.equal(personalOnlyRoute(path), false, String(path) + ' stays')
   }
-  ok('the routes of Kaby, its Telegram and WhatsApp doors and the Home computer are told apart from the others')
+  ok('the routes of Kaby, its Telegram and WhatsApp doors, the Home computer and the person\'s own subscription are told apart from the others')
 
   // ── the rule that stops an idle DSH ──
   const base = { now: 10 * TEAM_IDLE_MS, lastSeenAt: 0, runningReplies: 0, activeAutomations: 0 }
