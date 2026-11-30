@@ -36,6 +36,9 @@ check('a theme\'s cover and a next trade\'s, small', isAllowedCover(T + 'ecommer
 check('not one byte over the cap', !isAllowedCover(T + 'ecommerce/cover.jpg', COVER_MAX + 1))
 check('not another name, another format or another folder', !isAllowedCover(T + 'ecommerce/photo.jpg', 100) && !isAllowedCover(T + 'ecommerce/cover.png', 100) && !isAllowedCover(T + 'ecommerce/cover.jpeg', 100) && !isAllowedCover('packages/kybernos-plugin/cover.jpg', 100) && !isAllowedCover('docs/themes/ecommerce/cover.jpg', 100) && !isAllowedCover('demo/ref-video/images/a.jpg', 100))
 check('not deeper, not up a level, not a hidden or odd name', !isAllowedCover(T + 'ecommerce/skills/cover.jpg', 100) && !isAllowedCover(T + '../cover.jpg', 100) && !isAllowedCover(T + 'Ecommerce/cover.jpg', 100) && !isAllowedCover(T + '_next/a/b.jpg', 100) && !isAllowedCover(T + '_next/.jpg', 100))
+const TH = 'packages/kybernos-theme/covers/'
+check('the picture of one of the twelve themes of the Theme page, small', isAllowedCover(TH + 'assistant.jpg', 70000) && isAllowedCover(TH + 'recrutement.jpg', COVER_MAX) && !isAllowedCover(TH + 'assistant.jpg', COVER_MAX + 1))
+check('no other name, folder or format there', !isAllowedCover(TH + 'general.jpg', 100) && !isAllowedCover(TH + 'ecommerce.jpg', 100) && !isAllowedCover(TH + 'assistant.png', 100) && !isAllowedCover(TH + 'x/assistant.jpg', 100) && !isAllowedCover('packages/kybernos-theme/assistant.jpg', 100))
 check('inside a theme folder a stranger installs: only a root cover.jpg, small', isThemeCover('cover.jpg', 1000) && !isThemeCover('cover.jpg', COVER_MAX + 1) && !isThemeCover('img/cover.jpg', 1000) && !isThemeCover('cover.png', 1000))
 check('a JPEG is told by its first bytes, never by its name', looksLikeJpeg(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0])) && !looksLikeJpeg(Buffer.from('GIF89a')) && !looksLikeJpeg(Buffer.alloc(0)) && !looksLikeJpeg(Buffer.from([0xff, 0xd8])))
 

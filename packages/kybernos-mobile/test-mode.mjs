@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import {
-  MODE_ATTR, MODE_CLASS, MODE_CSS, MODE_CSS_ID, MODE_EARLY_SCRIPT, MODE_PREF_ATTR, MODE_PREFS, MODE_ROUTE, MODE_SOURCE_ATTR, MODE_STORAGE_KEY, bootMode, cleanDoc, cleanPref, modeRows
+  MODE_ATTR, MODE_CLASS, MODE_CSS, MODE_CSS_ID, MODE_EARLY_SCRIPT, MODE_PREF_ATTR, MODE_PREFS, MODE_ROUTE, MODE_SOURCE_ATTR, MODE_STORAGE_KEY, bootMode, cleanDoc, cleanPref, cleanThemeId, modeRows
 } from './mode.mjs'
 import { MODE_FILE, NEVER, modePath, parseBody, readMode, writeMode } from './mode-store.mjs'
 import { MODE_FS, serveMode } from './index.js'
@@ -36,7 +36,7 @@ const fakeWindow = ({ ua, touch = false, points = touch ? 5 : 0, stored, throwSt
     __KB_MODE_HOST__: host,
     matchMedia: (q) => ({ matches: q === '(pointer: coarse)' ? touch : false }),
     localStorage: { getItem: (k) => { if (throwStorage) throw new Error('blocked'); return k === MODE_STORAGE_KEY && stored !== undefined ? stored : null } },
-    document: { documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) }, setAttribute: (k, v) => attrs.set(k, String(v)), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null) } },
+    document: { documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) }, setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null) } },
     classes, attrs
   }
 }
@@ -49,6 +49,20 @@ console.log('what a person can choose')
   check('« creator » is a choice of its own, in any case', cleanPref(' Creator ') === 'creator' && cleanDoc({ pref: 'creator', at: 4 }).pref === 'creator')
   check('the shell\'s word for Complete is accepted, anything else is not a choice', cleanPref('advanced') === 'complete' && cleanPref(' Simple ') === 'simple' && cleanPref('AUTO') === 'auto' && cleanPref('kaby') === null && cleanPref(3) === null && cleanPref(null) === null)
   check('a stored document is {v, pref, at}; a bad one is nothing', JSON.stringify(cleanDoc({ pref: 'simple', at: 12.9, extra: 1 })) === '{"v":1,"pref":"simple","at":12}' && cleanDoc({ pref: 'x' }) === null && cleanDoc([]) === null && cleanDoc(null) === null && cleanDoc({ pref: 'auto', at: -3 }).at === 0 && cleanDoc({ pref: 'auto', at: 1e99 }).at === 0)
+}
+
+console.log('the theme a Simple choice wears')
+{
+  const withTheme = (p, theme, at = 1) => JSON.stringify({ v: 1, pref: p, at, theme })
+  check('a theme id goes with the Simple choice only', cleanDoc({ pref: 'simple', at: 1, theme: 'droit' }).theme === 'droit' && cleanDoc({ pref: 'complete', at: 1, theme: 'droit' }).theme === undefined && cleanDoc({ pref: 'creator', at: 1, theme: 'droit' }).theme === undefined && cleanDoc({ pref: 'auto', at: 1, theme: 'droit' }).theme === undefined)
+  check('and only a plain short id: no markup, no number, no single letter', cleanThemeId('recrutement') === 'recrutement' && ['</script>', 'a', 'Droit', 'd roit', 'x'.repeat(41), 3, null, undefined].every((v) => cleanThemeId(v) === null) && cleanDoc({ pref: 'simple', theme: '"><i>' }).theme === undefined)
+  const said = (o) => run(o).w.attrs.get('data-kb-theme-id')
+  check('it is said on <html>, from the page\'s copy or from the account\'s', said({ ua: DESKTOP, stored: withTheme('simple', 'droit') }) === 'droit' && said({ ua: DESKTOP, host: { pref: 'simple', at: 5, theme: 'edu' } }) === 'edu' && said({ ua: DESKTOP, stored: withTheme('simple', 'droit', 3), host: { pref: 'simple', at: 5, theme: 'edu' } }) === 'edu')
+  check('nothing is said for Cowork, Creator, an automatic phone, or a hostile word', said({ ua: DESKTOP, stored: withTheme('complete', 'droit') }) === undefined && said({ ua: DESKTOP, stored: withTheme('creator', 'droit') }) === undefined && said({ ua: BROWSER_PHONE, touch: true, stored: withTheme('auto', 'droit') }) === undefined && said({ ua: DESKTOP, stored: withTheme('simple', '</script>') }) === undefined)
+  const w = fakeWindow({ ua: DESKTOP, stored: pref('complete') }); w.attrs.set('data-kb-theme-id', 'droit'); bootMode(w)
+  check('resolving again takes it off when the choice has none', !w.attrs.has('data-kb-theme-id'))
+  const given = modeRows({ v: 1, pref: 'simple', at: 12, theme: 'droit' })[1].html
+  check('the account\'s theme goes in the head with its choice, cleaned', given === '<script>window.__KB_MODE_HOST__={pref:"simple",at:12,theme:"droit"};' + MODE_EARLY_SCRIPT + '</script>' && !/alert/.test(modeRows({ v: 1, pref: 'simple', at: 12, theme: '</script><script>alert(1)' })[1].html))
 }
 
 console.log('the order: an explicit choice, the shell\'s word, a touch device, Complete')
@@ -118,7 +132,7 @@ console.log('the head script')
     return JSON.stringify([r1.mode, [...w1.classes], [...w1.attrs]]) === JSON.stringify([r1.mode, [...w2.classes], [...w2.attrs]])
   }
   const matrix = []
-  for (const ua of [DESKTOP, BROWSER_PHONE, APP, SHELL_SIMPLE]) for (const touch of [false, true]) for (const stored of [undefined, pref('auto'), pref('simple'), pref('complete'), pref('creator')]) matrix.push({ ua, touch, stored })
+  for (const ua of [DESKTOP, BROWSER_PHONE, APP, SHELL_SIMPLE]) for (const touch of [false, true]) for (const stored of [undefined, pref('auto'), pref('simple'), pref('complete'), pref('creator'), JSON.stringify({ v: 1, pref: 'simple', at: 1, theme: 'droit' })]) matrix.push({ ua, touch, stored })
   check('the script in the head does exactly what the function does, on every user agent, touch and choice (' + matrix.length + ' cases)', matrix.every(same), matrix.filter((o) => !same(o)).slice(0, 2))
   const MARKED = /\/\/ <kb-mode-boot>\n([\s\S]*?)\n\s*\/\/ <\/kb-mode-boot>/.exec(CLIENT)
   const norm = (t) => t.replace(/\s+/g, ' ').replace(/ ?([{}();,=:?|&<>!+]) ?/g, '$1').trim()
@@ -140,6 +154,8 @@ console.log('the store: one file in the account\'s DSH folder')
   const r3 = writeMode(path, { pref: 'complete', at: 200 }, fs)
   check('a newer choice replaces it', r3.applied === true && readMode(path, fs).pref === 'complete')
   check('the same moment is accepted (the last write of a tab)', writeMode(path, { pref: 'auto', at: 200 }, fs).applied === true && readMode(path, fs).pref === 'auto')
+  check('a theme is kept with the Simple choice, and dropped by any other or when it is not an id', writeMode(path, { pref: 'simple', at: 300, theme: 'sante' }, fs).doc.theme === 'sante' && readMode(path, fs).theme === 'sante' && writeMode(path, { pref: 'complete', at: 301, theme: 'sante' }, fs).doc.theme === undefined && writeMode(path, { pref: 'simple', at: 302, theme: '<x>' }, fs).doc.theme === undefined && readMode(path, fs).theme === undefined)
+  writeMode(path, { pref: 'auto', at: 302 }, fs)
   check('a body that is not a choice changes nothing', writeMode(path, { pref: 'kaby' }, fs).ok === false && writeMode(path, null, fs).ok === false && writeMode(path, 'simple', fs).ok === false && readMode(path, fs).pref === 'auto')
   check('a missing moment is « now »', writeMode(path, { pref: 'simple' }, fs, () => 999999).doc.at === 999999)
   const bad = new Map([[path, '{"v":1,"pref":"nope"}']])
@@ -168,6 +184,8 @@ console.log('the route')
   const b = await call('POST', { body: JSON.stringify({ pref: 'simple', at: 10 }) })
   check('a same-origin write stores the choice', b.status === 200 && b.json.ok === true && b.json.applied === true && b.json.pref === 'simple' && JSON.parse(disk.get('/h/kybernos/mobile-mode.json')).pref === 'simple')
   check('and a read gives it back', (await call('GET')).json.pref === 'simple')
+  const t = await call('POST', { body: JSON.stringify({ pref: 'simple', at: 11, theme: 'com' }) })
+  check('the route keeps and gives back the theme of a Simple choice', t.json.theme === 'com' && (await call('GET')).json.theme === 'com')
   check('a write with no Origin is refused', (await call('POST', { origin: null, body: '{"pref":"complete"}' })).status === 403)
   check('a write from another origin is refused', (await call('POST', { origin: 'https://evil.example', body: '{"pref":"complete"}' })).status === 403)
   // The route is a write of the account: the page's Origin alone is forgeable by any program on the machine, so DSH's signed session is needed too.

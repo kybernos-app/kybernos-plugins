@@ -1,0 +1,311 @@
+#!/usr/bin/env node
+// The twelve themes of the Theme page (owner, 2026-11-30: one concept, « Thème »): the catalogue and what it must agree with, what choosing a theme
+// moves (display, look, field of work) and what it gives back, the page itself, and the route that serves the pictures. No browser; the page is drawn
+// only when react is available.
+//
+//   node test-themes.mjs
+//   NODE_PATH=<a node_modules that has react + react-dom> node test-themes.mjs   # + the page
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { COVER_ROUTES, THEME_IDS, apply, serveCover } from './index.js'
+
+let pass = 0
+let fail = 0
+const check = (name, ok, detail) => {
+  if (ok === true) { pass += 1; console.log('  ✓ ' + name) } else { fail += 1; console.log('  ✗ ' + name + (detail === undefined ? '' : ' — ' + JSON.stringify(detail))) }
+}
+const section = (t) => console.log('\n' + t)
+const json = (v) => JSON.stringify(v)
+// The repository's rule for a picture (scripts/garde-depot.mjs, not imported: this file travels with the bundle).
+const COVER_MAX = 160 * 1024
+const looksLikeJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+
+const SOURCE = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+const CORE = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')
+const GALLERY = JSON.parse(readFileSync(new URL('./gallery.json', import.meta.url), 'utf8'))
+
+// ── a page small enough for the runtime: <html> attributes, two storages, events, a host for the field of work and a display seam ──
+const attrs = new Map()
+const local = new Map()
+const tab = new Map()
+const events = []
+const listeners = new Map()
+const storage = (m) => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)) }, removeItem: (k) => { m.delete(k) } })
+const el = () => ({ style: { setProperty() {}, removeProperty() {} }, dataset: {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, appendChild() {}, remove() {}, textContent: '' })
+globalThis.localStorage = storage(local)
+globalThis.document = {
+  readyState: 'complete', baseURI: 'http://127.0.0.1:3080/', head: el(), body: Object.assign(el(), { hasAttribute: () => false, prepend() {} }),
+  documentElement: { getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), hasAttribute: (k) => attrs.has(k), classList: { contains: () => false, add() {}, remove() {} }, style: { setProperty() {}, removeProperty() {} } },
+  createElement: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, getElementById: () => null,
+}
+globalThis.MutationObserver = class { observe() {} disconnect() {} }
+
+const host = { field: { profil: null, goals: [] }, posts: [], down: false }
+globalThis.fetch = async (url, init) => {
+  if (!String(url).includes('/kybernos/onboarding')) return { ok: false, json: async () => ({ ok: false }) }
+  if (host.down) throw new Error('offline')
+  if (init === undefined || init.method !== 'POST') return { json: async () => ({ ok: true, domain: host.field.profil, goals: host.field.goals }) }
+  const body = JSON.parse(init.body)
+  host.posts.push(body)
+  host.field = { profil: body.profil, goals: body.goals }
+  return { json: async () => ({ ok: true }) }
+}
+
+let LANG = 'kybernos'
+let definition
+const win = {
+  __ModuleLoader__: { load: (d) => { definition = d } },
+  __KB_LANG_RESOLVE__: () => LANG,
+  sessionStorage: storage(tab),
+  addEventListener: (n, f) => { listeners.set(n, (listeners.get(n) || []).concat(f)) },
+  removeEventListener: (n, f) => { listeners.set(n, (listeners.get(n) || []).filter((x) => x !== f)) },
+  dispatchEvent: (e) => { events.push(e.type); (listeners.get(e.type) || []).forEach((f) => f(e)); return true },
+}
+new Function('window', SOURCE)(win)
+const fakeReact = { createElement: (...a) => ({ a }), Fragment: 'F' }
+const T = definition.factory(() => fakeReact).__test
+
+/** The display seam of kybernos-mobile, small: the same attributes on <html>, no reload. */
+const seam = { calls: [], refuse: false }
+const modeOf = (pref) => (pref === 'complete' ? 'complete' : 'simple')
+const display = (pref, theme) => {
+  attrs.set('data-kb-mode', modeOf(pref)); attrs.set('data-kb-mode-pref', pref)
+  if (pref === 'simple' && theme !== undefined) attrs.set('data-kb-theme-id', theme); else attrs.delete('data-kb-theme-id')
+}
+win.__KB_MODE__ = {
+  state: () => ({ pref: attrs.get('data-kb-mode-pref') || 'auto', mode: attrs.get('data-kb-mode') || 'complete' }),
+  wouldBe: (pref) => ({ pref, mode: modeOf(pref) }),
+  set: async (pref, extra) => { seam.calls.push([pref, extra === undefined ? null : extra.theme]); if (seam.refuse) return false; display(pref, extra === undefined ? undefined : extra.theme); return true },
+}
+const look = () => JSON.parse(local.get(T.STORE_KEY) || 'null')
+const record = () => JSON.parse(local.get(T.THEME_KEY) || 'null')
+const settle = () => new Promise((r) => setTimeout(r, 20))
+const fresh = (state, pref, theme, field) => {
+  local.clear(); tab.clear(); events.length = 0; host.posts.length = 0; host.down = false; seam.calls.length = 0; seam.refuse = false
+  host.field = field || { profil: null, goals: [] }
+  if (state !== null) local.set(T.STORE_KEY, JSON.stringify({ ...T.DEF, ...state }))
+  attrs.clear(); if (pref !== null) display(pref, theme)
+}
+
+section('the catalogue')
+{
+  const ids = T.THEMES.map((t) => t.id)
+  check('twelve themes, the three general ones first, then the nine trades', ids.join() === 'assistant,cowork,creator,edu,sante,immo,droit,fin,com,mkt,dev,recrutement' && T.THEMES.filter((t) => t.kind === 'general').length === 3, ids)
+  check('the general ones are the three displays; every trade is the short one with its own pack', T.THEMES.slice(0, 3).map((t) => t.pref).join() === 'simple,complete,creator' && T.THEMES.slice(3).every((t) => t.pref === 'simple' && t.pack === t.id))
+  check('Cowork and Creator keep the full start screen; Assistant and the trades have the simple one', T.THEMES.filter((t) => t.fullHome).map((t) => t.id).join() === 'cowork,creator')
+  check('every field of work named exists in the core, and the general pack stands for the general themes', T.THEMES.every((t) => existsSync(new URL('../kybernos-plugin/domains/' + t.pack + '.json', import.meta.url))) && T.THEMES.slice(0, 3).every((t) => t.pack === 'general'))
+  const sheets = { edu: 'education', sante: 'cabinet-medical', immo: 'immobilier-locatif', droit: 'cabinet-avocats', com: 'e-commerce', recrutement: 'recrutement-ssii' }
+  const drift = Object.entries(sheets).filter(([id, gid]) => {
+    const s = GALLERY.themes.find((x) => x.id === gid).settings
+    const l = T.themeById(id).look
+    return ['mode', 'acc', 'ov', 'fontText', 'radius'].some((k) => json(l[k]).toLowerCase() !== json(s[k]).toLowerCase())
+  })
+  check('a trade that has a gallery theme wears the same colours, letters and corners (no drift)', drift.length === 0, drift)
+  check('every trade look is made of valid settings: a check of an imported file keeps them all', T.THEMES.slice(3).every((t) => { const ok = T.sanitiserImport(JSON.parse(json(t.look))); return Object.keys(t.look).every((k) => json(ok[k]).toLowerCase() === json(t.look[k]).toLowerCase()) }))
+  check('a look is only look: no accessibility setting travels with a theme', T.THEME_LOOK_KEYS.every((k) => T.PRESET_GROUPS.a11y.indexOf(k) < 0) && T.THEME_LOOK_KEYS.indexOf('fs') < 0)
+  for (const lang of ['kybernos', 'en']) {
+    LANG = lang
+    const words = ids.map((id) => T.themeWords(id))
+    check(lang + ': every theme has a name, a short name, a line and what it changes', words.every((w) => [w.name, w.short, w.tag, w.about].every((x) => typeof x === 'string' && x !== '')))
+    if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator|Cowork/g, '')), json(words))
+    else check('fr: « tu », never « vous »', !/\b(vous|votre|vos)\b/i.test(json(words)))
+  }
+  LANG = 'kybernos'
+}
+
+section('the pictures')
+{
+  check('the host serves the same twelve ids', THEME_IDS.join() === T.THEMES.map((t) => t.id).join() && COVER_ROUTES.length === 12)
+  check('each theme has its picture: a JPEG within the repository limit', COVER_ROUTES.every((c) => existsSync(c.file) && statSync(c.file).size <= COVER_MAX && looksLikeJpeg(readFileSync(c.file))))
+  const ask = (req, file) => { let status = 0; let head = {}; let body = null; serveCover({ method: 'GET', headers: {}, ...req }, { writeHead: (s, h) => { status = s; head = h || {} }, end: (b) => { body = b } }, file); return { status, head, body } }
+  const ok = ask({}, COVER_ROUTES[0].file)
+  check('a picture leaves as a JPEG, revalidated, never sniffed', ok.status === 200 && ok.head['content-type'] === 'image/jpeg' && ok.head['x-content-type-options'] === 'nosniff' && looksLikeJpeg(ok.body))
+  check('a missing file is a 404, another method a 405, a foreign page a 403', ask({}, COVER_ROUTES[0].file + '.gone').status === 404 && ask({ method: 'POST' }, COVER_ROUTES[0].file).status === 405 && ask({ headers: { origin: 'https://elsewhere.example' } }, COVER_ROUTES[0].file).status === 403)
+  const home = mkdtempSync(join(tmpdir(), 'kb-themes-'))
+  const before = process.env.DSH_HOME
+  const log = console.log
+  try {
+    process.env.DSH_HOME = home
+    console.log = () => {}
+    const routes = []
+    const scope = { get: () => ({ register: (r) => { routes.push(r.path); return () => {} } }), effect: (fn) => fn(), on: () => () => {} }
+    apply({ inject: (names, fn) => fn(scope), effect: (fn) => fn(), on: () => () => {} })
+    console.log = log
+    check('the bundle mounts the twelve routes', COVER_ROUTES.every((c) => routes.indexOf(c.path) >= 0), routes)
+  } finally {
+    console.log = log
+    if (before === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = before
+    rmSync(home, { recursive: true, force: true })
+  }
+}
+
+section('a trade has its own short menu')
+{
+  attrs.clear()
+  const raw = T.lockedMenu('locked-simple')
+  attrs.set('data-kb-theme-id', 'droit')
+  const trade = T.lockedMenu('locked-simple')
+  check('wearing a trade, Assistant\'s menu is Equipes, Créations, Automations, Dashboards — and no Kaby row', json(trade.entries.map((e) => e.id + ':' + e.shown)) === json(['kyber:false', 'aiteams:true', 'deliverables:true', 'tasks:true', 'dashboards:true']), trade.entries)
+  check('the names stay the menu\'s own: no row is renamed', trade.entries.every((e) => e.label === undefined))
+  check('the account menu, the Settings pages and the lock are Assistant\'s', json(trade.surfaces) === json(raw.surfaces) && trade.locked === true && trade.unlisted === 'hide')
+  check('Creator keeps its own menu', T.lockedMenu('locked-creator').entries.map((e) => e.id).join() === 'kyber,tasks,connectors,deliverables')
+  check('every row of the trade menu is a row of the real menu', T.TRADE_ROWS.every((id) => CORE.includes("Object.freeze({ id: '" + id + "'")), T.TRADE_ROWS)
+  attrs.set('data-kb-theme-id', 'cowork')
+  check('a general id, or an unknown one, changes nothing', T.lockedMenu('locked-simple').entries.length === 3)
+  attrs.clear()
+  check('and without a theme the menu is back', json(T.lockedMenu('locked-simple')) === json(raw))
+}
+
+section('which theme is on')
+{
+  const on = (pref, theme) => { fresh(null, pref, theme); return T.activeThemeId() }
+  check('the display says it: Assistant, Cowork, Creator, a trade', on('simple') === 'assistant' && on('complete') === 'cowork' && on('creator') === 'creator' && on('simple', 'droit') === 'droit')
+  check('a theme id this build does not know is Assistant', on('simple', 'astronomy') === 'assistant')
+  fresh(null, null)
+  check('with no display seam and nothing chosen: Cowork', T.activeThemeId() === 'cowork')
+}
+
+T.publierSeam({})
+
+section('choosing a theme, and « Annuler »')
+{
+  fresh({ mode: 'light', acc: '#112233', skin: 'custom' }, 'complete', undefined, { profil: 'dev', goals: ['g1'] })
+  const stop = T.themesStart()
+  await settle()
+  check('starting records the theme on and touches neither the look nor the field', record().id === 'cowork' && look().acc === '#112233' && host.posts.length === 0)
+  check('the page says it on <html>', attrs.get('data-kb-theme-active') === 'cowork' && attrs.get('data-kb-home') === 'full')
+  check('the seam is published', win.__KB_THEMES__ === T.themesSeam && win.__KB_THEMES__.active().id === 'cowork' && win.__KB_THEMES__.active().fullHome === true && win.__KB_THEMES__.list().length === 12)
+
+  let heard = 0
+  const off = T.themesSeam.subscribe(() => { heard += 1 })
+  events.length = 0
+  const r = await T.themeUse('droit')
+  check('choosing a trade answers yes', r.ok === true && r.field === true, r)
+  check('the display follows, with the theme', json(seam.calls) === json([['simple', 'droit']]) && attrs.get('data-kb-theme-id') === 'droit')
+  check('its look is worn: colour, dark, letters, corners', look().acc === '#7a2236' && look().mode === 'dark' && look().fontText === 'georgia' && look().radius === 'sharp')
+  check('Kaby gets that field', json(host.posts) === json([{ action: 'domain', profil: 'droit', goals: [] }]))
+  check('what the person had is kept: their look and their field', record().own.acc === '#112233' && record().own.mode === 'light' && json(record().field) === json({ profil: 'dev', goals: ['g1'] }))
+  check('listeners hear it, and the menus are asked to read again', heard > 0 && ['kb-theme-change', 'kb-locked-presets-ready', 'kb-menu-prefs-change', 'kb-domain-reload'].every((e) => events.indexOf(e) >= 0), events)
+  check('the simple start screen is said on <html>', attrs.get('data-kb-home') === 'simple' && T.themesSeam.active().fullHome === false)
+  check('the display changed mode, so the page will come back to Theme after its reload', tab.get(T.THEME_REOPEN_KEY) === 'true')
+  off()
+
+  check('« Annuler » is offered', T.themeCanUndo() === true)
+  host.posts.length = 0; seam.calls.length = 0
+  const u = await T.themeUndo()
+  check('it gives back the theme, the look and the field', u.ok === true && look().acc === '#112233' && look().mode === 'light' && json(host.posts) === json([{ action: 'domain', profil: 'dev', goals: ['g1'] }]) && json(seam.calls) === json([['complete', null]]) && record().id === 'cowork', { u, posts: host.posts, calls: seam.calls })
+  check('and is then gone', T.themeCanUndo() === false)
+
+  await T.themeUse('droit')
+  tab.delete(T.THEME_REOPEN_KEY)
+  host.posts.length = 0
+  await T.themeUse('assistant')
+  check('leaving a trade for Assistant gives the person\'s look and field back', look().acc === '#112233' && json(host.posts) === json([{ action: 'domain', profil: 'dev', goals: ['g1'] }]) && !attrs.has('data-kb-theme-id'))
+  check('between two short displays the page is not drawn again', tab.get(T.THEME_REOPEN_KEY) === undefined)
+
+  await T.themeUse('droit')
+  local.set(T.STORE_KEY, JSON.stringify({ ...look(), acc: '#000000' }))
+  await T.themeUse('edu')
+  check('another trade wears its own look', look().acc === '#6c4df6' && record().looks.droit.acc === '#000000')
+  host.posts.length = 0
+  await T.themeUse('droit')
+  check('a trade comes back as the person left it', look().acc === '#000000' && json(host.posts.map((p) => p.profil)) === json(['droit']))
+
+  host.posts.length = 0
+  await T.themeUse('cowork')
+  const kept = look()
+  host.posts.length = 0
+  await T.themeUse('creator')
+  check('between general themes only the display moves', json(look()) === json(kept) && host.posts.length === 0 && json(seam.calls.at(-1)) === json(['creator', null]))
+
+  fresh({ acc: '#112233', skin: 'custom' }, 'complete', undefined, { profil: 'dev', goals: ['g1'] })
+  seam.refuse = true
+  const no = await T.themeUse('sante')
+  check('a display that does not follow leaves everything as it was', no.ok === false && look().acc === '#112233' && record().id === 'cowork' && json(host.field) === json({ profil: 'dev', goals: ['g1'] }) && T.themeCanUndo() === false && tab.get(T.THEME_REOPEN_KEY) === undefined, { no, look: look().acc, field: host.field })
+
+  fresh({}, 'simple')
+  host.down = true
+  const half = await T.themeUse('fin')
+  check('advice that cannot be changed is said, the theme still goes on', half.ok === true && half.field === false && look().acc === '#1e6b4a', half)
+
+  fresh({}, 'simple')
+  check('an unknown theme is refused; the one already on is a yes that moves nothing', (await T.themeUse('astronomy')).ok === false && (await T.themeUse('assistant')).ok === true && seam.calls.length === 0 && host.posts.length === 0)
+  const two = await Promise.all([T.themeUse('com'), T.themeUse('mkt')])
+  check('one choice at a time', two[0].ok === true && two[1].ok === false && two[1].reason === 'busy', two)
+  stop()
+  check('stopping takes the seam away', win.__KB_THEMES__ === undefined && (listeners.get('kb-mode-change') || []).length === 0)
+}
+
+section('a choice made elsewhere (the phone\'s sheet, ⌘K, the app)')
+{
+  fresh({ acc: '#112233', skin: 'custom' }, 'complete', undefined, { profil: null, goals: [] })
+  const stop = T.themesStart(); await settle()
+  await T.themeUse('immo'); await settle()
+  host.posts.length = 0; seam.calls.length = 0
+  display('complete')
+  win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
+  check('leaving a trade from there gives the look back and the plain field, and moves no display', look().acc === '#112233' && json(host.posts.map((p) => p.profil)) === json(['general']) && record().id === 'cowork' && seam.calls.length === 0, { acc: look().acc, posts: host.posts })
+  display('simple', 'com')
+  win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
+  check('entering one from there wears it', look().acc === '#c25e0a' && record().id === 'com' && host.field.profil === 'com')
+  stop()
+
+  fresh(null, 'simple', 'edu')
+  const stop2 = T.themesStart(); await settle()
+  check('a trade met on a page that kept nothing wears its look, and the field is left alone', look() !== null && look().acc === '#6c4df6' && record().id === 'edu' && host.posts.length === 0)
+  stop2()
+  fresh({ acc: '#445566', skin: 'custom' }, 'simple', 'edu')
+  const stop3 = T.themesStart(); await settle()
+  check('...but never over a look the person set', look().acc === '#445566')
+  stop3()
+
+  fresh({}, null)
+  win.__KB_MODE__ = undefined
+  const r = await T.themeUse('fin')
+  check('with no display seam a theme is its look and its field, remembered here', r.ok === true && T.activeThemeId() === 'fin' && look().acc === '#1e6b4a')
+}
+
+section('the page (react-dom/server)')
+{
+  let React = null
+  let toHtml = null
+  try { const req = createRequire(import.meta.url); React = req('react'); toHtml = req('react-dom/server').renderToStaticMarkup } catch (e) { /* skipped below */ }
+  if (React === null) {
+    console.log('SKIPPED: the themes page (react-dom/server) — react / react-dom not found. NODE_PATH=<a node_modules that has them> node packages/kybernos-theme/test-themes.mjs')
+  } else {
+    let def2
+    new Function('window', SOURCE)(Object.assign({}, win, { __ModuleLoader__: { load: (d) => { def2 = d } } }))
+    const R = def2.factory(() => React).__test
+    const draw = (C) => toHtml(React.createElement(C, { ctx: {}, openEditor: () => {} }))
+    const kbs = (html) => [...html.matchAll(/data-kb="([a-z-]+)"/g)].map((m) => m[1])
+    const textOf = (html) => html.replace(/<[^>]+>/g, '|') + [...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1]).join('|')
+    fresh({}, 'simple')
+    win.__KB_DOMAIN__ = { openKit: () => {} }
+    // the second instance reads its own window object: the same fields as the first
+    new Function('window', SOURCE)(Object.assign(win, { __ModuleLoader__: { load: (d) => { def2 = d } } }))
+    const P = def2.factory(() => React).__test
+    const a = draw(P.ThemeHub)
+    check('twelve cards in order, each with its picture, in two groups', json([...a.matchAll(/data-kb="theme-card" data-id="([a-z]+)"/g)].map((m) => m[1])) === json(R.THEMES.map((t) => t.id)) && R.THEMES.every((t) => a.includes('src="/kybernos-theme/covers/' + t.id + '.jpg"')) && /Pour tous/.test(a) && /Par métier/.test(a))
+    check('the page\'s five areas are its own children, in the order the grid lays them out; the title sits in the top bar', /<div class="kbth-hub"[^>]*><div class="kbth-hubtop"><button[^>]*data-kb="theme-back".*?<h2 class="kbth-hubttl">[^<]+<\/h2><button[^>]*data-kb="theme-dark".*?<\/button><\/div><div class="kbth-tlist">.*<div class="kbth-habout">.*<div class="kbth-hubhd">.*<div class="kbth-stage">/s.test(a), a.slice(0, 200))
+    check('it covers the screen: the 720 px frame of the Settings pages is lifted for this one', SOURCE.includes('.kbth-hub[data-kb="theme-hub"][data-theme-picked]{max-width:none}') && CORE.includes('[data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px'))
+    check('on Assistant: « Ton thème », no « Personnaliser », no « Annuler »', kbs(a).indexOf('theme-yours') >= 0 && kbs(a).indexOf('theme-customize') < 0 && kbs(a).indexOf('theme-undo') < 0 && /Ton thème/.test(a) && !/Aperçu/.test(a))
+    check('the way back, the dark switch and the starter kit are there', ['theme-back', 'theme-dark', 'theme-kit'].every((k) => kbs(a).indexOf(k) >= 0) && /Kit de départ/.test(a) && /aria-label="Mode sombre"/.test(a))
+    check('one card is the one looked at, and it is the one in use', (a.match(/aria-pressed="true" aria-label="Assistant · Actif"/g) || []).length === 1)
+    check('the page opens on the themes, not on the editor', kbs(draw(P.ThemeSection)).indexOf('theme-hub') >= 0 && !/theme-classic/.test(draw(P.ThemeSection)))
+    fresh({}, 'simple', 'droit')
+    tab.set(P.THEME_UNDO_KEY, json({ id: 'assistant', look: P.lookOf(P.DEF), record: null, field: null }))
+    const b = draw(P.ThemeHub)
+    check('on a trade: « Personnaliser » and, after a choice, « Annuler »', kbs(b).indexOf('theme-customize') >= 0 && kbs(b).indexOf('theme-undo') >= 0 && /Ses couleurs, son menu et ses conseils à Kaby\./.test(b))
+    win.__KB_DOMAIN__ = undefined
+    check('without the core, no starter kit is offered', kbs(draw(P.ThemeHub)).indexOf('theme-kit') < 0)
+    LANG = 'en'
+    const en = textOf(draw(P.ThemeHub))
+    check('English page: no French left', !/Réglages|Pour tous|Par métier|Personnaliser|Annuler|Thème|Actif|Santé/.test(en) && /Settings/.test(en) && /For everyone/.test(en), en.slice(0, 200))
+    check('French page: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf((LANG = 'kybernos', draw(P.ThemeHub)))))
+  }
+}
+
+console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed')
+process.exit(fail === 0 ? 0 : 1)

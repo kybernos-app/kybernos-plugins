@@ -1531,15 +1531,6 @@ window.__ModuleLoader__.load({
       const PRES_BASE = '.kbth-info,.kbth-navback{display:none}'
       /** The presentation stylesheet: static, inert until `<html>` carries a token. */
       const presCss = () => PRES_BASE + '\n@media ' + PRES_MEDIA + '{\n' + PRES_RULES.map((r) => r[1].map((x) => presSel(r[0]) + ' ' + x).join(',') + '{' + r[2].split(';').map((d) => d + '!important').join(';') + '}').join('\n') + '\n}'
-      /** Whether this load is in the Assistant display (stored value `simple`), at any width. */
-      const assistantDisplay = () => {
-        try {
-          const root = document.documentElement
-          const mode = typeof root.getAttribute === 'function' ? root.getAttribute('data-kb-mode') : null
-          if (mode !== null && mode !== undefined && mode !== '') return mode === 'simple'
-          return root.classList.contains('kb-simple') || root.classList.contains('kb-kaby')
-        } catch (e) { return false }
-      }
       /** Whether the locked Simple small-screen presentation applies now: Simple mode (`html.kb-simple` when `data-kb-mode` is set, else `kb-simple` or `kb-kaby`) on a small screen matching `PRES_MEDIA` (never on a wide desktop). */
       const presSimplePhone = () => {
         try {
@@ -2931,14 +2922,74 @@ window.__ModuleLoader__.load({
         Object.freeze({ mode: 'complete', id: null, name: 'Cowork' }),
         Object.freeze({ mode: 'creator', id: 'locked-creator', name: 'Creator' })
       ])
+      /**
+       * THE THEMES (owner, 2026-11-30: one concept, « Thème »). The three general ones are the three displays under a picture. A trade theme is the short
+       * Assistant display with a look of its own, a short menu of its own and the working instruction Kaby gets in that field. `pref` is what the display
+       * seam keeps (kybernos-mobile mode.mjs), `pack` the field of work (kybernos-plugin/domains/<pack>.json), `fullHome` whether the start screen stays
+       * the full one. A trade's `look` repeats the settings of its gallery theme (gallery.json) so it is known without asking the host; test-themes.mjs
+       * fails when the two drift. The three trades with no gallery theme (finance, marketing, development) have theirs here only.
+       */
+      const themeOfTrade = (id, look) => Object.freeze({ id, kind: 'trade', pref: 'simple', pack: id, fullHome: false, look: Object.freeze(look) })
+      const lightOv = (base, side, l2) => Object.freeze({ 'light:base': base, 'light:l1': '#ffffff', 'light:l2': l2, 'light:side': side, 'light:input': '#ffffff' })
+      const THEMES = Object.freeze([
+        Object.freeze({ id: 'assistant', kind: 'general', pref: 'simple', pack: 'general', fullHome: false }),
+        Object.freeze({ id: 'cowork', kind: 'general', pref: 'complete', pack: 'general', fullHome: true }),
+        Object.freeze({ id: 'creator', kind: 'general', pref: 'creator', pack: 'general', fullHome: true }),
+        themeOfTrade('edu', { mode: 'light', acc: '#6c4df6', ov: lightOv('#f7f5ff', '#f3efff', '#efeaff'), fontText: 'poppins', radius: 'soft' }),
+        themeOfTrade('sante', { mode: 'light', acc: '#1b7f76', ov: lightOv('#f3f6f5', '#edf3f1', '#e8efed'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('immo', { mode: 'light', acc: '#b4532a', ov: lightOv('#faf6f3', '#f7f1ec', '#f4ece7'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('droit', { mode: 'dark', acc: '#7a2236', ov: Object.freeze({ 'dark:base': '#16100f', 'dark:l1': '#221816', 'dark:l2': '#2d201d', 'dark:side': '#1a1210', 'dark:input': '#261a18' }), fontText: 'georgia', radius: 'sharp' }),
+        themeOfTrade('fin', { mode: 'light', acc: '#1e6b4a', ov: lightOv('#f6f9f8', '#eff4f2', '#e9f0ed'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('com', { mode: 'light', acc: '#c25e0a', ov: lightOv('#fdf7f1', '#fbf1e6', '#f9ecdf'), fontText: 'inter', radius: 'soft' }),
+        themeOfTrade('mkt', { mode: 'light', acc: '#c2255c', ov: lightOv('#fdf6f8', '#fbeef2', '#f9e9ef'), fontText: 'poppins', radius: 'soft' }),
+        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), fontText: 'jetbrains-mono', radius: 'standard' }),
+        themeOfTrade('recrutement', { mode: 'dark', acc: '#4f5bd5', ov: Object.freeze({ 'dark:base': '#0d1024', 'dark:l1': '#141833', 'dark:l2': '#1c2142', 'dark:side': '#10142b', 'dark:input': '#1c2142' }), fontText: 'inter', radius: 'soft' })
+      ])
+      const themeById = (id) => THEMES.find((t) => t.id === id) || null
+      /** What a person reads about a theme, in the page's language: `name`, `short` (under its card), `tag` (one line) and `about` (what it changes). */
+      const themeWords = (id) => {
+        const trade = kt('Ses couleurs, son menu et ses conseils à Kaby.', 'Its colors, its menu and its advice to Kaby.')
+        const w = (name, tag, about, short) => ({ name, short: short === undefined ? name : short, tag, about })
+        switch (id) {
+          case 'assistant': return w('Assistant', kt('Le plus simple', 'The simplest'), kt('Le plus simple : un menu court.', 'The simplest: a short menu.'))
+          case 'cowork': return w('Cowork', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
+          case 'creator': return w('Creator', kt('Pour créer', 'For making things'), kt('Comme Assistant, avec « Créations » dans le menu.', 'Like Assistant, with “Creations” in the menu.'))
+          case 'edu': return w(kt('École et études', 'School and studies'), kt('Élèves, étudiants, profs', 'Pupils, students, teachers'), trade, kt('Études', 'Studies'))
+          case 'sante': return w(kt('Santé', 'Health'), kt('Soins et études de santé', 'Care and health studies'), trade)
+          case 'immo': return w(kt('Immobilier', 'Real estate'), kt('Maisons et agences', 'Homes and agencies'), trade)
+          case 'droit': return w(kt('Droit', 'Law'), kt('Lois et études de droit', 'Law and law studies'), trade)
+          case 'fin': return w('Finance', kt('Argent et comptes', 'Money and accounts'), trade)
+          case 'com': return w(kt('Commerce', 'Retail'), kt('Boutiques et clients', 'Shops and customers'), trade)
+          case 'mkt': return w('Marketing', kt('Pub et réseaux sociaux', 'Ads and social media'), trade)
+          case 'dev': return w(kt('Développement', 'Development'), kt('Code, sites, jeux', 'Code, websites, games'), trade, 'Dev')
+          case 'recrutement': return w(kt('Recrutement', 'Recruiting'), kt('Trouver des talents', 'Finding talent'), trade)
+          default: return w('', '', '')
+        }
+      }
+      /** The trade theme the page wears (the display seam says it on <html>), or null. */
+      const wornTrade = () => {
+        try {
+          const t = themeById(document.documentElement.getAttribute('data-kb-theme-id'))
+          return t !== null && t.kind === 'trade' ? t : null
+        } catch (e) { return null }
+      }
+      /** A trade theme's short menu: the four working pages instead of the phone's three rows. The names stay the menu's own (a field never renames the menu, 2026-11-26). */
+      const TRADE_ROWS = Object.freeze(['aiteams', 'deliverables', 'tasks', 'dashboards'])
+      const tradeEntries = () => [{ id: 'kyber', shown: false, order: 0 }].concat(TRADE_ROWS.map((id, i) => ({ id, shown: true, order: i + 1 })))
       /** A locked preset's options (a fresh copy; `{}` for an id this build does not ship). */
       const lockedOptions = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? JSON.parse(JSON.stringify(LOCKED_PRESETS[id].options)) : {})
       /** True when the phone's Simple preset turns touch comfort on. */
       const lockedTouch = () => lockedOptions('locked-simple').touch === true
       /** The Settings-page layout the phone's Simple preset asks for (`{}` when it asks for none). */
       const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
-      /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. */
-      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? menuClean(JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu)), true) : null)
+      /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
+       *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. */
+      const lockedMenu = (id) => {
+        if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id)) return null
+        const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
+        if (id === 'locked-simple' && wornTrade() !== null) menu.entries = tradeEntries()
+        return menuClean(menu, true)
+      }
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -3365,13 +3416,72 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
    otherwise the 2-column grid never has enough room. */
 [data-slot="settings.section"]:has(.kbth-page) { width: 100%; max-width: none; }
 
-/* The Assistant display's Theme page: three rows in one card, the active one ticked. */
-.kbth-assist{display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.08))}
-.kbth-assist button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:0 18px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.2));border-radius:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:var(--kbmob-t-row,17px);text-align:start;cursor:pointer}
-.kbth-assist button:last-child{border-bottom:0}
-.kbth-assist button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:-2px}
-.kbth-assist i{flex:none;width:7px;height:13px;margin-inline-end:4px;border:solid transparent;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.kbth-assist button[aria-checked="true"] i{border-color:var(--dsw-alias-label-primary,currentColor)}
+/* ── The Theme page: twelve themes over the whole screen ── */
+.kbth-hub{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:372px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top bar" "list stage" "about stage";background:linear-gradient(var(--dsw-alias-bg-base),var(--dsw-alias-bg-base)),var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);text-align:start}
+/* The frame of the Settings pages keeps every page at 720 px: this one covers the screen. */
+.kbth-hub[data-kb="theme-hub"][data-theme-picked]{max-width:none}
+.kbth-hubtop,.kbth-tlist,.kbth-habout{background:var(--dsw-alias-bg-layer-1);border-inline-end:1px solid var(--dsw-alias-border-l1)}
+.kbth-hubtop{grid-area:top;display:grid;grid-template-columns:1fr auto;grid-template-areas:"back moon" "title title";align-items:center;gap:4px 12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 4px}
+.kbth-hubback{grid-area:back;justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 6px 0 0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;cursor:pointer}
+.kbth-hubback:hover{color:var(--dsw-alias-label-primary)}
+.kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbth-hubttl{grid-area:title;margin:0;font-size:22px;font-weight:700;line-height:1.25}
+.kbth-tlist{grid-area:list;min-height:0;overflow-y:auto;padding:4px 18px 14px}
+.kbth-tlab{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kbth-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.kbth-tcard{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;text-align:center;cursor:pointer}
+.kbth-tcard[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-tpic{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-2)}
+.kbth-tpic img{display:block;width:100%;height:100%;object-fit:cover}
+.kbth-tcard[aria-pressed="true"] .kbth-tpic{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-tcard:focus-visible{outline:none}
+.kbth-tcard:focus-visible .kbth-tpic{outline:3px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-tbadge{position:absolute;top:5px;inset-inline-start:5px;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:11px;font-weight:600}
+.kbth-tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-habout{grid-area:about;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-habout b{font-size:15px}
+.kbth-habout p{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kbth-kit{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0;border:0;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.kbth-hubhd{grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(14px + env(safe-area-inset-top,0px)) 26px 10px}
+.kbth-hubname{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kbth-hubname b{font-size:16px}
+.kbth-hubname span{font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbth-hubname .kbth-peek{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);font-size:11px;font-weight:600;vertical-align:2px}
+.kbth-hubact{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+.kbth-go,.kbth-undo,.kbth-yours{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 20px;border-radius:12px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
+/* The app's accent and its ink (the core's), moved a step away from the ink: some trades read at 4.1 to 4.3 without it. */
+.kbth-go{border:0;background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 92%,#000);color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground,#0f1115));cursor:pointer}
+body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 85%,#fff)}
+.kbth-undo{border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbth-yours{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
+.kbth-go:disabled,.kbth-undo:disabled{opacity:.6;cursor:default}
+.kbth-hubback:focus-visible,.kbth-moon:focus-visible,.kbth-go:focus-visible,.kbth-undo:focus-visible,.kbth-kit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-hubnote{flex-basis:100%;margin:0;font-size:13px;text-align:end;color:var(--dsw-alias-label-secondary)}
+.kbth-hubnote:empty{display:none}
+.kbth-stage{grid-area:stage;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:8px 26px 26px}
+.kbth-bigpic{width:min(100%,720px);max-height:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--dsw-alias-border-l1);border-radius:18px}
+.kbth-editor{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.kbth-editor>.kbth-hubback{align-self:flex-start}
+@media (max-width: 760px){
+.kbth-hub{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top top" "stage stage" "list list" "about bar"}
+.kbth-hubtop,.kbth-tlist,.kbth-habout{border-inline-end:0}
+.kbth-hubtop{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"back title moon";padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.kbth-hubttl{font-size:16px}
+.kbth-tlist{display:flex;gap:22px;overflow-x:auto;overflow-y:hidden;padding:0 14px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-tgroup{flex:none}
+.kbth-tlab{margin:10px 0 8px}
+.kbth-tgrid{display:flex;gap:10px;padding:3px}
+.kbth-tcard{width:92px}
+.kbth-habout{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;gap:0}
+.kbth-habout p{display:none}
+.kbth-hubhd{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)) 0;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);justify-content:flex-end;align-content:center}
+.kbth-habout{background:var(--dsw-alias-bg-layer-1)}
+.kbth-hubname{display:none}
+.kbth-hubact{gap:8px}
+.kbth-go,.kbth-undo,.kbth-yours{padding:0 14px}
+.kbth-hubnote{max-width:220px}
+.kbth-stage{padding:12px 14px}
+}
 
 /* A single column: the side preview was removed (it was of no use). */
 .kbth-page{display:grid;grid-template-columns:1fr;gap:22px;max-width:720px;align-items:start}
@@ -6051,18 +6161,6 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 
         // ── assembly — a single column ────────────────────────────────────────────────────────────────────────────
         const pageTitle = kt('Thème', 'Theme')
-        // The Assistant display: one choice, light or dark. No presets, no gallery, no editor: those stay in Cowork (owner, 2026-11-26).
-        if (assistantDisplay()) {
-          const choices = [['system', kt('Système', 'System')], ['light', kt('Clair', 'Light')], ['dark', kt('Sombre', 'Dark')]]
-          return h('div', { className: 'kbth-page', 'data-kb': 'theme-assistant' },
-            h('div', { className: 'kbth-main' },
-              h('div', { className: 'kbth-head' }, pageHead({ id: 'kybernos-theme', lead: kt('Choisis clair, sombre, ou le réglage de l’appareil.', 'Pick light, dark, or the device’s setting.'), title: pageTitle, className: 'kbth-title' })),
-              conflictNote,
-              h('div', { className: 'kbth-assist', role: 'radiogroup', 'aria-label': kt('Apparence', 'Appearance') }, choices.map((m) => h('button', {
-                key: m[0], type: 'button', role: 'radio', 'aria-checked': S.mode === m[0] ? 'true' : 'false', 'data-kb': 'theme-assistant-mode', 'data-mode': m[0],
-                onClick: () => { setLibNote(null); setHexDraft(null); commit({ mode: m[0] }) }
-              }, h('span', null, m[1]), h('i', { 'aria-hidden': 'true' }))))))
-        }
         const pageLead = kt('Personnalise l’apparence de Kybernos : choisis un préréglage, ou clique sur ce que tu veux changer dans la fenêtre. Tous les réglages restent dans l’éditeur avancé.', 'Customize the appearance of Kybernos: pick a preset, or click what you want to change in the window. Every setting stays in the advanced editor.')
         return h(React.Fragment, null,
           h('div', { className: 'kbth-page' },
@@ -6080,6 +6178,362 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
                   h('span', { className: 'kbth-pill' }, (jetonsRetouches(S.ov) === 1 ? kt('1 couleur retouchée', '1 colour adjusted') : kt(jetonsRetouches(S.ov) + ' couleurs retouchées', jetonsRetouches(S.ov) + ' colours adjusted'))),
                   h('button', { className: 'kbth-btn', type: 'button', onClick: () => setRevision((r) => r + 1) }, kt('Actualiser le mode', 'Refresh the mode'))),
                 reglages))))
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5b. THE THEMES AT WORK — which one is on, choosing one, going back.
+      //
+      //   A theme is three things at once: the display (kybernos-mobile's seam `window.__KB_MODE__`), the look (this plugin's state) and the field of
+      //   work whose instruction Kaby follows (the core's /kybernos/onboarding). The display says which theme is on (<html> attributes). This block keeps
+      //   what the person had before a trade theme (their own look and field) and each trade's look as they left it, so leaving a trade gives theirs back.
+      //   A choice made elsewhere (the phone's sheet, ⌘K, the app) is picked up by `themesReconcile`.
+      // ══════════════════════════════════════════════════════════════════════
+      const THEME_KEY = 'kybernos.theme.active.v1'          // { v, id, own, looks, field }
+      const THEME_UNDO_KEY = 'kybernos.theme.undo.v1'       // sessionStorage: survives the reload a change of display costs, not the tab
+      const THEME_REOPEN_KEY = 'kybernos.theme.reopen.v1'   // sessionStorage: come back to the Theme page after that reload
+      const FIELD_URL = '/kybernos/onboarding'
+      const THEME_LOOK_KEYS = Object.freeze(['skin'].concat(PRESET_GROUPS.colors, PRESET_GROUPS.font, PRESET_GROUPS.radius, PRESET_GROUPS.icons, PRESET_GROUPS.chat, PRESET_GROUPS.glass))
+      /** The part of a state that is a look (never an accessibility setting, never a layout one), as a copy. */
+      const lookOf = (S) => { const out = {}; THEME_LOOK_KEYS.forEach((k) => { out[k] = S[k] }); return JSON.parse(JSON.stringify(out)) }
+      /** Is this look the one Kybernos ships? Light or dark is left out: it follows the person's device. */
+      const lookUntouched = (S) => THEME_LOOK_KEYS.every((k) => k === 'mode' || JSON.stringify(S[k]) === JSON.stringify(DEF[k]))
+      /** The look a trade theme wears until the person changes it: Kybernos's own, with the theme's colours, letters and corners. */
+      const tradeLook = (t) => lookOf({ ...DEF, ...t.look, skin: 'custom' })
+      /** A stored look, checked like an imported file (known keys, valid values), or null. */
+      const lookClean = (raw) => {
+        const ok = sanitiserImport(raw)
+        if (ok === null) return null
+        const out = lookOf(DEF)
+        THEME_LOOK_KEYS.forEach((k) => { if (ok[k] !== undefined) out[k] = ok[k] })
+        return out
+      }
+      const fieldClean = (raw) => (raw !== null && typeof raw === 'object' && typeof raw.profil === 'string' && MENU_ID.test(raw.profil)
+        ? { profil: raw.profil, goals: Array.isArray(raw.goals) ? raw.goals.filter((g) => typeof g === 'string').slice(0, 20) : [] }
+        : null)
+      /** The record out of any value, or null. */
+      const themeParse = (r) => {
+        if (r === null || typeof r !== 'object' || themeById(r.id) === null) return null
+        const looks = {}
+        THEMES.forEach((t) => {
+          if (t.kind !== 'trade' || r.looks === null || typeof r.looks !== 'object') return
+          const l = lookClean(r.looks[t.id])
+          if (l !== null) looks[t.id] = l
+        })
+        return { v: 1, id: r.id, own: lookClean(r.own), looks, field: fieldClean(r.field) }
+      }
+      const themeRead = () => { try { return themeParse(JSON.parse(localStorage.getItem(THEME_KEY) || 'null')) } catch (e) { return null } }
+      const themeWrite = (rec) => { try { localStorage.setItem(THEME_KEY, JSON.stringify(rec)); return true } catch (e) { return false } }
+      const tabGet = (k) => { try { return JSON.parse(window.sessionStorage.getItem(k) || 'null') } catch (e) { return null } }
+      const tabSet = (k, v) => { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, JSON.stringify(v)) } catch (e) { /* no storage: no « Annuler » after a reload */ } }
+
+      const htmlAttr = (name) => { try { const v = document.documentElement.getAttribute(name); return typeof v === 'string' ? v : '' } catch (e) { return '' } }
+      /** The id of the theme on: what the display says on <html>, or, where no display seam runs, what was last chosen here. */
+      const activeThemeId = () => {
+        const mode = htmlAttr('data-kb-mode')
+        if (mode === '') { const r = themeRead(); return r === null ? 'cowork' : r.id }
+        if (htmlAttr('data-kb-mode-pref') === 'creator') return 'creator'
+        if (mode !== 'simple') return 'cowork'
+        const t = wornTrade()
+        return t !== null ? t.id : 'assistant'
+      }
+      /** The look on screen, with the light or dark preference the engine really holds (a person on « System » stays on it when the look comes back). */
+      const themeSnapshot = () => {
+        const look = lookOf(readState())
+        const nat = prefNative(seamCtx !== null && seamCtx !== undefined ? seamCtx.theme : null)
+        if (nat !== null) look.mode = nat
+        return look
+      }
+      /** Stores a look over the state and draws it (light or dark included: it is part of a theme's look). */
+      const themeWear = (look) => look === null || seamApply(seamCtx, look) === null
+
+      /** The field of work saved by the core: `{ profil, goals }` (profil null = none chosen), or null when it cannot be read. */
+      const fieldRead = async () => {
+        try {
+          const j = await (await fetch(FIELD_URL, { cache: 'no-store', credentials: 'same-origin' })).json()
+          if (j === null || typeof j !== 'object' || j.ok !== true) return null
+          return { profil: typeof j.domain === 'string' ? j.domain : null, goals: Array.isArray(j.goals) ? j.goals.filter((g) => typeof g === 'string') : [] }
+        } catch (e) { return null }
+      }
+      /** Saves the field of work Kaby follows. The person's own instruction, when they wrote one, is kept by the host. */
+      const fieldWrite = async (field) => {
+        try {
+          const r = await fetch(FIELD_URL, { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'domain', profil: field.profil, goals: field.goals }) })
+          const j = await r.json()
+          return j !== null && typeof j === 'object' && j.ok === true
+        } catch (e) { return false }
+      }
+
+      let themeBusy = false
+      let themeShown = ''
+      const themeSubs = new Set()
+      const themeTell = () => { themeSubs.forEach((f) => { try { f() } catch (e) { /* a page that is gone */ } }) }
+      /** Says on <html> which theme is on and whether it keeps the full start screen, and tells who listens when the theme moves. */
+      const themePublish = () => {
+        const t = themeById(activeThemeId())
+        try {
+          const root = document.documentElement
+          root.setAttribute('data-kb-theme-active', t.id)
+          root.setAttribute('data-kb-home', t.fullHome ? 'full' : 'simple')
+        } catch (e) { /* no page */ }
+        if (themeShown === t.id) return
+        themeShown = t.id
+        themeTell()
+        try { window.dispatchEvent(new CustomEvent('kb-theme-change')) } catch (e) { /* no events */ }
+      }
+      /** The menus and the page wording read the theme again. */
+      const themeRefresh = () => { ['kb-domain-reload', 'kb-locked-presets-ready', 'kb-menu-prefs-change'].forEach((n) => { try { window.dispatchEvent(new CustomEvent(n)) } catch (e) { /* no events */ } }) }
+      const modeSeamNow = () => { try { const m = window.__KB_MODE__; return m !== undefined && m !== null && typeof m.set === 'function' && typeof m.state === 'function' ? m : null } catch (e) { return null } }
+      /** Does moving the display to `t` draw the page again? (Between Assistant and a trade it does not.) */
+      const themeReloads = (m, t) => { try { const a = m.state(); const b = m.wouldBe(t.pref); return b.mode !== a.mode || (t.pref === 'creator') !== (a.pref === 'creator') } catch (e) { return false } }
+      /** Asks the display to follow; true when it did, or when no display seam runs here (the look and the field are then all a theme is). */
+      const themeDisplay = async (t) => {
+        const m = modeSeamNow()
+        if (m === null) return true
+        if (themeReloads(m, t)) tabSet(THEME_REOPEN_KEY, true)
+        let ok = false
+        try { ok = (await m.set(t.pref, t.kind === 'trade' ? { theme: t.id } : undefined)) === true } catch (e) { ok = false }
+        if (!ok) tabSet(THEME_REOPEN_KEY, null)
+        return ok
+      }
+      /**
+       * Everything but the display: the look being left is kept, the new one is worn, the field follows. Between two general themes nothing but the record moves.
+       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed.
+       */
+      const themeMove = async (rec, from, to) => {
+        if (from.kind === 'general') rec.own = themeSnapshot(); else rec.looks[from.id] = themeSnapshot()
+        const look = to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null)
+        if (!themeWear(look)) return { ok: false, field: true }
+        rec.id = to.id
+        let field = true
+        if (to.kind === 'trade') {
+          const cur = await fieldRead()
+          if (from.kind === 'general') rec.field = cur !== null ? fieldClean(cur) : null
+          field = await fieldWrite({ profil: to.pack, goals: cur !== null && cur.profil === to.pack ? cur.goals : [] })
+        } else if (from.kind === 'trade') field = await fieldWrite(rec.field || { profil: to.pack, goals: [] })
+        themeWrite(rec)
+        return { ok: true, field }
+      }
+      /** Chooses a theme. Answers `{ ok, id, field?, reason? }`; never throws. */
+      const themeUse = async (id) => {
+        const to = themeById(id)
+        if (to === null) return { ok: false, reason: 'unknown theme' }
+        if (themeBusy) return { ok: false, reason: 'busy' }
+        const from = themeById(activeThemeId())
+        if (from === to) return { ok: true, id, field: true }
+        themeBusy = true
+        themeTell()
+        try {
+          const rec = themeRead() || { v: 1, id: from.id, own: null, looks: {}, field: null }
+          const before = { id: from.id, look: themeSnapshot(), record: JSON.parse(JSON.stringify(rec)), field: from.kind === 'trade' || to.kind === 'trade' ? await fieldRead() : null }
+          const moved = await themeMove(rec, from, to)
+          if (!moved.ok) return { ok: false, reason: 'the page could not store the look' }
+          tabSet(THEME_UNDO_KEY, before)
+          if (!(await themeDisplay(to))) {
+            // The display did not follow: the person keeps what they had, whole.
+            themeWear(before.look)
+            themeWrite({ ...before.record, id: from.id })
+            if (before.field !== null) await fieldWrite(fieldClean(before.field) || { profil: 'general', goals: [] })
+            tabSet(THEME_UNDO_KEY, null)
+            return { ok: false, reason: 'the display did not change' }
+          }
+          themeRefresh()
+          return { ok: true, id, field: moved.field }
+        } catch (e) { return { ok: false, reason: String(e !== null && e.message ? e.message : e) } } finally { themeBusy = false; themePublish(); themeTell() }
+      }
+      const themeCanUndo = () => { const u = tabGet(THEME_UNDO_KEY); return u !== null && typeof u === 'object' && themeById(u.id) !== null && lookClean(u.look) !== null }
+      /** « Annuler »: the theme, the look and the field as they were before the last choice. */
+      const themeUndo = async () => {
+        if (!themeCanUndo()) return { ok: false, reason: 'nothing to undo' }
+        if (themeBusy) return { ok: false, reason: 'busy' }
+        const u = tabGet(THEME_UNDO_KEY)
+        const to = themeById(u.id)
+        const from = themeById(activeThemeId())
+        themeBusy = true
+        themeTell()
+        try {
+          if (!themeWear(lookClean(u.look))) return { ok: false, reason: 'the page could not store the look' }
+          themeWrite({ ...(themeParse(u.record) || { v: 1, own: null, looks: {}, field: null }), id: to.id })
+          let field = true
+          if (from.kind === 'trade' || to.kind === 'trade') field = await fieldWrite(fieldClean(u.field) || { profil: to.pack, goals: [] })
+          tabSet(THEME_UNDO_KEY, null)
+          if (!(await themeDisplay(to))) return { ok: false, reason: 'the display did not change' }
+          themeRefresh()
+          return { ok: true, id: to.id, field }
+        } catch (e) { return { ok: false, reason: String(e !== null && e.message ? e.message : e) } } finally { themeBusy = false; themePublish(); themeTell() }
+      }
+      /** Picks up a choice made elsewhere (the phone's sheet, ⌘K, the app): the same look and field follow, the display is left as it is. */
+      const themesReconcile = async () => {
+        if (themeBusy) return
+        const now = themeById(activeThemeId())
+        const rec = themeRead()
+        if (rec !== null && rec.id === now.id) { themePublish(); return }
+        themeBusy = true
+        try {
+          if (rec === null) {
+            // A trade met for the first time on this page (a new origin: the phone's engine changes its port at every start) wears its look.
+            if (now.kind === 'trade' && lookUntouched(readState())) themeWear(tradeLook(now))
+            themeWrite({ v: 1, id: now.id, own: null, looks: {}, field: null })
+          } else if ((await themeMove(rec, themeById(rec.id), now)).ok) themeRefresh()
+        } catch (e) { try { console.warn('[kybernos-theme] theme not picked up:', e) } catch (e2) { /* no console */ } } finally { themeBusy = false; themePublish() }
+      }
+      /** After the reload a change of display costs: back on the Theme page, where « Annuler » is. Gives up quietly after 15 seconds. */
+      const themeReopen = () => {
+        if (tabGet(THEME_REOPEN_KEY) !== true) return
+        tabSet(THEME_REOPEN_KEY, null)
+        let tries = 0
+        const step = () => {
+          tries += 1
+          try {
+            const cell = document.querySelector('[class*="navList"] [data-kb-t="theme"]')
+            if (cell !== null) { cell.click(); return }
+            if (tries % 8 === 1 && document.querySelector('[class*="navList"]') === null && typeof window.__kbOpenDshSettings === 'function') window.__kbOpenDshSettings()
+          } catch (e) { /* the next try */ }
+          if (tries < 60) setTimeout(step, 250)
+        }
+        setTimeout(step, 800)
+      }
+      /** `window.__KB_THEMES__`: the one way another bundle reads the theme on, chooses one and hears of a change. */
+      const themesSeam = Object.freeze({
+        v: 1,
+        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name })),
+        active: () => { const t = themeById(activeThemeId()); return { id: t.id, kind: t.kind, name: themeWords(t.id).name, fullHome: t.fullHome } },
+        use: (id) => themeUse(id),
+        canUndo: () => themeCanUndo(),
+        undo: () => themeUndo(),
+        busy: () => themeBusy,
+        subscribe: (fn) => { themeSubs.add(fn); return () => { themeSubs.delete(fn) } }
+      })
+      /** Publishes the seam, takes in what the display already says and follows it. Returns what undoes it. */
+      const themesStart = () => {
+        try { window.__KB_THEMES__ = themesSeam } catch (e) { /* a frozen window */ }
+        const follow = () => { themesReconcile() }
+        try { window.addEventListener('kb-mode-change', follow) } catch (e) { /* no events */ }
+        follow()
+        try { themeReopen() } catch (e) { /* the page stays where it is */ }
+        return () => {
+          try { window.removeEventListener('kb-mode-change', follow) } catch (e) { /* gone */ }
+          try { if (window.__KB_THEMES__ === themesSeam) delete window.__KB_THEMES__ } catch (e) { /* gone */ }
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5c. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » opens the editor.
+      // ══════════════════════════════════════════════════════════════════════
+      const COVER_ROUTE = '/kybernos-theme/covers/'
+      const coverUrl = (id) => { try { return new URL(COVER_ROUTE.slice(1) + id + '.jpg', document.baseURI).pathname } catch (e) { return COVER_ROUTE + id + '.jpg' } }
+      const hubIcon = (d, size) => h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d }))
+      const HUB_BACK = 'M15 18l-6-6 6-6'
+      const HUB_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
+      const HUB_CHECK = 'M20 6L9 17l-5-5'
+      const HUB_PLUS = 'M12 5v14M5 12h14'
+      /** The cell of Settings pressed before « Theme »: where « Réglages » goes back to. */
+      let settingsLast = ''
+      const rememberSettingsCell = (e) => {
+        try {
+          const c = e.target && typeof e.target.closest === 'function' ? e.target.closest('[class*="navList"] [data-kb-t]') : null
+          if (c !== null && c.getAttribute('data-kb-t') !== 'theme') settingsLast = c.getAttribute('data-kb-t')
+        } catch (err) { /* not a cell */ }
+      }
+      /** « Réglages »: the phone's own way back to the list when it shows one page; else the page the person came from, else the first one the menu shows. */
+      const settingsBack = () => {
+        try {
+          const modal = document.querySelector('[data-kbmob-page] [data-kbmob-backbtn]')
+          if (modal !== null && modal.getClientRects().length > 0) { modal.click(); return }
+          const cells = Array.from(document.querySelectorAll('[class*="navList"] [data-kb-t]')).filter((c) => c.getAttribute('data-kb-t') !== 'theme')
+          const shown = cells.filter((c) => c.getClientRects().length > 0)
+          const to = cells.find((c) => c.getAttribute('data-kb-t') === settingsLast) || shown[0] || cells[0]
+          if (to !== undefined) to.click()
+        } catch (e) { /* the settings menu is still there to click */ }
+      }
+
+      /** Scrolls the list itself (never the dialog around it) until the pressed card sits in its middle, along whichever way it overflows. */
+      const showInStrip = (list) => {
+        try {
+          const card = list === null ? null : list.querySelector('[aria-pressed="true"]')
+          if (card === null) return
+          const l = list.getBoundingClientRect()
+          const c = card.getBoundingClientRect()
+          if (c.left < l.left || c.right > l.right) list.scrollLeft += c.left - l.left - (l.width - c.width) / 2
+          if (c.top < l.top || c.bottom > l.bottom) list.scrollTop += c.top - l.top - (l.height - c.height) / 2
+        } catch (e) { /* the list stays where it is */ }
+      }
+
+      function ThemeHub (props) {
+        const [, bump] = React.useReducer((x) => x + 1, 0)
+        React.useEffect(() => themesSeam.subscribe(bump), [])
+        const active = themeById(activeThemeId())
+        const [picked, setPicked] = React.useState(null)
+        const [note, setNote] = React.useState('')
+        const strip = React.useRef(null)
+        // The theme on may sit past the edge of the strip (a phone, a low window): bring it into view when the page opens, when the theme changes and when
+        // the list takes its size (a phone shows the page after drawing it).
+        React.useEffect(() => {
+          const list = strip.current
+          showInStrip(list)
+          if (list === null || typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(() => showInStrip(list))
+          seen.observe(list)
+          return () => seen.disconnect()
+        }, [active.id])
+        const sel = themeById(picked) || active
+        const words = themeWords(sel.id)
+        const busy = themeBusy
+        const dark = schemeSombre(readState())
+        const kitSeam = (() => { try { const d = window.__KB_DOMAIN__; return d !== undefined && d !== null && typeof d.openKit === 'function' ? d : null } catch (e) { return null } })()
+        const said = (r) => setNote(r.ok !== true
+          ? kt('Le thème n’a pas changé. Réessaie.', 'The theme did not change. Try again.')
+          : (r.field === false ? kt('Les conseils à Kaby n’ont pas changé.', 'Kaby’s advice did not change.') : ''))
+        const choose = () => { setNote(''); themeUse(sel.id).then(said) }
+        const undo = () => { setNote(''); themeUndo().then((r) => { setPicked(null); said(r) }) }
+        const card = (t) => {
+          const w = themeWords(t.id)
+          return h('button', { key: t.id, type: 'button', className: 'kbth-tcard', 'aria-pressed': sel.id === t.id ? 'true' : 'false', 'aria-label': w.name + (active.id === t.id ? ' · ' + kt('Actif', 'In use') : ''), 'data-kb': 'theme-card', 'data-id': t.id, onClick: () => { setPicked(t.id); setNote('') } },
+            h('span', { className: 'kbth-tpic', style: t.look === undefined ? undefined : { background: t.look.acc } },
+              h('img', { src: coverUrl(t.id), alt: '', onError: (e) => { e.currentTarget.style.visibility = 'hidden' } }),
+              active.id === t.id ? h('span', { className: 'kbth-tbadge' }, hubIcon(HUB_CHECK, 11), kt('Actif', 'In use')) : null),
+            h('span', { className: 'kbth-tname' }, w.short))
+        }
+        const group = (kind, title) => h('div', { className: 'kbth-tgroup', role: 'group', 'aria-label': title },
+          h('h3', { className: 'kbth-tlab' }, title),
+          h('div', { className: 'kbth-tgrid' }, THEMES.filter((t) => t.kind === kind).map(card)))
+        const mine = sel.id === active.id
+        const main = !mine
+          ? h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-use', disabled: busy, onClick: choose }, busy ? kt('Un instant…', 'One moment…') : kt('Utiliser ce thème', 'Use this theme'))
+          : (sel.id === 'assistant'
+              ? h('span', { className: 'kbth-yours', 'data-kb': 'theme-yours' }, hubIcon(HUB_CHECK, 14), kt('Ton thème', 'Your theme'))
+              : h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-customize', disabled: busy, onClick: props.openEditor }, kt('Personnaliser', 'Customize')))
+        return h('div', { className: 'kbth-hub', 'data-kb': 'theme-hub', 'data-theme-picked': sel.id },
+          h('div', { className: 'kbth-hubtop' },
+            h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-back', onClick: settingsBack }, hubIcon(HUB_BACK, 16), kt('Réglages', 'Settings')),
+            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme')),
+            h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-dark', 'aria-pressed': dark ? 'true' : 'false', 'aria-label': kt('Mode sombre', 'Dark mode'), title: kt('Mode sombre', 'Dark mode'), onClick: () => { themeWear({ mode: dark ? 'light' : 'dark' }); bump() } }, hubIcon(HUB_MOON, 18))),
+          h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), group('trade', kt('Par métier', 'By trade'))),
+          h('div', { className: 'kbth-habout' },
+            h('b', null, words.name),
+            h('p', null, words.about),
+            kitSeam === null ? null : h('button', { type: 'button', className: 'kbth-kit', 'data-kb': 'theme-kit', onClick: () => { try { kitSeam.openKit(sel.pack) } catch (e) { setNote(kt('Le kit de départ ne s’ouvre pas. Réessaie.', 'The starter kit does not open. Try again.')) } } }, hubIcon(HUB_PLUS, 14), kt('Kit de départ', 'Starter kit'))),
+          h('div', { className: 'kbth-hubhd' },
+            h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name), mine ? null : h('span', { className: 'kbth-peek' }, kt('Aperçu', 'Preview'))), h('span', null, words.tag)),
+            h('div', { className: 'kbth-hubact' },
+              themeCanUndo() ? h('button', { type: 'button', className: 'kbth-undo', 'data-kb': 'theme-undo', disabled: busy, onClick: undo }, kt('Annuler', 'Undo')) : null,
+              main),
+            h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-note' }, note)),
+          h('div', { className: 'kbth-stage' },
+            h('img', { key: sel.id, className: 'kbth-bigpic', src: coverUrl(sel.id), alt: '', onError: (e) => { e.currentTarget.style.visibility = 'hidden' } })))
+      }
+
+      /** Settings › Theme: the themes first; the editor (every setting) behind « Personnaliser » and the settings search. */
+      function ThemeSection (props) {
+        const [editor, setEditor] = React.useState(false)
+        React.useEffect(() => {
+          const open = () => setEditor(true)
+          window.addEventListener('kb-theme-editor', open)
+          return () => window.removeEventListener('kb-theme-editor', open)
+        }, [])
+        if (!editor) return h(ThemeHub, { openEditor: () => setEditor(true) })
+        return h('div', { className: 'kbth-editor' },
+          h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-to-hub', onClick: () => setEditor(false) }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
+          h(Page, props))
       }
 
       // ══════════════════════════════════════════════════════════════════════
@@ -6107,6 +6561,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           MENU_KEY, MENU_EVENT, MENU_SURFACES, menuSurfaceClean, menuHasContent, surfaceRows, surfaceView, surfaceEdit, menuSurfacesDefault, LOCKED_PRESETS, lockedMenu, menuClean, menuSame, menuUse, menuRegistry, menuRows, menuView, menuIsDefault, menuEdit, menuShowAll, menuFull, menuLines, menuLabelKey, MENU_BUILTINS, MENU_NEVER,
           selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines,
           seamTemplate, seamTemplateMenu, seamApplyInput,
+          THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
         },
         apply(ctx) {
           // Tag macOS Electron host so hiddenInset traffic lights get clean top-left sidebar clearance.
@@ -6230,6 +6685,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             try { console.error('[kybernos-theme] apply seam not published', e) } catch (e2) { /* console indisponible */ }
           }
 
+          // The themes: the seam the other bundles read, the display followed, the way back to the Theme page after a reload.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => themesStart(), 'kybernos-theme: themes')
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => { document.addEventListener('click', rememberSettingsCell, true); return () => document.removeEventListener('click', rememberSettingsCell, true) }, 'kybernos-theme: remembers the settings page')
+          } catch (e) {
+            try { console.error('[kybernos-theme] themes not started', e) } catch (e2) { /* console indisponible */ }
+          }
+
           // The bottom-status animation: defensive end to end (a failure here does not touch DSH).
           try {
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => ldStart(ctx), 'kybernos-theme: thinking animation')
@@ -6240,7 +6703,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           if (ctx !== null && ctx !== undefined && ctx.slots !== null && ctx.slots !== undefined) {
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
               { name: 'settings.section', id: 'kybernos-theme', order: 1, label: kbthLabel('Thème', 'Theme') },
-              (props) => h(Page, { ...props, ctx }))), 'kybernos-theme: theme settings section')
+              (props) => h(ThemeSection, { ...props, ctx }))), 'kybernos-theme: theme settings section')
 
             ctx.effect(() => styles.insert(css), 'kybernos-theme: styles')
           }

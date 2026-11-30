@@ -279,8 +279,9 @@ No conversation is needed: the two markers DSH puts on a message (`data-chat-flo
 chips of the composer dock are reproduced by a small probe in the page, painted with the variables DSH's own bubble uses. The real markers were read
 on a real conversation. **Not covered**: the bubble and the frame on a real conversation of the sandbox (it has none).
 
-The Theme page opens on this view; the editor of the nine tabs sits folded under it, so every other script that drives it (`check-theme-live`,
-`check-accent-live`, `check-display-live`, `audit-contrast-live`) calls `openThemeAdvanced(page)` from `live-page.mjs` first.
+Settings › Theme opens on the twelve themes; this view is behind « Personnaliser » (`openThemeEditor(page)` from `live-page.mjs` asks for it), and the
+editor of the nine tabs sits folded under it, so every other script that drives it (`check-theme-live`, `check-accent-live`, `check-display-live`,
+`audit-contrast-live`) calls `openThemeAdvanced(page)`, which does both.
 
 ## Skills learned from experience: `scripts/check-skills-learned-live.mjs`
 
