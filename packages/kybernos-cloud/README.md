@@ -191,6 +191,10 @@ to every new chat (user-global file first, then the project's):
 
 ## The footer menu: Upgrade, See plans, a server that does not answer
 
+- **Theme** (the row `menu-display`, signed in or out): its tail names the theme worn (`window.__KB_THEMES__.active()`), and a tap opens the
+  sheet kept by kybernos-mobile. In the phone app it is a row of choices: the general themes and the trade theme worn (two per line then). A
+  choice is `use(id)`: pressed at once, kept until the theme has changed, and a refusal is said under the row. Without the Theme plugin the row
+  speaks of the displays (`window.__KB_MODE__`).
 - **Upgrade** (connected): an entry after the plan row, for a plan that has something above it. It asks the host for the console link on the active
   workspace's plan page (`section: plan`, the call Team settings makes) and the host opens the system browser: nothing is bought from the menu. It is
   not offered on Free (that plan keeps its pill, which opens the in-DSH Upgrade dialog), on the top level of the individual plan or on a paid Team plan
