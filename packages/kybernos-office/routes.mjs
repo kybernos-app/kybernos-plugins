@@ -122,28 +122,38 @@ export function mountRoutes (webServer, host, { log = () => {} }) {
   })
 
   // The editor's own files and the file's bytes, to the sandboxed page. Everything the page may touch is behind the token.
-  webServer.register({ kind: 'prefix', path: ROUTE + '/v', handler: async (req, res) => {
-    try {
-      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
-      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, error: 'method-not-allowed' })
-      const url = new URL(req.url, 'http://127.0.0.1')
-      const rest = url.pathname.slice((ROUTE + '/v').length).replace(/^\//, '')
-      const slash = rest.indexOf('/')
-      const token = slash < 0 ? rest : rest.slice(0, slash)
-      let rel
-      try { rel = slash < 0 ? '' : rest.slice(slash + 1).split('/').map(decodeURIComponent).join('/') } catch (e) { return send(res, 404, { ok: false, error: 'not-found' }) }
-      const headers = { 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Office-Hash' }
-      if (rel === '__file') {
-        const f = await host.bytes(token)
-        if (!f.ok) return send(res, f.status || 404, { ok: false, error: f.code || 'not-found' }, headers)
-        res.writeHead(200, { ...headers, 'Content-Type': 'application/octet-stream', 'Content-Length': f.bytes.length, 'X-Office-Hash': f.hash })
-        return res.end(req.method === 'HEAD' ? undefined : f.bytes)
-      }
-      const r = await host.serve(token, rel)
-      if (!r.ok) return send(res, r.status || 404, { ok: false, error: r.code || 'not-found' }, headers)
-      res.writeHead(200, { ...headers, 'Content-Type': r.type, 'Content-Length': r.body.length })
-      return res.end(req.method === 'HEAD' ? undefined : r.body)
-    } catch (e) { log(`view: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
-  } })
+  // `serveView` is also mounted on DSH's pre-auth `webserver/request` seam (see index.js): from 0.2.3 the engine refuses a
+  // sandboxed frame's sub-resource requests as cross-site before any route runs, so the registered route alone leaves the
+  // editor without its scripts and style sheets.
+  webServer.register({ kind: 'prefix', path: ROUTE + '/v', handler: serveView(host, log) })
   log('routes mounted')
+}
+
+/**
+ * Answers one `GET/HEAD <ROUTE>/v/<token>/…`: the editor's own files, and `__file` (the bytes of the file the token was minted
+ * for). The token is the whole key — 128 random bits held in memory — so this needs no session cookie, which is exactly what a
+ * sandboxed frame cannot send. Every answer carries the CSP that keeps that frame from talking to anybody but this listener.
+ */
+export const serveView = (host, log = () => {}) => async (req, res) => {
+  try {
+    if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+    const url = new URL(req.url, 'http://127.0.0.1')
+    const rest = url.pathname.slice((ROUTE + '/v').length).replace(/^\//, '')
+    const slash = rest.indexOf('/')
+    const token = slash < 0 ? rest : rest.slice(0, slash)
+    let rel
+    try { rel = slash < 0 ? '' : rest.slice(slash + 1).split('/').map(decodeURIComponent).join('/') } catch (e) { return send(res, 404, { ok: false, error: 'not-found' }) }
+    const headers = { 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Office-Hash' }
+    if (rel === '__file') {
+      const f = await host.bytes(token)
+      if (!f.ok) return send(res, f.status || 404, { ok: false, error: f.code || 'not-found' }, headers)
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/octet-stream', 'Content-Length': f.bytes.length, 'X-Office-Hash': f.hash })
+      return res.end(req.method === 'HEAD' ? undefined : f.bytes)
+    }
+    const r = await host.serve(token, rel)
+    if (!r.ok) return send(res, r.status || 404, { ok: false, error: r.code || 'not-found' }, headers)
+    res.writeHead(200, { ...headers, 'Content-Type': r.type, 'Content-Length': r.body.length })
+    return res.end(req.method === 'HEAD' ? undefined : r.body)
+  } catch (e) { log(`view: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
 }

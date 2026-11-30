@@ -29,7 +29,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkKey } from './key-check.mjs'
-import { liveModels, probeModel } from './live-models.mjs'
+import { checkDeclared, liveModels, probeModel } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
 import { origineOK, writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -383,6 +383,25 @@ export const kbLiveMount = (register, services = () => ({}), options = {}) => {
     try { svc = services() || {} } catch (e) { svc = {} }
     const out = await probeModel(body, { settings: svc.settings, credentials: svc.credentials, entry: kbCatalogEntry(typeof body.route === 'string' ? body.route : ''), ...options })
     sendJson(res, ['bad-route', 'bad-model', 'bad-key', 'bad-endpoint'].indexOf(out.error) >= 0 ? 400 : 200, out)
+  } })
+  // What a route declares versus what the provider really lists: the check the engine does not make, and the one that tells a
+  // person « this model is declared but your local server does not have it » before a turn fails on a 404.
+  register({ kind: 'exact', path: '/kybernos-models/models/declared', handler: async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method' }); return }
+    // No exception for a paired phone: it reads the answer of the last scan in /status and asks for no new one.
+    if (kbRefused(req, res)) return
+    const body = await readBody(req)
+    if (!isPlainObject(body)) { sendJson(res, 400, { ok: false, error: 'bad-json' }); return }
+    let svc = {}
+    try { svc = services() || {} } catch (e) { svc = {} }
+    // `{ all: true }` asks every LOCAL route again (the panel's « Check again » button): no external call, no token spent.
+    if (body.all === true) {
+      const out = await kbDeclaredScan(() => svc, { waitMs: 0, ...options })
+      sendJson(res, 200, { ok: true, declared: out })
+      return
+    }
+    const out = await checkDeclared(body, { settings: svc.settings, credentials: svc.credentials, entry: kbCatalogEntry(typeof body.route === 'string' ? body.route : ''), ...options })
+    sendJson(res, ['bad-route', 'bad-key', 'bad-endpoint'].indexOf(out.error) >= 0 ? 400 : 200, out)
   } })
 }
 
@@ -1032,12 +1051,82 @@ const kbScoreLabels = (snapshot, match) => {
   return out
 }
 
+// ── The declared/installed check, at boot ───────────────────────────────────────────────────────────────────────────────────────
+let kbDeclared = null
+// Loopback and the private ranges: a route that answers here costs no token and no API call, so it may be asked at boot.
+// The whole host must match: `localhost.example.com` or `10.1.example.com` is somebody else's machine.
+const KB_LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/i
+const kbIsLocalBase = (baseURL) => {
+  try {
+    const url = new URL(baseURL)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && KB_LOCAL_HOST.test(url.hostname)
+  } catch (e) { return false }
+}
+
+/** `{ route, baseURL, models }` of the routes a profile declares on this machine or the local network. Never throws. */
+export const kbLocalRoutes = async (settings) => {
+  try {
+    if (settings === null || settings === undefined || typeof settings.describe !== 'function') return []
+    let shapes = await settings.describe()
+    if (isPlainObject(shapes) && isPlainObject(shapes.value) && Array.isArray(shapes.value.namespaces)) shapes = shapes.value.namespaces
+    if (!Array.isArray(shapes)) return []
+    const f = shapes.find((x) => isPlainObject(x) && x.ns === 'llm-pi-ai')
+    const providers = f !== undefined && isPlainObject(f.value) && isPlainObject(f.value.providers) ? f.value.providers : null
+    if (providers === null) return []
+    const out = []
+    for (const route of Object.keys(providers)) {
+      const p = providers[route]
+      if (!isPlainObject(p) || typeof p.baseURL !== 'string' || kbIsLocalBase(p.baseURL) !== true) continue
+      out.push({ route, baseURL: p.baseURL, models: Array.isArray(p.models) ? p.models : [] })
+    }
+    return out
+  } catch (e) { return [] }
+}
+
+/**
+ * Reads the profile and asks every local route what it really has, once. The answer is kept for `/kybernos-models/status` and for
+ * the Models panel; a route missing a declared model is also said in one log line. Deferred by `waitMs` so that boot stays fast and
+ * the services are up. A server that does not answer is `reachable: false` — the log says so and claims nothing about its models.
+ * Never throws, never blocks.
+ */
+export const kbDeclaredScan = (services, { waitMs = 2500, fetch: doFetch } = {}) => new Promise((resolve) => {
+  const run = async () => {
+    try {
+      const svc = typeof services === 'function' ? (services() || {}) : (services === undefined || services === null ? {} : services)
+      const routes = await kbLocalRoutes(svc.settings)
+      const checked = []
+      for (const r of routes) {
+        const declared = r.models.map((m) => (isPlainObject(m) && typeof m.id === 'string' ? m.id : (typeof m === 'string' ? m : ''))).filter((x) => x !== '')
+        const out = await checkDeclared({ route: r.route, models: declared }, { settings: svc.settings, credentials: svc.credentials, fetch: doFetch, timeoutMs: 2500 })
+        if (out.ok !== true) continue
+        checked.push({ route: r.route, baseURL: r.baseURL, reachable: out.reachable, declared: out.declared, installed: out.installed, missing: out.missing })
+        if (out.reachable === true && out.missing.length > 0) console.log(`[kybernos-models] ${r.route} : ${out.missing.length} declared model(s) not installed — ${out.missing.join(', ')}`)
+        else if (out.reachable !== true) console.log(`[kybernos-models] ${r.route} : could not ask (${out.why || 'unreachable'}) — nothing said about its models`)
+      }
+      kbDeclared = { at: new Date().toISOString(), routes: checked }
+    } catch (e) { kbDeclared = { at: new Date().toISOString(), routes: [], error: String((e && e.message) || e) } }
+    resolve(kbDeclared)
+  }
+  try {
+    const wait = Math.max(0, Number(waitMs) || 0)
+    const t = setTimeout(run, wait)
+    // A deferred boot timer must not hold the process open; the immediate call a test makes must not be dropped either.
+    if (wait > 0 && t !== null && typeof t.unref === 'function') t.unref()
+  } catch (e) { resolve(null) }
+})
+
 export function apply(ctx) {
   bootedAt = new Date().toISOString()
   try {
     ctx.inject(['webServer'], (hostCtx) => {
       const webServer = kbFenced(hostCtx.get('webServer'))
       const web = hostCtx.get('web')
+      // The check the engine does not make: a model declared in a LOCAL route that the server never pulled is accepted at
+      // selection, and every turn then fails on the provider's own 404, with nothing said at boot. This reads the profile once,
+      // a couple of seconds after the services are up, and asks the local servers only (loopback and private addresses: no
+      // external call, no token spent). A server that is simply off is `reachable: false`, which is never read as « not installed »:
+      // a Mac whose Ollama is not running must not paint every model red.
+      kbDeclaredScan(() => ({ settings: hostCtx.get('settings'), credentials: hostCtx.get('credentials') }))
 
             // Diagnostic: proves that the host half is running and exposes the contract.
       hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/status', handler: async (req, res) => {
@@ -1052,6 +1141,8 @@ export function apply(ctx) {
           annotation: ANNOTATION_FIELDS,
           store: { dir: STORE_DIR, annotations: Object.keys(annotations.models).length, annotationsFile: ANNOTATIONS_FILE },
           modelsDev: { cached: modelsDevCache === null ? 0 : Object.keys(modelsDevCache.byKey || {}).length, file: MODELSDEV_CACHE },
+          // What the local routes declare versus what their servers really list; null until the deferred scan has run.
+          declared: kbDeclared,
           scores: {
             file: SCORES_FILE,
             at: snap === null ? null : snap.at,
