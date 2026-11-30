@@ -6,7 +6,7 @@
 //
 // Pure around its `fs`: `readFile(path) -> string`, `writeFile(path, text, mode)`, `rename(from, to)`, `mkdir(dir)` are injected (the test gives it a map in memory, the host gives it `node:fs`).
 // Nothing here throws: a missing, unreadable or foreign file is « Auto, never chosen ».
-import { cleanDoc, cleanPref } from './mode.mjs'
+import { cleanDoc, cleanPref, cleanThemeId } from './mode.mjs'
 
 export const MODE_FILE = 'mobile-mode.json'
 const MAX_BODY = 1024
@@ -35,7 +35,8 @@ export function writeMode (path, input, fs, now = Date.now) {
   const stamp = input.at
   const at = typeof stamp === 'number' && Number.isFinite(stamp) && stamp >= 0 && stamp <= 8.64e15 ? Math.floor(stamp) : now()
   if (stored.at > at) return { ok: true, applied: false, doc: stored }
-  const doc = { v: 1, pref, at }
+  const theme = pref === 'simple' ? cleanThemeId(input.theme) : null
+  const doc = theme === null ? { v: 1, pref, at } : { v: 1, pref, at, theme }
   try {
     const dir = path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')))
     if (dir !== '') fs.mkdir(dir)

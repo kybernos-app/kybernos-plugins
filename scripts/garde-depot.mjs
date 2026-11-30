@@ -17,10 +17,11 @@ const FONT_PATH = /^packages\/kybernos-theme\/vendor\/figtree\/figtree-latin(-ex
 export const isAllowedFont = (file, size) => FONT_PATH.test(file) && size <= FONT_MAX
 /** Whether the first bytes are a WOFF2's. */
 export const looksLikeWoff2 = (bytes) => bytes.length >= 4 && bytes.toString('latin1', 0, 4) === 'wOF2'
-// The ONE media exception (AGENTS.md rule 4): the cover picture of a shipped theme, a small JPEG (themes-shipped.mjs serves it). Anywhere else a picture
-// is still an error.
+// The first media exception (AGENTS.md rule 4): the cover picture of a shipped theme, a small JPEG (themes-shipped.mjs serves it), and since 2026-11-30
+// the picture of each of the twelve themes of the Theme page (kybernos-theme serves them). Anywhere else a picture is still an error.
 export const COVER_MAX = 160 * 1024
 const COVER_PATH = /^packages\/kybernos-plugin\/themes\/(_next\/[a-z][a-z0-9-]{1,39}|[a-z][a-z0-9-]{1,39}\/cover)\.jpg$/
+const THEME_PAGE_COVER = /^packages\/kybernos-theme\/covers\/(assistant|cowork|creator|edu|sante|immo|droit|fin|com|mkt|dev|recrutement)\.jpg$/
 // The second, decided 2026-10-29 with the sample data and widened the same day (high resolution): the invented pictures a shipped theme's sample rows show,
 // the photographs of its items (a property, a product, a job) and the portraits of its sample people, JPEGs at `themes/<dir>/demo/photos/<name>.jpg`, made by
 // scripts/theme-photos.mjs. Each is at most PHOTO_WIDTH_MAX px wide and PHOTO_MAX heavy; a theme holds PHOTOS_PER_THEME of them at most (photographs and
@@ -49,7 +50,7 @@ export const jpegSize = (bytes) => {
   return null
 }
 /** A tracked file that may be a picture: a shipped theme's cover (`themes/<dir>/cover.jpg`) or a next trade's (`themes/_next/<id>.jpg`), at most COVER_MAX. */
-export const isAllowedCover = (file, size) => COVER_PATH.test(file) && size <= COVER_MAX
+export const isAllowedCover = (file, size) => (COVER_PATH.test(file) || THEME_PAGE_COVER.test(file)) && size <= COVER_MAX
 /** The cover of a theme folder a stranger installs (its own `cover.jpg`, at its root), at most COVER_MAX: the same exception, seen from inside the folder. */
 export const isThemeCover = (rel, size) => rel === 'cover.jpg' && size <= COVER_MAX
 /** Whether the first bytes are a JPEG's (a renamed GIF is not a cover). */

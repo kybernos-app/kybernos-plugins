@@ -305,9 +305,16 @@ export async function goToSettingsPage(page, label, opts = {}) {
   return false
 }
 
-/** The Theme page opens on its simple view (the look studio); the editor of the nine tabs, with the mode cards, the shipped themes and the tabs, sits folded under it.
- *  Opens that editor and waits until its tabs are drawn, so a script can reach them. Resolves true when they are. */
+/** Settings › Theme opens on the twelve themes; the editor (the studio and what is folded under it) is behind « Personnaliser ». Asks for it with the window event the
+ *  settings search sends, and waits until it is drawn. Resolves true when it is. */
+export async function openThemeEditor(page) {
+  return (await waitFor(page, `(() => { if (document.querySelector('.kbth-page')) return true; if (document.querySelector('[data-kb="theme-hub"]')) window.dispatchEvent(new CustomEvent('kb-theme-editor')); return false })()`, 15000)) !== null
+}
+
+/** The editor opens on its simple view (the look studio); the editor of the nine tabs, with the mode cards, the shipped themes and the tabs, sits folded under it.
+ *  Opens both and waits until the tabs are drawn, so a script can reach them. Resolves true when they are. */
 export async function openThemeAdvanced(page) {
+  await openThemeEditor(page)
   await page.evalJs(`(() => { const d = document.querySelector('[data-kb="theme-classic"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')) } })()`, 5000)
   return (await waitFor(page, `(() => { const d = document.querySelector('[data-kb="theme-classic"]'); const t = d && d.querySelector('.kbth-adv-tab'); return !!d && d.open && !!t && t.getBoundingClientRect().width > 0 })()`, 8000)) !== null
 }

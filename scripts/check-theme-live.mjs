@@ -376,8 +376,8 @@ const openTheme = async ({ fresh = false, settle = true } = {}) => {
       if (opened) await sleep(800)
     }
     if (!opened) await flow.openSettings(THEME_LABELS)
-    if (await until(() => val(`!!document.querySelector('.kbth-page')`), 5000)) {
-      // The page opens on its simple view; the editor this script drives (the nine tabs, the shipped themes, the mode cards) is folded under it.
+    if (await until(() => val(`!!document.querySelector('.kbth-page, [data-kb="theme-hub"]')`), 5000)) {
+      // The page opens on the themes; the editor this script drives (the nine tabs, the shipped themes, the mode cards) is behind « Personnaliser » and folded.
       await openThemeAdvanced(page)
       try { await page.send('Page.bringToFront', {}); await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }) } catch (e) { /* not available */ }
       if (settle && !(await settleMode())) throw new Error('the native mode never settled on "' + startMode + '" (nothing is clicked): ' + JSON.stringify({ ui: await modeInfo(), stored: storedUi(), level: (await store() || {}).level }))

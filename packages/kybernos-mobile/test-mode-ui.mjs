@@ -53,7 +53,7 @@ const makeDoc = () => {
   doc.removeEventListener = (ev, fn) => { const i = listeners.findIndex((l) => l.ev === ev && l.fn === fn); if (i >= 0) listeners.splice(i, 1) }
   doc.key = (key) => { let stopped = false; for (const l of listeners.slice()) if (l.ev === 'keydown') l.fn({ key, stopPropagation () { stopped = true }, preventDefault () {} }); return stopped }
   const attrs = {}; const classes = new Set()
-  doc.documentElement = { attrs, classes, setAttribute: (k, v) => { attrs[k] = String(v) }, getAttribute: (k) => (attrs[k] === undefined ? null : attrs[k]), classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } }
+  doc.documentElement = { attrs, classes, setAttribute: (k, v) => { attrs[k] = String(v) }, getAttribute: (k) => (attrs[k] === undefined ? null : attrs[k]), removeAttribute: (k) => { delete attrs[k] }, classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } }
   return doc
 }
 const makeWin = ({ ua = 'Mozilla/5.0 (Macintosh)', touch = 0, coarse = false, stored = null, host = undefined, fetchImpl } = {}) => {
@@ -181,6 +181,26 @@ console.log('the seam: a change of mode')
   const p = seam.set('simple')
   await tick(); await fire(1500); await p
   check('and Creator back to Assistant reloads too', calls.reload === 1)
+}
+{
+  // a trade theme travels with the Simple choice: from Assistant to a trade the display is the same, so the page stays
+  const { win } = makeWin({ stored: { v: 1, pref: 'simple', at: 5 } })
+  t.bootMode(win)
+  const calls = { reload: 0 }
+  const seam = t.buildModeSeam(win, { shellMode: () => false, reload: () => { calls.reload += 1 } })
+  const html = () => win.document.documentElement.getAttribute('data-kb-theme-id')
+  const choose = async (pref, extra) => { const p = seam.set(pref, extra); await tick(); await fire(1500); return p }
+  await choose('simple', { theme: 'droit' })
+  check('a theme goes with a Simple choice: kept in the page, sent to the host, said on <html>, in the state, and no reload', seam.state().theme === 'droit' && html() === 'droit' && JSON.parse(win.store.get('kybernos.mode.v1')).theme === 'droit' && JSON.parse(win.fetched.at(-1).init.body).theme === 'droit' && calls.reload === 0, { state: seam.state(), calls })
+  await choose('simple')
+  check('a Simple choice without one takes it off', seam.state().theme === undefined && html() === null && JSON.parse(win.store.get('kybernos.mode.v1')).theme === undefined)
+  await choose('simple', { theme: '<x>' })
+  check('a word that is not a theme id is not kept', html() === null && !/theme/.test(win.fetched.at(-1).init.body))
+  await choose('simple', { theme: 'edu' })
+  await choose('complete', { theme: 'edu' })
+  const kept = JSON.parse(win.store.get('kybernos.mode.v1'))
+  t.bootMode(win) // what the reload does
+  check('Cowork wears none, whatever is passed: nothing kept, nothing sent, nothing on the redrawn page', kept.pref === 'complete' && kept.theme === undefined && !/theme/.test(win.fetched.at(-1).init.body) && html() === null, { kept, html: html() })
 }
 {
   // a host that never answers does not hold the switch

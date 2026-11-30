@@ -23,6 +23,7 @@
 //        nothing is fetched from a CDN
 //   GET      /kybernos-theme/vendor/figtree/<file>.woff2   the four files of Figtree, the default
 //        font (vendor/figtree/, SIL OFL 1.1), served locally: no request to a font service
+//   GET      /kybernos-theme/covers/<id>.jpg   the picture of each of the twelve themes (covers/)
 //   (at start) the `loader` and `loading-text` skills are copied into
 //        <dsh home>/skills (see seed-skills.mjs)
 //
@@ -82,6 +83,10 @@ export const SKILLS_DIR = join(here, 'skills')
 export const GALLERY_FILE = join(here, 'gallery.json')
 export const THEMES_KEYS_FILE = join(here, 'themes-pubkey.json')
 export const SEEDED_SKILLS = ['loader', 'loading-text']
+/** The ids of the twelve themes (the page's catalogue, client.js THEMES): one picture and one exact route each. */
+export const THEME_IDS = ['assistant', 'cowork', 'creator', 'edu', 'sante', 'immo', 'droit', 'fin', 'com', 'mkt', 'dev', 'recrutement']
+export const COVERS_DIR = join(here, 'covers')
+export const COVER_ROUTES = THEME_IDS.map((id) => ({ id, path: '/kybernos-theme/covers/' + id + '.jpg', file: join(COVERS_DIR, id + '.jpg') }))
 export const ROUTES = { store: '/kybernos-theme/loader-store', presets: '/kybernos-theme/preset-store', gallery: '/kybernos-theme/gallery', boot: '/kybernos-theme/boot', lottie: '/kybernos-theme/vendor/lottie.js' }
 export const FIGTREE_DIR = join(here, 'vendor', 'figtree')
 /** The font routes, one exact route per file (the names are the route table: nothing else of the folder is reachable). */
@@ -164,7 +169,7 @@ const registrySeam = () => { try { const r = globalThis[Symbol.for('kybernos.reg
 /** Tells the registry what `kybernos/theme#theme` is. A missing registry, or a throwing one, is never a reason not to serve. */
 export const tellThemePoint = () => { try { const r = registrySeam(); if (r !== null) r.definePoint(THEME_POINT) } catch (e) { logError('theme point not declared', e) } }
 
-// ── the vendored files: the Lottie runtime and the default font ──────────────────
+// ── the files served as they are: the Lottie runtime, the default font, the theme pictures ──
 const vendorCache = new Map()
 const etagMatches = (header, etag) => typeof header === 'string' && header.split(',').some((t) => {
   const v = t.trim().replace(/^W\//, '')
@@ -198,6 +203,7 @@ function serveVendor(req, res, file, type, missing) {
 }
 export const serveLottie = (req, res, file = LOTTIE_FILE) => serveVendor(req, res, file, 'application/javascript; charset=utf-8', 'lottie runtime not found')
 export const serveFont = (req, res, file) => serveVendor(req, res, file, 'font/woff2', 'font file not found')
+export const serveCover = (req, res, file) => serveVendor(req, res, file, 'image/jpeg', 'theme picture not found')
 
 // ── the boot sheet ─────────────────────────────────────────────────────────────
 // The CSS text of the last snapshot the browser half posted (read from disk on the first index render, then kept).
@@ -258,6 +264,7 @@ function mountRoutes(ctx, webServerSvc) {
   }), 'kybernos-theme: route boot')
   mount(ROUTES.lottie, (req, res) => serveLottie(req, res), 'kybernos-theme: route vendor lottie')
   for (const font of FIGTREE_ROUTES) mount(font.path, (req, res) => serveFont(req, res, font.file), 'kybernos-theme: route font ' + font.name)
+  for (const cover of COVER_ROUTES) mount(cover.path, (req, res) => serveCover(req, res, cover.file), 'kybernos-theme: route cover ' + cover.id)
 }
 
 function seedOwnSkills() {

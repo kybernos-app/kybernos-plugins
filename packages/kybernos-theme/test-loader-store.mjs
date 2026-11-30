@@ -13,7 +13,7 @@ import {
   createLoaderStore, handleLoaderStore, serveLoaderStore, sanitizeLoader, sanitizeSettings, sanitizeWords, svgProblem, decodeEntities,
   LIMITS, MAX_BODY_BYTES, DEFAULT_SETTINGS,
 } from './loader-store.mjs'
-import { apply, bootSheetRows, resetBootSheet, resolveDshHome, sameOriginLax, sameOriginStrict, serveLottie, serveFont, FIGTREE_ROUTES, LOTTIE_FILE, ROUTES, SEEDED_SKILLS, SKILLS_DIR } from './index.js'
+import { apply, bootSheetRows, resetBootSheet, resolveDshHome, sameOriginLax, sameOriginStrict, serveLottie, serveFont, COVER_ROUTES, FIGTREE_ROUTES, LOTTIE_FILE, ROUTES, SEEDED_SKILLS, SKILLS_DIR } from './index.js'
 import { writeBoot } from './boot-store.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -646,9 +646,9 @@ console.log('host plugin (index.js) with a fake ctx')
     try { apply(ctx) } catch (e) { threw = e }
     check('apply does not throw', threw === null)
     check('it waits for the webServer service (ctx.inject([\'webServer\']))', JSON.stringify(ctx.injected) === JSON.stringify(['webServer']))
-    check('it registers exactly nine exact routes (loader store, theme library, gallery, boot sheet, Lottie, the four files of the default font)', registered.length === 9 && registered.every((r) => r.kind === 'exact' && typeof r.handler === 'function') && registered.map((r) => r.path).sort().join() === [ROUTES.boot, ROUTES.gallery, ROUTES.lottie, ROUTES.presets, ROUTES.store, ...FIGTREE_ROUTES.map((f) => f.path)].sort().join(), JSON.stringify(registered.map((r) => r.path)))
+    check('it registers exactly twenty-one exact routes (loader store, theme library, gallery, boot sheet, Lottie, the four files of the default font, the twelve pictures of the Theme page)', registered.length === 21 && COVER_ROUTES.length === 12 && registered.every((r) => r.kind === 'exact' && typeof r.handler === 'function') && registered.map((r) => r.path).sort().join() === [ROUTES.boot, ROUTES.gallery, ROUTES.lottie, ROUTES.presets, ROUTES.store, ...FIGTREE_ROUTES.map((f) => f.path), ...COVER_ROUTES.map((c) => c.path)].sort().join(), JSON.stringify(registered.map((r) => r.path)))
     check('the paths are the documented ones', ROUTES.store === '/kybernos-theme/loader-store' && ROUTES.presets === '/kybernos-theme/preset-store' && ROUTES.gallery === '/kybernos-theme/gallery' && ROUTES.boot === '/kybernos-theme/boot' && ROUTES.lottie === '/kybernos-theme/vendor/lottie.js')
-    check('each registration goes through ctx.effect, with a label (nine routes and the boot sheet)', effects.length === 10 && effects.every((l) => typeof l === 'string' && l.startsWith('kybernos-theme:')), effects.join())
+    check('each registration goes through ctx.effect, with a label (twenty-one routes and the boot sheet)', effects.length === 22 && effects.every((l) => typeof l === 'string' && l.startsWith('kybernos-theme:')), effects.join())
 
     const store = registered.find((r) => r.path === ROUTES.store).handler
     let res = await send(store, { method: 'POST', headers: sameOrigin, body: { op: 'put-loader', loader: rec({ id: 'host1' }) } })
@@ -772,11 +772,11 @@ console.log('host plugin (index.js) with a fake ctx')
     threw = null
     try { apply(boom.ctx) } catch (e) { threw = e }
     check('a register that throws does not escape apply', threw === null && errors.length >= 1, errors.join(' | '))
-    check('… each route is tried on its own (all nine reported)', errors.filter((e) => /not mounted/.test(e)).length === 9, errors.join(' | '))
+    check('… each route is tried on its own (all twenty-one reported)', errors.filter((e) => /not mounted/.test(e)).length === 21, errors.join(' | '))
     const first = fakeCtx({ throwOn: (r) => r.path === ROUTES.store })
     threw = null
     try { apply(first.ctx) } catch (e) { threw = e }
-    check('one failing route does not stop the others', threw === null && first.registered.length === 8 && first.registered.every((r) => r.path !== ROUTES.store) && first.registered.some((r) => r.path === ROUTES.lottie))
+    check('one failing route does not stop the others', threw === null && first.registered.length === 20 && first.registered.every((r) => r.path !== ROUTES.store) && first.registered.some((r) => r.path === ROUTES.lottie))
     threw = null
     try { apply(fakeCtx({ injectThrows: true }).ctx) } catch (e) { threw = e }
     check('ctx.inject throwing does not escape apply', threw === null)

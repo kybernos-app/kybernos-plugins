@@ -2257,6 +2257,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           if (pref === 'advanced') pref = 'complete'
           if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
           out.pref = pref
+          // the theme a Simple choice wears (a trade theme of the Theme plugin): said on <html> so its menu is known at the first paint
+          var theme = pref === 'simple' && typeof doc.theme === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(doc.theme) ? doc.theme : ''
+          if (theme !== '') root.setAttribute('data-kb-theme-id', theme); else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-kb-theme-id')
           var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
           var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
           var touch = false
@@ -2274,6 +2277,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const MODE_PATH = '/kybernos-mobile/mode'
       const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
       const MODE_WORD = (v) => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; const x = w === 'advanced' ? 'complete' : w; return MODE_PREFS.indexOf(x) >= 0 ? x : null }
+      /** The theme id a Simple choice may carry (mode.mjs `cleanThemeId`). */
+      const MODE_THEME = (v) => (typeof v === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(v) ? v : null)
       /** The preset on screen, from a state: `creator` is a Simple page chosen as Creator, else the page's mode. */
       const displayOf = (s) => (s.pref === 'creator' ? 'creator' : s.mode)
       /** The presets « Display » offers: the Theme's list (`window.__KB_THEME_LOCKED__.display()`), else the two every build has. `mode` is the value kept. */
@@ -2317,7 +2322,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           if (mode !== 'simple' && mode !== 'complete') { const r = bootMode(win); return { pref: r.pref, mode: r.mode, source: r.source, busy } }
           const pref = MODE_WORD(attr('data-kb-mode-pref')) || 'auto'
           const source = attr('data-kb-mode-source') || 'default'
-          return { pref, mode, source, busy }
+          const theme = MODE_THEME(attr('data-kb-theme-id'))
+          return theme === null ? { pref, mode, source, busy } : { pref, mode, source, busy, theme }
         }
         const emit = () => {
           for (const f of Array.from(subs)) { try { f() } catch (e) { /* a listener failed: the others still hear */ } }
@@ -2335,18 +2341,20 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         }
         /** The word the shell keeps for this choice: its own « advanced » is our Complete. Auto is what Auto means on THIS device. */
         const shellWord = (pref) => (wouldBe(pref).mode === 'simple' ? 'simple' : 'advanced')
-        const set = (value) => {
+        const set = (value, extra) => {
           const pref = MODE_WORD(value)
           if (pref === null || busy) return Promise.resolve(false)
           const before = read()
           const after = wouldBe(pref)
           const at = Date.now()
-          try { win.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, pref, at })) } catch (e) { /* the host's copy still keeps it */ }
+          const theme = pref === 'simple' && extra !== null && typeof extra === 'object' ? MODE_THEME(extra.theme) : null
+          const doc = theme === null ? { pref, at } : { pref, at, theme }
+          try { win.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, ...doc })) } catch (e) { /* the host's copy still keeps it */ }
           busy = true
           emit()
           let post = Promise.resolve(null)
           try {
-            post = Promise.resolve(win.fetch(MODE_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref, at }), keepalive: true })).catch(() => null)
+            post = Promise.resolve(win.fetch(MODE_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(doc), keepalive: true })).catch(() => null)
           } catch (e) { post = Promise.resolve(null) }
           let waitTimer = null
           const wait = Promise.race([post, new Promise((r) => { waitTimer = later(r, 1500) })])
@@ -2360,7 +2368,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
             }
             if (after.mode === before.mode) {
               // nothing to reload: the same mode, another word for it (Auto → Simple on a phone that is already Simple)
-              try { const r = root(); r.setAttribute('data-kb-mode-pref', pref); r.setAttribute('data-kb-mode-source', after.source) } catch (e) { /* no root */ }
+              try { const r = root(); r.setAttribute('data-kb-mode-pref', pref); r.setAttribute('data-kb-mode-source', after.source); if (theme === null) r.removeAttribute('data-kb-theme-id'); else r.setAttribute('data-kb-theme-id', theme) } catch (e) { /* no root */ }
               busy = false
               emit()
               try { hooks.shellMode(shellWord(pref)) } catch (e) { /* the shell keeps its own word */ }
@@ -2504,7 +2512,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           try {
             const host = window.__KB_MODE_HOST__
             const mine = JSON.parse(window.localStorage.getItem(MODE_STORE_KEY) || 'null')
-            if (host !== undefined && host !== null && MODE_WORD(host.pref) !== null && !(mine !== null && typeof mine === 'object' && Number(mine.at) > Number(host.at))) window.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, pref: MODE_WORD(host.pref), at: Number(host.at) || 0 }))
+            if (host !== undefined && host !== null && MODE_WORD(host.pref) !== null && !(mine !== null && typeof mine === 'object' && Number(mine.at) > Number(host.at))) window.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, pref: MODE_WORD(host.pref), at: Number(host.at) || 0, ...(MODE_THEME(host.theme) === null ? {} : { theme: host.theme }) }))
           } catch (e) { /* no storage */ }
           try { window.__KB_MODE__ = seam } catch (e) { /* frozen window */ }
           // the palette: ⌘K's box lists these when a word matches (the array is shared with whoever else registers commands)

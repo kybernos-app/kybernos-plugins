@@ -2461,12 +2461,9 @@ if (React === null) {
     globalThis.document.documentElement = { setAttribute: (k, v) => ap.push(k + '=' + v), removeAttribute: (k) => ap.push('-' + k) }
     real.appliquerEffets({ ...real.DEF, cbSafe: true })
     check('turning the palette on marks the root so the CSS can swap the ink', ap.includes('data-kbth-cb=1'))
-    // The Assistant display (owner, 2026-11-26): the page is one choice of three; presets, gallery and editor stay in Cowork
+    // The editor is the same in every display: the Assistant display's own page became the themes page (test-themes.mjs), 2026-11-30
     globalThis.document.documentElement = { getAttribute: (k) => (k === 'data-kb-mode' ? 'simple' : null), classList: { contains: () => false }, setAttribute: () => {}, removeAttribute: () => {} }
-    const asst = render({ ...real.DEF, mode: 'dark' })
-    check('Theme in Assistant: three rows (System, Light, Dark), the stored one ticked, and no preset, gallery or editor', /data-kb="theme-assistant"/.test(asst) && [...asst.matchAll(/data-kb="theme-assistant-mode" data-mode="([a-z]+)"/g)].map((m) => m[1]).join() === 'system,light,dark' && (asst.match(/role="radio" aria-checked="true"[^>]*data-mode="dark"/g) || []).length === 1 && !/theme-pres-|theme-preset|kbth-adv-tabs|kbth-pr-tiles/.test(asst) && />(System|Système)</.test(asst), asst.slice(0, 400))
-    globalThis.document.documentElement = { getAttribute: (k) => (k === 'data-kb-mode' ? 'complete' : null), classList: { contains: () => false }, setAttribute: () => {}, removeAttribute: () => {} }
-    check('...and Cowork keeps the full Theme page', !/data-kb="theme-assistant"/.test(render({ ...real.DEF, mode: 'dark' })))
+    check('the editor behind « Personnaliser » is the full one under Assistant too (a trade theme is Assistant with a look)', /data-kb="theme-classic"/.test(render({ ...real.DEF, mode: 'dark' })))
     globalThis.document.documentElement = prevDe2
   }
   // Export block: the format segment must change what the preview shows.
@@ -2571,7 +2568,7 @@ if (React === null) {
     const names = [real.SKINS[0].name, real.WPS[1].name, real.FONTS[0].name, real.TOKMAP[0][1]]
     LANG = 'kybernos'
     const namesFr = [real.SKINS[0].name, real.WPS[1].name, real.FONTS[0].name, real.TOKMAP[0][1]]
-    check('the names of the data tables are read when drawn, in the language of the page (not frozen at load)', names.join() === 'Kybernos default,OLED black,Kybernos (default),Base background' && namesFr.join() === 'Défaut Kybernos,Noir OLED,Kybernos (défaut),Fond de base', [names, namesFr])
+    check('the names of the data tables are read when drawn, in the language of the page (not frozen at load)', names.join() === 'Pure (Codex),OLED black,Figtree (Kybernos),Base background' && namesFr.join() === 'Épuré (Codex),Noir OLED,Figtree (Kybernos),Fond de base', [names, namesFr])
     LANG = 'kybernos'
   }
 
