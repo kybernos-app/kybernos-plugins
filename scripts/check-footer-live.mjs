@@ -180,7 +180,9 @@ const interceptor = async () => {
     const path = new URL(p.request.url).pathname
     const a = answerFor(path, p.request)
     if (a === null) { page.send('Fetch.continueRequest', { requestId: p.requestId }); return }
-    page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: body64(a.body) })
+    const go = () => page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: body64(a.body) })
+    // An answer may ask to be late (a team's DSH takes a moment to start).
+    if (a.delay > 0) setTimeout(go, a.delay); else go()
   })
 }
 
@@ -459,8 +461,8 @@ try {
     const list = await entries('.kbfp-menu')
     // `teams-sep` is the rule under the teams block (a hook since step 6 part 3, so that the phone's preset can hide it with the teams): not an entry of the skeleton.
     // Two spaces here, so the list is the top of the menu itself (its rows are `space-row`, not entries); from four spaces the top row is the `switch` entry (« Teams menu » below).
-    check('the menu keeps its skeleton: the spaces, plan, Team settings, Account, Referral, Appearance, Display, Language, Settings, Website, Help, Feedback, Log out',
-      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'account', 'referral', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
+    check('the menu keeps its skeleton: the spaces, plan, Team settings, My subscription, Account, Referral, Appearance, Display, Language, Settings, Website, Help, Feedback, Log out',
+      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'subscription', 'account', 'referral', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
     check('the plan row shows « Free » and Upgrade', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
     await sleep(300)
     await shot('7-connected-menu')
@@ -853,6 +855,7 @@ try {
     // section never drawn, is made again (the dialog opened first when it is not there), up to three times.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (attempt > 0 && !(await settingsOpen())) await openDshSettings()
+      await showAllSettingsPages(page) // the reload folded the navigation again
       await openCell('kybernos-local')
       if ((await waitFor(page, `document.querySelector('[data-kb="ky-section"]') !== null`, 8000)) !== null) break
     }
@@ -1155,7 +1158,7 @@ try {
     await sleep(500) // the rows' head counts come from the summary the menu reads when it opens
     const frCard = await cardOf()
     const frRows = await rowsOf('.kbfp-menu')
-    check('French: the card says « Équipe », « Toi », « Sur 5 heures », « Revient dans environ 3 h » and has « Gérer » and « Recharger »', frCard !== null && frCard.rows[0].label === 'Équipe' && frCard.rows[1].label === 'Toi' && /Sur 5 heures/.test(frCard.rows[1].note) && /Revient dans environ 3.h/.test(frCard.rows[0].note) && /Gérer/.test(frCard.text) && /Recharger/.test(frCard.text), frCard)
+    check('French: the card says « Équipe », « Toi », « Sur 5 heures », « Revient dans environ 3 h » and has « Gérer » and « Ajouter du budget »', frCard !== null && frCard.rows[0].label === 'Équipe' && frCard.rows[1].label === 'Toi' && /Sur 5 heures/.test(frCard.rows[1].note) && /Revient dans environ 3.h/.test(frCard.rows[0].note) && /Gérer/.test(frCard.text) && /Ajouter du budget/.test(frCard.text), frCard)
     check('French: the rows say « Équipe · Admin · 6 membres »', frRows.some((r) => r.sub === 'Équipe · Admin · 6 membres'), frRows)
     await shot('t-fr-plan-full')
     await val(`(() => { window.__KB_LANG_RESOLVE__ = window.__kbLangBefore; delete window.__kbLangBefore })()`)
