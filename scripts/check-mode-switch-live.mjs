@@ -11,7 +11,7 @@
 //   B  a touch phone in a browser (no `KybernosHost`): Auto = Simple from touch, the account menu's Display row opens the sheet, a choice reloads and is kept.
 //   C  a computer (1400 px, a mouse): Auto = Complete; the sheet is a centred dialog; choosing Simple reloads Simple with the NAVIGATION preset but not the phone's layout (the web is not a mobile
 //      preset); a narrow window with a mouse is still Complete, and resizing never re-resolves.
-//   D  the palette: ⌘K lists « Display… » and one command per choice; a command runs after the dialog closed.
+//   D  the palette: ⌘K lists « Theme… » and one command per general theme; a command runs after the dialog closed.
 //   E  French: the sheet, the row and the palette speak French; light and dark: the sheet is legible in both.
 // Exit 0: every check passed, 1: a check failed, 3: not run (no GUI, or not the sandbox).
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -175,7 +175,7 @@ try {
   await shot('B1-account-menu')
   await click('[data-kb="menu-display"]')
   await sleep(600)
-  check('a tap closes the menu and opens the sheet « Display »', (await visible(SHEET)) === true && (await exists('[data-kb="menu-display"]')) === false)
+  check('a tap closes the menu and opens the sheet « Theme »', (await visible(SHEET)) === true && (await exists('[data-kb="menu-display"]')) === false)
   const rd = await radios()
   check('three radios, Auto checked, Auto says what it means now', Array.isArray(rd) && rd.map((r) => r[0]).join() === 'mode-auto,mode-simple,mode-complete' && rd[0][1] === 'true' && (await text('[data-kb="mode-now"]')) !== null && /Simple/.test(await text('[data-kb="mode-now"]')), rd)
   const sheetBox = await ev(`(() => { const p = document.querySelector('${SHEET} [role="dialog"]'); const b = p.getBoundingClientRect(); return { left: b.left, right: b.right, bottom: b.bottom, w: b.width, vh: innerHeight, role: p.getAttribute('role'), modal: p.getAttribute('aria-modal'), focus: document.activeElement && document.activeElement.getAttribute('role') } })()`)
@@ -221,13 +221,13 @@ try {
   check('...while the phone\'s layout is not: no drawer cross, no burger drawn, the full-width window keeps the computer\'s sidebar', (await exists('.kbmob-drawerclose')) === false && (await visible(BURGER)) === false && (await visible('[data-slot="sidebar"]')) !== undefined && (await state()).width === 1400)
   await shot('C2-simple-desktop')
 
-  section('D. The palette (⌘K): « Display… » and one command per choice')
+  section('D. The palette (⌘K): « Theme… » and one command per general theme')
   await key('k', 'KeyK', 75, 2)
   check('⌘K / Ctrl+K opens the search dialog', (await waitFor(page, `!!document.querySelector('[data-kb="search-dialog"]')`, 5000)) !== null)
   await ev(`(() => { const i = document.querySelector('[data-kb="search-input"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'display'); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   await sleep(900)
   const cmds = await ev(`[...document.querySelectorAll('[data-kb="search-dialog"] [data-act="result"]')].map((b) => b.textContent.slice(0, 40))`)
-  check('four commands are found by « display »: the sheet and one per choice', Array.isArray(cmds) && cmds.length >= 4 && cmds.filter((t) => /Display/.test(t)).length >= 4, cmds)
+  check('four commands are found by « display »: the sheet and one per choice', Array.isArray(cmds) && cmds.length >= 4 && cmds.filter((t) => /Theme/.test(t)).length >= 4, cmds)
   check('they sit in a group of their own, first', /Commands/.test((await ev(`(document.querySelector('[data-kb="search-dialog"] .kbsr-grp') || {}).textContent || ''`)) || ''))
   await shot('D1-palette')
   await key('Enter', 'Enter', 13)
@@ -252,7 +252,7 @@ try {
   check('the account row is « Affichage », its tail « Auto »', typeof rowFr === 'string' && /Affichage/.test(rowFr) && /Auto/.test(rowFr), rowFr)
   await click('[data-kb="menu-display"]'); await sleep(600)
   const frs = await radios()
-  check('the sheet speaks French: title, the three choices (Complet), the note', (await text('#kbmob-mode-title')) === 'Affichage' && Array.isArray(frs) && /Complet/.test(frs[2][2]) && /rien perdre/.test((await text(SHEET)) || ''), frs)
+  check('the sheet speaks French: title, the three choices (Complet), the note', (await text('#kbmob-mode-title')) === 'Thème' && Array.isArray(frs) && /Complet/.test(frs[2][2]) && /rien perdre/.test((await text(SHEET)) || ''), frs)
   await shot('E1-sheet-fr')
   await key('Escape', 'Escape', 27)
   for (const scheme of ['dark', 'light']) {

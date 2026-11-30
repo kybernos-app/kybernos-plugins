@@ -2239,8 +2239,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // ═══ The display mode: Auto, Simple, Complete (owner's list items 35, 36, 37; mode.mjs says it all) ═════════════════════════════════
       // ONE mode with two effects (the navigation preset and the technical view), resolved once per load in the page head (`kb-simple` on <html>, `data-kb-mode`), kept per ACCOUNT by the host
       // (`/kybernos-mobile/mode`, written here) with a copy in this page's storage. This block is the seam other bundles read (`window.__KB_MODE__`) and the two places this bundle draws it: the
-      // segment at the foot of the phone's drawer and the sheet « Display » (the account menu's row opens it, so does the ⌘K palette). The resolver below is a marked copy of mode.mjs `bootMode`
-      // (a page that refuses the head's inline script still gets its mode; test-mode.mjs keeps the two texts equal).
+      // sheet « Theme » (the account menu's row opens it, so does the ⌘K palette). The resolver below is a marked copy of mode.mjs `bootMode`
+      // (a page that refuses the head's inline script still gets its mode; test-mode.mjs keeps the two texts equal). A choice is a theme where the Theme plugin runs (`window.__KB_THEMES__`).
       // <kb-mode>
       // <kb-mode-boot>
       const bootMode = function (w) {
@@ -2292,16 +2292,46 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }]
       }
       const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : (mode === 'creator' ? 'Creator' : mode) }
-      /** What the person reads, in the page's language: the name of a preset and the line under it. */
+      /** What the person reads, in the page's language. One word for a display, a field of work and a look: « Thème ». */
       const modeText = (id) => ({
-        display: kt('Affichage', 'Display'),
+        title: kt('Thème', 'Theme'),
         simpleSub: kt('Menu court, sans le raisonnement.', 'Short menu, no thinking shown.'),
         completeSub: kt('Menu complet, toutes les étapes.', 'Full menu, all steps.'),
         creatorSub: kt('Menu court, avec les créations.', 'Short menu, with Creations.'),
-        now: (m) => kt('Actuellement : ', 'Currently: ') + displayName(m),
-        note: kt('Changer d’affichage ne fait rien perdre.', 'Switching display loses nothing.'),
-        reloading: kt('Rechargement…', 'Reloading…')
+        tradeSub: kt('Menu court, conseils pour ton métier.', 'Short menu, advice for your line of work.'),
+        now: (name) => kt('Actuellement : ', 'Currently: ') + name,
+        note: kt('Changer de thème ne fait rien perdre.', 'Switching theme loses nothing.'),
+        reloading: kt('Rechargement…', 'Reloading…'),
+        refused: kt('Le thème n’a pas changé. Réessaie.', 'The theme did not change. Try again.'),
+        advice: kt('Les conseils à Kaby n’ont pas changé.', 'Kaby’s advice did not change.'),
+        all: kt('Tous les thèmes', 'All themes')
       })[id]
+      /** The Theme plugin's seam (`window.__KB_THEMES__`), or null. Where it is, a choice made here is a theme: its menu, look and advice move with the display. */
+      const themesOf = (win) => { try { const t = win.__KB_THEMES__; return t !== undefined && t !== null && t.v === 1 && typeof t.list === 'function' && typeof t.active === 'function' && typeof t.use === 'function' ? t : null } catch (e) { return null } }
+      /** The theme each display is, by the value the display keeps. */
+      const THEME_OF_DISPLAY = Object.freeze({ simple: 'assistant', complete: 'cowork', creator: 'creator' })
+      /** The name of what is on screen: the theme's where the Theme plugin runs, else the display's. */
+      const wornName = (win, s) => { try { return themesOf(win).active().name } catch (e) { return displayName(displayOf(s)) } }
+      /**
+       * What the sheet offers, in order: `[{ act, name, sub, checked, take }]`. With the Theme plugin: the three general themes, and the trade theme being worn
+       * (the others are on the Theme page). Without it: the displays. `take()` answers a promise of `{ ok, field? }`; null when there is nothing to change.
+       */
+      const sheetChoices = (win, seam) => {
+        const s = seam.state()
+        const themes = themesOf(win)
+        if (themes !== null) {
+          try {
+            const on = themes.active().id
+            const out = themes.list().filter((t) => t.kind === 'general' || t.id === on).map((t) => {
+              const mode = Object.keys(THEME_OF_DISPLAY).find((m) => THEME_OF_DISPLAY[m] === t.id)
+              return { act: mode === undefined ? 'theme-' + t.id : 'mode-' + mode, name: t.name, sub: modeText(mode === undefined ? 'tradeSub' : mode + 'Sub'), checked: t.id === on, take: t.id === on ? null : () => themes.use(t.id) }
+            })
+            if (out.length > 0) return out
+          } catch (e) { /* a seam that does not answer: the displays */ }
+        }
+        // A choice kept as « auto » shows the preset it gives on this device.
+        return displayList().map((d) => ({ act: 'mode-' + d.mode, name: d.name, sub: modeText(d.mode + 'Sub'), checked: displayOf(s) === d.mode, take: d.mode === s.pref ? null : () => Promise.resolve(seam.set(d.mode)).then((ok) => ({ ok: ok === true })) }))
+      }
       /**
        * The seam. `win` is the window; `hooks` = `{ shellMode(mode) -> true when the shell took it and will reload by itself, reload() }`. Every method answers and none throws.
        *   state()      `{ pref, mode, source, busy }`: what the person chose, what the page is, why (choice, shell, touch, default), and whether a change is being made
@@ -2386,11 +2416,12 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           openSheet: () => { try { return typeof hooks.openSheet === 'function' ? hooks.openSheet() : false } catch (e) { return false } }
         })
       }
-      /** The sheet « Display »: one choice per preset with a line each, the note, and the way to the Theme page. A bottom sheet on a phone, a dialog elsewhere. */
+      /** The sheet « Theme »: one choice per theme offered here with a line each, the note, and the way to all of them. A bottom sheet on a phone, a dialog elsewhere. */
       const buildModeSheet = (doc, win, seam, openTheme) => {
         let box = null
         let off = null
         let back = null
+        let said = null // what the last choice could not do, in place of the note
         const close = () => {
           if (box === null) return
           try { box.remove() } catch (e) { /* gone */ }
@@ -2418,28 +2449,37 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const panel = box.querySelector('.kbmob-modesheet')
           while (panel.firstChild) panel.removeChild(panel.firstChild)
           const grab = doc.createElement('div'); grab.className = 'kbmob-modegrab'; panel.appendChild(grab)
-          const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('display'); panel.appendChild(h)
+          const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('title'); panel.appendChild(h)
           const group = doc.createElement('div'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'kbmob-mode-title'); panel.appendChild(group)
-          // A choice kept as « auto » shows the preset it gives on this device.
-          for (const d of displayList()) {
-            const id = d.mode
-            const checked = displayOf(s) === id
+          let moving = false
+          try { moving = themesOf(win) !== null && themesOf(win).busy() === true } catch (e) { moving = false }
+          for (const c of sheetChoices(win, seam)) {
             const b = doc.createElement('button')
-            b.type = 'button'; b.className = 'kbmob-modeopt'; b.setAttribute('role', 'radio'); b.setAttribute('data-act', 'mode-' + id)
-            b.setAttribute('aria-checked', checked ? 'true' : 'false'); b.disabled = s.busy
-            b.tabIndex = checked ? 0 : -1
+            b.type = 'button'; b.className = 'kbmob-modeopt'; b.setAttribute('role', 'radio'); b.setAttribute('data-act', c.act)
+            b.setAttribute('aria-checked', c.checked ? 'true' : 'false'); b.disabled = s.busy || moving
+            b.tabIndex = c.checked ? 0 : -1
             const t = doc.createElement('span'); t.className = 'kbmob-modeopt-t'
-            const name = doc.createElement('b'); name.textContent = d.name; t.appendChild(name)
-            const sub = doc.createElement('span'); sub.textContent = modeText(id + 'Sub'); t.appendChild(sub)
+            const name = doc.createElement('b'); name.textContent = c.name; t.appendChild(name)
+            const sub = doc.createElement('span'); sub.textContent = c.sub; t.appendChild(sub)
             b.appendChild(t)
             const dot = doc.createElement('span'); dot.className = 'kbmob-modedot'; dot.setAttribute('aria-hidden', 'true'); b.appendChild(dot)
-            b.addEventListener('click', () => { if (id === s.pref) { close(); return } seam.set(id).then(() => { if (box !== null && !seam.state().busy) close() }) })
+            b.addEventListener('click', () => {
+              if (c.take === null) { close(); return }
+              said = null
+              Promise.resolve(c.take()).catch(() => null).then((r) => {
+                if (box === null) return
+                // A change that did not happen, or only in part, is said here: the sheet stays.
+                if (r === null || r === undefined || r.ok !== true) { said = 'refused'; draw(); return }
+                if (r.field === false) { said = 'advice'; draw(); return }
+                if (!seam.state().busy) close()
+              })
+            })
             group.appendChild(b)
           }
-          const note = doc.createElement('p'); note.className = 'kbmob-modenote'; note.textContent = s.busy ? modeText('reloading') : modeText('note'); note.setAttribute('role', 'status'); panel.appendChild(note)
+          const note = doc.createElement('p'); note.className = 'kbmob-modenote'; note.textContent = s.busy ? modeText('reloading') : modeText(said === null ? 'note' : said); note.setAttribute('role', 'status'); panel.appendChild(note)
           if (typeof openTheme === 'function') {
             const link = doc.createElement('button'); link.type = 'button'; link.className = 'kbmob-modelink'; link.setAttribute('data-act', 'mode-theme')
-            link.textContent = kt('Thème', 'Theme')
+            link.textContent = modeText('all')
             link.addEventListener('click', () => { close(); try { openTheme() } catch (e) { /* the page is not there */ } })
             panel.appendChild(link)
           }
@@ -2454,7 +2494,10 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
             const panel = doc.createElement('div'); panel.className = 'kbmob-modesheet'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'kbmob-mode-title'); box.appendChild(panel)
             doc.body.appendChild(box)
             doc.addEventListener('keydown', onKey, true)
-            off = seam.subscribe(draw)
+            said = null
+            const offs = [seam.subscribe(draw)]
+            try { if (themesOf(win) !== null && typeof themesOf(win).subscribe === 'function') offs.push(themesOf(win).subscribe(draw)) } catch (e) { /* the display's news is enough */ }
+            off = () => { offs.forEach((f) => { try { f() } catch (e) { /* gone */ } }) }
             draw()
             const first = box.querySelector('[role="radio"][aria-checked="true"]') || box.querySelector('[role="radio"]')
             if (first !== null) first.focus()
@@ -2463,11 +2506,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         }
         return { open, close, isOpen: () => box !== null }
       }
-      /** The commands of the palette (⌘K's box, kybernos-search): « Display… » opens the sheet, one command per choice sets it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
-      const buildModeCommands = (seam, sheet) => {
-        const keywords = ['mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
-        const list = [{ id: 'display-open', label: () => modeText('display') + '…', keywords, hint: () => modeText('now')(displayOf(seam.state())), run: () => { sheet.open() } }]
-        for (const id of ['simple', 'complete', 'creator']) list.push({ id: 'display-' + id, label: () => modeText('display') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { seam.set(id) } })
+      /** The commands of the palette (⌘K's box, kybernos-search): « Theme… » opens the sheet, one command per general theme takes it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
+      const buildModeCommands = (seam, sheet, win) => {
+        const keywords = ['theme', 'thème', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
+        const list = [{ id: 'display-open', label: () => modeText('title') + '…', keywords, hint: () => modeText('now')(wornName(win, seam.state())), run: () => { sheet.open() } }]
+        for (const id of ['simple', 'complete', 'creator']) {
+          list.push({ id: 'display-' + id, label: () => modeText('title') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use(THEME_OF_DISPLAY[id]); else seam.set(id) } })
+        }
         return list
       }
       let modeSeam = null
@@ -2516,7 +2561,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           } catch (e) { /* no storage */ }
           try { window.__KB_MODE__ = seam } catch (e) { /* frozen window */ }
           // the palette: ⌘K's box lists these when a word matches (the array is shared with whoever else registers commands)
-          const commands = buildModeCommands(seam, sheet)
+          const commands = buildModeCommands(seam, sheet, window)
           let registry = null
           try { registry = Array.isArray(window.__KB_COMMANDS__) ? window.__KB_COMMANDS__ : (window.__KB_COMMANDS__ = []); commands.forEach((c) => registry.push(c)) } catch (e) { registry = null }
           return () => {

@@ -181,7 +181,7 @@ section('choosing a theme, and « Annuler »')
   let heard = 0
   const off = T.themesSeam.subscribe(() => { heard += 1 })
   events.length = 0
-  const r = await T.themeUse('droit')
+  const r = await T.themeUse('droit', { here: true })
   check('choosing a trade answers yes', r.ok === true && r.field === true, r)
   check('the display follows, with the theme', json(seam.calls) === json([['simple', 'droit']]) && attrs.get('data-kb-theme-id') === 'droit')
   check('its look is worn: colour, dark, letters, corners', look().acc === '#7a2236' && look().mode === 'dark' && look().fontText === 'georgia' && look().radius === 'sharp')
@@ -189,7 +189,7 @@ section('choosing a theme, and « Annuler »')
   check('what the person had is kept: their look and their field', record().own.acc === '#112233' && record().own.mode === 'light' && json(record().field) === json({ profil: 'dev', goals: ['g1'] }))
   check('listeners hear it, and the menus are asked to read again', heard > 0 && ['kb-theme-change', 'kb-locked-presets-ready', 'kb-menu-prefs-change', 'kb-domain-reload'].every((e) => events.indexOf(e) >= 0), events)
   check('the simple start screen is said on <html>', attrs.get('data-kb-home') === 'simple' && T.themesSeam.active().fullHome === false)
-  check('the display changed mode, so the page will come back to Theme after its reload', tab.get(T.THEME_REOPEN_KEY) === 'true')
+  check('the display changed mode, so a choice made on the page comes back to it after the reload', tab.get(T.THEME_REOPEN_KEY) === 'true')
   off()
 
   check('« Annuler » is offered', T.themeCanUndo() === true)
@@ -219,6 +219,9 @@ section('choosing a theme, and « Annuler »')
   host.posts.length = 0
   await T.themeUse('creator')
   check('between general themes only the display moves', json(look()) === json(kept) && host.posts.length === 0 && json(seam.calls.at(-1)) === json(['creator', null]))
+  tab.delete(T.THEME_REOPEN_KEY)
+  await win.__KB_THEMES__.use('assistant')
+  check('a choice made elsewhere (the seam) leaves the person where they are, even across a reload', json(seam.calls.at(-1)) === json(['simple', null]) && tab.get(T.THEME_REOPEN_KEY) === undefined)
 
   fresh({ acc: '#112233', skin: 'custom' }, 'complete', undefined, { profil: 'dev', goals: ['g1'] })
   seam.refuse = true

@@ -96,12 +96,13 @@ export function bootMode (w) {
 }
 
 /**
- * The sheet « Display » (client.js `buildModeSheet`): a bottom sheet on a phone, a dialog elsewhere. Delivered by the host in the head, with the resolver: mobile.css is the phone's alone and is
+ * The sheet « Theme » (client.js `buildModeSheet`): a bottom sheet on a phone, a dialog elsewhere. Delivered by the host in the head, with the resolver: mobile.css is the phone's alone and is
  * inert above 700 px, and this sheet is drawn at every width. Tokens of the phone look, then DSH's own, then a system colour; no colour of its own.
  */
 export const MODE_CSS_ID = 'kbmob-mode'
 export const MODE_CSS = [
-  '.kbmob-modeback{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;}',
+  // above the engine's Settings dialog (1000): the palette opens this sheet from there too
+  '.kbmob-modeback{position:fixed;inset:0;z-index:1100;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;}',
   '.kbmob-modescrim{position:absolute;inset:0;background:rgba(0,0,0,.5);}',
   '.kbmob-modesheet{position:relative;box-sizing:border-box;width:100%;max-width:480px;max-height:92vh;overflow:auto;padding:8px 16px calc(16px + var(--kb-sab,env(safe-area-inset-bottom,0px)));border-radius:20px 20px 0 0;background:var(--kbmob-sheet,var(--dsw-alias-bg-layer-2,Canvas));color:var(--kbmob-fg,var(--dsw-alias-label-primary,CanvasText));box-shadow:0 -8px 32px rgba(0,0,0,.35);}',
   '.kbmob-modegrab{width:40px;height:4px;border-radius:2px;margin:4px auto 12px;background:var(--kbmob-card2,var(--dsw-alias-border-l2,GrayText));}',

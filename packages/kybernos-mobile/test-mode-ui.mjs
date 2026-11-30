@@ -229,10 +229,10 @@ console.log('the seam: a change of mode')
 
 console.log('the words')
 {
-  check('the words follow the page\'s language', t.modeText('display') === 'Display' && tFr.modeText('display') === 'Affichage' && t.modeText('simpleSub') === 'Short menu, no thinking shown.' && tFr.modeText('completeSub') === 'Menu complet, toutes les étapes.')
+  check('the words follow the page\'s language, and the one word is « Theme »', t.modeText('title') === 'Theme' && tFr.modeText('title') === 'Thème' && t.modeText('simpleSub') === 'Short menu, no thinking shown.' && tFr.modeText('completeSub') === 'Menu complet, toutes les étapes.' && tFr.modeText('all') === 'Tous les thèmes' && !/affichage|display/i.test(['title', 'note', 'refused', 'advice', 'all'].map((k) => t.modeText(k) + tFr.modeText(k)).join(' ')))
 }
 
-console.log('the sheet « Display »')
+console.log('the sheet « Theme » without the Theme plugin')
 {
   const { win, doc } = makeWin()
   t.bootMode(win)
@@ -242,13 +242,13 @@ console.log('the sheet « Display »')
   check('closed at first', sheet.isOpen() === false && doc.body.children.length === 0)
   check('open() draws a dialog in the page', sheet.open() === true && sheet.isOpen() === true && doc.body.querySelector('[role="dialog"]') !== null)
   const dialog = doc.body.querySelector('[role="dialog"]')
-  check('it is modal and named by its title', dialog.attrs['aria-modal'] === 'true' && dialog.attrs['aria-labelledby'] === 'kbmob-mode-title' && dialog.querySelector('h2').textContent === 'Display')
+  check('it is modal and named by its title', dialog.attrs['aria-modal'] === 'true' && dialog.attrs['aria-labelledby'] === 'kbmob-mode-title' && dialog.querySelector('h2').textContent === 'Theme')
   const radios = dialog.querySelectorAll('[role="radio"]')
   check('two presets with no Theme list, the one on screen checked and focused', radios.length === 2 && radios.map((r) => r.attrs['aria-checked']).join() === 'false,true' && doc.activeElement === radios[1])
   check('only the checked one is in the tab order', radios.map((r) => r.tabIndex).join() === '-1,0')
   check('they are named Assistant and Cowork, and there is no Auto', /Assistant/.test(radios[0].textContent) && /Cowork/.test(radios[1].textContent) && !/Auto/.test(dialog.textContent), dialog.textContent)
   check('open() twice does not draw twice', sheet.open() === true && doc.body.querySelectorAll('[role="dialog"]').length === 1)
-  check('the note says nothing is lost', /loses nothing/.test(dialog.textContent))
+  check('the note says nothing is lost', /Switching theme loses nothing/.test(dialog.textContent))
   check('Escape closes it and the key goes no further', doc.key('Escape') === true && sheet.isOpen() === false && doc.body.children.length === 0)
   check('and the listener is gone with it', doc.listeners.filter((l) => l.ev === 'keydown').length === 0)
   sheet.open()
@@ -272,7 +272,7 @@ console.log('the sheet « Display »')
   sheet.close()
   sheet.open()
   doc.body.querySelector('[data-act="mode-theme"]').click()
-  check('the Theme link closes the sheet and opens the page', themed === 1 && sheet.isOpen() === false)
+  check('« All themes » closes the sheet and opens the page', themed === 1 && sheet.isOpen() === false)
   check('the scrim closes it too', (() => { sheet.open(); const scrim = doc.body.querySelector('.kbmob-modescrim'); scrim.click(); return sheet.isOpen() === false })())
 }
 
@@ -308,16 +308,67 @@ console.log('the palette commands')
   const seam = t.buildModeSeam(win, { shellMode: () => false, reload: () => {} })
   const fake = Object.freeze({ ...seam, set: (v) => { asked.push(v); return Promise.resolve(true) } })
   const sheet = t.buildModeSheet(doc, win, seam, null)
-  const cmds = t.buildModeCommands(fake, sheet)
+  const cmds = t.buildModeCommands(fake, sheet, win)
   check('four commands: the sheet, then one per preset', cmds.map((c) => c.id).join() === 'display-open,display-simple,display-complete,display-creator', cmds.map((c) => c.id))
   check('each has a label, keywords that find it by « mode » or « display », a hint and a run', cmds.every((c) => typeof c.label() === 'string' && c.label() !== '' && c.keywords.includes('mode') && c.keywords.includes('display') && typeof c.hint() === 'string' && typeof c.run === 'function'))
-  check('the labels read as the sheet does', cmds.map((c) => c.label()).join('|') === 'Display…|Display: Assistant|Display: Cowork|Display: Creator', cmds.map((c) => c.label()))
+  check('the labels read as the sheet does', cmds.map((c) => c.label()).join('|') === 'Theme…|Theme: Assistant|Theme: Cowork|Theme: Creator', cmds.map((c) => c.label()))
+  check('« thème » finds them too', cmds.every((c) => c.keywords.includes('theme') && c.keywords.includes('thème')))
   cmds[1].run(); cmds[2].run(); cmds[3].run()
   check('a choice\'s command sets that choice', asked.join() === 'simple,complete,creator', asked)
   cmds[0].run()
   check('the first opens the sheet', sheet.isOpen() === true)
   sheet.close()
   check('the registry is the array the search reads: the layout pushes into it and takes its own out again', /window\.__KB_COMMANDS__ = \[\]/.test(SOURCE) && /registry\.splice\(i, 1\)/.test(SOURCE) && /commands\.forEach\(\(c\) => registry\.push\(c\)\)/.test(SOURCE))
+}
+
+console.log('the sheet and the palette with the Theme plugin')
+{
+  const { win, doc } = makeWin({ stored: { v: 1, pref: 'simple', at: 5, theme: 'droit' } })
+  t.bootMode(win)
+  let reloaded = 0
+  const seam = t.buildModeSeam(win, { shellMode: () => false, reload: () => { reloaded += 1 } })
+  const subs = new Set()
+  const used = []
+  let on = 'droit'; let answer = { ok: true, field: true }; let busy = false; let release = null
+  const NAMES = { assistant: 'Assistant', cowork: 'Cowork', creator: 'Creator', edu: 'Student', droit: 'Law' }
+  win.__KB_THEMES__ = {
+    v: 1,
+    list: () => Object.keys(NAMES).map((id) => ({ id, kind: id === 'edu' || id === 'droit' ? 'trade' : 'general', name: NAMES[id] })),
+    active: () => ({ id: on, kind: on === 'droit' ? 'trade' : 'general', name: NAMES[on], fullHome: false }),
+    use: (id) => { used.push(id); busy = true; subs.forEach((f) => f()); return new Promise((res) => { release = () => { busy = false; if (answer.ok) on = id; subs.forEach((f) => f()); res(answer) } }) },
+    busy: () => busy,
+    subscribe: (fn) => { subs.add(fn); return () => { subs.delete(fn) } }
+  }
+  const sheet = t.buildModeSheet(doc, win, seam, null)
+  sheet.open()
+  const radios = () => doc.body.querySelector('[role="dialog"]').querySelectorAll('[role="radio"]')
+  check('the three general themes and the trade being worn, which is the checked one', radios().map((r) => r.attrs['data-act']).join() === 'mode-simple,mode-complete,mode-creator,theme-droit' && radios().map((r) => r.attrs['aria-checked']).join() === 'false,false,false,true' && /Law/.test(radios()[3].textContent), radios().map((r) => r.attrs['data-act'] + ' ' + r.attrs['aria-checked']))
+  check('the other trades are left to the page of all themes', !/Student/.test(doc.body.textContent))
+  radios()[3].click(); await tick()
+  check('a tap on the theme on closes the sheet and asks nothing', sheet.isOpen() === false && used.length === 0)
+  sheet.open(); radios()[1].click(); await tick()
+  check('a choice goes to the Theme plugin, never to the display alone, and the sheet waits', used.join() === 'cowork' && win.fetched.length === 0 && sheet.isOpen() === true && radios().every((r) => r.disabled))
+  release(); await tick()
+  check('done: the sheet closes', sheet.isOpen() === false)
+  answer = { ok: false }
+  sheet.open(); radios()[0].click(); await tick(); release(); await tick()
+  check('a refusal is said and the sheet stays, ready for another try', sheet.isOpen() === true && /The theme did not change\. Try again\./.test(doc.body.textContent) && radios().every((r) => !r.disabled))
+  sheet.close(); sheet.open()
+  check('opened again, it says its usual line', /Switching theme loses nothing/.test(doc.body.textContent))
+  answer = { ok: true, field: false }
+  radios()[0].click(); await tick(); release(); await tick()
+  check('advice that did not change is said too', sheet.isOpen() === true && /Kaby’s advice did not change\./.test(doc.body.textContent))
+  sheet.close()
+  check('closing lets go of both listeners', subs.size === 0)
+  const cmds = t.buildModeCommands(seam, sheet, win)
+  used.length = 0; answer = { ok: true }
+  cmds[3].run(); if (release !== null) release()
+  check('a palette command takes the theme, and the first one names what is on', used.join() === 'creator' && /Currently: Creator/.test(cmds[0].hint()), { used, hint: cmds[0].hint() })
+  win.__KB_THEMES__ = { v: 1, list: () => { throw new Error('gone') }, active: () => { throw new Error('gone') }, use: () => Promise.resolve({ ok: false }) }
+  sheet.open()
+  check('a plugin that does not answer leaves the displays', radios().length === 2 && sheet.isOpen() === true)
+  sheet.close()
+  check('nothing was reloaded here', reloaded === 0)
 }
 
 console.log('the shell\'s side')
@@ -335,7 +386,7 @@ console.log('the shell\'s side')
 
 console.log('the source')
 {
-  check('the wiring: mounted by the layout\'s effect, the bridge forwards the request, and no segment is drawn in the drawer (« Display » of the account menu holds the choice)', /undo\.push\(mountMode\(\)\)/.test(SOURCE) && /requestMode: \(m\) => bridge\.setMode\(m\)/.test(SOURCE) && !/buildModeSegment|mode-segment/.test(SOURCE))
+  check('the wiring: mounted by the layout\'s effect, the bridge forwards the request, and no segment is drawn in the drawer (the account menu\'s row holds the choice)', /undo\.push\(mountMode\(\)\)/.test(SOURCE) && /requestMode: \(m\) => bridge\.setMode\(m\)/.test(SOURCE) && !/buildModeSegment|mode-segment/.test(SOURCE))
   check('the old « Need more? » button goes through the seam first', /seam\.set\('complete'\)/.test(SOURCE))
   check('and the full app\'s « Simple mode » card too', /seam\.set\('simple'\)/.test(SOURCE))
   check('the seam is published as window.__KB_MODE__ and removed with the layout', /window\.__KB_MODE__ = seam/.test(SOURCE) && /delete window\.__KB_MODE__/.test(SOURCE))
