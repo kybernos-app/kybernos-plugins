@@ -84,9 +84,11 @@ const run = async (opts = {}) => {
     openSettings: () => {},
   }
   win.__KB_SEND__ = (task, done) => { sent.push(task); done('s1') }
+  const looks = []
+  win.__KB_THEME_APPLY__ = async (id) => { looks.push(id); return { ok: true, id } }
   const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
   const wizard = api.kbObMount(env)
-  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true })
+  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
   const S = wizard.state
   const $ = (sel) => win.document.querySelector(sel)
   const $$ = (sel) => Array.from(win.document.querySelectorAll(sel))
@@ -108,7 +110,7 @@ const run = async (opts = {}) => {
     await settle()
     await click(byText(T('free.go')) || $$('button.kb-ob-primary').pop())
   }
-  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, freeModels, close: () => wizard.close() }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, freeModels, looks, close: () => wizard.close() }
 }
 
 /* ── 1. A first run signed in: nothing installed before the tap, a switched-off row stays out ── */
@@ -272,6 +274,26 @@ const run = async (opts = {}) => {
 {
   const r = await run({ ready: 'cloud' })
   eq('the question about the field draws one « Skip », the header\'s', r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('skip')).map((b) => b.className), ['kb-ob-top-btn'])
+}
+
+/* ── 10. The starter kit asked for one field by name (the Theme page): the kit is installed, the look and the saved field stay ── */
+{
+  const edu = PACKS.find((p) => p.id === 'edu')
+  const saved = { firstRun: false, domain: 'edu', goals: [edu.goals[0].id] }
+  const own = await run({ ready: 'cloud', standalone: true, kitOnly: true, saved })
+  await own.click(own.$('[data-ob-first="add"]')); await settle()
+  eq('on its own, the kit of the saved field still sets its look and saves it', [own.installs().length > 0, own.looks.length, own.posted.map((p) => p.action)], [true, 1, ['domain']])
+  const other = await run({ ready: 'cloud', standalone: true, kitOnly: true, kitDomain: 'droit', saved })
+  eq('another field: its goal is asked first, with none of the saved ones', [other.S.field, other.S.goals, other.S.history], ['droit', [], ['field', 'goal']])
+  await other.goal()
+  await other.click(other.$('[data-ob-first="add"]')); await settle()
+  eq('it installs that kit, and neither the look nor the saved field moves', [other.installs().length > 0, other.looks, other.posted], [true, [], []])
+  const same = await run({ ready: 'cloud', standalone: true, kitOnly: true, kitDomain: 'edu', saved })
+  eq('the saved field asked by name goes straight to its kit', [same.S.goals, same.S.history], [[edu.goals[0].id], ['field', 'goal', 'kit']])
+  await same.click(same.$('[data-ob-first="add"]')); await settle()
+  eq('and leaves look and field alone too', [same.looks, same.posted], [[], []])
+  const bare = await run({ ready: 'cloud', standalone: true, kitOnly: true, kitDomain: 'edu', saved: { ...saved, goals: [] } })
+  eq('with no goal saved, a kit asked by name asks for it first (never an unanswered question above the kit)', [bare.S.field, bare.S.history, bare.S.goalAnswered], ['edu', ['field', 'goal'], false])
 }
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')

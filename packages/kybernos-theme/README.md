@@ -1,7 +1,41 @@
 # kybernos-theme
 
-Settings › **Theme**: **presets** (built-in and your own), accent, wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which
-order, under which names), a **gallery** of themes to install, and the **thinking animation** (the loader and the words DSH shows while the agent works).
+Settings › **Theme**: the **twelve themes** a person picks from, and behind « Personnaliser » the editor: **presets** (built-in and your own), accent,
+wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which order, under which names), a **gallery** of themes to install, and the
+**thinking animation** (the loader and the words DSH shows while the agent works).
+
+## The twelve themes (2026-11-30)
+
+One word, « Thème », for what used to be a display, a field of work and a look. The catalogue is `THEMES` in `client.js`:
+
+| id | kind | display kept (`pref`) | field of work | look | start screen |
+|---|---|---|---|---|---|
+| `assistant` | general | `simple` | `general` | the person's own | simple |
+| `cowork` | general | `complete` | `general` | the person's own | full |
+| `creator` | general | `creator` | `general` | the person's own | full |
+| `edu`, `sante`, `immo`, `droit`, `fin`, `com`, `mkt`, `dev`, `recrutement` | trade | `simple` + the theme id | the pack of the same name | its own | simple |
+
+- **The page** covers the whole screen over the Settings dialog; « Réglages » goes back to the settings page left behind. The cards look at a theme
+  (nothing is applied), « Utiliser ce thème » applies it, « Annuler » goes back one choice (this tab only), the moon switches light and dark,
+  « Kit de départ » opens the core's starter kit for that field of work, without changing the theme. In Assistant there is no « Personnaliser »; in
+  Cowork, Creator and the trades it opens the editor described below (« Thèmes » comes back).
+- **What a choice moves** (`themeUse`): the display (`window.__KB_MODE__.set(pref, { theme })`, which reloads the page unless the move is between
+  Assistant and the trades; the Theme page reopens after that reload), the look and the field of work. A trade wears its own look the first time and the
+  person's changes to it afterwards; entering a trade keeps the person's look and field, leaving it gives them back. Accessibility settings and text size
+  never travel with a theme. A display that refuses leaves everything as it was; a field of work that cannot be saved is said, and the theme goes on.
+- **A trade's menu** is Assistant's with other rows: Teams, Creations, Automations, Dashboards, and no Kaby row (`locked-simple` answers so while
+  `<html data-kb-theme-id>` names a trade). Rows keep their names; the account menu and the Settings pages are Assistant's.
+- **A choice made elsewhere** (the phone's sheet, the command palette) reaches the same result through `kb-mode-change` (`themesReconcile`).
+- **Storage**: `localStorage` `kybernos.theme.active.v1` (`{ v: 1, id, own, looks, field }`); `sessionStorage` `kybernos.theme.undo.v1` and
+  `kybernos.theme.reopen.v1`.
+- **The one way to read it** from another bundle: `window.__KB_THEMES__` (`{ v: 1, list(), active(), use(id), canUndo(), undo(), busy(), subscribe(fn) }`;
+  `active()` is `{ id, kind, name, fullHome }`), the window event `kb-theme-change`, and on `<html>`: `data-kb-theme-active="<id>"` and
+  `data-kb-home="full|simple"`.
+- **Pictures**: `covers/<id>.jpg`, served at `/kybernos-theme/covers/<id>.jpg` (restart `dsh web` after adding the routes), admitted in git by
+  `scripts/garde-depot.mjs` for these twelve names only.
+- Tests: `test-themes.mjs`.
+
+## The editor
 
 One page. From the top: the **strip** (what is in use, with Undo, Reset and Save as preset), the ONE **Presets** section, the **window** (a small
 Kybernos drawn from what is in use, that you click to change), and, folded under it, the **Advanced editor**, in real tabs.
@@ -32,8 +66,7 @@ ONE section for everything that can be applied. A preset changes the **appearanc
 
 `window.__KB_THEME_LOCKED__.display()` hands out what a « Display » choice offers, one entry per preset: `{ mode: 'simple', id: 'locked-simple', name: 'Assistant' }` and
 `{ mode: 'complete', id: null, name: 'Cowork' }`, then `{ mode: 'creator', id: 'locked-creator', name: 'Creator' }`. `mode` is the value kept (the former « Simple » and « Complete », so nobody's choice moves); a preset added to the
-table appears in every Display choice. **Creator** is Assistant with « Creations » in the main menu (one row more: `locked-creator` is built from `locked-simple`, same options, account menu and Settings pages); its page is a Simple page. In the **Assistant** display this page is one choice of three (System, Light, Dark): no preset, gallery or editor; those
-are in **Cowork**.
+table appears in every Display choice. **Creator** is Assistant with « Creations » in the main menu (one row more: `locked-creator` is built from `locked-simple`, same options, account menu and Settings pages); its page is a Simple page. The three are also the three general themes above.
 
 ## The window and the quick panels
 
@@ -347,6 +380,7 @@ contains any (see `loader-store.mjs`).
 | What | Where |
 |---|---|
 | theme (look) | `localStorage` `kybernos.theme.v1` |
+| the theme on, with the person's own look and field of work | `localStorage` `kybernos.theme.active.v1` |
 | Presets (Mine) | `localStorage` `kybernos.theme.presets.v1`, copy on disk `<dsh home>/kybernos/theme-presets.json` (one document, the newer `updatedAt` wins as a whole; its `menu` field is the arrangement in use, mirrored in `kybernos.theme.menu.v1`) |
 | the online gallery catalogue | `<dsh home>/kybernos/themes-catalogue/` (the verified document and its signature) |
 | thinking-animation settings | `localStorage` `kybernos.theme.loader.v1`, copy on disk `<dsh home>/kybernos/loader-settings.json` |

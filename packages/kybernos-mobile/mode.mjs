@@ -48,13 +48,17 @@ export const cleanPref = (v) => {
   return MODE_PREFS.indexOf(w) >= 0 ? w : null
 }
 
-/** The document the store and the page's copy hold: `{ v: 1, pref, at }`, or null for anything else. `at` is the moment of the choice, in ms (a newer one wins when two copies disagree). */
+/** The id of the theme a Simple page wears (the Theme plugin's trade themes: `edu`, `droit`…), or null for anything else. It lives with the display choice so that the head knows both at once. */
+export const cleanThemeId = (v) => (typeof v === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(v) ? v : null)
+
+/** The document the store and the page's copy hold: `{ v: 1, pref, at }`, plus `theme` (only with the Simple choice), or null for anything else. `at` is the moment of the choice, in ms (a newer one wins when two copies disagree). */
 export const cleanDoc = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
   const pref = cleanPref(raw.pref)
   if (pref === null) return null
   const at = typeof raw.at === 'number' && Number.isFinite(raw.at) && raw.at >= 0 && raw.at <= 8.64e15 ? Math.floor(raw.at) : 0
-  return { v: 1, pref, at }
+  const theme = pref === 'simple' ? cleanThemeId(raw.theme) : null
+  return theme === null ? { v: 1, pref, at } : { v: 1, pref, at, theme }
 }
 
 /**
@@ -75,6 +79,9 @@ export function bootMode (w) {
     if (pref === 'advanced') pref = 'complete'
     if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
     out.pref = pref
+    // the theme a Simple choice wears (a trade theme of the Theme plugin): said on <html> so its menu is known at the first paint
+    var theme = pref === 'simple' && typeof doc.theme === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(doc.theme) ? doc.theme : ''
+    if (theme !== '') root.setAttribute('data-kb-theme-id', theme); else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-kb-theme-id')
     var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
     var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
     var touch = false
@@ -124,7 +131,7 @@ export function modeRows (stored) {
   try {
     if (/<\/script|<!--/i.test(MODE_EARLY_SCRIPT)) return []
     const doc = cleanDoc(stored)
-    const given = doc === null || doc.at === 0 ? '' : 'window.__KB_MODE_HOST__={pref:' + JSON.stringify(doc.pref) + ',at:' + doc.at + '};'
+    const given = doc === null || doc.at === 0 ? '' : 'window.__KB_MODE_HOST__={pref:' + JSON.stringify(doc.pref) + ',at:' + doc.at + (doc.theme === undefined ? '' : ',theme:' + JSON.stringify(doc.theme)) + '};'
     const rows = [{ kind: 'html', placement: 'head', html: '<script>' + given + MODE_EARLY_SCRIPT + '</script>' }]
     if (!/<\/style/i.test(MODE_CSS)) rows.unshift({ kind: 'html', placement: 'head', html: '<style id="' + MODE_CSS_ID + '">' + MODE_CSS + '</style>' })
     return rows

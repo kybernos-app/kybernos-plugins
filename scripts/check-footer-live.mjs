@@ -34,7 +34,7 @@
 // Exit 0 all good, 1 a check failed, 3 not run.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, waitFor, showAllSettingsPages } from './live-page.mjs'
+import { openLivePage, waitFor, showAllSettingsPages, openThemeEditor } from './live-page.mjs'
 
 const host = process.env.KB_HOST || '127.0.0.1:3080'
 if (host.endsWith(':3080')) { console.error('○ not run: this check must run against the sandbox (source scripts/sandbox/env.sh), never the real DSH on :3080'); process.exit(3) }
@@ -821,7 +821,8 @@ try {
     const remote = await openCell('kybernos-mobile')
     check('Remote control still opens, with its own page', /remote control/i.test(remote) && (await exists('[data-kb="mobile-page"]')), remote.slice(0, 160))
     const themePage = await openCell('kybernos-theme')
-    // The three-way mode control is in the page's advanced editor (a folded block), on its first tab.
+    // The three-way mode control is behind « Personnaliser », in the advanced editor (a folded block), on its first tab.
+    await openThemeEditor(page)
     await val(`(() => { const d = document.querySelector('[data-kb="theme-classic"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')) } })()`)
     const modeIds = () => val(`Array.from(document.querySelectorAll('[data-kb="theme-mode"] [role="radio"]')).map((r) => r.getAttribute('data-id')).join()`)
     await until(async () => (await modeIds()) === 'light,dark,system', 8000)

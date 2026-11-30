@@ -29243,8 +29243,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           return r !== null && typeof r === 'object' && (r.ok === true || r.error === 'already_installed')
         } catch (e) { return false }
       },
-      /** The starter kit screen of the wizard (what the field suggests, ticked, installed in one go). */
-      openKit: () => { try { window.dispatchEvent(new CustomEvent('kybernos:onboarding', { detail: { action: 'kit' } })) } catch (e) { /* no events */ } },
+      /** The starter kit screen of the wizard (what the field suggests, ticked, installed in one go). With a pack id, that field's kit: only the kit is installed, the look and the saved field stay (the Theme page chooses those). */
+      openKit: (domain) => { try { window.dispatchEvent(new CustomEvent('kybernos:onboarding', { detail: typeof domain === 'string' && domain !== '' ? { action: 'kit', domain } : { action: 'kit' } })) } catch (e) { /* no events */ } },
       subscribe: kbDomainOn,
     }
     try { if (typeof window !== 'undefined') window.__KB_DOMAIN__ = kbDomainFacade } catch (e) { /* outside a browser */ }
@@ -32362,6 +32362,11 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
         tries += 1
         const pane = dlg.querySelector('[data-slot="settings.section"]')
         if (pane !== null) {
+          // The Theme page opens on the twelve themes: a setting lives in the editor behind « Personnaliser », asked for first.
+          if (e.page === 'theme' && e.sec !== '' && pane.querySelector('[data-kb="theme-hub"]') !== null && tries < 20) {
+            try { window.dispatchEvent(new CustomEvent('kb-theme-editor')) } catch (er) { /* no events */ }
+            setTimeout(walk, 150); return
+          }
           if (e.page === 'theme' && e.sec !== '' && clickedTab === false) {
             if (kbSsOpenFolded(pane) === true) { setTimeout(walk, 150); return }
             const tab = Array.from(pane.querySelectorAll('button')).find((b) => kbSsNorm(b.textContent) === kbSsNorm(e.sec))
@@ -42707,9 +42712,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         } else if (typeof draft === 'string' && typeof win.__KB_ASK__ === 'function') win.__KB_ASK__(draft)
       }
       const addKitOnly = () => withKit(async () => {
-        const themeId = kbObThemeOf(pack())
-        if (themeId !== null) await kbObThemeApplied(win, themeId)
-        if (S.field !== null) await reloadDomain(env.post({ action: 'domain', profil: S.field, goals: S.goals }))
+        if (!S.kitAlone) {
+          const themeId = kbObThemeOf(pack())
+          if (themeId !== null) await kbObThemeApplied(win, themeId)
+          if (S.field !== null) await reloadDomain(env.post({ action: 'domain', profil: S.field, goals: S.goals }))
+        }
         if (root === null) return
         S.added = true
         render(true)
@@ -43185,16 +43192,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.theme = typeof S.saved.theme === 'string' ? S.saved.theme : null
         S.standalone = init.standalone === true
         S.kitOnly = S.standalone && init.kitOnly === true
+        // A kit asked for one field by name (the Theme page) installs it and leaves the look and the saved field alone.
+        S.kitAlone = S.kitOnly && typeof init.kitDomain === 'string'
         S.phone = init.phone === true
         S.firstRun = !S.standalone && S.saved.firstRun === true
         if (S.kitOnly) {
           S.history = ['field']
-          const p = kbObPackOf(S.packs, S.saved.domain)
+          const p = kbObPackOf(S.packs, S.kitAlone ? init.kitDomain : S.saved.domain)
           if (p !== null) {
-            S.field = p.id; S.fieldAnswered = true; S.customField = typeof S.saved.customField === 'string' ? S.saved.customField : ''
-            S.goals = Array.isArray(S.saved.goals) ? S.saved.goals.slice() : []
-            S.goalAnswered = true; S.confAnswered = true
-            S.history = ['field', 'goal', 'kit']
+            // The saved words and goals are the saved field's: for another field the goal is asked first, and so it is for a kit asked by name with no goal saved
+            // (the question would otherwise sit there with no answer above the kit).
+            const mine = p.id === S.saved.domain && !(S.kitAlone && !(Array.isArray(S.saved.goals) && S.saved.goals.length > 0))
+            S.field = p.id; S.fieldAnswered = true; S.customField = mine && typeof S.saved.customField === 'string' ? S.saved.customField : ''
+            S.goals = mine && Array.isArray(S.saved.goals) ? S.saved.goals.slice() : []
+            S.goalAnswered = mine; S.confAnswered = true
+            S.history = mine ? ['field', 'goal', 'kit'] : ['field', 'goal']
           }
         } else if (S.standalone) S.history = ['signin']
         else if (S.ready !== null) { S.history = ['field'] }
@@ -43351,7 +43363,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const opened = wizard.open({
             ...probe, packs: packs, saved: saved, lang: language(saved.lang, saved.firstRun === true && opts.standalone !== true), dark: isDark(), phone: phoneApp(),
             memoryId: typeof saved.memoryId === 'string' ? saved.memoryId : null,
-            standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, appAccount: kbSelShellCap(win.navigator.userAgent, 'account'),
+            standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, kitDomain: opts.kitDomain, appAccount: kbSelShellCap(win.navigator.userAgent, 'account'),
             // Opened for a model alone, a model that already works is not a reason to skip the question.
             ...(opts.standalone === true && opts.kitOnly !== true ? { ready: null } : {}),
           })
@@ -43377,7 +43389,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       try {
         win.addEventListener('kybernos:onboarding', (ev) => {
           if (ev === null || ev === undefined || ev.detail === null || ev.detail === undefined) return
-          if (ev.detail.action === 'kit') { readSaved().then((saved) => show(saved, { standalone: true, kitOnly: true })); return }
+          if (ev.detail.action === 'kit') { const kitDomain = typeof ev.detail.domain === 'string' ? ev.detail.domain : undefined; readSaved().then((saved) => show(saved, { standalone: true, kitOnly: true, kitDomain })); return }
           if (ev.detail.action !== 'replay') return
           readSaved().then((saved) => {
             const posted = env.post({ action: 'replay' })
