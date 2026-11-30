@@ -8,11 +8,20 @@ import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const MAX_BYTES = 4 * 1024 * 1024
-const MEDIA = /\.(png|jpe?g|gif|webp|mp4|mov|wav|mp3|ttf|otf|pdf)$/i
-// The ONE media exception (AGENTS.md rule 4): the cover picture of a shipped theme, a small JPEG (themes-shipped.mjs serves it). Anywhere else a picture
-// is still an error.
+const MEDIA = /\.(png|jpe?g|gif|webp|mp4|mov|wav|mp3|ttf|otf|woff2?|eot|pdf)$/i
+// The font exception (AGENTS.md rule 4), decided 2026-11-26 with the default font: the four files of Figtree (SIL OFL 1.1, its licence beside them) that
+// kybernos-theme serves from the machine itself. These four names, in that one folder; any other font file is an error.
+export const FONT_MAX = 64 * 1024
+const FONT_PATH = /^packages\/kybernos-theme\/vendor\/figtree\/figtree-latin(-ext)?-wght-(normal|italic)\.woff2$/
+/** A tracked file of the default font, at most FONT_MAX. */
+export const isAllowedFont = (file, size) => FONT_PATH.test(file) && size <= FONT_MAX
+/** Whether the first bytes are a WOFF2's. */
+export const looksLikeWoff2 = (bytes) => bytes.length >= 4 && bytes.toString('latin1', 0, 4) === 'wOF2'
+// The first media exception (AGENTS.md rule 4): the cover picture of a shipped theme, a small JPEG (themes-shipped.mjs serves it), and since 2026-11-30
+// the picture of each of the twelve themes of the Theme page (kybernos-theme serves them). Anywhere else a picture is still an error.
 export const COVER_MAX = 160 * 1024
 const COVER_PATH = /^packages\/kybernos-plugin\/themes\/(_next\/[a-z][a-z0-9-]{1,39}|[a-z][a-z0-9-]{1,39}\/cover)\.jpg$/
+const THEME_PAGE_COVER = /^packages\/kybernos-theme\/covers\/(assistant|cowork|creator|edu|sante|immo|droit|fin|com|mkt|dev|recrutement)\.jpg$/
 // The second, decided 2026-10-29 with the sample data and widened the same day (high resolution): the invented pictures a shipped theme's sample rows show,
 // the photographs of its items (a property, a product, a job) and the portraits of its sample people, JPEGs at `themes/<dir>/demo/photos/<name>.jpg`, made by
 // scripts/theme-photos.mjs. Each is at most PHOTO_WIDTH_MAX px wide and PHOTO_MAX heavy; a theme holds PHOTOS_PER_THEME of them at most (photographs and
@@ -41,7 +50,7 @@ export const jpegSize = (bytes) => {
   return null
 }
 /** A tracked file that may be a picture: a shipped theme's cover (`themes/<dir>/cover.jpg`) or a next trade's (`themes/_next/<id>.jpg`), at most COVER_MAX. */
-export const isAllowedCover = (file, size) => COVER_PATH.test(file) && size <= COVER_MAX
+export const isAllowedCover = (file, size) => (COVER_PATH.test(file) || THEME_PAGE_COVER.test(file)) && size <= COVER_MAX
 /** The cover of a theme folder a stranger installs (its own `cover.jpg`, at its root), at most COVER_MAX: the same exception, seen from inside the folder. */
 export const isThemeCover = (rel, size) => rel === 'cover.jpg' && size <= COVER_MAX
 /** Whether the first bytes are a JPEG's (a renamed GIF is not a cover). */
@@ -87,7 +96,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const f of files) {
     const size = statSync(f).size
     if (MEDIA.test(f)) {
-      if (!isAllowedCover(f, size) && !isAllowedPhoto(f, size)) errors.push(`media file tracked: ${f}`)
+      if (isAllowedFont(f, size)) { if (!looksLikeWoff2(readFileSync(f))) errors.push(`a font that is not a WOFF2: ${f}`) }
+      else if (!isAllowedCover(f, size) && !isAllowedPhoto(f, size)) errors.push(`media file tracked: ${f}`)
       else if (!looksLikeJpeg(readFileSync(f))) errors.push(`a cover or a sample picture that is not a JPEG: ${f}`)
       else if (photoThemeOf(f) !== null) {
         photos.set(photoThemeOf(f), (photos.get(photoThemeOf(f)) ?? 0) + 1)

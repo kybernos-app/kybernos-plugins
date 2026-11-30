@@ -5,7 +5,7 @@
 //   node scripts/test-garde-depot.mjs
 //
 // The fixtures are assembled from pieces, so this file does not carry a home folder or an address itself (the guard reads the tests too).
-import { COVER_MAX, PHOTO_MAX, PHOTO_WIDTH_MAX, PHOTOS_PER_THEME, isAllowedCover, isAllowedPhoto, isScanned, isThemeCover, jpegSize, looksLikeJpeg, personalMails, personalPath, warningsOf } from './garde-depot.mjs'
+import { COVER_MAX, FONT_MAX, PHOTO_MAX, PHOTO_WIDTH_MAX, PHOTOS_PER_THEME, isAllowedCover, isAllowedFont, looksLikeWoff2, isAllowedPhoto, isScanned, isThemeCover, jpegSize, looksLikeJpeg, personalMails, personalPath, warningsOf } from './garde-depot.mjs'
 
 let pass = 0
 let fail = 0
@@ -36,6 +36,9 @@ check('a theme\'s cover and a next trade\'s, small', isAllowedCover(T + 'ecommer
 check('not one byte over the cap', !isAllowedCover(T + 'ecommerce/cover.jpg', COVER_MAX + 1))
 check('not another name, another format or another folder', !isAllowedCover(T + 'ecommerce/photo.jpg', 100) && !isAllowedCover(T + 'ecommerce/cover.png', 100) && !isAllowedCover(T + 'ecommerce/cover.jpeg', 100) && !isAllowedCover('packages/kybernos-plugin/cover.jpg', 100) && !isAllowedCover('docs/themes/ecommerce/cover.jpg', 100) && !isAllowedCover('demo/ref-video/images/a.jpg', 100))
 check('not deeper, not up a level, not a hidden or odd name', !isAllowedCover(T + 'ecommerce/skills/cover.jpg', 100) && !isAllowedCover(T + '../cover.jpg', 100) && !isAllowedCover(T + 'Ecommerce/cover.jpg', 100) && !isAllowedCover(T + '_next/a/b.jpg', 100) && !isAllowedCover(T + '_next/.jpg', 100))
+const TH = 'packages/kybernos-theme/covers/'
+check('the picture of one of the twelve themes of the Theme page, small', isAllowedCover(TH + 'assistant.jpg', 70000) && isAllowedCover(TH + 'recrutement.jpg', COVER_MAX) && !isAllowedCover(TH + 'assistant.jpg', COVER_MAX + 1))
+check('no other name, folder or format there', !isAllowedCover(TH + 'general.jpg', 100) && !isAllowedCover(TH + 'ecommerce.jpg', 100) && !isAllowedCover(TH + 'assistant.png', 100) && !isAllowedCover(TH + 'x/assistant.jpg', 100) && !isAllowedCover('packages/kybernos-theme/assistant.jpg', 100))
 check('inside a theme folder a stranger installs: only a root cover.jpg, small', isThemeCover('cover.jpg', 1000) && !isThemeCover('cover.jpg', COVER_MAX + 1) && !isThemeCover('img/cover.jpg', 1000) && !isThemeCover('cover.png', 1000))
 check('a JPEG is told by its first bytes, never by its name', looksLikeJpeg(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0])) && !looksLikeJpeg(Buffer.from('GIF89a')) && !looksLikeJpeg(Buffer.alloc(0)) && !looksLikeJpeg(Buffer.from([0xff, 0xd8])))
 
@@ -48,6 +51,12 @@ check('a photograph is not a cover and a cover is not a photograph', !isAllowedC
 const jpegOf = (width, height, sof = 0xc0) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, sof, 0, 17, 8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1])
 check('the size of a JPEG is read from its first start-of-frame marker (baseline or progressive)', JSON.stringify(jpegSize(jpegOf(1280, 800))) === '{"height":800,"width":1280}' && JSON.stringify(jpegSize(jpegOf(640, 640, 0xc2))) === '{"height":640,"width":640}')
 check('not from a table, a PNG, a cut header or nothing', jpegSize(Buffer.from([0xff, 0xd8, 0xff, 0xc4, 0, 4, 0, 0, 0, 0, 0, 0])) === null && jpegSize(Buffer.from('\x89PNG\r\n\x1a\n0000000000')) === null && jpegSize(Buffer.from([0xff, 0xd8, 0xff, 0xe0])) === null && jpegSize(Buffer.alloc(0)) === null)
+
+console.log('the third: the four files of the default font, and nothing else')
+const FD = 'packages/kybernos-theme/vendor/figtree/'
+check('the four Figtree files, small', ['latin-wght-normal', 'latin-ext-wght-normal', 'latin-wght-italic', 'latin-ext-wght-italic'].every((n) => isAllowedFont(FD + 'figtree-' + n + '.woff2', 20000)) && FONT_MAX === 64 * 1024)
+check('not one byte over the cap, another name, another format or another folder', !isAllowedFont(FD + 'figtree-latin-wght-normal.woff2', FONT_MAX + 1) && !isAllowedFont(FD + 'figtree-cyrillic-wght-normal.woff2', 100) && !isAllowedFont(FD + 'inter.woff2', 100) && !isAllowedFont(FD + 'figtree-latin-wght-normal.woff', 100) && !isAllowedFont('packages/kybernos-theme/vendor/figtree-latin-wght-normal.woff2', 100) && !isAllowedFont('docs/figtree/figtree-latin-wght-normal.woff2', 100))
+check('a WOFF2 is told by its first bytes', looksLikeWoff2(Buffer.from('wOF2....')) && !looksLikeWoff2(Buffer.from('wOFF....')) && !looksLikeWoff2(Buffer.alloc(0)))
 
 console.log(`\n${pass} ✓  ${fail} ✗`)
 process.exit(fail === 0 ? 0 : 1)

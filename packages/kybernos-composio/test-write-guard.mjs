@@ -1,6 +1,6 @@
 // ═════════════════════════════════════════════════════════════════════
 // The routes of this bundle that WRITE (the Composio key, the connectors, their folders, the provider choice, the API connectors) need
-// DSH's signed session as well as the right Origin. DSH serves plugin routes before its own login and an Origin header is forgeable by
+// DSH's signed session as well as the right Origin. DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by
 // any local program: before this rule `curl -X DELETE http://127.0.0.1:<port>/kybernos/composio/key` removed the key, with no header at all.
 //
 // For each write, in this order: no Origin and no cookie · a foreign Origin (even with a valid cookie) · the right Origin and no cookie

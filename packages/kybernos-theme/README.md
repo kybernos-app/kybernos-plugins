@@ -1,32 +1,113 @@
 # kybernos-theme
 
-Settings › **Theme**: **presets** (built-in and your own), accent, wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which
-order, under which names), a **gallery** of themes to install, and the **thinking animation** (the loader and the words DSH shows while the agent works).
+Settings › **Theme**: the **twelve themes** a person picks from, « **Personnaliser** » to change the one on, and behind « Plus de réglages » the
+editor: **presets** (built-in and your own), accent, wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which order, under which names), a **gallery** of themes to install, and the
+**thinking animation** (the loader and the words DSH shows while the agent works).
+
+## The twelve themes (2026-11-30)
+
+One word, « Thème », for what used to be a display, a field of work and a look. The catalogue is `THEMES` in `client.js`:
+
+| id | kind | display kept (`pref`) | field of work | look | start screen |
+|---|---|---|---|---|---|
+| `assistant` | general | `simple` | `general` | the person's own | simple |
+| `cowork` | general | `complete` | `general` | the person's own | full |
+| `creator` | general | `creator` | `general` | the person's own | full |
+| `edu`, `sante`, `immo`, `droit`, `fin`, `com`, `mkt`, `dev`, `recrutement` | trade | `simple` + the theme id | the pack of the same name | its own | simple |
+
+- **The page** covers the whole screen over the Settings dialog; « Réglages » goes back to the settings page left behind. The cards look at a theme
+  (nothing is applied), « Utiliser ce thème » applies it, « Annuler » goes back one choice (this tab only), the moon switches light and dark,
+  « Kit de départ » opens the core's starter kit for that field of work, without changing the theme. In Assistant there is no « Personnaliser »; in
+  Cowork, Creator and the trades it opens the view described below.
+- **The preview** (`ThemePreview`) is drawn in the page, not captured: the theme looked at, on a computer (start screen, chat) or a phone (start screen,
+  chat, menu, Settings), scaled to the room left. It shows what choosing the theme would show on this device: the look it would wear (`previewState`), its
+  menu rows (`previewRows`), the phone layout of its display, the person's wallpaper and icon set where the theme keeps them. A tap inside it changes
+  the screen shown and nothing else. The start screen's card drawings and words are the core's own (`window.__KB_NC_PREVIEW__`), as are the accent
+  (`window.__KB_ACCENT__`), the brand and the menu icons; a trade's request and cards from its pack (`GET /kybernos/domains`; without it, examples of its own). The chats, names
+  and answers are invented. A trade is drawn with the simple start screen, which the app itself does not have yet. `test-themes.mjs` holds the drawing
+  to the core's cards, words, accent and menu.
+- **What a choice moves** (`themeUse`): the display (`window.__KB_MODE__.set(pref, { theme })`, which reloads the page unless the move is between
+  Assistant and the trades; after a choice made on the Theme page that page reopens, a choice made elsewhere leaves the person where they were), the look and the field of work. A trade wears its own look the first time and the
+  person's changes to it afterwards; entering a trade keeps the person's look and field, leaving it gives them back. Accessibility settings and text size
+  never travel with a theme. A display that refuses leaves everything as it was; a field of work that cannot be saved is said, and the theme goes on.
+- **A trade's menu** is Assistant's with other rows: Teams, Creations, Automations, Dashboards, and no Kaby row (`locked-simple` answers so while
+  `<html data-kb-theme-id>` names a trade). Rows keep their names; the account menu and the Settings pages are Assistant's. A row put
+  away in « Personnaliser » leaves this menu too.
+- **A choice made elsewhere** (the phone's sheet, the command palette) reaches the same result through `kb-mode-change` (`themesReconcile`).
+- **Storage**: `localStorage` `kybernos.theme.active.v1` (`{ v: 1, id, own, looks, field, hidden? }`; `hidden` is, per trade and for Creator, the
+  menu rows the person put away); `sessionStorage` `kybernos.theme.undo.v1` and `kybernos.theme.reopen.v1`.
+- **The one way to read it** from another bundle: `window.__KB_THEMES__` (`{ v: 1, list(), active(), use(id), reloads(id), canUndo(), undo(), busy(),
+  subscribe(fn) }`; `active()` is `{ id, kind, name, fullHome }`, `reloads(id)` says whether taking that theme would load the page again), the window
+  event `kb-theme-change`, and on `<html>`: `data-kb-theme-active="<id>"` and `data-kb-home="full|simple"`.
+- **The first run** (core plugin) asks « What do you do? » with these pictures and takes the answer through the seam, only where `reloads` is false;
+  a test refuses a trade whose name or line differs from its field pack's.
+- **Pictures**: `covers/<id>.jpg`, served at `/kybernos-theme/covers/<id>.jpg` (restart `dsh web` after adding the routes), admitted in git by
+  `scripts/garde-depot.mjs` for these twelve names only.
+- Tests: `test-themes.mjs`.
+
+## « Personnaliser »
+
+The theme on, changed in place (`ThemeCustom`). Beside the drawn app: **styles** (« D'origine », the six vibes, « Garder ») and **six folded rows**,
+one open at a time, each saying its value: Colour, Light or dark, Letters (with the text size, on the computer drawing), Background, Menu, Shape.
+A click on a part of the computer drawing opens its row. « ⋯ » holds Keep this look, Undo (this visit only), Reset, Surprise me, the style
+gallery and Import; « Plus de réglages » opens the editor.
+
+- Every change is a setting the editor shows too: the look through the page state, the animation through its store, Cowork's menu through the person's
+  menu, a short menu through `hidden` above (the new-chat row never leaves a menu).
+- A style chosen here leaves the text size and the pills under the message box as they are. « D'origine » puts back the theme's own look and keeps the
+  size and the menu; Reset puts those back too. On Cowork, which says nothing of light or dark, both give back the one the person last chose.
+- A small window shows the drawing above and the styles and rows below; the « ⋯ » actions come up from the bottom, as a dialog (a menu would be redrawn
+  by the phone plugin as one of its sheets, over these Settings).
+- With the **phone** drawn, the list shows the settings of the screen on show (`PRES_SCREENS`: New chat, Chat, Menu, Settings, thirteen in all, the
+  last four of Settings behind « 4 more settings »), then « On this device » over the six rows: look and phone settings are this device's, the phone
+  keeps its own. No styles and no « More settings » there, and « ⋯ » only holds Undo and Reset.
+- A phone setting chosen here is the person's own even at its usual value (`presMine`, the list of chosen keys): it wins over what a short display asks
+  for, in the drawing (`previewPres`) and on a small screen (`presTokens`). Reset forgets the choices; no theme and no preset carries them.
+- Where the window is wide enough, the phone screens before and after the one shown are drawn dimmed beside it (also on the Theme page); a click brings
+  one forward.
+- Tests: `test-themes.mjs`.
+
+## The editor
 
 One page. From the top: the **strip** (what is in use, with Undo, Reset and Save as preset), the ONE **Presets** section, the **window** (a small
 Kybernos drawn from what is in use, that you click to change), and, folded under it, the **Advanced editor**, in real tabs.
 Every control stores a value (`DEF`) and something reads it: `test-client.mjs` refuses a control whose
 key is not in `DEF`, which is how 41 dead ones went unnoticed before. The word « look » is not used on the page: the page says *appearance*.
 
+Under any theme but Cowork the menu on screen is the theme's own: the strip says « The theme's », no menu preset shows « In use » and the menu rows
+carry a note that what is changed there applies to Cowork (`menuIsTheirs`).
+
 ## Presets
 
 ONE section for everything that can be applied. A preset changes the **appearance**, the **menu**, or both (two chips on its tile say which).
 
 - **Built-in**: the five vibes (Work, Dev, Study, Chill, Night, appearance only), two menus (Complete, Simple: the second keeps two entries and hides the
-  rest through the `unlisted` rule), and the templates installed from Settings › Templates (appearance and the menu names of the template).
+  rest through the `unlisted` rule), and the themes added from Settings › More themes (appearance and the menu names of the pack).
   A built-in preset cannot be renamed or deleted; *Duplicate to Mine* makes a copy that can.
 - **Mine**: what you saved, imported or installed from the gallery. Renamed in place, exported (a `kybernos-theme-preset` file), deleted after a
   confirmation. Up to 100, names up to 40 characters and unique.
-- The badge on a tile says where it comes from (Built-in, Template, Mine, Gallery); the filter says *All | Built-in | Mine* with the counts.
+- The badge on a tile says where it comes from (Built-in, Added theme, Mine, Gallery); the filter says *All | Built-in | Mine* with the counts.
+- The tiles are **one row that slides** (2026-11-30): four whole ones and half of the fifth at the settings width, 3.5, 2.5 or 1.5 as the row narrows (a
+  container query on `.kbth-pr-box`), so a cut tile always says there is more. Trackpad, touch and the keyboard slide it; two arrows serve a mouse, each
+  drawn only while there is more on its side (none on a touch screen). The tile in use is whole in view when the page opens (the appearance one when an
+  appearance and a menu are both in use) until the person moves the row; another filter starts at the beginning. The **⋯** menu is drawn beside the
+  scrolling box, which would cut it (on a phone it rises from the bottom, as every menu there), and closes on Escape or on a press elsewhere. The rename
+  box and the delete question share their tile's cell: a narrow tile grows instead of cutting them.
 - **Hover** a tile and the window previews it (a preview is page state drawn in the window only, never the real interface; leaving it puts nothing back
   because nothing changed). **Click** it and an **Apply sheet** opens with a tick per part: *Appearance*, *Menu*, and *Accessibility* when the preset
-  holds those settings. A part that comes from outside (a file, the gallery, a template) starts with the Menu line **unticked** and accessibility
+  holds those settings. A part that comes from outside (a file, the gallery, an added theme) starts with the Menu line **unticked** and accessibility
   **never ticked**: nothing from outside changes your menu or your accessibility settings unless you tick it. Applying a menu from outside first
   keeps your current menu in Mine (« My menu »), so one click goes back.
 - **Save as preset…** opens a Save sheet with the same ticks (appearance, menu, accessibility off by default), a name, and saves into Mine.
 - **Undo** goes back up to 40 steps; a step holds the page's state, the animation store AND the menu. **Reset** puts the defaults back; the Import / Export
   tab has three resets with their own names (the appearance, the menu, everything). Your saved presets stay in Mine in all of them.
 - A migration keeps every theme saved before this page: they are the same records, shown in Mine (names and settings are unchanged).
+
+## The Display presets: Assistant, Cowork and Creator (2026-11-26, Creator 2026-11-27)
+
+`window.__KB_THEME_LOCKED__.display()` hands out what a « Display » choice offers, one entry per preset: `{ mode: 'simple', id: 'locked-simple', name: 'Assistant' }` and
+`{ mode: 'complete', id: null, name: 'Cowork' }`, then `{ mode: 'creator', id: 'locked-creator', name: 'Creator' }`. `mode` is the value kept (the former « Simple » and « Complete », so nobody's choice moves); a preset added to the
+table appears in every Display choice. **Creator** is Assistant with « Creations » in the main menu (one row more: `locked-creator` is built from `locked-simple`, same options, account menu and Settings pages); its page is a Simple page. The three are also the three general themes above.
 
 ## The window and the quick panels
 
@@ -49,9 +130,9 @@ change it). A click on a choice changes the appearance at once.
   `replyColor`, `textReply`, `sideTone` (`auto`, `darker`, `lighter`, `tinted`), `shadow`, `glow`, `wgSessions`, `wgChanges`, `wgUsage`, `autoHideBars`, `notifCounters`.
   - `notifCounters` (`shown` \| `hidden`, **hidden by default** since 2026-11-24, owner's call; *Advanced editor › Effects › Notification counters*; personal like the pills: never in a theme, a vibe or the dice): the number in
     brackets in the tab title and the badge on the app icon, both drawn by `kybernos-pulse`. The Theme only publishes the value, as `data-kbth-counters="shown|hidden"` on `<html>` (set with the other `data-kbth-*` marks
-    by `appliquerEffets`, so it is always there); `kybernos-pulse` reads it and is told of a change by the window event `kb-counters-change` (no DOM observer, so no `ui.dom` permission for pulse). Banners and the floating window are not part of it (Settings › Widget). The locked phone preset does not mention it.
+    by `appliquerEffets`, so it is always there); `kybernos-pulse` reads it and is told of a change by the window event `kb-counters-change` (no DOM observer, so no `ui.dom` permission for pulse). Banners and the floating window are not part of it (Settings › Widget). The locked phone preset does not mention it. The section is offered only while the Widget runs (`data-kbpu="on"` on `<html>`, set by `kybernos-pulse`): while that plugin is « in development », the Theme page shows nothing about it.
   - `autoHideBars` (*Sidebar* panel, « Bars on hover », ON by default since 2026-10-22, owner's call; personal like the pills: never in a theme, a vibe or the dice): the collapsed
-    rail and the top bar of a chat slide out to an 8 px / 6 px sliver and come back when the pointer or the keyboard is in them, or while a popup
+    rail and the top bar of a chat slide out to an 8 px / 6 px sliver and come back when the pointer or the keyboard is in them (never in a window under 601 px wide: that is the phone's layout, whose header stays), or while a popup
     they opened is open (an open section of the rail is `aria-expanded` too, so only a popup trigger counts). Only under a pointer that can hover.
     The three columns of the shell grid are placed by hand while it is on so the chat takes the rail's column back without a reflow; no engine patch.
   - Your bubble is DSH's own token `--dsw-specific-bubble` (declared on `body` and `body[data-ds-dark-theme]`), through the same token layer
@@ -86,6 +167,8 @@ Folded by default, in real tabs (`role="tab"`, arrow keys), each showing only it
 
 **Hooks for a live test** (`data-kb`, never the translated text): the strip `theme-strip` (`theme-strip-a`, `theme-strip-m`, `theme-modified`, `theme-undo`,
 `theme-reset`, `theme-save`); a preset tile `theme-preset` with `data-id` (`vibe:<id>`, `menu:<id>`, `rec:<id>`) and `data-src` (`builtin`, `template`, `mine`);
+the row of tiles `theme-preset-slider` (the row itself `theme-preset-list`, its arrows `theme-preset-prev`, `theme-preset-next`), a tile's `theme-preset-more`
+and the one menu `theme-preset-menu` (beside the row, with the tile's `data-id`);
 the window `theme-studio`, `theme-st-window`, its parts `theme-zone` / `data-zone` and its chips `data-chip`; a panel `theme-st-panel` with `data-panel`;
 the tabs `theme-adv-tab` with `data-id` (`couleurs lettres formes fond effets icones menu animation accessibilite partage galerie`); the menu rows
 `theme-menu-row`, `theme-menu-up`, `theme-menu-down`, `theme-menu-rename`, `theme-menu-show`, `theme-menu-showall`; Import / Export `theme-import-adv`,
@@ -105,18 +188,18 @@ Thirteen settings decide how the Settings pages (the first seven, under *Accessi
 | `tabsNav` | `tabs` → `list` | the Kaby page is a menu of five rows (Identity, Voice, Video calls, Work, Permissions), then one section per page with a quiet « ‹ Kaby » back row (a 15 px link, 44 px high) at its top and the section's name as the title (Language and the Theme editor keep their tabs) |
 | `rowsLayout` | `stacked` → `inline` | a switch or one small button sits opposite its label (Memory, Language); a segmented choice or two buttons stay under the text; a note with its own button (Memory's « Not connected ») puts its text over the whole width and the button under it |
 | `rowsDescription` | `below` → `info` | a description a page marked `data-kb-desc="fold"` hides behind a small « i » at the end of its label (44 px zone, `aria-expanded`); **a description that warns or changes what the setting means is never marked, so it never folds** (today: Memory's *Use memory*, *Your memory*, *Import*, *Export* and Language's *Announce*; nothing else) |
-| `helpButton` | `boxed` → `bare` or `named` | `bare`: the « ? » alone, its 44 px tap zone and a focus ring kept, 80 % of the text colour (9:1 measured). `named` (the phone's Simple, owner's list item 27): the « ? » AND its word, « Help » / « Aide », in one 44 px pill (the mockup's page bar); the word is stamped by the walker as `data-kb-help-word` on each help button and drawn by `::after`, so it follows the language and no help button's markup changed |
+| `helpButton` | `bare` (default, and what the locked preset asks for since 2026-11-26) → `boxed` or `named` | `bare`: the « ? » alone, its 44 px tap zone and a focus ring kept, 60 % of the text colour (about 4:1, an icon needs 3:1). `named` (a person's own choice; the phone's Simple asked for it until 2026-11-26): the « ? » AND its word, « Help » / « Aide », in one 44 px pill (the mockup's page bar); the word is stamped by the walker as `data-kb-help-word` on each help button and drawn by `::after`, so it follows the language and no help button's markup changed |
 | `cardsFrame` | `boxed` → `flat` | cards lose their border, radius and padding, one line tells the next card from the previous; notices and the dashed « always asked » box keep theirs |
 | `chipsStyle` | `pill` → `plain` | a status is a word (« Ready » in the success colour) instead of an outlined pill |
 | `groupTitles` | `shown` → `hidden` | the group names of the Settings menu (AGENTS, MEMORY & CONTEXT, …: the core plugin's fold headers, small labels that do nothing on a phone) leave the screen (and the focus order); a 16 px gap tells where a group ends, no line |
-| `drawerSize` | `standard` → `large` | the drawer and its button for a thumb (mockup 2, 2026-11-23): the magnifier 52 px, the rows of the menu 60 px at 22 px with 28 px icons (the engine's pinned panels too), the Workspaces title 19 px and its folders 64 px, the chats of Recents 60 px, the burger 52 px, the avatar and « New chat » 56 px; no rule names a label the engine translates (« Global panels » is « Panneaux globaux » in French), so it holds in every language |
+| `drawerSize` | `standard` → `large` | the drawer and its button for a thumb (mockup 2, 2026-11-23): the magnifier 46 px, the menu's rows 58 px at 22 px as seen with 27 px icons (« New chat » 60 px), the folders, chats and pinned rows 56 px at 21 px (the engine's pinned panels too), section titles 17 px, the burger and the avatar 46 px, « New chat » 54 px; no rule names a label the engine translates (« Global panels » is « Panneaux globaux » in French), so it holds in every language |
 | `drawerPanels` | `shown` → `hidden` | the drawer draws only the Kybernos rows (Automations, Apps…) and then the Workspaces: the engine's own rows of the same list (its pinned pages such as « Code review » or « Automation tasks », their unpin buttons, its « More » launcher) are left out. By structure, never by word: the engine translates those names, so a rule keyed on one language left the other with extra rows |
-| `composerSize` | `standard` → `large` | the composer: text and placeholder 20 px, « + », model arrow and send 48 px, the model name in a framed 48 px chip at 15 px (as wide as the name, against the send button; whole unless it overflows, then an ellipsis — the send button is never pushed out) |
+| `composerSize` | `standard` → `large` | the composer: text and placeholder 21 px as seen, « + », model arrow and send 48 px, the model name in a framed 48 px chip at 15 px (as wide as the name, against the send button; whole unless it overflows, then an ellipsis — the send button is never pushed out) |
 | `newChatCards` | `slider` (default) → `grid` or `hidden` | what the empty chat offers to make, on a phone, in Simple and in the full app (the owner's mock-up of 2026-11-24, list items 22 and 24): `slider` = ONE row of the shelf's own illustrated cards (112 × 84 px, 14 px labels, snap) over the composer with « See all » opening a sheet of every type, and the stack sitting at the bottom over the keyboard; `grid` = the same six cards in three columns on the page instead of the slider, « See all » kept; `hidden` = no card, the engine's own centred empty chat. A tap on a card puts its chip and the start of the message in the composer, keeps the keyboard up and never sends. The Kybernos plugin draws it (`.kb8-ncs`); the default needs no token, `grid` and `hidden` are tokens `nccards-grid` and `nccards-hidden` |
 | `rating` | `thumbs` (default) → `stars` | how an answer is rated on a phone (the row under it, list item 31, the owner's rule of 2026-11-24: « thumbs, not stars », in Simple AND Complete): `thumbs` = two thumbs of 44 px in the row, up = a 5 sent at once (a thumb on, then the share box ticked as it was sent, which can be unticked, then « Thanks »), down = a 1 that opens the same sheet as a low star (issue type, comment, Skip / Submit); `stars` = the card « How was this result? » and its five stars, as ever, and what a wide screen always shows. What is stored does not change: the host keeps a note from 1 to 5. The Kybernos plugin draws both groups and the page shows one (token `rating-thumbs`, on by default: the only setting whose default turns a token on); the locked Simple preset asks for `thumbs` too |
-| `messageSize` | `standard` (default) → `compact`, `large` or `xlarge` | the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px (what the engine drew), `standard` 17 px (the default, Simple and Complete alike: the owner's mock-up), `large` 19 px, `xlarge` 21 px; the code of a block is 12, 13.5, 14 and 14 px and scrolls sideways, inline code 13, 14, 15 and 15 px. These are the sizes that SHOW: the chat says `text-size-adjust: 100%` itself, and the phone layer no longer scales the browser's text (its old 118 % lost to the engine's own `html { text-size-adjust: 100% }`). The default is drawn by the phone's stylesheet (`kybernos-mobile/mobile.css`, the block « The text of the messages » at its end), so it has no token; the others are three tokens on the chat (`--dsh-content-font-size` on `[data-slot="conversation.chat.flow"]`, which the engine's bubble and markdown read). The menu is not touched, and General › Font size no longer moves the messages on a phone |
+| `messageSize` | `standard` (default) → `compact`, `large` or `xlarge` | the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 20 px, `standard` 22 px on a 1.45 line (the default, Simple and Complete alike: the mock-up of 2026-11-26), `large` 24 px, `xlarge` 26 px, all as seen on the screen (divided by the app's text zoom); the code of a block is 15.5 to 17 px and scrolls sideways, inline code 13, 14, 15 and 15 px. These are the sizes that SHOW: the chat says `text-size-adjust: 100%` itself, and the phone layer no longer scales the browser's text (its old 118 % lost to the engine's own `html { text-size-adjust: 100% }`). The default is drawn by the phone's stylesheet (`kybernos-mobile/mobile.css`, the block « The text of the messages » at its end), so it has no token; the others are three tokens on the chat (`--dsh-content-font-size` on `[data-slot="conversation.chat.flow"]`, which the engine's bubble and markdown read). The menu is not touched, and General › Font size no longer moves the messages on a phone |
 
-The phone's Simple preset turns on all but the defaults (ten of the layout, the thumbs and the 17 px text) (`locked-simple` `options.presentation`, only while the app is in Kaby mode); a person's own choice wins anywhere; none is part of a theme
+The phone's Simple preset turns on all but the defaults (ten of the layout, the thumbs and the standard text) (`locked-simple` `options.presentation`, only while the app is in Kaby mode); a person's own choice wins anywhere (the usual value too when it was chosen on « Personnaliser »: `presMine`); none is part of a theme
 (`PRESET_KEYS`): a layout of a screen is not a look. Mechanism: ONE attribute on `<html>` (`data-kb-pres="tabs-list rows-inline …"`, one token per setting that is on) and ONE static
 stylesheet (`presCss()`, `PRES_RULES`) that names the balisage of the pages in one place and takes over the phone layer's rules by specificity (`:is(html,#kb-pres)` counts as an id). That place is the block between the `// kb-pres:begin` and `// kb-pres:end` lines of `client.js`; the guards of the class prefixes (`kbmem-`, `kbhp-`) read the bundle without it, and a Theme test pins that the rest of the bundle names none.
 The two things CSS cannot do, the « i » and the menu / page navigation, are added to the DOM by an idempotent walker (`presWalk`) that only runs while a token is on, next to what the page drew,
@@ -131,6 +214,7 @@ Simple help card.
 | `index.js` | host | mounts five routes, puts the boot sheet in the index through `webserver/index-inject`, seeds the two skills |
 | `loader-store.mjs` | host | pure `node:fs` store behind `/kybernos-theme/loader-store` |
 | `preset-store.mjs` | host | pure `node:fs` store behind `/kybernos-theme/preset-store` (the theme library) |
+| `figtree.mjs`, `vendor/figtree/` | host | the default font, Figtree (SIL OFL 1.1): its four Latin files and `@font-face` rules, served by this plugin at `/kybernos-theme/vendor/figtree/<file>`; the browser half repeats the rules (one file without imports). Other scripts use the device's font |
 | `boot-store.mjs` | host | the boot sheet: the token layer and font the browser half last applied, validated, stored under `<dsh home>/kybernos/theme-boot.json` and rendered as `<style id="kbth-boot">` (see below) |
 | `themes-catalogue.mjs` | host | pure rules of the gallery's catalogue: shape of a theme, Ed25519 signature, no rollback, shipped vs signed |
 | `themes-gallery.mjs` | host | disk and network behind `/kybernos-theme/gallery` (cache, bounded download, origin guards) |
@@ -166,6 +250,14 @@ layer is in place, so the sheet can never outvote a later choice.
   focus ring). They still appear when the bundle activates.
 - Without the seam (a DSH that does not emit `webserver/index-inject`) nothing is injected and the page
   behaves as before.
+
+## The default dark scheme (warm grey)
+
+With no theme applied, the dark scheme is a warm grey (chat `#262624`, sidebar `#1F1E1D`, message box and cards `#30302E`, the level above
+`#3A3A37`, text `#F2F1EC`, muted text `#A9A79E`), on a computer and on a phone. `TK.dark` holds the 17 pilotable tokens; `WARM_EXTRA` the other
+surfaces, lines and texts of DSH's dark scheme that were a cool grey (measured on engine 0.2.3-alpha.2: a token the engine adds later keeps its
+own colour). The rule is drawn only while `<html data-kbth-warm>` is set, that is with no theme on; a theme still posts its 17 tokens alone. The
+boot sheet carries it as dark-only pairs, so the first paint is warm too. The light scheme is DSH's, unchanged.
 
 ## The Kybernos accent (orange unless the look has its own colour)
 
@@ -226,10 +318,10 @@ are not in the registry. *Show every entry* is always there, even when an app lo
   (`#kb-surfaces-css`, painted at once from the stored copy). Only whole Settings pages: what is inside a page has no hook, so it is neither shown nor hidden.
 - **Locked presets** (`window.__KB_THEME_LOCKED__ = { v: 1, ids(), get(id), name(id) }`, defined once, frozen, not writable, not configurable): arrangements the
   page ships and a person can neither pick, edit, export nor delete (not in the library, not a built-in tile). `get(id)` is a fresh MENU DOC (`locked: true`) or
-  `null`; `kb-locked-presets-ready` is fired on `window` when it appears. Today one: `locked-simple`, the phone's Simple (main rows: Automations (the real `tasks` row, under the registry's own name) and Apps (the real `connectors` row, renamed); the Kaby row at the top is hidden, the « Kaby » folder under Workspaces and Settings › Kaby are the ways in; the
+  `null`; `kb-locked-presets-ready` is fired on `window` when it appears. Two: `locked-creator` (Assistant plus « Creations », above) and `locked-simple`, the phone's Simple (main rows: Automations (the real `tasks` row, under the registry's own name) and Apps (the real `connectors` row, renamed); the Kaby row at the top is hidden, the « Kaby » folder under Workspaces and Settings › Kaby are the ways in; the
   conversations being the drawer's own list; anything else hidden; the account menu: the owner's defaults; **five Settings pages**: Theme, Language, Memory & lessons, About and Kaby, in that order (the app's own parts, « The Kybernos app », are drawn inside About since item 28), so Usage, Connectors and
   General are hidden. General is hidden by THIS preset only (the lists of surfaces carry a `trustedNever` that only the Kaby-mode reader unlocks: a stored or imported arrangement can never hide it) and only in the phone layout, because
-  at a wider width Settings opens on General. The preset also carries `options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'named', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' } (the thirteen presentation settings above, on while Kaby mode is), appPage: { log: false, computer: 'linked' }, padlock: [...], messageActions: 'tap' }` — `touch` is the touch comfort setting above, on while Kaby mode is, without writing the person's own settings; `messageActions: 'tap'` is read by the Kybernos plugin (block `kb-msg-actions-tap`): the row under the agent's answers is hidden until a tap on the answer shows it (a second tap or a tap elsewhere hides it; a link, a button, a selection, a long press or a drag does not toggle; an answer still being written has no row to show yet) and its buttons are 44 px zones; absent or another word = the row is drawn as in the full app (the hover of a computer); `appPage` is read by kybernos-mobile for « The Kybernos app » page of Simple (`log: false` leaves out the engine-log card, `computer: 'linked'` draws the computer card only when a computer is really linked; absent or unreadable = everything is drawn, as in the full app); `window.__KB_THEME_LOCKED__.options(id)` reads them, as a deep copy). The phone's Kaby mode (the `KabyMode`
+  at a wider width Settings opens on General. The preset also carries `options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' } (the thirteen presentation settings above, on while Kaby mode is), appPage: { log: false, computer: 'linked' }, padlock: [...], messageActions: 'tap' }` — `touch` is the touch comfort setting above, on while Kaby mode is, without writing the person's own settings; `messageActions: 'tap'` is read by the Kybernos plugin (block `kb-msg-actions-tap`): the row under the agent's answers is hidden until a tap on the answer shows it (a second tap or a tap elsewhere hides it; a link, a button, a selection, a long press or a drag does not toggle; an answer still being written has no row to show yet) and its buttons are 44 px zones; absent or another word = the row is drawn as in the full app (the hover of a computer); `appPage` is read by kybernos-mobile for « The Kybernos app » page of Simple (`log: false` leaves out the engine-log card, `computer: 'linked'` draws the computer card only when a computer is really linked; absent or unreadable = everything is drawn, as in the full app); `window.__KB_THEME_LOCKED__.options(id)` reads them, as a deep copy). The phone's Kaby mode (the `KabyMode`
   token) draws nothing of its own from it any more: the *kybernos-plugin* bundle follows it in that mode for all three surfaces (the real sidebar's rows, the account menu, the
   Settings pages) in place of the person's own arrangement, and the phone's drawer shows the real sidebar. When the preset cannot be read, the plugin filters nothing:
   Simple shows the full app unfiltered.
@@ -331,6 +423,7 @@ contains any (see `loader-store.mjs`).
 | What | Where |
 |---|---|
 | theme (look) | `localStorage` `kybernos.theme.v1` |
+| the theme on, with the person's own look and field of work | `localStorage` `kybernos.theme.active.v1` |
 | Presets (Mine) | `localStorage` `kybernos.theme.presets.v1`, copy on disk `<dsh home>/kybernos/theme-presets.json` (one document, the newer `updatedAt` wins as a whole; its `menu` field is the arrangement in use, mirrored in `kybernos.theme.menu.v1`) |
 | the online gallery catalogue | `<dsh home>/kybernos/themes-catalogue/` (the verified document and its signature) |
 | thinking-animation settings | `localStorage` `kybernos.theme.loader.v1`, copy on disk `<dsh home>/kybernos/loader-settings.json` |

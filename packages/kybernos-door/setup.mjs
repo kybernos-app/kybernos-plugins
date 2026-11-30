@@ -4,7 +4,7 @@
 //   POST /kybernos-door/setup/token        the token itself, for the page's « Copy the token » button (the page puts it on the clipboard and never draws it)
 //   POST /kybernos-door/setup/rotate       a new token: the old one stops working at once
 //
-// These are the page's routes, not the assistants': DSH serves plugin routes before its own sign-in, so each one needs this listener's own loopback Host, the right Origin AND DSH's signed browser session (session-guard.mjs, the same
+// These are the page's routes, not the assistants': they are not declared anonymous (engine 0.2.3 asks for a session on them), and older engines serve plugin routes before their sign-in, so each one needs this listener's own loopback Host, the right Origin AND DSH's signed browser session (session-guard.mjs, the same
 // rule as every write in this repository), and a request that came through the phone link is refused. An assistant never reaches them: it has the bearer token for the MCP route, not the cookie.
 import { hostOk } from './door-http.mjs'
 import { writeGuard } from './session-guard.mjs'

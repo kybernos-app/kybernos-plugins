@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the Settings menu against the REAL GUI: General alone, then eight folds (an accordion: one group open at a time), the group of
+// Checks the Settings menu against the REAL GUI: General alone, then nine folds (an accordion: one group open at a time), the group of
 // the page you are on opens by itself, the choice is remembered, a header never takes a tap for « a page was picked », About closes the
 // list, and tab names are one notch smaller than the shell's.
 //
@@ -27,7 +27,7 @@ const live = await openLivePage({ width: 1500, height: 950 }).catch((e) => { con
 const { page } = live
 const ev = async (js) => { const r = await page.evalJs(js, 8000); return r.err ? null : r.val }
 const click = async (x, y) => { for (const t of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type: t, x, y, button: 'left', clickCount: 1 }) }
-const GROUPS = ['Models & routing', 'Agents', 'Skills & tools', 'Memory & context', 'Voice & calls', 'Interface', 'Devices & cloud', 'System']
+const GROUPS = ['Account', 'Models & routing', 'Agents', 'Skills & tools', 'Memory & context', 'Voice & calls', 'Interface', 'Devices & cloud', 'System']
 // The menu as drawn: rows that have a height, top to bottom. Headers carry their open state, cells their page.
 const SEE = `(() => {
   const list = [...document.querySelectorAll('[class*="navList"]')].find((l) => l.querySelector('[class*="navCell"]'))
@@ -48,13 +48,13 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
   await waitFor(page, `document.readyState === 'complete'`, 15000); await sleep(2500)
   if (await openSettings(page, { minCells: 3, fold: 'keep' }) !== true) { console.error('○ inconclusive: the Settings dialog did not open (is the GUI loaded?)'); process.exit(3) }
-  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 8`, 12000)
+  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 9`, 12000)
   await sleep(1200)
 
   console.log('the groups')
   let m = await see()
   const heads = m.rows.filter((r) => r.head).map((r) => r.t)
-  check('General is the first row, then the eight folds in order', m.rows[0].t === 'General' && heads.join('|') === GROUPS.join('|'), m.rows.map((r) => r.t))
+  check('General is the first row, then the nine folds in order', m.rows[0].t === 'General' && heads.join('|') === GROUPS.join('|'), m.rows.map((r) => r.t))
   check('nothing is open at first: no group row has a page under it (the page you are on is General)', m.rows.filter((r) => !r.head).length === 1 && m.open === '', m.rows.filter((r) => !r.head).map((r) => r.t))
   check('a header is a div with role="button" (a <button> is taken for « a page was picked » on a phone)', m.rows.filter((r) => r.head).every((r) => r.tag === 'DIV' && r.role === 'button'))
   check('a header is a 40px row at least, like a page', m.rows.every((r) => r.h >= 38), m.rows.filter((r) => r.h < 38).map((r) => r.t))
@@ -84,7 +84,7 @@ try {
   check('there is room under the last tab (24px or more)', Number(gap) >= 24, gap)
   await press('System', true)
   m = await see()
-  check('pressing the open header shuts it: all nine rows again', m.rows.length === 9 && m.open === '', m.rows.map((r) => r.t))
+  check('pressing the open header shuts it: all ten rows again', m.rows.length === 10 && m.open === '', m.rows.map((r) => r.t))
 
   console.log('the page you are on, and where you land')
   await press('Interface', true)
@@ -97,7 +97,7 @@ try {
   if (shotsDir !== null) await page.shot(shotsDir + '/nav-2-active.png')
   await press('Interface', true)
   m = await see()
-  check('shutting the group of the page you are on hides its pages but keeps the header drawn stronger: you still see where you are', m.rows.length === 9 && m.rows.find((r) => r.head && r.t === 'Interface').here === true && m.rows.find((r) => r.head && r.t === 'Interface').open === false)
+  check('shutting the group of the page you are on hides its pages but keeps the header drawn stronger: you still see where you are', m.rows.length === 10 && m.rows.find((r) => r.head && r.t === 'Interface').here === true && m.rows.find((r) => r.head && r.t === 'Interface').open === false)
   await ev(`(() => { const c = [...document.querySelectorAll('[class*="navCell"]')].find((e) => (e.textContent || '').trim() === 'Usage'); if (c) c.click() })()`)
   await sleep(900)
   m = await see()
@@ -106,7 +106,7 @@ try {
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(3500)
   if (await openSettings(page, { minCells: 3, fold: 'keep' }) !== true) { console.error('○ inconclusive: the dialog did not reopen after the reload'); process.exit(3) }
-  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 8`, 12000)
+  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 9`, 12000)
   await sleep(1200)
   m = await see()
   check('the open group survives a reload (the browser remembers it)', m.rows.find((r) => r.head && r.t === 'Models & routing').open === true || m.open === 'models', m.open)

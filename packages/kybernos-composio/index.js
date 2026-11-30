@@ -33,7 +33,7 @@ import { writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -684,7 +684,7 @@ function jsonSeulement(req) {
   return String(req.headers['content-type'] || '').toLowerCase().includes('application/json')
 }
 // A route that WRITES (a key, a connector that starts a command, the provider choice) needs DSH's signed session as well as the right Origin:
-// plugin routes are served before DSH's own login and an Origin header is forgeable by any local program (session-guard.mjs, test-write-guard.mjs).
+// DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program (session-guard.mjs, test-write-guard.mjs).
 // The reads keep the `origineOK` rule above. Sends the refusal and answers false.
 function writeAllowed(req, res) {
   const refused = writeGuard(req)
@@ -1450,7 +1450,8 @@ function applyPlan(plan) {
 // DSH watches cordis.patch.yml and reloads it by itself (about 2 to 3 seconds after a write: measured on
 // DSH 0.2.0-rc.2 with its `hmr` watcher), so a saved connector is loaded without a restart. Whether it
 // IS loaded is not guessed: pluginInventory.list() gives { entries: [{ entryId: 'include:<id>', enabled,
-// fiberPhase }] } and tools.schemas() the registered tools, whose names start with mcp__<name>__. A connector
+// fiberPhase }] } and the tool service the registered tools, whose names start with mcp__<name>__ (`schemas()` up to
+// DSH 0.2.3-alpha.2, `getAll()` from 0.2.3-alpha.3, both without a scope). A connector
 // whose server cannot be reached stays "active" with no tools (failOnStartupError is false), so
 // "active, 0 tools" is shown as that, not as working. Null when DSH's services are not there (tests, an older engine).
 async function liveStates(ctx, noms) {
@@ -1466,7 +1467,10 @@ async function liveStates(ctx, noms) {
   } catch (e) { entries = null }
   if (entries === null) return null
   let names = []
-  try { if (tools !== null && tools !== undefined && typeof tools.schemas === 'function') names = tools.schemas().map((t) => (t !== null && t !== undefined ? t.name : '')).filter((n) => typeof n === 'string') } catch (e) { names = [] }
+  try {
+    const list = typeof tools.schemas === 'function' ? tools.schemas() : tools.getAll()
+    names = list.map((t) => (t !== null && t !== undefined ? t.name : '')).filter((n) => typeof n === 'string')
+  } catch (e) { names = [] }
   const out = {}
   for (const nom of noms) {
     const e = entries.find((x) => x !== null && x !== undefined && typeof x.entryId === 'string' && (x.entryId === 'include:mcp-client-' + nom || x.entryId.endsWith(':mcp-client-' + nom)))

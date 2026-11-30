@@ -2,10 +2,11 @@
 
 Claude Code (or any MCP client) on **this computer** gives your Kaby a task and reads its answer. It is the same idea as the assistants'
 door of the Kybernos server (`kaby_do`, [`docs/dev/mcp-kaby-contract.md`](../../docs/dev/mcp-kaby-contract.md)), without the cloud: the
-task runs in **this** DSH, as a new conversation of your Kybernos, **put under "ask first"** before anything is sent to it.
+task runs in **this** DSH, as a new conversation of your Kybernos, **put under "ask first"** before anything is sent to it, done by Kaby
+itself in a folder of its own.
 
-Off by default (Suite › Plugins). No engine patch: it is one plugin route and the engine's own `sessionController` and
-`sessionPersistence` services.
+Off by default (Suite › Plugins). No engine patch: it is one plugin route and the engine's own services (`sessionController`,
+`sessionPersistence`, `sessions`, `workspaceRegistry`, `jobs`, and `agentPresets` through the core plugin).
 
 ## Connect an assistant
 
@@ -34,25 +35,58 @@ bundle that guards a write carries).
 | `kaby_do { task, idempotency_key?, wait_seconds? }` | starts a task (a new conversation in Kybernos) and waits up to `wait_seconds` (default 30, at most 45) for the answer |
 | `kaby_do { task_id, wait_seconds? }` | comes back to a task: waits for it, starts nothing |
 | `list_tasks { limit? }` | the tasks given through this door, most recent first, and whether each is still going |
-| `kaby_stop { task_id }` | stops a task that is going: Kaby and the agents it started are cancelled at once, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
+| `kaby_stop { task_id }` | stops a task that is going: Kaby, the agents it started and its background jobs are stopped, what waits in their queues is removed, and the id then says `canceled`. A finished task is not touched; what a stopped task already did is not undone |
 
 A task has a status: `done` (with its `answer`), `running` (call again with the `task_id`), `waiting_approval` or `waiting_answer` (Kaby is
 asking you something on the Kybernos screen), `canceled` (after `kaby_stop`), or `failed` (with a `reason` code: `model_429`, `no_answer`, …).
 
-## What it can and cannot do
+`done` means nothing more will come: its conversation, its sub-agents and its background jobs (the engine's `jobs` registry) are quiet, and still
+so a moment later. While only background work is left, the status stays `running` and carries the words said so far as `answer_so_far`; a job
+that never ends keeps the task `running` until `kaby_stop`.
 
-- **It cannot approve anything.** A step that needs a human yes waits for you on the Kybernos screen; the door only reads that it is waiting.
-- **A task always asks first.** Before the task is sent, the session is put under the asking permission preset (the same one an automation set to
-  "ask" gets), whatever your profile's default is (it may be one that never asks), and a call to an outside app that may write (send, delete, pay)
-  waits for you too, worded as "Task from an outside assistant". The core plugin (`kybernos-plugin`) does this through its `kybernos.askSessions`
-  seam; if the seam is missing, or no preset asks for approval, the task is **not started** and the assistant is told `approvals_unavailable`.
-- **It gives Claude Code nothing new on the machine** Claude Code does not already have (it can already run a shell), but it does give it
-  Kaby's connected apps, memory and skills: that is the point, and the reason the door is off until you switch it on.
+**Not followed:** a command Kaby leaves running by itself, detached with `&` or
+typed in a terminal. The door cannot see it: the task can be `done` while it still runs, and `kaby_stop` does not end it. It stays held in the
+folder like the rest of the task (checked on macOS with engine 0.2.3-alpha.2: its write outside the folder was refused).
+
+## What a task can and cannot do
+
+Connecting an assistant is the whole permission: nothing else has to be switched on or signed. A task is then held like this.
+
+- **It has the same tools whatever your chats use.** The conversation is opened with the preset **Kaby MCP**, which the core plugin
+  (`kybernos-plugin`, `door-preset.mjs`) makes from the engine's « Standard » by a closed list: shell, file tools, background jobs, web search,
+  skills, a to-do list, and Kaby's own sub-agents. Not given: planning work for later, goals, workflows, code that runs inside Kybernos, and
+  plugin management. The preset appears in the preset picker once the door has been used, and stays there (past conversations carry its id).
+  If the engine cannot give it, the task opens with your own default preset, under the same rules.
+- **It stays with Kaby.** The outside workers (`subagent_claude_code`, `subagent_codex`, any other `subagent_*` that is not Kaby's own) are
+  refused to it and to its sub-agents, and the "delegate to the worker chosen in the Composer" order is not given to it. Such a worker has its
+  own permissions, which the rules below do not reach.
+- **It works in a folder of its own**, `<DSH home>/kybernos/kaby-mcp` (the **Kaby MCP** space in your list), in Workspace Write: no card for
+  what it writes there. Its commands and file tools cannot write elsewhere (the temporary folder aside) without your approval, and it cannot
+  move to another folder. A conversation the engine opens anywhere else is not used.
+- **What leaves the folder or the computer waits for you**, on the Kybernos screen, worded as "Task from an outside assistant": a connected app
+  or MCP tool that may write, publishing or taking down a page or a dashboard, your shop, your cloud computer, a program that can act on the whole
+  computer (computer use), a script the folder does not hold in (`workflow`), the plugins and a restart. This is a closed list (`door-gate.mjs` of
+  `kybernos-plugin`): a new tool that acts outside the folder has to be added to it.
+- **It cannot approve anything.** The door only reads that a task is waiting. In a sub-agent, which the engine never lets ask, such a step is
+  refused.
+- **After web content.** Once a task has searched or read the web, the Kybernos protection for that case (`kybernos-cloud`,
+  `untrusted-turn.mjs`) asks before a command, a write outside the folder or a fetch of an address nobody gave. In a sub-agent that question is
+  not refused: it waits on the screen, in the task's conversation, and the task says `waiting_approval` (`kybernos.connectorAsks`).
+- **What the folder does not hold.** A task reads files and reaches the network as any chat with Kaby does, and it uses Kaby's own data:
+  memory, lessons, tables, dashboards, commands and skills (which keep their own cards where they have one). That is the point of the door, and
+  the reason it is off until you switch it on.
+- **Always under "ask first".** Whatever your profile's default is (it may be one that never asks), the core plugin (`kybernos-plugin`) puts the
+  session under the asking preset before the task is sent, through its `kybernos.askSessions` seam; if the seam is missing, or no preset asks for
+  approval, the task is **not started** and the assistant is told `approvals_unavailable`.
+- **These rules last as long as Kybernos runs.** After a restart, the conversation of an old task is an ordinary conversation of yours (still in
+  its folder and in Workspace Write); an assistant can read it, never write to it.
 - **The task text is yours, relayed.** It is sent as written, with nothing added.
 
 ## How it is fenced
 
-DSH serves plugin routes before its own sign-in, so the route is its own fence (`door-http.mjs`): the `Host` header must be this listener's own
+An assistant has no browser session, so this route is open without DSH's own sign-in: older engines serve plugin routes before it, and since
+engine 0.2.3 (which asks for a session by default) the route declares `auth: 'anonymous'`. Without that line the engine answers a plain
+`unauthorized` before the door is reached. So the route is its own fence (`door-http.mjs`): the `Host` header must be this listener's own
 loopback address (a DNS-rebinding page fails), there must be **no** `Origin` header (a browser always sends one; Claude Code sends none), and
 the `Authorization: Bearer` token must match, compared in constant time. With no token on disk the door answers 503 and nothing else.
 The route audit (`node scripts/audit-routes.mjs`) classes it `closed`, so it needs no entry in the route exceptions.
@@ -68,7 +102,6 @@ never fatal (a file that cannot be written means the task is not started, never 
   assistant-callable seam of `docs/dev/mcp-kaby-contract.md`, which does not exist in this repository yet.
 - A Journal link for a task.
 - A one-press button per assistant (Claude Code, Codex): each has its own command and changes it, so the pasted message is the way for now.
-- Stopping a task from the assistant: stop it in Kybernos.
 - A client other than one that sends `Authorization` headers; OAuth is the server door's, not this one's.
 
 ## Tests

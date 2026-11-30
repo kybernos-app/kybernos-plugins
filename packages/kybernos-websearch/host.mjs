@@ -3,7 +3,7 @@
 //   createWebSearch(io)  the service: the provider DSH's web seam is given, the settings, the keys, the page's state
 //   mountRoutes(...)     the four HTTP routes of the Settings page
 //
-// DSH serves plugin routes BEFORE its own authentication, so every route refuses a foreign Host, and every route that
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so every route refuses a foreign Host, and every route that
 // changes or spends something also checks the request comes from the page's own origin. A key never leaves this module:
 // the page is told whether a key is there, never what it is, and only the credential names the engines declare can be written.
 import { ENGINES } from './engines.mjs'
@@ -246,7 +246,7 @@ export function mountRoutes (webServer, svc, effect = (fn) => fn()) {
   const server = kbFenced(webServer)
   const reg = (path, handler, label) => effect(() => server.register({ kind: 'exact', path, handler }), 'kybernos-websearch: route ' + label)
   // Every POST here stores or clears a search key, redirects the searches to an address the caller names, or makes this computer call one, so it needs DSH's signed browser session as
-  // well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-20): plugin routes are served before DSH's own login and an Origin header is forgeable by any local
+  // well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-20): DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local
   // program. The only caller is the Settings page, which carries the cookie by itself; a paired phone is refused (`refused_on_phone`). The state (a GET) stays open behind the Host fence.
   const guarded = (method, fn) => async (req, res) => {
     if (req.method !== method) return sendJson(res, 405, { ok: false, error: method + ' expected' })

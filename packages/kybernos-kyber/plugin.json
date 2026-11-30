@@ -30,6 +30,7 @@
   "permissions": [
     "ui.slot:conversation.input.dock",
     "ui.slot:main.kybernos-kyber",
+    "ui.slot:settings.section",
     "ui.slot:sidebar.right.pane.tab"
   ],
   "help": "help.json",

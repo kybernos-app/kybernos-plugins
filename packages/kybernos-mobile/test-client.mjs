@@ -11,7 +11,7 @@ const check = (name, ok, detail) => {
 }
 const SOURCE = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), 'client.js'), 'utf8')
 // The display mode's block (`// <kb-mode>` … `// </kb-mode>`) is the one place the bundle reads its own storage (the person's choice, per account) and carries the resolver's text; test-mode.mjs covers it.
-const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '')
+const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '').replace("localStorage.getItem('kybernos.theme.lang')", '')
 
 // ── a fake DOM just big enough ────────────────────────────────────────────────
 const makeDom = ({ narrow = true, collapsed = true, sheet = true, withToggle = true } = {}) => {
@@ -118,13 +118,14 @@ console.log('mounting')
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  const effects = []; let disposer = null
-  plugin.apply({ effect: (fn, label) => { effects.push(label); disposer = fn(); return disposer } })
+  const effects = []; const disposers = []
+  plugin.apply({ effect: (fn, label) => { effects.push(label); const d = fn(); disposers.push(d); return d } })
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   check('a menu button is added to the page', button !== undefined && button.attrs['data-kb'] === 'mobile-menu' && button.type === 'button')
   check('labelled in the page language', button.attrs['aria-label'] === 'Open the menu')
-  check('one effect, with a label', effects.length === 1 && /kybernos-mobile/.test(effects[0]))
-  check('no link is added when DSH already delivered the stylesheet', dom.head.children.length === 0)
+  // Three effects since 2026-11-27: the menu button, the watcher that folds Settings › Plugins' technical groups behind « Avancé », and the Assistant display's chat.
+  check('one effect per job, each with its label', effects.length === 3 && effects.every((l) => /kybernos-mobile/.test(l)) && new Set(effects).size === 3)
+  check('no link is added when DSH already delivered the stylesheet', dom.head.children.every((c) => c.tag !== 'link' && c.rel !== 'stylesheet'))
   const click = button.listeners.find((l) => l.ev === 'click')
   click.fn({ stopPropagation () {} })
   check('the button clicks DSH\'s own toggle', dom.toggleClicks.length === 1 && dom.toggleClicks[0] === dom.toggle)
@@ -135,8 +136,8 @@ console.log('mounting')
   let stopped = false
   doc.fn({ target: dom.frame, stopPropagation () { stopped = true } })
   check('a tap on the mask clicks the toggle and goes no further', dom.toggleClicks.length === 2 && stopped === true)
-  disposer()
-  check('the effect\'s cleanup removes the button and the watcher', button.removed === true && dom.listeners.length === 0)
+  for (const d of disposers) d()
+  check('each effect\'s cleanup removes the button and the watcher', button.removed === true && dom.listeners.length === 0)
 }
 
 console.log('the menu button is named in the language of the page (A1-23): English until the language is known, then it follows')
@@ -187,8 +188,8 @@ console.log('when the shortcut was rebound')
   dom.toggle.getBoundingClientRect = () => rectOf(-52, 6, 44, 44)
   dom.doc.querySelectorAll = (sel) => (/data-slot="sidebar"\] button/.test(sel) ? [dom.firstInSidebar, dom.toggle] : [])
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   let threw = null
   try { button.listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} }) } catch (e) { threw = e }
@@ -266,8 +267,8 @@ console.log('the home\'s « + » sheet and the keyboard')
     const g3 = mk()
     down.fn({ target: outside }); comp.fn({ target: g3 })
     check('...and the next tap that is not « + » is back to the rule', g3.blurs === 1, g3.blurs)
-    // « New chat » (the dock's button, `.kbmob-newchat`): the field it opens keeps the focus and the keyboard rises, like the « + » of a chat (owner's wish, mockup 2 of 2026-11-23). Only that button.
-    const newBtn = { id: 'the dock\'s New chat', closest: (sel) => (sel === '.kbmob-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
+    // « New chat » (the drawer's button, the web's `.kb4-newchat`): the field it opens keeps the focus and the keyboard rises, like the « + » of a chat (owner's wish, mockup 2 of 2026-11-23). Only that button.
+    const newBtn = { id: 'the drawer\'s New chat', closest: (sel) => (sel === '.kb4-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
     const n1 = mk()
     down.fn({ target: newBtn }); comp.fn({ target: n1 })
     check('a tap on « New chat » keeps the focus of the field it opens: the keyboard rises, ready to write', n1.blurs === 0, n1.blurs)
@@ -289,7 +290,7 @@ console.log('the home\'s « + » sheet and the keyboard')
     const c1 = mk()
     down.fn({ target: cardBtn }); comp.fn({ target: c1 })
     check('a tap on a card of the empty chat (`data-kb-keyboard`) keeps the focus of the field it fills: the keyboard rises, or stays up', c1.blurs === 0, c1.blurs)
-    check('the pointer, not a guess, decides: the guard only looks for the dock\'s own class (`.kbmob-newchat`) and the mark `data-kb-keyboard`, no other button of the page', /closest\('\.kbmob-newchat, \[data-kb-keyboard\]'\)/.test(SOURCE) && !/\.kb4-newchat'\)/.test(SOURCE.slice(SOURCE.indexOf('const isNewChat'), SOURCE.indexOf('const isNewChat') + 400)))
+    check('the pointer, not a guess, decides: the guard only looks for the drawer\'s « New chat » (`.kb4-newchat`) and the mark `data-kb-keyboard`, no other button of the page', /closest\('\.kb4-newchat, \[data-kb-keyboard\]'\)/.test(SOURCE) && !/\.kbmob-newchat/.test(SOURCE))
     const plusClicks = dom.listeners.filter((l) => l.ev === 'click' && l.cap === true)
     const g4 = mk()
     down.fn({ target: outside }); plusClicks.forEach((l) => l.fn({ target: plusBtn, preventDefault () {}, stopPropagation () {} })); comp.fn({ target: g4 })
@@ -322,7 +323,7 @@ console.log('« New chat » and the keyboard that goes down (the 7 Nov defect: t
   const down = dom.listeners.find((l) => l.ev === 'pointerdown' && l.cap === true)
   const card = { contains: () => false }
   const field = { tagName: 'DIV', isContentEditable: true, blurs: 0, blur () { this.blurs += 1; dom.doc.activeElement = dom.body }, closest: (sel) => (sel === '[data-composer-card]' ? card : null) }
-  const newBtn = { closest: (sel) => (sel === '.kbmob-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
+  const newBtn = { closest: (sel) => (sel === '.kb4-newchat, [data-kb-keyboard]' || sel === 'button, [role="button"], a' ? {} : null) }
   const resize = (h) => { vv.height = h; vvFns.forEach((f) => f()) }
   down.fn({ target: newBtn }); dom.doc.activeElement = field; comp.fn({ target: field })
   resize(560)   // the keyboard rises over the field
@@ -392,15 +393,17 @@ console.log('the phone link, mounted apart from the layout')
   }
   const full = run()
   check('it needs no DSH service up front (the layout must always mount)', full.plugin.inject === undefined)
-  check('the « Phone and channels » window is published: it opens itself (`open`), for the account menu and Kaby\'s strip', typeof globalThis.window.__KB_MOBILE__ === 'object' && typeof globalThis.window.__KB_MOBILE__.open === 'function' && typeof globalThis.window.__KB_MOBILE__.Dialog === 'function' && globalThis.window.__KB_MOBILE__.version === 3 && globalThis.window.__KB_MOBILE__.Panel === undefined)
-  check('the Settings section is « Phone and channels »', full.registered.length === 1 && full.registered[0].name === 'settings.section' && full.registered[0].id === 'kybernos-mobile' && full.registered[0].label === 'Phone and channels', full.registered)
-  check('its styles are its own, under a prefix nobody else uses', full.styles.length === 1 && /\.kbmr-/.test(full.styles[0].textContent) && !/\.kbmob-/.test(full.styles[0].textContent))
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 4, full.effects)
+  check('no window is published any more: the phone link is a Settings page (2026-11-27)', globalThis.window.__KB_MOBILE__ === undefined)
+  check('the Settings section is « Remote control »', full.registered.length === 1 && full.registered[0].name === 'settings.section' && full.registered[0].id === 'kybernos-mobile' && full.registered[0].label === 'Remote control', full.registered)
+  // Two sheets since 2026-11-27: this one and the Assistant display's chat (its own `kb-kaby` / `kbk-` names).
+  const linkCss = full.styles.map((s) => s.textContent).find((t) => /\.kbmr-/.test(t))
+  check('its styles are its own, under a prefix nobody else uses', linkCss !== undefined && !/\.kbmob-/.test(linkCss) && full.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 5, full.effects) // 5 since 2026-11-27: the Assistant display's chat, and no window effect
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
-  check('the cleanups take the seam and the styles away', globalThis.window.__KB_MOBILE__ === undefined && full.styles[0].removed === true)
+  check('the cleanups take the styles away', full.styles.every((s) => s.removed === true))
 
   const noSlots = run({ withSlots: false })
-  check('without the slots service the window still works and nothing throws', noSlots.threw === null && typeof globalThis.window.__KB_MOBILE__.Dialog === 'function' && noSlots.registered.length === 0)
+  check('without the slots service nothing is registered and nothing throws', noSlots.threw === null && noSlots.registered.length === 0)
   const noReq = run({ withRequire: false })
   check('without React the layout still mounts and the link stays off', noReq.threw === null && noReq.dom.body.children.some((c) => c.className === 'kbmob-menu') && globalThis.window.__KB_MOBILE__ === undefined)
   const noInject = run({ injectThrows: true })
@@ -453,17 +456,18 @@ console.log('inside the Kybernos app')
 
   const app = runApp()
   check('inside the app the Settings section is « The Kybernos app » (same id as the phone link: the same place in the list), not the phone link', app.registered.filter((r) => r.name === 'settings.section').length === 1 && app.registered[0].id === 'kybernos-mobile' && app.registered[0].name === 'settings.section' && app.registered[0].label === 'The Kybernos app', app.registered)
-  check('the phone link window is not offered (the account menu and Kaby\'s strip hide their entry without it)', app.win.__KB_MOBILE__ === undefined)
+  check('and no phone link window either', app.win.__KB_MOBILE__ === undefined)
   check('the other bundles get a seam: platform, version, and a way to open the app screens', app.win.__KB_APP__ !== undefined && app.win.__KB_APP__.platform === 'ios' && app.win.__KB_APP__.appVersion === '0.1.0' && typeof app.win.__KB_APP__.openSettings === 'function' && typeof app.win.__KB_APP__.openLog === 'function')
   check('the page is marked with classes a stylesheet can use', app.classes.has('kb-app') && app.classes.has('kb-app-ios'), [...app.classes])
   check('the app is told once that the interface has its entry (it then drops its fallback gear)', app.posted.length === 1 && JSON.parse(app.posted[0]).kybernos === 'app-entry' && JSON.parse(app.posted[0]).entry === 'settings', app.posted)
-  check('its styles are its own, under a prefix nobody else uses', app.styles.length === 1 && /\.kbapp-/.test(app.styles[0].textContent) && !/\.kbmr-|\.kbmob-/.test(app.styles[0].textContent))
+  const appSheet = () => app.styles.find((s) => /\.kbapp-/.test(s.textContent))
+  check('its styles are its own, under a prefix nobody else uses', appSheet() !== undefined && !/\.kbmr-|\.kbmob-/.test(appSheet().textContent) && app.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
   // report an AI answer (store rules, kybernos-host/STORES.md item 4): a control under each finished answer, in the app only, saved then sent, never silent
   const R = app.test !== undefined ? app.test : null
   const turnTail = app.registered.filter((r) => r.name === 'conversation.chat.turnTail')
   check('inside the app one entry is added under each finished answer, with an id of its own', turnTail.length === 1 && turnTail[0].id === 'kybernos-mobile-report' && typeof turnTail[0].order === 'number', turnTail)
   check('in a browser nothing is added under the answers', desk.registered.every((r) => r.name !== 'conversation.chat.turnTail'))
-  const reportCss = app.styles[0].textContent.slice(app.styles[0].textContent.indexOf('.kbrp{'), app.styles[0].textContent.indexOf('.kbapp-page{'))
+  const reportCss = appSheet().textContent.slice(appSheet().textContent.indexOf('.kbrp{'), appSheet().textContent.indexOf('.kbapp-page{'))
   check('the report control is styled with the page tokens only (no hard-coded hex colour)', /\.kbrp-open\{/.test(reportCss) && !/#[0-9a-f]{3,6}\b/i.test(reportCss), reportCss.slice(0, 80))
   if (R !== null) {
     const msg = R.reportMessage({ reason: 'dangerous', comment: '  too risky  ', excerpt: 'the answer', ref: 'session s1, turn 4' })
@@ -503,7 +507,7 @@ console.log('inside the Kybernos app')
   }
 
   // store rules: no purchase flow and no sign-up inside the app (kybernos-host/STORES.md items 5 and 6), hidden under the app class only
-  const css = app.styles[0].textContent
+  const css = appSheet().textContent
   const HIDDEN = ['menu-signup', 'menu-plans', 'menu-plan-cta', 'menu-plan-credits', 'upgrade-dialog', 'team-lock-plans', 'provider-plans', 'kc-pro-plans', 'kybernos-kyber-upgrade', 'plugins-add', 'plugins-add-empty', 'plugins-drafts']
   check('inside the app the purchase, sign-up and plugin-install controls are hidden, under the app class only', /html\.kb-app :is\(/.test(css) && HIDDEN.every((k) => css.includes('[data-kb="' + k + '"]')) && /display:none !important/.test(css), css.slice(0, 200))
   check('in a browser the stylesheet is not mounted, so the desktop keeps them', desk.styles.every((x) => !x.textContent.includes('kb-app :is(')))
@@ -511,15 +515,15 @@ console.log('inside the Kybernos app')
   check('every hidden hook is still drawn by the bundle that owns it (a rename would silently show the control again)', HIDDEN.every((k) => (k.startsWith('menu-') && !k.startsWith('menu-plan-') ? bundles.includes("entree('" + k.slice(5) + "'") : bundles.includes("'" + k + "'"))), HIDDEN.filter((k) => !(k.startsWith('menu-') && !k.startsWith('menu-plan-') ? bundles.includes("entree('" + k.slice(5) + "'") : bundles.includes("'" + k + "'"))))
   const page = expand(app.components[0]())
   const acts = walk(page).filter((n) => n.props['data-act'] !== undefined)
-  check('the page has three buttons: the model key, the engine log and the open-source components', acts.map((n) => n.props['data-act']).join() === 'open-key,open-log,open-notices', acts.map((n) => n.props['data-act']))
+  check('the page has four buttons: the app settings, the model key, the engine log and the open-source components', acts.map((n) => n.props['data-act']).join() === 'open-app-settings,open-key,open-log,open-notices', acts.map((n) => n.props['data-act']))
   acts.forEach((n) => n.props.onClick())
-  check('they open the app\'s own screens through its links', app.assigned.join() === 'kybernos://settings,kybernos://log', app.assigned)
-  check('every card has a stable hook for live checks', ['mobile-app-page', 'mobile-app-key', 'mobile-app-log', 'mobile-app-notices', 'mobile-app-auto'].every((k) => walk(page).some((n) => n.props['data-kb'] === k)))
+  check('they open the app\'s own screens through its links', app.assigned.join() === 'kybernos://settings,kybernos://settings,kybernos://log', app.assigned)
+  check('every card has a stable hook for live checks', ['mobile-app-page', 'mobile-app-settings', 'mobile-app-key', 'mobile-app-log', 'mobile-app-notices', 'mobile-app-auto'].every((k) => walk(page).some((n) => n.props['data-kb'] === k)))
   const said = textOf(page)
   check('it says where the key lives, that the engine runs on the phone, and what happens to automations', /secure storage/.test(said) && /runs on this phone/.test(said) && /cloud computer/.test(said))
   check('it does not talk about linking a phone to a computer', !/QR|link a phone|relay/i.test(said))
   app.disposers.forEach((d) => { if (typeof d === 'function') d() })
-  check('the cleanups take the seam, the classes and the styles away', app.win.__KB_APP__ === undefined && app.classes.size === 0 && app.styles[0].removed === true)
+  check('the cleanups take the seam, the classes and the styles away', app.win.__KB_APP__ === undefined && app.classes.size === 0 && app.styles.every((s) => s.removed === true))
 
   const fr = runApp({ lang: 'fr' })
   check('in French the section is « L’app Kybernos » (every label goes through kt)', fr.registered[0].label === 'L’app Kybernos')
@@ -535,6 +539,7 @@ console.log('the file')
   check('the QR code is the only place colours are named, as words (a scanner needs black on white)', /fill: 'white'/.test(SOURCE) && /fill: 'black'/.test(SOURCE))
   check('user-visible text goes through the French/English picker', /kt\('Ouvrir le menu', 'Open the menu'\)/.test(SOURCE))
   check('no hard-coded theme colour', !/#[0-9a-fA-F]{3,8}\b/.test(SOURCE))
+  // One read is allowed, once: the person's language choice, for the page name this bundle registers before the one that resolves the language is there.
   check('the bundle keeps no state (no storage), but for the display mode\'s block', !/localStorage|sessionStorage|indexedDB/.test(NO_MODE) && SOURCE.length > NO_MODE.length)
 }
 
@@ -550,42 +555,42 @@ console.log('a phone lying down')
   // DSH leaves its sidebar open above its own breakpoint: on a phone in landscape that is an open drawer over the chat
   const dom = makeDom({ collapsed: false })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('an open sidebar the person did not ask for is closed once the shell is there', dom.toggleClicks.length === 1 && dom.toggleClicks[0] === dom.toggle, dom.toggleClicks.length)
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('a closed drawer is left alone', dom.toggleClicks.length === 0, dom.toggleClicks.length)
   const button = dom.body.children.find((c) => c.className === 'kbmob-menu')
   button.listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} })
   dom.frame.attrs = {}
   check('the menu button opened it', dom.toggleClicks.length === 1)
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   check('the viewport lets the page draw under the notch (env() safe areas)', /viewport-fit=cover/.test(dom.meta.attrs.content) && /width=device-width/.test(dom.meta.attrs.content), dom.meta.attrs.content)
-  disposer()
+  for (const d of disposers) d()
   check('and the viewport is put back when the plugin leaves', dom.meta.attrs.content === 'width=device-width, initial-scale=1', dom.meta.attrs.content)
 }
 {
   const dom = makeDom({ collapsed: false })
   const plugin = load(dom, { narrow: false }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   await new Promise((r) => setTimeout(r, 450))
   check('on a wide screen the sidebar is never closed for the person', dom.toggleClicks.length === 0, dom.toggleClicks.length)
-  disposer()
+  for (const d of disposers) d()
 }
 
 
@@ -625,9 +630,9 @@ console.log('the "..." sheet: what a phone parked')
   dom.doc.querySelectorAll = (sel) => (/conversation\.session\.header\.actions/.test(sel) ? [parked] : [])
   dom.body.removeChild = undefined
   const plugin = load(dom).factory()
-  let disposer = null
+  const disposers = []
   globalThis.window.getComputedStyle = (e) => e.st
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const watcher = dom.listeners.filter((l) => l.ev === 'click' && l.cap === true)
   let prevented = false; let stopped = false
   const ev = { target: more, preventDefault () { prevented = true }, stopPropagation () { stopped = true } }
@@ -646,33 +651,33 @@ console.log('the "..." sheet: what a phone parked')
   await new Promise((r) => { rows2[rows2.length - 1].listeners.find((l) => l.ev === 'click').fn({ stopPropagation () {} }); setTimeout(r, 120) })
   check('the last row clicks DSH\'s own "More actions" button', clicks.indexOf('more') >= 0, clicks)
   void realQuery
-  disposer()
+  for (const d of disposers) d()
 }
 {
   // nothing parked (a page without a conversation): DSH's menu is left alone
   const dom = makeDom({ collapsed: true })
   dom.doc.querySelectorAll = () => []
   const plugin = load(dom).factory()
-  let disposer = null
+  const disposers = []
   globalThis.window.getComputedStyle = (e) => e.st
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const more = { closest: (sel) => (/utilities/.test(sel) ? more : null) }
   let prevented = false
   dom.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: more, preventDefault () { prevented = true }, stopPropagation () {} }))
   check('with nothing parked the tap goes through to DSH', prevented === false && dom.body.children.every((c) => c.className !== 'kbmob-sheet'))
-  disposer()
+  for (const d of disposers) d()
 }
 {
   const dom = makeDom({ collapsed: true })
   dom.doc.querySelectorAll = () => []
   const plugin = load(dom, { narrow: false }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   let prevented = false
   const more = { closest: (sel) => (/utilities/.test(sel) ? more : null) }
   dom.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: more, preventDefault () { prevented = true }, stopPropagation () {} }))
   check('on a wide screen the sheet never opens', prevented === false)
-  disposer()
+  for (const d of disposers) d()
 }
 
 
@@ -704,14 +709,14 @@ console.log('a swipe closes the drawer')
   const run = (collapsed, from, to) => {
     const dom = makeDom({ collapsed })
     const plugin = load(dom).factory()
-    let disposer = null
-    plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+    const disposers = []
+    plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
     const start = dom.listeners.find((l) => l.ev === 'touchstart')
     const end = dom.listeners.find((l) => l.ev === 'touchend')
     if (start !== undefined) start.fn({ touches: [{ clientX: from.x, clientY: from.y }] })
     if (end !== undefined) end.fn({ changedTouches: [{ clientX: to.x, clientY: to.y }] })
     const out = { registered: start !== undefined && end !== undefined, clicks: dom.toggleClicks.length }
-    disposer()
+    for (const d of disposers) d()
     out.removed = dom.listeners.filter((l) => l.ev === 'touchstart' || l.ev === 'touchend').length === 0
     return out
   }
@@ -748,13 +753,13 @@ console.log('the toggle of a phone: DSH draws no keyboard shortcut there')
   check('closed and nothing narrow in the sidebar: nothing is clicked (the wide button would start a chat)', load(withButtons(true, [btn('brand', rect(-390, 6, 331, 44))])).factory().__test.toggle() === null)
   // a tap on the dimmed chat reaches DSH's collapse button even with no shortcut
   const plugin = load(open).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const clicked = []
   header.forEach((b) => { b.click = () => clicked.push(b.name) })
   open.listeners.filter((l) => l.ev === 'click' && l.cap === true).forEach((l) => l.fn({ target: open.frame, stopPropagation () {}, preventDefault () {} }))
   check('a tap on the dimmed chat clicks that collapse button', clicked.length === 1 && clicked[0] === 'collapse', clicked)
-  disposer()
+  for (const d of disposers) d()
   const none = withButtons(false, [])
   check('with no sidebar button at all, nothing is clicked and nothing throws', load(none).factory().__test.toggle() === null)
 }
@@ -849,8 +854,8 @@ console.log('Settings on a phone: a list of pages, then a page under a back bar'
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const modalAttrs = {}
   const pageAttrs = {}
   const page = { setAttribute: (k, v) => { pageAttrs[k] = v }, getBoundingClientRect: () => ({ top: 0 }) }
@@ -865,15 +870,15 @@ console.log('Settings on a phone: a list of pages, then a page under a back bar'
   check('a tap in the page is the page\'s own', 'data-kbmob-page' in modalAttrs)
   fire(Object.assign(page, { closest: (sel) => (sel === '[data-shortcut-modal="settings"]' ? modal : null) }), 20)
   check('a tap on the back bar goes back to the list', !('data-kbmob-page' in modalAttrs), modalAttrs)
-  disposer()
+  for (const d of disposers) d()
 }
 
 console.log('Settings on a phone, DSH 0.2.2 (the panel is drawn flat: title strip, nav, header, page): the back bar is the title strip')
 {
   const dom = makeDom({ collapsed: true })
   const plugin = load(dom, { lang: 'en' }).factory()
-  let disposer = null
-  plugin.apply({ effect: (fn) => { disposer = fn(); return disposer } })
+  const disposers = []
+  plugin.apply({ effect: (fn) => { const d = fn(); disposers.push(d); return d } })
   const modalAttrs = {}
   const stripAttrs = {}
   const kids = []
@@ -898,7 +903,7 @@ console.log('Settings on a phone, DSH 0.2.2 (the panel is drawn flat: title stri
   }
   fire(Object.assign(strip, { closest: (sel) => (sel === '[data-shortcut-modal="settings"]' ? modal : null) }), 60)
   check('a tap on the title strip goes back to the list', !('data-kbmob-page' in modalAttrs), modalAttrs)
-  disposer()
+  for (const d of disposers) d()
 }
 
 console.log('a new chat on the phone never stays dead (the engine greys the composer when the chat on screen has no workspace)')
@@ -1085,7 +1090,7 @@ console.log('« New chat » on an empty chat: the page gives the field the focus
   check('the drawer closes after ~300 ms: the field is focused at the first look after that, and the looking stops', quick.focused && quick.looks <= 3 && quick.last <= 400, quick)
   const never = run(1e9)
   check('the page stays inert (the drawer never closes): the looking stops by itself, ' + never.looks + ' looks, the last at ' + never.last + ' ms, before the guard\'s 1.5 s grant ends', never.focused === false && never.looks === t.COMPOSER_TRIES.max && never.last < 1300, never)
-  check('the dock\'s « New chat » asks for it right after its click, and no other button does', /b\.click\(\)\s*\n\s*\} catch \(err\) \{ \/\* no menu: nothing starts \*\/ \}[\s\S]{0,400}giveComposerFocus\(document, /.test(SOURCE) && (SOURCE.match(/giveComposerFocus\(document/g) || []).length === 1)
+  check('« New chat » (the drawer\'s, through a capture-phase listener, since the menu stops the click) asks for it, and no other button does: the header has no new-chat icon any more', /closest\('\[data-slot="sidebar"\] \.kb4-newchat'\) === null\) return\s*\n\s*giveComposerFocus\(document, /.test(SOURCE) && /addEventListener\('click', onNewChatTap, true\)/.test(SOURCE) && (SOURCE.match(/giveComposerFocus\(document/g) || []).length === 1)
 }
 
 console.log('the drawer opens at its top (round 3, item 2)')
@@ -1138,5 +1143,31 @@ console.log('the drawer opens at its top (round 3, item 2)')
   check('each opening starts afresh: a touch of the last time does not keep the next list scrolled', e.scrolledArea.scrollTop === 0)
   check('it is mounted with the page and undone with it', /undo\.push\(startDrawerTop\(document, window, drawerOpen\)\)/.test(SOURCE))
 }
+
+console.log('the text sizes follow the Android text zoom (mock-up of 2026-11-26)')
+{
+  const t = load(makeDom()).factory().__test
+  // a page whose 100 px probe is as tall as the WebView draws it
+  const zoomDoc = (tall) => {
+    const listeners = new Map(); const style = new Map(); let probes = 0
+    const doc = {
+      documentElement: { style: { setProperty: (k, v) => style.set(k, v), removeProperty: (k) => style.delete(k) } },
+      body: { appendChild: () => { probes += 1 } },
+      createElement: () => ({ style: {}, setAttribute () {}, remove: () => { probes -= 1 }, getBoundingClientRect: () => ({ height: tall.px }) }),
+      addEventListener: (n, f) => listeners.set(n, f), removeEventListener: (n) => listeners.delete(n)
+    }
+    return { doc, listeners, style, probes: () => probes }
+  }
+  const tall = { px: 115 }
+  const z = zoomDoc(tall)
+  const run = t.startTextZoom(z.doc)
+  check('a text zoom of 115 % is measured on the page and written for the stylesheet', z.style.get(t.TEXT_ZOOM_VAR) === '1.15' && t.TEXT_ZOOM_VAR === '--kbmob-zoom' && z.probes() === 0)
+  tall.px = 100; z.listeners.get('visibilitychange')()
+  check('back to the front with no zoom: the variable is removed (the sizes are drawn as written)', !z.style.has(t.TEXT_ZOOM_VAR) && z.probes() === 0)
+  check('a measure that says nothing sensible counts as no zoom', t.textZoom(zoomDoc({ px: 0 }).doc) === 1 && t.textZoom(zoomDoc({ px: 900 }).doc) === 1 && t.textZoom({}) === 1)
+  tall.px = 115; z.listeners.get('visibilitychange')(); run.stop()
+  check('stopping takes the variable and the listener back', !z.style.has(t.TEXT_ZOOM_VAR) && !z.listeners.has('visibilitychange'))
+}
+
 
 process.exit(failed === 0 ? 0 : 1)

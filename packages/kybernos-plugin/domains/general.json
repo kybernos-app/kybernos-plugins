@@ -6,11 +6,15 @@
   "icon": "wand",
   "name": {
     "en": "Something else",
-    "fr": "Autre chose"
+    "fr": "Autre chose",
+    "es": "Otra cosa",
+    "ar": "شيء آخر"
   },
   "tagline": {
     "en": "Documents, spreadsheets, research",
-    "fr": "Documents, tableurs, recherche"
+    "fr": "Documents, tableurs, recherche",
+    "es": "Documentos, hojas de cálculo, investigación",
+    "ar": "المستندات وجداول البيانات والبحث"
   },
   "keywords": [],
   "home": [
@@ -28,6 +32,9 @@
       "fr": "Un réglage simple : l’agent prépare, tu valides les envois."
     }
   },
+  "ai": {
+    "guidance": "Prepare drafts; ask before anything leaves."
+  },
   "goals": [
     {
       "id": "documents",
@@ -38,7 +45,9 @@
       },
       "title": {
         "en": "Read and write documents",
-        "fr": "Lire et rédiger des documents"
+        "fr": "Lire et rédiger des documents",
+        "es": "Leer y escribir documentos",
+        "ar": "قراءة المستندات وكتابتها"
       },
       "desc": {
         "en": "PDFs in, documents out",
@@ -68,7 +77,9 @@
       ],
       "starter": {
         "en": "Summarise this document",
-        "fr": "Résume ce document"
+        "fr": "Résume ce document",
+        "es": "Resume este documento",
+        "ar": "لخّص هذا المستند"
       }
     },
     {
@@ -80,7 +91,9 @@
       },
       "title": {
         "en": "Work with spreadsheets",
-        "fr": "Travailler avec des tableurs"
+        "fr": "Travailler avec des tableurs",
+        "es": "Trabajar con hojas de cálculo",
+        "ar": "العمل على جداول البيانات"
       },
       "desc": {
         "en": "Build and fix spreadsheets",
@@ -101,7 +114,9 @@
       ],
       "starter": {
         "en": "Fix this spreadsheet",
-        "fr": "Corrige ce tableur"
+        "fr": "Corrige ce tableur",
+        "es": "Corrige esta hoja de cálculo",
+        "ar": "صحّح جدول البيانات هذا"
       }
     },
     {
@@ -113,7 +128,9 @@
       },
       "title": {
         "en": "Build slide decks",
-        "fr": "Construire des présentations"
+        "fr": "Construire des présentations",
+        "es": "Crear presentaciones",
+        "ar": "إعداد العروض التقديمية"
       },
       "desc": {
         "en": "Slide decks from a brief",
@@ -125,7 +142,9 @@
           "name": "pptx",
           "d": {
             "en": "Build slide decks",
-            "fr": "Construit des présentations"
+            "fr": "Construit des présentations",
+            "es": "Crear presentaciones",
+            "ar": "إعداد العروض التقديمية"
           }
         }
       ],
@@ -134,7 +153,9 @@
       ],
       "starter": {
         "en": "Build a deck on this subject",
-        "fr": "Construis une présentation sur ce sujet"
+        "fr": "Construis une présentation sur ce sujet",
+        "es": "Crea una presentación sobre este tema",
+        "ar": "أعدّ عرضًا تقديميًا حول هذا الموضوع"
       }
     },
     {
@@ -146,7 +167,9 @@
       },
       "title": {
         "en": "Research a subject",
-        "fr": "Faire des recherches"
+        "fr": "Faire des recherches",
+        "es": "Investigar un tema",
+        "ar": "البحث في موضوع"
       },
       "desc": {
         "en": "Sources read, one briefing",
@@ -164,7 +187,9 @@
           "id": "weekly-briefing",
           "name": {
             "en": "Weekly briefing",
-            "fr": "Point de la semaine"
+            "fr": "Point de la semaine",
+            "es": "Resumen semanal",
+            "ar": "موجز أسبوعي"
           },
           "prompt": {
             "en": "Every Friday at 16:00: summarise what I worked on this week from the files of this workspace, in ten lines, and list three things to do next week.",
@@ -175,7 +200,9 @@
       ],
       "starter": {
         "en": "Research this subject and brief me",
-        "fr": "Cherche sur ce sujet et fais-moi un point"
+        "fr": "Cherche sur ce sujet et fais-moi un point",
+        "es": "Investiga este tema y hazme un resumen",
+        "ar": "ابحث في هذا الموضوع وقدّم لي خلاصة"
       }
     }
   ]

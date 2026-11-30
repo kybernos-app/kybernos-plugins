@@ -17,12 +17,13 @@
 // `<dsh home>/kybernos` folder. A damaged file counts as absent; every write is tmp + rename.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { FIGTREE_FAMILY, figtreeCss } from './figtree.mjs'
 
 export const FILE_NAME = 'theme-boot.json'
 export const BOOT_ID = 'kbth-boot'
 export const VERSION = 1
 export const MAX_BODY_BYTES = 16 * 1024
-export const LIMITS = { tokens: 64, font: 240 }
+export const LIMITS = { tokens: 96, font: 240 }
 
 const NAME = /^--dsw-[a-z0-9-]{1,60}$/
 // A colour (hex, rgb[a], hsl[a]), a length or a bare number: what the token layer holds, and nothing that can carry a url.
@@ -46,8 +47,9 @@ export function cleanBoot (raw) {
     for (const name of names) {
       const pair = raw.tokens[name]
       if (!NAME.test(name)) return fail('token name refused')
-      if (!plain(pair) || typeof pair.light !== 'string' || typeof pair.dark !== 'string' || !VALUE.test(pair.light) || !VALUE.test(pair.dark)) return fail('token value refused')
-      tokens[name] = { light: pair.light, dark: pair.dark }
+      // `light` may be left out: the token then only dresses the dark scheme (the default look's warm grey), the light one stays DSH's.
+      if (!plain(pair) || typeof pair.dark !== 'string' || !VALUE.test(pair.dark) || (pair.light !== undefined && (typeof pair.light !== 'string' || !VALUE.test(pair.light)))) return fail('token value refused')
+      tokens[name] = pair.light === undefined ? { dark: pair.dark } : { light: pair.light, dark: pair.dark }
     }
   }
   let font = null
@@ -64,11 +66,12 @@ export function renderBootCss (snapshot) {
   if (!snapshot || !plain(snapshot.tokens)) return ''
   const names = Object.keys(snapshot.tokens)
   const parts = []
-  if (names.length > 0) {
-    parts.push('html body:not([data-ds-dark-theme]){' + names.map((n) => n + ':' + snapshot.tokens[n].light).join(';') + '}')
-    parts.push('html body[data-ds-dark-theme]{' + names.map((n) => n + ':' + snapshot.tokens[n].dark).join(';') + '}')
-  }
+  const lit = names.filter((n) => snapshot.tokens[n].light !== undefined)
+  if (lit.length > 0) parts.push('html body:not([data-ds-dark-theme]){' + lit.map((n) => n + ':' + snapshot.tokens[n].light).join(';') + '}')
+  if (names.length > 0) parts.push('html body[data-ds-dark-theme]{' + names.map((n) => n + ':' + snapshot.tokens[n].dark).join(';') + '}')
   // `body` as well as `:root`: DSH 0.2.1-alpha.2 declares --dsw-font-family again on `body`, which shadows a `:root` rule.
+  // The default font is declared with it (this plugin's own files, figtree.mjs), so the first frame already draws it.
+  if (typeof snapshot.font === 'string' && snapshot.font.indexOf("'" + FIGTREE_FAMILY + "'") === 0) parts.push(figtreeCss())
   if (typeof snapshot.font === 'string' && snapshot.font !== '') parts.push(':root,body{--dsw-font-family:' + snapshot.font + ' !important}')
   return parts.join('')
 }

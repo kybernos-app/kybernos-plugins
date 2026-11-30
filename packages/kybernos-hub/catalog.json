@@ -351,35 +351,35 @@
           },
           "templates": {
             "title": {
-              "fr": "Modèles",
-              "en": "Templates"
+              "fr": "Plus de thèmes",
+              "en": "More themes"
             },
             "what": {
-              "fr": "Un modèle règle l’apparence de Kybernos, ou démarre une app depuis un point de départ. Ici tu en ajoutes de nouveaux, depuis un dossier de cet ordinateur ou depuis un catalogue.",
-              "en": "A template sets how Kybernos looks, or starts an app from a ready-made starting point. Here you add new ones, from a folder on this computer or from a catalogue."
+              "fr": "Un thème règle l’apparence de Kybernos et le prépare pour un métier. Ici tu en ajoutes de nouveaux, depuis un dossier de cet ordinateur ou depuis un catalogue.",
+              "en": "A theme sets how Kybernos looks and gets it ready for a trade. Here you add new ones, from a folder on this computer or from a catalogue."
             },
             "steps": [
               {
-                "fr": "Choisis d’où vient le modèle : « Depuis un dossier » (il est sur cet ordinateur) ou « Depuis un catalogue » (il est proposé en ligne).",
-                "en": "Pick where the template comes from: “From a folder” (it is on this computer) or “From a catalogue” (it is offered online)."
+                "fr": "Choisis d’où vient le thème : « Depuis un dossier » (il est sur cet ordinateur) ou « Depuis un catalogue » (il est proposé en ligne).",
+                "en": "Pick where the theme comes from: “From a folder” (it is on this computer) or “From a catalogue” (it is offered online)."
               },
               {
-                "fr": "Lis ce que le modèle contient avant de l’ajouter : un modèle refusé indique pourquoi.",
-                "en": "Read what the template holds before adding it: a refused template says why."
+                "fr": "Lis ce que le thème contient avant de l’ajouter : un thème refusé indique pourquoi.",
+                "en": "Read what the theme holds before adding it: a refused theme says why."
               },
               {
-                "fr": "Pour en choisir un pour ton travail, appuie sur « Ouvrir les modèles », ou crée une app depuis la page Apps.",
-                "en": "To pick one for your work, press “Open Templates”, or start an app from the Apps page."
+                "fr": "Pour en choisir un pour ton travail, appuie sur « Voir les thèmes », ou crée une app depuis la page Apps.",
+                "en": "To pick one for your work, press “Browse themes”, or start an app from the Apps page."
               }
             ],
             "where": {
-              "fr": "Réglages › Modèles",
-              "en": "Settings › Templates",
+              "fr": "Réglages › Plus de thèmes",
+              "en": "Settings › More themes",
               "page": true
             },
             "good": {
-              "fr": "Ajouter un modèle ne change rien tant que tu ne l’as pas choisi.",
-              "en": "Adding a template changes nothing until you choose it."
+              "fr": "Ajouter un thème ne change rien tant que tu ne l’as pas choisi.",
+              "en": "Adding a theme changes nothing until you choose it."
             }
           },
           "automations": {
@@ -525,25 +525,25 @@
       },
       "aide": {
         "what": {
-          "fr": "Change l’apparence de Kybernos : thème prêt à l’emploi, accent, fond d’écran, police, transparence, et l’animation affichée pendant que l’agent travaille.",
-          "en": "Changes how Kybernos looks: ready-made themes, accent, wallpaper, font, transparency, and the animation shown while the agent works."
+          "fr": "Choisis ton thème : Assistant, Cowork, Creator ou ton métier. « Personnaliser » règle les couleurs, le fond d’écran, la police, le menu et l’animation d’attente.",
+          "en": "Pick your theme: Assistant, Cowork, Creator or your line of work. “Customize” sets the colors, wallpaper, font, menu and waiting animation."
         },
         "steps": [
           {
-            "fr": "Clique sur ce que tu veux changer dans la fenêtre, ou pars d’une ambiance (Travail, Dev, Études, Détente, Nuit).",
-            "en": "Click what you want to change in the window, or start from a vibe (Work, Dev, Study, Chill, Night)."
+            "fr": "Touche un thème pour le voir en grand, sur ordinateur ou sur téléphone, puis « Utiliser ce thème ». « Annuler » revient au précédent.",
+            "en": "Tap a theme to see it large, on a computer or a phone, then “Use this theme”. “Undo” goes back to the one before."
           },
           {
-            "fr": "« Plus d’options » garde le reste ; « Aussi » ouvre l’accent, les effets et l’accessibilité.",
-            "en": "“More options” keeps the rest; “Also” opens the accent, effects and accessibility."
+            "fr": "Avec Cowork, Creator ou un métier, « Personnaliser » ouvre les réglages ; « Thèmes » ramène à la liste.",
+            "en": "With Cowork, Creator or a line of work, “Customize” opens the settings; “Themes” brings the list back."
           },
           {
-            "fr": "« Enregistrer » garde ton thème ; « Exporter », « Importer » et « Annuler » font le reste.",
-            "en": "“Save” keeps your look; “Export”, “Import” and “Undo” do the rest."
+            "fr": "Là, clique sur ce que tu veux changer, ou pars d’une ambiance (Travail, Dev, Études, Détente, Nuit).",
+            "en": "There, click what you want to change, or start from a vibe (Work, Dev, Study, Chill, Night)."
           },
           {
-            "fr": "« Éditeur avancé », replié dessous, garde tous les réglages, le partage et la galerie.",
-            "en": "“Advanced editor”, folded below, keeps every setting, sharing and the gallery."
+            "fr": "« Enregistrer » garde ton apparence ; « Éditeur avancé », replié dessous, a tous les réglages et la galerie.",
+            "en": "“Save” keeps your look; “Advanced editor”, folded below, has every setting and the gallery."
           }
         ],
         "where": {
@@ -961,7 +961,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 76,
       "promesse": {
         "fr": "Routage Auto : choisit un modèle de ta liste selon la classe de la demande.",
@@ -1343,6 +1343,68 @@
             "good": {
               "fr": "Tes instructions restent sur cet ordinateur : seule une action d’envoi, que tu lances et confirmes, fait partir quelque chose.",
               "en": "Your instructions stay on this computer: only a send action, which you start and confirm, makes anything leave it."
+            }
+          },
+          "my-account": {
+            "title": {
+              "fr": "Réglages › Mon compte",
+              "en": "Settings › My account"
+            },
+            "what": {
+              "fr": "Ton compte Kybernos au même endroit : ta formule, ta connexion, tes appareils connectés et tes données.",
+              "en": "Your Kybernos account in one place: your plan, your sign-in, your signed-in devices and your data."
+            },
+            "steps": [
+              {
+                "fr": "Regarde ta formule et la part déjà utilisée, puis tes appareils connectés.",
+                "en": "Check your plan and how much of it is used, then your signed-in devices."
+              },
+              {
+                "fr": "Un bouton marqué ↗ ouvre ton navigateur, déjà connecté, sur la bonne page : mot de passe, appareils, export ou suppression.",
+                "en": "A button marked ↗ opens your browser, already signed in, on the right page: password, devices, export or deletion."
+              },
+              {
+                "fr": "Reviens ici : la page se relit toute seule quand la fenêtre revient devant.",
+                "en": "Come back here: the page reads again by itself when the window comes to the front."
+              }
+            ],
+            "where": {
+              "fr": "Réglages › Mon compte (groupe Compte)",
+              "en": "Settings › My account (Account group)",
+              "page": true
+            },
+            "good": {
+              "fr": "Ce qui engage ton compte se change sur le web, jamais depuis cette page.",
+              "en": "What commits your account is changed on the web, never from this page."
+            }
+          },
+          "referral": {
+            "title": {
+              "fr": "Réglages › Parrainage",
+              "en": "Settings › Referral"
+            },
+            "what": {
+              "fr": "Ton code et ton lien de parrainage, l’offre en cours, ce que ton code a rapporté, et la case pour utiliser le code reçu.",
+              "en": "Your referral code and link, the offer running now, what your code brought, and the box to use a code you were given."
+            },
+            "steps": [
+              {
+                "fr": "Copie ton code ou ton lien et envoie-le à la personne que tu invites.",
+                "en": "Copy your code or your link and send it to the person you invite."
+              },
+              {
+                "fr": "On t’a donné un code ? Saisis-le : un compte peut en utiliser un seul, peu après sa création.",
+                "en": "Were you given a code? Type it in: an account can use one only, soon after it is created."
+              }
+            ],
+            "where": {
+              "fr": "Réglages › Parrainage (groupe Compte)",
+              "en": "Settings › Referral (Account group)",
+              "page": true
+            },
+            "good": {
+              "fr": "Une offre peut se terminer ou ne plus avoir de place : la page dit ce qui vaut maintenant.",
+              "en": "An offer can end or run out of places: the page says what holds now."
             }
           }
         }
@@ -1841,7 +1903,7 @@
     {
       "id": "kybernos-mobile",
       "nom": "@local/kybernos-mobile",
-      "titre": "Phone and channels",
+      "titre": "Remote control",
       "glyphe": "mobile",
       "famille": "base",
       "palier": "core",
@@ -1855,13 +1917,13 @@
       },
       "aide": {
         "what": {
-          "fr": "Ton téléphone ouvre une application web qui parle à ton ordinateur par un relais qui ne lit rien (chiffré de bout en bout). Rien n’est accessible sans téléphone relié. Le même écran relie Telegram.",
-          "en": "Your phone opens a web app that talks to your computer through a relay that reads nothing (end-to-end encrypted). Nothing is reachable without a linked phone. The same screen links Telegram."
+          "fr": "Ton téléphone ouvre une application web qui parle à ton ordinateur par un relais qui ne lit rien (chiffré de bout en bout). Rien n’est accessible sans téléphone relié.",
+          "en": "Your phone opens a web app that talks to your computer through a relay that reads nothing (end-to-end encrypted). Nothing is reachable without a linked phone."
         },
         "steps": [
           {
-            "fr": "Sur l’ordinateur, menu du compte (bas de la barre latérale) › « Téléphone et canaux », puis « Ajouter un téléphone » : un code QR s’affiche.",
-            "en": "On the computer, account menu (bottom of the sidebar) › “Phone and channels”, then “Add a phone”: a QR code appears."
+            "fr": "Sur l’ordinateur, ouvre Réglages › Contrôle à distance, puis « Ajouter un téléphone » : un code QR s’affiche.",
+            "en": "On the computer, open Settings › Remote control, then “Add a phone”: a QR code appears."
           },
           {
             "fr": "Sur le téléphone, scanne le code avec l’appareil photo et ouvre le lien. Un code à 4 chiffres s’affiche.",
@@ -1873,8 +1935,8 @@
           }
         ],
         "where": {
-          "fr": "Menu du compte (bas de la barre latérale) › Téléphone et canaux ; la même page dans Réglages › Téléphone et canaux",
-          "en": "Account menu (bottom of the sidebar) › Phone and channels; the same page in Settings › Phone and channels",
+          "fr": "Réglages › Contrôle à distance",
+          "en": "Settings › Remote control",
           "page": true
         },
         "good": {
@@ -2447,8 +2509,8 @@
             "en": "Read the chip: a percentage with a Kybernos model, an amount with your key, “free” with a local model."
           },
           {
-            "fr": "Clique-la : la carte montre la fenêtre de contexte, les limites de ton plan et tes crédits.",
-            "en": "Click it: the card shows the context window, your plan's limits and your credits."
+            "fr": "Clique-la : la carte montre la fenêtre de contexte, les limites de ton plan et ton budget.",
+            "en": "Click it: the card shows the context window, your plan's limits and your budget."
           },
           {
             "fr": "Quand une limite approche (75 %), une ligne le dit sous la zone de saisie ; une fois atteinte, elle donne l'heure de retour.",
@@ -2677,21 +2739,21 @@
         },
         "steps": [
           {
-            "fr": "Ouvre « Kaby » dans le menu : une conversation Kybernos, et une ligne au-dessus de la saisie : contrôle à distance, Telegram, ordinateur.",
-            "en": "Open “Kaby” in the menu: a Kybernos chat, and one line above the composer: remote control, Telegram, computer."
+            "fr": "Ouvre Réglages › Kaby Connect : les messageries de Kaby, et l’ordinateur sur lequel il travaille.",
+            "en": "Open Settings › Kaby Connect: Kaby’s messaging apps, and the computer it works on."
           },
           {
-            "fr": "Touche « Régler… », puis active Telegram : scanne le code, Démarrer, « Oui, c’est moi ».",
-            "en": "Tap “Set up…”, then turn Telegram on: scan the code, tap Start, then “Yes, it’s me”."
+            "fr": "Active Telegram : scanne le code, Démarrer, « Oui, c’est moi ».",
+            "en": "Turn Telegram on: scan the code, tap Start, then “Yes, it’s me”."
           },
           {
-            "fr": "Dans « Ordinateur de Kaby », même fenêtre, choisis où Kaby travaille : cet ordinateur, ou un ordinateur dans le cloud. Ton choix est retenu.",
-            "en": "In “Kaby’s computer”, same window, choose where Kaby works: this computer, or a cloud computer. Your choice is remembered."
+            "fr": "Sous « Ordinateur de Kaby », choisis où Kaby travaille : cet ordinateur ou un ordinateur dans le cloud. Ton choix est retenu.",
+            "en": "Under “Kaby’s computer”, choose where Kaby works: this computer or a cloud computer. Your choice is remembered."
           }
         ],
         "where": {
-          "fr": "Barre latérale › Kaby",
-          "en": "Sidebar › Kaby",
+          "fr": "Réglages › Kaby Connect",
+          "en": "Settings › Kaby Connect",
           "page": true
         },
         "good": {
@@ -2853,7 +2915,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": null,
+      "defaut": "developpement",
       "poids_ko": 81,
       "promesse": {
         "fr": "Te dit quand une automatisation est terminée, a échoué ou attend ton accord : une fenêtre flottante, une bannière et un badge, chacun avec un lien pour revenir dans Kybernos.",
@@ -3212,8 +3274,8 @@
           "page": true
         },
         "good": {
-          "fr": "Une étape qui demande ton accord attend sur l’écran de Kybernos : l’assistant ne peut jamais l’accepter à ta place. Les tâches qu’il donne apparaissent comme des conversations dans ta liste.",
-          "en": "A step that needs your approval waits on the Kybernos screen: the assistant can never accept it for you. The tasks it gives show up as conversations in your list."
+          "fr": "Kaby fait la tâche lui-même et écrit ses fichiers dans son dossier « Kaby MCP ». Aller plus loin attend ton accord sur l’écran de Kybernos : l’assistant ne peut jamais l’accepter à ta place.",
+          "en": "Kaby does the task itself and writes its files in its own folder, “Kaby MCP”. Going further waits for your approval on the Kybernos screen: the assistant can never accept it for you."
         }
       }
     },
@@ -3271,7 +3333,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": "developpement",
       "poids_ko": 44,
       "promesse": {
         "fr": "Index documentaire local et wiki Markdown tenu à jour (.md, .txt, .csv, .docx, .pdf) avec passages citables pour Kaby et l’Accueil client.",
@@ -3305,6 +3367,20 @@
           "fr": "Tout reste sur cet ordinateur, sans serveur externe ni clé supplémentaire. Les fichiers secrets (.env, clés privées) sont ignorés automatiquement.",
           "en": "Everything stays on this computer, with no external server or extra key. Secret files (.env, private keys) are skipped automatically."
         }
+      }
+    }
+  ],
+  "fonctions": [
+    {
+      "id": "templates",
+      "titre": "More themes",
+      "glyphe": "bricks",
+      "famille": "create",
+      "version": "1.0.0",
+      "defaut": "developpement",
+      "promesse": {
+        "fr": "Ajoute d’autres thèmes, avec un espace de travail prêt pour un métier : une page de réglages, une galerie et ce qu’ils proposent ailleurs dans l’application.",
+        "en": "Adds more themes, each with a ready-made workspace for a trade: a Settings page, a gallery and what they offer elsewhere in the app."
       }
     }
   ]

@@ -31,13 +31,15 @@ const check = (name, ok, detail) => {
 // ── The pages of the Settings menu: the title in English (the key of KB_NAV_KEYS values), then the other spellings.
 const PLACES = {
   general: ['général'],
+  'my account': ['mon compte'],
+  referral: ['parrainage'],
   theme: ['thème', 'tema'],
-  templates: ['modèles', 'plantillas'],
+  templates: ['more themes', 'plus de thèmes'],
   language: ['langue', 'idioma'],
   'memory & lessons': ['mémoire & leçons'],
   'knowledge base': ['base de connaissances'],
   'learned skills': ['compétences apprises'],
-  models: ['modelos'],
+  models: ['modèles', 'modelos'],
   kybernos: [],
   about: ['à propos'],
   servers: ['serveurs'],
@@ -63,7 +65,8 @@ const PLACES = {
   usage: [],
   widget: [],
   'activity log': ['journal d’activité'],
-  'phone and channels': ['téléphone et canaux'],
+  'remote control': ['contrôle à distance'],
+  'kaby connect': [],
   'remote connection': ['connexion à distance'],
 }
 // A page that lives INSIDE another one under the same name as a page of the menu (a tab or a row, not a second entry): the Voice
@@ -79,7 +82,9 @@ const ARROW = '(?:›|▸|→|&gt;|(?<=\\s)>(?=\\s))'
 
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").toLowerCase()
 const names = (list) => list.map((n) => ({ name: fold(n), len: n.length })).sort((a, b) => b.len - a.len)
-const NAMES = names(Object.entries(PLACES).flatMap(([en, others]) => [en].concat(others)))
+// Title keys the menu no longer writes on screen (the internal name stayed, the page was renamed): a signpost uses one of their spellings, never the key.
+const KEY_ONLY = new Set(['templates'])
+const NAMES = names(Object.entries(PLACES).flatMap(([en, others]) => (KEY_ONLY.has(en) ? others : [en].concat(others))))
 const ROWS = names(SIDEBAR_ROWS)
 /** The head of a text folded (accents and case off), with where each folded letter ends in the original. */
 const foldHead = (text) => {
@@ -150,7 +155,8 @@ console.log('the checker')
   check('it refuses a card taken for a page (Kybernos Settings, Starter kit, Mobile)', bad('Settings → Kybernos Settings → Starter kit → Open') && bad('the Settings › Mobile page') && bad('Settings → Starter kit'))
   check('it refuses a page of the menu put inside another one', bad('Settings › General › Usage') && bad('Réglages › Appels › Atlas'))
   check('it refuses a sidebar that has a Kybernos level', bad('Sidebar › Kybernos › Skills') && bad('Barre latérale › Kybernos'))
-  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Phone and channels and the sidebar') && !bad('Sidebar › Skills'))
+  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Remote control and the sidebar') && !bad('Sidebar › Skills'))
+  check('it knows a renamed page by the words the menu writes now, and no longer by the old one', !bad('Settings › More themes') && !bad('Réglages › Plus de thèmes') && bad('Settings › Templates') && !bad('Réglages › Modèles & routage'))
   check('it leaves System Settings and the Composio dashboard alone', !bad('Screen Recording (System Settings > Privacy)') && !bad('Menu Settings ▸ API Keys, then Generate new key.') && !bad('Right sidebar › Files tab'))
   check('it leaves the label of a link that ends with its chevron alone, and still refuses a signpost that names nothing real', !bad("'kbld.settings': { kybernos: 'Réglages ›', en: 'Settings ›' },") && bad('Open Settings › and tick the goals') && bad("tick some goals (Settings › Profile) or install"))
   check('it names the places that do not exist', goneOfLine('Kybernos menu › Dashboards').length > 0 && goneOfLine('Phone button at the bottom of the sidebar').length > 0 && goneOfLine('Menu › Search everywhere').length > 0 && goneOfLine('Sidebar › Skills').length === 0)

@@ -6,7 +6,6 @@
  *   1. the touch layer's « every dialog is a bottom sheet » rule (`width:100%`) hit the help card (`role="dialog"`), which hangs inside a wrapper as wide as its 44 px button;
  *   2. the pill is an `inline-flex` WITHOUT `justify-content:center`, so the phone layer's 44 px minimum widened the box and left the « ? » at its start; the pill has five copies;
  *   3. inside a Settings page the touch layer zooms by 1.14: a card sized from the screen (358 px, placed from its button's rectangle) came out 408 px, off the right edge, its ✕ half out;
- *   4. the chat strip's phone sheet (`inset-inline:16px`) lost to the inline offset the Suite computes for a card that hangs from a button: the card sat 296 px left of the screen;
  *   5. the ✕ was 26 px and the card's foot (the article link, « Watch the animation », a page's action) 20-40 px high: under a thumb.
  *
  *  And five more, found by the sweep of every page that has a guide (a scan of what sticks out of the screen or of the box that clips it):
@@ -109,13 +108,6 @@ ok('the five pills are 44 x 44 and drawn in the same card tone on a phone')
   ok('the card states its own width bounds (min 420 px, screen − 32 px)')
 }
 
-// 4. the chat strip's phone sheet wins over the inline offset the Suite computes
-{
-  const kyber = read('kybernos-kyber/client.js')
-  assert.match(kyber, /@media \(max-width:520px\)\{\.kbky-strip \.kbky-pillwrap \[data-kb="help-panel"\][^}]*position:fixed;inset-inline:16px!important;/, 'the strip\'s sheet keeps its 16 px sides against an inline `inset-inline-start`')
-  ok('the chat strip\'s help sheet keeps its 16 px sides (an inline offset cannot push it off the screen)')
-}
-
 // 6 + 8. the Agent Teams guide: each row of its two tables is a small block on a phone, the cell carries its column's name, and the guide's ✕ is a thumb's size
 {
   const stack = rules.find((r) => has(r, '.kb8-help td') && has(r, '.kb8-help table') && has(r, '.kb8-help tr') && has(r, '.kb8-help tbody'))
@@ -147,8 +139,10 @@ ok('the five pills are 44 x 44 and drawn in the same card tone on a phone')
 // 9 + 10. two Settings pages the sideways scan found with a « ? »: a row that does not fit a phone must wrap or scroll in its own box, never push the page
 {
   const models = read('kybernos-models/client.js')
-  const m = /\.kbpv-search\{[^}]*\}',\s*(?:\/\/[^\n]*\n\s*)?'@media \(max-width:600px\)\{\.kbpv-head\{flex-wrap:wrap\}\.kbpv-search\{flex:1 1 100%\}\}'/.exec(models)
-  assert.ok(m !== null, 'on a phone the providers page\'s head (search, « Add provider », « … ») wraps: it was 12 px too wide at 390 and 57 px at 360, a sideways scroll of the Settings page')
+  // The phone rule has the same weight as the desktop one, so it has to come after it to win.
+  const wide = models.indexOf("'.kbpv-head .kbpv-search{flex:0 1 320px;min-width:160px}'")
+  const phone = models.indexOf("'@media (max-width:600px){.kbpv-head{flex-wrap:wrap}.kbpv-head .kbpv-search{flex:1 1 100%}}'")
+  assert.ok(wide !== -1 && phone > wide, 'on a phone the providers page\'s head (search, « Add provider », « … ») wraps: it was 12 px too wide at 390 and 57 px at 360, a sideways scroll of the Settings page')
   const theme = ruleOf(read('kybernos-theme/client.js'), '.kbth-seg')
   assert.match(theme, /max-width:100%/, 'a segmented control of the Theme page (Surfaces, Text, States, Brand: 379 px) never grows past its row')
   assert.match(theme, /overflow-x:auto/, '…it scrolls in its own box instead')

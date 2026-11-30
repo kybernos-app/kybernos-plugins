@@ -45,6 +45,11 @@ const png = (() => {
 
 const CLOUD = [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }, { id: 'bbbbbbbb-2222', name: 'Atelier', state: 'running' }]
 const FAKE = `(() => {
+  // Kaby's row is off in the default menu and absent from the Assistant display: this page of the check takes the Cowork display and turns the row on, as Theme › Menu does.
+  try {
+    localStorage.setItem('kybernos.mode.v1', JSON.stringify({ v: 1, pref: 'complete', at: Date.now() }))
+    localStorage.setItem('kybernos.theme.menu.v1', JSON.stringify({ v: 1, menu: { entries: [{ id: 'kyber', shown: true, order: 0 }] } }))
+  } catch (e) { /* no storage */ }
   const real = window.fetch.bind(window)
   window.__kcCloud = false
   window.__kcHome = 'aaaaaaaa-1111'
@@ -106,7 +111,7 @@ const shot = async (name, sel) => { if (shotDir !== null) { mkdirSync(shotDir, {
 try {
   // The sandbox keeps what an earlier run left: start from the defaults.
   await waitFor(page, 'document.body && document.body.innerText.length > 40', 30000)
-  await api('/voice-sample/remove', {}); await api('/portrait/remove', {}); await api('/profile', { patch: { name: 'Kaby', look: '', voice: { pick: 'default' } } })
+  await api('/voice-sample/remove', {}); await api('/portrait/remove', {}); await api('/profile', { patch: { name: 'Kaby', character: 'kaby', look: '', voice: { pick: 'default' } } })
   await mandateApi('/set', { preset: 'off', paused: false })
   // Wake-ups: no automation in the check’s chat and no chat id at the start (this check never runs on the real :3080).
   await wakeCleanup()
@@ -165,7 +170,7 @@ try {
   await sleep(600)
   await shot('02-portrait')
 
-  console.log('── wired into the sidebar row and the strip of Kaby’s chat ──')
+  console.log('── wired into the sidebar row, Kaby’s chat and Kaby’s page ──')
   await js('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))') // the sidebar is behind the Settings dialog: Escape closes it
   check('Settings closed', await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-page"]\') === null', 8000) === true)
   check('the sidebar row of Kaby shows the portrait the host serves', await waitFor(page, 'document.querySelector(\'[data-kb="kb-kaby-row-portrait"]\') !== null', 10000) === true)
@@ -173,13 +178,19 @@ try {
   check('the row is not a second button: the portrait sits inside the row’s own button', (await js('(() => { const i = document.querySelector(\'[data-kb="kb-kaby-row-portrait"]\'); return !!i && i.closest("button.kb4-item") !== null && i.closest("button.kb4-item").querySelector("button") === null })()')) === true)
   await shot('02b-row')
   check('Kaby’s chat opens from that row’s hook', (await js('window.__KB_KYBER__ && window.__KB_KYBER__.openChat().then((ok) => ok === true)', 60000)) === true)
-  check('the strip above its composer heads with the portrait and the name', await waitFor(page, 'document.querySelector(\'[data-kb="kybernos-kyber-customise"] img[data-kb="kybernos-kyber-portrait"]\') !== null', 30000) === true && (await js('document.querySelector(\'[data-kb="kybernos-kyber-customise"]\').textContent.trim()')) === 'Léa')
-  await sleep(500)
-  await shot('02c-strip')
-  check('a click on it opens Settings › Kaby', (await js('document.querySelector(\'[data-kb="kybernos-kyber-customise"]\').click(), true')) === true && await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-page"]\') !== null', 30000) === true)
+  // Nothing of Kaby's is drawn above the composer of its chat (no strip since 2026-11-27): the person's picture and name head Kaby's own page.
+  check('its chat is on screen with a composer, and no strip of Kaby’s above it', await waitFor(page, 'document.querySelector(\'[data-composer-card]\') !== null', 30000) === true && (await sleep(1500), (await js('document.querySelector(\'[data-kb^="kybernos-kyber-"]:not([data-kb="kybernos-kyber-page"])\') === null')) === true))
+  await shot('02c-chat')
+  const shownPage = await js('(async () => String(await window.__KB_OPEN__({ view: "kyber" })))()', 20000)
+  check('Kaby’s page heads with the portrait and the name', await waitFor(page, 'document.querySelector(\'[data-kb="kybernos-kyber-page"] img[data-kb="kybernos-kyber-portrait"]\') !== null && document.querySelector(\'[data-kb="kybernos-kyber-page"] .kbky-name\').textContent === "Léa"', 30000) === true, shownPage)
+  await shot('02d-page')
+  check('Settings › Kaby opens again over it', (await js('window.__KB_KABY__.open()', 30000)) === true && await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-page"]\') !== null', 30000) === true)
   await sleep(600)
-  await click('[data-kb="kaby-custom-use-k"]')
-  check('removing the portrait removes it from the page and from the host', await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-portrait"]\') === null', 8000) === true && (await api('/profile')).json.profile.portrait === null)
+  await click('[data-kb="kaby-custom-face-pick"][data-face="night"]')
+  check('a drawn face replaces the picture everywhere and keeps it', await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-drawn"][data-face="night"]\') !== null', 8000) === true && (await api('/profile')).json.profile.portrait === null && (await api('/profile')).json.profile.ownPortrait !== null)
+  await click('[data-kb="kaby-custom-remove-image"]')
+  check('removing the picture removes it from the page and from the host, the drawn face stays', await waitFor(page, 'document.querySelector(\'[data-kb="kaby-custom-remove-image"]\') === null', 8000) === true && (await api('/profile')).json.profile.ownPortrait === null && (await api('/profile')).json.profile.character === 'night')
+  await click('[data-kb="kaby-custom-face-pick"][data-face="kaby"]')
   await click('[data-kb="kaby-custom-import"]')
   await sleep(300)
   check('Import asks for the consent before it takes a file', (await js('(() => { const f = document.querySelector(\'[data-kb="kaby-custom-file"]\'); return !!f && f.disabled === true })()')) === true)
@@ -364,7 +375,7 @@ try {
   await reopen()
   check('with the automation and the chat id gone, the card is back to « Chat not opened yet »', await wkSettled(['nochat']) === true && (await wakeTasks()).length === 0)
 } finally {
-  try { await api('/profile', { patch: { name: 'Kaby', look: '', voice: { pick: 'default' } } }) } catch (e) { /* sandbox only */ }
+  try { await api('/profile', { patch: { name: 'Kaby', character: 'kaby', look: '', voice: { pick: 'default' } } }) } catch (e) { /* sandbox only */ }
   try { await api('/portrait/remove', {}) } catch (e) { /* sandbox only */ }
   try { await mandateApi('/set', { preset: 'off', paused: false }) } catch (e) { /* sandbox only */ }
   try { await wakeCleanup() } catch (e) { /* sandbox only */ }

@@ -222,6 +222,21 @@ console.log('the one list')
     check('DOM probe (Complete mode): technical steps and interactive cards are all visible',
       !isHidden(complete.thinkingInline, selectorLines) && !isHidden(complete.thinkingMember, selectorLines) &&
       !isHidden(complete.bashTool, selectorLines) && !isHidden(complete.approvalNested, selectorLines) && !isHidden(complete.connectorNested, selectorLines))
+    {
+      // The new chat in the app: the examples of the picked type are the person's; the grid of types, the cloud line and the full app's chip are not.
+      const of = (kb, kids = []) => mkNode('div', { 'data-kb': kb }, kids)
+      const card = mkNode('button', { 'data-kb': 'newchat-example' })
+      const examples = of('newchat-examples', [card])
+      const types = of('newchat-visuals', [mkNode('button', { 'data-kb': 'newchat-visual' })])
+      const shelf = of('newchat-shelf', [types, examples])
+      const chosen = of('newchat-chosen', [mkNode('button', { 'data-kb': 'newchat-suggestion' })])
+      const cloud = of('newchat-cloud', [mkNode('button', { 'data-kb': 'newchat-cloud-open' })])
+      const dialog = of('newchat-example-layer', [of('newchat-example-dialog', [mkNode('button', { 'data-kb': 'newchat-example-use' }), mkNode('button', { 'data-kb': 'newchat-example-close' })])])
+      mkNode('html', {}, [mkNode('body', {}, [of('newchat', [chosen, shelf, cloud]), dialog])], [KABY_CLASS, MODE_CLASS])
+      const all = (n, out = [n]) => { for (const k of n.kids) all(k, out); return out }
+      check('DOM probe (app, new chat): the examples, their cards and their dialog are shown', [examples, card, ...all(dialog)].every((n) => !isHidden(n, selectorLines)), [examples, card, ...all(dialog)].filter((n) => isHidden(n, selectorLines)).map((n) => n.attrs['data-kb']))
+      check('DOM probe (app, new chat): the grid of types, the chip row of the full app and the Cloud Computer line stay out', [types, types.kids[0], chosen, chosen.kids[0], cloud, cloud.kids[0]].every((n) => isHidden(n, selectorLines)))
+    }
   }
   // no row of the hide list takes away something of the show list: a selector that equals a probe, or a prefix / substring selector that the probe's own value satisfies
   const attrOf = (s) => { const m = /^\[(data-[a-z-]+)(\^|\*|)="([^"]*)"\]$/.exec(s); return m === null ? null : { name: m[1], op: m[2], value: m[3] } }
@@ -468,7 +483,13 @@ console.log('the moments to ask for notifications')
     return { bridge, posted, doc, triggers, advance: (ms) => { clock += ms }, change: () => { if (observed !== null) observed([]) }, fire: () => { const f = timers.shift(); if (f) f() }, observing: () => observed !== null }
   }
   const t = T
-  check('the approval card is DSH\'s own slot or the connection card', t.KABY_APPROVAL === '[data-slot*="approval"], [data-kb="connector-ask"]')
+  check('the approval card is DSH\'s own card or slot, or the connection card', t.KABY_APPROVAL === '[data-approval-key], [data-slot*="approval"], [data-kb="connector-ask"]')
+  // Engine 0.2.3 draws its card as `<div data-approval-key>`: the `conversation.approval.card` slot makes no element, and `data-slot*="approval"` is only on the optional
+  // detail slot of a tool call. A card that asks about no tool call must ask too.
+  const own = make('undetermined')
+  own.doc.querySelector = (selector) => (selector.split(',').map((x) => x.trim()).includes('[data-approval-key]') ? {} : null)
+  own.change(); own.fire()
+  check('the engine\'s own card with nothing but its key asks (reason: approval)', own.posted.length === 1 && own.posted[0].why === 'approval', own.posted)
   const a = make('undetermined')
   a.change(); a.fire()
   check('a change of the page with no approval on it asks nothing', a.posted.length === 0 && a.observing())
@@ -785,7 +806,7 @@ console.log('what the person reads')
   console.log('the composer sentence and the help button')
   const tEn = runPage({ ua: IOS, lang: 'en' }).test
   const tFr = runPage({ ua: IOS, lang: 'fr' }).test
-  check('the composer asks in plain words, in English and in French (no « /commands », no « @ files »)', tEn.kabyAsk() === 'Ask Kaby anything' && tFr.kabyAsk() === 'Demande quelque chose à Kaby' && !/[/@]/.test(tEn.kabyAsk() + tFr.kabyAsk()), [tEn.kabyAsk(), tFr.kabyAsk()])
+  check('the composer asks in plain words, in English and in French (no « /commands », no « @ files »)', tEn.kabyAsk() === 'Ask Kaby' && tFr.kabyAsk() === 'Demande à Kaby' && !/[/@]/.test(tEn.kabyAsk() + tFr.kabyAsk()), [tEn.kabyAsk(), tFr.kabyAsk()])
   const fakeComposer = (opts = {}) => {
     const attrs = Object.assign({ 'data-placeholder': 'Describe what you want to build, / commands, @ files or sessions', 'aria-label': 'Describe what you want to build, / commands, @ files or sessions' }, opts.attrs || {})
     const input = { getAttribute: (n) => (n in attrs ? attrs[n] : null), setAttribute: (n, v) => { attrs[n] = String(v) } }
@@ -796,15 +817,20 @@ console.log('what the person reads')
   }
   {
     const f = fakeComposer()
-    check('the engine\'s sentence is replaced in the three places it lives (the visible text, the field\'s data-placeholder, its accessible name)', tEn.placeholderPass(f.doc, 'Ask Kaby anything') === true && f.textNode.nodeValue === 'Ask Kaby anything' && f.attrs['data-placeholder'] === 'Ask Kaby anything' && f.attrs['aria-label'] === 'Ask Kaby anything', { n: f.textNode.nodeValue, a: f.attrs })
-    check('a second pass changes nothing and says so (no write loop with the watch)', tEn.placeholderPass(f.doc, 'Ask Kaby anything') === false)
+    check('the engine\'s sentence is replaced in the three places it lives (the visible text, the field\'s data-placeholder, its accessible name)', tEn.placeholderPass(f.doc, 'Ask Kaby') === true && f.textNode.nodeValue === 'Ask Kaby' && f.attrs['data-placeholder'] === 'Ask Kaby' && f.attrs['aria-label'] === 'Ask Kaby', { n: f.textNode.nodeValue, a: f.attrs })
+    check('a second pass changes nothing and says so (no write loop with the watch)', tEn.placeholderPass(f.doc, 'Ask Kaby') === false)
     const off = fakeComposer({ attrs: { contenteditable: 'false' } })
-    check('a field that cannot be typed in keeps the engine\'s own sentence', tEn.placeholderPass(off.doc, 'Ask Kaby anything') === false && /Describe/.test(off.textNode.nodeValue) && /Describe/.test(off.attrs['aria-label']))
+    check('a field that cannot be typed in keeps the engine\'s own sentence', tEn.placeholderPass(off.doc, 'Ask Kaby') === false && /Describe/.test(off.textNode.nodeValue) && /Describe/.test(off.attrs['aria-label']))
     const dis = fakeComposer({ attrs: { 'aria-disabled': 'true' } })
-    check('...also when it says it is disabled', tEn.placeholderPass(dis.doc, 'Ask Kaby anything') === false && /Describe/.test(dis.textNode.nodeValue))
+    check('...also when it says it is disabled', tEn.placeholderPass(dis.doc, 'Ask Kaby') === false && /Describe/.test(dis.textNode.nodeValue))
     check('no composer on the page: nothing happens, nothing throws', tEn.placeholderPass(fakeComposer({ noInput: true }).doc, 'x') === false && tEn.placeholderPass({ querySelector () { throw new Error('boom') } }, 'x') === false)
     const el = fakeComposer({ kids: [{ nodeType: 1, childNodes: [] }, { nodeType: 3, nodeValue: 'x' }] })
-    check('a placeholder that is not one plain text node is left alone (the engine changed its shape: do not guess)', (tEn.placeholderPass(el.doc, 'Ask Kaby anything'), el.ph.childNodes[1].nodeValue === 'x'))
+    check('a placeholder that is not one plain text node is left alone (the engine changed its shape: do not guess)', (tEn.placeholderPass(el.doc, 'Ask Kaby'), el.ph.childNodes[1].nodeValue === 'x'))
+    const deep = { nodeType: 3, nodeValue: 'Message or run a task' }
+    const boxed = fakeComposer({ kids: [{ nodeType: 1, childNodes: [deep], firstChild: deep }] })
+    check('the sentence inside the engine\'s slot box (0.2.3) is replaced too', tEn.placeholderPass(boxed.doc, 'Ask Kaby') === true && deep.nodeValue === 'Ask Kaby')
+    const none = fakeComposer()
+    check('no sentence to draw (a wide screen): the engine keeps its own', tEn.placeholderPass(none.doc, null) === false && /Describe/.test(none.textNode.nodeValue) && /Describe/.test(none.attrs['aria-label']))
   }
   {
     const f = fakeComposer()
@@ -812,18 +838,51 @@ console.log('what the person reads')
     const timers = []
     class FakeObserver { constructor (cb) { this.cb = cb; this.gone = false } observe (target, opts) { observed = { target, opts, o: this } } disconnect () { this.gone = true } }
     const win = { MutationObserver: FakeObserver, setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length }, clearInterval: () => {} }
-    const w = tEn.startPlaceholder(win, f.doc, () => 'Ask Kaby anything')
-    check('the watch writes our sentence at once and looks at text, children and the three attributes it cares about', f.textNode.nodeValue === 'Ask Kaby anything' && observed !== null && observed.opts.characterData === true && observed.opts.childList === true && observed.opts.subtree === true && observed.opts.attributeFilter.join() === 'data-placeholder,aria-label,contenteditable', observed && observed.opts)
+    const w = tEn.startPlaceholder(win, f.doc, () => 'Ask Kaby')
+    check('the watch writes our sentence at once and looks at text, children and the three attributes it cares about', f.textNode.nodeValue === 'Ask Kaby' && observed !== null && observed.opts.characterData === true && observed.opts.childList === true && observed.opts.subtree === true && observed.opts.attributeFilter.join() === 'data-placeholder,aria-label,contenteditable', observed && observed.opts)
     f.textNode.nodeValue = 'Message or run a task, / commands, @ files or sessions'; f.attrs['aria-label'] = 'Message or run a task, / commands, @ files or sessions'
     observed.o.cb([{}]); observed.o.cb([{}])
     await Promise.resolve(); await Promise.resolve()
-    check('when the engine writes its own sentence back (the blank page became a chat) the watch puts ours back, once per batch, before the next paint', f.textNode.nodeValue === 'Ask Kaby anything' && f.attrs['aria-label'] === 'Ask Kaby anything')
+    check('when the engine writes its own sentence back (the blank page became a chat) the watch puts ours back, once per batch, before the next paint', f.textNode.nodeValue === 'Ask Kaby' && f.attrs['aria-label'] === 'Ask Kaby')
     check('a slow timer covers a language change; stop() lets everything go', timers.length === 1 && timers[0].ms === 3000 && (w.stop(), observed.o.gone === true))
     const noObs = fakeComposer()
-    const w2 = tEn.startPlaceholder({}, noObs.doc, () => 'Ask Kaby anything')
-    check('a page with no MutationObserver still gets the sentence once, and does not throw', noObs.textNode.nodeValue === 'Ask Kaby anything' && (w2.stop(), true))
+    const w2 = tEn.startPlaceholder({}, noObs.doc, () => 'Ask Kaby')
+    check('a page with no MutationObserver still gets the sentence once, and does not throw', noObs.textNode.nodeValue === 'Ask Kaby' && (w2.stop(), true))
   }
   check('the page mounts that watch for Kaby mode, and removes it', /startPlaceholder\(window, document, kabyAsk\)/.test(SOURCE) && /kaby composer sentence/.test(SOURCE))
+
+  // ── Kaby's face and name, as the person set them (Settings › Kaby), while an answer is being written ──
+  console.log('the writing animation')
+  {
+    const page = runPage({ ua: IOS, lang: 'en' })
+    const mk = (tag) => ({ tag, attrs: {}, kids: [], className: '', textContent: '', removed: false, setAttribute (k, v) { this.attrs[k] = String(v) }, appendChild (c) { this.kids.push(c); return c }, remove () { this.removed = true } })
+    const row = mk('div')
+    const boxes = () => row.kids.filter((k) => k.className === 'kb-kaby-writing' && !k.removed)
+    row.querySelector = () => boxes()[0] || null
+    const doc = { createElement: mk, createElementNS: (ns, tag) => mk(tag), head: mk('head'), body: mk('body'), documentElement: { getAttribute: () => 'simple' }, querySelectorAll: (sel) => (sel === '[data-chat-running]' ? [row] : (sel === '.kb-kaby-writing' ? boxes() : [])) }
+    const heard = []
+    const win = { addEventListener: (ev, fn) => heard.push({ ev, fn }), removeEventListener: (ev, fn) => { const i = heard.findIndex((x) => x.fn === fn); if (i >= 0) heard.splice(i, 1) } }
+    let face = 'night'
+    let asked = null
+    page.win.__KB_KABY__ = { profile: () => ({ name: 'Léa' }) }
+    page.win.__KB_KABY_FACE__ = { group: (d, x, y, scale) => { asked = [x, y, scale]; const g = d.createElementNS('', 'g'); g.attrs['data-face'] = face; return g } }
+    check('the composer asks the name the person gave Kaby', page.test.kabyAsk() === 'Ask Léa', page.test.kabyAsk())
+    const watch = page.test.startAssistantChat(win, doc)
+    const svg = () => boxes()[0].kids[0]
+    const head = () => svg().kids.find((k) => k.attrs.class === 'kbk-head')
+    check('while an answer is written: the chosen face, bobbing, then the three dots, and the name said aloud', boxes().length === 1 && head().kids[0].attrs['data-face'] === 'night' && svg().kids.filter((k) => /^kbk-dot/.test(k.attrs.class)).length === 3 && boxes()[0].attrs['aria-label'] === 'Léa is writing' && svg().attrs.viewBox === '0 0 80 40' && asked[0] === 20 && asked[1] === 20 && Math.abs(asked[2] * 92 - 40) < 1e-9)
+    face = 'own'
+    page.win.__KB_KABY__ = { profile: () => ({ name: 'Max' }) }
+    heard.filter((x) => x.ev === 'kb-kaby-profile').forEach((x) => x.fn())
+    check('a new face or name is drawn at once (kb-kaby-profile), one box only', boxes().length === 1 && head().kids[0].attrs['data-face'] === 'own' && boxes()[0].attrs['aria-label'] === 'Max is writing')
+    delete page.win.__KB_KABY_FACE__
+    delete page.win.__KB_KABY__
+    heard.forEach((x) => x.fn())
+    check('with nothing to draw a head, the dots say it alone, in the product\'s name', boxes().length === 1 && head() === undefined && svg().kids.length === 3 && svg().attrs.viewBox === '44 0 36 40' && boxes()[0].attrs['aria-label'] === 'Kaby is writing' && page.test.kabyAsk() === 'Ask Kaby')
+    check('the head blinks and a picture\'s ring breathes, nothing moves for who asked for less motion', /\.kb-kaby-writing \.kb-ob-k-eye\{[^}]*kbk-wblink/.test(doc.head.kids[0].textContent) && /\.kb-kaby-writing \.kb-k-ring\{animation:kbk-wring/.test(doc.head.kids[0].textContent) && /prefers-reduced-motion:reduce\)\{\.kb-kaby-writing \*\{animation:none!important\}/.test(doc.head.kids[0].textContent))
+    watch.stop()
+    check('stopping takes the box and the listener away', boxes().length === 0 && heard.length === 0)
+  }
 
   // ── the phone's own words: « this computer » is « this phone » on the phone's own engine ──
   console.log('the phone\'s own words')
@@ -888,7 +947,7 @@ console.log('what the person reads')
     check('a page with no MutationObserver still gets the swap once, and does not throw', bare.nodes[0].nodeValue === 'Ce téléphone' && (wb.stop(), true))
   }
   check('the page mounts that watch for Kaby mode, and removes it', /startPhoneWords\(window, document\)/.test(SOURCE) && /kaby phone wording/.test(SOURCE))
-  check('the dock\'s « New chat » is French on a French phone (the Kybernos button\'s French source is the English word, so it is not copied), and the app page\'s « iPhone or iPad » is read at each draw (the language is not known when the page is built)',
+  check('the drawer\'s « New chat » is French on a French phone (the Kybernos button\'s French source is the English word, so it is swapped), and the app page\'s « iPhone or iPad » is read at each draw (the language is not known when the page is built)',
     /own !== 'New chat' \? own : kt\('Nouveau chat', 'New chat'\)/.test(SOURCE) && /const where = \(\) => \(host\.platform === 'ios' \? kt\('iPhone ou iPad', 'iPhone or iPad'\)/.test(SOURCE) && (SOURCE.match(/' · ' \+ where\(\) \+ '\.'/g) || []).length === 2)
   {
     const seen = []
@@ -905,10 +964,11 @@ console.log('Simple = the full app\'s own screens, filtered by the preset (no co
   const MOBILE_CSS = readFileSync(join(here, 'mobile.css'), 'utf8')
   const PLUGIN = readFileSync(join(here, '..', 'kybernos-plugin', 'client.js'), 'utf8')
   const gone = ['SettingsSheet', 'MenuDrawer', 'RemindersPage', 'AppsPage', 'ChatsPage', 'MemorySection', 'AppearanceSection', 'openRealSettings', 'realSettingsOf', 'syncSettingsClass', 'lockedDoc', 'menuRowsOf', 'MENU_ROWS', 'KABY_SETTINGS_CLASS', 'kb-kaby-settings']
+  check('the account menu\'s plan rows open the shell\'s plan screen, like Sign out; Account and Referral stay the web\'s own (pages of the chat\'s Settings)', SOURCE.includes("const NATIVE_ROWS = { 'menu-logout': 'signout', 'menu-upgrade': 'plans', 'menu-plan-cta': 'plans', 'menu-plan-credits': 'plans' }"))
   check('the copies are gone from the browser half: the settings sheet, the menu drawer, the Reminders, Apps and Conversations pages, the Memory and Appearance cards, the gear that chose between the real Settings and the sheet', gone.filter((w) => SOURCE.includes(w)).length === 0, gone.filter((w) => SOURCE.includes(w)))
-  check('the phone\'s own drawer, dock and avatar are drawn in Simple too: no rule of mobile.css is cut off from Kaby mode, and `c2On` asks only for the app and a phone', !/kb-kaby/.test(MOBILE_CSS) && /const c2On = \(\) => \{ try \{ return appHost\(\) !== null && phone\(\) \} catch/.test(SOURCE))
+  check('the phone\'s own drawer is drawn in Simple too: no rule of mobile.css is cut off from Kaby mode, and `c2On` asks only for the app and a phone', !/kb-kaby/.test(MOBILE_CSS) && /const c2On = \(\) => \{ try \{ return appHost\(\) !== null && phone\(\) \} catch/.test(SOURCE))
   check('the rows of Simple come from the locked preset through the plugin\'s own menu code: SalesMenu follows kbSurfaceDoc (the preset in Kaby mode, the person\'s arrangement elsewhere) and redoes it when the presets become readable', /const prefs = kbSurfaceDoc\(\)/.test(PLUGIN) && /'kb-locked-presets-ready'/.test(PLUGIN))
-  check('Kaby mode no longer listens for the presets or lifts anything: the fallback (a preset that cannot be read) is the plugin\'s, which then filters nothing; the one read left is `presetAppPage` (the `appPage` option of « The Kybernos app » page, read when the page draws, never listened to, and `{}` = draw everything)', !/kb-locked-presets-ready/.test(SOURCE) && (SOURCE.match(/__KB_THEME_LOCKED__/g) || []).length === 1 && /const presetAppPage = \(\) => \{\s*try \{\s*const l = window\.__KB_THEME_LOCKED__[\s\S]*?l\.options\('locked-simple'\)[\s\S]*?\} catch \(e\) \{ return \{\} \}/.test(SOURCE))
+  check('Kaby mode no longer listens for the presets or lifts anything: the fallback (a preset that cannot be read) is the plugin\'s, which then filters nothing; the two reads left are `presetAppPage` (the `appPage` option of « The Kybernos app » page, read when the page draws, never listened to, and `{}` = draw everything) and the names of the Display presets (Assistant, Cowork), asked when the sheet draws', !/kb-locked-presets-ready/.test(SOURCE) && (SOURCE.match(/__KB_THEME_LOCKED__/g) || []).length === 3 && /\.display\(\)/.test(SOURCE) && /const presetAppPage = \(\) => \{\s*try \{\s*const l = window\.__KB_THEME_LOCKED__[\s\S]*?l\.options\('locked-simple'\)[\s\S]*?\} catch \(e\) \{ return \{\} \}/.test(SOURCE))
 
   // « The Kybernos app » in Simple: Kaby's own sections on top, the way out of Simple, the account doors
   const CAPS = ' KybernosCaps/account,plans,referral,where,signout,mode'
@@ -943,7 +1003,7 @@ console.log('Simple = the full app\'s own screens, filtered by the preset (no co
   check('...and the rest of the page (engine log, licences, automations) is the same in both', ['mobile-app-log', 'mobile-app-notices', 'mobile-app-auto'].every((k) => simplePage.some((n) => n.props['data-kb'] === k) && fullPage.some((n) => n.props['data-kb'] === k)))
   check('the « Model key » card (bring-your-own Anthropic key) is not in Simple, where the models come from Kybernos Models, and stays in the full app on a phone', !simplePage.some((n) => n.props['data-kb'] === 'mobile-app-key') && fullPage.some((n) => n.props['data-kb'] === 'mobile-app-key'))
   const settingsRow = simplePage.find((n) => n.props['data-kb'] === 'mobile-app-settings')
-  check('in Simple ONE row, « App settings », replaces the key card: it is the only way left from the page to the app\'s own Settings screen (the shell\'s gear is gone), and it says nothing of a key', !!settingsRow && !fullPage.some((n) => n.props['data-kb'] === 'mobile-app-settings') && !JSON.stringify(simplePage.find((n) => n.props['data-kb'] === 'mobile-app-settings') || {}).match(/Anthropic|clé du modèle|key/i), settingsRow && settingsRow.props)
+  check('in Simple and in the full app alike, one « App settings » row is the way from the page to the app\'s own Settings screen (the shell draws no gear over a page); in Simple it replaces the key card and says nothing of a key', !!settingsRow && fullPage.filter((n) => n.props['data-kb'] === 'mobile-app-settings').length === 1 && !JSON.stringify(simplePage.find((n) => n.props['data-kb'] === 'mobile-app-settings') || {}).match(/Anthropic|clé du modèle|key/i), settingsRow && settingsRow.props)
   const openBtn = simplePage.find((n) => n.props['data-act'] === 'open-app-settings')
   check('its button opens `kybernos://settings`, the app\'s own Settings', !!openBtn && (() => { const before = sh.assigned.length; openBtn.props.onClick(); return sh.assigned.slice(before).join() === 'kybernos://settings' })(), sh.assigned)
   lead.find((n) => n.props['data-act'] === 'kaby-mode-advanced').props.onClick()
@@ -1003,7 +1063,8 @@ console.log('the written contract')
   check('it says a notification never carries anyone\'s words, and which side asks for the permission', /never carr/i.test(doc) && /permission/i.test(doc) && /rate-limit|rate limit/i.test(doc))
   check('the README lists every hidden row and every shown row of the list by id', KABY_HIDE.every((r) => README.includes('`' + r.id + '`')) && KABY_SHOW.every((r) => README.includes('`' + r.id + '`')), [...KABY_HIDE, ...KABY_SHOW].filter((r) => !README.includes('`' + r.id + '`')).map((r) => r.id))
   check('the README says how to turn it on and that the full app is unchanged', /KabyMode\/1/.test(README) && /full app/i.test(README))
-  const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '') // the display mode's own block keeps the person's choice (mode.mjs, test-mode.mjs)
+  const NO_MODE = SOURCE.replace(/\/\/ <kb-mode>[\s\S]*?\/\/ <\/kb-mode>/, '').replace("localStorage.getItem('kybernos.theme.lang')", '') // the display mode's own block keeps the person's choice (mode.mjs, test-mode.mjs)
+  // One read is allowed, once: the person's language choice, for the page name this bundle registers before the one that resolves the language is there.
   check('the browser half keeps no state and no colour of its own beyond the page tokens', !/localStorage|sessionStorage|indexedDB/.test(NO_MODE) && !/#[0-9a-fA-F]{3,8}\b/.test(SOURCE))
 }
 

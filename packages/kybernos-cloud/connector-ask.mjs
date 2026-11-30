@@ -58,6 +58,8 @@ export const createConnectorAsks = () => {
       p.settle(answer === 'allow' ? 'allowed' : 'rejected')
       return { ok: true }
     },
+    /** Whether a question of exactly this chat waits (one whose chat is not known counts for none). */
+    waits: (sessionId) => typeof sessionId === 'string' && sessionId !== '' && [...pending.values()].some((p) => p.sessionId === sessionId),
     size: () => pending.size,
   }
 }

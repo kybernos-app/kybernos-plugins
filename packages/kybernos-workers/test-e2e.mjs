@@ -207,6 +207,20 @@ try {
   check('formatActiveWorkerPrompt instructs host agent to delegate via subagent_codex', directive.includes('`subagent_codex`') && directive.includes('GPT-5.6-Terra') && directive.includes('reasoning effort "high"'), directive)
   const clearActive = await postJson('/kybernos-workers/active-worker', { active: null })
   check('clearing active worker resets binding to null (native Kybernos LLM)', clearActive.status === 200 && clearActive.json.active === null && formatActiveWorkerPrompt(null) === '')
+  const setScoped = await postJson('/kybernos-workers/active-worker', {
+    active: { workerId: 'codex', driverId: 'codex', workerLabel: 'Codex', modelId: 'gpt-5.6-terra', sessionId: 'sess-a', baseProvider: 'kybernos', baseModel: 'glm-4.7' }
+  })
+  check('POST /kybernos-workers/active-worker preserves sessionId and base model metadata',
+    setScoped.status === 200 && setScoped.json.active?.sessionId === 'sess-a' && setScoped.json.active?.baseProvider === 'kybernos' && setScoped.json.active?.baseModel === 'glm-4.7',
+    JSON.stringify(setScoped.json))
+  const clearOther = await postJson('/kybernos-workers/active-worker', { active: null, sessionId: 'sess-b' })
+  check('scoped clear from a different session keeps owning session binding intact',
+    clearOther.status === 200 && clearOther.json.cleared === false && clearOther.json.active?.sessionId === 'sess-a',
+    JSON.stringify(clearOther.json))
+  const clearSame = await postJson('/kybernos-workers/active-worker', { active: null, sessionId: 'sess-a' })
+  check('scoped clear from the owning session removes the active worker',
+    clearSame.status === 200 && clearSame.json.active === null,
+    JSON.stringify(clearSame.json))
 
   console.log('── E2E 7: Official install/doc/uninstall links, shadow-home Codex cache fallback & deactivate/activate round-trip ──')
   const st7 = await getJson('/kybernos-workers/state?profile=web')

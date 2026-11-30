@@ -1009,8 +1009,8 @@ window.__ModuleLoader__.load({
     const CSS = `
 .kbat-page{--kbat-p0:#2a78d6;--kbat-p1:#eb6834;--kbat-p2:#1baf7a;--kbat-p3:#eda100;--kbat-p4:#e87ba4;--kbat-p5:#4a3aa7;--kbat-p6:var(--dsw-alias-label-tertiary);display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
 body[data-ds-dark-theme] .kbat-page{--kbat-p0:#3987e5;--kbat-p1:#d95926;--kbat-p2:#199e70;--kbat-p3:#c98500;--kbat-p4:#d55181;--kbat-p5:#9085e9}
-/* DSH caps every Settings page at 720px: [class$="_options"] [data-slot="settings.section"] > * (specificity 0,2,0). The map needs the room. */
-[data-slot="settings.section"] > .kbat-page.kbat-page{width:100%;max-width:1240px}
+/* Every Settings page is capped at 720px by kybernos-plugin (the section's items, specificity 0,2,0). The map needs the room. */
+[data-slot="settings.section"] .kbat-page.kbat-page{width:100%;max-width:1240px}
 .kbat-page *{box-sizing:border-box}
 .kbat-page button{font:inherit;color:inherit;cursor:pointer}
 .kbat-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}
@@ -1023,10 +1023,10 @@ body[data-ds-dark-theme] .kbat-page{--kbat-p0:#3987e5;--kbat-p1:#d95926;--kbat-p
 .kbat-dot[data-t="busy"]{background:transparent;border:2px solid var(--dsw-alias-border-l3);border-top-color:var(--dsw-alias-label-primary);animation:kbat-spin .8s linear infinite}
 @keyframes kbat-spin{to{transform:rotate(360deg)}}
 /* The « ? How it works » pill: the same look as the Suite's (kybernos-hub), so every page has one form of the button. Under the page class: the page's own button rule (font:inherit) would win otherwise. */
-.kbat-page .kbat-help{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.kbat-page .kbat-help:hover{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
-.kbat-page .kbat-help:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kbat-helpq{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.kbat-page .kbat-help{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
+.kbat-page .kbat-help:hover{color:var(--dsw-alias-label-primary)}
+.kbat-page .kbat-help:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.kbat-helpq{font-size:16px;font-weight:600;line-height:1}
 .kbat-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding-inline:14px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:transparent;white-space:nowrap}
 .kbat-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .kbat-btn:disabled{opacity:.45;cursor:default}

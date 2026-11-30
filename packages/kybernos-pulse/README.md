@@ -14,6 +14,7 @@ with one click. A module of the Kybernos Suite: **off by default**, switched on 
   The count is **hidden by default** since 2026-11-24 (owner's call): the Theme page (Advanced › Effects › *Notification counters*) publishes `data-kbth-counters="hidden"` on `<html>` and this
   module then draws no count in the title, clears the Dock badge, and strips a count that another writer put in front of the title; `shown` brings it back (still subject to the *badge* switch below).
   Without the Theme plugin the attribute is absent and the *badge* switch alone decides. Banners and the floating window are not part of that setting.
+  While it runs, this module marks `<html>` with `data-kbpu="on"`: the Theme offers that setting only then.
 - **The Kybernos icon in the Mac menu bar** (next to Wi-Fi), from a small Mac app, `helper/` (see below): the K with the number of things that wait for
   you and a dot (orange: an approval waits, red: a failure, blue: a run is going). A click opens **the same panel as the floating window**, under the icon
   (title, big sentence, Inbox / Now tabs, one card per automation with its arrow, « Open Kybernos »). It works with the browser closed and puts up the
@@ -73,7 +74,7 @@ writes, and its K is the K of `kbBrandArt`.
 
 ## Host routes
 
-Under `/kybernos-pulse/`, served before DSH's own authentication, so each one fences the Host and the origin.
+Under `/kybernos-pulse/`. DSH before 0.2.3 serves them before its own authentication, and these ones are open to programs of this computer on later engines too (`auth: localProgram`), so each one fences the Host and the origin.
 
 | Route | Does |
 |---|---|

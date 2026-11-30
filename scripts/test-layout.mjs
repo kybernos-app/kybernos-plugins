@@ -122,5 +122,17 @@ verifie('garde: launchd plist points at an existing garde.mjs', existsSync(join(
   verifie('the manifests agree as a set (ids, claims, dependencies)', setErrors(manifestes).length === 0, setErrors(manifestes).slice(0, 4).join(' · '))
 }
 
+// 9. a `defaut` is one of the states the robot knows (a misspelt « developpement » would leave an unfinished module listed), and the socle has none.
+{
+  const fonctions = JSON.parse(readFileSync(join(REPO, BASE_BUNDLES, 'kybernos-plugin', 'features.json'), 'utf8')).features
+  const fautes = [
+    ...sats.satellites.bundles.filter((s) => ![undefined, 'actif', 'inactif', 'developpement'].includes(s.defaut)).map((s) => s.dir + ': "' + s.defaut + '"'),
+    ...sats.socle.bundles.filter((s) => s.defaut !== undefined).map((s) => s.dir + ': the socle takes no defaut'),
+    ...Object.entries(fonctions).filter(([, f]) => !['actif', 'developpement'].includes(f.defaut)).map(([id, f]) => 'features.json ' + id + ': "' + f.defaut + '"'),
+    ...Object.keys(fonctions).filter((id) => [...sats.socle.bundles, ...sats.satellites.bundles].some((s) => s.nom === id || s.dir === id)).map((id) => 'features.json ' + id + ': also the name of a bundle')
+  ]
+  verifie('every `defaut` is a known state (satellites.json, features.json)', fautes.length === 0, fautes.join(' · '))
+}
+
 console.log(`\nLAYOUT — ${total} checks, ${echecs} failure(s)`)
 process.exit(echecs === 0 ? 0 : 1)

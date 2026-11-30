@@ -8,7 +8,7 @@ import { zstdDecompressSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dirname, normalize as nodePathNormalize, isAbsolute as nodePathIsAbsolute, join as nodePathJoin } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { i18nAnswer } from './i18n-files.mjs'
+import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
@@ -27,6 +27,8 @@ import { stableStreak as autoSkillStreak, skillSlug as autoSkillSlug, skillParts
 import { chooseWorkspace as autoWsChoose, idOf as autoWsIdOf, creationsFolder as autoWsCreationsFolder, DEDICATED_TITLE as AUTO_WS_TITLE, DEDICATED_DIR as AUTO_WS_DIR } from './automation-workspace.mjs'
 import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { doorVerdict } from './door-gate.mjs'
+import { ensureDoorPreset, restoreDoorPreset } from './door-preset.mjs'
 import { deriveStory } from './journal-story.mjs'
 import { createRecorder, readDecisions } from './journal-decisions.mjs'
 import { loadSealKey, sealEvidence, verifyDecisions } from './journal-seal.mjs'
@@ -37,7 +39,8 @@ import { sendUserFile } from './serve-user-file.mjs'
 import { kbArtKeepExt, kbArtNameOk } from './art-names.mjs'
 import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
-import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals } from './onboarding-state.mjs'
+import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
+import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
@@ -56,6 +59,7 @@ const kbQueueFn = (name) => (kbQueueMod !== null && kbQueueMod !== undefined && 
 import { makeLedger as makeSuggestionLedger } from './suggestions.mjs'
 import { loadPacks as loadDomainPacks, domainOfProfil, packsOf, CORE_POINTS } from './domain-pack.mjs'
 import { fetchArchiveBytes, fetchCatalogueSources, handleThemes, readThemes, themeTarget, verifyArchive } from './theme-installer.mjs'
+import { featureOn } from './feature-switch.mjs'
 import { coverFile, photoFile, previewFolder, readNext, readShipped } from './themes-shipped.mjs'
 const pluginDir = dirname(fileURLToPath(import.meta.url))
 // ── Le filet du compactage, sans retouche du moteur (23/09/2026) ────────────
@@ -74,7 +78,7 @@ import { poserForceProposition } from './agents-proposition.mjs'
 import { translateBatch as i18nTranslateBatch, modelList as i18nModelList } from './i18n-translate.mjs'
 import { createI18nStore, serveI18nStore } from './i18n-store.mjs'
 import { createJobRunner, serveJobs } from './i18n-job.mjs'
-import { loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
+import { installReady as installReadyLanguages, loadKeys as loadLanguagePackKeys, servePacks } from './i18n-packs.mjs'
 // ── Le plafond de retries (29/09/2026) ──────────────────────────────────────
 // Un subagent « ne répondait plus » des heures : maxRetries 500 × backoff 30 s.
 // Le moteur donne déjà un défaut sain (5 essais) aux fournisseurs sans
@@ -109,10 +113,11 @@ import { expandOccurrences, parseOccurrenceRange } from './automation-occurrence
 import { lastTurnOutcome } from './session-outcome.mjs'
 import { goalFromEvents, sortGoals } from './project-goals.mjs'
 import { summarizeRun } from './automation-runs.mjs'
+import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own authentication, and a page that rebinds its own name to this machine
 // (DNS rebinding) reaches them with its own name as Host, no cookie and, on a same-origin GET, no Origin (a browser sends none): a guard that looks at the
 // Origin alone lets every read through. Every route of this bundle refuses a Host that is not this listener's (the port the socket is bound to, on
 // 127.0.0.1 / localhost / [::1], or an authority declared with --trusted-host) before its own guard runs. A request with no socket (a test) is not judged.
@@ -141,7 +146,8 @@ const kbHandlerFailed = (res, e, path) => {
   return undefined
 }
 // `isOpen(route)` names the routes that are PUBLIC BY DESIGN (a website's widget, a webhook receiver called by another service): their own secret or
-// scope is their fence, and they are reached through a tunnel under any name.
+// scope is their fence, and this fence lets them through under any name (a tunnel). DSH 0.2.3 and later still refuse a Host they were not started
+// with (`--trusted-host`), whatever a route declares.
 const kbFenced = (service, isOpen = () => false) => {
   if (service === null || service === undefined || typeof service.register !== 'function') return service
   const fence = (route) => (route !== null && typeof route === 'object' && typeof route.handler === 'function' && isOpen(route) !== true
@@ -720,7 +726,7 @@ const kbMakeTrigger = (deps) => {
   return { tick }
 }
 // ── Browser session (pure) ──────────────────────────────────────────────────────────────
-// Plugin routes are served BEFORE DSH's own authentication (measured), and an Origin header is
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication (measured), and an Origin header is
 // forgeable by any local program, so a route that lists webhook secrets or starts agent sessions
 // must check the session itself. DSH signs its browser cookie with a secret it keeps for the machine:
 //   name  = "dsh-auth-" + b64url(sha256(authority))      authority = "127.0.0.1:<port>"
@@ -2917,6 +2923,8 @@ function boot(ctx) {
           if (r.pose === true) console.log('[kybers] legacy preset registered: ' + r.id + ' (a plain copy of standard)')
           else if (r.deja === true) console.log('[kybers] legacy preset already in place')
           else console.log('[kybers] legacy preset not registered — ' + r.raison)
+          // The door's preset, if the door has been used here: its past conversations carry the id and would not reopen without it.
+          try { if (await restoreDoorPreset(service, dshHomeSync()) !== null) console.log('[kybers] door preset registered') } catch (e) { console.log('[kybers] door preset: failed — ' + errText(e)) }
           // Legacy Claude Code sub-agent boot switch (migrated from engine patch, 04/10):
           // yields automatically when an explicit user policy exists in cordis.patch.yml or harness.json.
           try {
@@ -3345,31 +3353,42 @@ function boot(ctx) {
     // Kept in memory: a run does not outlive a restart. Capped so a long-lived host cannot grow it without end.
     const kbAskSessions = new Set()
     const kbRememberAskSession = (id) => { kbAskSessions.add(id); if (kbAskSessions.size > 500) kbAskSessions.delete(kbAskSessions.values().next().value) }
-    // The ask-first session an agent belongs to (itself, or the session it was started under): its id, or null.
-    const kbAskRoot = (agent) => {
-      if (agent === undefined || agent === null) return null
+    // The session of `set` an agent belongs to (itself, or one it was started under): its id, or null.
+    const kbRootIn = (set, agent) => {
+      if (agent === undefined || agent === null || set.size === 0) return null
       const store = ctx.get('sessions')
       let id = agent.id
       for (let i = 0; i < 8 && typeof id === 'string'; i += 1) {
-        if (kbAskSessions.has(id) === true) return id
+        if (set.has(id) === true) return id
         const session = store !== undefined && store !== null && typeof store.get === 'function' ? store.get(id) : undefined
         id = session !== undefined && session !== null && session.header !== undefined && session.header !== null ? session.header.parentSession : undefined
       }
       return null
     }
-    // The sessions the local door (kybernos-door) started for an outside assistant on this computer: the card says whose task it is, not « automation ».
+    // The sessions the local door (kybernos-door) started for an outside assistant on this computer. Each stays with Kaby and in its folder (door-gate.mjs), and its cards say whose task it is.
+    // Their set is far larger than the one above: a task that fell out of it would lose those rules.
     const kbDoorSessions = new Set()
     try {
       if (typeof ctx.on === 'function') {
         ctx.on('tools/pre-execute', async (exec, next) => {
           let gate = null
           let door = false
+          let verdict = null
           try {
-            if (kbAskSessions.size > 0 && exec !== null && typeof exec === 'object') {
-              const root = kbAskRoot(exec.agent)
-              if (root !== null) { gate = kbMcpGate(exec.name, exec.arguments); door = kbDoorSessions.has(root) }
+            if (exec !== null && typeof exec === 'object') {
+              door = kbRootIn(kbDoorSessions, exec.agent) !== null
+              if (door === true) verdict = doorVerdict(exec.name, exec.arguments)
+              if (verdict === null && (door === true || kbRootIn(kbAskSessions, exec.agent) !== null)) gate = kbMcpGate(exec.name, exec.arguments)
             }
           } catch (e) { gate = null }
+          if (verdict !== null) {
+            if (typeof verdict.deny === 'string') return { kind: 'deny', reason: verdict.deny }
+            // A later gate that refuses or asks about this very call knows more about it: its words win over these.
+            const later = await next()
+            if (later !== null && typeof later === 'object' && (later.kind === 'deny' || later.kind === 'ask')) return later
+            const en = 'Task from an outside assistant: it wants to ' + verdict.ask.en + '. Allow it?'
+            return { kind: 'ask', reason: en, displayReason: kbPair('Tâche d’un assistant extérieur : elle veut ' + verdict.ask.fr + '. Autoriser ?', en) }
+          }
           if (gate === null) return next()
           const who = door === true ? 'Task from an outside assistant' : 'Automation run'
           return {
@@ -3382,12 +3401,16 @@ function boot(ctx) {
       }
     } catch (e) { console.error('[kybers] automations: MCP approval gate not installed (' + String((e && e.message) || e) + ')') }
     // « Ask first » for a session another plugin starts on behalf of an outside assistant (kybernos-door): the same two things an automation set to `ask` gets, the asking preset for the engine's
-    // own tools and the by-name gate above for MCP tools. The profile's default permission may be one that never asks (`danger-full-access` on this machine), so a task that came in through the
-    // door must not be left on it: `begin` answers `{ ok: false, error }` when it cannot apply the preset, and the caller then does not start the task.
+    // own tools and the by-name gate above for MCP tools, plus the rules of door-gate.mjs. The profile's default permission may be one that never asks (`danger-full-access` on this machine), so a
+    // task that came in through the door must not be left on it: `begin` answers `{ ok: false, error }` when it cannot apply the preset, and the caller then does not start the task.
     try {
       globalThis[Symbol.for('kybernos.askSessions')] = Object.freeze({
         version: 1,
-        /** Puts the session under « ask first »; `{ ok: true, preset }` or `{ ok: false, error }` with a code. `options.door` words the approval card as a task of an outside assistant. */
+        /** The agent preset a task of an outside assistant is opened with (door-preset.mjs), registered on first use; null when the engine cannot give it. */
+        toolset: async () => { try { return await ensureDoorPreset(ctx.get('agentPresets')) } catch (e) { return null } },
+        /** Whether a session is a task of an outside assistant, or one started under it: a bundle that would hand its work elsewhere leaves it alone. */
+        isDoor: (sessionId) => { try { return typeof sessionId === 'string' && kbRootIn(kbDoorSessions, { id: sessionId }) !== null } catch (e) { return false } },
+        /** Puts the session under « ask first »; `{ ok: true, preset }` or `{ ok: false, error }` with a code. `options.door` makes it a task of an outside assistant (its rules, its cards). */
         begin: (sessionId, options) => {
           try {
             if (typeof sessionId !== 'string' || sessionId === '') return { ok: false, error: 'bad_session' }
@@ -3400,7 +3423,7 @@ function boot(ctx) {
             if (liveSession === undefined || liveSession === null) return { ok: false, error: 'session_not_found' }
             presetsSvc.set(liveSession, askPreset)
             kbRememberAskSession(sessionId)
-            if (options !== null && typeof options === 'object' && options.door === true) { kbDoorSessions.add(sessionId); if (kbDoorSessions.size > 500) kbDoorSessions.delete(kbDoorSessions.values().next().value) }
+            if (options !== null && typeof options === 'object' && options.door === true) { kbDoorSessions.add(sessionId); if (kbDoorSessions.size > 5000) kbDoorSessions.delete(kbDoorSessions.values().next().value) }
             return { ok: true, preset: askPreset }
           } catch (e) { return { ok: false, error: 'failed' } }
         },
@@ -11058,7 +11081,7 @@ function boot(ctx) {
     }
     // The session half of a write route's guard (session-guard.mjs, docs/dev/route-origin-rule.md), for the routes that call `writeRefused(req, res)` after their strict Origin check:
     // `true` once it has answered the refusal (403 for an Origin that is not this listener's, 401 when DSH's signed session cookie is missing or forged, 503 when the machine secret
-    // cannot be read), and the route stops there. An Origin header alone is forgeable by any local program, and plugin routes are served before DSH's own sign-in.
+    // cannot be read), and the route stops there. An Origin header alone is forgeable by any local program, and DSH before 0.2.3 serves plugin routes before its own sign-in.
     const writeRefused = (req, res) => {
       const refused = writeGuard(req)
       if (refused === null) return false
@@ -11070,13 +11093,13 @@ function boot(ctx) {
     // process-global slot, as the trusted-authority hook does; without that bundle the slot is empty and only the cookie works. The check answers true only for the current worker run.
     const callWorkerOK = (req) => { try { const check = globalThis[Symbol.for('kybernos.callWorkerToken')]; return typeof check === 'function' && check(req) === true } catch (e) { return false } }
     const workerOrSessionRefused = (req, res) => (callWorkerOK(req) ? false : writeRefused(req, res))
-    // Contrôle d'origine STRICT, pour les routes qui écrivent. DSH sert les
-    // routes des plugins AVANT son authentification (constat de campagne : `/`
-    // répond 401 sans cookie, `/kybernos/*` répond 200), donc chaque plugin doit
-    // se garder lui-même. Avant, une requête SANS `Origin` était acceptée
-    // (`origin === null → true`), ce qui laissait tout processus local écrire ;
-    // désormais elle est refusée. Le navigateur, lui, envoie toujours `Origin`
-    // sur une requête POST same-origin — le `Referer` sert de repli.
+    // STRICT origin check, for the routes that write. DSH before 0.2.3 serves
+    // plugin routes BEFORE its authentication (measured: `/` answers 401 with no
+    // cookie, `/kybernos/*` answers 200), and later engines still do for a route
+    // that declares `auth`, so each plugin guards itself. A request with NO `Origin`
+    // used to pass (`origin === null → true`), which let any local process write;
+    // it is refused now. A browser always sends `Origin` on a same-origin POST,
+    // and `Referer` is the fallback.
     const sameOriginStrict = (req) => {
       try {
         const headers = (req !== null && req !== undefined && req.headers !== null && req.headers !== undefined) ? req.headers : {}
@@ -11248,7 +11271,7 @@ function boot(ctx) {
           res.end(body)
         } catch (e) { try { res.writeHead(500); res.end('{}') } catch (e2) { /* socket ferme */ } }
       }
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget.js', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget.js', auth: 'anonymous', handler: async (req, res) => {
         if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
         try {
           // pluginDir (et non pluginRepoRoot) : Node réalise le chemin du module
@@ -11264,7 +11287,7 @@ function boot(ctx) {
           res.end(bytes)
         } catch (e) { sendJson(res, 404, { ok: false, error: 'widget.js missing' }) }
       } }), 'kybernos: route widget public')
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/config', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/config', auth: (request) => (request.method === 'GET' ? 'anonymous' : 'required'), handler: async (req, res) => {
         if (req.method === 'GET') {
           const team = String(queryOf(req).get('team') || '')
           if (team === '') return sendJsonPublic(res, 400, { ok: false, error: 'team expected' })
@@ -11384,7 +11407,7 @@ function boot(ctx) {
         const b = Buffer.from(stored, 'utf8')
         return a.length === b.length && timingSafeEqual(a, b)
       }
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/message', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/message', auth: 'anonymous', handler: async (req, res) => {
         // Un POST `application/json` depuis un site tiers déclenche un
         // preflight OPTIONS : sans cette réponse, le navigateur bloque l'envoi.
         if (req.method === 'OPTIONS') {
@@ -11475,7 +11498,7 @@ function boot(ctx) {
       // The visitor deletes their own conversation. The team + conversation id are NOT a credential (32 random bits, a readable
       // timestamp, and the page itself prints the id): the conversation's record holds a token minted when it was created, handed
       // to the visitor's page once by /message, and this route refuses (403) without it — nothing on disk moves on a refusal.
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/history-delete', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/history-delete', auth: 'anonymous', handler: async (req, res) => {
         if (req.method === 'OPTIONS') {
           res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' })
           return res.end()
@@ -11688,7 +11711,7 @@ function boot(ctx) {
       // 40 journaux les plus récents, et on retient la mention à l'horodatage
       // d'événement le plus récent — jamais le mtime du journal.
       const ART_ORIGIN_JOURNAL_CAP = 40
-      const ART_ORIGIN_WRITE_TOOLS = ['write', 'edit', 'Write', 'Edit', 'str_replace_editor', 'str_replace_based_edit_tool', 'notebook_edit', 'present', 'dsh_im_return_file', 'workspace_files_write']
+      const ART_ORIGIN_WRITE_TOOLS = ['write', 'edit', 'apply_patch', 'Write', 'Edit', 'str_replace_editor', 'str_replace_based_edit_tool', 'notebook_edit', 'present', 'dsh_im_return_file', 'workspace_files_write']
       const artifactOrigin = async (args) => {
         try {
           const p = args !== null && args !== undefined && typeof args.path === 'string' ? args.path : ''
@@ -12232,7 +12255,7 @@ function boot(ctx) {
       } }), 'kybernos: route share')
       // The public link of a share: `/kybernos/s/<token>`. No session, no origin check — the token IS the right to read, and
       // turning sharing off deletes it. This is the one address a stranger's browser (or a team member's) can open.
-      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/s', handler: kbShareServe }), 'kybernos: route share link')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/s', auth: 'anonymous', handler: kbShareServe }), 'kybernos: route share link')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/active-set', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
                 if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -12313,6 +12336,21 @@ function boot(ctx) {
       // writes or forgets a record, and manages the source list. The package itself enters the profile through DSH's own manager, in the
       // page — this route never writes the profile (INT1, plugin-contract.md:562). The guards are the existing ones, in their order.
       const themesStore = () => ({ dir: nodePathJoin(String(dshHomeSync()), 'kybernos') })
+      // The switches of the core (features.json, feature-switch.mjs): parts of this bundle that are off until switched on, Templates among
+      // them. Read at each question, from the activation file the robot writes; the page asks before it draws anything of such a part.
+      const featuresNow = () => {
+        let features = null
+        let brut = null
+        try { features = JSON.parse(readFileSync(pluginDir + '/features.json', 'utf8')).features } catch (e) { /* unreadable: no switch is on */ }
+        try { brut = JSON.parse(readFileSync(nodePathJoin(themesStore().dir, 'satellites-actives.json'), 'utf8')) } catch (e) { /* no file: the defaults */ }
+        return Object.fromEntries(Object.keys(features ?? {}).map((id) => [id, featureOn({ features, brut, id })]))
+      }
+      const templatesOff = () => featuresNow().templates !== true
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/features', handler: (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        if (sameOriginLax(req) !== true) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        sendJson(res, 200, { ok: true, features: featuresNow() })
+      } }), 'kybernos: route features')
       // The TRANSPORT of the declared sources (M16): the person's bounded https list is read from the record file and its bytes
       // fetched through A6:43's bounded rules before the route body runs. A dead address is a `refused` line on the page, never a
       // 5xx and never a boot dependency; no source costs no request. The archive half of `install` is fetched from the address the
@@ -12355,6 +12393,8 @@ function boot(ctx) {
         // No outbound request for a caller the route will refuse anyway: the origin is checked first, and a write needs the signed
         // session. handleThemes runs the same guards in their frozen order; this only keeps a refused caller from spending the fetch.
         const mayRead = (req.method === 'POST' ? sameOriginStrict(req) : sameOriginLax(req)) === true && (req.method !== 'POST' || writeGuard(req) === null)
+        // Templates switched off: nothing is read, fetched or written. A refused caller, or another method, still gets the usual refusal, below.
+        if (mayRead && (req.method === 'GET' || req.method === 'POST') && templatesOff()) return sendJson(res, 404, { ok: false, error: 'templates-off' })
         if (mayRead && (req.method === 'GET' || action === 'refresh' || action === 'install')) ports.catalogues = await themesCatalogues(dir)
         if (mayRead && req.method === 'POST' && action === 'install') {
           const target = themeTarget(dir, ports.catalogues, typeof body.id === 'string' ? body.id : '', body.version)
@@ -12375,6 +12415,7 @@ function boot(ctx) {
         try {
           if (req.method !== 'GET') { res.writeHead(405); res.end(''); return }
           if (sameOriginLax(req) !== true) { res.writeHead(403); res.end(''); return }
+          if (templatesOff()) { res.writeHead(404); res.end(''); return }
           const q = new URL(req.url || '/', 'http://localhost').searchParams
           const file = coverFile(pluginDir + '/themes', { id: q.get('id') ?? undefined, next: q.get('next') ?? undefined })
           if (file === null) { res.writeHead(404); res.end(''); return }
@@ -12408,9 +12449,15 @@ function boot(ctx) {
           if (state === null) return sendJson(res, 200, { ok: false, error: 'onboarding state unreadable' })
           // `domain` is the pack the saved `profil` stands for (the previous wizard stored one of twelve professions): null when none.
           const view = onboardingView(state)
-          // What the person typed about themselves comes back only to this page (strict same origin), so a replay can show it; the route is served before DSH's own sign-in.
+          // What the person typed about themselves comes back only to this page (strict same origin), so a replay can show it; DSH before 0.2.3 serves the route before its own sign-in.
           const about = sameOriginStrict(req) === true ? onboardingAbout(state) : undefined
-          return sendJson(res, 200, { ok: true, ...view, domain: domainOfProfil(domainPacks().packs, view.profil), ...(about !== undefined ? { about: about, customGoals: onboardingOwnGoals(state) } : {}) })
+          const domain = domainOfProfil(domainPacks().packs, view.profil)
+          const pack = domainPacks().packs.find((p) => p.id === domain)
+          // `guidance`: what Kaby is told to do in this field, as the person left it (null = the pack's own text, which comes with it).
+          const own = about !== undefined
+            ? { about: about, customGoals: onboardingOwnGoals(state), customField: onboardingCustomField(state), guidance: onboardingGuidanceChoice(state), packGuidance: pack !== undefined && pack.ai !== undefined ? pack.ai.guidance : null }
+            : {}
+          return sendJson(res, 200, { ok: true, ...view, firstRun: onboardingHasFinished(state) !== true, domain: domain, ...own })
         }
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -12433,13 +12480,40 @@ function boot(ctx) {
           const written = await onboardingWrite(chosen)
           return sendJson(res, 200, written === true ? { ok: true, profil: chosen.profil, goals: chosen.goals } : { ok: false, error: 'write failed' })
         }
-        if (action !== 'complete') return sendJson(res, 400, { ok: false, error: 'action complete, replay or domain expected' })
+        if (action === 'about' || action === 'guidance') {
+          const next = action === 'about' ? onboardingSetAbout(state, body) : onboardingSetGuidance(state, body)
+          const written = await onboardingWrite(next)
+          return sendJson(res, 200, written === true ? { ok: true } : { ok: false, error: 'write failed' })
+        }
+        if (action !== 'complete') return sendJson(res, 400, { ok: false, error: 'action complete, replay, domain, about or guidance expected' })
         const next = onboardingComplete(state, body)
         const written = await onboardingWrite(next)
         sendJson(res, 200, written === true
           ? { ok: true, completed: true, profil: next.profil, uiMode: next.uiMode, model: next.model, lang: next.lang, theme: next.theme, goals: next.goals, agents: next.agents }
           : { ok: false, error: 'write failed' })
       } }), 'kybernos: onboarding route')
+      // The person wrote their field, goal or first task in their own words: the current model may PICK a field and goals from the packs and word one
+      // task (onboarding-assist.mjs: one bounded call, every id checked). It saves and installs nothing.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/suggest', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // It spends the person's model quota, so the signed session is needed too.
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 4000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const input = onboardingSuggestInput(body)
+        if (input === null) return sendJson(res, 400, { ok: false, error: 'nothing to read' })
+        let selection = null
+        try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+        sendJson(res, 200, await onboardingSuggest({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input }))
+      } }), 'kybernos: route onboarding suggest')
+      // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
+      const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: () => guidanceBlock.text() })
+        } catch (e) { console.log('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
+      })
       // After a way to a model is connected (the first-run wizard, the chat's card): make that model the one the next
       // message uses, when the profile's default could not answer. The rules are in default-model.mjs. The engine's
       // services are read at call time: a host without one answers `services-unavailable`, never an exception.
@@ -12461,6 +12535,8 @@ function boot(ctx) {
           model: str(body.model) || undefined,
           sessionId: str(body.sessionId) || undefined,
           force: body.force === true,
+          // The starting model of a NEW person (one cheap general model): honoured only while the first run has never been finished.
+          starter: body.starter === true && onboardingHasFinished((await onboardingRead()) || {}) !== true,
         })
         sendJson(res, 200, out)
       } }), 'kybernos: model auto-select route')
@@ -12490,6 +12566,15 @@ function boot(ctx) {
         res.writeHead(a.status, a.headers)
         res.end(req.method === 'HEAD' ? '' : a.body)
       } }), 'kybernos: route i18n')
+      // The same texts with every page, so that it needs no request at all (`i18nIndexRows`: a phone on the phone link cannot make the synchronous one).
+      // Never a reason to fail: without the rows the page asks the route above.
+      try {
+        if (typeof ctx.on === 'function') {
+          ctx.effect(() => ctx.on('webserver/index-inject', (table) => {
+            try { table.push(...i18nIndexRows(pluginDir + '/i18n')) } catch (e) { console.error('[kybers] page texts not put in the page: ' + errText(e)) }
+          }), 'kybernos: index i18n')
+        }
+      } catch (e) { console.error('[kybers] page texts: index injection not mounted: ' + errText(e)) }
       // ── static libraries served as they are (no bundler, no node_modules) ──────────────────
       const serveVendor = (file, mime) => (req, res) => {
         // m6 : ces routes ne lisaient pas la methode — un PUT ou un DELETE
@@ -12804,6 +12889,15 @@ function boot(ctx) {
           home: dshHomeOrNull, sameOriginStrict, sameOriginLax, readJson: readJsonBody, query: queryOf, send: sendJson,
         })
       } }), 'kybernos: route i18n-store')
+      // The languages shipped ready with the plugin (./i18n/ready/) are written into the on-disk store, so they are there at once. i18n-packs.mjs.
+      ctx.effect(() => {
+        dshHomeOrNull().then((home) => {
+          if (home === null || home === undefined || home === '') return
+          const added = installReadyLanguages(createI18nStore({ dir: joinPath(joinPath(home, 'kybernos'), 'i18n') }), joinPath(joinPath(pluginDir, 'i18n'), 'ready'), () => Date.now())
+          if (added.length > 0) console.log('[kybers] languages ready: ' + added.join(', '))
+        }).catch((e) => console.log('[kybers] ready languages: ' + (e && e.message ? e.message : String(e))))
+        return () => {}
+      }, 'kybernos: ready languages')
       // Ready-made translations (signed language packs): which exist, refresh, install one into the on-disk store. i18n-packs.mjs.
       // Recette 2026-10-25: a POST asks the network for the signed index (`refresh`) and installs a pack into the on-disk store (`install`): the signed session is needed too. Its only caller is the Language page.
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/i18n-packs', handler: (req, res) => {
@@ -12879,7 +12973,7 @@ function boot(ctx) {
         const made = await kbModelsAudio.speak({ provider: str(body.provider) ?? '', model: str(body.model) ?? '', text: said })
         sendJson(res, 200, made.ok === true ? { ok: true, family: made.family, audio: 'data:audio/wav;base64,' + made.audio.toString('base64') } : { ok: false, code: made.code, error: made.error })
       } }), 'kybernos: route models/audio/speak')
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/models/audio/listen', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/models/audio/listen', auth: localProgram, handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         if (workerOrSessionRefused(req, res)) return
@@ -12891,7 +12985,7 @@ function boot(ctx) {
         const lang = str(body.language)
         sendJson(res, 200, await kbModelsAudio.listen({ provider: str(body.provider) ?? '', model: str(body.model) ?? '', wav: wav, language: lang !== null && /^[a-z]{2}$/.test(lang) ? lang : undefined }))
       } }), 'kybernos: route models/audio/listen')
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/voice/transcribe', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/voice/transcribe', auth: localProgram, handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         if (workerOrSessionRefused(req, res)) return
@@ -13036,7 +13130,7 @@ function boot(ctx) {
         const cache = await kbTtsCacheStats()
         sendJson(res, 200, { ok: true, engines: engines, config: config, cache: cache, os: process.platform })
       } }), 'kybernos: route tts/voices')
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tts/speak', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tts/speak', auth: localProgram, handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         if (workerOrSessionRefused(req, res)) return
@@ -13138,7 +13232,7 @@ function boot(ctx) {
           return /^[0-9a-f]{32,128}$/u.test(text) === true ? text : null
         } catch (e) { return null }
       }
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tasks/apply', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tasks/apply', auth: localProgram, handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         const want = await kbApplyToken()
@@ -13220,7 +13314,7 @@ function boot(ctx) {
       // ── How loaded the machine is and how many automation runs may start: GET /kybernos/automation-load ──────────────────────────────
       // Read-only, for the Automations page. The level, why, the runs going, the room, and how many due runs are waiting for it; no id, path
       // or prompt. Same origin rule as the settings route; nothing here changes anything, so no signed session is asked.
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/automation-load', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/automation-load', auth: localProgram, handler: async (req, res) => {
         if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         try {
@@ -13692,7 +13786,9 @@ function boot(ctx) {
           L.push('          enabled: true')
           L.push('          maxAttempts: 10')
         } else {
-          L.push('    - id: ' + entry.id)
+          // A connection package is a DSH bundle that mounts the row `subagent-<id>`: under that id the loader keeps one of the two,
+          // under another it loads both and refuses the second provider at every start.
+          L.push('    - id: subagent-' + entry.id)
           L.push("      name: '" + entry.connection + "'")
         }
         return L.join('\n') + '\n'
@@ -13807,7 +13903,7 @@ function boot(ctx) {
       // PUBLIC BY DESIGN (A-15): the webhook receiver is called by another service, from another machine, with no DSH session. Its own
       // secret — each task's hook secret, checked below — is its fence; that is why this one write stays out of the origin rule
       // (docs/dev/route-origin-rule.md, « Public by design »).
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/hooks', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/hooks', auth: 'anonymous', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJsonPublic(res, 405, { ok: false, error: 'POST expected' }, { allow: 'POST' })
         try {
           const u = new URL(req.url, 'http://localhost')

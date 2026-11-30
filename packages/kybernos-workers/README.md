@@ -85,7 +85,9 @@ a second line would register the provider twice.
   setup is judged by its own bare package `dsh-subagent-<cli>`: the package must be the one the line loads), and, for ZCode, that `~/.dsh/mcp/zcode-mcp-server.mjs` exists.
 - Writes only on *Save* and *Turn on* (nothing else is ever written): first `cordis.patch.yml.bak-workers-<worker>-<YYYYMMDD-HHMMSS>` (or
   `bak-workers-activate-<worker>-…`), then an atomic rewrite of `cordis.patch.yml` that adds or edits a
-  `@deepseek-ai/dsh-tool-subagent` entry (`kybernos-workers-<worker>`; `disabled: true` when not allowed) or adds the
+  `@deepseek-ai/dsh-tool-subagent` entry (`kybernos-workers-<worker>`, except Claude Code and Codex: their DSH bundle
+  mounts that row itself, so ours is `tool-subagent-<worker>` and replaces it, because two ids would register the tool
+  twice; `disabled: true` when not allowed) or adds the
   `- id: subagent-<worker>` line (`name: "@local/dsh-subagent-maison/<worker>"`) that loads the connector. DSH applies it by
   itself. Turning on a connection whose package is not in the profile is refused: DSH would fail to load it. A machine that
   was set up by hand (old bare name `dsh-subagent-<cli>`) reads as already turned on, so no second line is added; it is "installed" only while its own bare link exists.
@@ -132,7 +134,7 @@ nothing runs before the confirmation, that the key never appears on the page, an
 - "Ready" is not a proof of delegation. ZCode can never reach it: its sign-in sits in its own vault.
 - The install button exists on macOS and Linux only; on Windows the page shows the command and the vendor's guide. Three of
   the six installs go through npm and need Node.js.
-- Plugin routes are served before DSH's own sign-in, so the install route is guarded like the other write routes of this
+- DSH before 0.2.3 serves plugin routes before its own sign-in, so the install route is guarded like the other write routes of this
   bundle: same-origin (`Origin`/`Referer` on the server's own address) **and DSH's signed session cookie** (L3-15: a forged Origin alone used to start the install), JSON only, a command that
   must match a constant. What it can run is limited to the six official commands.
 - The per-agent presentation (logo, "vendor · account" line, sign-in wording, why Gemini and Qwen take a key) lives in

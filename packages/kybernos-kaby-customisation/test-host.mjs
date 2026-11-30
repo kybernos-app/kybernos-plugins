@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import {
   DEFAULT_NAME, NAME_MAX, LOOK_MAX, PORTRAIT_MAX_BYTES, SAMPLE_MAX_BYTES, ROUTE, RESERVED,
-  checkName, checkLook, checkVoice, checkImage, checkAudio, emptyProfile, normaliseProfile, applyPatch, publicProfile, createStore, monterKaby, sameOriginStrict
+  checkName, checkLook, checkVoice, checkImage, checkAudio, emptyProfile, normaliseProfile, applyPatch, publicProfile, createStore, monterKaby, sameOriginStrict,
+  KABY_FACES, OWN_FACE, characterOf
 } from './kaby-host.mjs'
 import { FACE_PROVIDERS, availableFaceIds, providerById } from './providers.mjs'
 import { apply, folderOf, folderIo, PUBLISHED } from './index.js'
@@ -109,6 +110,38 @@ ok('public profile: no file name, an address that changes with the portrait', ((
   const pub = publicProfile(p)
   return pub.portrait.url === ROUTE + '/portrait?v=2026-10-22T10%3A00%3A00.000Z' && JSON.stringify(pub).indexOf('.bin') < 0 && pub.providers.length === FACE_PROVIDERS.length
 })())
+
+// ── the face ─────────────────────────────────────────────────────────────────────────
+{
+  const withPicture = { ...emptyProfile(), portrait: { mime: 'image/png', at: '2026-10-22T10:00:00.000Z', source: 'imported', model: null, bytes: 3 } }
+  ok('the drawn faces: the classic one first, six of them, none called « own »', KABY_FACES[0] === 'kaby' && KABY_FACES.length === 6 && new Set(KABY_FACES).size === 6 && !KABY_FACES.includes(OWN_FACE) && Object.isFrozen(KABY_FACES))
+  ok('nothing chosen: the classic character', emptyProfile().character === null && publicProfile(emptyProfile()).character === 'kaby' && publicProfile(emptyProfile()).portrait === null)
+  ok('a profile written before the choice existed shows its picture', characterOf(withPicture) === OWN_FACE && publicProfile(withPicture).portrait !== null)
+  ok('patch: a drawn face of the list is accepted', KABY_FACES.every((id) => applyPatch(emptyProfile(), { character: id }).profile?.character === id))
+  ok('patch: anything else is refused', ['nope', '', null, 5, ['kaby'], { id: 'kaby' }, '../kaby', '__proto__'].every((v) => applyPatch(emptyProfile(), { character: v }).refused?.character === 'unknown'))
+  ok('patch: « own » needs a picture', applyPatch(emptyProfile(), { character: 'own' }).refused.character === 'no-picture' && applyPatch(withPicture, { character: 'own' }).profile.character === 'own')
+  ok('on disk: a face that does not hold is dropped', normaliseProfile({ character: 'nope' }).character === null && normaliseProfile({ character: 'own' }).character === null && normaliseProfile({ character: 'night' }).character === 'night')
+  const drawn = publicProfile({ ...withPicture, character: 'night' })
+  ok('a drawn face picked over a kept picture: no place shows the picture, the page still has it', drawn.character === 'night' && drawn.portrait === null && drawn.ownPortrait.url.startsWith(ROUTE + '/portrait?v='))
+  ok('the picture picked: shown, and the same one', publicProfile({ ...withPicture, character: 'own' }).portrait.url === publicProfile(withPicture).ownPortrait.url)
+  const store = createStore(memoryIo())
+  store.patch({ character: 'sprout' })
+  store.savePortrait({ bytes: png(512, 512), mime: 'image/png', source: 'imported' })
+  ok('store: a picture just chosen becomes the face', publicProfile(store.read()).character === 'own')
+  store.patch({ character: 'spark' })
+  ok('store: back to a drawn face, the picture is kept', publicProfile(store.read()).character === 'spark' && store.readPortrait() !== null)
+  store.removePortrait()
+  ok('store: removing a picture that is not shown keeps the drawn face', publicProfile(store.read()).character === 'spark' && publicProfile(store.read()).ownPortrait === null)
+  store.savePortrait({ bytes: png(512, 512), mime: 'image/png', source: 'imported' })
+  store.removePortrait()
+  ok('store: removing the picture shown goes back to the classic character', publicProfile(store.read()).character === 'kaby' && store.read().character === null)
+  const t = mount(memoryIo())
+  let r = await t.call('/profile', { method: 'POST', body: { patch: { character: 'scholar' } } })
+  ok('route: the face is saved', r.status === 200 && r.json().profile.character === 'scholar')
+  r = await t.call('/profile', { method: 'POST', body: { patch: { character: '<svg onload=alert(1)>' } } })
+  ok('route: an unknown face is 400 and nothing changes', r.status === 400 && r.json().refused.character === 'unknown' && JSON.parse(t.io.read('profile.json').toString()).character === 'scholar')
+  t.dispose()
+}
 
 // ── the store ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 {

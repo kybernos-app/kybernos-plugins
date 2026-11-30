@@ -1,213 +1,216 @@
-// ── Épreuve du paquetage ────────────────────────────────────────────────────
+// ── Packaging test ──────────────────────────────────────────────────────────
 //
-// Deux étages, séparés exprès :
-//   · le MANIFESTE et sa VÉRIFICATION — purs, éprouvés en mémoire, donc
-//     toujours verts quelle que soit la machine ;
-//   · le CONTENU — lu sur le vrai dépôt, parce que c'est la question qui compte
-//     (« qu'est-ce qui part chez le testeur ? ») et qu'un contenu dérivé peut
-//     silencieusement perdre un bundle.
+// Two stages, kept apart on purpose:
+//   · the MANIFEST and its VERIFICATION — pure, proven in memory, so always green
+//     whatever the machine;
+//   · the CONTENT — read from the real repository, because that is the question
+//     that matters (« what leaves for the tester? ») and a derived content can
+//     silently lose a bundle.
 //
-// Usage : node scripts/test-paquet.mjs   (0 = tout vert)
+// Usage: node scripts/test-paquet.mjs   (0 = all green)
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { construireManifest, verifierManifest, listerContenu, dependancesDesPatchs, fichiersSales, verdictArbrePropre, estBruit, exclureIgnores, importsRelatifs, fermetureModules, SCRIPTS_DU_ROBOT, FICHIERS_DE_SERVICE, LANCEURS , FICHIERS_DE_LICENCE } from './paquet.mjs'
+import { construireManifest, verifierManifest, listerContenu, dependancesDesPatchs, fichiersSales, verdictArbrePropre, estBruit, exclureIgnores, importsRelatifs, fermetureModules, SCRIPTS_DU_ROBOT, FICHIERS_DE_SERVICE, LANCEURS, FICHIERS_DE_LICENCE, FICHIERS_D_ACTIVATION } from './paquet.mjs'
 
-const existeFichier = (racine, chemin) => {
-  try { return statSync(join(racine, chemin)).isFile() === true } catch (e) { return false }
+const isFile = (root, path) => {
+  try { return statSync(join(root, path)).isFile() === true } catch (e) { return false }
 }
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-let ok = 0
-const echecs = []
-const verifie = (titre, condition) => {
-  if (condition) ok += 1
-  else echecs.push(titre)
+let passed = 0
+const failures = []
+const check = (title, condition) => {
+  if (condition) passed += 1
+  else failures.push(title)
 }
 
-// ── 1. un faux dépôt en mémoire ─────────────────────────────────────────────
-const faux = {
-  'a.txt': Buffer.from('bonjour'),
-  'b/c.txt': Buffer.from('monde'),
+// ── 1. a fake repository in memory ──────────────────────────────────────────
+const fake = {
+  'a.txt': Buffer.from('hello'),
+  'b/c.txt': Buffer.from('world'),
   'z.txt': Buffer.from(''),
 }
-const lireFaux = (chemin) => {
-  if (!(chemin in faux)) throw new Error('absent : ' + chemin)
-  return faux[chemin]
+const readFake = (path) => {
+  if (!(path in fake)) throw new Error('missing: ' + path)
+  return fake[path]
 }
 const manifest = construireManifest({
-  liste: ['z.txt', 'a.txt', 'b/c.txt'], // exprès dans le désordre
-  lire: lireFaux,
+  liste: ['z.txt', 'a.txt', 'b/c.txt'], // out of order on purpose
+  lire: readFake,
   version: '1.2.3',
   plateforme: 'mac',
   compat: { 'dsh.min': '0.1.6-alpha.2', 'dsh.max': '0.1.7-alpha.1' },
   horloge: () => '2026-09-23T00:00:00.000Z',
 })
-verifie('manifeste : les chemins sont triés', manifest.fichiers.map((f) => f.chemin).join(',') === 'a.txt,b/c.txt,z.txt')
-verifie('manifeste : les octets sont comptés', manifest.fichiers[0].octets === 7)
-verifie('manifeste : un fichier vide fait 0 octet et une empreinte', manifest.fichiers[2].octets === 0 && manifest.fichiers[2].sha256.length === 64)
-verifie('manifeste : le total additionne les fichiers', manifest.total.fichiers === 3 && manifest.total.octets === 12)
-verifie('manifeste : la version et la plateforme sont portées', manifest.version === '1.2.3' && manifest.plateforme === 'mac')
-verifie('manifeste : la compatibilité est portée', manifest.dsh['dsh.max'] === '0.1.7-alpha.1')
-verifie('manifeste : la date vient de l\'horloge injectée', manifest.creeLe === '2026-09-23T00:00:00.000Z')
-verifie('manifeste : deux contenus différents ont deux empreintes', manifest.fichiers[0].sha256 !== manifest.fichiers[1].sha256)
+check('manifest: paths are sorted', manifest.fichiers.map((f) => f.chemin).join(',') === 'a.txt,b/c.txt,z.txt')
+check('manifest: bytes are counted', manifest.fichiers[0].octets === 5)
+check('manifest: an empty file weighs 0 bytes and has a fingerprint', manifest.fichiers[2].octets === 0 && manifest.fichiers[2].sha256.length === 64)
+check('manifest: the total adds up the files', manifest.total.fichiers === 3 && manifest.total.octets === 10)
+check('manifest: version and platform are carried', manifest.version === '1.2.3' && manifest.plateforme === 'mac')
+check('manifest: compatibility is carried', manifest.dsh['dsh.max'] === '0.1.7-alpha.1')
+check('manifest: the date comes from the injected clock', manifest.creeLe === '2026-09-23T00:00:00.000Z')
+check('manifest: two different contents have two fingerprints', manifest.fichiers[0].sha256 !== manifest.fichiers[1].sha256)
 
-// ── 2. la vérification, dans les trois sens ─────────────────────────────────
-const intact = verifierManifest({ manifest, lire: lireFaux, presents: ['manifest.json', 'a.txt', 'b/c.txt', 'z.txt'] })
-verifie('vérification : une archive intacte passe', intact.ok === true && intact.ecarts.length === 0)
-verifie('vérification : le manifeste ne s\'accuse pas lui-même', intact.ecarts.length === 0)
-const avecVersion = verifierManifest({ manifest: construireManifest({ liste: ['VERSION', 'a.txt'], lire: (c) => (c === 'VERSION' ? Buffer.from('1.0.0-beta.1\n') : Buffer.from('bonjour')), version: '1.0.0-beta.1', plateforme: 'mac' }), lire: (c) => (c === 'VERSION' ? Buffer.from('1.0.0-beta.1\n') : Buffer.from('bonjour')), presents: ['VERSION', 'a.txt', 'manifest.json'] })
-verifie('vérification : VERSION est listé et vérifié', avecVersion.ok === true)
+// ── 2. verification, in all three directions ────────────────────────────────
+const intact = verifierManifest({ manifest, lire: readFake, presents: ['manifest.json', 'a.txt', 'b/c.txt', 'z.txt'] })
+check('verification: an intact archive passes', intact.ok === true && intact.ecarts.length === 0)
+check('verification: the manifest does not accuse itself', intact.ecarts.length === 0)
+const readVersioned = (c) => (c === 'VERSION' ? Buffer.from('1.0.0-beta.1\n') : Buffer.from('hello'))
+const withVersion = verifierManifest({ manifest: construireManifest({ liste: ['VERSION', 'a.txt'], lire: readVersioned, version: '1.0.0-beta.1', plateforme: 'mac' }), lire: readVersioned, presents: ['VERSION', 'a.txt', 'manifest.json'] })
+check('verification: VERSION is listed and verified', withVersion.ok === true)
 
-const modifie = verifierManifest({ manifest, lire: (c) => (c === 'a.txt' ? Buffer.from('bonjour!') : lireFaux(c)), presents: ['a.txt'] })
-verifie('vérification : un octet de plus est vu', modifie.ok === false && modifie.ecarts.length === 1)
-verifie('vérification : l\'écart dit « modifie »', modifie.ecarts[0].type === 'modifie')
-verifie('vérification : l\'écart donne les deux empreintes', modifie.ecarts[0].attendu !== modifie.ecarts[0].obtenu)
+const modified = verifierManifest({ manifest, lire: (c) => (c === 'a.txt' ? Buffer.from('hello!') : readFake(c)), presents: ['a.txt'] })
+check('verification: one extra byte is seen', modified.ok === false && modified.ecarts.length === 1)
+check('verification: the discrepancy says « modifie »', modified.ecarts[0].type === 'modifie')
+check('verification: the discrepancy gives both fingerprints', modified.ecarts[0].attendu !== modified.ecarts[0].obtenu)
 
-const manquant = verifierManifest({ manifest, lire: (c) => { if (c === 'b/c.txt') throw new Error('absent'); return lireFaux(c) }, presents: ['a.txt'] })
-verifie('vérification : un fichier manquant est vu', manquant.ecarts.length === 1 && manquant.ecarts[0].type === 'manquant')
+const missing = verifierManifest({ manifest, lire: (c) => { if (c === 'b/c.txt') throw new Error('missing'); return readFake(c) }, presents: ['a.txt'] })
+check('verification: a missing file is seen', missing.ecarts.length === 1 && missing.ecarts[0].type === 'manquant')
 
-const enTrop = verifierManifest({ manifest, lire: lireFaux, presents: ['a.txt', 'b/c.txt', 'z.txt', 'intrus.sh'] })
-verifie('vérification : un fichier en trop est vu', enTrop.ecarts.length === 1 && enTrop.ecarts[0].type === 'en-trop')
-verifie('vérification : l\'intrus est nommé', enTrop.ecarts[0].chemin === 'intrus.sh')
+const extra = verifierManifest({ manifest, lire: readFake, presents: ['a.txt', 'b/c.txt', 'z.txt', 'intruder.sh'] })
+check('verification: an extra file is seen', extra.ecarts.length === 1 && extra.ecarts[0].type === 'en-trop')
+check('verification: the intruder is named', extra.ecarts[0].chemin === 'intruder.sh')
 
-// ── 3. le contenu réel du dépôt ─────────────────────────────────────────────
-const contenu = listerContenu(REPO)
-verifie('contenu : il y a du monde', contenu.length > 40)
-verifie('contenu : les chemins sont triés', contenu.join('\n') === [...contenu].sort().join('\n'))
-verifie('contenu : le bundle principal est là', contenu.includes('packages/kybernos-plugin/index.js') && contenu.includes('packages/kybernos-plugin/client.js'))
-verifie('contenu : les douze bundles sont là', ['kybernos-theme', 'kybernos-models', 'kybernos-skills', 'kybernos-slash', 'kybernos-sessions', 'kybernos-relance', 'kybernos-flow', 'kybernos-composio', 'kybernos-cloud', 'kybernos-maintenance', 'dsh-media-player', 'dsh-mermaid'].every((d) => contenu.some((c) => c.startsWith('packages/' + d + '/'))))
-verifie('contenu : le robot est là', SCRIPTS_DU_ROBOT.every((c) => contenu.includes(c)))
-verifie('contenu : les quatre lanceurs sont là', LANCEURS.every((c) => contenu.includes(c)))
-verifie('contenu : un lanceur Unix et un lanceur Windows par geste', LANCEURS.length === 4 && LANCEURS.some((c) => c.endsWith('.cmd')))
-verifie('contenu : la compatibilité est là', contenu.includes('dsh-compat.json'))
-verifie('contenu : la licence, le NOTICE et les licences tierces voyagent avec le code', FICHIERS_DE_LICENCE.every((c) => contenu.includes(c)))
-verifie('contenu : ces fichiers existent sur le disque', FICHIERS_DE_LICENCE.every((c) => existsSync(join(REPO, c))))
-verifie('contenu : aucune maquette (171 Mo de docs) ne part', !contenu.some((c) => c.startsWith('docs/')))
-verifie('contenu : aucun test ne part', !contenu.some((c) => c.startsWith('scripts/test-')))
-verifie('contenu : ni node_modules ni .git', !contenu.some((c) => c.includes('node_modules') || c.startsWith('.git')))
+// ── 3. the real content of the repository ───────────────────────────────────
+const content = listerContenu(REPO)
+check('content: it is well populated', content.length > 40)
+check('content: paths are sorted', content.join('\n') === [...content].sort().join('\n'))
+check('content: the main bundle is there', content.includes('packages/kybernos-plugin/index.js') && content.includes('packages/kybernos-plugin/client.js'))
+check('content: the twelve bundles are there', ['kybernos-theme', 'kybernos-models', 'kybernos-skills', 'kybernos-slash', 'kybernos-sessions', 'kybernos-relance', 'kybernos-flow', 'kybernos-composio', 'kybernos-cloud', 'kybernos-maintenance', 'dsh-media-player', 'dsh-mermaid'].every((d) => content.some((c) => c.startsWith('packages/' + d + '/'))))
+check('content: the robot is there', SCRIPTS_DU_ROBOT.every((c) => content.includes(c)))
+check('content: the four launchers are there', LANCEURS.every((c) => content.includes(c)))
+check('content: one Unix and one Windows launcher per gesture', LANCEURS.length === 4 && LANCEURS.some((c) => c.endsWith('.cmd')))
+check('content: compatibility is there', content.includes('dsh-compat.json'))
+check('content: the licence, the NOTICE and the third-party licences travel with the code', FICHIERS_DE_LICENCE.every((c) => content.includes(c)))
+check('content: those files exist on disk', FICHIERS_DE_LICENCE.every((c) => existsSync(join(REPO, c))))
+check('content: the activation manifest travels with the robot that reads it', FICHIERS_D_ACTIVATION.includes('docs/beta/satellites.json') && FICHIERS_D_ACTIVATION.every((c) => content.includes(c) && existsSync(join(REPO, c))))
+check('content: no mockup (171 MB of docs) leaves, only the activation manifest', content.filter((c) => c.startsWith('docs/')).join() === FICHIERS_D_ACTIVATION.join())
+check('content: no test leaves', !content.some((c) => c.startsWith('scripts/test-')))
+check('content: neither node_modules nor .git', !content.some((c) => c.includes('node_modules') || c.startsWith('.git')))
 
-// ── 4. les fichiers du robot existent vraiment ──────────────────────────────
-for (const chemin of [...SCRIPTS_DU_ROBOT, ...LANCEURS, ...FICHIERS_DE_SERVICE]) {
-  verifie('existe sur le disque : ' + chemin, existsSync(join(REPO, chemin)) || FICHIERS_DE_SERVICE.includes(chemin))
+// ── 4. the robot's files really exist ───────────────────────────────────────
+for (const path of [...SCRIPTS_DU_ROBOT, ...LANCEURS, ...FICHIERS_DE_SERVICE]) {
+  check('exists on disk: ' + path, existsSync(join(REPO, path)) || FICHIERS_DE_SERVICE.includes(path))
 }
-verifie('VERSION porte une version lisible', /^\d+\.\d+\.\d+/.test(readFileSync(join(REPO, 'VERSION'), 'utf8').trim()))
+check('VERSION carries a readable version', /^\d+\.\d+\.\d+/.test(readFileSync(join(REPO, 'VERSION'), 'utf8').trim()))
 
-// ── 5. ce dont un script de retouche dépend voyage AVEC lui ─────────────────
-// Leçon du 23/09/2026 : l'archive portait les quatre scripts de retouche mais
-// aucun de leurs fichiers — queue-move n'avait pas son diff, ni son contrôle, et
-// aucun n'avait le module de racine. Le défaut ne se voyait QUE chez le testeur,
-// sur une machine neuve. Ces assertions tiennent la classe entière.
+// ── 5. what a patch script depends on travels WITH it ───────────────────────
+// Lesson of 2026-09-23: the archive carried the four patch scripts but none of
+// their files — queue-move had neither its diff nor its check, and none had the
+// root module. The defect only showed at the tester's, on a new machine. These
+// assertions hold the whole class.
 const patches = JSON.parse(readFileSync(join(REPO, 'scripts', 'patches.json'), 'utf8'))
-const dependances = dependancesDesPatchs(REPO, patches)
-verifie('les dépendances des retouches sont dérivées du source', dependances.length >= 5)
-for (const chemin of dependances) verifie('existe sur le disque : ' + chemin, existsSync(join(REPO, chemin)))
-for (const chemin of dependances) verifie('voyage dans l\'archive : ' + chemin, contenu.includes(chemin))
-verifie('la racine déclarée est du voyage (racine-dsh.mjs)', contenu.includes('scripts/racine-dsh.mjs'))
-verifie('le diff de queue-move est du voyage', contenu.includes('scripts/dsh-queue-move-017.patch'))
-verifie('le contrôle de queue-move est du voyage', contenu.includes('scripts/check-queue-move.mjs'))
+const dependencies = dependancesDesPatchs(REPO, patches)
+check('the dependencies of the patches are derived from the source', dependencies.length >= 5)
+for (const path of dependencies) check('exists on disk: ' + path, existsSync(join(REPO, path)))
+for (const path of dependencies) check('travels in the archive: ' + path, content.includes(path))
+check('the declared root travels (racine-dsh.mjs)', content.includes('scripts/racine-dsh.mjs'))
+check('the queue-move diff travels', content.includes('scripts/dsh-queue-move-017.patch'))
+check('the queue-move check travels', content.includes('scripts/check-queue-move.mjs'))
 
-// ── 6. les retouches RETIRÉES (P3) ──────────────────────────────────────────
-// Retirer une entrée de `patches.json` laisserait la retouche POSÉE sur les
-// machines où elle est déjà — sans que le rollback, qui lit ce même fichier,
-// sache la défaire. Une retouche se retire donc en gardant son entrée, marquée
-// `retire`, et le robot la défait au lieu de la poser. Ces assertions tiennent
-// la classe entière : une entrée retirée sans son script serait irréversible.
-verifie('patches.json se lit', Array.isArray(patches) && patches.length >= 3)
-verifie('chaque entrée porte id, script et cible',
+// ── 6. REMOVED patches (P3) ─────────────────────────────────────────────────
+// Deleting an entry of `patches.json` would leave the patch APPLIED on the
+// machines that already have it — and the rollback, which reads that same file,
+// could not undo it. So a patch is removed by keeping its entry, marked
+// `retire`, and the robot undoes it instead of applying it. These assertions
+// hold the whole class: an entry removed without its script would be
+// irreversible.
+check('patches.json reads', Array.isArray(patches) && patches.length >= 3)
+check('every entry carries id, script and cible',
   patches.every((x) => typeof x.id === 'string' && x.id !== '' && typeof x.script === 'string' && typeof x.cible === 'string'))
-verifie('les identifiants sont uniques', new Set(patches.map((x) => x.id)).size === patches.length)
-const retirees = patches.filter((x) => x.retire !== undefined)
-verifie('au moins une retouche est retirée', retirees.length >= 1)
-verifie('model-search est retirée (notre catalogue cherche déjà)',
-  retirees.some((x) => x.id === 'model-search'))
-verifie('chaque retraite est motivée par une phrase',
-  retirees.every((x) => typeof x.retire === 'string' && x.retire.length >= 20))
-for (const x of retirees) verifie('le script d\'une retouche retirée reste sur le disque : ' + x.script, existsSync(join(REPO, 'scripts', x.script)))
-for (const x of retirees) verifie('le script d\'une retouche retirée voyage (rollback possible) : ' + x.script, contenu.includes('scripts/' + x.script))
-const moteur = readFileSync(join(REPO, 'scripts', 'dsh-lifecycle.mjs'), 'utf8')
-verifie('le moteur ne pose plus une retouche retirée', moteur.includes('motifDeRetrait(p, versionMoteur)') && moteur.includes('if (motifRetrait !== null)'))
-const conditionnelles = patches.filter((x) => x.retire_depuis_moteur !== undefined)
-verifie('les retouches conditionnelles nomment la version du moteur et un motif sérieux',
-  conditionnelles.length >= 1 && conditionnelles.every((x) => /^\d+\.\d+\.\d+/.test(x.retire_depuis_moteur) && typeof x.retire_motif === 'string' && x.retire_motif.length >= 40))
-verifie('une retouche conditionnelle garde son script sur le disque et dans le paquet (moteurs anciens, rollback)',
-  conditionnelles.every((x) => existsSync(join(REPO, 'scripts', x.script)) && contenu.includes('scripts/' + x.script)))
-verifie('queue-move, workspace-pins et goal-affichage ne sont retirées qu\'à partir de 0.2.0-rc.2',
+check('identifiers are unique', new Set(patches.map((x) => x.id)).size === patches.length)
+const removed = patches.filter((x) => x.retire !== undefined)
+check('at least one patch is removed', removed.length >= 1)
+check('model-search is removed (our catalogue already searches)',
+  removed.some((x) => x.id === 'model-search'))
+check('every removal is explained by a sentence',
+  removed.every((x) => typeof x.retire === 'string' && x.retire.length >= 20))
+for (const x of removed) check('the script of a removed patch stays on disk: ' + x.script, existsSync(join(REPO, 'scripts', x.script)))
+for (const x of removed) check('the script of a removed patch travels (rollback possible): ' + x.script, content.includes('scripts/' + x.script))
+const engine = readFileSync(join(REPO, 'scripts', 'dsh-lifecycle.mjs'), 'utf8')
+check('the engine no longer applies a removed patch', engine.includes('motifDeRetrait(p, versionMoteur)') && engine.includes('if (motifRetrait !== null)'))
+const conditional = patches.filter((x) => x.retire_depuis_moteur !== undefined)
+check('conditional patches name the engine version and a serious reason',
+  conditional.length >= 1 && conditional.every((x) => /^\d+\.\d+\.\d+/.test(x.retire_depuis_moteur) && typeof x.retire_motif === 'string' && x.retire_motif.length >= 40))
+check('a conditional patch keeps its script on disk and in the package (older engines, rollback)',
+  conditional.every((x) => existsSync(join(REPO, 'scripts', x.script)) && content.includes('scripts/' + x.script)))
+check('queue-move, workspace-pins and goal-affichage are only removed from 0.2.0-rc.2 on',
   ['queue-move', 'workspace-pins', 'goal-affichage'].every((id) => patches.find((x) => x.id === id)?.retire_depuis_moteur === '0.2.0-rc.2'))
-verifie('le moteur la DÉFAIT là où elle traîne', moteur.includes("'--revert'") && moteur.includes('retire: true'))
-verifie('le doctor compte les retouches non retirées',
-  moteur.includes('patch « ${p.id} » is removed but still applied'))
+check('the engine UNDOES it where it is still lying around', engine.includes("'--revert'") && engine.includes('retire: true'))
+check('the doctor counts the patches that were not removed',
+  engine.includes('patch « ${p.id} » is removed but still applied'))
 
-// ── 7. l'archive ne se construit pas sur un arbre sale (23/09/2026) ─────────
-// Le premier jet de cette garde retirait « des non-espaces » : le statut de git
-// commençant par une espace, l'expression ne mordait pas et la garde laissait
-// passer TOUT — l'archive s'est construite sur neuf fichiers livrés sales sans
-// un mot. Ces assertions tiennent le format, pas l'intention.
-const LIVRES = ['scripts/patches.json', 'scripts/dsh-lifecycle.mjs']
-verifie('un fichier livré modifié est vu (statut « M » en 2e colonne)',
-  fichiersSales(LIVRES, () => ' M scripts/patches.json\n').join() === 'scripts/patches.json')
-verifie('un fichier livré modifié est vu (statut « M » en 1re colonne)',
-  fichiersSales(LIVRES, () => 'M  scripts/patches.json\n').join() === 'scripts/patches.json')
-verifie('un fichier livré ajouté est vu (« ?? »)',
-  fichiersSales(LIVRES, () => '?? scripts/dsh-lifecycle.mjs\n').join() === 'scripts/dsh-lifecycle.mjs')
-verifie('un renommage rend le chemin d\'arrivée',
-  fichiersSales(LIVRES, () => 'R  vieux.mjs -> scripts/patches.json\n').join() === 'scripts/patches.json')
-verifie('un brouillon HORS paquet ne bloque pas',
-  fichiersSales(LIVRES, () => ' M docs/brouillon.md\n').join() === '')
-verifie('un arbre propre rend zéro fichier', fichiersSales(LIVRES, () => '').length === 0)
-verifie('git muet (dépôt absent) ne bloque pas', fichiersSales(LIVRES, () => { throw new Error('pas de git') }).length === 0)
-verifie('le verdict est vert sur un arbre propre', verdictArbrePropre([]).ok === true)
-const verdictSale = verdictArbrePropre(['scripts/patches.json'])
-verifie('le verdict est rouge sur un arbre sale', verdictSale.ok === false)
-verifie('le refus NOMME le fichier', verdictSale.message.includes('scripts/patches.json'))
-verifie('le refus dit pourquoi (l\'arbre de travail part tel quel)', /working tree/.test(verdictSale.message))
-verifie('le refus donne la sortie « révision propre »', /git worktree add/.test(verdictSale.message))
+// ── 7. the archive is not built from a dirty tree (2026-09-23) ──────────────
+// The first draft of this guard removed « non-spaces »: git's status starts with
+// a space, so the expression did not bite and the guard let EVERYTHING through —
+// the archive was built from nine shipped files left dirty, without a word. These
+// assertions hold the format, not the intention.
+const SHIPPED = ['scripts/patches.json', 'scripts/dsh-lifecycle.mjs']
+check('a modified shipped file is seen (status « M » in column 2)',
+  fichiersSales(SHIPPED, () => ' M scripts/patches.json\n').join() === 'scripts/patches.json')
+check('a modified shipped file is seen (status « M » in column 1)',
+  fichiersSales(SHIPPED, () => 'M  scripts/patches.json\n').join() === 'scripts/patches.json')
+check('an added shipped file is seen (« ?? »)',
+  fichiersSales(SHIPPED, () => '?? scripts/dsh-lifecycle.mjs\n').join() === 'scripts/dsh-lifecycle.mjs')
+check('a rename yields the destination path',
+  fichiersSales(SHIPPED, () => 'R  old.mjs -> scripts/patches.json\n').join() === 'scripts/patches.json')
+check('a draft OUTSIDE the package does not block',
+  fichiersSales(SHIPPED, () => ' M docs/draft.md\n').join() === '')
+check('a clean tree yields zero files', fichiersSales(SHIPPED, () => '').length === 0)
+check('a silent git (no repository) does not block', fichiersSales(SHIPPED, () => { throw new Error('no git') }).length === 0)
+check('the verdict is green on a clean tree', verdictArbrePropre([]).ok === true)
+const dirtyVerdict = verdictArbrePropre(['scripts/patches.json'])
+check('the verdict is red on a dirty tree', dirtyVerdict.ok === false)
+check('the refusal NAMES the file', dirtyVerdict.message.includes('scripts/patches.json'))
+check('the refusal says why (the working tree leaves as it is)', /working tree/.test(dirtyVerdict.message))
+check('the refusal gives the « clean revision » way out', /git worktree add/.test(dirtyVerdict.message))
 const source = readFileSync(join(REPO, 'scripts', 'paquet.mjs'), 'utf8')
-verifie('--construire refuse AVANT d\'écrire', source.includes('verdictPropre.ok !== true') && source.includes('process.exit(2)'))
+check('--construire refuses BEFORE writing', source.includes('verdictPropre.ok !== true') && source.includes('process.exit(2)'))
 
-// ── 8. le bruit ne part pas chez le testeur (23/09/2026) ────────────────────
-// Une construction depuis l'arbre de travail embarquait trois `.DS_Store` et un
-// `dsh-media-player/test/harness.bundle.js` d'1 Mo — tous git-ignorés, donc
-// absents d'une construction depuis une révision propre. Trouvé en comparant les
-// deux listes (`--liste` dans l'arbre sale vs dans un worktree de HEAD).
-verifie('un .DS_Store est du bruit', estBruit('kybernos-theme/.DS_Store') === true)
-verifie('un ._fichier AppleDouble est du bruit', estBruit('a/._b.js') === true)
-verifie('un Thumbs.db est du bruit', estBruit('a/Thumbs.db') === true)
-verifie('un bundle livré n\'est PAS du bruit', estBruit('kybernos-plugin/client.js') === false)
-verifie('un harness.bundle n\'est pas du bruit PAR SON NOM (git s\'en charge)',
+// ── 8. noise does not go to the tester (2026-09-23) ─────────────────────────
+// A build from the working tree embedded three `.DS_Store` and a 1 MB
+// `dsh-media-player/test/harness.bundle.js` — all git-ignored, hence absent from
+// a build from a clean revision. Found by comparing the two lists (`--liste` in
+// the dirty tree vs in a worktree of HEAD).
+check('a .DS_Store is noise', estBruit('kybernos-theme/.DS_Store') === true)
+check('an AppleDouble ._file is noise', estBruit('a/._b.js') === true)
+check('a Thumbs.db is noise', estBruit('a/Thumbs.db') === true)
+check('a shipped bundle is NOT noise', estBruit('kybernos-plugin/client.js') === false)
+check('a harness.bundle is not noise BY ITS NAME (git takes care of it)',
   estBruit('dsh-media-player/test/harness.bundle.js') === false)
-verifie('la liste du dépôt ne porte aucun .DS_Store', contenu.some((c) => c.includes('DS_Store')) === false)
-verifie('git retire ce qu\'il ignore',
+check('the list of the repository carries no .DS_Store', content.some((c) => c.includes('DS_Store')) === false)
+check('git removes what it ignores',
   exclureIgnores(['a.js', 'b.js'], () => 'b.js\n').join() === 'a.js')
-verifie('rien d\'ignoré (git sort 1) laisse la liste entière',
-  exclureIgnores(['a.js'], () => { throw new Error('rien ignoré') }).join() === 'a.js')
-verifie('git absent laisse la liste entière', exclureIgnores(['a.js'], () => { throw new Error('no git') }).join() === 'a.js')
+check('nothing ignored (git exits 1) leaves the list whole',
+  exclureIgnores(['a.js'], () => { throw new Error('nothing ignored') }).join() === 'a.js')
+check('a missing git leaves the list whole', exclureIgnores(['a.js'], () => { throw new Error('no git') }).join() === 'a.js')
 
-// ── 9. le graphe de modules du robot voyage entier (pre-vol P7) ─────────────
-// Trouve en extrayant l'archive et en lançant son installateur : `dsh-lifecycle.mjs`
-// importe `./paquet.mjs`, que la liste du robot ne portait pas — l'archive ne
-// DEMARRAIT pas (ERR_MODULE_NOT_FOUND) alors que toutes les épreuves du dépôt
-// étaient vertes (elles lisent le dépôt, où le fichier est là). On ne liste donc
-// plus les modules du robot : on les SUIT.
-const importsCycle = importsRelatifs(REPO, 'scripts/dsh-lifecycle.mjs')
-verifie('un import relatif est vu', importsCycle.includes('./paquet.mjs') === true)
-verifie('un import hôte n\'est pas vu comme un fichier', importsCycle.every((i) => i.startsWith('.')))
-const ferme = fermetureModules(REPO, ['scripts/dsh-lifecycle.mjs'])
-verifie('la fermeture attrape paquet.mjs', ferme.includes('scripts/paquet.mjs') === true)
-verifie('la fermeture attrape plateforme.mjs', ferme.includes('scripts/plateforme.mjs') === true)
-verifie('la fermeture est transitive (racine-dsh.mjs)', ferme.includes('scripts/racine-dsh.mjs') === true)
-verifie('la fermeture ne sort pas du dépôt', ferme.every((c) => c.startsWith('..') === false))
-verifie('listerContenu porte les modules du robot suivis', contenu.includes('scripts/paquet.mjs') === true)
-// La classe entière : TOUT import relatif d'un .mjs livré est livré.
-const manquants = []
-for (const chemin of contenu.filter((c) => c.endsWith('.mjs'))) {
-  for (const relatif of importsRelatifs(REPO, chemin)) {
-    const cible = relative(REPO, resolve(join(REPO, dirname(chemin)), relatif))
-    if (existeFichier(REPO, cible) === true && contenu.includes(cible) === false) manquants.push(chemin + ' → ' + cible)
+// ── 9. the robot's module graph travels whole (pre-flight P7) ───────────────
+// Found by extracting the archive and running its installer: `dsh-lifecycle.mjs`
+// imports `./paquet.mjs`, which the robot's list did not carry — the archive did
+// not START (ERR_MODULE_NOT_FOUND) while every test of the repository was green
+// (they read the repository, where the file is there). So the robot's modules are
+// no longer listed: they are FOLLOWED.
+const robotImports = importsRelatifs(REPO, 'scripts/dsh-lifecycle.mjs')
+check('a relative import is seen', robotImports.includes('./paquet.mjs') === true)
+check('a host import is not taken for a file', robotImports.every((i) => i.startsWith('.')))
+const closure = fermetureModules(REPO, ['scripts/dsh-lifecycle.mjs'])
+check('the closure catches paquet.mjs', closure.includes('scripts/paquet.mjs') === true)
+check('the closure catches plateforme.mjs', closure.includes('scripts/plateforme.mjs') === true)
+check('the closure is transitive (racine-dsh.mjs)', closure.includes('scripts/racine-dsh.mjs') === true)
+check('the closure does not leave the repository', closure.every((c) => c.startsWith('..') === false))
+check('listerContenu carries the followed modules of the robot', content.includes('scripts/paquet.mjs') === true)
+// The whole class: EVERY relative import of a shipped .mjs is shipped.
+const unshipped = []
+for (const path of content.filter((c) => c.endsWith('.mjs'))) {
+  for (const specifier of importsRelatifs(REPO, path)) {
+    const target = relative(REPO, resolve(join(REPO, dirname(path)), specifier))
+    if (isFile(REPO, target) === true && content.includes(target) === false) unshipped.push(path + ' → ' + target)
   }
 }
-verifie('aucun import relatif d\'un module livré ne manque', manquants.length === 0, manquants.join(', '))
+check('no relative import of a shipped module is missing', unshipped.length === 0)
 
 // ── verdict ─────────────────────────────────────────────────────────────────
-console.log('PAQUETAGE — ' + ok + ' assertions, ' + echecs.length + ' échec(s)')
-for (const e of echecs) console.log('  ✗ ' + e)
-process.exit(echecs.length === 0 ? 0 : 1)
+console.log('PACKAGING — ' + passed + ' assertions, ' + failures.length + ' failure(s)')
+for (const f of failures) console.log('  ✗ ' + f)
+process.exit(failures.length === 0 ? 0 : 1)

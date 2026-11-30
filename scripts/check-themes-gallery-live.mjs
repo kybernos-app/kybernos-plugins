@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Templates page against the REAL GUI of the SANDBOX: the gallery of cards (a drawn cover, a chip, a name, a line, counts), a theme page (the plugins it
+// The « More themes » page against the REAL GUI of the SANDBOX: the gallery of cards (a drawn cover, a chip, a name, a line, counts), a theme page (the plugins it
 // needs, what else it adds), the plan as a dialog (needs, kit, one consent, one primary action), the install, the report, the installed card, the removal.
 // Everything with a real mouse and keyboard, every rectangle measured.
 //
@@ -87,22 +87,31 @@ try {
 
   console.log('The gallery')
   const cards = await ev(`[...document.querySelectorAll('${PAGE} [data-kb="theme-card"]')].map((c) => { const r = c.getBoundingClientRect(); const cv = c.querySelector('.kbgal-cover svg, .kbgal-cover img'); const cr = cv === null ? null : cv.getBoundingClientRect(); return { id: c.getAttribute('data-theme'), w: r.width, h: r.height, x: r.left, y: r.top, cover: cr === null ? null : [Math.round(cr.width), Math.round(cr.height)], name: (c.querySelector('.kbgal-name') || {}).innerText, line: (c.querySelector('.kbgal-line') || {}).innerText, chip: (c.querySelector('.kbgal-ctag') || {}).innerText, aria: c.getAttribute('aria-label') } })`)
-  check('every shipped theme has a card (' + api.shipped.length + ')', Array.isArray(cards) && api.shipped.every((t) => cards.some((c) => c.id === t.id)), { shipped: api.shipped.map((t) => t.id), cards: Array.isArray(cards) ? cards.map((c) => c.id) : cards })
+  // The three shipped packs the Theme page offers as themes have no card until they are added (`kbThListed`).
+  const listed = api.shipped.filter((t) => !['ecommerce', 'real-estate', 'recruitment'].some((d) => String(t.id).endsWith('/' + d)))
+  check('every listed shipped theme has a card (' + listed.length + ')', Array.isArray(cards) && listed.every((t) => cards.some((c) => c.id === t.id)), { shipped: api.shipped.map((t) => t.id), cards: Array.isArray(cards) ? cards.map((c) => c.id) : cards })
   check('each card draws a cover (16:9), a chip, a name and a line, and is announced by its name', Array.isArray(cards) && cards.every((c) => c.cover !== null && c.cover[0] > 150 && Math.abs(c.cover[0] / c.cover[1] - 16 / 9) < 0.1 && c.chip && c.name && c.line && c.aria && c.aria.indexOf(c.name) === 0), cards)
   check('the cards of a row are the same height', Array.isArray(cards) && (() => { const rows = {}; for (const c of cards) (rows[Math.round(c.y)] = rows[Math.round(c.y)] || []).push(c.h); return Object.values(rows).every((hs) => Math.max(...hs) - Math.min(...hs) <= 1) })(), cards && cards.map((c) => [Math.round(c.y), c.h]))
   check('no card is wider than the page and nothing scrolls sideways', (await ev(`(() => { const p = document.querySelector('${PAGE}'); return p.scrollWidth <= p.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1 })()`)) === true)
-  check('the title and the one-line promise are drawn', /Templates|Modèles/.test((await text(PAGE + ' .kb6-title')) || '') && /plugins/.test((await text(PAGE + ' .kbg-sub')) || ''))
+  check('the title and the one-line promise are drawn', /More themes|Plus de thèmes/.test((await text(PAGE + ' .kb6-title')) || '') && /plugins/.test((await text(PAGE + ' .kbg-sub')) || ''))
   const addRow = await rect(PAGE + ' .kbgal-add')
-  check('a line below the gallery leads to Settings › Templates, small, and the folder card is gone from the gallery', addRow !== null && addRow.shown === true && addRow.y > (cards && cards.length ? Math.max(...cards.map((c) => c.y + c.h)) : 0) && (await rect('[data-kb="theme-folder"]')) === null, addRow)
-  check('the link is pressed with the mouse and Settings opens on the Templates page', (await click(PAGE + ' [data-kb="theme-add-link"]')) && (await waitFor(page, `!!document.querySelector('[data-kb="kb-market"]')`, 12000)) !== null)
-  check('that page leads back: « Open Templates » closes Settings and shows the gallery', (await click('[data-kb="kb-tpl-open-gallery"]')) && (await waitFor(page, `!!document.querySelector('${PAGE} [data-kb="theme-grid"]') && !document.querySelector('[data-kb="kb-market"]')`, 12000)) !== null)
+  check('a line below the gallery leads to Settings › More themes, small, and the folder card is gone from the gallery', addRow !== null && addRow.shown === true && addRow.y > (cards && cards.length ? Math.max(...cards.map((c) => c.y + c.h)) : 0) && (await rect('[data-kb="theme-folder"]')) === null, addRow)
+  check('the link is pressed with the mouse and Settings opens on the More themes page', (await click(PAGE + ' [data-kb="theme-add-link"]')) && (await waitFor(page, `!!document.querySelector('[data-kb="kb-market"]')`, 12000)) !== null)
+  check('that page leads back: « Browse themes » closes Settings and shows the gallery', (await click('[data-kb="kb-tpl-open-gallery"]')) && (await waitFor(page, `!!document.querySelector('${PAGE} [data-kb="theme-grid"]') && !document.querySelector('[data-kb="kb-market"]')`, 12000)) !== null)
   await shot('1-gallery')
+
+  if (!(Array.isArray(cards) && cards.some((c) => c.id === theme.id))) {
+    console.log('○ not run: the theme page, the plan, install and removal — ' + theme.id + ' has no card (the Theme page offers it)')
+    await live.close()
+    console.log('\n' + pass + ' passed, ' + fail + ' failed')
+    process.exit(fail === 0 ? 0 : 1)
+  }
 
   console.log('A theme page')
   check('the card is clicked with the mouse', await click(`${PAGE} [data-theme="${theme.id}"]`))
   const there = await waitFor(page, `!!document.querySelector('${PAGE} .kbgal-thead')`, 8000)
   check('its page opens', there !== null)
-  check('the breadcrumb says Templates › name', /›/.test((await text(PAGE + ' .kbgal-crumb')) || '') && ((await text(PAGE + ' .kbgal-crumb')) || '').indexOf(word(theme)) > 0, await text(PAGE + ' .kbgal-crumb'))
+  check('the breadcrumb says More themes › name', /›/.test((await text(PAGE + ' .kbgal-crumb')) || '') && ((await text(PAGE + ' .kbgal-crumb')) || '').indexOf(word(theme)) > 0, await text(PAGE + ' .kbgal-crumb'))
   const head = await ev(`(() => { const g = (s) => { const e = document.querySelector('${PAGE} ' + s); if (e === null) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; return { cover: g('.kbgal-cover-lg'), title: g('.kbgal-h2'), cta: g('.kbgal-cta'), counts: (document.querySelector('${PAGE} .kbgal-counts') || {}).innerText } })()`)
   check('the head: a big cover, the title, the call to action on the right', head && head.cover && head.title && head.cta && head.cover[0] < head.title[0] && head.title[0] < head.cta[0], head)
   check('the counts line says plugins, skills, teams and automations created off', head && /plugin/.test(head.counts || '') && /skill/.test(head.counts) && /team/.test(head.counts) && /automation/.test(head.counts) && /off/.test(head.counts), head && head.counts)
@@ -129,7 +138,8 @@ try {
   check('the dialog needs no scrollbar (everything fits, the item list is closed)', (await ev(`(() => { const d = document.querySelector('[data-kb="theme-plan"] .kbgal-dlg'); return d.scrollHeight <= d.clientHeight + 1 })()`)) === true, await rect('[data-kb="theme-plan"] .kbgal-dlg'))
   if (needs > 0) check('one pill per plugin the theme needs, with its icon and its status', (await ev(`[...document.querySelectorAll('[data-kb="theme-pill"]')].filter((p) => p.querySelector('svg') && p.innerText.trim().split('\\n').length >= 2).length`)) === needs)
   check('what it adds is in tiles, each with an icon and a switch', (await ev(`(() => { const t = [...document.querySelectorAll('[data-kb="theme-tile"]')]; return t.length >= 4 && t.every((x) => x.querySelector('svg') && (x.querySelector('[role="switch"]') || x.querySelector('.kbgal-always'))) })()`)) === true)
-  check('every switch is on, except what the tile says is « Already there » (which is off and cannot be turned on)', (await ev(`[...document.querySelectorAll('[data-kb="theme-tile"] [role="switch"]')].every((s) => { const there = /Already there|Déjà là/.test(s.closest('[data-kb="theme-tile"]').innerText); return there ? (s.disabled && s.getAttribute('aria-checked') === 'false') : s.getAttribute('aria-checked') === 'true' })`)) === true)
+  // The Menu names tile is never ticked for the person; what is « Already there » is off and cannot be turned on.
+  check('every switch starts on, except the menu names (never ticked for the person) and what is « Already there » (off, and cannot be turned on)', (await ev(`[...document.querySelectorAll('[data-kb="theme-tile"] [role="switch"]')].every((s) => { const tile = s.closest('[data-kb="theme-tile"]'); const there = /Already there|Déjà là/.test(tile.innerText); const off = s.getAttribute('aria-checked') === 'false'; if (there) return s.disabled && off; return tile.getAttribute('data-tile') === 'menu' ? off : !off })`)) === true)
   if (theme.sample) check('a tile offers the sample rows, switched on, with their counts', (await ev(`(() => { const t = document.querySelector('[data-tile="sample"]'); const s = t && t.querySelector('[role="switch"]'); return t !== null && s !== null && s.getAttribute('aria-checked') === 'true' && t.innerText.indexOf('${theme.sample.by[0].n} ') >= 0 })()`)) === true)
   const sk = await rect('[data-kb="theme-switch-skills"]')
   if (sk !== null && sk.shown) {

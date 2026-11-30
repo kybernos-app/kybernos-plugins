@@ -4,14 +4,18 @@
   "order": 90,
   "theme": "recrutement-ssii",
   "accent": "#4F5BD5",
-  "icon": "bag",
+  "icon": "users",
   "name": {
-    "en": "Recruitment",
-    "fr": "Recrutement"
+    "en": "Recruiting",
+    "fr": "Recrutement",
+    "es": "Selección de personal",
+    "ar": "التوظيف"
   },
   "tagline": {
-    "en": "IT services firms, staffing and search",
-    "fr": "ESN, SSII et cabinets de recrutement"
+    "en": "Finding talent",
+    "fr": "Trouver des talents",
+    "es": "Encontrar talento",
+    "ar": "البحث عن المواهب"
   },
   "keywords": [
     "recrutement",
@@ -65,6 +69,9 @@
       "fr": "Les échanges candidats passent par toi avant d’être envoyés."
     }
   },
+  "ai": {
+    "guidance": "Judge candidates on job-related criteria only, never protected traits. Use the minimum personal data. Messages are drafts."
+  },
   "goals": [
     {
       "id": "sourcing",
@@ -75,7 +82,9 @@
       },
       "title": {
         "en": "Sort the CVs that come in",
-        "fr": "Trier les CV reçus"
+        "fr": "Trier les CV reçus",
+        "es": "Ordenar los currículums que llegan",
+        "ar": "فرز السير الذاتية الواردة"
       },
       "desc": {
         "en": "Read a CV, keep the profiles that fit the role",
@@ -108,7 +117,9 @@
           "id": "cv-digest",
           "name": {
             "en": "Daily CV digest",
-            "fr": "Digest des CV reçus"
+            "fr": "Digest des CV reçus",
+            "es": "Resumen diario de currículums",
+            "ar": "ملخص يومي للسير الذاتية"
           },
           "prompt": {
             "en": "Every weekday at 18:00: read the CVs received today for the open roles, compare each one with its role sheet, and write one shortlist per role in this workspace, the best fit first, with the reason for every line. Never send anything and keep candidate data in this workspace.",
@@ -125,7 +136,9 @@
       ],
       "starter": {
         "en": "Sort today’s CVs for the DevOps role",
-        "fr": "Trie les CV reçus pour la fiche DevOps"
+        "fr": "Trie les CV reçus pour la fiche DevOps",
+        "es": "Ordena los currículums de hoy para el puesto DevOps",
+        "ar": "افرز سير اليوم الذاتية لوظيفة DevOps"
       }
     },
     {
@@ -137,7 +150,9 @@
       },
       "title": {
         "en": "Proposals without the last-minute rush",
-        "fr": "Des propositions sans course contre la montre"
+        "fr": "Des propositions sans course contre la montre",
+        "es": "Propuestas sin prisas de última hora",
+        "ar": "عروض دون استعجال اللحظة الأخيرة"
       },
       "desc": {
         "en": "The proposal and its rate grid, ready to check",
@@ -170,7 +185,9 @@
           "id": "proposal-followups",
           "name": {
             "en": "Proposal follow-ups",
-            "fr": "Relances des propositions"
+            "fr": "Relances des propositions",
+            "es": "Seguimiento de propuestas",
+            "ar": "متابعة العروض"
           },
           "prompt": {
             "en": "Every Monday at 09:00: list the proposals sent last week that got no answer, and draft one follow-up per proposal with the draft-outreach skill, in the client’s tone and language. Put the drafts in this workspace for me to check. Never send them.",
@@ -181,7 +198,9 @@
       ],
       "starter": {
         "en": "Draft the proposal for the DevOps profile",
-        "fr": "Rédige la proposition pour le profil DevOps"
+        "fr": "Rédige la proposition pour le profil DevOps",
+        "es": "Redacta la propuesta del perfil DevOps",
+        "ar": "حضّر العرض لملف DevOps"
       }
     },
     {
@@ -193,7 +212,9 @@
       },
       "title": {
         "en": "Walk into the interview with the questions ready",
-        "fr": "Arriver à l’entretien avec les questions prêtes"
+        "fr": "Arriver à l’entretien avec les questions prêtes",
+        "es": "Llegar a la entrevista con las preguntas listas",
+        "ar": "دخول المقابلة والأسئلة جاهزة"
       },
       "desc": {
         "en": "One plan per interview: the questions, and what to listen for",
@@ -218,7 +239,9 @@
           "id": "interview-plans",
           "name": {
             "en": "Tomorrow’s interview plans",
-            "fr": "Plans d’entretien de demain"
+            "fr": "Plans d’entretien de demain",
+            "es": "Guiones de entrevistas de mañana",
+            "ar": "خطط مقابلات الغد"
           },
           "prompt": {
             "en": "Every weekday at 17:00: read tomorrow’s interviews from my calendar if it is connected, and write one interview plan per interview with the user-research skill: the questions, the points to probe and the signals to note. List the plans for me to check; never send a plan to a candidate.",
@@ -229,7 +252,9 @@
       ],
       "starter": {
         "en": "Prepare tomorrow’s interview plan",
-        "fr": "Prépare le plan d’entretien de demain"
+        "fr": "Prépare le plan d’entretien de demain",
+        "es": "Prepara el guion de las entrevistas de mañana",
+        "ar": "حضّر خطة مقابلات الغد"
       }
     },
     {
@@ -241,7 +266,9 @@
       },
       "title": {
         "en": "Turn a call into a written brief",
-        "fr": "Transformer un appel en brief écrit"
+        "fr": "Transformer un appel en brief écrit",
+        "es": "Convertir una llamada en un encargo escrito",
+        "ar": "تحويل مكالمة إلى طلب مكتوب"
       },
       "desc": {
         "en": "The need, the profile, the start date, in one page",
@@ -266,7 +293,9 @@
           "id": "client-needs-review",
           "name": {
             "en": "Weekly client needs review",
-            "fr": "Point hebdomadaire besoins clients"
+            "fr": "Point hebdomadaire besoins clients",
+            "es": "Revisión semanal de necesidades",
+            "ar": "مراجعة أسبوعية لاحتياجات العملاء"
           },
           "prompt": {
             "en": "Every Monday at 09:00: read the client notes of the week in this workspace and write a one-page review of every open need: the role, the skills, the start date, the rate line when it is there, and what is still missing. Ask me for what is missing instead of inventing it. Never send it.",
@@ -277,7 +306,9 @@
       ],
       "starter": {
         "en": "Summarise the open client needs",
-        "fr": "Résume les besoins clients ouverts"
+        "fr": "Résume les besoins clients ouverts",
+        "es": "Resume las necesidades abiertas de clientes",
+        "ar": "لخّص احتياجات العملاء المفتوحة"
       }
     },
     {
@@ -289,7 +320,9 @@
       },
       "title": {
         "en": "Keep up with the profiles you place",
-        "fr": "Suivre les profils que tu places"
+        "fr": "Suivre les profils que tu places",
+        "es": "Seguir los perfiles que colocas",
+        "ar": "متابعة الملفات التي توظّفها"
       },
       "desc": {
         "en": "What moved on your subjects this week",
@@ -316,7 +349,9 @@
           "id": "profiles-digest",
           "name": {
             "en": "Weekly profile watch",
-            "fr": "Veille hebdomadaire des profils"
+            "fr": "Veille hebdomadaire des profils",
+            "es": "Vigilancia semanal de perfiles",
+            "ar": "متابعة أسبوعية للملفات"
           },
           "prompt": {
             "en": "Every Monday at 08:00: run the literature-watch skill on the roles and technologies listed in the file named topics in this workspace (ask me once if there is none). Return the digest only.",
@@ -327,7 +362,9 @@
       ],
       "starter": {
         "en": "What is new on SAP profiles this week?",
-        "fr": "Quoi de neuf sur les profils SAP cette semaine ?"
+        "fr": "Quoi de neuf sur les profils SAP cette semaine ?",
+        "es": "¿Qué hay de nuevo en perfiles SAP esta semana?",
+        "ar": "ما الجديد في ملفات SAP هذا الأسبوع؟"
       }
     }
   ]

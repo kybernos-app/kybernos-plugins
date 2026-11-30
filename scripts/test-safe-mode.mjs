@@ -21,8 +21,8 @@ const paquets = [...reels, { dir: 'kybernos-libre', nom: '@local/kybernos-libre'
 const FICHIER_PAQUETS = join(HOME, 'paquets-test.json')
 const sats = JSON.parse(readFileSync(join(REPO, 'docs/beta/satellites.json'), 'utf8'))
 const socle = sats.socle.bundles.map((b) => b.nom)
-// A satellite marked `defaut: "inactif"` (the phone-only bundle) is not part of « everything is active » on a profile with no activation file (UJ-39).
-const inactifs = sats.satellites.bundles.filter((b) => b.defaut === 'inactif').map((b) => b.nom)
+// A satellite marked `defaut: "inactif"` (the phone-only bundle, UJ-39) or `"developpement"` is not part of « everything is active » on a profile with no activation file.
+const inactifs = sats.satellites.bundles.filter((b) => b.defaut === 'inactif' || b.defaut === 'developpement').map((b) => b.nom)
 const gerees = [...sats.socle.bundles, ...sats.satellites.bundles].map((b) => b.nom)
 const tous = gerees.filter((n) => !inactifs.includes(n))
 writeFileSync(join(PROFIL, 'package.json'), JSON.stringify({

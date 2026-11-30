@@ -43,6 +43,7 @@ const IMAGE = /^(?:large\/)?[a-z0-9][a-z0-9_-]{0,63}\.webp$/
 const VIDEO = /^(?:video\/[a-z0-9][a-z0-9_-]{0,63}\.mp4|audio\/[a-z0-9][a-z0-9_-]{0,63}\.mp3)$/
 const KINDS = ['template', 'start', 'prompt']   // `prompt`: a card made of text only (the summary of a ready-made prompt in `line`, the prompt itself in `prompt`): a click puts the prompt in the composer
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/
+const PLAY_MAX = 300
 
 const obj = (v) => (v !== null && v !== undefined && typeof v === 'object' && !Array.isArray(v) ? v : null)
 /** A short plain text: control characters and the line separators out, clipped. */
@@ -54,6 +55,15 @@ export const shelfImageName = (v) => (typeof v === 'string' && IMAGE.test(v) ? v
 
 /** A sample file name the catalogue may carry: `video/<id>.mp4` (a clip) or `audio/<id>.mp3` (a spoken or musical sample), nothing that climbs out of the folder. */
 export const shelfVideoName = (v) => (typeof v === 'string' && VIDEO.test(v) ? v : '')
+
+/** The address where an example can be tried (a game's own page): https, no user name or password, no space or control character, at most `PLAY_MAX` characters; anything else is left out. */
+export const shelfPlayUrl = (v) => {
+  if (typeof v !== 'string' || !v.startsWith('https://') || /[\u0000-\u0020\u007f-\u009f\u2028\u2029\\]/.test(v)) return ''
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && u.username === '' && u.password === '' && u.href.length <= PLAY_MAX ? u.href : ''
+  } catch (e) { return '' }
+}
 
 const cleanImage = (v) => {
   const i = obj(v)
@@ -128,6 +138,8 @@ const cleanTemplate = (t, typeIds) => {
   if (audio !== null) out.audio = audio
   const made = cleanMade(e.made)
   if (made !== null) out.made = made
+  const play = shelfPlayUrl(e.play)
+  if (play !== '') out.play = play
   if (Array.isArray(e.tables)) {
     const tables = e.tables.slice(0, 12).map((x) => text(x, 30)).filter((x) => x !== '')
     if (tables.length > 0) {
@@ -226,6 +238,7 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
   const inflight = new Map()
   let retryAt = 0
   let loading = null
+  let completed = false      // the missing pictures were all asked for once since the start
 
   const root = () => { try { const d = dir(); return typeof d === 'string' && d !== '' ? d : null } catch (e) { return null } }
   const writeAtomic = async (file, data) => {
@@ -310,30 +323,34 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
     if (u !== null) out.push(u)
     return out
   }
-  /** The first source that has the file. A miss keeps the most telling status (a 404 beats a silent network), so a caller can say « not published » rather than « network ». */
+  /** The first source that has the file. A miss keeps the most telling status (a 404 beats a silent network), so a caller can say « not published » rather than « network »;
+   *  `first` is what the first source asked said. */
   const fetchRel = async (rel, max, accept) => {
     let miss = { status: 0, body: null }
+    let first = null
     for (const url of urlsFor(rel)) {
       const got = await get(url, max, accept)
-      if (got.body !== null) return got
+      if (first === null) first = got.status
+      if (got.body !== null) return Object.assign({}, got, { first })
       if (miss.status === 0 || got.status === 404) miss = got
     }
-    return miss
+    return Object.assign({}, miss, { first })
   }
 
-  /** One picture: from the disk, else from the server (and kept). null when it is not there. A name outside the shape is never asked for. */
-  const image = async (name) => {
+  /** One picture, from the disk, else from a source (and kept): `{ bytes, silent }`. `bytes` is null when there is none; `silent` then says the first source did not tell whether
+   *  it has the file (no answer, an error, a redirect, bytes that are not a picture), as opposed to « not published » (404, 410). A name outside the shape is never asked for. */
+  const picture = async (name) => {
     const rel = shelfImageName(name)
-    if (rel === '') return null
+    if (rel === '') return { bytes: null, silent: false }
     if (scanned !== true) { scanned = true; await scan() }   // asked first after a restart: what is on disk must be known
     const r = root()
     if (r !== null && pics.has(rel)) {
-      try { return await readFile(join(r, 'shelf', rel)) } catch (e) { pics.delete(rel) }
+      try { return { bytes: await readFile(join(r, 'shelf', rel)), silent: false } } catch (e) { pics.delete(rel) }
     }
     if (inflight.has(rel)) return inflight.get(rel)
     const job = (async () => {
       const got = await fetchRel(SHELF_IMAGE_BASE + rel, rel.startsWith('large/') ? LARGE_MAX : CARD_MAX, 'image/webp')
-      if (got.body === null || !isWebp(got.body)) return null
+      if (got.body === null || !isWebp(got.body)) return { bytes: null, silent: got.first !== 404 && got.first !== 410 }
       if (r !== null) {
         try {
           await mkdir(join(r, 'shelf', 'large'), { recursive: true })
@@ -341,11 +358,13 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
           pics.add(rel)
         } catch (e) { /* served from memory this time */ }
       }
-      return got.body
+      return { bytes: got.body, silent: false }
     })().finally(() => { inflight.delete(rel) })
     inflight.set(rel, job)
     return job
   }
+  /** The bytes of one picture, or null. */
+  const image = async (name) => (await picture(name)).bytes
 
   /** One sample clip or sound: from the disk, else from the server (and kept; the load never asks for clips, only a click on Play does). null when it is not there. */
   const video = async (name) => {
@@ -381,20 +400,31 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
   }
 
   const wait = (ms) => (ms > 0 ? new Promise((resolve) => { setTimeout(resolve, ms) }) : Promise.resolve())
+  /** The card pictures this copy is missing: `{ asked, fetched }`. A picture that is not published is passed over and never costs the others; three batches in a row the source
+   *  stays silent on stop the loading until the next retry. */
   const loadImages = async (c) => {
     if (scanned !== true) { scanned = true; await scan() }
     const want = c.templates.filter((t) => t.image !== undefined && !pics.has(t.image.src)).map((t) => t.image.src)
     let fetched = 0
-    let failedBatches = 0
+    let silentBatches = 0
     for (let i = 0; i < want.length; i += pace.batch) {
       const batch = want.slice(i, i + pace.batch)
-      const done = await Promise.all(batch.map((n) => image(n).then((b) => b !== null).catch(() => false)))
-      fetched += done.filter(Boolean).length
-      failedBatches = done.some(Boolean) ? 0 : failedBatches + 1
-      if (failedBatches >= 3) { retryAt = now() + RETRY_AFTER_MS; break }
+      const done = await Promise.all(batch.map((n) => picture(n).catch(() => ({ bytes: null, silent: true }))))
+      fetched += done.filter((d) => d.bytes !== null).length
+      silentBatches = done.every((d) => d.silent) ? silentBatches + 1 : 0
+      if (silentBatches >= 3) { retryAt = now() + RETRY_AFTER_MS; return { asked: want.length, fetched } }
       await wait(pace.everyMs)
     }
-    return fetched
+    completed = true
+    return { asked: want.length, fetched }
+  }
+
+  /** A copy under a day old may still miss pictures (a load that stopped, a file removed): they are asked once more after each start, then left until the next catalogue. */
+  const complete = async () => {
+    const k = completed === true || now() < retryAt ? null : await readKept()
+    if (k === null) return { ok: true, skipped: true }
+    const r = await loadImages(k.catalogue)
+    return r.asked > 0 ? { ok: true, skipped: true, images: r.fetched } : { ok: true, skipped: true }
   }
 
   /** Ask the server for the catalogue (when a day old, or `force`), keep it, then the pictures this copy is missing. Never throws. */
@@ -402,7 +432,7 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
     if (loading !== null) return loading
     loading = (async () => {
       try {
-        if (force !== true && (await due()) !== true) return { ok: true, skipped: true }
+        if (force !== true && (await due()) !== true) return await complete()
         if (urlsFor('catalogue.json').length === 0) return { ok: false, error: 'no_server' }
         const got = await fetchRel('catalogue.json', CATALOGUE_MAX, 'application/json')
         let c = null
@@ -417,7 +447,7 @@ export const createShelf = ({ dir = () => null, api = () => '', publicBase = '',
           } catch (e) { log('templates catalogue not kept: ' + String((e && e.message) || e)) }
         }
         kept = { at: now(), catalogue: c }
-        const images = await loadImages(c)
+        const { fetched: images } = await loadImages(c)
         return { ok: true, version: c.version, templates: c.templates.length, images }
       } catch (e) {
         retryAt = now() + RETRY_AFTER_MS

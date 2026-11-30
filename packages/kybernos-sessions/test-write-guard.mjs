@@ -1,6 +1,6 @@
 // Every POST route of the Changes panel, the sessions list and Settings needs DSH's signed session as well as the right Origin (recette 2026-10-25, L3-18). The routes run git and gh in
 // the person's folders (isolate, commit, close, reclaim, push, fetch, sync, pr), write the files the agents read (settings.json, the category registry) and spend the Study model
-// (brain/health, decision). DSH serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin:
+// (brain/health, decision). DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local program: before this, `curl -X POST -H 'Origin:
 // http://127.0.0.1:<port>' .../kybernos-sessions/push -d '{"session":"…","exec":true}'` published the commits nobody had reviewed, and `pr` with `{"action":"merge","exec":true}` merged the pull request.
 //
 // The test mounts the real routes over a throw-away git repository with a bare remote, and puts a recording `git` and `gh` first on the PATH: the record is the proof. A refused request must

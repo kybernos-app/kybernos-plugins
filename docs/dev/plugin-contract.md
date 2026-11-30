@@ -28,7 +28,7 @@ plugin.json ──▶ validator (the conformance tool) ──▶ signed archive 
 | Other signed catalogues | Themes, local models, languages: the same idea, written three more times, with a monotonic `seq` instead of a version. Keys exist for the Suite and for local models; the themes and languages key lists are **empty**. The skills index is an unsigned URL setting. |
 | A data plugin already | **Domain packs** (`docs/dev/domain-packs.md`): one JSON per field of work, known keys only, bounded, loaded from a folder, never code. This is the model for every data plugin below. |
 | Extension points | DSH slots, plus **38 distinct `window.__KB_*__` names** (grep), none versioned, none capability-checked, one documented. Registries are closed: dashboards `PRESETS` (a constant), `KB_MARKET_TEAMS` (hard-coded in the core client), the connectors `CATALOG`, domain packs (shipped folder only). Bundles import nothing from each other; shared code is copied and a test compares the copies (`session-guard.mjs`). |
-| Permissions | **None.** A bundle is full-privilege host code in the DSH process plus code in the page. Of the 45 folders under `packages/`, grep (non-test, non-page source) finds `child_process` in 17, outbound HTTP in 16, file writes in 30, host routes in 34. DSH serves plugin routes **before** its own sign-in (`docs/dev/route-origin-rule.md`). |
+| Permissions | **None.** A bundle is full-privilege host code in the DSH process plus code in the page. Of the 45 folders under `packages/`, grep (non-test, non-page source) finds `child_process` in 17, outbound HTTP in 16, file writes in 30, host routes in 34. DSH before 0.2.3 serves plugin routes **before** its own sign-in (`docs/dev/route-origin-rule.md`). |
 | Paid | **No mechanism in this repo.** The one precedent, an offline signed licence on `kybernos-servers`, was removed: the page is in the open repo, "nothing to buy and no key to paste" (`docs/dev/servers-page-study-2026-10-19.md`). Entitlement lives on the Kybernos server (`entitled`, `remote_not_in_plan`, `window.__KB_UPGRADE__`). |
 | Trust and review | A signed release says the suite comes from us. Nothing says anything about a plugin by someone else. |
 | Pieces of a conformance tool | `scripts/test-layout.mjs`, `scripts/test-consistency-guards.mjs`, `scripts/audit-css-prefixes.mjs`, `scripts/garde-depot.mjs`, the help-card test, the compat gate, the route-origin guard test. |
@@ -101,7 +101,7 @@ a manifest with a `contract` the host does not know is listed as "needs a newer 
 | `claims` | code | the global names it takes: `cssPrefix` (3 to 5 letters), `routePrefixes`, `slotIds`. Collisions are the failure that `scripts/audit-css-prefixes.mjs` and the "slot ids and route paths are global" rule of the new-plugin skill already guard |
 | `help` | no | path of the `help.json` card (required for a plugin with a page) |
 | `update` | no | `{ catalogue: <https URL>, auth: none \| key \| account }`: where a newer version is announced (WordPress's `Update URI`) |
-| `suite` | first-party | `{ core?, default on/off, order?, replaces?, stage? }`: what `satellites.json` holds today. Absent for anyone else |
+| `suite` | first-party | `{ core?, default on/off, order?, replaces?, stage? }`: what `satellites.json` holds today. Absent for anyone else. A module `satellites.json` holds back as unfinished (`defaut: "developpement"`, off and locked in the Suite: [plugins-in-development.md](plugins-in-development.md)) says `default: "off"` |
 
 `suite.stage` is how mature the module is: `"alpha"` (it may change or break, off the beaten path) or `"beta"` (it works, it is still being polished). **Absent means stable**, and a stable module carries no tag at all. It is decided by the owner, never read from a README (the words alpha and preview there mostly name DSH versions or a UI preview). `scripts/build-catalog.mjs` carries it into `catalog.json` as `maturite`, and the Suite page draws one chip next to the family chip on the card, the row and the module's page. It labels; it does not switch anything: whether a module is on is still `default`.
 
@@ -557,7 +557,7 @@ or is based on Kybernos; rules 3 and 4 forbid suggesting endorsement or competin
 4. Revocation is as good as the last refresh; offline it uses the last cached list.
 5. Author keys are as safe as authors keep them; a stolen key signs a bad update. Hence "a level never survives a change" and the per-version review.
 6. Declarative sources cut the third-party-code risk but add a request-making surface (SSRF, exfiltration through a hostile host); the bounds in 6.4 are the defence and must be tested hard.
-7. Hosted routes are served before DSH's own sign-in. A registry route that writes is under the origin rule; one that only reads sits behind the Host fence, like the other reads.
+7. Hosted routes are served before DSH's own sign-in on DSH before 0.2.3 (later engines ask for the session unless a route declares `auth`). A registry route that writes is under the origin rule; one that only reads sits behind the Host fence, like the other reads.
 
 ## 14. Phases, and what exists for each
 

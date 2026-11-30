@@ -1,4 +1,4 @@
-// The two tools of the local door. Pure: the DSH sessions, the clock and the disk are handed in, so that every path is tested without DSH.
+// The tools of the local door. Pure: the DSH sessions, the clock and the disk are handed in, so that every path is tested without DSH.
 //
 //   kaby_do     give Kaby a task and read its answer, or come back to a task by its id and wait for it
 //   list_tasks  the tasks given through this door, most recent first, with whether each is still going
@@ -29,14 +29,15 @@ const integerIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max
 
 const NEXT = {
   running: 'Kaby is still working. Call kaby_do again with this task_id to keep waiting (it waits up to wait_seconds).',
+  background: 'Kaby has stopped writing but work it started in the background is still going. Call kaby_do again with this task_id to keep waiting, or kaby_stop to end it.',
   waiting_approval: 'Kaby is waiting for the person to approve a step on the Kybernos screen. This door cannot approve anything: tell the person, then call kaby_do again with this task_id.',
   waiting_answer: 'Kaby asked the person a question on the Kybernos screen and waits for the answer. Tell the person, then call kaby_do again with this task_id.',
   canceled: 'The task was stopped. What it had already done is not undone. Give a new task to start again.',
 }
 
 /**
- * @param deps `{ facade, events, tasks, now?, sleep?, settleMs?, pollMs?, graceMs? }`
- *   `facade()` → `{ create(): Promise<sessionId | null>, askFirst(sessionId): Promise<{ ok, error? }>, prompt(sessionId, text): Promise<boolean>, state(sessionId): Promise<{ running, queue, pendingInput } | null> }`,
+ * @param deps `{ facade, events, tasks, now?, sleep?, settleMs?, pollMs?, graceMs?, quietMs?, stopWaitMs? }`
+ *   `facade()` → `{ create(): Promise<sessionId | null>, askFirst(sessionId): Promise<{ ok, error? }>, prompt(sessionId, text): Promise<boolean>, state(sessionId): Promise<{ running, queue, pendingInput, background? } | null>, stop(sessionId) }`,
  *   or null while DSH's sessions are not ready
  *   `events(sessionId)` → Promise<the session's events>; `tasks` is tasks.mjs's store
  */
@@ -46,6 +47,8 @@ export function createTools (deps) {
   const settleMs = deps.settleMs ?? 600
   const pollMs = deps.pollMs ?? 500
   const graceMs = deps.graceMs ?? 5000
+  /** How long a task must stay quiet before it is believed over: what a background result wakes starts after a short pause. */
+  const quietMs = deps.quietMs ?? 1500
 
   const liveState = async (session) => {
     const f = deps.facade()
@@ -53,19 +56,35 @@ export function createTools (deps) {
     try { return await f.state(session) } catch (e) { return null }
   }
   const waitingOf = (st) => (st === null || st.pendingInput.length === 0 ? '' : (st.pendingInput.indexOf('approval') >= 0 ? 'waiting_approval' : 'waiting_answer'))
-  const busyOf = (st) => st !== null && (st.running === true || st.queue.length > 0)
+  /** The task's own conversation is at work, or about to be. */
+  const turning = (st) => st !== null && (st.running === true || st.queue.length > 0)
+  /** How many sub-agents and background commands of the task are still going. */
+  const behind = (st) => (st === null ? 0 : (st.background ?? 0))
+  const busyOf = (st) => turning(st) || behind(st) > 0
 
   const base = (rec, status) => ({ task_id: rec.id, session_id: rec.session, status })
   const still = (rec, status) => ({ data: { ...base(rec, status), next: NEXT[status] } })
-  const finished = async (rec) => {
+  const said = async (rec) => {
     let events = []
     try { events = await deps.events(rec.session) } catch (e) { events = [] }
-    const a = answerOf(events)
+    return answerOf(events)
+  }
+  const finished = async (rec) => {
+    const a = await said(rec)
     if (a.text !== '') return { data: { ...base(rec, 'done'), answer: a.text, tools_used: a.tools } }
     return { data: { ...base(rec, 'failed'), reason: a.failure !== '' ? a.failure : 'no_answer', tools_used: a.tools } }
   }
+  /** Still going when the wait ends. When only what runs behind the task is left, it says so and gives the words said so far, never as the answer. */
+  const going = async (rec, st) => {
+    if (turning(st) || behind(st) === 0) return still(rec, 'running')
+    const a = await said(rec)
+    return { data: { ...base(rec, 'running'), next: NEXT.background, ...(a.text !== '' ? { answer_so_far: a.text } : {}) } }
+  }
 
-  /** Waits up to `waitMs` for the task to leave « going », and says where it stands. A task just given is « going » only once it has been seen going (or after a short grace: it never started). */
+  /**
+   * Waits up to `waitMs` for the task to leave « going », and says where it stands. A task just given is « going » only once it has been seen going (or after a short grace: it never started).
+   * It is over when its conversation, its sub-agents and its background commands are all quiet, and still are `quietMs` later.
+   */
   const watch = async (rec, waitMs, fresh) => {
     if (rec.stopped === true) return still(rec, 'canceled')
     const t0 = now()
@@ -76,8 +95,14 @@ export function createTools (deps) {
       const waiting = waitingOf(st)
       if (busyOf(st) || waiting !== '') seen = true
       if (waiting !== '') return still(rec, waiting)
-      if (!busyOf(st) && (seen || now() - t0 >= graceMs)) return finished(rec)
-      if (now() >= deadline) return still(rec, 'running')
+      if (!busyOf(st) && (seen || now() - t0 >= graceMs)) {
+        await sleep(quietMs)
+        const later = await liveState(rec.session)
+        if (!busyOf(later) && waitingOf(later) === '') return finished(rec)
+        seen = true
+        continue
+      }
+      if (now() >= deadline) return going(rec, st)
       await sleep(pollMs)
     }
   }
@@ -86,7 +111,8 @@ export function createTools (deps) {
     name: 'kaby_do',
     title: 'Have Kaby do something',
     description: 'Give the person\'s Kaby (the assistant of the Kybernos app on this computer) a task to do with its own tools, skills, memory and connected apps, and read its answer. Use it whenever the person asks Kaby to do or find something. '
-      + 'Each task is a new conversation in Kybernos that the person can open. If Kaby finishes within wait_seconds the answer is in the result; otherwise the status is "running": call again with the task_id to keep waiting. '
+      + 'Each task is a new conversation in Kybernos that the person can open. Kaby does it itself, with no outside worker, and writes files in a folder of its own on this computer. '
+      + 'If Kaby finishes within wait_seconds the answer is in the result; otherwise the status is "running": call again with the task_id to keep waiting. "done" means Kaby, the agents it started and its background jobs are finished; a command it chose to leave running on the computer (a server, say) is not waited for. '
       + 'If Kaby needs the person to approve a step, the status is "waiting_approval": the person approves it on the Kybernos screen, this door cannot approve anything. Give either task or task_id.',
     inputSchema: {
       type: 'object',
@@ -169,7 +195,7 @@ export function createTools (deps) {
   const kabyStop = {
     name: 'kaby_stop',
     title: 'Stop a task Kaby is doing',
-    description: 'Stop a task you gave Kaby that is still going: Kaby and the agents it started stop working at once and nothing waiting is run. What the task already did is not undone. '
+    description: 'Stop a task you gave Kaby that is still going: Kaby, the agents it started and its background jobs stop at once and nothing waiting is run. A command it left running on the computer is not reached. What the task already did is not undone. '
       + 'Give the task_id a previous kaby_do returned. A task that already finished is not touched: its answer is returned as it was.',
     inputSchema: { type: 'object', properties: { task_id: { type: 'string', description: 'The task_id of the task to stop.' } }, required: ['task_id'], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -194,10 +220,17 @@ export function createTools (deps) {
       deps.tasks.markStopped(rec.id)
       // The engine shows the task idle within moments of the cancel; say so, or say that it is still stopping.
       const t0 = now()
+      let again = 0
       for (;;) {
-        const st = await liveState(rec.session)
-        if (!busyOf(st)) return still(rec, 'canceled')
+        let st = await liveState(rec.session)
+        if (!busyOf(st)) {
+          await sleep(quietMs)
+          st = await liveState(rec.session)
+          if (!busyOf(st)) return still(rec, 'canceled')
+        }
         if (now() - t0 >= (deps.stopWaitMs ?? STOP_WAIT_MS)) return { data: { ...base(rec, 'canceled'), stopping: true, next: 'The stop was sent and the engine has not shown the task idle yet. Ask again in a few seconds.' } }
+        // What the stop ended may have woken the task: stop it again, a few times at most.
+        if (turning(st) && again < 3) { again += 1; try { await f.stop(rec.session) } catch (e) { /* the next look says */ } }
         await sleep(pollMs)
       }
     },

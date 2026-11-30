@@ -7,7 +7,7 @@
 //   Face       the face of Kaby's video calls: its own provider list and its own keys, in the manner of Settings › Calls › Face — and
 //              separate from it, so the two can use different accounts. Providers that no call can use yet are listed as « soon ».
 // and three cards about what Kaby does, drawn from other bundles' answers (this bundle's host keeps none of them):
-//   Where Kaby works   this computer or a cloud computer: the pick of the « Phone and channels » screen, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
+//   Where Kaby works   this computer or a cloud computer: the pick of the « Kaby Connect » page, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
 //   Permissions        what Kaby may do in its chat without asking, up to a daily limit: signed by the person here, counted and enforced by kybernos-cloud's host
 //                      (GET /kybernos-cloud/kyby/mandate, /log, POST /set). The card holds no rule, no signature and no count of its own.
 //   Wake-ups           Kaby wakes through an ordinary automation of the Automations page (its schedule, its time limit, « when I write in its chat » and its Stop button are that
@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
     const SAMPLE_MAX_BYTES = 10 * 1024 * 1024
     // The short list of voices drawn up front (item 17 of the mobile list: 4 to 6, each with its own Listen); the rest stays under « More voices ».
     const PILLS_SHOWN = 5
+    /** The drawn characters, in the order shown: the host's list (kaby-host.mjs KABY_FACES) and the drawings (kybernos-plugin KB_KABY_FACES) are the same; a test keeps the three equal. */
+    const FACE_IDS = ['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar']
     const TAB_IDS = ['identity', 'voice', 'face', 'work', 'permissions']
 
     const lang = () => {
@@ -52,6 +54,27 @@ window.__ModuleLoader__.load({
     const tx = (pair) => (pair !== null && typeof pair === 'object' ? (pair[lang()] || pair.en || '') : String(pair ?? ''))
     // True where the Suite's « ? » card (window.__KB_HELP__.Help) does not exist: only then is the page's description drawn under its title (it lives in the card otherwise). Read at render time, never at load.
     const helpAbsent = () => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } }
+
+    /** What each face is called under it. */
+    const faceName = (id) => ({
+      kaby: kt('Classique', 'Classic'),
+      pebble: kt('Galet', 'Pebble'),
+      spark: kt('Étincelle', 'Spark'),
+      night: kt('Nuit', 'Night'),
+      sprout: kt('Pousse', 'Sprout'),
+      scholar: kt('Studieux', 'Scholar'),
+      own: kt('Mon image', 'Your image')
+    }[id] || id)
+    /** The face shown now, and the picture kept (shown or not): an older host says neither, its picture is then the face. */
+    const faceOf = (p) => (p === null ? FACE_IDS[0] : (typeof p.character === 'string' ? p.character : (p.portrait !== null ? 'own' : FACE_IDS[0])))
+    const pictureOf = (p) => (p === null ? null : (p.ownPortrait !== undefined ? p.ownPortrait : p.portrait))
+    /** A drawn character as markup, from the one component of the first run (kybernos-plugin, `__KB_KABY_FACE__`), or null where it is not there. */
+    const faceMarkup = (id) => {
+      try {
+        const f = window.__KB_KABY_FACE__
+        return f === undefined || f === null || typeof f.svg !== 'function' ? null : String(f.svg(document, { face: id, portrait: null }).outerHTML)
+      } catch (e) { return null }
+    }
 
     // ── pure helpers (tested without a browser) ─────────────────────────────────────────────────────────────────────────
     const nameText = (code) => ({
@@ -361,10 +384,21 @@ const readWake = async () => {
       '.kbkc-panel[hidden]{display:none}',
       '.kbkc-card{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}',
       '.kbkc-cap{font-size:12px;font-weight:700;color:var(--dsw-alias-label-secondary,#666)}',
+      // A phone page that is already named « Identity » or « Permissions » does not repeat the word over its first card.
+      '[data-kb-nav="page"] [data-kb="kaby-custom-identity"] > .kbkc-cap,[data-kb-nav="page"] #kbkc-mandate-title{display:none}',
       '.kbkc-id{display:flex;gap:20px;align-items:flex-start}',
       '.kbkc-tile{position:relative;width:176px;height:176px;border-radius:14px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.16));display:grid;place-items:center}',
       '.kbkc-tile img{width:100%;height:100%;object-fit:cover;display:block}',
       '.kbkc-mono{width:100%;height:100%;color:var(--dsw-alias-label-primary,#222)}',
+      '.kbkc-drawn{display:block;width:148px;height:148px;max-width:100%}.kbkc-drawn>svg{display:block;width:100%;height:100%}',
+      // the phone app widens the first of two boxes before a control to 260 px (kybernos-mobile, « 7c »): the face keeps its square
+      ':is(html,#kb-kc) .kbkc-id>.kbkc-tile{flex:none!important;min-width:0!important}',
+      '.kbkc-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}',
+      '.kbkc-facebtn{appearance:none;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;min-height:44px;margin:0;padding:8px 4px 6px;border:2px solid transparent;border-radius:12px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));color:inherit;font:inherit;font-size:12.5px;line-height:1.3;cursor:pointer}',
+      '.kbkc-facebtn[aria-pressed="true"]{border-color:var(--dsw-alias-label-primary,#222);font-weight:600;cursor:default}',
+      '.kbkc-facebtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:2px}',
+      '.kbkc-facepic{display:grid;place-items:center;width:44px;height:44px}.kbkc-facepic>span,.kbkc-facepic>span>svg{display:block;width:100%;height:100%}.kbkc-facepic>img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}',
+      '.kbkc-facename{max-width:100%;overflow-wrap:anywhere;text-align:center}',
       '.kbkc-busy{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:8px;background:var(--dsw-alias-bg-layer-1,rgba(0,0,0,.55));font-size:13px}',
       '.kbkc-col{flex:1 1 auto;display:flex;flex-direction:column;gap:8px;min-width:0}',
       '.kbkc-lab{font-size:12.5px;font-weight:700;color:var(--dsw-alias-label-secondary,#666)}',
@@ -381,7 +415,7 @@ const readWake = async () => {
       '.kbkc-btn.dashed{border-style:dashed;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
       '.kbkc-btn[disabled]{opacity:.45;cursor:not-allowed}',
       // A choice that is already made reads as chosen (a firm outline and a tick), not as a button that is off.
-      '.kbkc-btn[aria-pressed="true"]{opacity:1;cursor:default;border:1.5px solid var(--dsw-alias-label-primary,#222);font-weight:600}',
+      '.kbkc-btn[aria-pressed="true"]{border:1.5px solid var(--dsw-alias-label-primary,#222);font-weight:600}',
       '.kbkc-vp{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:99px;background:transparent;color:inherit;font:inherit;cursor:pointer}',
       '.kbkc-vp svg{color:var(--dsw-alias-state-warn-primary,#d9822b)}',
       '.kbkc-vp[aria-pressed="true"]{border:1.5px solid var(--dsw-alias-label-primary,#222);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.16));font-weight:600}',
@@ -440,7 +474,10 @@ const readWake = async () => {
       '@keyframes kbkc-spin{to{transform:rotate(360deg)}}',
       '@media (prefers-reduced-motion:reduce){.kbkc-spin{animation:none}}',
       '@media (max-width:760px){.kbkc-id,.kbkc-grid{flex-direction:column}.kbkc-provnav{width:auto}}',
-      '@media (max-width:560px){.kbkc-tabs{gap:0}.kbkc-tab{padding:0 6px;font-size:12.5px}}'
+      '@media (max-width:560px){.kbkc-tabs{gap:0}.kbkc-tab{padding:0 6px;font-size:12.5px}}',
+      // Video calls do not work on a phone: the section is not offered at phone width, nor in the phone app (the rank beats the list presentation's).
+      '@media (max-width:700px),(max-height:500px) and (pointer:coarse){:is(html,#kb-kc) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}}',
+      ':is(html.kb-app,#kb-kc.kb-app) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}'
     ].join('\n')
 
     // ── icons (inline, current colour) ─────────────────────────────────────────────────────────────────────────────────
@@ -450,6 +487,7 @@ const readWake = async () => {
       spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',
       mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
       play: 'M6 4l14 8-14 8z',
+      plus: 'M12 5v14M5 12h14',
       check: 'M5 13l4 4L19 7',
       up: 'M12 16V4M7 9l5-5 5 5M4 20h16',
       lock: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3'
@@ -461,7 +499,7 @@ const readWake = async () => {
       const { useState, useEffect } = React
       const nameNow = () => (store.profile !== null ? store.profile.name : 'Kaby')
 
-      /** « Where Kaby works »: the pick of the « Phone and channels » screen, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
+      /** « Where Kaby works »: the pick of the « Kaby Connect » page, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
       const WhereCard = () => {
         const [here, setHere] = useState(readWhere)
         useEffect(() => {
@@ -500,7 +538,7 @@ const readWake = async () => {
             ? ktn('{name} travaille sur cet ordinateur : garde Kybernos ouvert pour qu’il agisse. Aucune heure de cloud computer n’est consommée.', '{name} works on this computer: keep Kybernos open for it to act. No cloud computer hour is used.')
             : ktn('{name} travaille sur son cloud computer : il se réveille quand il a du travail, puis se rendort. Ses heures d’exécution comptent dans ton offre du mois.', '{name} works on its cloud computer: it wakes when it has work, then goes back to sleep. Its run hours count in your plan for the month.')),
           here.local ? null : h('div', { key: 'w', className: 'kbkc-notice w', 'data-kb': 'kaby-custom-where-cloud-note' }, ktn('Les autorisations ci-dessous valent pour le chat de {name} sur cet ordinateur. Sur son cloud computer, {name} demande comme avant.', 'The permissions below hold for {name}’s chat on this computer. On its cloud computer, {name} asks as before.')),
-          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans « Set up… » : l’un change l’autre.', 'It is the same setting as in “Set up…”: changing one changes the other.'))
+          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans Réglages › Kaby Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kaby Connect: changing one changes the other.'))
         ])
       }
       WhereCard.displayName = 'KabyWhereCard'
@@ -781,6 +819,8 @@ const readWake = async () => {
         const voices = voicePills(engines, uiLang, PILLS_SHOWN)
         const name = profile !== null ? profile.name : 'Kaby'
         const hasPortrait = profile !== null && profile.portrait !== null
+        const face = faceOf(profile)
+        const kept = pictureOf(profile)
         const ktn = (fr, en) => kt(fr, en).split('{name}').join(name)
 
         // ── identity
@@ -817,6 +857,13 @@ const readWake = async () => {
           } catch (e) { setNotice(portraitProblem('format')) }
         }
         const removePortrait = async () => { await change('/portrait/remove', {}) }
+        /** One face at a time. « Your image » with no picture kept yet opens the import below; nothing changes until a picture is. */
+        const pickFace = async (id) => {
+          if (id === 'own' && kept === null) { setImporting(true); return }
+          if (id === face) return
+          const r = await change('/profile', { patch: { character: id } })
+          setNotice(r.ok ? '' : kt('Le visage n’a pas été changé.', 'The face was not changed.'))
+        }
 
         // ── voice
         const pickVoice = (voice) => change('/profile', { patch: { voice: voice } })
@@ -891,36 +938,46 @@ const readWake = async () => {
           h('div', { key: 'c', className: 'kbkc-cap' }, kt('Identité', 'Identity')),
           h('div', { key: 'r', className: 'kbkc-id' }, [
             h('div', { key: 't', className: 'kbkc-tile' }, [
-              hasPortrait ? h('img', { key: 'i', src: profile.portrait.url, alt: kt('Portrait de ', 'Portrait of ') + name, 'data-kb': 'kaby-custom-portrait' }) : h('svg', { key: 'm', className: 'kbkc-mono', viewBox: '0 0 100 100', 'aria-hidden': 'true' }, h('text', { x: 50, y: 68, textAnchor: 'middle', fontSize: 64, fontWeight: 700, fill: 'currentColor' }, (name.trim().charAt(0) || 'K').toUpperCase())),
+              hasPortrait ? h('img', { key: 'i', src: profile.portrait.url, alt: kt('Portrait de ', 'Portrait of ') + name, 'data-kb': 'kaby-custom-portrait' })
+                : (faceMarkup(face) !== null ? h('span', { key: 'd', className: 'kbkc-drawn', 'data-kb': 'kaby-custom-drawn', 'data-face': face, role: 'img', 'aria-label': name + ', ' + faceName(face), dangerouslySetInnerHTML: { __html: faceMarkup(face) } })
+                    : h('svg', { key: 'm', className: 'kbkc-mono', viewBox: '0 0 100 100', 'aria-hidden': 'true' }, h('text', { x: 50, y: 68, textAnchor: 'middle', fontSize: 64, fontWeight: 700, fill: 'currentColor' }, (name.trim().charAt(0) || 'K').toUpperCase()))),
               gen.busy ? h('div', { key: 'b', className: 'kbkc-busy', role: 'status' }, [h('span', { key: 's', className: 'kbkc-spin' }), kt('Génération…', 'Generating…')]) : null
             ]),
             h('div', { key: 'f', className: 'kbkc-col' }, [
-              h('label', { key: 'nl', className: 'kbkc-lab', htmlFor: 'kbkc-name' }, kt('Nom', 'Name')),
+              h('div', { key: 'cl', className: 'kbkc-lab', id: 'kbkc-faces-lab' }, kt('Personnage', 'Character')),
+              h('div', { key: 'cr', className: 'kbkc-faces', role: 'group', 'aria-labelledby': 'kbkc-faces-lab', 'data-kb': 'kaby-custom-faces' }, FACE_IDS.concat(['own']).map((id) => {
+                const markup = id === 'own' ? null : faceMarkup(id)
+                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.plus, 22))
+                  : (markup !== null ? h('span', { dangerouslySetInnerHTML: { __html: markup } }) : h('span', null, faceName(id).charAt(0)))
+                return h('button', { key: id, type: 'button', className: 'kbkc-facebtn', 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id) }, [
+                  h('span', { key: 'p', className: 'kbkc-facepic', 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
+              })),
+              h('label', { key: 'nl', className: 'kbkc-lab', htmlFor: 'kbkc-name', style: { marginTop: 4 } }, kt('Nom', 'Name')),
               h('input', { key: 'ni', id: 'kbkc-name', className: 'kbkc-in' + (nameCode !== '' ? ' bad' : ''), type: 'text', maxLength: 40, value: nameDraft, 'data-kb': 'kaby-custom-name', 'aria-invalid': nameCode !== '' ? 'true' : 'false',
                 onChange: (e) => { touched.current.name = true; setNameDraft(e.target.value) }, onBlur: () => { if (nameDraft.trim() !== profile.name) saveName(nameDraft); else touched.current.name = false },
                 onKeyDown: (e) => { if (e.key === 'Enter' && nameDraft.trim() !== profile.name) saveName(nameDraft) } }),
               nameCode !== '' ? h('div', { key: 'ne', className: 'kbkc-err', role: 'alert' }, nameText(nameCode))
-                : h('div', { key: 'nh', className: 'kbkc-help' }, [...nameDraft.trim()].length + ' / ' + NAME_MAX + ' · ' + kt('Il se présente avec ce nom. Le produit reste Kaby partout ailleurs.', 'It introduces itself with this name. The product stays Kaby elsewhere.')),
+                : h('div', { key: 'nh', className: 'kbkc-help' }, [...nameDraft.trim()].length + ' / ' + NAME_MAX + ' · ' + kt('Dans le menu, le chat et l’accueil.', 'Shown in the menu, the chat and the welcome.')),
               h('label', { key: 'll', className: 'kbkc-lab', htmlFor: 'kbkc-look', style: { marginTop: 4 } }, kt('Persona', 'Persona')),
               h('input', { key: 'li', id: 'kbkc-look', className: 'kbkc-in', type: 'text', maxLength: 300, value: lookDraft, 'data-kb': 'kaby-custom-look',
                 placeholder: kt('Décris son allure, par ex. une femme calme, la trentaine, cheveux courts, pull vert', 'Describe how it looks, e.g. a calm woman in her thirties, short dark hair, green sweater'),
                 onChange: (e) => { touched.current.look = true; setLookDraft(e.target.value) }, onBlur: saveLook, onKeyDown: (e) => { if (e.key === 'Enter') saveLook() } }),
               h('div', { key: 'g', className: 'kbkc-row' }, [
-                h('button', { key: 'b', type: 'button', className: 'kbkc-btn', style: { borderWidth: 1.5 }, 'data-kb': 'kaby-custom-generate', disabled: gen.busy || lookDraft.trim() === '', onClick: generate }, [svg(h, ICON.spark), h('b', { key: 't' }, hasPortrait ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait'))]),
+                h('button', { key: 'b', type: 'button', className: 'kbkc-btn', style: { borderWidth: 1.5 }, 'data-kb': 'kaby-custom-generate', disabled: gen.busy || lookDraft.trim() === '', onClick: generate }, [svg(h, ICON.spark), h('b', { key: 't' }, kept !== null ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait'))]),
                 h('span', { key: 'h', className: 'kbkc-help' }, kt('avec le modèle d’image de tes Modèles', 'with the image model of your Models') + (gen.price !== null ? ' · ≈ $' + gen.price : ''))
               ]),
               gen.error !== '' ? h('div', { key: 'ge', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-gen-error' }, gen.error) : null,
               h('div', { key: 'i', className: 'kbkc-row' }, [
                 h('button', { key: 'u', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-import', 'aria-pressed': importing ? 'true' : 'false', onClick: () => setImporting(!importing) }, kt('Importer une image', 'Import an image')),
-                // the three avatars: the K (the default), a generated portrait, an imported picture. The K is a choice you can go back to, not only what is left once the portrait is removed (owner's list, item 27)
-                h('button', { key: 'r', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-use-k', 'aria-pressed': hasPortrait ? 'false' : 'true', disabled: !hasPortrait, onClick: removePortrait }, hasPortrait ? kt('Utiliser le K', 'Use the K') : [svg(h, ICON.check, 13), kt('K utilisé', 'K in use')])
+                // a picture kept can be removed; picking a drawn character keeps it
+                kept !== null ? h('button', { key: 'r', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-remove-image', onClick: removePortrait }, kt('Retirer l’image', 'Remove image')) : null
               ]),
               importing ? h('div', { key: 'imp', className: 'kbkc-col' }, [
                 h('label', { key: 'c', className: 'kbkc-row' }, [h('input', { key: 'i', type: 'checkbox', 'data-kb': 'kaby-custom-consent', checked: consent, onChange: (e) => setConsent(e.target.checked) }), h('span', { key: 't' }, kt('J’ai le droit d’utiliser cette image. Ce n’est pas le visage d’une autre personne.', 'I have the right to use this image. It is not another person’s face.'))]),
                 h('input', { key: 'f', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'data-kb': 'kaby-custom-file', disabled: !consent, 'aria-label': kt('Choisir une image', 'Choose a picture'), onChange: (e) => importFile(e.target.files && e.target.files[0]) })
               ]) : null,
               notice !== '' ? h('div', { key: 'n', className: 'kbkc-err', role: 'alert' }, notice) : null,
-              h('div', { key: 'hint', className: 'kbkc-help' }, kt('Elle sert dans la barre du chat, la liste et les appels. Le bot Telegram et WhatsApp garde sa photo : elle est la même pour tout le monde.', 'It shows in the chat strip, the list and calls. The Telegram and WhatsApp bot keeps its photo: it is the same for everyone.'))
+              h('div', { key: 'hint', className: 'kbkc-help' }, kt('Ce visage paraît dans le menu et le chat. Le bot Telegram et WhatsApp garde sa photo : elle est la même pour tout le monde.', 'This face shows in the menu and the chat. The Telegram and WhatsApp bot keeps its photo: it is the same for everyone.'))
             ])
           ])
         ])

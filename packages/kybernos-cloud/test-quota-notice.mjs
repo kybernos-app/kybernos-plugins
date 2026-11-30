@@ -52,7 +52,7 @@ console.log('a window that is used up')
     r !== null && r.text.startsWith('100% of your 5 hours allowance is used \u2014 it comes back in about 3 h.'), r && r.text)
   const joined = quotaNoticeText(facts(personal, [out(18000, { resets_at: inH(3) })]), t, NOW)
   check('the number and the unit of the time of return never part on a line break (a non-breaking space)', joined !== null && joined.text.includes('in about 3\u00a0h.'), joined && joined.text)
-  check('a person who can buy gets how (upgrade, or wait: a 5-hour window is not lifted by credits) and the action that opens Plan & Credits', r !== null && r.text.endsWith(' Upgrade to go on now, or wait.') && r.action === true, r && JSON.stringify(r))
+  check('a person who can buy gets how (upgrade, or wait) and the action that opens the plan page', r !== null && r.text.endsWith(' Upgrade to go on now, or wait.') && r.action === true, r && JSON.stringify(r))
   check('a window in minutes, in hours, in days', /in about 25 min\./.test((notice(facts(personal, [out(18000, { resets_at: new Date(NOW + 25 * 60000).toISOString() })])) || { text: '' }).text)
     && /in about 47 h\./.test((notice(facts(personal, [out(18000, { resets_at: inH(47) })])) || { text: '' }).text)
     && /in about 3 days\./.test((notice(facts(personal, [out(2592000, { resets_at: inH(72) })])) || { text: '' }).text))
@@ -69,7 +69,7 @@ console.log('a window that is used up')
   check('a plain team member is sent to an owner or admin, with no action of their own', c !== null && /Ask an owner or admin of Acme Crew/.test(c.text) && c.action === false, c && JSON.stringify(c))
 
   const a = notice(facts(team('admin'), [out(604800, { resets_at: inH(100) })]))
-  check('a team admin is told where to add credits or raise the cap, with the action', a !== null && /7 days/.test(a.text) && /Plan & Credits/.test(a.text) && a.action === true, a && JSON.stringify(a))
+  check('a team admin is told where to raise the cap, with the action', a !== null && /7 days/.test(a.text) && /raise the cap on the website/.test(a.text) && a.action === true, a && JSON.stringify(a))
 
   const pool = notice(facts(team('member'), [win(18000, 20), out(18000, { kind: 'pool', resets_at: inH(1) })]))
   check('the team\'s pool used up turns everyone away: named after the team, not as the person\'s own', pool !== null && /^100% of the 5 hours allowance of Acme Crew is used \u2014 it comes back in about 1 h\./.test(pool.text) && /Ask an owner or admin of Acme Crew/.test(pool.text), pool && pool.text)
@@ -84,31 +84,31 @@ console.log('a window that is used up')
   check('the same length and the same time: the person\'s own window before the team\'s pool', tie !== null && /^100% of your 5 hours/.test(tie.text), tie && tie.text)
 }
 
-console.log('how to go on: credits only for the window they lift (recette L2-38, decision DL-02)')
+console.log('how to go on: added budget is offered for the 30-day window only (recette L2-38, decision DL-02)')
 {
-  // A balance of credits lifts the 30-day window and no other (terms 7.2): a 5-hour, 24-hour or 7-day window used up must never promise credits, whoever reads it
-  // (the name of the page, « Plan & Credits », is not a promise: it is taken out before the words are looked for).
+  // A server still in service lifts the 30-day window and no other with what a person adds: a 5-hour, 24-hour or 7-day window used up must never promise it, whoever reads it.
+  // And no sentence says « credits »: budgets are in dollars (owner's decision).
   const SHORT = [[18000, '5 hours'], [86400, '24 hours'], [604800, '7 days']]
   const who = [['a person on their own', personal], ['a team admin', team('admin')], ['a team owner', team('owner')], ['a team member', team('member')]]
   for (const [seconds, name] of SHORT) {
     for (const [label, ws] of who) {
       const en = notice(facts(ws, [out(seconds, { resets_at: inH(3) })]))
       const fr2 = plain(quotaNoticeText(facts(ws, [out(seconds, { resets_at: inH(3) })]), fr, NOW))
-      check(name + ' used up, ' + label + ': no credits promised, in English and in French, and the way out is said (a plan, or wait)',
-        en !== null && fr2 !== null && !/credit/i.test(en.text.replace('Plan & Credits', '')) && !/cr\u00e9dit/i.test(fr2.text.replace('Formule et cr\u00e9dits', '')) && /, or wait\.$/.test(en.text) && /, ou attends\.$/.test(fr2.text), en && fr2 && (en.text + ' | ' + fr2.text))
+      check(name + ' used up, ' + label + ': no budget to add is promised, in English and in French, and the way out is said (a plan, or wait)',
+        en !== null && fr2 !== null && !/credit|add budget/i.test(en.text) && !/cr\u00e9dit|ajoute du budget/i.test(fr2.text) && /, or wait\.$/.test(en.text) && /, ou attends\.$/.test(fr2.text), en && fr2 && (en.text + ' | ' + fr2.text))
     }
   }
   check('the sentences, word for word: alone', (notice(facts(personal, [out(18000, { resets_at: inH(3) })])) || { text: '' }).text.endsWith('it comes back in about 3 h. Upgrade to go on now, or wait.'))
-  check('the sentences, word for word: a team admin', (notice(facts(team('admin'), [out(18000, { kind: 'pool', resets_at: inH(3) })])) || { text: '' }).text.endsWith(' Upgrade the plan or raise the cap in Plan & Credits, or wait.'))
+  check('the sentences, word for word: a team admin', (notice(facts(team('admin'), [out(18000, { kind: 'pool', resets_at: inH(3) })])) || { text: '' }).text.endsWith(' Upgrade the plan or raise the cap on the website, or wait.'))
   check('the sentences, word for word: a team member', (notice(facts(team('member'), [out(18000, { kind: 'pool', resets_at: inH(3) })])) || { text: '' }).text.endsWith(' Ask an owner or admin of Acme Crew to upgrade the plan or raise the cap, or wait.'))
-  check('the sentences, word for word: in French', (plain(quotaNoticeText(facts(personal, [out(18000, { resets_at: inH(3) })]), fr, NOW)) || { text: '' }).text.endsWith(' Passe \u00e0 une formule sup\u00e9rieure pour continuer maintenant, ou attends.'))
-  // The 30-day window is the one a balance lifts: a person who used it up and has no balance is told credits are the way.
+  check('the sentences, word for word: in French', (plain(quotaNoticeText(facts(personal, [out(18000, { resets_at: inH(3) })]), fr, NOW)) || { text: '' }).text.endsWith(' Prends une offre plus grande pour continuer maintenant, ou attends.'))
+  // The 30-day window is the one added budget lifts: a person who used it up and has none is told that is a way.
   const month = notice(facts(personal, [out(2592000, { resets_at: inH(100) })]))
-  check('a 30-day window used up: credits are still the way (the top-up lifts it)', month !== null && /Upgrade or add credits to go on now\.$/.test(month.text), month && month.text)
+  check('a 30-day window used up: adding budget is a way (the top-up lifts it)', month !== null && /Take a bigger plan or add budget to go on now\.$/.test(month.text), month && month.text)
   const monthAdmin = notice(facts(team('admin'), [out(2592000, { kind: 'pool', resets_at: inH(100) })]))
-  check('and for a team admin: add credits or raise the cap', monthAdmin !== null && /Add credits or raise the cap in Plan & Credits\.$/.test(monthAdmin.text), monthAdmin && monthAdmin.text)
+  check('and for a team admin: add budget or raise the cap', monthAdmin !== null && /Add budget or raise the cap on the website\.$/.test(monthAdmin.text), monthAdmin && monthAdmin.text)
   const monthMember = notice(facts(team('member'), [out(2592000, { kind: 'pool', resets_at: inH(100) })]))
-  check('and for a team member: ask for more credits', monthMember !== null && /Ask an owner or admin of Acme Crew for more credits\.$/.test(monthMember.text), monthMember && monthMember.text)
+  check('and for a team member: ask for more budget', monthMember !== null && /Ask an owner or admin of Acme Crew for more budget\.$/.test(monthMember.text), monthMember && monthMember.text)
   check('every one of the six sentences exists in both languages', ['quotaMoreSolo', 'quotaMoreSoloWait', 'quotaMoreAdmin', 'quotaMoreAdminWait', 'quotaMoreMember', 'quotaMoreMemberWait'].every((k) => (source.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2))
 }
 
@@ -260,16 +260,23 @@ console.log('a team with no plan (AC-02: the 402 of a plan-less team read « Req
   check('a session the server ended is said by the notice, not DSH\'s « Request quota exhausted »', /info\.r\.status === 'revoked'/.test(source) && /ended \? t\('sessionEnded'\)/.test(source))
 }
 
-console.log("a window whose limit is zero (Free, credit spent)")
+console.log("a window whose limit is zero (Free, budget spent)")
 {
   const r = notice(facts(personal, [out(2592000, { empty: true })]))
-  check("it does not promise that the allowance comes back (there is none), and it says how to go on", r !== null && r.text === "Your credit is used up \u2014 this plan has no allowance of its own. Upgrade or add credits to go on now." && !/comes back|allowance is used/.test(r.text), r && r.text)
+  check("it does not promise that the allowance comes back (there is none), and it says how to go on", r !== null && r.text === "Your budget is used up \u2014 this plan includes none each month. Take a bigger plan or add budget to go on now." && !/comes back|allowance is used/.test(r.text), r && r.text)
   const f = plain(quotaNoticeText(facts(personal, [out(2592000, { empty: true })]), fr, NOW))
-  check("in French, with \u00ab tu \u00bb", f !== null && /^Ton cr\u00e9dit est utilis\u00e9/.test(f.text) && !/revient/.test(f.text), f && f.text)
+  check("in French, with \u00ab tu \u00bb", f !== null && /^Ton budget est fini/.test(f.text) && !/revient/.test(f.text), f && f.text)
   const real = notice(facts(personal, [out(2592000, { resets_at: inH(72) })]))
   check("a used-up window with a real limit still says when it comes back", real !== null && /it comes back in about 3 days\./.test(real.text), real && real.text)
   const team = notice(facts({ id: "w2", name: "Acme Crew", role: "admin", personal: false }, [out(2592000, { kind: "pool", empty: true })]))
   check("a team pool is not changed by the flag", team !== null && /comes back/.test(team.text), team && team.text)
+  const cap = notice(facts({ id: "w2", name: "Acme Crew", role: "member", personal: false }, [out(86400, { empty: true, scope: "team" })]))
+  check("a team admin's cap of nothing says it was set there, not that a credit ran out", cap !== null && cap.text.startsWith("A cap set in Acme Crew gives you no allowance.") && !/credit is used up|comes back/.test(cap.text), cap && cap.text)
+  check("no meter for a window of nothing: « 100 % » would say something was used up", quotaMeterOf(facts(personal, [out(2592000, { empty: true })]), t, NOW) === null
+    && quotaMeterOf(facts(personal, [win(2592000, 100, { empty: true, lifted: true })]), t, NOW) === null)
+  const beside = quotaMeterOf(facts(personal, [out(2592000, { empty: true }), win(18000, 40)]), t, NOW)
+  check("a window that has something in it is still drawn beside one that has nothing", beside !== null && beside.percent === 40, beside && JSON.stringify(beside))
+  check("calls paid from the credit: nothing says « 100 % of your allowance is used »", notice(facts(personal, [win(2592000, 100, { empty: true, lifted: true })])) === null)
 }
 
 console.log('a failed payment on a personal space')

@@ -944,9 +944,32 @@ let healthyGateText = null
   const kid = await run('kid-of-door', 'mcp__gmail__send_email')
   ok('a sub-agent of such a task is asked too', kid !== null && kid.kind === 'ask' && /outside assistant/.test(kid.reason))
 
+  // A task from an outside assistant stays with Kaby and in its folder (door-gate.mjs).
+  const call = (agentId, name, args = {}) => hook({ name, arguments: args, agent: { id: agentId } }, async () => 'next')
+  for (const worker of ['subagent_claude_code', 'subagent_codex', 'subagent_antigravity', 'subagent_gemini']) {
+    const r = await call('door-1', worker)
+    ok('an outside worker is refused in such a task: ' + worker, r !== null && r.kind === 'deny' && /stays with Kaby/.test(r.reason), JSON.stringify(r))
+  }
+  eq('...and in its sub-agents', (await call('kid-of-door', 'subagent_codex')).kind, 'deny')
+  eq('Kaby\'s own sub-agents are not refused', [await call('door-1', 'subagent'), await call('door-1', 'subagent_fork')], ['next', 'next'])
+  eq('the task cannot move to another folder', [(await call('door-1', 'enter_worktree')).kind, (await call('door-1', 'exit_worktree')).kind], ['deny', 'deny'])
+  for (const [name, french] of [['relancer_dsh', /redémarrer Kybernos/], ['site_publish', /mettre une page en ligne/], ['cua_run_code', /agir sur tout cet ordinateur/], ['shop_define', /ta boutique/],
+    ['connections_execute', /application connectée/], ['cloud_computer_task', /ordinateur cloud/], ['workflow', /script/], ['plugin_manager', /plugins/]]) {
+    const r = await call('door-1', name)
+    const shown = JSON.stringify(r?.displayReason ?? '')
+    ok('what leaves the folder or the computer waits for the person, in plain words: ' + name, r !== null && r.kind === 'ask' && /^Task from an outside assistant: /.test(r.reason) && french.test(shown) && !shown.includes(name), JSON.stringify(r))
+  }
+  eq('looking at what a dashboard share would hold is not asked', [await call('door-1', 'dashboard_share', {}), await call('door-1', 'dashboard_share', { action: 'check' })], ['next', 'next'])
+  eq('...sharing it is', (await call('door-1', 'dashboard_share', { action: 'publish' })).kind, 'ask')
+  eq('...also when the arguments arrive as text', (await call('door-1', 'dashboard_share', '{"action":"publish"}')).kind, 'ask')
+  eq('the work in the folder is never asked', await Promise.all(['bash', 'write', 'edit', 'create_deck', 'create_image', 'memory_write', 'automation_suggest', 'terminal_open'].map((n) => call('door-1', n))), Array(8).fill('next'))
+  ok('the seam says which sessions are such tasks', typeof seam.isDoor === 'function' && seam.isDoor('door-1') === true && seam.isDoor('kid-of-door') === true && seam.isDoor('chat-by-hand') === false && seam.isDoor(undefined) === false && seam.isDoor(42) === false)
+  eq('a chat of the person keeps its workers and is not asked', [await call('chat-by-hand', 'subagent_claude_code'), await call('chat-by-hand', 'relancer_dsh'), await call('chat-by-hand', 'enter_worktree')], ['next', 'next', 'next'])
+
   // Without `options.door` the card keeps its automation wording.
   door.services.sessions.get = (id) => (id === 'auto-1' ? { id, header: {} } : undefined)
   ok('a session begun without the door option keeps the automation wording', seam.begin('auto-1').ok === true && /^Automation run: /.test((await run('auto-1', 'mcp__gmail__send_email')).reason))
+  eq('an automation run is not a task of an outside assistant', [seam.isDoor?.('auto-1'), await run('auto-1', 'subagent_claude_code')], [false, 'next'])
   note('ask-first-seam', 'seen')
   door.server.close()
 }

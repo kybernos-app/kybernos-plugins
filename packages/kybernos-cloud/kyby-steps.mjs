@@ -3,10 +3,13 @@
 // is a name and never a content: the file a call writes, the skill it opens, the description a team member was given, the model of a picture, the first word of a command.
 // A team member is « Agent n » (n = the order in which the agents make their first call): the engine does not say which description a session was made for, and a name guessed from the order
 // was measured wrong on a real task (the Designer's picture was shown as the Strategist's). The names the team was given are not lost: the `subagent` line of the task carries each description.
+// A patch that touches several files makes one line for each.
 // What a line never carries: a command beyond its first word, a file's text, a search query, an address, a prompt, a message. The lines go to the platform as events of the task (the runner
 // posts them), where only the person who made the task reads the labels.
 //
 // Pure: `createStepLog()` holds one task's lines; the host decides when to note one.
+
+import { patchOps } from './patch-files.mjs'
 
 /** The most lines kept for one task; the next ones are counted, not kept. */
 export const MAX_STEPS = 150
@@ -40,6 +43,16 @@ const arg = (args, ...names) => {
   return undefined
 }
 
+/** The files an `apply_patch` call touches: a moved one is the one at its new name, a deleted one is not written. */
+const patchFiles = (args) => patchOps(arg(args, 'input', 'patch')).map((op) => ({ path: op.to ?? op.path, written: op.kind !== 'delete' }))
+const patchLine = (file) => ({ tool: 'apply_patch', label: baseName(file.path), ...(file.written ? { path: clean(file.path, 200) } : {}) })
+
+/** The lines a call becomes: one, or one for each file of an `apply_patch`. */
+const describeLines = (name, args) => {
+  const files = clean(String(name || ''), 60).toLowerCase() === 'apply_patch' ? patchFiles(args) : []
+  return files.length === 0 ? [describeCall(name, args)] : files.map(patchLine)
+}
+
 /**
  * The line a call becomes: `{ tool, label, path? }`. `tool` is a closed code (the tool's own name); `label` is a name, at most 80 characters, or empty; `path` is only given for a call that
  * writes a file, the file's own path, so that the door can say which files the task made.
@@ -50,6 +63,11 @@ export function describeCall (name, args) {
   let label = ''
   let path
   switch (tool) {
+    case 'apply_patch': {
+      const [file] = patchFiles(args)
+      if (file !== undefined) return patchLine(file)
+      break
+    }
     case 'write':
     case 'edit':
     case 'multi_edit': {
@@ -101,10 +119,11 @@ export function createStepLog () {
     /**
      * One call. `agentId` is the session that made it, `rootId` the task's own session (the one that was asked): a call of another session is a team member's, « Agent n » in the order the agents
      * make their first call (never a name taken from a description: which description a session was made for is not known here).
+     * Gives back the first line it kept, or null.
      */
     note (agentId, rootId, name, args) {
-      const line = describeCall(name, args)
-      if (QUIET.has(line.tool)) return null
+      const lines = describeLines(name, args)
+      if (QUIET.has(lines[0].tool)) return null
       let agent = 0
       let who = 'Kaby'
       if (typeof agentId === 'string' && agentId !== rootId) {
@@ -118,10 +137,14 @@ export function createStepLog () {
         agent = known.n
         who = known.who
       }
-      const step = { agent, who, tool: line.tool, ...(line.label === '' ? {} : { label: line.label }), ...(line.path === undefined ? {} : { path: line.path }) }
-      if (steps.length >= MAX_STEPS) { dropped += 1; return null }
-      steps.push(step)
-      return step
+      let first = null
+      for (const line of lines) {
+        if (steps.length >= MAX_STEPS) { dropped += 1; continue }
+        const step = { agent, who, tool: line.tool, ...(line.label === '' ? {} : { label: line.label }), ...(line.path === undefined ? {} : { path: line.path }) }
+        steps.push(step)
+        if (first === null) first = step
+      }
+      return first
     },
     /** The lines from number `from` on, and how many there are. */
     since (from) {

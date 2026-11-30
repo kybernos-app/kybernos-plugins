@@ -307,13 +307,24 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    /** Pure. Is this the locked card of something in development? Locked unless a developer switched it on by command (`voulu`), or the profile still runs its bundle. */
+    const verrouillee = (m, bundle) => m.experimental === true && m.voulu !== true && !(bundle != null && bundle.enabled === true)
+    /** Pure. On this machine: a bundle the profile holds, or a switch of the core (no bundle) that is on. */
+    const estInstalle = (m, installes) => (m.fonction === true ? m.voulu === true : installes.has(m.nom) && !verrouillee(m, installes.get(m.nom)))
+    /** Pure. Can be installed from here: not on this machine, not locked, and something there is to install. */
+    const estDisponible = (m, installes) => m.fonction !== true && !installes.has(m.nom) && !verrouillee(m, null)
+    /** Pure. Does this entry come from the signed release? A module only this copy knows, and a part of the core, never do. */
+    const signe = (m, source) => source === 'signe' && m.local !== true && m.fonction !== true
+
     /**
      * Pure. The state a card shows:
-     *   busy · pending · available · safe · update · active · off
+     *   busy · pending · experimental · available · safe · update · active · off
      */
     const etatCarte = ({ module: m, bundle, occupe, enAttente, securite }) => {
       if (occupe === true) return 'busy'
       if (enAttente === true) return 'pending'
+      if (verrouillee(m, bundle)) return 'experimental'
+      if (m.fonction === true) return 'active'
       if (bundle == null) return 'available'
       if (securite === true && m.socle !== true && bundle.enabled !== true) return 'safe'
       if (typeof bundle.version === 'string' && comparerVersions(bundle.version, m.version) < 0) return 'update'
@@ -325,9 +336,11 @@ window.__ModuleLoader__.load({
 
     /**
      * Pure. The maturity chip of a module: `{ cle, libelle, aide }` (`libelle` and `aide` are [fr, en] pairs), or null for a stable module (the catalogue then carries no `maturite`).
-     * Anything but 'alpha' or 'beta' is read as stable: a tag this page does not know is never drawn.
+     * Anything but 'alpha' or 'beta' is read as stable: a tag this page does not know is never drawn. A module in development (`experimental`) shows that instead.
      */
     const etapeModule = (m) => {
+      // In development says more than any maturity tag, and stays on the card once a developer has switched it on.
+      if (m !== null && m !== undefined && m.experimental === true) return { cle: 'experimental', libelle: pair('Expérimental', 'Experimental'), aide: pair('En développement : un développeur peut l’allumer.', 'In development: a developer can switch it on.') }
       const v = m !== null && m !== undefined ? m.maturite : undefined
       if (v === 'alpha') return { cle: 'alpha', libelle: pair('Alpha', 'Alpha'), aide: pair('Alpha : en construction, il peut changer ou casser.', 'Alpha: still being built, it may change or break.') }
       if (v === 'beta') return { cle: 'beta', libelle: pair('Bêta', 'Beta'), aide: pair('Bêta : il fonctionne, on le peaufine encore.', 'Beta: it works, we are still polishing it.') }
@@ -344,6 +357,9 @@ window.__ModuleLoader__.load({
       return compat.horsZone === true ? 'hors' : 'ok'
     }
 
+    /** Pure. Does this module have an update to offer? A locked card offers nothing, whatever its switched-off bundle holds. */
+    const aMettreAJour = (m, b) => b !== undefined && typeof b.version === 'string' && comparerVersions(b.version, m.version) < 0 && !verrouillee(m, b)
+
     /** Pure. Filter + search. `filtre` is all | featured | installed | available | updates; `famille` ('' = every family).
      *  It keeps the order it is given, except Featured, which follows the catalogue's rank (`vedette`). `installes` is a
      *  Map name → bundle. */
@@ -356,10 +372,10 @@ window.__ModuleLoader__.load({
           if (hay.indexOf(q) < 0) return false
         }
         const b = installes.get(m.nom)
-        if (filtre === 'featured') return typeof m.vedette === 'number'
-        if (filtre === 'installed') return b !== undefined
-        if (filtre === 'available') return b === undefined
-        if (filtre === 'updates') return b !== undefined && typeof b.version === 'string' && comparerVersions(b.version, m.version) < 0
+        if (filtre === 'featured') return typeof m.vedette === 'number' && !verrouillee(m, b)
+        if (filtre === 'installed') return estInstalle(m, installes)
+        if (filtre === 'available') return estDisponible(m, installes)
+        if (filtre === 'updates') return aMettreAJour(m, b)
         return true
       })
       return filtre === 'featured' ? out.slice().sort((x, y) => x.vedette - y.vedette) : out
@@ -749,6 +765,7 @@ window.__ModuleLoader__.load({
       '.kbsu-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}',
       '.kbsu-chip.fam{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-weight:500}',
       // Maturity: alpha is the warm tint, beta an outline; written in sentence case (guard A1-16). Both are labels: they never carry a click.
+      '.kbsu-chip.stage-experimental{border:1px dashed var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}',
       '.kbsu-chip.stage-alpha{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-state-warn-primary)}',
       '.kbsu-rowname b .kbsu-chip{margin-inline-start:8px;vertical-align:middle;height:18px;padding:0 6px}',
       '.kbsu-chip.stage-beta{border:1px solid var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-secondary)}',
@@ -762,13 +779,18 @@ window.__ModuleLoader__.load({
       '.kbsu-card{display:flex;flex-direction:column;gap:9px;padding:18px;border-radius:18px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0}',
       '.kbsu-card.open{grid-column:1/-1}',
       '.kbsu-card.dim{opacity:.85}',
+      // The locked card of something in development: faded, dashed, its chip and its sentence kept readable.
+      '.kbsu-card.exp,.kbsu-row.exp{border-style:dashed;background:transparent}',
+      '.kbsu-card.exp .kbsu-ico,.kbsu-row.exp .kbsu-ico,.kbsu-fiche.exp .kbsu-ico,.kbsu-card.exp .kbsu-chip.fam,.kbsu-fiche.exp .kbsu-chip.fam{filter:grayscale(1);opacity:.45}',
+      '.kbsu-card.exp .kbsu-name b,.kbsu-card.exp .kbsu-promise,.kbsu-row.exp .kbsu-rowname b,.kbsu-row.exp .kbsu-rowname .kbsu-promise,.kbsu-row.exp .kbsu-famtag{color:var(--dsw-alias-label-tertiary)}',
+      '.kbsu-card.exp .kbsu-sw,.kbsu-row.exp .kbsu-sw,.kbsu-fiche .kbsu-sw[data-verrou]{opacity:.45;cursor:not-allowed}',
       '.kbsu-top{display:flex;gap:12px;align-items:center}',
       // The module's artwork: a glyph on a tile coloured by its family (--c).
       // The tile is the web Plugins page's: a diagonal gradient (--from, --to), 24% corners, its SVG on a 64 grid filling it.
       '.kbsu-ico{width:40px;height:40px;border-radius:24%;background:linear-gradient(135deg,var(--from),var(--to));overflow:hidden;display:block;flex:none}',
       '.kbsu-ico svg{width:100%;height:100%;display:block}.kbsu-ico.card{width:56px;height:56px}.kbsu-ico.mid{width:64px;height:64px}.kbsu-ico.big{width:84px;height:84px}',
       // Use the room Settings gives: its own rule caps every section at 720px, a module grid has no reason to wait in a column.
-      '[class$="_options"] [data-slot="settings.section"]>.kbsu{max-width:none}',
+      '[class$="_options"] [data-slot="settings.section"] .kbsu{max-width:none}',
       // Actions that wait for a hover (or the keyboard): the module's own Settings page and its page.
             '.kbsu-acts{display:flex;gap:6px;margin-inline-start:auto;opacity:0;transition:opacity .15s;pointer-events:none}',
       '.kbsu-card:hover .kbsu-acts,.kbsu-card:focus-within .kbsu-acts,.kbsu-row:hover .kbsu-rowacts,.kbsu-row:focus-within .kbsu-rowacts{opacity:1;pointer-events:auto}',
@@ -812,10 +834,10 @@ window.__ModuleLoader__.load({
       '.kbhp-head>.kbhp-wrap,.kbhp-tail,.kbhp-nhead{vertical-align:middle;margin-inline-start:8px}',
       // The same place on a page of DSH itself: a span put inside the page's own title (see findNativeHead).
       '.kbhp-tail,.kbhp-nhead{display:inline-block;font-size:12.5px;font-weight:400;letter-spacing:normal;line-height:normal}',
-      '.kbhp-wrap .kbhp-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}',
-      '.kbhp-wrap .kbhp-btn:hover,.kbhp-wrap .kbhp-btn[aria-expanded="true"]{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}',
-      '.kbhp-wrap .kbhp-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '.kbhp-q{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}',
+      '.kbhp-wrap .kbhp-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}',
+      '.kbhp-wrap .kbhp-btn:hover,.kbhp-wrap .kbhp-btn[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}',
+      '.kbhp-wrap .kbhp-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
+      '.kbhp-q{font-size:16px;font-weight:600;line-height:1}',
       '.kbhp-pop{box-sizing:border-box;position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:60;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow-y:auto;padding:16px 18px;border-radius:18px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);text-align:start;white-space:normal;font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.5;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);box-shadow:0 16px 44px rgba(0,0,0,.42);display:flex;flex-direction:column;gap:12px}',
       // The ✕ sits at the card's top corner: the title leaves room for it.
       '.kbhp-pop h4{margin:0;padding-inline-end:30px;font-size:17px;font-weight:700}',
@@ -1724,9 +1746,11 @@ window.__ModuleLoader__.load({
         const fullOrder = effectiveOrder(modules, order)
         const custom = isCustomOrder(modules, order)
         const visibles = filtrer({ modules: applyOrder(modules, order), filtre, requete, installes, famille })
-        const nbInstalles = modules.filter((m) => installes.has(m.nom)).length
-        const nbVedettes = modules.filter((m) => typeof m.vedette === 'number').length
-        const nbMaj = modules.filter((m) => { const b = installes.get(m.nom); return b !== undefined && typeof b.version === 'string' && comparerVersions(b.version, m.version) < 0 }).length
+        const nbInstalles = modules.filter((m) => estInstalle(m, installes)).length
+        const nbDisponibles = modules.filter((m) => estDisponible(m, installes)).length
+        const nbVerrouillees = modules.filter((m) => verrouillee(m, installes.get(m.nom))).length
+        const nbVedettes = modules.filter((m) => typeof m.vedette === 'number' && !verrouillee(m, installes.get(m.nom))).length
+        const nbMaj = modules.filter((m) => aMettreAJour(m, installes.get(m.nom))).length
         const nbEnAttente = Object.keys(enAttente).length
         const idPlugin = typeof detail === 'string' && detail.indexOf('plugin:') === 0 ? detail.slice(7) : null
         const enPlugins = filtre === 'plugins'
@@ -1739,7 +1763,34 @@ window.__ModuleLoader__.load({
         const note = (id, texte) => setNotes((n) => ({ ...n, [id]: texte }))
         const occuper = (id, v) => setOccupes((o) => { const c = { ...o }; if (v) c[id] = true; else delete c[id]; return c })
 
+        // A switch of the core (no bundle) that a developer switched on: the panel only switches it off, and the restart applies it.
+        const eteindreFonction = async (m) => {
+          note(m.id, null); occuper(m.id, true)
+          const r = await post('/kybernos-hub/module', { id: m.id, action: 'desactiver' })
+          occuper(m.id, false)
+          if (r.ok !== true) { note(m.id, kt('Impossible d’enregistrer le choix : ', 'Could not save the choice: ') + (r.error || '')); return }
+          setEnAttente((a) => ({ ...a, ['eteint:' + m.id]: true })); recharger()
+        }
+
+        // In development: the host refuses to switch it back on once it is off, so the bundle goes first and the choice is saved after it
+        // (nothing to undo on the host).
+        const basculerExperimental = async (m, bundle) => {
+          const voulu = bundle.enabled !== true
+          note(m.id, null); occuper(m.id, true)
+          try {
+            await mgr.setBundleEnabled(m.nom, voulu)
+            const r = await post('/kybernos-hub/module', { id: m.id, action: voulu ? 'activer' : 'desactiver' })
+            if (r.ok !== true) {
+              await mgr.setBundleEnabled(m.nom, !voulu)
+              note(m.id, kt('Impossible d’enregistrer le choix : ', 'Could not save the choice: ') + (r.error || ''))
+            }
+          } catch (e) { note(m.id, String(e && e.message ? e.message : e)) }
+          occuper(m.id, false); recharger()
+        }
+
         const basculer = async (m, bundle) => {
+          if (m.fonction === true) return eteindreFonction(m)
+          if (m.experimental === true) return basculerExperimental(m, bundle)
           const voulu = bundle.enabled !== true
           note(m.id, null); occuper(m.id, true)
           const r = await post('/kybernos-hub/module', { id: m.id, action: voulu ? 'activer' : 'desactiver' })
@@ -1820,6 +1871,11 @@ window.__ModuleLoader__.load({
             parts.statut = h('span', { className: 'kbsu-st', title: compact ? long : undefined }, ic('refresh', 'spin'), compact ? kt('Installation…', 'Installing…') : long)
           } else if (etat === 'pending') {
             parts.statut = h('span', { className: 'kbsu-st ok' }, ic('check'), kt('Actif après relance', 'Active after restart'))
+          } else if (etat === 'experimental') {
+            // No install button, a switch that does not move: only a developer's command switches it on (docs/dev/plugins-in-development.md).
+            const long = kt('En développement : un développeur peut l’allumer', 'In development: a developer can switch it on')
+            parts.statut = h('span', { className: 'kbsu-st', 'data-kb': 'suite-experimental', title: compact ? long : undefined }, compact ? kt('En développement', 'In development') : long)
+            parts.sw = h('button', { type: 'button', className: 'kbsu-sw', 'data-verrou': 'experimental', role: 'switch', 'aria-checked': 'false', 'aria-label': libelleInterrupteur(false, m), title: long, disabled: true }, h('i'))
           } else if (etat === 'available') {
             parts.statut = h('span', { className: 'kbsu-st' }, kt('Non installé', 'Not installed'))
             parts.install = h('button', { type: 'button', className: 'kbsu-btn sm', onClick: () => installer(m) }, kt('Installer', 'Install'))
@@ -1832,7 +1888,7 @@ window.__ModuleLoader__.load({
             const libelle = actif ? (compact && m.socle === true ? kt('Socle', 'Base') : kt('Actif', 'Active')) : etat === 'safe' ? kt('Désactivé par le mode sans échec', 'Off in safe mode') : kt('Désactivé', 'Off')
             parts.statut = h('span', { className: 'kbsu-st ' + (actif ? 'ok' : etat === 'safe' ? 'warn' : '') }, actif ? ic('check') : etat === 'safe' ? ic('alert') : null, libelle)
             if (comp !== null) parts.reglages = h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'aria-expanded': estOuvert ? 'true' : 'false', onClick: () => setOuvert(estOuvert ? null : m.id) }, kt('Paramètres', 'Settings'))
-            parts.sw = h('button', { type: 'button', className: 'kbsu-sw' + (actif ? ' on' : ''), role: 'switch', 'aria-checked': actif ? 'true' : 'false', 'aria-label': libelleInterrupteur(actif, m), title: verrou ? kt('Socle : toujours actif', 'Base: always on') : '', disabled: verrou || mgr === null, onClick: () => basculer(m, bundle) }, h('i'))
+            parts.sw = h('button', { type: 'button', className: 'kbsu-sw' + (actif ? ' on' : ''), role: 'switch', 'aria-checked': actif ? 'true' : 'false', 'aria-label': libelleInterrupteur(actif, m), title: verrou ? kt('Socle : toujours actif', 'Base: always on') : '', disabled: verrou || (mgr === null && m.fonction !== true), onClick: () => basculer(m, bundle) }, h('i'))
           }
           return parts
         }
@@ -1864,7 +1920,7 @@ window.__ModuleLoader__.load({
         const carte = (m, vedette) => {
           const p = cardParts(m, false)
           const version = 'v' + (p.bundle !== null && typeof p.bundle.version === 'string' ? p.bundle.version : m.version)
-          return h('article', { key: m.id, className: 'kbsu-card' + (vedette ? ' kbsu-vedette' : '') + (p.estOuvert ? ' open' : '') + (p.etat === 'safe' ? ' dim' : ''), 'data-kb': 'suite-card', 'data-id': m.id, 'data-etat': p.etat, tabIndex: 0, 'aria-label': titreDe(m) + ', ' + kt('ouvrir sa page', 'open its page'), onClick: ouvrirFiche(m.id), onKeyDown: clavierFiche(m.id) },
+          return h('article', { key: m.id, className: 'kbsu-card' + (vedette ? ' kbsu-vedette' : '') + (p.estOuvert ? ' open' : '') + (p.etat === 'safe' ? ' dim' : '') + (p.etat === 'experimental' ? ' exp' : ''), 'data-kb': 'suite-card', 'data-id': m.id, 'data-etat': p.etat, tabIndex: 0, 'aria-label': titreDe(m) + ', ' + kt('ouvrir sa page', 'open its page'), onClick: ouvrirFiche(m.id), onKeyDown: clavierFiche(m.id) },
             h('div', { className: 'kbsu-top' }, artwork(m, p.fam, vedette ? 'mid' : 'card'), h('div', { className: 'kbsu-name' },
               vedette && m.accroche ? h('div', { className: 'kbsu-tag' }, kt(m.accroche.fr, m.accroche.en)) : null,
               h('b', null, titreDe(m)), h('small', { title: m.id }, kt('par Kybernos · ', 'by Kybernos · ') + version))),
@@ -1901,8 +1957,9 @@ window.__ModuleLoader__.load({
                 m.aide.good ? h('p', { className: 'kbsu-good' }, kt(m.aide.good.fr, m.aide.good.en)) : null,
                 adresseAide(m.aide.url, rawLang()) !== null ? h('p', { className: 'kbsu-where' }, h('a', { className: 'kbhp-link', 'data-kb': 'suite-aide-link', href: adresseAide(m.aide.url, rawLang()), target: '_blank', rel: 'noopener noreferrer' }, kt('Lire l’article', 'Read the article'), ' ↗')) : null) : null,
               Array.isArray(m.notes) && m.notes.length > 0 ? h('div', null, h('h5', { style: { marginBottom: 10 } }, kt('Nouveautés de la version ', 'What’s new in ') + m.version), h('ul', { className: 'kbsu-ticks' }, m.notes.map((nt, i) => h('li', { key: i }, kt(nt.fr, nt.en))))) : null,
-              m.socle ? h('p', { className: 'kbsu-st' }, kt('Fait partie du socle : il est livré sur chaque poste et ne s’éteint pas.', 'Part of the base: it ships on every machine and cannot be switched off.')) : null)
-          return h('div', { className: 'kbsu-fiche', 'data-kb': 'suite-fiche', 'data-id': m.id, style: { display: 'flex', flexDirection: 'column', gap: 14 } },
+              m.socle ? h('p', { className: 'kbsu-st' }, kt('Fait partie du socle : il est livré sur chaque poste et ne s’éteint pas.', 'Part of the base: it ships on every machine and cannot be switched off.')) : null,
+              m.experimental ? h('p', { className: 'kbsu-st', 'data-kb': 'suite-experimental-note' }, kt('Expérimental : encore en développement. Un développeur l’allume par commande (docs/dev/plugins-in-development.md) ; cette page ne le fait pas.', 'Experimental: still in development. A developer switches it on by command (docs/dev/plugins-in-development.md); this page does not.')) : null)
+          return h('div', { className: 'kbsu-fiche' + (p.etat === 'experimental' ? ' exp' : ''), 'data-kb': 'suite-fiche', 'data-id': m.id, style: { display: 'flex', flexDirection: 'column', gap: 14 } },
             h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-retour', onClick: () => setDetail(null) }, ic('back'), 'Kybernos Suite'), h('span', null, '/'), h('span', null, titreDe(m))),
             h('section', { className: 'kbsu-hero' }, artwork(m, p.fam, 'big'),
               h('div', { className: 'kbsu-htitle' }, h('h4', null, titreDe(m)), h('p', null, accroche), h('div', { className: 'kbsu-badges' }, chipFamille(p.fam), chipEtape(m), p.statut, chipCompat(true))),
@@ -1917,7 +1974,7 @@ window.__ModuleLoader__.load({
                   h('dt', null, kt('Famille', 'Family')), h('dd', null, kt(p.fam.fr, p.fam.en)),
                   h('dt', null, kt('Poids', 'Size')), h('dd', null, tailleTexte(m.poids_ko)),
                   h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),
-                  h('dt', null, 'Source'), h('dd', null, suite.catalogue.source === 'signe' ? kt('Catalogue signé', 'Signed catalogue') : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))))
+                  h('dt', null, 'Source'), h('dd', null, signe(m, suite.catalogue.source) ? kt('Catalogue signé', 'Signed catalogue') : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))))
         }
 
         // ── Reordering (list view). The order is saved after every change, in this browser only.
@@ -1975,7 +2032,7 @@ window.__ModuleLoader__.load({
 
         const row = (m, i, n) => {
           const p = cardParts(m, true)
-          const cls = 'kbsu-row' + (p.estOuvert ? ' open' : '') + (p.etat === 'safe' ? ' dim' : '') + (dragId === m.id ? ' dragging' : '') + (dropAt !== null && dropAt.id === m.id ? (dropAt.before ? ' drop-before' : ' drop-after') : '')
+          const cls = 'kbsu-row' + (p.estOuvert ? ' open' : '') + (p.etat === 'safe' ? ' dim' : '') + (p.etat === 'experimental' ? ' exp' : '') + (dragId === m.id ? ' dragging' : '') + (dropAt !== null && dropAt.id === m.id ? (dropAt.before ? ' drop-before' : ' drop-after') : '')
           return h('li', { key: m.id, className: cls, 'data-kb': 'suite-row', 'data-id': m.id, 'data-etat': p.etat, draggable: !p.estOuvert, tabIndex: 0, 'aria-label': titreDe(m) + ', ' + kt('ouvrir sa page', 'open its page'), onClick: ouvrirFiche(m.id), onKeyDown: clavierFiche(m.id), onDragStart: (e) => rowDragStart(e, m.id), onDragOver: (e) => rowDragOver(e, m.id), onDragLeave: rowDragLeave, onDrop: (e) => rowDrop(e, m.id), onDragEnd: dragEnd },
             h('div', { className: 'kbsu-rowmain' },
               h('span', { className: 'kbsu-grip', draggable: true, 'data-kb': 'suite-grip', 'aria-hidden': 'true', title: kt('Glisser pour réordonner', 'Drag to reorder') }, ic('grip')),
@@ -2024,7 +2081,7 @@ window.__ModuleLoader__.load({
             tacheMaj !== null && tacheMaj.etat === 'echec' ? h('span', { className: 'kbsu-st bad', role: 'alert' }, (() => { const m = messageMiseAJour(tacheMaj); return m === null ? '' : kt(m[0], m[1]) })()) : null) : null,
           tacheMaj !== null && tacheMaj.etat !== 'echec' && tacheMaj.etat !== 'termine' ? h('div', { className: 'kbsu-relance', role: 'status', 'data-kb': 'suite-maj-en-cours' }, h('span', { className: 'kbsu-st' }, ic('refresh', 'spin'), (() => { const m = messageMiseAJour(tacheMaj); return m === null ? '' : kt(m[0], m[1]) })())) : null,
           nbEnAttente > 0 ? h('div', { className: 'kbsu-relance', role: 'status' },
-            h('span', null, h('b', null, nbEnAttente + (nbEnAttente > 1 ? kt(' changements en attente. ', ' changes pending. ') : kt(' changement en attente. ', ' change pending. '))), enAttente.__suite === true ? kt('La suite est installée. Relance Kybernos pour l’activer.', 'The suite is installed. Restart Kybernos to turn it on.') : kt('Relance Kybernos pour les activer.', 'Restart Kybernos to turn them on.')),
+            h('span', null, h('b', null, nbEnAttente + (nbEnAttente > 1 ? kt(' changements en attente. ', ' changes pending. ') : kt(' changement en attente. ', ' change pending. '))), enAttente.__suite === true ? kt('La suite est installée. Relance Kybernos pour l’activer.', 'The suite is installed. Restart Kybernos to turn it on.') : Object.keys(enAttente).some((k) => k.indexOf('eteint:') === 0) ? kt('Relance Kybernos pour appliquer.', 'Restart Kybernos to apply.') : kt('Relance Kybernos pour les activer.', 'Restart Kybernos to turn them on.')),
             relance === 'running' ? h('span', { className: 'kbsu-st' }, ic('refresh', 'spin'), kt('Relance en cours… la page va se recharger.', 'Restarting… the page will reload.'))
               : confirmerRelance ? h('span', { className: 'kbsu-right' }, h('span', { className: 'kbsu-st warn' }, kt('Les sessions en cours seront interrompues, puis reprises.', 'Running sessions will be interrupted, then resumed.')),
                 h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: relancer }, kt('Relancer maintenant', 'Restart now')),
@@ -2035,7 +2092,7 @@ window.__ModuleLoader__.load({
           mgr === null ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
           detail !== null ? null : h('div', { className: 'kbsu-bar' },
             h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
-              segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), modules.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), modules.length - nbInstalles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
+              segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), modules.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
             h('label', { className: 'kbsu-search' }, ic('search'), h('input', { type: 'search', value: requete, placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') } })),
             h('span', { className: 'kbsu-right' },
               filtre === 'featured' ? null : h('div', { className: 'kbsu-seg view', role: 'group', 'aria-label': kt('Affichage', 'View') },
@@ -2045,7 +2102,7 @@ window.__ModuleLoader__.load({
           detail !== null ? null : (enPlugins ? h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · faits par d’autres, des données seulement', ' on · made by other people, data only')),
             h('span', { className: 'kbsu-st' }, kt('Aucun ne peut empêcher Kybernos de démarrer.', 'None of them can stop Kybernos from starting.'))) : h('div', { className: 'kbsu-subbar' },
-            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + (modules.length - nbInstalles) + kt(' disponibles', ' available') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
+            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
             h('span', { className: 'kbsu-st' + (custom && !orderSaved ? ' warn' : ''), 'data-kb': 'suite-order-status' }, orderLine))),
           h('div', { className: 'kbsu-sr', role: 'status', 'aria-live': 'polite' }, announce),
           detail === null && enPlugins ? h(Plugins.Liste, { registre, brouillons, installes, requete, vue: view, mgr, ouvrir: ouvrirPlugin, ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
@@ -2295,6 +2352,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, filtrer, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })

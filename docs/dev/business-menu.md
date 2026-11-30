@@ -45,14 +45,14 @@ The page component receives `{ sessionId, toolbar }`. `window.__KB_OPEN__.views`
 
 ## 3. Templates reach Apps through a door, not a menu row
 
-Sector templates are not a page of the menu: the Apps page asks `window.__KB_TEMPLATES__` (block `<kb-templates-seam>`, built on the theme machinery of Settings › Templates):
+Sector templates are not a page of the menu: the Apps page asks `window.__KB_TEMPLATES__` (block `<kb-templates-seam>`, built on the theme machinery of Settings › More themes):
 
 - `list()` answers `[{ id, name, line, tag, extras, tables, have, appId? }]`, one per shipped template that brings a database; `[]` on any failure.
 - `add(id, { sample, kit })` brings the template in, runs its plan and answers `{ ok, appId?, message? }`; it never throws and is idempotent (a second call finds the same app).
 - `sample` seeds the demo rows; `kit` also ticks the skills, agent team and automations and switches on the dashboard bundle. The look and the field are never touched.
 - The template's database carries its template id as a marker (`dbs[].template` of `/kybernos-db/state`); that is how `have` and `appId` are known.
 
-The Settings › Templates page keeps working as before (its code is untouched and reachable from Settings).
+The Settings › More themes page keeps working as before (its code is untouched and reachable from Settings).
 
 ## 4. The person's arrangement
 

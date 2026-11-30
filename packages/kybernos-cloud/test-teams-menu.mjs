@@ -56,6 +56,21 @@ const FREE_PLAN = { none: false, free: true }
 const NO_PLAN = { none: true, free: true }
 const card = (o) => lib.planCardModel({ t, now: NOW, title: 'Team', planInfo: TEAM_PLAN, facts: null, ...o })
 
+console.log('a window of nothing (a limit of zero)')
+{
+  const empty = full('member', 2592000, { empty: true })
+  const rows = card({ space: team('member'), facts: facts([win('pool', 2592000, 50), empty]) }).rows
+  const mine = rows.filter((r) => r.key === 'you')[0]
+  check('the card says there is none: no percent, no « Used up », no time of return', mine !== undefined && mine.percent === null && mine.note === 'No allowance' && mine.title === 'No allowance', mine)
+  const capped = card({ space: team('member'), facts: facts([{ ...empty, scope: 'team' }]) }).rows[0]
+  check('a cap an admin set still says where', capped !== undefined && capped.percent === null && capped.note.startsWith('No allowance') && capped.note.length > 'No allowance'.length, capped)
+  const row = lib.spaceRowOf(personalSpace, { t, activeId: 'p', facts: { usage: [empty] } })
+  check('the list of spaces draws no percent for it', row.percent === null && row.level === 'ok', row)
+  const frRow = card({ t: fr, space: team('member'), facts: facts([empty]) }).rows[0]
+  check('in French', frRow !== undefined && frRow.note === 'Aucun quota', frRow)
+  check('the menu draws neither a percent nor a bar for such a row', source.includes("r.percent !== null ? h('span', { className: 'kbfp-usepct' }, r.percent + '%') : null") && source.includes('barGardee && r.percent !== null'))
+}
+
 console.log('the menu lists the spaces itself up to three, from four the top row stays « Switch team »')
 {
   check('the threshold is ONE constant, 3 (Personal + 2 teams)', lib.INLINE_SPACES_MAX === 3 && (source.match(/INLINE_SPACES_MAX = /g) || []).length === 1)
@@ -221,7 +236,7 @@ console.log('wiring in the source')
 console.log('the words, in both languages')
 {
   const keys = ['roleOwner', 'roleAdmin', 'roleMember', 'spaceMembers', 'spaceMembers1', 'spaceSwitching', 'winTeam', 'winYou', 'winAllowance', 'winLast', 'winBack', 'winFull',
-    'winPayment', 'winUsed', 'planManage', 'planAddCredits', 'cueMemory', 'cueMemoryOff', 'cueMemoryTip', 'cueMemoryOffTip', 'cueFolder', 'cuePlaceholder', 'cueHeading']
+    'winPayment', 'winUsed', 'planManage', 'planAddBudget', 'cueMemory', 'cueMemoryOff', 'cueMemoryTip', 'cueMemoryOffTip', 'cueFolder', 'cuePlaceholder', 'cueHeading']
   const frStart = source.indexOf('      fr: {')
   const enStart = source.indexOf('      en: {')
   const keysOf = (text) => new Set([...text.matchAll(/^ {8}([A-Za-z][A-Za-z0-9_]*): '/gm)].map((m) => m[1]))
@@ -263,10 +278,11 @@ console.log('the box of the account menu in a collapsed rail')
   check('a window narrower than the menu: the window\'s width less 16, never wider', tiny.width === 224 && tiny.left === 8, tiny)
   check('the menu is drawn through this rule, fixed on <body>, when the card is narrow', /railMenuBox\(anchor\.getBoundingClientRect\(\), window\.innerWidth, window\.innerHeight\)/.test(source) && /narrow: etroit === true/.test(source) && /railBox !== null \? ReactDOM\.createPortal\(menu, document\.body\)/.test(source))
   check('and on a phone: the sidebar column is a fixed box, a menu inside it stays under the page\'s dim (measured on the app, 2026-11-08)', /const anchor = \(props\.narrow === true \|\| phoneBox === true\) && props\.toggleRef !== undefined/.test(source) && /max-width: 700px\), \(max-height: 500px\) and \(pointer: coarse\)/.test(source))
-  // The dialogs of the footer (Create a team, Join with an invitation link, the cloud card, Upgrade, and the padlock sheet) are drawn on <body>: the footer slot is hidden on a phone, so a dialog
+  // The dialogs of the footer (Create a team, Join with an invitation link, the cloud card, and the padlock sheet) and the offers page are drawn on <body>: the footer slot is hidden on a phone, so a dialog
   // drawn inside it was invisible (owner's phone test, 2026-11-08: « Create a team » and « Join with an invitation link » opened nothing).
-  const scrims = source.match(/return (onBody\()?h\('div', \{ className: 'kb(c|up)-scrim'/g) || []
-  check('the five dialogs of the footer (the four above and the padlock sheet of the signed-out phone) go through onBody (a portal on <body>), none is drawn in the slot', scrims.length === 5 && scrims.every((x) => x.startsWith('return onBody(')), scrims)
+  const scrims = source.match(/return (onBody\()?h\('div', \{ className: 'kbc-scrim'/g) || []
+  check('the four dialogs of the footer (the three above and the padlock sheet of the signed-out phone) go through onBody (a portal on <body>), none is drawn in the slot', scrims.length === 4 && scrims.every((x) => x.startsWith('return onBody(')), scrims)
+  check('and so do the full pages: the offers and « My subscription »', source.includes("return onBody(h('div', { className: 'kbpay'") && source.includes("return onBody(h('div', { className: 'kbmysub'"))
   check('onBody falls back to the place it is drawn when there is no document', /const onBody = \(node\) => \{\s*try \{ if \(typeof document !== 'undefined'[^\n]*ReactDOM\.createPortal\(node, document\.body\)[^\n]*\} catch \(e\)[^\n]*\s*return node/.test(source))
 }
 

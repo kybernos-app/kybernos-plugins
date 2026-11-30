@@ -18,7 +18,7 @@ dsh web --port 3080        # opens your browser, already signed in
 No browser opened (a server, a window you closed)? Open the address that `dsh web` prints: it looks like `http://127.0.0.1:3080/?token=…`
 and carries your sign-in. The bare `http://127.0.0.1:3080/` answers 401 on purpose.
 
-Needs Node.js 24.9 or later (the newest engine in the tested range, DSH 0.2.3-alpha.2, needs 24.22.3 or later, or 26.13.1 or later: the installer checks it and says what to update). The first run opens a few welcome pages (your field, your goals, which models to use, what Kaby should know about you, how much your agents may do alone, a
+Needs Node.js 24.9 or later (the newest engine in the tested range, DSH 0.2.3-alpha.3, needs 24.22.3 or later, or 26.13.1 or later: the installer checks it and says what to update). The first run opens a few welcome pages (your field, your goals, which models to use, what Kaby should know about you, how much your agents may do alone, a
 starter kit of skills and agent teams for your field); each can be skipped and replayed from Settings. What leaves your machine, and the one switch for it: [`docs/privacy.md`](docs/privacy.md).
 The full guide (Windows, update, rollback, safe mode, the welcome pages) is [`docs/install.md`](docs/install.md).
 
@@ -26,8 +26,8 @@ The full guide (Windows, update, rollback, safe mode, the welcome pages) is [`do
 
 On your own computer, `./kybernos-install` above is all you need. To run Kybernos on a **server** other people or your own
 devices reach over the internet, put the [Kybernos Gate](packages/kybernos-gate/README.md) in front of DSH: a sign-in page
-(username and password, one login) with a reverse proxy. DSH refuses to listen on the network by itself, and it serves plugin
-routes before its own authentication, so a hosted instance should never be exposed without it.
+(username and password, one login) with a reverse proxy. DSH refuses to listen on the network by itself, and its own sign-in is
+not a login for other people (DSH before 0.2.3 serves plugin routes before it), so a hosted instance should never be exposed without the gate.
 
 **With Docker** (one image: DSH, the plugins and the gate):
 

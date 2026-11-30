@@ -20,7 +20,7 @@ import { execFile, spawn } from 'node:child_process'
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
-import { formatActiveWorkerPrompt, monterWorkers, sanitizeActiveWorker } from './workers-host.mjs'
+import { evaluateActiveWorker, formatActiveWorkerPrompt, monterWorkers, sanitizeActiveWorker } from './workers-host.mjs'
 import { harnessPath, readHarnessFile, writeHarnessFile } from './harness-store.mjs'
 import { readRunsFile, runsPath, writeRunsFile } from './runtime-router.mjs'
 
@@ -278,7 +278,11 @@ export function apply (ctx) {
     }
     if (ctx.get('webServer') !== undefined) monter(ctx.get('webServer'))
     else ctx.inject(['webServer'], (hote) => monter(hote.webServer))
-    // Inject active Composer worker delegation directive on top-level turns only (never child subagent sessions).
+    // Inject active Composer worker delegation directive on top-level turns only (never child subagent sessions), and never on a task of an outside assistant (kybernos-door): such a task stays
+    // with Kaby, and the core plugin refuses it the workers (its `kybernos.askSessions` seam says which sessions those are).
+    const isDoorSession = (agent) => {
+      try { return globalThis[Symbol.for('kybernos.askSessions')]?.isDoor?.(agent?.session?.id ?? agent?.sessionId ?? agent?.id) === true } catch { return false }
+    }
     const isChildSession = (agent) => {
       try {
         const sid = agent?.session?.id ?? agent?.sessionId ?? ''
@@ -287,6 +291,36 @@ export function apply (ctx) {
         const sess = store && typeof store.get === 'function' ? store.get(sid) : undefined
         return typeof sess?.header?.parentSession === 'string' && sess.header.parentSession !== ''
       } catch { return false }
+    }
+    const lastModelSelectionBySession = new Map()
+    const recordModelSelection = (sid) => {
+      if (typeof sid !== 'string' || sid === '') return
+      lastModelSelectionBySession.set(sid, Date.now())
+      if (lastModelSelectionBySession.size > 256) {
+        const oldest = lastModelSelectionBySession.keys().next().value
+        if (oldest !== undefined) lastModelSelectionBySession.delete(oldest)
+      }
+    }
+    // Clear active-worker.json immediately whenever a top-level session records a normal LLM model/selection event
+    // (covers /model, native picker, phone picker, or any switch outside KbModelSeat).
+    if (typeof ctx.on === 'function') {
+      try {
+        const attachModelEvent = () => ctx.on('session/event', (session, event) => {
+          try {
+            if (event?.type !== 'model/selection') return
+            const fakeAgent = { session }
+            if (isChildSession(fakeAgent) || isDoorSession(fakeAgent)) return
+            const sid = typeof session?.id === 'string' ? session.id : ''
+            recordModelSelection(sid)
+            const current = deps.lireActiveWorker()
+            if (current !== null && (!current.sessionId || sid === '' || current.sessionId === sid)) {
+              deps.ecrireActiveWorker(null)
+            }
+          } catch { /* never break session events */ }
+        })
+        if (typeof ctx.effect === 'function') ctx.effect(attachModelEvent, 'kybernos-workers: clear active worker on model switch')
+        else attachModelEvent()
+      } catch { /* optional seam */ }
     }
     const attachSystemPrompt = (sp) => {
       if (!sp || typeof sp.context !== 'function') return
@@ -297,8 +331,20 @@ export function apply (ctx) {
         required: true,
         text: (context) => {
           try {
-            if (isChildSession(context?.agent)) return ''
-            return formatActiveWorkerPrompt(deps.lireActiveWorker())
+            if (isChildSession(context?.agent) || isDoorSession(context?.agent)) return ''
+            const active = deps.lireActiveWorker()
+            if (active === null) return ''
+            const sid = context?.session?.id ?? context?.agent?.session?.id ?? context?.agent?.sessionId ?? context?.agent?.id ?? ''
+            const switchedAt = typeof sid === 'string' && sid !== '' ? lastModelSelectionBySession.get(sid) : undefined
+            const turnContext = switchedAt !== undefined ? { ...context, lastModelSelectionAt: switchedAt } : context
+            const verdict = evaluateActiveWorker(active, turnContext)
+            if (!verdict.inject) {
+              if (verdict.stale) {
+                try { deps.ecrireActiveWorker(null) } catch { /* best-effort cleanup */ }
+              }
+              return ''
+            }
+            return formatActiveWorkerPrompt(active, turnContext)
           } catch { return '' }
         }
       })

@@ -10,7 +10,7 @@
 // Exit 0 all good, 1 a check failed, 3 not run (no GUI, or not the sandbox).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, waitFor, openSettings, clickText } from './live-page.mjs'
+import { openLivePage, waitFor, openSettings, clickText, openThemeEditor } from './live-page.mjs'
 
 const shotsDir = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -84,6 +84,7 @@ try {
   const openTheme = async () => {
     const ok = await openSettings(page)
     for (const l of ['Theme', 'Thème']) { if ((await clickText(page, l)) === true) break }
+    await openThemeEditor(page)
     const there = await waitFor(page, `!!document.querySelector('[data-kb="theme-strip"]')`, 25000)
     await sleep(900)
     return ok === true && there !== null
@@ -347,7 +348,7 @@ try {
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(3500)
   const phoneOpen = await openSettings(page, { fold: 'keep' }).catch(() => false)
-  if (phoneOpen) { for (const l of ['Theme', 'Thème']) { if ((await clickText(page, l)) === true) break } }
+  if (phoneOpen) { for (const l of ['Theme', 'Thème']) { if ((await clickText(page, l)) === true) break } await openThemeEditor(page) }
   const phoneThere = await waitFor(page, `!!document.querySelector('[data-kb="theme-strip"]')`, 20000)
   await sleep(900)
   check('the page opens at 390 px', phoneThere !== null)

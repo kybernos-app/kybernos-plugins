@@ -1,5 +1,5 @@
-// Live check of the phone link, on the REAL GUI of an isolated DSH and a 390 px phone: the QR code the account menu's
-// « Phone and channels » window shows is decoded by Chrome, scanned by a second browser, approved on the computer, and the computer's own DSH
+// Live check of the phone link, on the REAL GUI of an isolated DSH and a 390 px phone: the QR code Settings › « Remote control »
+// shows is decoded by Chrome, scanned by a second browser, approved on the computer, and the computer's own DSH
 // page then runs on the phone, end to end encrypted through a stand-in relay.
 //
 //   source scripts/sandbox/env.sh && scripts/sandbox/start.sh        # an isolated instance serving this checkout
@@ -108,19 +108,22 @@ try {
   await ev(D, `(() => { const b = Array.from(document.querySelectorAll('button')).find((x) => /^Configure later$/i.test(x.textContent.trim())); if (b) b.click(); return !!b })()`)
   await sleep(500)
 
-  // 1. the profile menu's « Phone and channels » entry (the footer's own phone button is gone)
-  console.log('the account menu\'s Phone and channels window')
-  const profileRow = await ev(D, `(() => { const b = document.querySelector('[data-kb="workspace-card"] .kbfp-cardmain'); if (!b) return false; b.click(); return true })()`)
-  await sleep(600)
-  const opened = profileRow === true && await ev(D, `(() => { const e = document.querySelector('[data-kb="menu-phone"]'); if (!e) return false; e.click(); return true })()`)
-  check('the profile menu has the « Phone and channels » entry (the account card is there: the stand-in server signed this DSH in)', opened === true)
-  const windowUp = await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"]')`, 45000)
-  check('the window opens with « Add a phone » and has asked for no code by itself', windowUp === true && !(await exists(D, '[data-kb="phone-channels"] [data-kb="mobile-qr"]')))
-  check('it carries the messaging column too (Kaby\'s, or the line that says it is not there)', await exists(D, '[data-kb="phone-channels"] [data-kb="phone-channels-card"], [data-kb="phone-channels"] [data-kb="phone-channels-off"]'))
-  await click(D, '[data-kb="phone-channels"] [data-kb="mobile-pair"]')
-  const panelUp = await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-qr"] svg')`, 45000)
+  // 1. Settings › Remote control: the page opens by itself on the stand-in account and asks for no code until « Add a phone ».
+  console.log('Settings › Remote control')
+  const openRemotePage = async () => {
+    await until(D, `typeof window.__KB_SETTINGS_PAGE__ === 'function'`, 30000)
+    await ev(D, `window.__KB_SETTINGS_PAGE__(['kybernos-mobile'])`)
+    // The page draws « Loading… » until the first status poll answers: the button is awaited, not assumed.
+    return until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]')`, 45000)
+  }
+  const pageUp = await openRemotePage()
+  check('Settings › Remote control opens with « Add a phone » (the plan has the phone link: the stand-in server signed this DSH in)', pageUp === true && (await exists(D, '[data-kb="mobile-page"] [data-kb="phone-remote"]')), await text(D, '[data-kb="mobile-page"]'))
+  check('and it has asked for no code by itself', !(await exists(D, '[data-kb="mobile-page"] [data-kb="mobile-qr"]')) && (backend.pairingsAsked() === null || backend.pairingsAsked() === 0), backend.pairingsAsked())
+  await click(D, '[data-kb="mobile-page"] [data-kb="mobile-pair"]')
+  const panelUp = await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 45000)
   check('« Add a phone » shows a real QR code', panelUp === true)
-  await shot(D, '1-window')
+  await sleep(600)
+  await shot(D, '1-page')
 
   const decode = `(async () => {
     const svg = document.querySelector('[data-kb="mobile-qr"] svg')
@@ -136,24 +139,22 @@ try {
   check('Chrome decodes the QR code into the pairing link', typeof link === 'string' && new RegExp('^' + ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/__kb/#[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{80,}$').test(link), typeof link === 'string' ? link.slice(0, 80) : link)
   if (backend.pairingsAsked() !== null) check('the server was asked for exactly one pairing', backend.pairingsAsked() === 1, backend.pairingsAsked())
 
-  // 2. the window is closed (that withdraws the code nobody scanned: the server is told), and the Settings page makes the pairing the rest of this check
-  //    plays; it is the same screen, so it gives the same QR code, from « Add a phone ».
-  console.log('Settings › Phone and channels')
+  // 2. leaving the page withdraws the code nobody scanned (the server is told); coming back, « Add a phone » gives a code of its own,
+  //    which is the one the rest of this check plays.
+  console.log('leaving the page, and coming back')
   const before = backend.pairingsAsked()
-  await click(D, '[data-kb="phone-channels-close"]')
-  check('the cross closes the window', await until(D, `!document.querySelector('[data-kb="phone-channels"]')`, 8000))
-  await ev(D, `window.__kbOpenDshSettings && window.__kbOpenDshSettings()`)
-  await until(D, `document.querySelectorAll('[class*="navCell"]').length > 3`, 15000)
-  await ev(D, `(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n && e[n].key === 'kybernos-mobile' }); if (b) b.click(); return !!b })()`)
-  const pageUp = await until(D, `!!document.querySelector('[data-kb="mobile-page"]')`, 15000)
-  check('Settings › Phone and channels opens', pageUp === true)
-  check('the page has both columns and asks for no code by itself', await exists(D, '[data-kb="mobile-page"] [data-kb="phone-remote"]') && (await exists(D, '[data-kb="mobile-page"] [data-kb="phone-channels-card"]') || await exists(D, '[data-kb="mobile-page"] [data-kb="phone-channels-off"]')) && !(await exists(D, '[data-kb="mobile-page"] [data-kb="mobile-qr"]')))
-  // The page draws « Loading… » until the first status poll answers: the button is awaited, not assumed.
-  await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]')`, 15000)
+  const withdrawn = backend.pairingsWithdrawn()
+  await ev(D, `window.__KB_SETTINGS_PAGE__(['general'])`)
+  check('another Settings page takes its place', await until(D, `!document.querySelector('[data-kb="mobile-page"]')`, 8000))
+  if (withdrawn !== null) {
+    for (let i = 0; i < 40 && backend.pairingsWithdrawn() === withdrawn; i += 1) await sleep(250)
+    check('the server was told to withdraw the code nobody scanned', backend.pairingsWithdrawn() === withdrawn + 1, backend.pairingsWithdrawn())
+  }
+  check('back on the page, no code is shown until one is asked for', (await openRemotePage()) === true && !(await exists(D, '[data-kb="mobile-page"] [data-kb="mobile-qr"]')))
   await click(D, '[data-kb="mobile-page"] [data-kb="mobile-pair"]')
-  check('« Add a phone » on the page shows a QR code', await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 20000))
+  check('« Add a phone » shows a QR code again', await until(D, `!!document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-qr"] svg')`, 20000))
   await sleep(600)
-  await shot(D, '2-settings')
+  await shot(D, '2-again')
   const link2 = await ev(D, decode, 15000)
   check('and it is a pairing link of its own, which Chrome decodes', typeof link2 === 'string' && link2.startsWith(ORIGIN + '/__kb/#') && link2 !== link)
   if (before !== null) check('the server was asked for a second pairing, not more', backend.pairingsAsked() === before + 1, backend.pairingsAsked())

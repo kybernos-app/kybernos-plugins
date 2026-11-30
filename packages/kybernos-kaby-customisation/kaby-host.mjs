@@ -1,7 +1,7 @@
 // kybernos-kaby-customisation: host logic and routes, played without DSH.
 //
-// What the person decides about their assistant lives here, in one small file of the DSH home: its name, the words that describe how it
-// looks, the portrait, its voice and the face provider of its video calls. Pure functions validate and normalise; `monterKaby` mounts the
+// What the person decides about their assistant lives here, in one small file of the DSH home: its name, which face it has (a drawn character or
+// the person's picture), the words that describe that picture, the picture itself, its voice and the face provider of its video calls. Pure functions validate and normalise; `monterKaby` mounts the
 // routes over an injected `io` (a folder of named files and a clock), so test-host.mjs plays everything with no disk and no DSH.
 //
 // Nothing here calls a model, a provider or the network. The portrait is produced by the core's image route (the page asks for it) and
@@ -16,6 +16,11 @@ export const LOOK_MAX = 300
 export const PORTRAIT_MAX_BYTES = 4.5 * 1024 * 1024
 export const SAMPLE_MAX_BYTES = 10 * 1024 * 1024
 export const ROUTE = '/kybernos-kaby-customisation'
+
+/** The drawn characters a person can pick for Kaby, the classic one first (kybernos-plugin client.js draws them: KB_KABY_FACES, same ids and order; test-client.mjs keeps the two equal). */
+export const KABY_FACES = Object.freeze(['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar'])
+/** The person's own picture, a face like the others once one is kept. */
+export const OWN_FACE = 'own'
 
 /** Names that could make a message look like the platform's: refused as a whole name or as one of its words. */
 export const RESERVED = Object.freeze(['kybernos', 'claude', 'anthropic', 'openai', 'admin', 'system', 'support', 'platform'])
@@ -93,7 +98,14 @@ export function checkAudio (dataUrl) {
 
 // ── the profile ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const emptyProfile = () => ({ v: 1, name: DEFAULT_NAME, look: '', portrait: null, voice: { pick: 'default' }, customVoice: null, face: { use: 'none' } })
+export const emptyProfile = () => ({ v: 1, name: DEFAULT_NAME, look: '', character: null, portrait: null, voice: { pick: 'default' }, customVoice: null, face: { use: 'none' } })
+
+/** The face shown: the one picked; with none picked, the person's picture if there is one (a profile written before the choice existed), else the classic character. */
+export const characterOf = (p) => {
+  const picture = p.portrait !== null
+  if (KABY_FACES.includes(p.character)) return p.character
+  return picture ? OWN_FACE : KABY_FACES[0]
+}
 
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
 
@@ -108,6 +120,7 @@ export function normaliseProfile (raw) {
   if (isObject(raw.portrait) && /^image\/(?:png|jpeg|webp)$/u.test(String(raw.portrait.mime)) && isoOrNull(raw.portrait.at) !== null) {
     p.portrait = { mime: raw.portrait.mime, at: raw.portrait.at, source: raw.portrait.source === 'generated' ? 'generated' : 'imported', model: str(raw.portrait.model), bytes: Number.isFinite(raw.portrait.bytes) ? raw.portrait.bytes : 0 }
   }
+  if (KABY_FACES.includes(raw.character) || (raw.character === OWN_FACE && p.portrait !== null)) p.character = raw.character
   const sample = raw.customVoice
   if (isObject(sample) && isoOrNull(sample.at) !== null && isoOrNull(sample.consentAt) !== null && /^audio\/[a-z0-9.+-]+$/u.test(String(sample.mime))) {
     const n = checkName(sample.name)
@@ -129,6 +142,9 @@ export function applyPatch (profile, patch) {
     if (key === 'name') {
       const r = checkName(value)
       if (r.ok) next.name = r.value; else refused.name = r.code
+    } else if (key === 'character') {
+      if (KABY_FACES.includes(value) || (value === OWN_FACE && profile.portrait !== null)) next.character = value
+      else refused.character = value === OWN_FACE ? 'no-picture' : 'unknown'
     } else if (key === 'look') {
       const r = checkLook(value)
       if (r.ok) next.look = r.value; else refused.look = r.code
@@ -144,13 +160,20 @@ export function applyPatch (profile, patch) {
   return Object.keys(refused).length === 0 ? { ok: true, profile: next } : { ok: false, refused }
 }
 
-/** What the page and the other bundles may read: no file name, no path; the portrait as an address that changes with it. */
+/**
+ * What the page and the other bundles may read: no file name, no path; a picture as an address that changes with it.
+ * `character` is the face shown; `portrait` is the picture ONLY when it is that face (what every place that shows Kaby reads), `ownPortrait` the picture kept, shown or not.
+ */
 export function publicProfile (p) {
+  const character = characterOf(p)
+  const picture = p.portrait === null ? null : { at: p.portrait.at, source: p.portrait.source, model: p.portrait.model, url: ROUTE + '/portrait?v=' + encodeURIComponent(p.portrait.at) }
   return {
     v: 1,
     name: p.name,
     look: p.look,
-    portrait: p.portrait === null ? null : { at: p.portrait.at, source: p.portrait.source, model: p.portrait.model, url: ROUTE + '/portrait?v=' + encodeURIComponent(p.portrait.at) },
+    character,
+    portrait: character === OWN_FACE ? picture : null,
+    ownPortrait: picture,
     voice: p.voice,
     customVoice: p.customVoice === null ? null : { name: p.customVoice.name, at: p.customVoice.at },
     face: p.face,
@@ -187,6 +210,8 @@ export function createStore (io) {
       const p = readProfile()
       io.write(PORTRAIT_FILE, bytes)
       p.portrait = { mime, at: io.now(), source: source === 'generated' ? 'generated' : 'imported', model: model ?? null, bytes: bytes.length }
+      // a picture the person has just chosen is the face from now on
+      p.character = OWN_FACE
       if (look !== undefined) p.look = look
       writeProfile(p)
       return p
@@ -200,6 +225,7 @@ export function createStore (io) {
       const p = readProfile()
       io.remove(PORTRAIT_FILE)
       p.portrait = null
+      if (p.character === OWN_FACE) p.character = null
       writeProfile(p)
       return p
     },
@@ -229,7 +255,7 @@ const localHosts = (req) => {
   const port = typeof req?.socket?.localPort === 'number' ? ':' + req.socket.localPort : ''
   return ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port]
 }
-/** DSH serves plugin routes before its own sign-in: a Host that is not this listener's is refused first (DNS rebinding). A request with no socket is a test. */
+/** DSH before 0.2.3 serves plugin routes before its own sign-in: a Host that is not this listener's is refused first (DNS rebinding). A request with no socket is a test. */
 const hostOk = (req) => {
   try {
     const host = typeof req?.headers?.host === 'string' ? req.headers.host : null

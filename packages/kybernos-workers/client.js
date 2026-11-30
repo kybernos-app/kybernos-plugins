@@ -232,7 +232,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = [
-      '[data-slot="settings.section"]:has(.kbwk),[data-slot="settings.section"]:has(.kbwk)>*,div:has(>.kbwk){width:100%!important;max-width:none!important}',
+      '[data-slot="settings.section"]:has(.kbwk),[data-slot="settings.section"]:has(.kbwk)>:where(:not([data-slot-item])),[data-slot="settings.section"]:has(.kbwk)>:where([data-slot-item])>*,div:has(>.kbwk){width:100%!important;max-width:none!important}',
       '.kbwk{display:flex;flex-direction:column;gap:14px;width:100%;max-width:1400px;font-size:13.5px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
       '.kbwk,.kbwk *,.kbwk *::before,.kbwk *::after{box-sizing:border-box}',
       '/* Light schemes: label-tertiary is 3.7:1 on white. Inside this page it reads as label-secondary, 5.8:1 (audit A1-05); the dark scheme keeps its hierarchy. */',
@@ -372,7 +372,7 @@ window.__ModuleLoader__.load({
       '.kbwk-hgrid{display:grid;grid-template-columns:minmax(256px,300px) minmax(0,1fr);gap:20px;align-items:start}',
       '@container kbwk (max-width:700px){.kbwk-hgrid{grid-template-columns:minmax(0,1fr)}}',
       '.kbwk-ilist{display:flex;flex-direction:column;gap:6px}',
-      '.kbwk-ilabel{font:600 10.5px ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary);text-transform:uppercase;padding:6px 4px 2px}',
+      '.kbwk-ilabel{font:600 10.5px ui-monospace,Menlo,monospace;color:var(--dsw-alias-label-tertiary);padding:6px 4px 2px}',
       '.kbwk-isearch{width:100%;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12.5px;margin-bottom:4px}',
       '.kbwk-icard{position:relative;display:flex;align-items:center;gap:10px;padding:9px 11px 9px 14px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;text-align:left;width:100%;transition:background .12s ease,border-color .12s ease,box-shadow .12s ease}',
       '.kbwk-icard:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}',
@@ -1037,8 +1037,8 @@ window.__ModuleLoader__.load({
                   'aria-current': showBuiltin ? 'true' : undefined,
                   'data-kb': 'wk-inst-kybernos', onClick: () => { setSelInst(builtinWorker.id); setInstDraft(null) }
                 },
-                h('span', { className: 'kbwk-ibar', style: { background: builtinWorker.accent || '#e67a2e' } }),
-                h('span', { className: 'kbwk-logo sm', style: { background: '#e67a2e', color: '#fff', fontWeight: 800, fontSize: 13 } }, 'K'),
+                h('span', { className: 'kbwk-ibar', style: { background: builtinWorker.accent || 'var(--kb-brand-kybernos,#e67a2e)' } }),
+                h('span', { className: 'kbwk-logo sm', style: { background: 'var(--kb-brand-kybernos,#e67a2e)', color: '#fff', fontWeight: 800, fontSize: 13 } }, 'K'),
                 h('span', { style: { flex: 1, minWidth: 0 } },
                   h('div', { style: { fontWeight: 700, fontSize: 13.5 } }, 'Kybernos'),
                   h('div', { className: 'kbwk-note', style: { fontSize: 11.5 } }, kt('Modèles de Réglages › Modèles', 'Models from Settings › Models'))),
@@ -1096,7 +1096,7 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'kbwk-ipanel', 'data-kb': 'wk-inst-panel-kybernos' },
                   h('div', { className: 'kbwk-iphead' },
                     h('div', { className: 'kbwk-iprow' },
-                      h('span', { className: 'kbwk-logo sm', style: { background: '#e67a2e', color: '#fff', fontWeight: 800, fontSize: 13 } }, 'K'),
+                      h('span', { className: 'kbwk-logo sm', style: { background: 'var(--kb-brand-kybernos,#e67a2e)', color: '#fff', fontWeight: 800, fontSize: 13 } }, 'K'),
                       h('div', { style: { flex: 1, minWidth: 120 } },
                         h('strong', { style: { fontSize: 15 } }, 'Kybernos (Built-in)'),
                         h('div', { className: 'kbwk-note' }, kt('Worker interne natif · Skills, Mémoire, Connecteurs MCP et Agent Teams', 'Native internal worker · Skills, Memory, MCP Connectors and Agent Teams'))),

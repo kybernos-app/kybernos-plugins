@@ -25,6 +25,7 @@ import { createProbeCache } from './probe-cache.mjs'
 import {
   defaultFreeLlmState, shouldAutoEnable, recordEnable, recordDisable, publicView,
 } from './free-llm-state.mjs'
+import { localProgram } from './route-auth.mjs'
 
 const UPSTREAM = 'https://opencode.ai/zen/v1'
 const FREE_SUFFIX = /-free$/
@@ -67,7 +68,7 @@ const readBody = (req) => new Promise((resolve) => {
   } catch (e) { resolve(null) }
 })
 
-// Host fence (scripts/test-route-hosts.mjs). DSH serves plugin routes BEFORE its own
+// Host fence (scripts/test-route-hosts.mjs). DSH before 0.2.3 serves plugin routes BEFORE its own
 // authentication, so a DNS-rebinding page reaches them with its own name as Host. Every
 // route refuses a Host that is not this listener's before its own guard runs.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -135,7 +136,7 @@ const refuseAnotherPage = (req, res) => {
 /**
  * The three routes of the Settings page and the first-run wizard (enable, disable, auto-enable) change where the person's model traffic goes: they write the `opencode-free` provider into
  * DSH's settings and store its marker key, and what the person types then leaves for opencode.ai. They need DSH's signed browser session as well as the right Origin (session-guard.mjs,
- * kybernos-terminal's rule, L3-21): plugin routes are served before DSH's own login, an Origin header is forgeable by any local program, and the body's `acknowledged` flag attests nothing.
+ * kybernos-terminal's rule, L3-21): DSH before 0.2.3 serves plugin routes before its own login, an Origin header is forgeable by any local program, and the body's `acknowledged` flag attests nothing.
  * Their callers are pages (this bundle's panel and the wizard of the core bundle), which carry the cookie by themselves; a paired phone is refused (`refused_on_phone`). The gateway routes
  * above are the engine's and keep the « not from another page » rule. Answers the refusal and returns true when the request must stop there.
  */
@@ -393,7 +394,7 @@ export function apply(ctx) {
       // opencode.ai with the free-tier contract applied. Served for DSH's engine,
       // not for a browser page: the engine sends no Origin and has no session, so the
       // rule is "not from another page" (notFromAnotherPage), not a cookie.
-      scope.effect(() => webServer.register({ kind: 'exact', path: '/free-llms/v1/chat/completions', handler: async (req, res) => {
+      scope.effect(() => webServer.register({ kind: 'exact', path: '/free-llms/v1/chat/completions', auth: localProgram, handler: async (req, res) => {
         if (refuseAnotherPage(req, res)) return
         if (req.method !== 'POST') { sendJson(res, 405, { error: { message: 'POST expected' } }); return }
         const body = await readBody(req)
@@ -402,7 +403,7 @@ export function apply(ctx) {
       } }), 'free-llms: gateway chat')
 
       // The model list, filtered to the free tier, read live from upstream.
-      scope.effect(() => webServer.register({ kind: 'exact', path: '/free-llms/v1/models', handler: async (req, res) => {
+      scope.effect(() => webServer.register({ kind: 'exact', path: '/free-llms/v1/models', auth: localProgram, handler: async (req, res) => {
         if (refuseAnotherPage(req, res)) return
         const found = await fetchFreeModels()
         sendJson(res, 200, {

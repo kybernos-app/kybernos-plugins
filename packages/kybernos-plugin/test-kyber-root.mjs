@@ -41,8 +41,8 @@ check('createKyber chooses its folder with kyberTarget', create.includes('kyberT
 const createStart = host.indexOf('const createKyber = async (args) => {')
 const createBody = host.slice(createStart, host.indexOf('\n    const ', createStart + 40))
 check('and nothing of the old workspace-only choice is left in it (an undefined name made the route fail once)', createBody.length > 2000 && !/\bwsRoot\b/.test(createBody) && createBody.includes('rootId: target.id'), createBody.length)
-const kit = client.slice(client.indexOf('const kitApply = async () => {'), client.indexOf('// ── the profession in the person\'s memory ──'))
-check('the starter kit asks for the home store', kit.includes("host.call('kybers/create'") && /\bhome: true,/.test(kit), kit.length)
+const kit = client.slice(client.indexOf('const installOne = async (row) => {'), client.indexOf('const remember = (row) => {'))
+check('the starter kit asks for the home store', kit.includes("host.call('kybers/create'") && /\bhome: true\b/.test(kit), kit.length)
 check('nothing else asks for it on a desktop (the Teams page still writes into the project)', (client.match(/home: true/g) || []).length === 1)
 // A phone has no project: what is installed from the Marketplace or cloned goes to the person's home, where the Danger Zone can remove it (recette 2026-11-08, N5)
 const phoneHome = client.match(/home: kbOnPhone\(\) \? true : undefined,/g) || []

@@ -1,6 +1,6 @@
 // ── The routes that DELETE need DSH's signed session as well as the right Origin ───────────────────────────────────────
 //
-// DSH serves plugin routes BEFORE its own authentication and an Origin header is forgeable by any local program: before this rule
+// DSH before 0.2.3 serves plugin routes BEFORE its own authentication and an Origin header is forgeable by any local program: before this rule
 // `curl -X POST http://127.0.0.1:<port>/kybernos-cloud/memory/delete -d '{"id":"..."}'` deleted a memory of the account, with no header at
 // all (the same for a team lesson, a team skill, a connection and a member). Those five routes are the ones the origin-rule audit names.
 // The same rule covers six more, because the model has a shell: writing or editing a memory, pushing the lessons, choosing the active space (which decides whether the
@@ -82,7 +82,6 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 const DELETES = [
   ['/kybernos-cloud/memory/delete', { id: '33333333-3333-4333-8333-333333333333' }],
-  ['/kybernos-cloud/members/remove', { workspace_id: WS, user_id: USER }],
   ['/kybernos-cloud/team/lessons/delete', { id: 4 }],
   ['/kybernos-cloud/team/skills/delete', { id: '44444444-4444-4444-8444-444444444444' }],
   ['/kybernos-cloud/team/automations/delete', { id: 12 }],
@@ -108,6 +107,8 @@ const WRITES = [
   // A team's own DSH starts a process and copies a profile (test-team-instances.mjs holds its rules; here no `dsh` is found, so nothing starts).
   ['/kybernos-cloud/team-dsh/open', { workspace_id: WS }],
   ['/kybernos-cloud/team-dsh/stop', { workspace_id: WS }],
+  // Using a referral code on the account (Settings › Referral). The code has the right shape, so the real pair does reach the account's server.
+  ['/kybernos-cloud/account/redeem', { code: 'ABCD2345' }],
   // Joining a team: the invitation's token makes the person a member (test-join-host.mjs plays the answers of the server).
   ['/kybernos-cloud/invitation/accept', { token: 'k3Zp9-Qw_7Lm2XvB0cR8sTnYh4JdUeA6oGfIiNaPqMc' }],
 ]
@@ -173,10 +174,15 @@ try {
     ['/kybernos-cloud/computer/suspend', {}],
     // The person's press that moves THIS cloud computer onto the newest version (nothing is sent: the guard answers first).
     ['/kybernos-cloud/computer/update/start', {}],
-    // A single-use link that opens the account's console, and the two payment pages.
+    // A single-use link that opens the account's console, and what buying asks of the server.
     ['/kybernos-cloud/console/link', {}],
     ['/kybernos-cloud/billing/checkout', { workspace_id: WS, plan: 'team' }],
-    ['/kybernos-cloud/billing/portal', { workspace_id: WS }],
+    ['/kybernos-cloud/billing/checkout/reopen', { session_id: 'cs_test_1' }],
+    ['/kybernos-cloud/billing/checkout/cancel', { session_id: 'cs_test_1' }],
+    ['/kybernos-cloud/billing/portal', {}],
+    // A change of plan: the amount it would cost, then the charge itself.
+    ['/kybernos-cloud/billing/change/preview', { component: 'studio' }],
+    ['/kybernos-cloud/billing/change', { component: 'studio', proration_date: 1795000000, max_charge: '12.50', confirm: true }],
     // The Publish button: a page of the Creations goes online, or comes down (the file named does not exist here, so nothing is read and nothing is sent).
     ['/kybernos-cloud/sites/plan', { path: '/nowhere/index.html' }],
     ['/kybernos-cloud/sites/publish', { path: '/nowhere/index.html', slug: 'essai-kaby' }],

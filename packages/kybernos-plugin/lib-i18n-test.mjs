@@ -24,15 +24,17 @@ export const kbDictLoadSource = (src = readClient()) => {
 /**
  * The table `kbDictLoad` builds, and the requests it made. `respond(url)` stands for the server (default: the real route code over ./i18n); it returns { status, body } or throws
  * (a refused connection). `baseURI` is what the page's `document.baseURI` says. `src` is the client source (default: the file).
+ * `handed` is the text of the block the host puts in the page (`i18nIndexRows`), absent by default.
  */
-export const loadTableWithCalls = ({ dir = I18N_DIR, respond, baseURI = 'http://127.0.0.1:3080/', src } = {}) => {
+export const loadTableWithCalls = ({ dir = I18N_DIR, respond, baseURI = 'http://127.0.0.1:3080/', src, handed } = {}) => {
   const answer = respond ?? ((url) => i18nAnswer(dir, new URL(url, baseURI).searchParams.get('lang'), null))
   const calls = []
   class FakeXhr {
     open (method, url, asyncFlag) { this.method = method; this.url = url; this.asyncFlag = asyncFlag }
     send () { calls.push({ method: this.method, url: this.url, async: this.asyncFlag }); const a = answer(this.url); this.status = a.status; this.responseText = a.body }
   }
-  const sandbox = { document: { baseURI }, URL, XMLHttpRequest: FakeXhr, Object, JSON }
+  const document = { baseURI, getElementById: (id) => (id === 'kybernos-i18n' && handed !== undefined ? { textContent: handed } : null) }
+  const sandbox = { document, URL, XMLHttpRequest: FakeXhr, Object, JSON }
   const made = vm.runInNewContext('(() => {\n' + kbDictLoadSource(src) + '\nreturn kbDictLoad() })()', sandbox, { timeout: 5000 })
   // Back into this realm: a table from the sandbox has the sandbox's Object.prototype, and deepStrictEqual compares prototypes.
   return { table: JSON.parse(JSON.stringify(made)), calls }

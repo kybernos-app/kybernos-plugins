@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
     // main plugin, read through the resolver it exposes).
     const lang = () => {
       try {
-        const l = String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : '')
+        const l = String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || '')) // the stored choice when the resolver is not there yet (this bundle may load first)
         return l === 'kybernos' || l.split(/[-_]/)[0].toLowerCase() === 'fr' ? 'fr' : 'en'
       } catch (e) { return 'en' }
     }
@@ -402,6 +402,17 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     const ecrireOuvert = (st, ouvert) => { try { st.setItem(CLE_DETAILS, ouvert ? '1' : '0') } catch (e) { /* storage unavailable */ } }
     const ID_DETAILS = 'kbmz-details'
 
+    // ── Simple mode ────────────────────────────────────────────────────────
+    // Display mode Simple (the app's Kaby mode while no mode is set yet), the Theme plugin's rule. In Simple the engine's state, the versions and the tested range are inside « Technical
+    // details », closed at every visit; the wordmark, the links, the app's own parts and the automatic check stay on the page (2026-11-26).
+    const modeSimple = (racine) => {
+      try {
+        const connu = typeof racine.hasAttribute === 'function' && racine.hasAttribute('data-kb-mode')
+        return racine.classList.contains('kb-simple') || (!connu && racine.classList.contains('kb-kaby'))
+      } catch (e) { return false }
+    }
+    const simpleIci = () => { try { return modeSimple(document.documentElement) } catch (e) { return false } }
+
     // ── the wordmark ───────────────────────────────────────────────────────
     // It comes from the shared brand component of the main bundle
     // (window.__KB_BRAND__ = { Wordmark, Mark }, React function components
@@ -453,7 +464,17 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const resCouleur = { reussi: 'reussi', echec: 'echec', 'retour-arriere': 'retour-arriere' }
       const [copie, setCopie] = React.useState(null)
       const [ouvert, setOuvert] = React.useState(() => lireOuvert(stockage()))
-      const basculer = () => { const n = !ouvert; setOuvert(n); ecrireOuvert(stockage(), n) }
+      const [simple, setSimple] = React.useState(simpleIci)
+      const [ouvertSimple, setOuvertSimple] = React.useState(false)
+      React.useEffect(() => {
+        try {
+          const guet = new window.MutationObserver(() => setSimple(simpleIci()))
+          guet.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-kb-mode'] })
+          return () => guet.disconnect()
+        } catch (e) { return undefined /* no page to watch: the mode read at the first look stays */ }
+      }, [])
+      const deplie = simple ? ouvertSimple : ouvert
+      const basculer = () => { if (simple) { setOuvertSimple(!ouvertSimple); return } const n = !ouvert; setOuvert(n); ecrireOuvert(stockage(), n) }
       const copier = (txt, cle) => {
         try {
           navigator.clipboard.writeText(txt)
@@ -507,11 +528,15 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
 
       // ── identity block ─────────────────────────────────────────────────────
       const versionBrute = versionPlugin(etat)
+      // In the phone app, Simple says the app's own version here too: its line among the app's parts is not drawn in Simple (kybernos-mobile).
+      const appli = simple ? versionApp(uaCourant()) : null
+      const ligneDeVersion = h('div', { className: 'kbmz-version', 'data-kb': 'maintenance-version' }, ligneVersion(versionBrute) + (appli !== null && appli !== versionBrute ? ' · app ' + appli : ''))
+      const boutonVerifier = h('button', { type: 'button', className: 'kbmz-bouton', 'data-kb': 'maintenance-refresh', onClick: onRafraichir, disabled: charge }, charge ? '…' : t('verifier'))
       const entete = h('div', { className: 'kbmz-haut' },
         h('div', { className: 'kbmz-id' },
           h('div', { className: 'kbmz-marque', 'data-kb': 'maintenance-brand' }, marque(30)),
-          h('div', { className: 'kbmz-version', 'data-kb': 'maintenance-version' }, ligneVersion(versionBrute))),
-        h('button', { type: 'button', className: 'kbmz-bouton', 'data-kb': 'maintenance-refresh', onClick: onRafraichir, disabled: charge }, charge ? '…' : t('verifier')))
+          simple ? null : ligneDeVersion),
+        simple ? null : boutonVerifier)
 
       // ── status block ───────────────────────────────────────────────────────
       const statut = h('div', { className: 'kbmz-status', 'data-tone': st.tone, 'data-kb': 'maintenance-status' },
@@ -609,16 +634,20 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           h('span', { className: 'kbmz-repere' }, String(r.repere).split(' · ').map(hs).join(' · ')))))
 
       // ── technical details: the disclosure ──────────────────────────────────
-      const bascule = h('button', { type: 'button', className: 'kbmz-toggle', 'data-kb': 'maintenance-details-toggle', 'aria-expanded': ouvert ? 'true' : 'false', 'aria-controls': ID_DETAILS, onClick: basculer },
+      const bascule = h('button', { type: 'button', className: 'kbmz-toggle', 'data-kb': 'maintenance-details-toggle', 'aria-expanded': deplie ? 'true' : 'false', 'aria-controls': ID_DETAILS, onClick: basculer },
         h('svg', { className: 'kbmz-chev', width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' },
           h('path', { d: 'M6 3.5 10.5 8 6 12.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' })),
         h('span', null, t('details')),
-        h('span', { className: 'kbmz-toggle-h' }, t('detailsAide')))
+        simple ? null : h('span', { className: 'kbmz-toggle-h' }, t('detailsAide')))
       // A line whose « from » equals its « to » changed nothing: printing it as an update is a false record (this machine
       // shows « 0.2.0-rc.2 → 0.2.0-rc.2 ✓ succeeded » on 2026-10-21, from a run started while already up to date). A
       // same-version line that CARRIES a reason is a re-touch, and stays. Filtered once, before « last operation ».
       const journalReel = journal.filter((e) => !(e.de !== undefined && e.de === e.vers && !e.raison))
-      const panneau = h('div', { id: ID_DETAILS, className: 'kbmz-panel', hidden: !ouvert, 'data-kb': 'maintenance-details' },
+      const panneau = h('div', { id: ID_DETAILS, className: 'kbmz-panel', hidden: !deplie, 'data-kb': 'maintenance-details' },
+        // what Simple folds away from the top of the page comes first once opened
+        simple ? h('div', { className: 'kbmz-haut' }, ligneDeVersion, boutonVerifier) : null,
+        simple ? statut : null,
+        simple ? tuiles : null,
         h('div', { className: 'kbmz-cartes' }, carteMoteur, cartePlugin, carteCompat, carteMaj),
         h('div', { className: 'kbmz-carte', 'data-kb': 'maintenance-last-op' },
           h('div', { className: 'kbmz-sec' }, t('derniere')),
@@ -644,8 +673,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // The help button is IN the title's head (pageHead): the page's children keep the order the About tests pin.
         pageHead({ id: 'kybernos-maintenance', title: t('titre'), as: 'h1' }),
         entete,
-        statut,
-        tuiles,
+        simple ? null : statut,
+        simple ? null : tuiles,
         liens,
         h(Extras, null),
         carteAuto,
@@ -1213,7 +1242,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Update detection: never blocks startup.
         try { updBoot() } catch (e) { try { console.warn('[kybernos-maintenance] update detection unavailable', e) } catch (e2) { /* console */ } }
       },
-      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, Page, FR, EN }
+      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
     }
   }
 })

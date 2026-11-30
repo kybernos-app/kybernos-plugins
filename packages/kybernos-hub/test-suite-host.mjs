@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { signalDe, suiteDeps } from './index.js'
-import { activesResolues, avecLesModulesDeCetteCopie, basculer, charge, desactivesAEcrire, installer, lireActivation } from './suite-host.mjs'
+import { activationAEcrire, activesResolues, avecLesModulesDeCetteCopie, basculer, basculerFonction, charge, installer, lireActivation } from './suite-host.mjs'
 import { monterSuite } from './hub-host.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
@@ -17,6 +17,9 @@ const catalogue = JSON.parse(readFileSync(join(ICI, 'catalog.json'), 'utf8'))
 // How many modules there are is decided by the lifecycle's package list, not by this file:
 // a hard-coded count broke the suite for every bundle added (it said 25 until the 26th).
 const NB_MODULES = JSON.parse(readFileSync(join(ICI, '..', '..', 'scripts', 'lifecycle-packages.json'), 'utf8')).packages.length
+// What is in development (scripts/test-in-development.mjs) is off; the panel lists it too, with the switches of the core that are (catalogue `fonctions`).
+const NB_DEV = catalogue.modules.filter((m) => m.defaut === 'developpement').length
+const NB_CARTES = NB_MODULES + (catalogue.fonctions ?? []).length
 // The Suite panel's POSTs need the signed session as well as the Origin (L3-14): the panel's own request carries both.
 sessionSource.secret = () => SESSION_SECRET
 let echecs = 0
@@ -37,13 +40,18 @@ console.log('── activation: same rule as the lifecycle robot ──')
 {
   const cas = [
     { brut: null }, { brut: [] }, { brut: { actives: [nomDe('kybernos-auto')] } },
-    { brut: { actives: [nomDe('kybernos-models')], desactives: [nomDe('kybernos-flow')] } }, { brut: { actives: socle } }
+    { brut: { actives: [nomDe('kybernos-models')], desactives: [nomDe('kybernos-flow')] } }, { brut: { actives: socle } },
+    { brut: { actives: [nomDe('kybernos-auto')], developpement: [nomDe('kybernos-auto'), nomDe('kybernos-pulse'), 'templates'] } }
   ]
   const pareil = cas.every((c) => JSON.stringify(activesResolues({ ...c, satellites, socle })) === JSON.stringify(moteur.activesResolues({ ...c, satellites, socle })))
-  ok('activesResolues agrees with scripts/lifecycle-engine.mjs on 5 shapes of file', pareil)
+  ok('activesResolues agrees with scripts/lifecycle-engine.mjs on 6 shapes of file', pareil)
   const liste = [nomDe('kybernos-models')]
-  ok('desactivesAEcrire agrees with the robot', JSON.stringify(desactivesAEcrire({ liste, satellites })) === JSON.stringify(moteur.desactivesAEcrire({ liste, satellites })))
-  ok('no file → everything is on', lireActivation({ catalogue, brut: null }).actifs.length === NB_MODULES)
+  const gestes = [
+    { liste }, { liste, eteints: [nomDe('kybernos-auto')] }, { liste: [...liste, nomDe('kybernos-auto')], allumes: [nomDe('kybernos-auto'), nomDe('kybernos-models')] },
+    { liste, avant: { desactives: [nomDe('kybernos-pulse'), 'templates'], developpement: [nomDe('kybernos-knowledge')] } }, { liste, avant: [nomDe('kybernos-auto')] }
+  ]
+  ok('activationAEcrire agrees with the robot on 5 gestures', gestes.every((g) => JSON.stringify(activationAEcrire({ ...g, satellites })) === JSON.stringify(moteur.activationAEcrire({ ...g, satellites }))))
+  ok('no file → everything is on but what is in development', lireActivation({ catalogue, brut: null }).actifs.length === NB_MODULES - NB_DEV)
   const legacy = lireActivation({ catalogue, brut: { actives: [nomDe('kybernos-models')] } }).actifs
   ok('legacy file (predates the new satellites): flow stays ON', legacy.includes(nomDe('kybernos-flow')))
 }
@@ -51,7 +59,7 @@ console.log('── activation: same rule as the lifecycle robot ──')
 console.log('── payload ──')
 {
   const p = charge({ catalogue, brut: { actives: [nomDe('kybernos-models')], desactives: [nomDe('kybernos-slides')] }, etatHub: { ok: true } })
-  ok('payload carries every module', p.ok === true && p.modules.length === NB_MODULES)
+  ok('payload carries every module, and a card for each switch of the core in development', p.ok === true && p.modules.length === NB_CARTES)
   ok('a switched-off module reads voulu=false', p.modules.find((m) => m.id === 'kybernos-slides').voulu === false)
   ok('the socle always reads voulu=true', p.modules.filter((m) => m.socle).every((m) => m.voulu === true))
   ok('catalogue source is labelled as embedded', p.catalogue.source === 'embarque')
@@ -65,7 +73,8 @@ console.log('── a signed release older in content than this copy ──')
   const p = charge({ catalogue, brut: null, etatHub: { ok: true }, effectif: signe })
   ok('the modules of this copy that the release does not know are listed', ['kybernos-mobile', 'kybernos-websearch'].every((id) => p.modules.some((m) => m.id === id)))
   ok('they are marked local, the release\'s own are not', p.modules.filter((m) => m.local === true).map((m) => m.id).sort().join() === 'kybernos-mobile,kybernos-websearch')
-  ok('the release\'s modules come first, in its order', p.modules.slice(0, sansLesNouveaux.length).map((m) => m.id).join() === sansLesNouveaux.map((m) => m.id).join())
+  const listesDuSigne = sansLesNouveaux.filter((m) => m.defaut !== 'developpement')
+  ok('the release\'s modules come first, in its order', p.modules.slice(0, listesDuSigne.length).map((m) => m.id).join() === listesDuSigne.map((m) => m.id).join())
   ok('a listed local module can be switched like any other (voulu follows the activation file)', p.modules.find((m) => m.id === 'kybernos-mobile').voulu === true && charge({ catalogue, brut: { actives: [], desactives: [nomDe('kybernos-mobile')] }, etatHub: null, effectif: signe }).modules.find((m) => m.id === 'kybernos-mobile').voulu === false)
   ok('the release stays the source of the entries it knows (its version wins)', charge({ catalogue, brut: null, effectif: { ...signe, modules: signe.modules.map((m) => (m.id === 'kybernos-models' ? { ...m, version: '9.9.9' } : m)) } }).modules.find((m) => m.id === 'kybernos-models').version === '9.9.9')
   // A6-26: the help describes the code that RUNS. A release written before a help was reworded must not put its older text over the checkout's.
@@ -79,10 +88,52 @@ console.log('── a signed release older in content than this copy ──')
   ok('a module the release adds (this copy does not hold it) keeps its own help', charge({ catalogue, brut: null, effectif: { ...signe, modules: signe.modules.concat([inconnu]) } }).modules.find((m) => m.id === 'kybernos-from-the-future').aide.steps[0].en === 'its own help')
   // A strictly newer release is what an update would bring: a module it dropped does not come back from the old copy.
   const plusRecent = { ...signe, suite: { ...signe.suite, plusRecent: true } }
-  ok('a strictly newer release is shown as it is', charge({ catalogue, brut: null, effectif: plusRecent }).modules.length === sansLesNouveaux.length)
-  ok('the shipped catalogue alone is untouched', charge({ catalogue, brut: null }).modules.length === NB_MODULES && charge({ catalogue, brut: null }).modules.every((m) => m.local !== true))
+  ok('a strictly newer release is shown as it is, plus this copy’s cards of what is in development', charge({ catalogue, brut: null, effectif: plusRecent }).modules.filter((m) => m.experimental !== true).length === listesDuSigne.length && charge({ catalogue, brut: null, effectif: plusRecent }).modules.length === listesDuSigne.length + NB_DEV + (catalogue.fonctions ?? []).length)
+  ok('the shipped catalogue alone is untouched', charge({ catalogue, brut: null }).modules.length === NB_CARTES && charge({ catalogue, brut: null }).modules.every((m) => m.local !== true))
   ok('nothing missing from the release: the same object comes back', (() => { const entier = { ...signe, modules: catalogue.modules }; return avecLesModulesDeCetteCopie({ catalogue, effectif: entier }) === entier })())
   ok('hostile input does not throw', [null, undefined, 42, { source: 'signe', modules: [] }].every((e) => { try { avecLesModulesDeCetteCopie({ catalogue, effectif: e }); return true } catch (x) { return false } }) || false)
+}
+
+console.log('── in development: listed, locked, switched on by command only ──')
+{
+  const AUTO = nomDe('kybernos-auto')
+  const DEV = catalogue.modules.filter((m) => m.defaut === 'developpement').map((m) => m.id)
+  const attendues = [...DEV, 'templates'].sort().join()
+  const cartes = (p) => p.modules.filter((m) => m.experimental === true)
+  const neuf = charge({ catalogue, brut: null })
+  ok('the four are cards, marked experimental and off, Templates included', cartes(neuf).map((m) => m.id).sort().join() === attendues && cartes(neuf).every((m) => m.voulu === false), JSON.stringify(cartes(neuf).map((m) => [m.id, m.voulu])))
+  ok('...they close the list, together, and no other card carries the mark', neuf.modules.slice(-cartes(neuf).length).every((m) => m.experimental === true))
+  const gabarit = neuf.modules.find((m) => m.id === 'templates')
+  ok('...the Templates card is a switch of the core with all a card draws', gabarit.fonction === true && gabarit.socle === false && gabarit.titre === 'More themes' && gabarit.version.length > 0 && gabarit.promesse.fr.length > 10 && gabarit.promesse.en.length > 10 && catalogue.familles.some((f) => f.id === gabarit.famille))
+  const ancien = charge({ catalogue, brut: { actives: [...DEV.map(nomDe), nomDe('kybernos-slides')] } })
+  ok('an old file that listed them does not switch them on', cartes(ancien).every((m) => m.voulu === false))
+  // The signed release never lists them: under it, older or strictly newer, this copy's cards are added.
+  for (const plusRecent of [false, true]) {
+    const signe = { schema: 1, familles: catalogue.familles, modules: catalogue.modules.filter((m) => m.defaut !== 'developpement'), source: 'signe', suite: { version: '0.1.2', publieLe: '2026-01-01', plusRecent } }
+    ok('the signed online catalogue (' + (plusRecent ? 'newer' : 'not newer') + ') shows them too', cartes(charge({ catalogue, brut: null, effectif: signe })).map((m) => m.id).sort().join() === attendues)
+    const vieille = { ...signe, modules: catalogue.modules.map((m) => (m.defaut === 'developpement' ? { ...m, defaut: 'actif' } : m)) }
+    ok('...and a release that still calls them « actif » does not unlock them', cartes(charge({ catalogue, brut: null, effectif: vieille })).map((m) => m.id).sort().join() === attendues)
+  }
+  for (const id of [...DEV, 'templates']) {
+    ok('the panel refuses to switch ' + id + ' on', basculer({ catalogue, brut: null, id, actif: true }).error === 'in-development' && basculer({ catalogue, brut: { actives: [], desactives: [] }, id, actif: true }).error === 'in-development')
+  }
+  let robot = 0
+  const ecrits = []
+  const refus = await installer({ catalogue, brut: null, id: 'kybernos-auto', ecrire: (o) => { ecrits.push(o) }, executer: async () => { robot += 1; return { code: 0, sortie: '' } } })
+  ok('...or to install it: nothing written, the robot not run', refus.ok === false && refus.error === 'in-development' && ecrits.length === 0 && robot === 0, JSON.stringify(refus))
+
+  // What a developer switched on by command (the file the robot writes) is a normal card that keeps its mark.
+  const choisi = { actives: [AUTO], desactives: [], developpement: [AUTO, 'templates'] }
+  const allume = charge({ catalogue, brut: choisi })
+  ok('switched on by command: on, still marked', ['kybernos-auto', 'templates'].every((id) => { const m = allume.modules.find((x) => x.id === id); return m.voulu === true && m.experimental === true }))
+  const eteint = basculer({ catalogue, brut: choisi, id: 'kybernos-auto', actif: false })
+  ok('...the panel can switch it off, which forgets the choice', eteint.ok === true && !eteint.ecrit.actives.includes(AUTO) && !(eteint.ecrit.developpement ?? []).includes(AUTO), JSON.stringify(eteint.ecrit?.developpement))
+  ok('...and cannot switch it back on', basculer({ catalogue, brut: eteint.ecrit, id: 'kybernos-auto', actif: true }).error === 'in-development')
+  const sansModeles = basculer({ catalogue, brut: choisi, id: 'templates', actif: false })
+  ok('Templates switched off by the panel writes what the robot writes', sansModeles.ok === true && JSON.stringify(sansModeles.ecrit) === JSON.stringify(moteur.basculerFonction({ brut: choisi, id: 'templates', actif: false })), JSON.stringify(sansModeles.ecrit))
+  ok('...and stays off from there', basculer({ catalogue, brut: sansModeles.ecrit, id: 'templates', actif: true }).error === 'in-development' && charge({ catalogue, brut: sansModeles.ecrit }).modules.find((m) => m.id === 'templates').voulu === false)
+  const formes = [null, [], [AUTO], { actives: [AUTO] }, { developpement: ['templates'], desactives: ['x'], maj: 'd' }]
+  ok('basculerFonction agrees with the robot on ' + formes.length + ' shapes of file', formes.every((brut) => [true, false].every((actif) => JSON.stringify(basculerFonction({ brut, id: 'templates', actif })) === JSON.stringify(moteur.basculerFonction({ brut, id: 'templates', actif })))))
 }
 
 console.log('── switching ──')
@@ -185,7 +236,7 @@ const faux = (methode, corps, entetes = {}) => {
 const appeler = async (chemin, methode, corps, entetes) => { const { req, res } = faux(methode, corps, entetes); await routes[chemin](req, res); return res }
 {
   const s = await appeler('/kybernos-hub/suite', 'GET')
-  ok('GET /suite answers 200 with the catalogue', s.code === 200 && s.body.modules.length === NB_MODULES)
+  ok('GET /suite answers 200 with the catalogue', s.code === 200 && s.body.modules.length === NB_CARTES)
   ok('POST on /suite is refused', (await appeler('/kybernos-hub/suite', 'POST', {})).code === 405)
   ok('a foreign origin cannot switch a module', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'desactiver' }, { origin: 'http://evil.example' })).code === 403)
   ok('a request with no origin cannot switch a module (strict)', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'desactiver' }, { origin: undefined, referer: undefined })).code === 403)
@@ -204,6 +255,10 @@ const appeler = async (chemin, methode, corps, entetes) => { const { req, res } 
   const raté = await appeler('/kybernos-hub/module', 'POST', { id: 'dsh-media-player', action: 'installer' })
   deps.executer = executerAvant
   ok('the route: a refused install answers 500 robot-refused and the activation file is put back', raté.code === 500 && raté.body.error === 'robot-refused' && raté.body.activationRestauree === true && ecritures.length === avantEchec + 2 && ecritures[ecritures.length - 1] === null, JSON.stringify(ecritures.slice(avantEchec)).slice(0, 200))
+  const avantRefus = [ecritures.length, robots.length]
+  const refus = []
+  for (const [id, action] of [['kybernos-auto', 'activer'], ['templates', 'activer'], ['kybernos-pulse', 'installer']]) refus.push(await appeler('/kybernos-hub/module', 'POST', { id, action }))
+  ok('the route: what is in development answers 403 in-development to « on » and « install », and nothing moves', refus.every((r) => r.code === 403 && r.body.error === 'in-development') && ecritures.length === avantRefus[0] && robots.length === avantRefus[1], JSON.stringify(refus.map((r) => [r.code, r.body.error])))
   ok('relaunch without confirmation does nothing', (await appeler('/kybernos-hub/relaunch', 'POST', {})).code === 400 && relances === 0)
   ok('relaunch with confirmation runs once', (await appeler('/kybernos-hub/relaunch', 'POST', { confirm: true })).code === 200 && relances === 1)
   ok('a foreign origin cannot relaunch DSH', (await appeler('/kybernos-hub/relaunch', 'POST', { confirm: true }, { origin: 'http://evil.example' })).code === 403 && relances === 1)

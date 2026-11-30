@@ -7,11 +7,15 @@
   "icon": "house",
   "name": {
     "en": "Real estate",
-    "fr": "Immobilier"
+    "fr": "Immobilier",
+    "es": "Inmobiliaria",
+    "ar": "العقارات"
   },
   "tagline": {
-    "en": "Agents, agencies, property managers",
-    "fr": "Agents, agences, gestionnaires"
+    "en": "Homes and agencies",
+    "fr": "Maisons et agences",
+    "es": "Casas y agencias",
+    "ar": "المنازل والوكالات"
   },
   "keywords": [
     "immobilier",
@@ -68,6 +72,9 @@
       "fr": "Les messages aux prospects sont relus ; tu es prévenu·e avant une dépense."
     }
   },
+  "ai": {
+    "guidance": "Never invent a price, a surface or a property fact: ask. Messages to prospects and tenants are drafts to review."
+  },
   "goals": [
     {
       "id": "leads",
@@ -78,7 +85,9 @@
       },
       "title": {
         "en": "Answer prospects fast",
-        "fr": "Répondre vite aux prospects"
+        "fr": "Répondre vite aux prospects",
+        "es": "Responder rápido a los interesados",
+        "ar": "الرد السريع على المهتمين"
       },
       "desc": {
         "en": "A first reply within the hour",
@@ -107,7 +116,9 @@
           "id": "prospect-replies",
           "name": {
             "en": "Draft replies to new prospects",
-            "fr": "Brouillons de réponses aux prospects"
+            "fr": "Brouillons de réponses aux prospects",
+            "es": "Borradores de respuesta a nuevos interesados",
+            "ar": "مسودات الرد على المهتمين الجدد"
           },
           "prompt": {
             "en": "Every weekday at 09:00: if my mailbox or my CRM is connected, find the prospects who wrote since yesterday and draft a first reply for each one (use the draft-outreach skill): thank them, answer what they asked, propose two visit slots. Never send. List the prospects and the drafts. If no app is connected, say so and stop.",
@@ -118,7 +129,9 @@
       ],
       "starter": {
         "en": "Reply to the new prospects",
-        "fr": "Réponds aux nouveaux prospects"
+        "fr": "Réponds aux nouveaux prospects",
+        "es": "Responde a los nuevos interesados",
+        "ar": "ردّ على المهتمين الجدد"
       }
     },
     {
@@ -130,7 +143,9 @@
       },
       "title": {
         "en": "Write my listings",
-        "fr": "Rédiger mes annonces"
+        "fr": "Rédiger mes annonces",
+        "es": "Redactar mis anuncios",
+        "ar": "كتابة إعلاناتي"
       },
       "desc": {
         "en": "From the property sheet to the listing",
@@ -169,7 +184,9 @@
       ],
       "starter": {
         "en": "Write the listing for this property",
-        "fr": "Rédige l’annonce de ce bien"
+        "fr": "Rédige l’annonce de ce bien",
+        "es": "Redacta el anuncio de este inmueble",
+        "ar": "اكتب إعلان هذا العقار"
       }
     },
     {
@@ -181,7 +198,9 @@
       },
       "title": {
         "en": "Plan my visits",
-        "fr": "Planifier mes visites"
+        "fr": "Planifier mes visites",
+        "es": "Planificar mis visitas",
+        "ar": "تنظيم الزيارات"
       },
       "desc": {
         "en": "Visits confirmed the day before",
@@ -206,7 +225,9 @@
           "id": "visit-confirmations",
           "name": {
             "en": "Confirm tomorrow’s visits",
-            "fr": "Confirmer les visites de demain"
+            "fr": "Confirmer les visites de demain",
+            "es": "Confirmar las visitas de mañana",
+            "ar": "تأكيد زيارات الغد"
           },
           "prompt": {
             "en": "Every weekday at 17:00: read tomorrow’s visits from my calendar if it is connected, or from my visits file. Draft a short confirmation for each visitor with the address, the time and how to reach me. Never send. If there is no source, say what is missing.",
@@ -217,7 +238,9 @@
       ],
       "starter": {
         "en": "Plan this week’s visits",
-        "fr": "Planifie les visites de la semaine"
+        "fr": "Planifie les visites de la semaine",
+        "es": "Planifica las visitas de esta semana",
+        "ar": "خطط زيارات هذا الأسبوع"
       }
     },
     {
@@ -229,7 +252,9 @@
       },
       "title": {
         "en": "Price and sell right",
-        "fr": "Estimer et vendre au bon prix"
+        "fr": "Estimer et vendre au bon prix",
+        "es": "Tasar y vender bien",
+        "ar": "التقييم والبيع بسعر مناسب"
       },
       "desc": {
         "en": "Comparables and an argued price",
@@ -258,7 +283,9 @@
       ],
       "starter": {
         "en": "Value this property with comparables",
-        "fr": "Estime ce bien avec des comparables"
+        "fr": "Estime ce bien avec des comparables",
+        "es": "Valora este inmueble con comparables",
+        "ar": "قيّم هذا العقار بالمقارنة"
       }
     },
     {
@@ -270,7 +297,9 @@
       },
       "title": {
         "en": "Follow my tenants",
-        "fr": "Suivre mes locataires"
+        "fr": "Suivre mes locataires",
+        "es": "Seguir a mis inquilinos",
+        "ar": "متابعة المستأجرين"
       },
       "desc": {
         "en": "Rents, reminders and works",
@@ -304,7 +333,9 @@
           "id": "rent-run",
           "name": {
             "en": "Monthly rent reminders",
-            "fr": "Relances de loyers du mois"
+            "fr": "Relances de loyers du mois",
+            "es": "Recordatorios mensuales de alquiler",
+            "ar": "تذكيرات الإيجار الشهرية"
           },
           "prompt": {
             "en": "On the 5th of each month at 09:00: open the rent tracking file in this workspace, find the unpaid rents and draft reminders with the rent-reminders skill at the right step. Never send. Give me the summary table first.",
@@ -315,7 +346,9 @@
       ],
       "starter": {
         "en": "Prepare the reminder for unpaid rents",
-        "fr": "Prépare la relance des loyers impayés"
+        "fr": "Prépare la relance des loyers impayés",
+        "es": "Prepara el recordatorio de alquileres impagados",
+        "ar": "حضّر تذكير الإيجارات غير المدفوعة"
       }
     }
   ]

@@ -16,7 +16,7 @@
 // Exit 0 all good, 1 a check failed, 3 not run (no GUI, or not the sandbox).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, waitFor, openSettings, clickText } from './live-page.mjs'
+import { openLivePage, waitFor, openSettings, clickText, openThemeEditor } from './live-page.mjs'
 
 const shotsDir = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -100,14 +100,16 @@ try {
   await sleep(2500)
   check('the page opens (settings dialog)', (await openSettings(page)) === true)
   for (const l of ['Theme', 'Thème']) { if ((await clickText(page, l)) === true) break }
+  await openThemeEditor(page)
   const there = await waitFor(page, `!!document.querySelector('[data-kb="theme-studio"]')`, 20000)
-  check('Settings › Theme shows the simple view', there !== null)
+  check('Settings › Theme › Customize shows the simple view', there !== null)
   await sleep(1500)
   await wipe()
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(2500)
   check('after the wipe, the page opens on the studio again', (await openSettings(page)) === true)
   for (const l of ['Theme', 'Thème']) { if ((await clickText(page, l)) === true) break }
+  await openThemeEditor(page)
   await waitFor(page, `!!document.querySelector('[data-kb="theme-studio"]')`, 20000)
   await sleep(1200)
   // a probe for the two markers DSH puts on a message

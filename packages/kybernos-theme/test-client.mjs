@@ -27,6 +27,7 @@ import { createRequire } from 'node:module'
 import { SETTINGS_KEYS, sanitizeLibrary } from './preset-store.mjs'
 import { A11Y_KEYS, sanitizeDocument } from './themes-catalogue.mjs'
 import { cleanBoot, renderBootCss } from './boot-store.mjs'
+import { figtreeCss } from './figtree.mjs'
 
 let pass = 0
 let fail = 0
@@ -135,7 +136,9 @@ section('catalogues')
   check('every wallpaper has CSS and a valid dominant colour (or none)', T.WPS.every((w) => w.css !== '' && (w.dom === '' || T.HEX(w.dom) !== null)))
   check('every accent in the palette is a valid hex', T.ACCS.every((a) => T.HEX(a) !== null))
   check('every theme accent / override is a valid hex', T.SKINS.every((s) => (s.acc === null || T.HEX(s.acc) !== null) && Object.values(s.ov || {}).every((v) => T.HEX(v) !== null)))
-  check('every font has a name; a null stack only for the DSH default', T.FONTS.every((f) => f.name !== '' && (f.stack !== null || f.id === 'dsh')))
+  check('every font has a name and a stack', T.FONTS.every((f) => f.name !== '' && typeof f.stack === 'string' && f.stack !== ''))
+  check('the default font is Figtree, with the device\'s font behind it (Arabic and other scripts fall through)', T.DEF.fontText === 'dsh' && T.FONTS[0].id === 'dsh' && /^'Figtree', system-ui, .*sans-serif$/.test(T.FONTS[0].stack), T.FONTS[0].stack)
+  check('the browser half declares the same files, the same way, as the host half', T.figtreeCss('/x/') === figtreeCss('/x/'))
   const tokKeys = new Set(T.TOKMAP.map((t) => t[0]))
   check('17 pilotable tokens, each mapped to a --dsw variable', T.TOKMAP.length === 17 && T.TOKMAP.every((t) => /^(alias|specific)-[a-z0-9-]+$/.test(t[2])))
   check('every legacy-pack override key targets a pilotable token', T.SKINS.every((s) => Object.keys(s.ov || {}).every((k) => tokKeys.has(k.split(':')[1]))))
@@ -273,7 +276,8 @@ section('boot: what is applied, what is not')
 
   let m = boot(null)
   check('fresh profile: no token layer is stacked (DSH looks native)', m.calls.overrideTokens.length === 0)
-  check('fresh profile: no wallpaper element, no font tag', dom.bodyKids.length === 0 && !dom.head.some((e) => /--dsw-font-family/.test(e.textContent)))
+  check('fresh profile: no wallpaper element', dom.bodyKids.length === 0)
+  check('fresh profile: Figtree is declared from the plugin\'s own route and set, nothing outside the machine', dom.head.some((e) => /@font-face\{font-family:'Figtree'/.test(e.textContent) && /url\('\/kybernos-theme\/vendor\/figtree\/figtree-latin-wght-normal\.woff2'\)/.test(e.textContent) && !/https?:/.test(e.textContent)) && dom.head.some((e) => /^:root,body\{--dsw-font-family:'Figtree'/.test(e.textContent)))
   check('boot NEVER writes the text size (DSH persists and restores it itself)', m.calls.setFontSize.length === 0, m.calls.setFontSize)
   check('boot NEVER calls setTheme (it would overwrite the user\'s last light/dark choice)', m.calls.setTheme.length === 0)
   check('the settings section is registered once, id kybernos-theme, order 1', m.calls.sections.length === 1 && m.calls.sections[0].id === 'kybernos-theme' && m.calls.sections[0].order === 1 && m.calls.sections[0].name === 'settings.section')
@@ -284,7 +288,7 @@ section('boot: what is applied, what is not')
   check('a themed boot posts ONE layer under the id kybernos-theme', m.calls.overrideTokens.length === 1 && layer.id === 'kybernos-theme')
   const names = Object.keys(layer.tokens)
   check('...of the 17 pilotable --dsw tokens (+ the menu surface, because a wallpaper is on), each a {light, dark} pair of valid hex', names.length === 18 && names.includes('--dsw-specific-menu') && names.every((n) => n.startsWith('--dsw-') && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(layer.tokens[n].light) && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(layer.tokens[n].dark)), names.length)
-  check('...whose brand token is the chosen accent family on both schemes', T.ratio(layer.tokens['--dsw-alias-brand-primary'].dark, '#151517') >= 3)
+  check('...whose brand token is the chosen accent family on both schemes', T.ratio(layer.tokens['--dsw-alias-brand-primary'].dark, '#262624') >= 3)
   const wp = dom.bodyKids[0]
   check('the wallpaper is a fixed element UNDER the app (z-index -1, no pointer events)', wp && /position:fixed/.test(wp.style.cssText) && /z-index:-1/.test(wp.style.cssText) && /pointer-events:none/.test(wp.style.cssText))
   check('...with the right opacity and blur', wp.style.opacity === '0.7' && wp.style.filter === 'blur(8px)', { o: wp.style.opacity, f: wp.style.filter })
@@ -424,7 +428,7 @@ section('wallpaper, import, counters, brand colour (found by the live check)')
   check('...and the button text on it is still readable', T.ratio(dim.onAcc, dim.fill) >= 4.5)
   const white = T.makeTheme('light', { acc: '#FFFFFF', ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
   check('a white accent on the light scheme is darkened the same way', T.ratio(white.brand, white.l1) >= 3)
-  check('the neutral brand (no accent) is left exactly as DSH has it', T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#F9FAFB' && T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#0F1115')
+  check('the neutral brand (no accent): the warm off-white on dark, DSH\'s near-black on light', T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#F2F1EC' && T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#0F1115')
   const strong = T.ACCS.every((a) => ['light', 'dark'].every((m) => { const t = T.makeTheme(m, { acc: a, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }); return T.ratio(t.brand, t.l1) >= 3 }))
   check('every accent dot of the page gives a brand colour ≥ 3:1 on both schemes', strong)
   const link1 = T.makeTheme('light', { acc: null, ov: {}, lvl: 1, cb: false, tint: 0, dom: '' })
@@ -1063,9 +1067,9 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
   check('the pills are shown unless switched off, each on its own', css({}) === '' && css({ wgSessions: false }) === dock + ' [data-kb="status-pill"]{display:none!important}' && css({ wgChanges: false }) === dock + ' [data-kb="changes"]{display:none!important}' && css({ wgUsage: false }) === dock + ' [data-kb="usage-chip"]{display:none!important}')
   // Bars on hover (owner's call, 2026-10-22): the collapsed rail and the chat's top bar hide to a sliver and come back at the edge.
   check('bars on hover: on by default (owner\'s call), drawn only when on, checked like the other booleans, and kept out of the presets', T.DEF.autoHideBars === true && css({}) === '' && css({ autoHideBars: true }) !== '' && T.effetsCss({ ...T.DEF }) !== '' && T.valeursValides({ autoHideBars: true }).autoHideBars === true && T.valeursValides({ autoHideBars: 'yes' }).autoHideBars === undefined && !Object.values(T.PRESET_GROUPS).some((g) => g.includes('autoHideBars')))
-  check('bars on hover: only under a pointer that can hover; the rail and the top bar hide to a sliver, and come back on hover, on focus or while a popup they opened is open', (() => {
+  check('bars on hover: only under a pointer that can hover, and never in a window narrow enough for the phone\'s layout; the rail and the top bar hide to a sliver, and come back on hover, on focus or while a popup they opened is open', (() => {
     const x = css({ autoHideBars: true })
-    return x.startsWith('@media (hover:hover) and (pointer:fine){') && /_sidebarCol"\]\{[^}]*translateX\(calc\(-100% \+ 8px\)\)/.test(x) && /_headerLeading"\]\)\{[^}]*translateY\(calc\(-100% \+ 6px\)\)/.test(x)
+    return x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){') &&/_sidebarCol"\]\{[^}]*translateX\(calc\(-100% \+ 8px\)\)/.test(x) && /_headerLeading"\]\)\{[^}]*translateY\(calc\(-100% \+ 6px\)\)/.test(x)
       && /:focus-within/.test(x) && /:has\(\[aria-haspopup\]\[aria-expanded="true"\]\)/.test(x) && /\{grid-column:1 \/ 3;grid-row:1\}/.test(x) && x.split('{').length === x.split('}').length
   })())
   check('bars on hover: the hidden top bar is no window-drag area (in the desktop app its 6 px sliver would swallow the pointer and the bar could not be hovered back)', (() => {
@@ -1074,7 +1078,7 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
   })())
   check('bars on hover: the peek state brings the top bar down like a hover, inside the same media query', (() => {
     const x = css({ autoHideBars: true })
-    return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine){')
+    return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){')
   })())
   check('bars on hover: the top bar\'s reach is wider than its 6 px sliver (owner, 2026-11-19: « toujours dur » in the desktop app)', T.PEEK_ZONE >= 20 && T.PEEK_ZONE <= 48 && T.PEEK_LINGER >= 300 && T.PEEK_LINGER <= 1500)
   check('bars on hover: the reach follows the pointer — comes down in the top zone of the bar\'s column, stays on the bar, goes up elsewhere, waits when the pointer leaves by the top, and cleans up', (() => {
@@ -1719,7 +1723,34 @@ section('boot sheet (anti-flash v2)')
   states.push({ ...T.DEF, skin: 'custom', radius: 'sharp', ov: { 'light:base': '#abcdef' } })
   const refused = states.map((S) => cleanBoot(T.bootSnapshot(S))).filter((r) => r.ok !== true).map((r) => r.error)
   check('every theme, accent, contrast level and corner style passes the host grammar (' + states.length + ' looks)', refused.length === 0, refused)
-  check('and the natural DSH look posts nothing to paint', (() => { const n = T.bootSnapshot(T.DEF); return Object.keys(n.tokens).length === 0 && n.font === null })())
+  const nat = cleanBoot(T.bootSnapshot(T.DEF))
+  check('the default look posts its font and the warm dark scheme alone (no light value)', nat.ok === true && nat.snapshot.font === T.FONTS[0].stack && nat.snapshot.tokens['--dsw-alias-bg-base'].dark === '#262624' && Object.values(nat.snapshot.tokens).every((p) => p.light === undefined), nat.ok === true ? Object.keys(nat.snapshot.tokens).length : nat.error)
+  const natSheet = renderBootCss(nat.snapshot)
+  check('...so the first-paint sheet has no light rule', !natSheet.includes('body:not([data-ds-dark-theme])') && natSheet.includes('html body[data-ds-dark-theme]{--dsw-alias-bg-base:#262624;'), natSheet.slice(0, 120))
+  {
+    // The default dark scheme (mock-up of 2026-11-26): the warm grey, readable, and only while no theme is on.
+    const d = T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
+    check('warm dark: chat, sidebar, composer, level above and text are the mock-up\'s', d.base === '#262624' && d.side === '#1F1E1D' && d.input === '#30302E' && d.l3 === '#3A3A37' && d.t1 === '#F2F1EC' && d.t3 === '#A9A79E')
+    const pairs = [['t1', 'base', 7], ['t1', 'input', 7], ['t2', 'base', 7], ['t3', 'base', 4.5], ['t3', 'input', 4.5], ['t3', 'side', 4.5], ['t3', 'l3', 4.5], ['t4', 'base', 4.5], ['t4', 'side', 4.5], ['link', 'base', 4.5], ['link', 'input', 4.5], ['onBrand', 'brand', 7], ['err', 'base', 4.5]]
+    const low = pairs.filter(([a, b, min]) => T.ratio(d[a], d[b]) < min).map(([a, b]) => a + ' on ' + b + ' ' + T.ratio(d[a], d[b]).toFixed(2))
+    check('warm dark: every text colour reads on the surfaces it is drawn on', low.length === 0, low)
+    const l = T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
+    check('the light scheme does not change', l.base === '#FFFFFF' && l.side === '#F9FAFB' && l.t1 === '#0F1115' && l.input === '#FFFFFF')
+    const cool = ['#151517', '#1B1B1C', '#212123', '#232324', '#2C2C2E', '#353638', '#43454A', '#61666B']
+    const rule = T.warmCss()
+    check('warm dark: the rule is dark only, one point above the engine\'s, and holds no cool grey', /^html\[data-kbth-warm\] body\[data-ds-dark-theme\]\{--dsw-/.test(rule) && cool.every((c) => !rule.toUpperCase().includes(c)), cool.filter((c) => rule.toUpperCase().includes(c)))
+    // the fake page has no <html>: one is lent for this check
+    const attrs = {}
+    const had = globalThis.document.documentElement
+    globalThis.document.documentElement = { setAttribute: (n, v) => { attrs[n] = String(v) }, removeAttribute: (n) => { delete attrs[n] } }
+    const { ctx } = mkCtx()
+    T.appliquerJetons(ctx.theme, T.DEF)
+    const on = attrs['data-kbth-warm']
+    T.appliquerJetons(ctx.theme, { ...T.DEF, ...T.skinPatch(T.SKINS.find((sk) => sk.id !== 'dsh')) })
+    const off = attrs['data-kbth-warm']
+    globalThis.document.documentElement = had
+    check('the mark of the warm scheme is on with no theme and off with a theme applied', on === '1' && off === undefined, [on, off])
+  }
   const themed = { ...T.DEF, ...T.skinPatch(T.SKINS.find((sk) => sk.id !== 'dsh')) }
   const { ctx: themedCtx, calls: themedCalls } = mkCtx()
   T.appliquerJetons(themedCtx.theme, themed)
@@ -1990,11 +2021,11 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
 
   // ── the locked « Simple » preset ──
   const L = T.lockedMenu('locked-simple')
-  check('the phone\'s Simple is a locked arrangement: its main menu is Automations (the real `tasks` row, under the registry\'s own name) and Apps (the real `connectors` row, renamed), the Kaby row at the top hidden (the `kyber` row: the folder under Workspaces and Settings › Kaby remain), every other row of the full app hidden (the conversations are the drawer\'s own list)', L !== null && L.locked === true && json(L.entries.map((e) => e.id)) === json(['kyber', 'tasks', 'connectors']) && L.entries.filter((e) => e.shown).map((e) => e.id).join() === 'tasks,connectors' && L.entries[0].shown === false && L.unlisted === 'hide' && L.entries[1].label === undefined && L.entries[2].label.en === 'Apps' && L.entries[2].label.fr === 'Apps', L)
-  check('default 2, 3, 4: Referral is not hideable (it is locked by the surface), Help and Send feedback stay, Phone and channels (and the entries that open the web or a team: the list of spaces and its team rows too, since the phone\'s engine cannot start a team) are hidden', (() => {
+  check('the phone\'s Simple is a locked arrangement: its main menu is Automations (the real `tasks` row, under the registry\'s own name) and Apps (the real `connectors` row, which carries that name itself since 2026-11-25: no override any more), the Kaby row at the top hidden (the `kyber` row: the folder under Workspaces and Settings › Kaby remain), every other row of the full app hidden (the conversations are the drawer\'s own list)', L !== null && L.locked === true && json(L.entries.map((e) => e.id)) === json(['kyber', 'tasks', 'connectors']) && L.entries.filter((e) => e.shown).map((e) => e.id).join() === 'tasks,connectors' && L.entries[0].shown === false && L.unlisted === 'hide' && L.entries[1].label === undefined && L.entries[2].label === undefined, L)
+  check('default 2, 3, 4: Referral is not hideable (it is locked by the surface), Help and Send feedback stay, (the entries that open the web or a team: the list of spaces and its team rows too, since the phone\'s engine cannot start a team) are hidden', (() => {
     const s = L.surfaces.secondary
     const shown = (id) => { const e = s.entries.find((x) => x.id === id); return e === undefined ? s.unlisted === 'show' : e.shown }
-    return s.entries.every((e) => e.id !== 'referral') && shown('help') && shown('feedback') && !shown('phone') && !shown('upgrade') && !shown('team-settings') && !shown('website') && !shown('create-team') && !shown('join-team') && !shown('spaces') && shown('plan') && shown('appearance')
+    return s.entries.every((e) => e.id !== 'referral') && shown('help') && shown('feedback') && s.entries.every((e) => e.id !== 'phone') && !shown('upgrade') && !shown('team-settings') && !shown('website') && !shown('create-team') && !shown('join-team') && !shown('spaces') && shown('plan') && shown('appearance')
   })(), L.surfaces.secondary)
   check('signed out (S3): « Create an account » and « See plans » are hidden in the phone\'s menu (it offers no sign-up and no offers to a person with no account); « Sign in » is a row no preset can hide (it is not in the table); the signed-in rows are unchanged', (() => {
     const s = L.surfaces.secondary
@@ -2003,16 +2034,18 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   })(), L.surfaces.secondary)
   check('the preset\'s `messageActions` option (read by the Kybernos plugin, in Kaby mode only): `tap` = the row under the agent\'s answers is shown by a tap; it is a plain word, a fresh copy each call, and an unknown preset has none', (() => { const o = T.lockedOptions('locked-simple'); o.messageActions = 'x'; return T.lockedOptions('locked-simple').messageActions === 'tap' && T.lockedOptions('nope').messageActions === undefined && /messageActions: 'tap' \}/.test(SOURCE) })())
   check('the preset\'s `padlock` option (read by kybernos-cloud): the Automations (`tasks`) and Apps (`connectors`) rows are the ones locked while nobody is signed in, and they are rows the preset shows; a deep copy', (() => { const o = T.lockedOptions('locked-simple'); const a = o.padlock.slice(); o.padlock.push('kyber'); const b = T.lockedOptions('locked-simple').padlock; return json(b) === json(['tasks', 'connectors']) && json(a) === json(b) && b.every((id) => L.entries.some((e) => e.id === id && e.shown)) })())
-  check('default 5: Settings keeps five pages (Kaby, Memory & Lessons, Theme, Language, About; the app\'s own parts are drawn inside About, item 28); General, Usage and Connectors are hidden, and so is every other page and any added later', L.surfaces.settings.unlisted === 'hide' && json(L.surfaces.settings.entries.filter((e) => e.shown).map((e) => e.id)) === json(['kaby', 'memory', 'theme', 'language', 'about']) && json(L.surfaces.settings.entries.filter((e) => !e.shown).map((e) => e.id)) === json(['general']) && !L.surfaces.settings.entries.some((e) => e.id === 'usage' || e.id === 'connectors'))
+  check('default 5: Settings keeps ten pages in the web\'s order (My account, Referral, Remote control, Kaby Connect, Usage, Kaby, Memory & Lessons, Theme, Language, About; the app\'s own parts are drawn inside About, item 28); General and Connectors are hidden, and so is every other page and any added later', L.surfaces.settings.unlisted === 'hide' && json(L.surfaces.settings.entries.filter((e) => e.shown).map((e) => e.id)) === json(['my-account', 'referral', 'remote-control', 'kaby-connect', 'usage', 'kaby', 'memory', 'theme', 'language', 'about']) && json(L.surfaces.settings.entries.filter((e) => !e.shown).map((e) => e.id)) === json(['general']) && !L.surfaces.settings.entries.some((e) => e.id === 'connectors'))
   check('only the locked preset can hide General: the person\'s own arrangement (and an imported one that claims `locked`) is still cleaned with the surface\'s refusal', (() => { const forged = { entries: [], locked: true, trusted: true, surfaces: { settings: { entries: [{ id: 'general', shown: false }, { id: 'kaby', shown: false }] } } }; return json(clean(forged).surfaces.settings.entries.map((e) => e.id)) === json(['kaby']) && json(clean(L).surfaces.settings.entries.map((e) => e.id)).indexOf('general') < 0 && json(clean(L, true)) === json(L) })())
-  check('every main id of the preset is a row the real registry knows (the drawer draws the sidebar\'s rows: a Simple-only id would match nothing)', L === null || (() => { const known = ['kyber', 'tasks', 'connectors']; return json(T.lockedMenu('locked-simple').entries.map((e) => e.id)) === json(known) && !/['"](reminders|apps|chats)['"]/.test(SOURCE.slice(SOURCE.indexOf('const LOCKED_PRESETS = {'), SOURCE.indexOf('const LOCKED_PRESETS = {') + 1800).replace(/label: \{[^}]*\}/g, '')) })())
+  check('every main id of the preset is a row the real registry knows (the drawer draws the sidebar\'s rows: a Simple-only id would match nothing)', L === null || (() => { const known = ['kyber', 'tasks', 'connectors']; return json(T.lockedMenu('locked-simple').entries.map((e) => e.id)) === json(known) && !/['"](reminders|apps|chats)['"]/.test(SOURCE.slice(SOURCE.indexOf('const LOCKED_SIMPLE = {'), SOURCE.indexOf('const LOCKED_SIMPLE = {') + 1800).replace(/label: \{[^}]*\}/g, '')) })())
   check('default 6: nothing in the arrangement is about the chat itself (a preset only shows or hides entries)', Object.keys(L).sort().join() === 'entries,locked,surfaces,unlisted')
   check('it is the cleaner\'s own output (nothing the cleaner would drop or change), checked by the cleaner again (the trusted path, the locked preset\'s only one)', json(clean(L, true)) === json(L))
   check('each call gives a fresh copy: changing it does not reach the table', (() => { L.entries.length = 0; L.surfaces.secondary.entries.length = 0; const again = T.lockedMenu('locked-simple'); return again.entries.length === 3 && again.surfaces.secondary.entries.length > 0 })())
   check('an id this build does not ship gives null; so does junk, and a prototype name', T.lockedMenu('nope') === null && T.lockedMenu(7) === null && T.lockedMenu(undefined) === null && T.lockedMenu('toString') === null && T.lockedMenu('__proto__') === null && T.lockedMenu('constructor') === null)
   check('it is not in the library, nor the library\'s menu, nor a built-in of the page (a person cannot pick, edit, export or delete it)', T.lib.presets.every((p) => p.id !== 'locked-simple') && T.lib.menu === null && !T.MENU_BUILTINS.some((m) => m.id === 'locked-simple' || m.id === 'menu-locked-simple') && !/['"]locked-simple['"]/.test(SOURCE.slice(0, SOURCE.indexOf('const LOCKED_PRESETS = {'))))
   check('the table is the only source: the seam hands out copies of it, and nothing writes into it', (() => { const i = SOURCE.indexOf('const LOCKED_PRESETS = {'); const tail = SOURCE.slice(i + 100); return !/LOCKED_PRESETS\[[^\]]+\]\s*=[^=]/.test(tail) && !/LOCKED_PRESETS\.[a-z]+\s*=[^=]/.test(tail) && !/delete LOCKED_PRESETS/.test(tail) })())
-  check('the seam is `window.__KB_THEME_LOCKED__`: published once, not writable, not configurable, { v: 1, ids, get, name }', /Object\.defineProperty\(window, '__KB_THEME_LOCKED__', \{ value: Object\.freeze\(\{ v: 1, ids: \(\) => Object\.keys\(LOCKED_PRESETS\), get: lockedMenu,/.test(SOURCE) && /writable: false, configurable: false/.test(SOURCE))
+  check('the seam is `window.__KB_THEME_LOCKED__`: published once, not writable, not configurable, { v: 1, ids, get, name }', /Object\.defineProperty\(window, '__KB_THEME_LOCKED__', \{ value: Object\.freeze\(\{ v: 1, display: \(\) => DISPLAY_PRESETS\.map\(\(d\) => \(\{ \.\.\.d \}\)\), ids: \(\) => Object\.keys\(LOCKED_PRESETS\), get: lockedMenu,/.test(SOURCE) && /writable: false, configurable: false/.test(SOURCE))
+  check('the Display presets (owner, 2026-11-26): « Assistant » keeps the stored value `simple` and its locked preset, « Cowork » keeps `complete` and has none; no « Auto »; the table is frozen', /const DISPLAY_PRESETS = Object\.freeze\(\[\s*Object\.freeze\(\{ mode: 'simple', id: 'locked-simple', name: 'Assistant' \}\),\s*Object\.freeze\(\{ mode: 'complete', id: null, name: 'Cowork' \}\),\s*Object\.freeze\(\{ mode: 'creator', id: 'locked-creator', name: 'Creator' \}\)\s*\]\)/.test(SOURCE) && json(T.lockedOptions('locked-simple').presentation.helpButton) === json('bare'))
+  check('« Creator » (owner, 2026-11-27) is Assistant with « Creations » in the menu: the same options, account menu and Settings pages, one more row at the end; the cleaner keeps it as it is', (() => { const c = T.lockedMenu('locked-creator'); const a = T.lockedMenu('locked-simple'); return c !== null && json(c.entries.map((e) => e.id + ':' + e.shown)) === json(['kyber:false', 'tasks:true', 'connectors:true', 'deliverables:true']) && c.locked === true && c.unlisted === 'hide' && json(c.surfaces) === json(a.surfaces) && json(T.lockedOptions('locked-creator')) === json(T.lockedOptions('locked-simple')) && json(clean(c, true)) === json(c) && a.entries.length === 3 })())
 
   // ── touch comfort (step 6 part 2) ──
   const TC = T.touchCss()
@@ -2020,9 +2053,9 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   check('...every rule is keyed on the attribute (inert without it) and every declaration is !important', T.TOUCH_RULES.length > 25 && T.TOUCH_RULES.every((r) => r[0].length > 0 && r[0].every((x) => TC.includes('html[data-kb-touch="on"] ' + x + (r[0].indexOf(x) === r[0].length - 1 ? '{' : ','))) && r[1].split(';').every((d) => /^[a-z-]+:/.test(d))) && TC.split('\n').slice(1, -1).every((l) => l.startsWith('html[data-kb-touch="on"] ') && l.slice(l.indexOf('{') + 1, -1).split(';').every((d) => d.endsWith('!important'))))
   check('...it uses stable hooks only (roles, data-slot, data-kb*, the plugins\' own kb* classes); the one engine class it names is the `_danger_` marker, by substring', !/_[A-Za-z]+_[0-9a-z]{5,}_/.test(TC) && /\[class\*="_danger_"\]/.test(TC) && !/\.(?!kb)[a-z]+-[a-z0-9]{6,}\b/.test(TC.replace(/var\([^)]*\)/g, '')))
   check('...it covers the sheets (full width), rows, the Appearance switch, the drawer, Settings, the search palette and the section tabs', ['justify-self:stretch', 'align-self:flex-end', ':has(> [role="dialog"]:not([data-shortcut-modal])', '[role^="menuitem"]', 'menu-appearance"] .kbfp-seg', '[data-kb-row]', 'data-row-key', '[data-shortcut-modal="settings"]', '.kbsr-dlg', '.kbsr-scopes', '.kbkc-tabs', '.kbth-adv-tabs', '.kbln-tabs', 'flex-direction:column'].every((x) => TC.includes(x)))
-  check('« Back to workspace » (Settings header, `.kbsb`) reads like a row\'s title: 18 px text, a 24 px arrow, a tap zone at least 48 px high (it was 14 px, a 15 px arrow and 40 px on the owner\'s phone)', (() => {
+  check('« Back to workspace » (Settings header, `.kbsb`) reads like a row\'s title: 16 px text, a 20 px arrow, a tap zone at least 44 px high (the size of the phone mock-up of 2026-11-27)', (() => {
     const m = /\.kbsb\{([^}]*)\}/.exec(TC); const a = /\.kbsb svg\{([^}]*)\}/.exec(TC)
-    return m !== null && a !== null && /min-height:48px!important/.test(m[1]) && /font-size:18px!important/.test(m[1]) && /width:24px!important/.test(a[1]) && /height:24px!important/.test(a[1]) && T.TOUCH_RULES.some((r) => r[0].some((x) => x === '[data-shortcut-modal="settings"] .kbsb'))
+    return m !== null && a !== null && /min-height:44px!important/.test(m[1]) && /font-size:16px!important/.test(m[1]) && /width:20px!important/.test(a[1]) && /height:20px!important/.test(a[1]) && T.TOUCH_RULES.some((r) => r[0].some((x) => x === '[data-shortcut-modal="settings"] .kbsb'))
   })())
   check('the search palette loses its keyboard hints (Esc and the « ? ») and its scopes scroll on one line', /\.kbsr-top \.kbsr-kbd[^{]*\{display:none!important\}/.test(TC) && /\.kbsr-foot > span:has\(> \.kbsr-kbd\)[^{]*\{display:none!important\}/.test(TC) && /\.kbsr-scopes\{flex-wrap:nowrap!important;overflow-x:auto!important/.test(TC))
   check('the preset option: Simple (phone) turns touch comfort on; an unknown id has none; each call is a fresh copy; the seam hands it out', (() => { const o = T.lockedOptions('locked-simple'); o.touch = false; return T.lockedOptions('locked-simple').touch === true && Object.keys(T.lockedOptions('nope')).length === 0 && Object.keys(T.lockedOptions('toString')).length === 0 && /get: lockedMenu, options: lockedOptions,/.test(SOURCE) })())
@@ -2031,13 +2064,16 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   check('the setting is an accessibility one: default off, a boolean, kept by presets of the person\'s own business (PRESET_KEYS), never by a catalogue', /\n\s*touch: false,\n/.test(SOURCE) && T.PRESET_KEYS.indexOf('touch') >= 0 && T.valeursValides({ touch: true }).touch === true && T.valeursValides({ touch: 'x' }).touch === undefined)
   // ── presentation: the Settings pages (tabsNav, rowsLayout, rowsDescription, helpButton, cardsFrame, chipsStyle, groupTitles), the drawer, the composer and the empty chat (drawerSize, drawerPanels, composerSize, newChatCards) ──
   const PC = T.presCss()
-  const PRES_OFF = { tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'boxed', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown', drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }
-  // what the phone's Simple picks (the cards of the empty chat are the slider, which is the default: no token), the eleven tokens it turns on (ten of the layout and `rating-thumbs`; the size of the messages is the default, no token), and the sixteen tokens in all (`newChatCards` has two more values, `messageSize` three)
-  const PRES_ON = { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'named', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }
-  const PRES_TEN = ['tabs-list', 'rows-inline', 'desc-info', 'help-named', 'frame-flat', 'chips-plain', 'groups-hidden', 'drawer-large', 'panels-hidden', 'composer-large']
-  const PRES_ALL = PRES_TEN.concat(['rating-thumbs'])
-  const PRES_TOKENS_ALL = PRES_TEN.slice(0, 3).concat(['help-bare']).concat(PRES_TEN.slice(3)).concat(['nccards-grid', 'nccards-hidden', 'rating-thumbs', 'msg-compact', 'msg-large', 'msg-xlarge'])
-  check('presentation: thirteen settings, every default is the look of the phone\'s mock-up (the usual look, but thumbs for the rating), each is a choice of two (the « ? » button and the cards of the empty chat: three, the size of the messages: four) checked by the cleaner (a wrong value is dropped)', Object.keys(PRES_OFF).every((k) => T.DEF[k] === PRES_OFF[k] && T.ENUMS[k].length === (k === 'newChatCards' || k === 'helpButton' ? 3 : k === 'messageSize' ? 4 : 2) && T.ENUMS[k].indexOf(PRES_ON[k]) >= 0 && T.valeursValides({ [k]: PRES_ON[k] })[k] === PRES_ON[k] && T.valeursValides({ [k]: 'nope' })[k] === undefined) && json(T.ENUMS.newChatCards) === json(['slider', 'grid', 'hidden']) && ['grid', 'hidden'].every((v) => T.valeursValides({ newChatCards: v }).newChatCards === v))
+  const PRES_OFF = { tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown', drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }
+  // what the phone's Simple picks (the cards of the empty chat are the slider, which is the default: no token; the drawer and the message box are the phone layer's own sizes since 2026-11-27: no « large »), the nine tokens it turns on (eight of the layout and `rating-thumbs`; the size of the messages is the default, no token), and the seventeen tokens in all (`newChatCards` has two more values, `messageSize` three; `help-named` is a person's own choice only since 2026-11-26)
+  const PRES_ON = { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'standard', drawerPanels: 'hidden', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }
+  /** The same with the two « large » choices a person can make on the Theme page. */
+  const PRES_LARGE = { ...PRES_ON, drawerSize: 'large', composerSize: 'large' }
+  const PRES_TEN = ['tabs-list', 'rows-inline', 'desc-info', 'help-bare', 'frame-flat', 'chips-plain', 'groups-hidden', 'drawer-large', 'panels-hidden', 'composer-large']
+  const PRES_LAYOUT = PRES_TEN.filter((t) => t !== 'drawer-large' && t !== 'composer-large')
+  const PRES_ALL = PRES_LAYOUT.concat(['rating-thumbs'])
+  const PRES_TOKENS_ALL = PRES_TEN.slice(0, 4).concat(['help-named']).concat(PRES_TEN.slice(4)).concat(['nccards-grid', 'nccards-hidden', 'rating-thumbs', 'msg-compact', 'msg-large', 'msg-xlarge'])
+  check('presentation: thirteen settings, every default is the look of the phone\'s mock-up (the usual look, but thumbs for the rating and the discreet « ? »), each is a choice of two (the « ? » button and the cards of the empty chat: three, the size of the messages: four) checked by the cleaner (a wrong value is dropped)', Object.keys(PRES_OFF).every((k) => T.DEF[k] === PRES_OFF[k] && T.ENUMS[k].length === (k === 'newChatCards' || k === 'helpButton' ? 3 : k === 'messageSize' ? 4 : 2) && T.ENUMS[k].indexOf(PRES_LARGE[k]) >= 0 && T.valeursValides({ [k]: PRES_LARGE[k] })[k] === PRES_LARGE[k] && T.valeursValides({ [k]: 'nope' })[k] === undefined) && json(T.ENUMS.newChatCards) === json(['slider', 'grid', 'hidden']) && ['grid', 'hidden'].every((v) => T.valeursValides({ newChatCards: v }).newChatCards === v))
   check('...they are not part of a theme (PRESET_KEYS): a layout of a screen is not a look, a gallery theme or an imported file cannot change it', Object.keys(PRES_OFF).every((k) => T.PRESET_KEYS.indexOf(k) < 0))
   const PRES_MQ = '(max-width: 700px), (max-height: 500px) and (pointer: coarse)'
   check('presentation: ONE static stylesheet, a base outside the query that hides what the walker adds, then every rule inside the mobile breakpoint query (<= 700 px including 601–700 px, or landscape touch; a wide desktop is as before), balanced braces', PC.startsWith('.kbth-info,.kbth-navback{display:none}\n@media ' + PRES_MQ + '{') && PC.endsWith('}') && T.PRES_MEDIA === PRES_MQ && (PC.match(/\{/g) || []).length === (PC.match(/\}/g) || []).length)
@@ -2045,7 +2081,7 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   check('...the seventeen tokens are the ones the settings put on <html>, and each has at least one rule', json(T.PRES_TOKENS.map((t) => t[2])) === json(PRES_TOKENS_ALL) && T.PRES_TOKENS.every((t) => T.PRES_RULES.some((r) => r[0] === t[2])) && T.PRES_ATTR === 'data-kb-pres')
   check('...it names the balisage of the pages in this one place, hub « ? » included, and no hashed class of the engine', ['.kbmem-srow', '.kbln-set-row', '.kbkc-mrow', '.kbkc-tabs', '.kbkc-card', '.kbln-langs', '.kbkc-chip', '.kbhp-btn', '.kb6-helpbtn', '.kbln-help-btn', '.kbat-help', '.kbcl-hl', '[data-kb-desc="fold"]'].every((x) => PC.includes(x)) && !/_[A-Za-z]+_[0-9a-z]{5,}_/.test(PC))
   check('...a description folds only if the page marked it, and only while it is not open; the « i » is a 44 px button with a visible focus ring', /\[data-kb-desc="fold"\]:not\(\[data-kb-open="1"\]\)\{display:none!important\}/.test(PC) && /\.kbth-info\{[^}]*width:44px!important;height:44px!important/.test(PC) && /\.kbth-info:focus-visible\{outline:2px solid/.test(PC))
-  check('...the bare « ? » keeps its 44 px zone (the phone layer\'s size), loses the square, has a focus ring, and its colour is 80 % of the text colour (readable, not a faint grey)', /\.kbhp-btn[^{]*\{background:transparent!important/.test(PC) && !/\.kbhp-btn[^{]*\{[^}]*(width|height):[0-9]/.test(PC) && /:focus-visible[^{]*\{outline:2px solid/.test(PC) && /color:color-mix\(in srgb,var\(--dsw-alias-label-primary,currentColor\) 80%,transparent\)/.test(PC))
+  check('...the bare « ? » keeps its 44 px zone (the phone layer\'s size), loses the square, has a focus ring, and is discreet: 60 % of the text colour (about 4 to 1 on the page, over the 3 to 1 an icon needs)', /\.kbhp-btn[^{]*\{background:transparent!important/.test(PC) && !/\.kbhp-btn[^{]*\{[^}]*(width|height):[0-9]/.test(PC) && /:focus-visible[^{]*\{outline:2px solid/.test(PC) && /\.kbhp-q,[^{]*\.kbcl-hq\{[^}]*color:color-mix\(in srgb,var\(--dsw-alias-label-primary,currentColor\) 60%,transparent\)/.test(PC))
   check('...a segmented choice or a pair of buttons stays under its text; a switch or one small button sits opposite (Memory, Language)', /:not\(:has\(> \.ctl \[role="radiogroup"\], > \.ctl \.kbmem-seg, > \.ctl \.kbmem-acts\)\)/.test(PC) && /\.kbln-set-row:has\(> label\.kbln-sw\)/.test(PC))
   check('...Kaby\'s switch goes opposite its label, the « i » stays at the end of a wrapping label (Memory, Language), a frameless block keeps no side padding, the Language status words are plain too', /\.kbkc-mrow > \.kbkc-sw[^{]*\{order:2!important/.test(PC) && /\.kbmem-srow \.lab:has\(> \.kbth-info\)[^{]*\{flex-wrap:nowrap!important/.test(PC) && /\.kbln-set-lb:has\(> \.kbth-info\)[^{]*\{display:flex!important/.test(PC) && /\.kbth-pr-strip[^{]*\.kbln-set-row[^{]*\.kbmz-auto[^{]*\{padding-inline:0!important/.test(PC) && /\.kbln-state[^{]*\.kbln-pill[^{]*\{border:0!important/.test(PC))
   check('...a note that carries its own button stacks (icon, text over the width, button under the text) only under the inline-rows token; the Kaby back row is a quiet 15 px link of 44 px, kept above the title so its tap zone stays whole', /rows-inline"\][^{]*\.kbmem-note:has\(> svg\):has\(> button\)\{display:grid!important;grid-template-columns:auto minmax\(0,1fr\)!important/.test(PC) && /\.kbmem-note:has\(> svg\):has\(> button\) > button\{grid-column:2!important;justify-self:start!important/.test(PC) && /\.kbth-navback\{display:flex!important;align-self:flex-start!important;align-items:center!important;gap:4px!important;order:-2!important;position:relative!important;z-index:1!important;min-height:44px!important;margin:0 0 -26px!important[^}]*font-size:15px!important;font-weight:500!important/.test(PC))
@@ -2054,17 +2090,21 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
   const presLines = (tok) => PC.split('\n').filter((l) => l.includes('[data-kb-pres~="' + tok + '"]'))
   const declOf = (tok, sel) => presLines(tok).filter((l) => l.includes(sel)).map((l) => l.slice(l.indexOf('{') + 1, -1)).join(';')
   const px = (decl, prop) => { const m = decl.match(new RegExp('(?:^|;)' + prop + ':([0-9.]+)px')); return m === null ? 0 : Number(m[1]) }
-  check('drawer: « Pinned » (`.kbpin_header`) has exactly the look of « Recents » (`[role="tree"]::after`): 17 px, weight 600, the same padding (list 25)', (() => {
-    const same = (sel) => /font-size:17px!important;font-weight:600!important;padding:14px 16px 6px!important/.test(presLines('drawer-large').filter((l) => l.includes(sel)).join(''))
-    return same('[role="tree"]::after') && same('.kbpin_header')
+  /** The px a text size is written at (« large » writes its own scale; the phone's font setting then applies). */
+  const scale = (decl, prop = 'font-size') => (decl.match(new RegExp('(?:^|;)' + prop + ':([0-9.]+)px')) || []).slice(1).join('')
+  check('drawer: « Pinned » (`.kbpin_header`) has exactly the look of « Recents » (`[role="tree"]::after`): the chats\' 21 px as seen on the screen (one scale, 2026-11-27), weight 500, the same padding, its left edge from the list\'s variable (14 px in the app)', (() => {
+    const rule = (sel) => presLines('drawer-large').filter((l) => l.includes(sel)).join('')
+    const same = (sel) => /font-size:21px!important;font-weight:500!important/.test(rule(sel))
+    return same('[role="tree"]::after') && same('.kbpin_header') && /padding:20px 14px 6px!important/.test(rule('[role="tree"]::after')) &&
+      /padding-block:20px 6px!important;padding-inline:var\(--kbmob-list-head,14px\) 14px!important/.test(rule('.kbpin_header'))
   })())
-  check('drawer: the pinned ROWS are the Recents rows: title 60 px at 22 px, folder 60 px at 22 px, rename field 52 px at 22 px, « … » 52 px (24 px dots), chevron 20 px (round 3, the owner found the pinned text too small)', (() => {
+  check('drawer: the pinned ROWS are the Recents rows: title 56 px at the chats\' size (21 px as seen), folder 56 px, rename field 44 px, « … » 44 px (24 px dots), chevron 20 px (round 3, the owner found the pinned text too small)', (() => {
     const d = (sel) => declOf('drawer-large', sel)
-    return px(d('.kbpin_row .kbpin_open{'), 'height') === 60 && px(d('.kbpin_row .kbpin_open{'), 'font-size') === 22 && px(d('.kbpin_folder{'), 'height') === 60 && px(d('.kbpin_folder{'), 'font-size') === 22 &&
-      px(d('.kbpin_row .kbpin_edit{'), 'height') === 52 && px(d('.kbpin_row .kbpin_edit{'), 'font-size') === 22 && px(d('.kbpin_row .kbpin_more{'), 'width') === 52 && px(d('.kbpin_row .kbpin_more{'), 'height') === 52 &&
+    return px(d('.kbpin_row .kbpin_open{'), 'height') === 56 && scale(d('.kbpin_row .kbpin_open{')) === '21' && px(d('.kbpin_folder{'), 'height') === 56 && scale(d('.kbpin_folder{')) === '21' &&
+      px(d('.kbpin_row .kbpin_edit{'), 'height') === 44 && scale(d('.kbpin_row .kbpin_edit{')) === '21' && px(d('.kbpin_row .kbpin_more{'), 'width') === 44 && px(d('.kbpin_row .kbpin_more{'), 'height') === 44 &&
       px(d('.kbpin_row .kbpin_more svg{'), 'width') === 24 && px(d('.kbpin_header .kbpin_chevron svg{'), 'width') === 20 && !/kbpin_state/.test(presLines('drawer-large').join('\n'))
   })())
-  check('help button named (the phone\'s Simple, item 27): the word is an attribute the walker stamps (`data-kb-help-word`, « Help » / « Aide » by the language at that moment) and ::after reads, on the five kinds of help button; the pill keeps the phone layer\'s 44 px and tone (no width, height or border set), has a focus ring; the stamp goes with the token', (() => {
+  check('help button named (a choice of the Theme page; the phone\'s Simple asked for it until 2026-11-26): the word is an attribute the walker stamps (`data-kb-help-word`, « Help » / « Aide » by the language at that moment) and ::after reads, on the five kinds of help button; the pill keeps the phone layer\'s 44 px and tone (no width, height or border set), has a focus ring; the stamp goes with the token', (() => {
     const lines = presLines('help-named')
     const after = lines.filter((l) => l.includes('::after'))
     const pill = lines.filter((l) => !l.includes('::after') && !l.includes(':focus-visible')).map((l) => l.slice(l.indexOf('{') + 1, -1)).join(';')
@@ -2072,32 +2112,33 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
       pill !== '' && !/(^|;)(width|height|min-width|min-height|border|border-color|border-width):/.test(pill) && lines.some((l) => l.includes(':focus-visible')) &&
       /tokens\.indexOf\('help-named'\) >= 0/.test(SOURCE) && /b\.setAttribute\('data-kb-help-word', word\)/.test(SOURCE) && /b\.removeAttribute\('data-kb-help-word'\)/.test(SOURCE) && /kt\('Aide', 'Help'\)/.test(SOURCE)
   })())
-  check('help button: the Theme page offers three looks (Square, Bare, Named), and the plain « ? » of the full app is unchanged (boxed stays the default)', T.ENUMS.helpButton.join() === 'boxed,bare,named' && T.DEF.helpButton === 'boxed' && /\['named', kt\('Nommé', 'Named'\)\]/.test(SOURCE))
-  check('drawer: the magnifier is a 52 px round button, the rows of the menu 60 px at 22 px with 28 px icons, the folders 64 px, the chats 60 px, the head 68 px, the avatar and « New chat » 56 px, the burger 52 px — every target of the drawer is 44 px or more', (() => {
+  check('help button: the Theme page offers three looks (Square, Bare, Named), and the discreet « ? » (bare, no word) is the default of every preset (owner, 2026-11-26)', T.ENUMS.helpButton.join() === 'boxed,bare,named' && T.DEF.helpButton === 'bare' && T.lockedPresentation().helpButton === 'bare' && /\['named', kt\('Nommé', 'Named'\)\]/.test(SOURCE))
+  check('drawer « large » (a person\'s own choice): the magnifier is a 46 px round button with a 28 px glass, « New chat » 60 px, the rows of the menu 58 px at 22 px as seen with 27 px icons, the folders and the chats 56 px at 21 px, section names at the chats\' 21 px, the list\'s left edges moved with the larger icons (26, 56 px), the chats on the workspace names\' edge, the head 62 px, the burger 46 px — every target of the drawer is 44 px or more', (() => {
     const d = (sel) => declOf('drawer-large', sel)
-    return px(d('[data-kb="search-top"]{'), 'width') === 52 && px(d('[data-kb="search-top"]{'), 'height') === 52 && px(d('nav [data-kb-row]{'), 'min-height') === 60 && px(d('nav [data-kb-row]{'), 'font-size') === 22 &&
-      px(d('[data-row-key^="workspace:"]{'), 'min-height') === 64 && px(d('[data-row-key^="session:"]{'), 'min-height') === 60 && px(d('[data-window-drag]{'), 'min-height') === 68 &&
-      px(d('.kbmob-avatar{'), 'height') === 56 && px(d('.kbmob-newchat{'), 'height') === 56 && px(d('.kbmob-menu{'), 'width') === 52 && px(d('[data-row-key^="workspace:"] button'), 'min-height') === 52 &&
-      px(d('[data-sidebar-workspace-header]{'), 'font-size') === 19 && px(d('[role="tree"]::after'), 'font-size') === 17
+    return px(d('[data-kb="search-top"]{'), 'width') === 46 && px(d('[data-kb="search-top"]{'), 'height') === 46 && px(d('[data-kb="search-top"] svg{'), 'width') === 28 && px(d('.kb4-newchat{'), 'min-height') === 60 && px(d('nav [data-kb-row]{'), 'min-height') === 58 && scale(d('nav [data-kb-row]{')) === '22' && px(d('nav [data-kb-row] svg{'), 'width') === 27 &&
+      px(d('[data-row-key^="workspace:"]{'), 'min-height') === 56 && px(d('[data-row-key^="session:"]{'), 'min-height') === 56 && scale(d('[data-row-key^="session:"]{')) === '21' && px(d('[data-window-drag]{'), 'min-height') === 62 &&
+      px(d('.kbmob-menu{'), 'width') === 46 && px(d('[data-row-key^="workspace:"] button'), 'min-height') === 44 &&
+      scale(d('[data-sidebar-workspace-header]{')) === '21' && scale(d('[role="tree"]::after')) === '21' &&
+      presLines('drawer-large').some((l) => l.includes('--kbmob-list-icon:26px!important;--kbmob-list-name:56px!important;--kbmob-list-chat:56px!important'))
   })())
-  check('drawer: no rule names a label the engine translates (« Global panels » is « Panneaux globaux » in French: the rows would stay small there), the header\'s three do-nothing buttons leave the title its width, the pinned panels read like the rows', !/aria-label/.test(presLines('drawer-large').join('\n')) && /\[data-sidebar-workspace-header\] button\{display:none!important\}/.test(PC) && /nav \[class\*="panelRow"\]\{min-height:60px!important/.test(PC))
-  check('drawer: it is the Theme\'s own block, bounded by the token and the mobile query (nothing in mobile.css, so a phone left on the full look and a computer are untouched), and the dock height variable follows the bigger buttons', presLines('drawer-large').length >= 15 && presLines('drawer-large').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && /\[data-slot="sidebar"\]\{--kbmob-dock-h:120px!important\}/.test(PC))
+  check('drawer: no rule names a label the engine translates (« Global panels » is « Panneaux globaux » in French: the rows would stay small there), the header\'s three do-nothing buttons leave the title its width, the pinned panels read like the rows', !/aria-label/.test(presLines('drawer-large').join('\n')) && /\[data-sidebar-workspace-header\] button\{display:none!important\}/.test(PC) && /nav \[class\*="panelRow"\]\{min-height:58px!important/.test(PC))
+  check('drawer: it is the Theme\'s own block, bounded by the token and the mobile query (nothing in mobile.css, so a phone left on the full look and a computer are untouched), and it names nothing of the old dock', presLines('drawer-large').length >= 15 && presLines('drawer-large').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && !/kbmob-dock|kbmob-avatar|kbmob-newchat/.test(PC))
   check('drawer panels: the engine\'s own rows (its pinned pages, their unpin buttons, its « More » launcher) are left out under ONE token, by structure and not by word (a `panelEntry` of the sidebar\'s nav that holds no Kybernos menu, and the `moreAnchor`), so French and English draw the same rows; shown by default, hidden by the phone\'s Simple, inside the mobile query', (() => {
     const ls = presLines('panels-hidden')
     return ls.length === 1 && ls[0].includes('[data-slot="sidebar"] nav > [class*="panelEntry"]:not(:has(.kb4-menu))') && ls[0].includes('[data-slot="sidebar"] nav > [class*="moreAnchor"]') && ls[0].endsWith('{display:none!important}') &&
       !/aria-label|title=|placeholder/.test(ls[0]) && PC.indexOf(ls[0]) > PC.indexOf('@media ' + PRES_MQ + '{') && T.DEF.drawerPanels === 'shown' && T.lockedPresentation().drawerPanels === 'hidden'
   })())
-  check('composer: the text and the placeholder are 20 px (the placeholder is a slot of the engine, not a pseudo-element), the field 60 px at least, the « + », the model arrow and the send button 48 px, the model name (list item 24, the mock-up\'s composer block) in a frame of 48 px at 15 px as wide as the name and no wider, pushed against the send button, whole unless it overflows (then an ellipsis, the two icons keep their 16 px)', (() => {
+  check('composer: the text and the placeholder are 23 px as seen on the screen (the placeholder is a slot of the engine, not a pseudo-element), the field 60 px at least, the « + », the model arrow and the send button 46 px, the model name (the mock-up of 2026-11-26) in a pill of 36 px at 15.5 px as wide as the name and no wider, pushed against the send button, whole unless it overflows (then an ellipsis, the two icons keep their 16 px)', (() => {
     const d = (sel) => declOf('composer-large', sel)
-    return /\[data-composer-input\],[^{]*\{[^}]*font-size:20px/.test(presLines('composer-large').join('\n')) && /conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:20px/.test(presLines('composer-large').join('\n')) && px(d('[data-composer-input]{'), 'min-height') === 60 &&
-      px(d('button[aria-haspopup="listbox"]'), 'width') === 48 && px(d('button[class*="_primary"]'), 'height') === 48 && px(d('[data-kb="model-seat"]{'), 'height') === 48 && px(d('[data-kb="model-seat"]{'), 'font-size') === 15 && /border-radius:24px/.test(d('[data-kb="model-seat"]{')) &&
+    return /\[data-composer-input\],[^{]*\{[^}]*font-size:23px/.test(presLines('composer-large').join('\n')) && /conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:23px/.test(presLines('composer-large').join('\n')) && px(d('[data-composer-input]{'), 'min-height') === 60 &&
+      px(d('button[aria-haspopup="listbox"]'), 'width') === 46 && px(d('button[class*="_primary"]'), 'height') === 46 && px(d('[data-kb="model-seat"]{'), 'height') === 36 && /font-size:15\.5px/.test(d('[data-kb="model-seat"]{')) && /border-radius:18px/.test(d('[data-kb="model-seat"]{')) &&
       /flex:0 1 auto/.test(d('[data-kb="model-seat"]{')) && /min-width:0/.test(d('[data-kb="model-seat"]{')) && /margin-left:auto/.test(d('[data-kb="model-seat"]{')) &&
-      /\.kbmsl-label\{font-size:15px!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important\}/.test(presLines('composer-large').join('\n')) &&
+      /\.kbmsl-label\{font-size:15\.5px!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important\}/.test(presLines('composer-large').join('\n')) &&
       /\.kbmsl-ic,[^{]*\.kbmsl-chev\{flex:none!important;overflow:visible!important\}/.test(presLines('composer-large').join('\n'))
   })())
-  check('composer: EVERY empty-field sentence is 20 px whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws « Ask Kaby anything » as its own text node, and the phone layer sizes that box at 12 to 16 px: it read 16 dp on the real phone), its descendants, the engine\'s slot, the placeholder of a plain field of the card', (() => {
+  check('composer: EVERY empty-field sentence is at the field\'s size whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws « Ask Kaby anything » as its own text node, and the phone layer sizes that box at 12 to 16 px: it read 16 dp on the real phone), its descendants, the engine\'s slot, the placeholder of a plain field of the card', (() => {
     const l = presLines('composer-large').join('\n')
-    return /\[data-composer-card\] \[data-composer-placeholder\][,{]/.test(l) && /\[data-composer-card\] \[data-composer-placeholder\] \*[,{]/.test(l) && /\[data-slot="conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:20px!important/.test(l) && /\[data-composer-card\] input::placeholder,[^{]*\[data-composer-card\] textarea::placeholder\{font-size:20px!important\}/.test(l)
+    return /\[data-composer-card\] \[data-composer-placeholder\][,{]/.test(l) && /\[data-composer-card\] \[data-composer-placeholder\] \*[,{]/.test(l) && /\[data-slot="conversation\.input\.placeholder"\] \*[^{]*\{[^}]*font-size:23px!important/.test(l) && /\[data-composer-card\] input::placeholder,[^{]*\[data-composer-card\] textarea::placeholder\{font-size:23px!important\}/.test(l)
   })())
   check('empty chat cards (list item 22): `slider` is the default and puts nothing on <html> (the Kybernos plugin draws it); `grid` shows the same six cards in three columns on the page instead of the slider row, « See all » kept (the sheet\'s own grid stays a sheet\'s); `hidden` hides the block and gives the scroller back its centring; all inside the mobile query (including 601–700 px); the hooks are not named `newchat-…` (Kaby mode hides those)', (() => {
     const g = presLines('nccards-grid').join('\n')
@@ -2117,7 +2158,7 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
       /\.kbq-rating-partage-apres\{min-height:44px!important;gap:10px!important;font-size:14px!important\}/.test(t) && /\.kbq-rating-partage-apres input\{width:22px!important;height:22px!important/.test(t) &&
       t.split('\n').every((l) => PC.indexOf(l) > PC.indexOf('@media ' + PRES_MQ + '{')) && /\.kbq-rating-pouces\{display:none;/.test(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))
   })())
-  check('message text (list item 33): four sizes two pixels apart, `standard` (17 px) is the default in Simple and Complete and has no token (the phone\'s stylesheet draws it); compact 15, large 19 and xlarge 21 are ONE variable on the chat, inside the mobile query; the menu is not touched', (() => {
+  check('message text (list item 33): four sizes two pixels apart, `standard` (17 px as seen) is the default in Simple and Complete and has no token (the phone\'s stylesheet draws it); compact 15, large 19 and xlarge 21, followed by the phone\'s font setting, are ONE variable on the chat, inside the mobile query; the menu is not touched', (() => {
     const css = readFileSync(new URL('../kybernos-mobile/mobile.css', import.meta.url), 'utf8')
     const lines = ['msg-compact', 'msg-large', 'msg-xlarge'].map((k) => presLines(k).join('\n'))
     const mob = css.slice(css.indexOf('/* The text of the messages (list item 33).'))
@@ -2127,11 +2168,11 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
       lines.every((l) => l.split('\n').length === 1 && /^:is\(html,#kb-pres\)\[data-kb-pres~="msg-[a-z]+"\] \[data-slot="conversation\.chat\.flow"\]\{--dsh-content-font-size:\d+px!important\}$/.test(l)) &&
       lines.every((l) => l.split('\n').every((x) => PC.indexOf(x) > PC.indexOf('@media ' + PRES_MQ + '{'))) &&
       // the phone's stylesheet: the default size on the chat, the answer's text and the code follow the variable, the chat is told not to enlarge text again, in the 600 px block
-      /\[data-slot="conversation\.chat\.flow"\] \{[^}]*text-size-adjust: 100%;[^}]*--dsh-content-font-size: 17px !important;/.test(mob) && /\[data-text-interaction-source\] \{\s*font-size: var\(--dsh-content-font-size\) !important;/.test(mob) &&
-      /clamp\(12px, calc\(var\(--dsh-content-font-size\) - 3\.5px\), 14px\)/.test(mob) && /clamp\(13px, calc\(var\(--dsh-content-font-size\) - 3px\), 15px\)/.test(mob) &&
+      /\[data-slot="conversation\.chat\.flow"\] \{[^}]*text-size-adjust: 100%;[^}]*--dsh-content-font-size: var\(--kbmob-t-body\) !important;/.test(mob) && /--kbmob-t-body: 17px;/.test(css) && /--kbmob-t-composer: 16px;/.test(css) && /line-height: 1\.47 !important;/.test(mob) && /\[data-text-interaction-source\] \{\s*font-size: var\(--dsh-content-font-size\) !important;/.test(mob) &&
+      /clamp\(var\(--kbmob-t-min\), calc\(var\(--dsh-content-font-size\) - 4px\), var\(--kbmob-t-sub\)\)/.test(mob) && /clamp\(var\(--kbmob-t-min\), calc\(var\(--dsh-content-font-size\) - 3px\), var\(--kbmob-t-sub\)\)/.test(mob) &&
       css.indexOf('/* The text of the messages (list item 33).') > css.indexOf('@media (max-width: 600px) {\n  :root {')
   })())
-  check('search on a phone: ✕ is a 52 px button, the scopes are ONE line that scrolls (no wrapping, no bar) with a fade on the right edge, each chip 44 px at 16 px, the field 52 px at 18 px', /\.kbsr-x\{[^}]*width:52px!important;height:52px!important/.test(TC) && /\.kbsr-scopes\{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important[^}]*mask-image:linear-gradient\(90deg,#000 88%,transparent\)!important/.test(TC) && /\.kbsr-chip\{[^}]*flex:none!important;height:44px!important[^}]*font-size:16px!important/.test(TC) && /input\.kbsr-in\[data-kb="search-input"\]\{height:52px!important;font-size:18px!important\}/.test(TC))
+  check('search on a phone: ✕ is a 44 px button, the scopes are ONE line that scrolls (no wrapping, no bar) with a fade on the right edge, each chip 44 px at 16 px, the field 44 px at 16 px', /\.kbsr-x\{[^}]*width:44px!important;height:44px!important/.test(TC) && /\.kbsr-scopes\{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important[^}]*mask-image:linear-gradient\(90deg,#000 88%,transparent\)!important/.test(TC) && /\.kbsr-chip\{[^}]*flex:none!important;height:44px!important[^}]*font-size:16px!important/.test(TC) && /input\.kbsr-in\[data-kb="search-input"\]\{height:44px!important;font-size:16px!important\}/.test(TC))
   check('the four new settings put no new text on the Settings pages beyond their own labels: the new section and its four rows carry a French and an English wording', /Menu et chat sur petit écran/.test(SOURCE) && /Menu and chat on a small screen/.test(SOURCE))
   {
     const inner = SOURCE.match(/\/\/ kb-pres:begin[\s\S]*?\/\/ kb-pres:end/g) || []
@@ -2156,7 +2197,7 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
     }
   }
   const withKaby = (on, f) => withEnv({ classes: on ? ['kb-kaby'] : [] }, f)
-  check('tokens: nothing asked = only the thumbs (the default, Simple or Complete); the Simple preset asks for its eleven only in Kaby mode (its cards are the default slider: no token); a person\'s own choice adds one anywhere (the cards: grid or hidden, over the Simple preset too)', withKaby(false, () => json(T.presTokens({ ...T.DEF })) === json(['rating-thumbs']) && json(T.presTokens({ ...T.DEF, rating: 'stars' })) === json([]) && json(T.presTokens({ ...T.DEF, ...PRES_ON })) === json(PRES_ALL) && json(T.presTokens({ ...T.DEF, cardsFrame: 'flat' })) === json(['frame-flat', 'rating-thumbs']) && json(T.presTokens({ ...T.DEF, newChatCards: 'grid' })) === json(['nccards-grid', 'rating-thumbs']) && json(T.presTokens({ ...T.DEF, newChatCards: 'hidden' })) === json(['nccards-hidden', 'rating-thumbs'])) && withKaby(true, () => json(T.presTokens({ ...T.DEF })) === json(PRES_ALL) && json(T.presTokens({ ...T.DEF, rating: 'stars' })) === json(PRES_TEN) && json(T.presTokens({ ...T.DEF, newChatCards: 'hidden' })) === json(PRES_TEN.concat(['nccards-hidden', 'rating-thumbs']))))
+  check('tokens: nothing asked = only the discreet « ? » and the thumbs (the default, Simple or Complete); the Simple preset asks for its nine only in Kaby mode (its cards are the default slider: no token); a person\'s own choice adds one anywhere (the cards: grid or hidden, over the Simple preset too)', withKaby(false, () => json(T.presTokens({ ...T.DEF })) === json(['help-bare', 'rating-thumbs']) && json(T.presTokens({ ...T.DEF, rating: 'stars' })) === json(['help-bare']) && json(T.presTokens({ ...T.DEF, helpButton: 'boxed', rating: 'stars' })) === json([]) && json(T.presTokens({ ...T.DEF, ...PRES_ON })) === json(PRES_ALL) && json(T.presTokens({ ...T.DEF, ...PRES_LARGE })) === json(PRES_TEN.concat(['rating-thumbs'])) && json(T.presTokens({ ...T.DEF, cardsFrame: 'flat' })) === json(['help-bare', 'frame-flat', 'rating-thumbs']) && json(T.presTokens({ ...T.DEF, newChatCards: 'grid' })) === json(['help-bare', 'nccards-grid', 'rating-thumbs']) && json(T.presTokens({ ...T.DEF, newChatCards: 'hidden' })) === json(['help-bare', 'nccards-hidden', 'rating-thumbs'])) && withKaby(true, () => json(T.presTokens({ ...T.DEF })) === json(PRES_ALL) && json(T.presTokens({ ...T.DEF, rating: 'stars' })) === json(PRES_LAYOUT) && json(T.presTokens({ ...T.DEF, newChatCards: 'hidden' })) === json(PRES_LAYOUT.concat(['nccards-hidden', 'rating-thumbs']))))
   check('tokens in html.kb-simple without kb-kaby: active on a small screen (including 601–700 px and landscape touch matching PRES_MEDIA), NEVER activated on a wide desktop, off in Complete mode even with kb-kaby, and explicit compact messageSize (15 px) is always respected', (() => {
     const smallSimple = withEnv({ classes: ['kb-simple'], attrs: { 'data-kb-mode': 'simple' }, media: (q) => q === PRES_MQ }, () => ({
       def: T.presTokens({ ...T.DEF }),
@@ -2168,12 +2209,12 @@ section('menu: the account menu and the Settings pages (surfaces) and the locked
     const completeWithKaby = withEnv({ classes: ['kb-kaby'], attrs: { 'data-kb-mode': 'complete' }, media: () => true }, () => T.presTokens({ ...T.DEF }))
     return json(smallSimple.def) === json(PRES_ALL) &&
       json(smallSimple.compact) === json(PRES_ALL.concat(['msg-compact'])) &&
-      json(smallSimple.grid) === json(PRES_TEN.concat(['nccards-grid', 'rating-thumbs'])) &&
-      json(wideSimple) === json(['rating-thumbs']) &&
-      json(noMediaSimple) === json(['rating-thumbs']) &&
-      json(completeWithKaby) === json(['rating-thumbs'])
+      json(smallSimple.grid) === json(PRES_LAYOUT.concat(['nccards-grid', 'rating-thumbs'])) &&
+      json(wideSimple) === json(['help-bare', 'rating-thumbs']) &&
+      json(noMediaSimple) === json(['help-bare', 'rating-thumbs']) &&
+      json(completeWithKaby) === json(['help-bare', 'rating-thumbs'])
   })())
-  check('the preset option: Simple asks for the thirteen settings (eleven tokens, the cards of the empty chat stay the slider); each call is a deep copy; an unknown id asks for none; the seam hands the options out', (() => { const o = T.lockedPresentation(); o.tabsNav = 'tabs'; return json(T.lockedPresentation()) === json(PRES_ON) && json(T.lockedOptions('locked-simple').presentation) === json(PRES_ON) && json(T.lockedOptions('nope')) === '{}' })())
+  check('the preset option: Simple asks for the thirteen settings (nine tokens, the cards of the empty chat stay the slider, no « large »); each call is a deep copy; an unknown id asks for none; the seam hands the options out', (() => { const o = T.lockedPresentation(); o.tabsNav = 'tabs'; return json(T.lockedPresentation()) === json(PRES_ON) && json(T.lockedOptions('locked-simple').presentation) === json(PRES_ON) && json(T.lockedOptions('nope')) === '{}' })())
   check('the walker is idempotent and bounded: it adds one « i » per marked description and one back row per Kaby page, removes both when the token goes, and the observer only watches while a token is on', /const mine = t\.querySelector\(':scope > \.kbth-info'\)/.test(SOURCE) && /if \(!fold\) \{ if \(mine !== null\) mine\.remove\(\)/.test(SOURCE) && /if \(mine !== null\) return/.test(SOURCE) && /if \(back !== null\) back\.remove\(\)/.test(SOURCE) && /else if \(!want && presListening\) \{[\s\S]*?removeEventListener\('click', presClick, true\)[\s\S]*?presWatch\.disconnect\(\)/.test(SOURCE))
   check('the control on the Theme page: one row of two choices (the cards of the empty chat: three) per setting, in the Accessibility tab, next to Touch comfort', ['tabsNav', 'rowsLayout', 'rowsDescription', 'helpButton', 'cardsFrame', 'chipsStyle', 'groupTitles', 'drawerSize', 'drawerPanels', 'composerSize', 'newChatCards', 'rating', 'messageSize'].every((k) => SOURCE.includes("['" + k + "', kt(")) && SOURCE.includes("'theme-pres-' + k[0]"))
   // what a page may mark: ONLY a description that explains. One that warns or changes what the setting means is never marked, so it is never folded.
@@ -2245,10 +2286,26 @@ if (React === null) {
   check('...the old pieces are gone: no row of 18 style dots, no three mode cards, no « Mes thèmes » group, no Simple / Avancé switch', !/kbth-skin|theme-mode-card|theme-st-vibe|theme-st-looks|Mes thèmes/.test(pagePr))
   const tiles = pagePr.split('data-kb="theme-preset" ').slice(1)
   check('...each tile says where it comes from (a « Livré » badge) and what it holds (chips « Apparence » or « Menu »)', tiles.length === 8 && tiles.every((t) => /kbth-pr-src built">Livré</.test(t)) && tiles.slice(0, 6).every((t) => /kbth-pr-chip">Apparence</.test(t) && !/kbth-pr-chip">Menu</.test(t)) && tiles.slice(6).every((t) => /kbth-pr-chip">Menu</.test(t) && !/kbth-pr-chip">Apparence</.test(t)), tiles.map((t) => t.slice(0, 60)))
-  check('...a built-in preset can be duplicated into Mine but is never renamed or deleted: its tile has the « … » button and the menu it opens is built from `mine` only', /data-kb="theme-preset-more"/.test(pagePr) && SOURCE.includes("!mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-dup'") && SOURCE.includes("mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-rename'") && SOURCE.includes("mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi dng', 'data-kb': 'theme-preset-delete'"))
+  check('...a built-in preset can be duplicated into Mine but is never renamed or deleted: its tile has the « … » button and the menu it opens is built from `mine` only', /data-kb="theme-preset-more"/.test(pagePr) && SOURCE.includes("!mine ? line('theme-preset-dup'") && SOURCE.includes("mine ? line('theme-preset-rename'") && SOURCE.includes("mine ? line('theme-preset-delete'"))
   check('...the menu in use is the default one: the « Complet » tile says « En cours », and the strip names it', /kbth-pr-tile use" data-kb="theme-preset" data-id="menu:menu-complete"/.test(pagePr) && /data-kb="theme-strip-m">Complet</.test(pagePr))
   check('...the strip says what is in use for the appearance and the menu, with Undo (nothing to undo yet), Reset and « Enregistrer comme préréglage… »', /data-kb="theme-strip"/.test(pagePr) && /data-kb="theme-strip-a"/.test(pagePr) && /data-kb="theme-undo" disabled/.test(pagePr) && /data-kb="theme-reset"[^>]*aria-haspopup="menu"/.test(pagePr) && /data-kb="theme-save"[^>]*>Enregistrer comme préréglage…</.test(pagePr))
   check('...one preset section: nothing else on the page lists presets (no « theme-row », no second list)', count(pagePr, /data-kb="theme-preset-list"/g) === 1 && !/data-kb="theme-row"/.test(pagePr))
+  // ── the presets are ONE row that slides (four tiles and a half), never a grid of rows ──
+  check('...the tiles sit in one sliding row: the list is wrapped with two arrows, both hidden until there is something more to show, each with a name', /data-kb="theme-preset-slider"[^>]*><button[^>]*data-kb="theme-preset-prev"[^>]*hidden=""[^>]*aria-label="Préréglages précédents"/.test(pagePr)
+    && /data-kb="theme-preset-next"[^>]*hidden=""[^>]*aria-label="Préréglages suivants"/.test(pagePr) && count(pagePr, /data-kb="theme-preset-(prev|next)"/g) === 2)
+  check('...the row scrolls sideways and leaves half of the next tile in sight: 4.5 tiles, then 3.5, 2.5 and 1.5 as it narrows; the old grid of rows is gone',
+    /\.kbth-pr-tiles\{--kbth-pr-n:4;display:grid;grid-auto-flow:column;grid-auto-columns:calc\(\(100% - var\(--kbth-pr-n\) \* 8px\) \/ \(var\(--kbth-pr-n\) \+ \.5\)\);[^}]*overflow-x:auto/.test(SOURCE)
+    && [['559', '3'], ['439', '2'], ['289', '1']].every(([w, n]) => SOURCE.includes('@container (max-width:' + w + 'px){.kbth-pr-tiles{--kbth-pr-n:' + n + '}}')) && SOURCE.includes('.kbth-pr-box{container-type:inline-size}') && !/\.kbth-pr-tiles\{grid-template-columns/.test(SOURCE))
+  check('...the « … » menu is drawn once, beside the scrolling box (a box that scrolls would cut it), never inside a tile', (SOURCE.match(/'data-kb': 'theme-preset-menu'/g) || []).length === 1 && SOURCE.indexOf("'data-kb': 'theme-preset-menu'") > SOURCE.indexOf('const rowEnds = () =>') && SOURCE.includes('.kbth-pr-slider>.kbth-pop{'))
+  check('...the measured box holds the row only, so the menu is never held inside it (on the phone it rises from the bottom of the screen)', /className: 'kbth-pr-box' \}, h\('div', \{ className: 'kbth-pr-tiles'[^\n]*shown\.map\(tile\)\)\),\n/.test(SOURCE) && /data-kb="theme-preset-list"[^]*?<\/div><\/div><button[^>]*data-kb="theme-preset-next"/.test(pagePr))
+  check('...the rename box and the delete question share their tile’s cell: a narrow tile grows instead of cutting them', SOURCE.includes('.kbth-pr-tile>.kbth-pr-btn,.kbth-pr-tile>.kbth-pr-ov{grid-area:1/1}') && !/\.kbth-pr-ov\{[^}]*position:absolute/.test(SOURCE) && SOURCE.includes('.kbth-pr-ov>.kbth-in{box-sizing:border-box}'))
+  check('...the delete question carries a role: without one the phone’s settings layout puts it beside its buttons, outside the tile', SOURCE.includes("h('span', { role: 'alert' }, kt('Supprimer « ' + it.name + ' » ?'"))
+  {
+    const at = real.presetRowAt
+    check('where the row stands for a tile to show whole: it stays put when the tile already does', at(0, 0, 140, 4, false) === 0 && at(3, 0, 140, 4, false) === 0 && at(5, 280, 140, 4, false) === 280, [at(0, 0, 140, 4, false), at(3, 0, 140, 4, false), at(5, 280, 140, 4, false)])
+    check('...the half tile slides in as the last whole one, a tile left behind comes back as the first one, always on the start of a tile', at(4, 0, 140, 4, false) === 140 && at(14, 0, 140, 4, false) === 1540 && at(1, 700, 140, 4, false) === 140, [at(4, 0, 140, 4, false), at(14, 0, 140, 4, false), at(1, 700, 140, 4, false)])
+    check('...the tile in use is shown with the one before it; the first tiles never move the row; no tile, no move', at(6, 0, 140, 4, true) === 700 && at(2, 0, 140, 4, true) === 0 && at(0, 420, 140, 1, true) === 0 && at(-1, 70, 140, 4, true) === 70 && at(3, 70, 0, 4, false) === 70, [at(6, 0, 140, 4, true), at(2, 0, 140, 4, true), at(0, 420, 140, 1, true)])
+  }
   check('...Surprise me, the gallery and Import sit in the section’s header', /data-kb="theme-surprise"/.test(pagePr) && /data-kb="theme-open-gallery"/.test(pagePr) && /data-kb="theme-import"/.test(pagePr))
   check('...a preset is explained in one sentence, and nothing changes until one is picked', /Un préréglage est un réglage enregistré\. Il peut changer l’apparence, le menu, ou les deux\. Rien ne change tant que tu n’en choisis pas un\./.test(pagePr))
   {
@@ -2270,7 +2327,7 @@ if (React === null) {
     const withLib = render(mineState)
     check('four presets of the library join the built-in ones, template first: 8 + 4 tiles, the counts say « Livrés 9 », « Les miens 3 »', count(withLib, /data-kb="theme-preset" /g) === 12 && filterOf(withLib).join() === 'Tous 12*,Livrés 9,Les miens 3', filterOf(withLib))
     const tileOf = (html, id) => { const at = html.indexOf('data-id="rec:' + id + '"'); const end = html.indexOf('data-kb="theme-preset" ', at + 10); return html.slice(at, end < 0 ? undefined : end) }
-    check('...a template is built-in-like (badge « Modèle », both chips); what I saved is « Les miens »; what the gallery installed says « Galerie » and counts as mine', /kbth-pr-src built">Modèle</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Apparence</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Menu</.test(tileOf(withLib, 't-cab')) && /data-src="template"/.test(withLib)
+    check('...a preset of an added theme is built-in-like (badge « Thème ajouté », both chips); what I saved is « Les miens »; what the gallery installed says « Galerie » and counts as mine', /kbth-pr-src built">Thème ajouté</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Apparence</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Menu</.test(tileOf(withLib, 't-cab')) && /data-src="template"/.test(withLib)
       && /kbth-pr-src mine">Les miens</.test(tileOf(withLib, 'u-bureau')) && /kbth-pr-src mine">Galerie</.test(tileOf(withLib, 'g-lumen')) && /data-id="rec:g-lumen" data-src="mine"/.test(withLib))
     check('...a menu-only preset has only the « Menu » chip, an appearance-only one only « Apparence »', /kbth-pr-chip">Menu</.test(tileOf(withLib, 'u-court')) && !/kbth-pr-chip">Apparence</.test(tileOf(withLib, 'u-court')) && !/kbth-pr-chip">Menu</.test(tileOf(withLib, 'u-bureau')))
     check('...the preset in use is marked « En cours », the strip names it, and it is not « modifié »', /kbth-pr-tile use" data-kb="theme-preset" data-id="rec:u-bureau"/.test(withLib) && /data-kb="theme-strip-a"[^>]*>(<i[^>]*><\/i>)?Bureau clair</.test(withLib) && !/data-kb="theme-modified"/.test(withLib))
@@ -2283,6 +2340,15 @@ if (React === null) {
     real.lib.menu = real.menuClean({ entries: [{ id: 'tasks', shown: false, order: 0 }], unlisted: 'show', locked: false })
     check('...a menu that is none of the listed ones is called « Menu personnalisé »', /data-kb="theme-strip-m">Menu personnalisé</.test(render(mineState)))
     real.lib.menu = null; real.lib.presets = []
+    // Every theme but Cowork puts its own short menu up: the editor must not say the person's menu is the one on screen.
+    const underTrade = (f) => {
+      const was = globalThis.document
+      const marks = { 'data-kb-mode': 'simple', 'data-kb-mode-pref': 'simple', 'data-kb-theme-id': 'droit' }
+      globalThis.document = { documentElement: { getAttribute: (k) => (marks[k] === undefined ? null : marks[k]), hasAttribute: (k) => marks[k] !== undefined, classList: { contains: () => false } } }
+      try { return f() } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was }
+    }
+    const trade = underTrade(() => render({ ...real.DEF, mode: 'dark' }))
+    check('under a trade theme the strip says the menu is the theme’s, and no menu preset is « En cours »', /data-kb="theme-strip-m">Celui du thème</.test(trade) && !/kbth-pr-tile use" data-kb="theme-preset" data-id="menu:/.test(trade), (trade.match(/data-kb="theme-strip-m">[^<]*/) || [])[0])
   }
 
   // ── the advanced editor: folded, in real tabs, the Mode in the first one ──
@@ -2314,6 +2380,18 @@ if (React === null) {
     const everySeg = [...['couleurs', 'lettres', 'formes', 'fond', 'effets', 'icones', 'menu', 'animation', 'accessibilite'].map(T2), pagePr].join('')
     const segs = [...everySeg.matchAll(/<div class="kbth-seg" role="radiogroup"[^>]*>(.*?)<\/div>/g)].map((m) => count(m[1], /role="radio"/g))
     check('a segmented control never has more than four options, and a select is only used from five (the rule of the page)', segs.length > 8 && segs.every((n) => n >= 2 && n <= 4), segs)
+  }
+
+  {
+    // The notification counters are drawn by the floating Widget (kybernos-pulse, which marks <html>): without it, e.g. while it is « in development », nothing about them is offered.
+    const effects = () => render({ ...real.DEF, mode: 'dark' }, 'effets')
+    const without = effects()
+    const prevRoot = globalThis.document.documentElement
+    globalThis.document.documentElement = { getAttribute: (k) => (k === 'data-kbpu' ? 'on' : null), classList: { contains: () => false }, setAttribute: () => {}, removeAttribute: () => {} }
+    let withIt = ''
+    try { withIt = effects() } finally { globalThis.document.documentElement = prevRoot }
+    check('Effects without the Widget: no « Notifications » section, no counters switch, no pointer to Settings › Widget', !/Compteurs de notifications|Réglages › Widget|>Notifications</.test(without) && /Barres au survol/.test(without))
+    check('...with the Widget running: the section, its pointer and the switch are back', ['Compteurs de notifications', 'Réglages › Widget', 'Notifications'].every((t) => withIt.includes(t)))
   }
 
   // The accessibility table must measure the ACTIVE scheme.
@@ -2401,13 +2479,16 @@ if (React === null) {
     const row = (key) => { const m = prHtml.match(new RegExp('data-kb="theme-pres-' + key + '">(.*?)</div>')); return m ? m[1] : '' }
     const lit = (h) => (h.match(/aria-checked="true" data-id="([a-z]+)"/) || [])[1]
     const msg = row('messageSize'); const rat = row('rating')
-    check('the Theme page draws the message text with four sizes (15, 17, 19, 21), the stored one (19) lit', (msg.match(/<button/g) || []).length === 4 && />15</.test(msg) && />17</.test(msg) && />19</.test(msg) && />21</.test(msg) && lit(msg) === 'large', msg.slice(0, 300))
+    check('the Theme page draws the message text with its four sizes as they are drawn (15, 17, 19, 21), the stored one (large, 19) lit', (msg.match(/<button/g) || []).length === 4 && />15</.test(msg) && />17</.test(msg) && />19</.test(msg) && />21</.test(msg) && lit(msg) === 'large', msg.slice(0, 300))
     check('the Theme page draws the rating with two choices (stars, thumbs), the stored one (thumbs) lit', (rat.match(/<button/g) || []).length === 2 && lit(rat) === 'thumbs', rat.slice(0, 300))
     check('the stylesheet applies the ink to both kinds of badge', /\.kbth-a11y-badge\[class\*="kbth-gr-"\],\.kbth-tok-badge\[class\*="kbth-gr-"\]\{color:var\(--kbth-ink\)/.test(SOURCE))
     const ap = []; const prevDe2 = globalThis.document.documentElement
     globalThis.document.documentElement = { setAttribute: (k, v) => ap.push(k + '=' + v), removeAttribute: (k) => ap.push('-' + k) }
     real.appliquerEffets({ ...real.DEF, cbSafe: true })
     check('turning the palette on marks the root so the CSS can swap the ink', ap.includes('data-kbth-cb=1'))
+    // The editor is the same in every display: the Assistant display's own page became the themes page (test-themes.mjs), 2026-11-30
+    globalThis.document.documentElement = { getAttribute: (k) => (k === 'data-kb-mode' ? 'simple' : null), classList: { contains: () => false }, setAttribute: () => {}, removeAttribute: () => {} }
+    check('the editor behind « Personnaliser » is the full one under Assistant too (a trade theme is Assistant with a look)', /data-kb="theme-classic"/.test(render({ ...real.DEF, mode: 'dark' })))
     globalThis.document.documentElement = prevDe2
   }
   // Export block: the format segment must change what the preview shows.
@@ -2512,7 +2593,7 @@ if (React === null) {
     const names = [real.SKINS[0].name, real.WPS[1].name, real.FONTS[0].name, real.TOKMAP[0][1]]
     LANG = 'kybernos'
     const namesFr = [real.SKINS[0].name, real.WPS[1].name, real.FONTS[0].name, real.TOKMAP[0][1]]
-    check('the names of the data tables are read when drawn, in the language of the page (not frozen at load)', names.join() === 'Kybernos default,OLED black,Kybernos (default),Base background' && namesFr.join() === 'Défaut Kybernos,Noir OLED,Kybernos (défaut),Fond de base', [names, namesFr])
+    check('the names of the data tables are read when drawn, in the language of the page (not frozen at load)', names.join() === 'Pure (Codex),OLED black,Figtree (Kybernos),Base background' && namesFr.join() === 'Épuré (Codex),Noir OLED,Figtree (Kybernos),Fond de base', [names, namesFr])
     LANG = 'kybernos'
   }
 
@@ -2567,6 +2648,13 @@ if (React === null) {
     check('Agent replies: four frames in ONE segmented control; the reply colour only once there is a frame', /role="radiogroup"[^>]*data-kb="theme-st-reply"/.test(studio('agent')) && !studio('agent').includes('Couleur de la réponse') && studio('agent', { replyBg: 'card' }).includes('Couleur de la réponse'))
     check('Agent replies: says plainly that Kybernos has no bubble there and what happens if it renames its marker', /Kybernos ne dessine aucune bulle/.test(studio('agent')) && /le cadre disparaît/.test(studio('agent')))
     const menuP = studio('menu')
+    {
+      const was = globalThis.document
+      globalThis.document = { documentElement: { getAttribute: (k) => ({ 'data-kb-mode': 'simple', 'data-kb-mode-pref': 'simple' }[k] || null), hasAttribute: () => false, classList: { contains: () => false } } }
+      let themedP = ''
+      try { themedP = studio('menu') } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was }
+      check('Menu: under a theme with its own menu a note says these changes are Cowork’s; on Cowork there is no note', /data-kb="theme-menu-themed"[^>]*>Le menu à l’écran est celui de ton thème\. Les changements faits ici valent pour le thème Cowork\./.test(themedP) && !menuP.includes('theme-menu-themed'))
+    }
     check('Menu: two parts, Entrées | Icônes; the rows of this install with up, down, rename and a switch each; Workspaces and Settings always shown; « Tout réafficher »', /role="radiogroup"[^>]*data-kb="theme-st-menutab"/.test(menuP) && count(menuP, /data-kb="theme-menu-row"/g) === 7 && count(menuP, /data-kb="theme-menu-up"/g) === 7 && count(menuP, /data-kb="theme-menu-down"/g) === 7 && count(menuP, /data-kb="theme-menu-rename"/g) === 7 && count(menuP, /data-kb="theme-menu-show"/g) === 7 && count(menuP, /data-kb="theme-menu-fixed"/g) === 2 && menuP.includes('data-kb="theme-menu-showall"'))
     check('...the first row cannot go up and the last cannot go down; « Tout réafficher » is off while nothing is hidden', /data-kb="theme-menu-up" disabled/.test(menuP) && count(menuP, /data-kb="theme-menu-up" disabled/g) === 1 && count(menuP, /data-kb="theme-menu-down" disabled/g) === 1 && /data-kb="theme-menu-showall" disabled/.test(menuP))
     const hiddenDoc = real.menuClean({ entries: MENU_ROWS.map((r, i) => ({ id: r.id, shown: r.id !== 'skills', order: i, ...(r.id === 'tasks' ? { label: { fr: 'Tâches' } } : {}) })), unlisted: 'show', locked: false })

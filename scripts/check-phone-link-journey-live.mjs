@@ -126,20 +126,17 @@ const DECODE = `(async () => {
 const phoneState = (P) => ev(P, `JSON.stringify({ state: window.__kb && window.__kb.state, veil: (document.getElementById('veil') || {}).textContent || null, veilHidden: (document.getElementById('veil') || {}).hidden, log: window.__kb && window.__kb.log, ws: window.__kb && window.__kb.wsOpen, title: document.title, bodyText: (document.body.innerText || '').slice(0, 300) })`).then((s) => { try { return JSON.parse(s) } catch (e) { return s } })
 const deskDevices = (D) => ev(D, `Array.from(document.querySelectorAll('[data-kb="mobile-device"]')).map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`)
 
-// opens the desktop's « Phone and channels » window or Settings page; returns the root selector
-async function openPhonePage (D, how) {
-  if (how === 'window') {
-    await ev(D, `(() => { const b = document.querySelector('[data-kb="workspace-card"] .kbfp-cardmain'); if (!b) return false; b.click(); return true })()`)
-    await sleep(600)
-    await click(D, '[data-kb="menu-phone"]')
-    await until(D, `!!document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"], [data-kb="phone-channels"] [data-kb="mobile-devices"]')`, 45000)
-    return '[data-kb="phone-channels"]'
-  }
-  await ev(D, `window.__kbOpenDshSettings && window.__kbOpenDshSettings()`)
-  await until(D, `document.querySelectorAll('[class*="navCell"]').length > 3`, 15000)
-  await ev(D, `(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n && e[n].key === 'kybernos-mobile' }); if (b) b.click(); return !!b })()`)
-  await until(D, `!!document.querySelector('[data-kb="mobile-page"]')`, 15000)
-  return '[data-kb="mobile-page"]'
+// Settings › Remote control on the computer: opening it returns its root selector; leaving it for another page withdraws a code nobody scanned.
+const ROOT = '[data-kb="mobile-page"]'
+async function openPhonePage (D) {
+  await until(D, `typeof window.__KB_SETTINGS_PAGE__ === 'function'`, 30000)
+  await ev(D, `window.__KB_SETTINGS_PAGE__(['kybernos-mobile'])`)
+  await until(D, `!!document.querySelector('${ROOT} [data-kb="mobile-pair"], ${ROOT} [data-kb="mobile-devices"]')`, 45000)
+  return ROOT
+}
+async function leavePhonePage (D) {
+  await ev(D, `window.__KB_SETTINGS_PAGE__(['general'])`)
+  return until(D, `!document.querySelector('${ROOT}')`, 8000)
 }
 // one phone, paired: returns { P, link, sas }
 async function pairOne (D, root, label, shotName) {
@@ -180,27 +177,27 @@ try {
   let first = null
   if (PARTS.includes('pair')) {
     console.log('pair: the QR code and the link')
-    const root = await openPhonePage(D, 'window')
+    const root = await openPhonePage(D)
     const before = await text(D, root)
-    note('the window before Add a phone', before)
-    await shot(D, '1-window')
+    note('the page before Add a phone', before)
+    await shot(D, '1-page')
     await click(D, `${root} [data-kb="mobile-pair"]`)
     check('Add a phone shows a QR code', await until(D, `!!document.querySelector('${root} [data-kb="mobile-qr"] svg')`, 45000))
     const withQr = await text(D, root)
-    note('the window with the QR code (all the words)', withQr)
+    note('the page with the QR code (all the words)', withQr)
     const rect = await ev(D, `(() => { const e = document.querySelector('${root} [data-kb="mobile-qr"] svg'); const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })()`)
     note('the QR box (w x h)', rect)
     const link = await ev(D, DECODE, 15000)
     check('the QR code decodes into a link on the phone origin', typeof link === 'string' && link.startsWith(relay.url + '/__kb/#'), typeof link === 'string' ? link.slice(0, 40) : link)
     const shownLink = await ev(D, `Array.from(document.querySelectorAll('${root} *')).filter((e) => e.children.length === 0 && /__kb|https?:\\/\\//.test(e.textContent || '')).map((e) => e.textContent.trim().slice(0, 80))`)
-    note('any link written as text in the window', shownLink)
+    note('any link written as text on the page', shownLink)
     const copyBtn = await exists(D, `${root} [data-kb="mobile-copy"]`)
     note('a copy-the-link button', copyBtn)
     await shot(D, '2-qr')
     // withdraw this code, then pair for real through the same screen
-    await click(D, '[data-kb="phone-channels-close"]')
+    check('another Settings page takes its place', (await leavePhonePage(D)) === true)
     await sleep(800)
-    const root2 = await openPhonePage(D, 'window')
+    const root2 = await openPhonePage(D)
     first = await pairOne(D, root2, 'phone 1', '3-phone1')
     check('the phone page reaches the 4-digit check', first.verifying === true, first)
     check('the computer shows the same 4 digits as the phone', first.sas !== null && first.sas === first.deskSas, { phone: first.sas, desk: first.deskSas })
@@ -208,7 +205,10 @@ try {
     const dom = await ev(first.P.page, `(() => { const f = document.getElementById('app'); const d = f && f.contentDocument; if (!d) return null; return { title: d.title, width: d.documentElement.clientWidth, composer: !!d.querySelector('textarea, [contenteditable="true"], [role="textbox"]'), sheet: !!d.getElementById('kbmob-sheet') } })()`)
     check('it is DSH at phone width, with its composer', dom !== null && dom.title === 'Kybernos' && dom.width <= 390 && dom.composer === true, dom)
     await shot(first.P.page, '4-phone1-running')
-    // a message typed on the phone
+    // a message typed on the phone, once its composer is ready: while the workspaces are still on their way it says « Choose a
+    // workspace to start », and a tap then opens the workspace picker, whose search box takes the words
+    const ready = await until(first.P.page, `(() => { const d = document.getElementById('app').contentDocument; const t = d && d.querySelector('[data-composer-input]'); return !!t && t.getAttribute('contenteditable') === 'true' && !/Choose a workspace/i.test(t.getAttribute('data-placeholder') || '') })()`, 45000)
+    check('its composer is ready to be typed in (a workspace is chosen by itself)', ready === true, await ev(first.P.page, `(() => { const t = document.getElementById('app').contentDocument.querySelector('[data-composer-input]'); return t ? t.getAttribute('data-placeholder') : null })()`))
     const SAY = 'journey phone message ' + Date.now()
     const focus = await ev(first.P.page, `(() => { const f = document.getElementById('app'); const d = f.contentDocument; const t = d.querySelector('textarea, [contenteditable="true"], [role="textbox"]'); if (!t) return null; t.focus(); const r = t.getBoundingClientRect(); const fr = f.getBoundingClientRect(); return { x: fr.left + r.left + 30, y: fr.top + r.top + 12 } })()`)
     if (focus) { for (const t of ['mouseMoved', 'mousePressed', 'mouseReleased']) await first.P.page.send('Input.dispatchMouseEvent', { type: t, x: focus.x, y: focus.y, button: 'left', clickCount: 1 }); await sleep(300) }
@@ -224,7 +224,7 @@ try {
     check('the computer lists one phone', (await deskDevices(D)).length === 1, await deskDevices(D))
     if (SIM !== '') {
       console.log('pair: the iOS simulator ' + SIM)
-      const root3 = await openPhonePage(D, 'window')
+      const root3 = await openPhonePage(D)
       await until(D, `!!document.querySelector('${root3} [data-kb="mobile-pair"]')`, 20000)
       await click(D, `${root3} [data-kb="mobile-pair"]`)
       await until(D, `!!document.querySelector('${root3} [data-kb="mobile-qr"] svg')`, 45000)
@@ -250,7 +250,7 @@ try {
 
   if (PARTS.includes('cut')) {
     console.log('cut: relay down, computer asleep, phone offline, DSH restarted')
-    const root = await openPhonePage(D, 'settings')
+    const root = await openPhonePage(D)
     if (first === null) {
       first = await pairOne(D, root, 'phone 1', 'c0-phone1')
       check('a phone is paired to cut', first.running === true, await phoneState(first.P.page))
@@ -311,7 +311,7 @@ try {
     // the desktop page of the restarted DSH
     await D.send('Page.reload', {})
     await sleep(8000)
-    const root4 = await openPhonePage(D, 'settings')
+    const root4 = await openPhonePage(D)
     note('c8 the computer just after its restart: the phone list', await deskDevices(D))
     note('c8 the computer just after its restart: the page words', String(await text(D, root4)).replace(/\s+/g, ' ').slice(0, 400))
     const tList = Date.now()
@@ -330,7 +330,7 @@ try {
     for (const d of Array.from(relay.state.devices.keys())) await relay.api.call('/v1/remote/devices/' + d, { method: 'DELETE' })
     await D.send('Page.reload', {})
     await sleep(6000)
-    const root = await openPhonePage(D, 'settings')
+    const root = await openPhonePage(D)
     const made = []
     for (let i = 1; i <= 3; i += 1) {
       const r = await pairOne(D, root, 'phone ' + i, 'm' + i)

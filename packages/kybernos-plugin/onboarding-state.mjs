@@ -55,7 +55,7 @@ const themeId = (value) => (typeof value === 'string' && THEME_RE.test(value) ? 
 
 /**
  * What the person typed about themselves (the « about you » step): a website, a social profile and a free word, each optional and bounded.
- * It stays in this local file and is never part of what GET answers (that route is served before DSH's own sign-in).
+ * It stays in this local file and is never part of what GET answers (DSH before 0.2.3 serves that route before its own sign-in).
  */
 export const ABOUT_MAX = { site: 200, profile: 200, words: 600 }
 const line = (value, max) => {
@@ -92,6 +92,45 @@ export const ownGoalsView = (state) => ownGoalList(state !== null && typeof stat
 /** What the person said about themselves, as stored (null when nothing): for the wizard's own replay, never for the public view. */
 export const aboutView = (state) => aboutOf(state !== null && typeof state === 'object' ? state.about : null)
 
+/**
+ * The field the person wrote when none of the packs fits (« Architecture »): their own words, one short line. Like `about`, it is personal text:
+ * kept in this local file, returned only to the wizard's own page, never part of the public view.
+ */
+export const CUSTOM_FIELD_MAX = 60
+const customFieldOf = (value) => line(typeof value === 'string' ? value.replace(/\s+/g, ' ') : value, CUSTOM_FIELD_MAX)
+export const customFieldView = (state) => customFieldOf(state !== null && typeof state === 'object' ? state.customField : null)
+
+/**
+ * The working instruction of the field (`ai.guidance` of the pack) as the person left it: null = the pack's own text, '' = removed,
+ * a string = their own words. At most GUIDANCE_MAX characters.
+ */
+export const GUIDANCE_MAX = 600
+const guidanceOf = (value) => {
+  if (typeof value !== 'string') return null
+  const clean = value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim()
+  return Array.from(clean).slice(0, GUIDANCE_MAX).join('')
+}
+export const guidanceChoice = (state) => guidanceOf(state !== null && typeof state === 'object' ? state.guidance : null)
+/** Has this person finished the first run once (today or before)? */
+export const hasFinished = (state) => state !== null && typeof state === 'object' && (state.completedOnce === true || state.completed === true)
+/** The instruction the system prompt carries: the person's choice, else the pack's text, else nothing. Nothing before the first run is finished. */
+export const guidanceText = (state, pack) => {
+  if (hasFinished(state) !== true) return ''
+  const own = guidanceChoice(state)
+  if (own !== null) return own
+  return pack !== null && pack !== undefined && pack.ai !== null && typeof pack.ai === 'object' && typeof pack.ai.guidance === 'string' ? pack.ai.guidance : ''
+}
+export const setGuidance = (state, body) => {
+  const input = body !== null && typeof body === 'object' ? body : {}
+  return { ...state, guidance: input.guidance === null ? null : guidanceOf(input.guidance) }
+}
+
+/** « Tell Kaby about you », after the first answer: only that answer moves. */
+export const setAbout = (state, body) => {
+  const input = body !== null && typeof body === 'object' ? body : {}
+  return { ...state, about: aboutOf(input.about) }
+}
+
 /** A model choice from MODEL_CHOICES, or null. */
 const modelChoice = (value) => (typeof value === 'string' && MODEL_CHOICES.indexOf(value) >= 0 ? value : null)
 
@@ -111,6 +150,9 @@ export const defaultState = (now = new Date()) => ({
   agents: null,
   theme: null,
   about: null,
+  customField: null,
+  guidance: null,
+  completedOnce: false,
 })
 
 /** What GET answers: the completion flag already folds the version in. */
@@ -137,6 +179,10 @@ export const complete = (state, body, now = new Date()) => {
     version: ONBOARDING_VERSION,
     completed: true,
     completedAt: now.toISOString(),
+    // True once the person has been through the first run, and it stays so after « Replay »: who is « new » (the starting model, the splash).
+    completedOnce: true,
+    // The field in the person's own words: sent with every completion (null clears it); a client that sends none keeps the saved one.
+    customField: input.customField !== undefined ? customFieldOf(input.customField) : customFieldOf(state.customField),
     profil: text(input.profil),
     uiMode: text(input.uiMode),
     model: modelChoice(input.model),
@@ -162,4 +208,4 @@ export const chooseDomain = (state, body) => {
 }
 
 /** « Replay onboarding » in Settings: the next page load opens the wizard again. The old answers stay. */
-export const replay = (state) => ({ ...state, completed: false, completedAt: null })
+export const replay = (state) => ({ ...state, completed: false, completedAt: null, completedOnce: state.completedOnce === true || state.completed === true })

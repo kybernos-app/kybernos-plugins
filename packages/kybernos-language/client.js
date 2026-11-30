@@ -198,10 +198,10 @@ html[dir="rtl"] .kbln-sw input:checked+i::after{transform:translateX(-16px)}
    The mock is pure CSS on a 12 s loop; the BASE style of every animated part is the
    final state (language ready and in use), which is also what reduced motion shows. */
 /* The « ? How it works » pill: the same look as the Suite's (kybernos-hub), so every page has one form of the button; the panel it opens is this page's own. */
-.kbln-help-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 6px;border-radius:16px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.kbln-help-btn:hover,.kbln-help-btn[aria-expanded="true"]{border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
-.kbln-help-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.kbln-help-q{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.kbln-help-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
+.kbln-help-btn:hover,.kbln-help-btn[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}
+.kbln-help-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.kbln-help-q{font-size:16px;font-weight:600;line-height:1}
 .kbln-help{display:flex;flex-wrap:wrap;gap:20px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);align-items:center}
 .kbln-help-text{display:flex;flex-direction:column;gap:12px;min-width:0;flex:1 1 260px}
 .kbln-help-h{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -294,6 +294,63 @@ html[dir="rtl"] .kbln-sl-vl,html[dir="rtl"] .kbln-fsmeta,html[dir="rtl"] .kbln-p
 html[dir="rtl"] code,html[dir="rtl"] pre{direction:ltr;unicode-bidi:isolate;text-align:left}
 html[dir="rtl"] .kbln-page{direction:rtl}
 @media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:46px}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:1fr 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
+/* A phone (owner, 2026-11-26, « responsiveness »): the page's type follows the phone's, the tabs and « Add a language » take the width, a row's buttons share it at a finger's height, and a list with no frame around it. */
+@media (max-width:600px){
+.kbln-page{gap:16px}.kbln-bar-row{gap:10px}.kbln-tabs{flex:1}.kbln-tab{flex:1;height:44px;font-size:var(--kbmob-t-min,13px)}
+.kbln-bar-row>.kbln-btn{flex:1 1 100%}
+.kbln-btn{height:44px;padding:0 14px;border-radius:12px;font-size:var(--kbmob-t-min,13px)}.kbln-btn.icon{width:44px;padding:0}
+.kbln-langs{border:0;background:transparent}.kbln-lang{padding:14px 0}.kbln-lang.on{padding-inline-start:12px}
+.kbln-lang-name{font-size:var(--kbmob-t-sub,14px)}.kbln-lang-en,.kbln-lang-meta,.kbln-hint,.kbln-al,.kbln-state,.kbln-prog-line{font-size:var(--kbmob-t-min,13px)}.kbln-state{height:32px}
+.kbln-lang-act{flex-wrap:wrap;padding-inline-start:46px}.kbln-lang-act>.kbln-btn:not(.icon){flex:1 1 auto}
+.kbln-tools{flex-wrap:wrap;flex:1 1 auto;min-width:0}.kbln-tools>.kbln-btn:not(.icon){flex:1 1 auto}
+}
+/* ── The quick choice: sheet, submenu list, second page, note ─────────────── */
+.kbln-qp{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;color:var(--dsw-alias-label-primary)}
+.kbln-qp-veil{position:absolute;inset:0;background:var(--dsw-alias-bg-mask,rgba(15,16,20,.38))}
+.kbln-qp-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-height:calc(100dvh - 48px);overflow:auto;padding:8px 8px calc(14px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--dsw-alias-bg-base);outline:none}
+.kbln-qp[data-page="add"] .kbln-qp-panel{height:100%;max-height:100%;overflow:hidden;border-radius:0;padding-top:env(safe-area-inset-top)}
+.kbln-qp-handle{flex:none;align-self:center;width:36px;height:4px;margin-bottom:8px;border-radius:2px;background:var(--dsw-alias-border-l3)}
+.kbln-qp-title{flex:none;padding:4px 14px 10px;font-size:17px;font-weight:600}
+.kbln-qp-list{display:flex;flex-direction:column}
+.kbln-qp-item{flex:none;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:56px;padding:4px 14px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:16px;text-align:start;cursor:pointer}
+.kbln-qp-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
+@media (hover:hover){.kbln-qp-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.kbln-qp-item.on{background:var(--dsw-alias-state-business-tertiary,color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent))}
+.kbln-qp-item.on .kbln-qp-name{font-weight:600}
+.kbln-qp-txt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.kbln-qp-sub,.kbln-qp-pct,.kbln-qp-note{font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbln-qp-check{display:flex;color:var(--dsw-alias-link,var(--dsw-alias-brand-primary))}
+.kbln-qp-sep{flex:none;height:1px;margin:6px 14px;background:var(--dsw-alias-border-l1)}
+.kbln-qp-more,.kbln-qp-foot{min-height:48px}
+.kbln-qp-list[data-wide="true"] .kbln-qp-item{min-height:40px;padding:0 12px;border-radius:8px;font-size:14px}
+.kbln-qp-list[data-wide="true"] .kbln-qp-item.on{background:transparent}
+.kbln-qp-list[data-wide="true"] .kbln-qp-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
+@media (hover:hover){.kbln-qp-list[data-wide="true"] .kbln-qp-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.kbln-qp-list[data-wide="true"] .kbln-qp-sep{margin:6px}
+.kbln-qp-add{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.kbln-qp-head{flex:none;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 4px}
+.kbln-qp-head h2{margin:0;font-size:17px;font-weight:600}
+.kbln-qp-back{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
+.kbln-qp-search{flex:none;box-sizing:border-box;height:44px;margin:0 8px;padding:0 16px;border:1px solid var(--dsw-alias-border-l2);border-radius:22px;background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:16px}
+.kbln-qp-note{flex:none;margin:12px 12px 4px}
+.kbln-qp-rows{flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px}
+.kbln-qp-row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:16px}
+.kbln-qp-pill{flex:none;height:44px;min-width:76px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:22px;background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.kbln-qp-pill:disabled{opacity:.55;cursor:default}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+.kbln-qp .kbln-qp-panel{max-width:100%!important}
+.kbln-qp[data-page="add"] .kbln-qp-panel{border-radius:0!important}
+}
+@media (min-width:701px){
+.kbln-qp{align-items:center}
+.kbln-qp-panel,.kbln-qp[data-page="add"] .kbln-qp-panel{width:440px;height:auto;max-height:80vh;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:18px}
+.kbln-qp-handle{display:none}
+}
+.kbln-toast{position:fixed;z-index:2147483001;top:calc(env(safe-area-inset-top) + 60px);left:16px;right:16px;box-sizing:border-box;max-width:420px;min-height:52px;margin:0 auto;display:flex;align-items:center;gap:10px;padding-inline:16px 6px;border-radius:14px;pointer-events:auto;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-size:15px}
+.kbln-toast-ok{flex:none;width:6px;height:11px;margin:0 6px 3px 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.kbln-toast-t{flex:1;min-width:0}
+.kbln-toast button{flex:none;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-link,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-bg-base));font:inherit;font-weight:700;cursor:pointer}
 `
 
       // ══════════════════════════════════════════════════════════════════════
@@ -316,6 +373,15 @@ html[dir="rtl"] .kbln-page{direction:rtl}
       // that draws them (kybernos-plugin, <kb-notify>) reads the same key, so one switch decides for both. Decided 01/11/2026, asked in
       // the chat: the notes arrived without anyone knowing where they came from.
       const I18N_ANNOUNCE_KEY = 'kybernos.notifs.announce'
+      // « Same as phone / computer » (the quick choice): holds the id the device's language resolved to while it is on. Not a
+      // `kybernos.i18n.` key: those are read as languages.
+      const FOLLOW_KEY = 'kybernos.theme.lang.follow'
+      // sessionStorage. RETURN: where to land after the reload a change of language needs, and the note to show there.
+      // FOLLOWED: the device language this tab already switched to (never twice: no reload loop).
+      const RETURN_KEY = 'kybernos.theme.lang.return'
+      const FOLLOWED_KEY = 'kybernos.theme.lang.followed'
+      const RETURN_MS = 60000
+      const TOAST_MS = 8000
       const RUN_BEAT_MS = 5000 // a live run writes its heartbeat this often…
       const RUN_STALE_MS = 20000 // …and a heartbeat older than this means no tab runs it any more
       // A language declares itself right-to-left here (any language added later
@@ -663,13 +729,29 @@ html[dir="rtl"] .kbln-page{direction:rtl}
         tipRemove: ['Supprime cette langue et ses traductions de cet ordinateur.', 'Removes this language and its translations from this computer.'],
         tipChooseModel: ['Ouvre « Avancé » pour choisir un autre modèle.', 'Opens “Advanced” so you can pick another model.'],
         tipDetails: ['Affiche le message technique renvoyé par le modèle.', 'Shows the technical message the model returned.'],
+        // The quick choice of the account menu.
+        qpTitle: ['Langue', 'Language'],
+        sameAsPhone: ['Comme sur le téléphone', 'Same as phone'],
+        sameAsComputer: ['Comme sur l’ordinateur', 'Same as computer'],
+        qpRest: ['Traduite à {pct} %, le reste en anglais', '{pct}% translated, the rest in English'],
+        qpRtl: ['Traduite à {pct} %, de droite à gauche', '{pct}% translated, right to left'],
+        qpPct: ['Traduite à {pct} %', '{pct}% translated'],
+        qpAdd: ['Ajouter ou terminer une langue', 'Add or finish a language'],
+        qpSearch: ['Chercher une langue', 'Search a language'],
+        qpCredits: ['Traduire utilise tes crédits de modèle.', 'Translating uses your model credits.'],
+        qpFinish: ['Terminer', 'Finish'],
+        qpAddOne: ['Ajouter', 'Add'],
+        qpSettings: ['Réglages de traduction', 'Translation settings'],
+        qpBack: ['Retour', 'Back'],
+        qpNow: ['Maintenant en {name}', 'Now in {name}'],
+        qpUndo: ['Annuler', 'Undo'],
       }
       const PAGE_SOURCES = Object.keys(S).map((k) => S[k][0])
 
       // ── UI language of THIS page: French, English, or the translated language
       // itself (looked up by its French text, like any kbf phrase) ───────────
       const uiLang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : 'en') } catch (e) { return 'en' }
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || 'en')) } catch (e) { return 'en' }
       }
       const L = (key, params) => {
         // A row can have a « 1 » twin (« 1 text », not « 1 texts »): it is used when the count n is 1.
@@ -1480,12 +1562,44 @@ html[dir="rtl"] .kbln-page{direction:rtl}
         try { localStorage.setItem('kybernos.theme.lang', lang) } catch (e) { /* quota */ }
       }
 
+      // ── « Same as phone / computer », and the way back after a reload ─────
+      const followRead = () => { try { return localStorage.getItem(FOLLOW_KEY) } catch (e) { return null } }
+      const followWrite = (id) => { try { if (id === null) localStorage.removeItem(FOLLOW_KEY); else localStorage.setItem(FOLLOW_KEY, id) } catch (e) { /* quota: nothing follows */ } }
+      // It holds only while nothing else changed the language (DSH's own selector writes the same key).
+      const following = () => { const f = followRead(); return f !== null && f === readActiveLang() }
+      // The Settings page that is open (its React key, what the Suite's opener takes), or null when Settings are closed.
+      const openSettingsKey = () => {
+        try {
+          const cell = document.querySelector('[role="dialog"] nav [aria-current="true"]')
+          if (cell === null) return null
+          const name = Object.keys(cell).find((x) => x.indexOf('__reactFiber$') === 0)
+          const key = name === undefined ? null : cell[name].key
+          if (typeof key === 'string') return key
+          return document.querySelector('[data-kb="language-page"]') === null ? null : 'kybernos-language'
+        } catch (e) { return null }
+      }
+      const returnWrite = (m) => { try { sessionStorage.setItem(RETURN_KEY, JSON.stringify(Object.assign({ at: Date.now(), settings: openSettingsKey() }, m))) } catch (e) { /* no session storage: the reload lands on the chat */ } }
+      // Read once, and only if it is about the language now in use.
+      const returnTake = () => {
+        try {
+          const raw = sessionStorage.getItem(RETURN_KEY)
+          if (raw === null) return null
+          sessionStorage.removeItem(RETURN_KEY)
+          const m = JSON.parse(raw)
+          return m !== null && typeof m === 'object' && typeof m.to === 'string' && Date.now() - m.at < RETURN_MS && m.to === readActiveLang() ? m : null
+        } catch (e) { return null }
+      }
+
       // Activating = remember + expose + tell DSH + RELOAD. The screens (main
       // plugin included) read the language when they render and no global
       // re-render signal exists — the reload applies direction (rtl) and the
       // cached translations everywhere at once. DSH's own locale is switched too
       // (it persists the choice): a language DSH doesn't know sends it back to en.
-      const activateLanguage = (langId) => {
+      // `o.quiet`: no note after the reload; `o.undone`: the note of an « Undo », which offers no second one.
+      const activateLanguage = (langId, o) => {
+        const from = readActiveLang()
+        if (from !== langId) returnWrite({ to: langId, from, fromDevice: following(), quiet: o !== undefined && o.quiet === true, undone: o !== undefined && o.undone === true })
+        followWrite(null)
         writeActiveLang(langId)
         applyLanguage(langId)
         try {
@@ -1493,7 +1607,9 @@ html[dir="rtl"] .kbln-page{direction:rtl}
           // The built-ins keep DSH in English (the main plugin deliberately does not
           // force its `kybernos` DSH language); only a language we registered, or
           // one DSH ships itself, is switched to by name.
-          const target = isBuiltIn(langId) ? 'en' : (ours.has(langId) || dshNative(langId) ? langId : 'en')
+          // In the phone app, Kybernos' French goes with the engine's own French when it has one (one language on screen).
+          const appFrench = langId === 'kybernos' && typeof navigator !== 'undefined' && /KybernosHost\//.test(String(navigator.userAgent)) && dshNative('fr')
+          const target = appFrench ? 'fr' : (isBuiltIn(langId) ? 'en' : (ours.has(langId) || dshNative(langId) ? langId : 'en'))
           if (locSvc !== null && typeof locSvc.setLocale === 'function') locSvc.setLocale(target)
         } catch (e) { /* the locale is not registered: Kybernos alone follows */ }
         window.setTimeout(() => { try { location.reload() } catch (e) { /* silent */ } }, 300)
@@ -2203,6 +2319,250 @@ html[dir="rtl"] .kbln-page{direction:rtl}
       }
 
       // ══════════════════════════════════════════════════════════════════════
+      // 7b. THE QUICK CHOICE (a row of the account menu opens it)
+      // ══════════════════════════════════════════════════════════════════════
+      // The cloud plugin draws the « Language » row and, on a wide screen, the submenu holding `List`; on a narrow one it asks
+      // `open()` for the bottom sheet. Both go through `window.__KB_LANG_PICKER__`, published while this plugin is active.
+
+      const deviceBase = () => { try { const l = (Array.isArray(navigator.languages) && navigator.languages[0]) || navigator.language || ''; return String(l).split(/[-_]/)[0].toLowerCase() } catch (e) { return '' } }
+      const onPhone = () => { try { return /KybernosHost\/\S+ \((?:ios|android)\)|Mobi|Android|iPhone|iPad/.test(String(navigator.userAgent)) } catch (e) { return false } }
+      /** Where one language stands: texts held, the total, the share, complete or not (counted like the page's rows). */
+      const progressOf = (id) => {
+        if (isBuiltIn(id)) return { done: 0, total: 0, pct: 100, complete: true }
+        const meta = metaRead(id)
+        const plan = buildPlan(id)
+        const held = heldBy(id, plan)
+        const total = plan !== null ? plan.total : (typeof meta.total === 'number' ? meta.total : 0)
+        const raw = held !== null ? held.done : (typeof meta.done === 'number' ? meta.done : 0)
+        const done = total > 0 ? Math.min(raw, total) : raw
+        const complete = isComplete(id) || (total > 0 && done >= total)
+        return { done, total, pct: total > 0 ? Math.min(100, Math.floor(done / total * 100)) : 0, complete }
+      }
+      /** Can be switched to: a built-in, or a language that holds translated texts and no test marks. */
+      const usable = (id) => {
+        if (isBuiltIn(id)) return true
+        if (managedIds().indexOf(id) < 0 || pseudoStats(id).n > 0) return false
+        const p = progressOf(id)
+        return p.complete || p.done > 0
+      }
+      /** The device's language here: French is Kybernos' own, another one if it can be used on this computer, else English. */
+      const deviceLang = () => { const b = deviceBase(); if (b === 'fr') return 'kybernos'; return b !== '' && b !== 'en' && usable(b) ? b : 'en' }
+      /** One tap. `'device'` keeps following the device's language until another one is chosen. False when nothing had to change. */
+      const chooseLanguage = (choice, o) => {
+        const device = choice === 'device'
+        const target = device ? deviceLang() : choice
+        if (target === readActiveLang()) { followWrite(device ? target : null); return false }
+        activateLanguage(target, o)
+        if (device) followWrite(target)
+        return true
+      }
+      /** At load, while the device is followed: switch when its language changed. A language chosen elsewhere since ends it. */
+      const followDevice = () => {
+        const f = followRead()
+        if (f === null) return false
+        if (f !== readActiveLang()) { followWrite(null); return false }
+        const target = deviceLang()
+        if (target === f) return false
+        try { if (sessionStorage.getItem(FOLLOWED_KEY) === target) return false; sessionStorage.setItem(FOLLOWED_KEY, target) } catch (e) { return false }
+        activateLanguage(target, { quiet: true })
+        followWrite(target)
+        return true
+      }
+
+      /** The note after a change: « Now in … · Undo ». Plain DOM: it belongs to no page. */
+      let toastOff = null
+      const showToast = (m) => {
+        try {
+          if (toastOff !== null) toastOff()
+          const box = document.createElement('div')
+          box.className = 'kbln-toast'
+          box.setAttribute('role', 'status')
+          box.setAttribute('data-kb', 'language-toast')
+          const mark = document.createElement('span')
+          mark.className = 'kbln-toast-ok'
+          mark.setAttribute('aria-hidden', 'true')
+          const text = document.createElement('span')
+          text.className = 'kbln-toast-t'
+          text.textContent = L('qpNow', { name: langInfo(m.to).native })
+          box.append(mark, text)
+          let timer = null
+          const off = () => { if (timer !== null) window.clearTimeout(timer); box.remove(); toastOff = null }
+          if (m.undone !== true && typeof m.from === 'string') {
+            const undo = document.createElement('button')
+            undo.type = 'button'
+            undo.setAttribute('data-act', 'lang-undo')
+            undo.textContent = L('qpUndo')
+            undo.addEventListener('click', () => { off(); chooseLanguage(m.fromDevice === true ? 'device' : m.from, { undone: true }) })
+            box.append(undo)
+          }
+          document.body.append(box)
+          timer = window.setTimeout(off, TOAST_MS)
+          toastOff = off
+          return off
+        } catch (e) { return null }
+      }
+      /** Back to the Settings page that was open when the language changed. */
+      const reopenSettings = async (key, wait) => {
+        const settle = typeof wait === 'function' ? wait : (ms) => new Promise((r) => setTimeout(r, ms))
+        const ready = () => typeof window.__KB_SETTINGS_PAGE__ === 'function' && document.querySelector('[data-slot="sidebar.settings"], [data-slot="settings.launcher"], [class*="settingsArea"]') !== null
+        for (let i = 0; i < 50 && !ready(); i += 1) await settle(200)
+        if (typeof window.__KB_SETTINGS_PAGE__ !== 'function') return key === 'kybernos-language' ? openLanguageFromAnywhere() : false
+        // Just after a reload the shell may not take the click yet: ask again until the window is up, never while it is (the same button would close it).
+        for (let ask = 0; ask < 5; ask += 1) {
+          if (document.querySelector('[role="dialog"] nav') === null) window.__KB_SETTINGS_PAGE__([key])
+          for (let i = 0; i < 15; i += 1) { if (openSettingsKey() === key) return true; await settle(200) }
+        }
+        return false
+      }
+
+      /** The choices: the device's language, the ones that can be used, then the second page. `wide`: the submenu of the menu. */
+      function PickerList(props) {
+        const wide = props.wide === true
+        const [, setTick] = React.useState(0)
+        React.useEffect(() => subscribeRun(() => setTick((n) => n + 1)), [])
+        const active = readActiveLang()
+        const follow = following()
+        const close = () => { if (typeof props.onClose === 'function') props.onClose() }
+        const item = (choice, label, sub, on, pct) => h('button', { key: choice, type: 'button', role: wide ? 'menuitemradio' : 'radio', 'aria-checked': on ? 'true' : 'false', className: 'kbln-qp-item' + (on ? ' on' : ''), 'data-act': 'pick', 'data-lang': choice, onClick: () => { close(); chooseLanguage(choice) } },
+          h('span', { className: 'kbln-qp-txt' },
+            h('span', { className: 'kbln-qp-name', dir: 'auto' }, label),
+            sub ? h('span', { className: 'kbln-qp-sub' }, sub) : null),
+          pct ? h('span', { className: 'kbln-qp-pct' }, pct) : null,
+          on ? h('span', { className: 'kbln-qp-check', 'aria-hidden': 'true' }, svgIcon('M3.5 8.5l3 3 6-6.5', 18)) : null)
+        const ids = ['en', 'kybernos'].concat(managedIds().filter(usable))
+        if (ids.indexOf(active) < 0) ids.push(active)
+        const more = () => {
+          if (typeof props.onAdd === 'function') { props.onAdd(); return }
+          close()
+          openPicker('add')
+        }
+        return h('div', { className: 'kbln-qp-list', role: wide ? 'group' : 'radiogroup', 'aria-label': L('qpTitle'), 'data-kb': 'language-choices', 'data-wide': wide ? 'true' : 'false' },
+          item('device', L(onPhone() ? 'sameAsPhone' : 'sameAsComputer'), wide ? null : langInfo(deviceLang()).native, follow, null),
+          ids.map((id) => {
+            const p = progressOf(id)
+            const rtl = isRtlLang(id)
+            const sub = wide ? null : (p.complete ? (rtl ? L('rtl') : null) : L(rtl ? 'qpRtl' : 'qpRest', { pct: p.pct }))
+            return item(id, langInfo(id).native, sub, !follow && active === id, wide && !p.complete ? p.pct + '%' : null)
+          }),
+          h('div', { className: 'kbln-qp-sep', role: 'separator' }),
+          h('button', { key: 'add', type: 'button', role: wide ? 'menuitem' : undefined, className: 'kbln-qp-item kbln-qp-more', 'data-act': 'pick-add', onClick: more },
+            wide ? null : svgIcon('M8 3.5v9M3.5 8h9', 18),
+            h('span', { className: 'kbln-qp-txt' }, L('qpAdd'))))
+      }
+
+      /** Second page: finish a language that is not whole, or add one. Adding is free; finishing translates with the model. */
+      function AddPage(props) {
+        const [query, setQuery] = React.useState('')
+        const [route, setRoute] = React.useState(undefined) // undefined while the host is asked, null when it has no model
+        const [, setTick] = React.useState(0)
+        const redraw = () => setTick((n) => n + 1)
+        React.useEffect(() => subscribeRun(redraw), [])
+        React.useEffect(() => {
+          packsListeners.add(redraw)
+          loadPacks().catch(() => { /* no ready-made translations to offer */ })
+          return () => { packsListeners.delete(redraw) }
+        }, [])
+        React.useEffect(() => {
+          let off = false
+          fetchModels().then((res) => {
+            if (off) return
+            let saved = ''
+            try { saved = localStorage.getItem(I18N_MODEL_KEY) || '' } catch (e) { /* storage unavailable */ }
+            const m = res.models.find((x) => x.id === saved) || res.models.find((x) => x.id === res.preferred)
+            setRoute(m === undefined ? null : { provider: m.provider, model: m.model })
+          })
+          return () => { off = true }
+        }, [])
+        const toSettings = () => { if (typeof props.onClose === 'function') props.onClose(); openLanguageFromAnywhere() }
+        const finish = (id) => {
+          // A free ready-made translation, or no model to translate with: that choice is made on the full page.
+          if (packs.get(id) !== undefined || route === null) { toSettings(); return }
+          if (pseudoStats(id).n > 0) repairPseudo(id)
+          startRun(id, route)
+          redraw()
+        }
+        const q = query.trim().toLocaleLowerCase()
+        const hit = (i) => q === '' || (i.id + ' ' + i.native + ' ' + i.english).toLocaleLowerCase().indexOf(q) >= 0
+        const mine = managedIds()
+        const busy = run.state === 'running' || run.state === 'pausing'
+        const unfinished = mine.filter((id) => !progressOf(id).complete || (busy && run.lang === id)).map(langInfo).filter(hit)
+        const others = (q === '' ? POPULAR : ISO_639_1).filter((id) => !isBuiltIn(id) && id !== 'fr' && mine.indexOf(id) < 0).map(langInfo).filter(hit).slice(0, q === '' ? 8 : 40)
+        const row = (info, sub, act, label, onClick, disabled) => h('div', { key: info.id, className: 'kbln-qp-row', 'data-lang': info.id },
+          h('span', { className: 'kbln-qp-txt' }, h('span', { className: 'kbln-qp-name', dir: 'auto' }, info.native), h('span', { className: 'kbln-qp-sub' }, sub)),
+          h('button', { type: 'button', className: 'kbln-qp-pill', 'data-act': act, 'aria-label': label + ' · ' + info.native, disabled: disabled === true, onClick }, label))
+        const unfinishedRow = (info) => {
+          const id = info.id
+          const mineRun = run.lang === id && run.state !== 'idle'
+          if (mineRun && busy) {
+            const pct = run.total > 0 ? Math.min(100, Math.floor(run.done / run.total * 100)) : 0
+            return row(info, L('translating') + ' ' + pct + '%', 'qp-pause', L(run.state === 'pausing' ? 'pausing' : 'pause'), pauseRun, run.state === 'pausing')
+          }
+          const pct = progressOf(id).pct
+          const sub = mineRun && run.state === 'failed' ? L('stopped', { pct }) : L('qpPct', { pct })
+          return row(info, sub, 'qp-finish', L('qpFinish'), () => finish(id), busy || route === undefined)
+        }
+        return h('div', { className: 'kbln-qp-add', 'data-kb': 'language-add' },
+          h('div', { className: 'kbln-qp-head' },
+            h('button', { type: 'button', className: 'kbln-qp-back', 'data-act': 'qp-back', 'aria-label': L('qpBack'), onClick: props.onBack }, svgIcon('M10 3L5 8l5 5', 20)),
+            h('h2', null, L('qpAdd'))),
+          h('input', { className: 'kbln-qp-search', type: 'search', 'data-kb': 'language-add-search', placeholder: L('qpSearch'), 'aria-label': L('qpSearch'), value: query, onChange: (e) => setQuery(e.target.value) }),
+          h('p', { className: 'kbln-qp-note' }, L('qpCredits')),
+          h('div', { className: 'kbln-qp-rows' },
+            unfinished.map(unfinishedRow),
+            others.map((info) => row(info, info.english, 'qp-add', L('qpAddOne'), () => { registryAdd(info.id); setQuery(''); redraw() })),
+            unfinished.length === 0 && others.length === 0 ? h('div', { className: 'kbln-qp-note' }, L('noMatch')) : null),
+          h('button', { type: 'button', className: 'kbln-qp-item kbln-qp-foot', 'data-act': 'qp-settings', onClick: toSettings },
+            svgIcon('M2.5 5h7M12 5h1.5M2.5 11H4M6.5 11h7M11 3.5v3M5 9.5v3', 18), h('span', { className: 'kbln-qp-txt' }, L('qpSettings'))))
+      }
+
+      /** The sheet: from the bottom on a narrow screen, a centred panel on a wide one. */
+      function Sheet(props) {
+        const [page, setPage] = React.useState(props.page)
+        const panel = React.useRef(null)
+        React.useEffect(() => {
+          const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); props.onClose() } }
+          document.addEventListener('keydown', key, true)
+          try { if (panel.current !== null) panel.current.focus() } catch (e) { /* no layout */ }
+          return () => document.removeEventListener('keydown', key, true)
+        }, [])
+        return h('div', { className: 'kbln-qp', 'data-kb': 'language-sheet', 'data-page': page },
+          h('div', { className: 'kbln-qp-veil', 'data-act': 'qp-close', onClick: props.onClose }),
+          h('div', { className: 'kbln-qp-panel', ref: panel, tabIndex: -1, role: 'dialog', 'aria-modal': 'true', 'aria-label': L(page === 'add' ? 'qpAdd' : 'qpTitle') },
+            page === 'add'
+              ? h(AddPage, { onClose: props.onClose, onBack: props.page === 'add' ? props.onClose : () => setPage('list') })
+              : h(React.Fragment, null,
+                h('div', { className: 'kbln-qp-handle', 'aria-hidden': 'true' }),
+                h('div', { className: 'kbln-qp-title' }, L('qpTitle')),
+                h(PickerList, { onClose: props.onClose, onAdd: () => setPage('add') }))))
+      }
+      // A React root to draw the sheet in: `react-dom/client` (React 19), else `react-dom` when it still offers createRoot.
+      const reactRoots = () => {
+        for (const name of ['react-dom/client', 'react-dom']) {
+          try { const m = require(name); if (m !== undefined && m !== null && typeof m.createRoot === 'function') return m } catch (e) { /* not offered */ }
+        }
+        return null
+      }
+      let sheetOff = null
+      /** Opens the sheet on its list, or on « Add or finish a language ». False when it cannot be drawn: the full page opens instead. */
+      const openPicker = (page) => {
+        const roots = reactRoots()
+        if (roots === null) { openLanguageFromAnywhere(); return false }
+        if (sheetOff !== null) sheetOff()
+        const box = document.createElement('div')
+        document.body.append(box)
+        const root = roots.createRoot(box)
+        const off = () => {
+          if (sheetOff !== off) return
+          sheetOff = null
+          window.setTimeout(() => { try { root.unmount() } catch (e) { /* already gone */ } box.remove() }, 0)
+        }
+        sheetOff = off
+        root.render(h(Sheet, { page: page === 'add' ? 'add' : 'list', onClose: off }))
+        return true
+      }
+      const pickerSeam = () => ({ version: 1, current: () => { const id = readActiveLang(); return { id, name: langInfo(id).native } }, List: PickerList, open: openPicker })
+
+      // ══════════════════════════════════════════════════════════════════════
       // 8. MOUNTING
       // ══════════════════════════════════════════════════════════════════════
 
@@ -2220,6 +2580,7 @@ html[dir="rtl"] .kbln-page{direction:rtl}
           bootJobs, watchOnce, missingFor, stopWatching, hostStart, announceJob, JOB_LOST_AFTER, checkStale, staleOf, doubtful,
           loadPacks, installPack, getPacks: () => packs,
           managedIds, registryAdd, registryRead, dropLanguage, registerDshPack, activateLanguage, startLiveLayer, openLanguagePage, heldBy,
+          progressOf, usable, deviceLang, chooseLanguage, followDevice, following, followRead, returnTake, showToast, reopenSettings, openPicker, PickerList, AddPage, pickerSeam,
           __writeJson: writeJson, setLocale: (svc) => { locSvc = svc; _dsh = null; _dshRev = null }, L, estimateMinutes, minutesLeft,
         },
         apply(ctx) {
@@ -2246,6 +2607,17 @@ html[dir="rtl"] .kbln-page{direction:rtl}
             }
           } catch (e1) { /* service absent: historical behaviour */ }
           try { applyLanguage(kbBootLang !== null ? kbBootLang : readActiveLang()) } catch (e) { /* silent */ }
+          // The reload a change of language needs: back to the page that was open, and the note with its « Undo ». The shell and
+          // the other plugins need a moment first.
+          const back = returnTake()
+          if (back !== null) {
+            try {
+              window.setTimeout(() => {
+                if (typeof back.settings === 'string') reopenSettings(back.settings).catch(() => { /* the person opens Settings by hand */ })
+                if (back.quiet !== true) showToast(back)
+              }, 900)
+            } catch (e) { /* no timers */ }
+          }
 
           if (ctx !== null && ctx !== undefined && ctx.slots !== null && ctx.slots !== undefined) {
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
@@ -2253,6 +2625,10 @@ html[dir="rtl"] .kbln-page{direction:rtl}
               (props) => h(Page, props))), 'kybernos-language: language settings section')
 
             ctx.effect(() => styles.insert(css), 'kybernos-language: styles')
+            ctx.effect(() => {
+              window.__KB_LANG_PICKER__ = pickerSeam()
+              return () => { try { delete window.__KB_LANG_PICKER__ } catch (e) { /* no window */ } }
+            }, 'kybernos-language: quick choice in the account menu')
             // Under DSH's own General › Language row (order 0; the next native row is
             // order 10): a pointer to this page. It exists only while THIS plugin is
             // active — without it, DSH's row alone lists the translations, which the
@@ -2271,6 +2647,8 @@ html[dir="rtl"] .kbln-page{direction:rtl}
           try { window.setTimeout(() => { bootJobs().catch(() => { /* never breaks the boot */ }) }, 3000) } catch (e7) { /* no timers */ }
           // A run the previous tab left behind goes on by itself, once DSH has had time to register its dictionaries.
           try { window.setTimeout(() => { autoResume().catch(() => { /* never breaks the boot */ }) }, 3500) } catch (e6) { /* no timers */ }
+          // « Same as phone / computer »: once the languages kept on disk are back.
+          try { window.setTimeout(() => { try { followDevice() } catch (e9) { /* never breaks the boot */ } }, 2500) } catch (e10) { /* no timers */ }
           try {
             window.addEventListener('kb-lang-use', (ev) => {
               const id = ev !== null && ev !== undefined && ev.detail !== null && ev.detail !== undefined && typeof ev.detail.lang === 'string' ? ev.detail.lang : ''

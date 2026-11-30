@@ -1,6 +1,6 @@
 // The routes that START and STOP an install (/installer runs `brew install ollama` and `ollama pull`, /annuler ends that process), and (A-16) the
 // catalogue's refresh and the "Re-check" scan, need DSH's
-// signed session as well as the right Origin. DSH serves plugin routes before its own login and an Origin header is forgeable by any local
+// signed session as well as the right Origin. DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local
 // program: before this rule `curl -X POST http://127.0.0.1:<port>/modeles-locaux/installer -d '{"cible":"ollama"}'` started the install.
 //
 // For each, in this order: no Origin and no cookie · a foreign Origin (even with the real cookie) · the right Origin and no cookie (what a

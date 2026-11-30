@@ -35,7 +35,8 @@ export const adresseDuJournal = (texte) => {
  */
 export async function ouvrir (d) {
   const base = 'http://127.0.0.1:' + d.port + '/'
-  // « ready » = the hub's own route answers: it is mounted with the plugins, so the page will find them. Plugin routes are served before sign-in.
+  // « ready » = the hub's own route answers: it is mounted with the plugins, so the page will find them. It asks this computer for no browser session
+  // (packages/kybernos-hub/route-auth.mjs; DSH 0.2.3 and later would otherwise answer 401, mounted or not).
   const pret = async () => { try { return (await d.fetch(base + 'kybernos-hub/state')).ok } catch { return false } }
   // « listening » = any HTTP answer at all (the engine says 401 to anyone without a cookie).
   const ecoute = async () => { try { await d.fetch(base, { redirect: 'manual' }); return true } catch { return false } }

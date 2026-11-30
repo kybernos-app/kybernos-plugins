@@ -87,7 +87,7 @@ carries it too. (Writing that id still replaces the file.)
 
 ## Host routes
 
-All under `/kybernos-dashboards/`, served before DSH's own authentication, so each one fences the Host and the Origin
+All under `/kybernos-dashboards/`, served before DSH's own authentication by engines before 0.2.3, so each one fences the Host and the Origin
 (reads: an Origin, when present, must be the page's own; writes: an Origin or Referer is required and JSON only).
 
 | Route | Does |

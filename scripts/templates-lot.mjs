@@ -44,7 +44,7 @@ const plan = JSON.parse(readFileSync(resolve(planFile), 'utf8'))
 const from = resolve(flag('--from', join(homedir(), 'kybernos-archive', 'templates-catalogue', plan.name)))
 const fallbackFile = join(here, '..', 'packages', 'kybernos-plugin', 'templates-fallback.json')
 const base = JSON.parse(readFileSync(resolve(flag('--base', fallbackFile)), 'utf8'))
-const { shelfValidate } = await import(pathToFileURL(join(here, '..', 'packages', 'kybernos-plugin', 'templates-shelf.mjs')).href)
+const { shelfPlayUrl, shelfValidate } = await import(pathToFileURL(join(here, '..', 'packages', 'kybernos-plugin', 'templates-shelf.mjs')).href)
 
 const CARD = { width: 720, height: 450, maxKb: 300 }
 const LARGE = { width: 1280, height: 800, maxKb: 900 }
@@ -182,9 +182,11 @@ for (const c of plan.cells) {
     const card = webp(jpg, join(release, 'shelf', c.id + '.webp'), CARD, 80)
     const large = webp(jpg, join(release, 'shelf', 'large', c.id + '.webp'), LARGE, 84)
     const e = c.entry || {}
+    if (c.play !== undefined && shelfPlayUrl(c.play) === '') fail(c.id + ': play must be an https address of at most 300 characters, with no user name')
     entries.push({
       id: c.id, type: plan.type, name: e.name, tag: e.tag, line: e.line, meta: e.meta, prompt: c.request,
       image: { src: c.id + '.webp', width: CARD.width, height: CARD.height, alt: e.alt, large: 'large/' + c.id + '.webp', largeWidth: LARGE.width, largeHeight: LARGE.height },
+      ...(c.play === undefined ? {} : { play: shelfPlayUrl(c.play) }),
     })
     console.log('  ' + c.id + '  card ' + card + ' KB, large ' + large + ' KB')
     continue

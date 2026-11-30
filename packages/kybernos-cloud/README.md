@@ -86,8 +86,8 @@ full ids stay in the detail route.
   « you · plan », the usage percent and its bar, a check on the active one, « Create a team »); from four the top row stays « Switch team » and opens the full list next to the menu.
   The rows' usage and head counts come from `GET /spaces/summary` (read when the menu opens, kept 15 s: per space the budget windows as percents, a team's member count, the personal
   space's plan name; never an amount of money). The plan card follows the role: a team shows « Team » (its pool, the 30-day window) and « You » (the person's 5 hours and 7 days, plus any
-  other window of theirs that is used up); an owner or admin also gets « Manage » (the web Team settings, through the console link) and, once the pool is used up, « Add credits »;
-  a member gets neither; a personal space shows no allowance (no row in the card, no gauge on the footer card: it is the Kybernos plan's number, meaningless to a person on a key of their own, and the composer's chip from kybernos-usage shows it on a Kybernos model) and, on Free, « Upgrade ». The menu's blocks are Teams · Account (Account, Referral) · Appearance, Phone and channels, Settings · Links · Sign out, each pair separated by a rule. A window that has room says how long it is (« Last 7 days »); only a window that is used up
+  other window of theirs that is used up); an owner or admin also gets « Manage » (the web Team settings, through the console link) and, once the pool is used up, « Add budget »;
+  a member gets neither; a personal space shows no allowance (no row in the card, no gauge on the footer card: it is the Kybernos plan's number, meaningless to a person on a key of their own, and the composer's chip from kybernos-usage shows it on a Kybernos model) and, on Free, « Upgrade ». The menu's blocks are Teams · Account (Account, Referral) · Appearance, Display, Language, Settings · Links · Sign out, each pair separated by a rule. The Language row (also in the signed-out menu) says the language in use; on a wide screen it opens a submenu beside the menu, on a narrow one and in the app it closes the menu and opens the Language plugin's sheet (`window.__KB_LANG_PICKER__`; no plugin, no row). A window that has room says how long it is (« Last 7 days »); only a window that is used up
   says « Back in about 3 h » (the windows are rolling: the server gives `resets_at` only then). **Choosing a team opens its own DSH:** the footer asks `POST /team-dsh/open` (started when it is not running, so the card says « Starting… » for a few seconds), opens the answer's signed address in a window named after the team and leaves this DSH where it is. The host keeps the one model route of a DSH on its space: `POST /space/applied { workspace_id }` says whether the RUNNING route (`settings.describe()`, not the file) names the space, and a route that moved (a profile refresh, a hand edit) is mended by the host by itself at 10 s, 30 s and 2 min (`ROUTE_REPAIR_TUNING`; it stops as soon as the RUNNING route names the space, and never rewrites it under a running reply). The first request of every turn re-aligns the route first, bounded by 10 s, and is REFUSED when it cannot: the turn fails with « Your messages would be billed to <team>. Try again. » (worded by the failure row of the page, in the person's language) instead of going to the previous team (`holdForStaleRoute`, below). **The composer's cues in a team space** (none in the personal one): a pill on memory in the team's colour, in the composer's dock and the new chat's options row (a pill on the
   working folder only when `state.space_folder` names one: the host names the team's folder, see « One working folder per team » below), « Message <Team>… » in the box (DSH's own placeholder node, put back when the person leaves
   the team; a disabled box keeps DSH's words, but DSH's plan hint and queue hint are replaced too: nothing on the page tells the placeholder's states apart) and « What is <Team> working on? » over a new chat (the core plugin reads `window.__KB_SPACE_CUE__`). The memory pill says « personal off » only when
@@ -137,20 +137,35 @@ full ids stay in the detail route.
   « Switch server » beside it when the registry names another server. Another provider's retry, an attempt that started or was cancelled, a server that answers or refuses, a session
   the server ended, or a host that does not answer: the shipped row, untouched, and no read at all unless the first two hold.
 - **A page of the account asked for by another plugin** (`window` event `kybernos-cloud:account`, `detail: { section }`, cancelable): the footer claims it (cancels it) when the account
-  is connected and opens that page with the same console link as its menu entries (`section`, `open: true`, the active team); a request it does not claim (signed out, no footer) is left
+  is connected and opens that page with the console link (`section`, `open: true`, the active team); a request it does not claim (signed out, no footer) is left
   to the sender. The core plugin's gift card uses it for « Open the referral page » (and falls back to `<web>/account#referral`, which the app keeps through its own sign-in).
 
 ## The Team console in DSH: gone
 
 `GET /kybernos-cloud/relay` is no more. It was how the server's console, framed read-only in DSH, read the account and the team (an allowlist of GET paths, the
-token added by the host). The menu entries Team settings, Account and Referral open the app in the browser instead (`POST /kybernos-cloud/console/link`, ADR 0054
+token added by the host). The menu entry Team settings opens the app in the browser instead (`POST /kybernos-cloud/console/link`, ADR 0054
 of the server), so nothing frames the console any more and the route, its allowlist and the page-side broker are removed (`docs/dev/frame-removal.md`).
+
+## Settings › My account and Referral
+
+Two Settings sections of this bundle, `kybernos-my-account` and `kybernos-referral` (in the Account fold of the menu), so that the chat is the person's single entry point
+(2026-11-26). The account menu's Account and Referral open them; where Settings cannot show the page, the app's own page opens in the browser instead.
+
+- The host reads for them (`account-pages.mjs`): `GET /kybernos-cloud/account` (profile, the personal space's plan, signed-in devices) and
+  `GET /kybernos-cloud/account/referral` (the card). The device token stays in the host, every answer is reduced to what the page shows and checked, and a card that is
+  missing a part or contradicts itself is an error, never a card with holes.
+- One write: `POST /kybernos-cloud/account/redeem` (signed browser session) uses somebody's referral code. A text that cannot be a code is refused here: the server
+  allows only a few tries an hour.
+- What commits the account (password, second factor, signing a device out, export, deletion, payment) is changed on the web: a button marked ↗ opens the browser,
+  already signed in, on the right page. Inside the phone app there is no purchase button.
+- Referral words follow the web app's card (server ADR 0010 § 5): « may », never a sure gain; the code box only when the server says this account may use a code;
+  « copied » only when the browser said so; when there is nothing to offer, the page says so.
 
 ## Settings › Kybernos (what stays on this computer)
 
-The one Settings section of this bundle (`kybernos-local`, `KybernosSection` in `client.js`) holds the three local functions that used to sit
-on the removed Account pages. It is shown whether connected or not; what needs a server says so when signed out (buttons disabled).
-The account's own pages (profile, security, devices, data, support) are the server's pages, opened from the footer menu in the browser.
+This section (`kybernos-local`, `KybernosSection` in `client.js`) holds the three local functions that used to sit on the removed Account
+pages. It is shown whether connected or not; what needs a server says so when signed out (buttons disabled). The account itself is summarised
+in Settings › My account (above); changing it happens on the server's pages in the browser.
 
 - **Custom instructions**: the field and its Save, through the two host routes below (a marked section of `<DSH home>/AGENTS.md`).
 - **Models**: the line says what the last import did (count, plan, date) and that the list updates by itself (the host re-imports at the connection, at boot, at a server switch, on a change of space and when the catalogue changes at the 5-minute refresh). The by-hand button is not on the page: it is under a folded **Advanced** (`ky-adv-toggle`): « Re-import » runs `POST /kybernos-cloud/models/sync`.
@@ -174,14 +189,22 @@ to every new chat (user-global file first, then the project's):
   reason when the write fails. Without the route (an older host) the field stays browser-side.
 - Applies to **new** chats: DSH loads the file for the first request of a conversation.
 
-## The footer menu: Upgrade, See plans, a server that does not answer
+## The footer menu: See plans, the budget line, a server that does not answer
 
-- **Upgrade** (connected): an entry after the plan row, for a plan that has something above it. It asks the host for the console link on the active
-  workspace's plan page (`section: plan`, the call Team settings makes) and the host opens the system browser: nothing is bought from the menu. It is
-  not offered on Free (that plan keeps its pill, which opens the in-DSH Upgrade dialog), on the top level of the individual plan or on a paid Team plan
-  (the public catalogue, `GET /kybernos-cloud/plans`, says which is the top; not read = the entry stays), nor on a page that is not on loopback (a hosted
-  DSH: the host is not the person's machine, and the server refuses a single-use link that a page started).
-- **See plans** (signed out): opens the server's own `/account#plan` in a tab (the app signs the person in, then shows the plans).
+- **Theme** (the row `menu-display`, signed in or out): its tail names the theme worn (`window.__KB_THEMES__.active()`), and a tap opens the
+  sheet kept by kybernos-mobile. In the phone app it is a row of choices: the general themes and the trade theme worn (two per line then). A
+  choice is `use(id)`: pressed at once, kept until the theme has changed, and a refusal is said under the row. Without the Theme plugin the row
+  speaks of the displays (`window.__KB_MODE__`).
+- **See plans** (connected): an entry after the plan row, for a plan that has something above it. A person's own plan opens the offers inside the app
+  (see « Offers, payment and added budget »). A team's opens the website: the host asks for the console link on the active workspace's plan page
+  (`section: plan`, the call Team settings makes) and opens the system browser; that entry carries the arrow, and is not offered on a page that is not
+  on loopback (a hosted DSH: the host is not the person's machine, and the server refuses a single-use link that a page started). It is not offered on
+  Free (that plan keeps its pill, which opens the offers), on the top level of the individual plan or on a paid Team plan (the public catalogue,
+  `GET /kybernos-cloud/plans`, says which is the top; not read = the entry stays).
+- **See plans** (signed out): opens the offers inside the app; choosing one asks to sign in first, and the offers come back after it.
+- **The budget line** (connected, the person's own space active, outside the phone app): under the plan, the share used of the free or the AI
+  budget, or the added budget left in dollars (see « Percent, not dollars »), instead of « Usage limits »; a tap opens « My subscription ». A
+  server that does not publish the budgets keeps the old entry, and the page stays in Settings either way.
 - **A server that does not answer** (`status: 0`): `POST /kybernos-cloud/console/link` and the seam
   (`globalThis[Symbol.for('kybernos.cloud')].call`) answer with `server: { name, host, can_switch }`: the active server's label and host, and whether the
   registry names another one. The footer's notice and kybernos-mobile's panel then say « the server “X” (host) does not answer » and, when `can_switch`,
@@ -372,7 +395,7 @@ door from personal to team is the explicit « Propose to team » action (below, 
 - **What a team keeps**: `kybernos:team-lessons`, `kybernos:workspace-instructions` (per folder, another bundle), « Propose to team » and the
   account's own pages. The human's last message is still noted in memory (`noteUserTurn`): it writes nothing, and the team lessons block ranks
   its lessons with it.
-- **The routes a shell could use** (the model has one, and plugin routes are served before DSH's login): `memory/add`, `memory/update`,
+- **The routes a shell could use** (the model has one, and DSH before 0.2.3 serves plugin routes before its login): `memory/add`, `memory/update`,
   `team/lessons/add`, `space/active` and `kyby/native/set` need DSH's signed browser-session cookie besides the Origin
   (`session: true`, as the deletes do). A shell that reads the machine secret can still forge that cookie: this raises the bar from a bare `curl`,
   it is not a sandbox (`docs/dev/route-origin-rule.md`).
@@ -521,7 +544,9 @@ checked for each tool where DSH is installed, `NO_DSH_ENGINE=1` skips them).
 
 ## Share panel: members
 
-`POST /kybernos-cloud/members/invite` with `{email, role}` creates a pending invitation (`POST /v1/workspaces/{id}/invitations`, which sends the mail; answers `invited: true`) and with `{user_id, role}` adds an existing user (`POST …/members`); the refusals the panel can act on come back as one word: `already_member`, `seat_limit`, `forbidden`, `rate_limited`.
+`GET /kybernos-cloud/members` lists the members of a space. Nothing here changes them: on a team the server refuses a device
+(`403 managed_on_web`), so inviting, removing and changing a role are done on the website, which the panel opens with
+`console/link` (`section: 'members'`).
 
 ## Why a separate package
 
@@ -530,6 +555,149 @@ DSH loader evaluates `window.__ModuleLoader__.load({ id, factory })`, there is n
 bundler nor an import of a neighbouring file. This package therefore keeps the cloud integration
 isolated from the `@local/kybernos` plugin (the local plugin for Agent Teams), which avoids
 write collisions and makes each half deliverable independently.
+
+## Signing in with a code sent by e-mail (`signin-email.mjs`)
+
+Owner, 2026-11-29: nobody copies a code from one screen to another to get in. A full-page screen (`SignInScreen` in `client.js`) signs this
+computer in with a code typed in the app, through the host routes below.
+
+**When the page shows.** Every sign-in entry (footer menu, « Create an account », a padlock, `kybernos-cloud:open`) opens it instead of the
+code card, when `GET /kybernos-cloud/sign-in-options` says `email: true`. Otherwise (older host or server, server unreachable) the code card
+of the device flow shows as before; so it does inside the phone app (no sign-up there, store rules) and while a pairing is pending. Steps:
+address, six digits (typed or pasted, sent at the sixth), « one last step » when the server asks for the terms (the code is used up, so a yes
+asks for a new one), the second factor or a backup code. Google and Apple are drawn, greyed and marked « Soon ». The yes to the terms is sent
+only when the sentence naming the documents of `GET /kybernos-cloud/legal` was on screen. Texts: `si*` keys (French and English). Tests:
+`test-signin-screen.mjs`; looked at on a sandbox against a fake server only (computer, 360 px, light and dark).
+
+**The first run** (kybernos-plugin, screens s1, s1b and k1 of the approved journey) types the address on its own first screen and opens this
+page above itself through `window.__KB_SIGNIN__.open({ email, accepted, onDone, onClose, onBrowser })` (`v: 1`, published by the footer,
+never in the phone app): the code is asked for at once, `accepted` says the sentence naming the documents was on screen, `onDone` gets the
+answer of the host, and `onBrowser` hands the person to the device flow. Without the seam, or with a host or server that offers no e-mail
+code, the first run keeps its three buttons and the pairing. It offers no free community model any more: without an account, a key of one's
+own (a page of its own) or a model on this computer.
+
+| Route (`POST`, same origin strictly + signed session) | Body | Answer |
+|---|---|---|
+| `/kybernos-cloud/signin/code` | `{email, lang?}` | `{ok, resend_after}` |
+| `/kybernos-cloud/signin/verify` | `{email, code, accept_terms?}` | the claimed-pairing answer, plus `new_account`; or `{step: 'second_factor'}` |
+| `/kybernos-cloud/signin/second-factor` | `{code, backup?}` | the claimed-pairing answer |
+| `/kybernos-cloud/signin/cancel` | none | `{ok}` |
+
+`GET /kybernos-cloud/sign-in-options` says `email: true` when the server offers it. A refusal is `{ok: false, error}` with one word per
+sentence: `bad_email`, `wrong_code`, `expired`, `too_many_tries`, `rate_limited` (+ `retry_after`), `locked`, `closed`, `terms_required`,
+`start_again`, `second_factor_unavailable`, `busy`, `unsupported` (offer the device flow), `network`, `failed`.
+
+The server's calls are `send-verification-otp`, `sign-in/email-otp` (and the second factor), `POST /v1/device/enroll` (ADR 0069), then
+`sign-out`: only the device token is kept, as after a pairing. Every `/api/auth/*` call names the API's own `Origin` (the server refuses
+Node's `fetch` without it). The address, the code, the second step's challenge and the session are never
+logged, never written and never handed to the page. Run against a fake server only (`test-signin-email.mjs`).
+
+## My subscription (`subscription.mjs`)
+
+Owner, 2026-11-29: a single person's subscription is managed inside the app; the server's web pages are for teams and the console.
+
+**Where.** The « My subscription » entry of the footer menu (`SubscriptionPage` in `client.js`, a full page). It is about the person's own space whatever
+the active one is, so it is not offered on a team's card, nor inside the phone app (store rules). It shows the plan and its price, the share
+used of each monthly budget (see « Percent, not dollars »), the card and the latest invoice, and stops or resumes the subscription. A stop is asked first,
+and « keep » has the focus. A plan bought in a store, or given, has no button of ours. A server without these routes answers `unsupported`
+and the page offers the web account page.
+
+**What opens what.** « Change plan », « See plans » and « Add budget » open the pages below. « Card » and « Invoices » open the payment provider's
+page in the browser (`POST /kybernos-cloud/billing/portal`). **Not in the app**: « Delete my account » opens the web page.
+
+| Route (same origin strictly + signed session) | Body | Answer |
+|---|---|---|
+| `GET /kybernos-cloud/subscription` | none | `{ok, workspace_id, subscription, budgets, card, invoice}`; `budgets`, `card` and `invoice` are `null` when their read failed |
+| `POST /kybernos-cloud/subscription/stop` | `{confirm: true}` | `{ok, subscription, ended_now}` |
+| `POST /kybernos-cloud/subscription/resume` | none | `{ok, subscription, ended_now}` |
+
+A refusal is `{ok: false, error}`: `not_connected`, `no_personal_space`, `network`, `session_ended`, `unsupported`, `billing_disabled`,
+`forbidden`, `managed_on_web`, `rate_limited`, `provider`, `no_subscription`, `not_billed_here`, `payment_past_due`, `change_in_progress`, `failed`. The
+server's calls are those of kybernos-server `docs/contract/in-app-subscription.md` §§ 1, 2 and 5, and `GET …/llm/billing` for the card.
+Texts: `su*` keys (French and English). Tests: `test-subscription.mjs`, `test-subscription-screen.mjs`; looked at on a sandbox against a
+fake server only (computer, light and dark, 390, 360 and 320 px).
+
+## Offers, payment and added budget (`pay.mjs`)
+
+Owner, 2026-11-30 (mock-up v6): a person buys a plan or adds budget inside the app, in full pages with little text; no screen says « credits ».
+`PayPage` (`client.js`, words and rules in the `<pay-words>` block) draws the offers, the top-up, the wait for a payment, its success, and a
+payment page that was closed, ran out or is unknown. The card is typed on the payment provider's page, in the system browser, never here.
+
+**Where.** The Free pill and the « See plans » entry of the footer menu, « See plans » signed out, « My subscription » (« Change plan », « See
+plans », « Add budget »), the budget alert, and every bundle that calls `window.__KB_UPGRADE__.open(screen?, preset?)`. Not inside the phone app (store rules). A team is managed on the website:
+the same entries open its plan page there.
+
+**What is shown comes from the server.** Prices, budgets, the bounds of a top-up and the welcome budget are `GET /v1/offers` (schema 2). No
+figure is written in the page. A server without this route, or an unknown schema, sells nothing: the page says so and offers the website. A
+top-up is sold only when the offers say how many dollars of budget it gives (`pack.budget_usd`).
+
+**The wait.** The page asks where the payment stands every 5 seconds while it is on screen, at once when the window is looked at again, and on
+« I have paid ». It never calls a waiting payment failed. The order (never the address of the payment page) is kept in this browser for a day,
+so that coming back shows the wait instead of selling the same thing twice. « Cancel » closes the payment page; a payment made meanwhile is
+answered `already_paid` and shown as paid.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /kybernos-cloud/offers` | none (signed out too) | `{ok, offers}` |
+| `POST /kybernos-cloud/billing/checkout` | `{plan, component?, quantity, currency, interval?, open?}` | `{ok, session_id, expires_at, opened}`, `url` only when no browser opened |
+| `GET /kybernos-cloud/billing/checkout/status?session=` | none | `{ok, state: waiting \| confirmed \| abandoned, kind, expires_at, can_reopen, topup}` |
+| `POST /kybernos-cloud/billing/checkout/reopen` | `{session_id, open?}` | the page opened again, or where it stands |
+| `POST /kybernos-cloud/billing/checkout/cancel` | `{session_id}` | `{ok, state: 'abandoned'}` |
+| `POST /kybernos-cloud/billing/portal` | `{open?}` | `{ok, opened}`, `url` only when no browser opened |
+| `POST /kybernos-cloud/billing/change/preview` | `{component?, interval?}` | `{ok, preview}`: nothing changes |
+| `POST /kybernos-cloud/billing/change` | `{component?, interval?, proration_date, max_charge, confirm: true}` | `{ok: true}` |
+
+Writes and the status are same origin strictly with the signed session; the person's own space and the device token are the host's, and no return
+address is sent (the provider comes back to a neutral page of the server). Refusals, one word each: `network`, `session_ended`, `unsupported`,
+`billing_disabled`, `forbidden`, `not_found`, `rate_limited`, `provider`, `subscription_exists`, `currency_locked`, `topup_not_usable`,
+`plan_scope`, `already_paid`, `managed_on_web`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`, and for a
+change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `change_in_progress`,
+`preview_expired`, `price_changed`, `payment_declined`, `payment_authentication_required`.
+
+**A team's money.** The app buys and manages for a person's own space only. Should the server answer `managed_on_web` (a team's workspace),
+these screens and « My subscription » say that a team's subscription is managed on the website, and open it.
+
+**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives (going down: no refund is said,
+and staying is the red button). The change is sent with the moment and the amount that were shown, never more; an amount that moved is worked
+out again and shown before anything. After the button, a lost or unknown answer never says « nothing happened »: it sends to « My subscription ».
+Yearly to monthly cannot be scheduled: the question says so and offers to stop (« My subscription » opens on its stop question). A bank
+confirmation cannot be done on a change: another card is offered. Words: the `<change-words>` block.
+
+Texts: `pa*` keys (French and English). Tests: `test-billing-proxy.mjs` (host), `test-pay-screen.mjs` (screens);
+`scripts/check-pay-live.mjs` clicks through them on a sandbox against a stand-in server (`scripts/fake-billing.mjs`).
+
+## Percent, not dollars
+
+Owner, 2026-11-30: how much of the Kybernos plan is used is a **percentage**, never dollars or credits. Money a person pays or types stays in
+dollars: prices, added budget and its purchases, invoices, an extra budget's cap. The share is `shareSaid` (the `<share-said>` block):
+
+| Figure | Said as |
+|---|---|
+| a monthly budget (« My subscription », the menu line) | its share used; past the month's budget the words pass 100 %, the bar stops there |
+| the welcome budget (Free) | its share used, or « used up » (that only where no added money is left) |
+| added budget | the money left, in dollars: the server's `added_budget` counts the welcome budget too, so the app takes that out |
+| a team member's extra budget (account card) | the share of the cap used (and of each part); the cap and what is left in dollars |
+
+0 % is only « nothing used », 100 % only « all used ». Nothing to divide by is « — » (or no line), never an invented figure. The offers and the order
+summary say the budget a price **includes** in dollars: it is what is bought, not what is used. The server's answers are unchanged (they carry dollars).
+Live: `scripts/check-usage-percent-live.mjs`.
+
+## The budget alert
+
+A card above the message box (slot `conversation.input.dock`), only when there is something to say, the person's own space is the active one,
+the chat's model is a Kybernos one (an own key is not paid from these budgets) and outside the phone app. Four states, from
+`GET /kybernos-cloud/budgets` (`?fresh=1` skips the host's twenty-second memory; route: same origin strictly + signed session):
+
+| State | When | Offers |
+|---|---|---|
+| running low | Free, under a fifth of the welcome budget (the card says the share used) | See plans, Later (kept in this browser for that welcome budget) |
+| used up | Free, nothing left to spend | See plans, add budget, use an own key |
+| paused | a subscriber over a short window | add budget (only if the server says it helps), the next level, an own key |
+| AI budget used up | a subscriber's month | add budget, the next level; when it comes back and what still works |
+
+A Free account is `billed: true` with budgets of nothing, so its states are read from `welcome` and `added_budget`, never from a share used.
+The budgets are read every minute while the page is seen, after a refused call and after a payment. Words: the `<budget-words>` block, `bg*`
+keys. Tests: `test-budget-alert.mjs`; `scripts/check-budget-live.mjs` (alerts, change of plan, budget line, on a sandbox, stand-in server).
 
 ## How it works (device code flow, RFC 8628)
 
@@ -739,7 +907,7 @@ thread from `GET /v1/me/kyby`) and tells the prompt what was said there lately. 
 - **A model that could not be reached says so**: the engine logs every retry (`llm/retry` with `RATE_LIMIT`, `SERVER`, `TIMEOUT`, `TRANSPORT` or `EMPTY_RESPONSE`); a turn that ends with no words after them is reported as `model_429` (a rate limit: the code the server's door already reads as « busy »), `model_server`, `model_timeout`, `model_transport`, `model_empty` or `model_error`, instead of `ended_turn_end`. The runner does not ask such a turn for words again (the nudge would wait through the same retries a second time: about 2 minutes became about 4) and acknowledges it as `model_429` or `empty_answer.model_…`.
 
 `qr.mjs` is a byte-for-byte copy of `kybernos-mobile/qr.mjs` (bundles do not import each other): `node scripts/test-qr-drift.mjs`
-fails when they part. The footer publishes `window.__KB_UPGRADE__.open()` so a page can open the Upgrade dialog.
+fails when they part. The footer publishes `window.__KB_UPGRADE__.open()` so a page can open the offers (the team's plan page on the website when a team is active).
 
 ## The signed-out phone in Simple (step 6 part 3, 2026-11-23)
 

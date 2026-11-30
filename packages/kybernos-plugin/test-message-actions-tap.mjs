@@ -111,10 +111,16 @@ const build = (o = {}) => {
     addEventListener: (type, fn) => listeners.push(['media', type, fn]),
     removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l[0] === 'media' && l[1] === type && l[2] === fn); if (i >= 0) listeners.splice(i, 1) },
   }
+  // a phone held in the hand (600 px and below, a finger): its own query, off unless a case asks for it
+  const finger = {
+    matches: o.finger === true,
+    addEventListener: (type, fn) => listeners.push(['finger', type, fn]),
+    removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l[0] === 'finger' && l[1] === type && l[2] === fn); if (i >= 0) listeners.splice(i, 1) },
+  }
   const win = {
     __KB_THEME_LOCKED__: lock,
     getSelection: () => selection,
-    matchMedia: () => media,
+    matchMedia: (q) => (String(q).includes('600px') ? finger : media),
     addEventListener: (type, fn) => listeners.push(['win', type, fn]), removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l[0] === 'win' && l[1] === type && l[2] === fn); if (i >= 0) listeners.splice(i, 1) },
   }
   let now = 1000
@@ -122,7 +128,7 @@ const build = (o = {}) => {
   const made = new Function('Date', BLOCK + '\nreturn { kbMsgActionsMode, kbMsgActionsTap, kbMsgActionsTail, kbMsgMineText, kbMsgAnswerText, kbMsgQuote, KB_MA_CSS }')(FakeDate)
   const edited = []
   const tap = made.kbMsgActionsTap(doc, win, o.noEdit === true ? undefined : { edit: (t) => { edited.push(t) }, editLabel: () => 'Edit' })
-  return { edited, made, tap, doc, win, media, html, t1, t2, user, myText, myLink, myCopy, myRow, composer, pop, listeners, setSelection: (s) => { selection = s }, advance: (ms) => { now += ms } }
+  return { edited, made, tap, doc, win, media, finger, html, t1, t2, user, myText, myLink, myCopy, myRow, composer, pop, listeners, setSelection: (s) => { selection = s }, advance: (ms) => { now += ms } }
 }
 const press = (w, target, o = {}) => {
   w.tap.down({ clientX: o.x0 === undefined ? 10 : o.x0, clientY: 10 })
@@ -132,7 +138,7 @@ const press = (w, target, o = {}) => {
 const shown = (t) => t.tail.getAttribute('data-kb-reveal') === '1'
 const mineShown = (w) => w.user.getAttribute('data-kb-reveal') === '1'
 
-console.log('the mode: Simple mode (native app or mobile browser), only when the locked preset asks for it')
+console.log('the mode away from a hand-held phone: Simple mode on a small screen, only when the locked preset asks for it')
 {
   let w = build()
   check('Kaby mode (legacy class without data-kb-mode) + `messageActions: tap` = tap', w.made.kbMsgActionsMode(w.doc, w.win) === 'tap')
@@ -158,6 +164,23 @@ console.log('the mode: Simple mode (native app or mobile browser), only when the
   check('a seam of another version: nothing', w.made.kbMsgActionsMode(w.doc, w.win) === null)
   w = build({ lock: { v: 1, options: () => { throw new Error('boom') } } })
   check('a seam that throws: nothing, no throw', w.made.kbMsgActionsMode(w.doc, w.win) === null)
+}
+
+console.log('a phone held in the hand (mock-up of 2026-11-26): Simple and Complete alike')
+{
+  let w = build({ kaby: false, simple: false, mode: 'complete', finger: true })
+  check('Complete on a hand-held phone = tap', w.made.kbMsgActionsMode(w.doc, w.win) === 'tap')
+  w = build({ kaby: false, finger: true }); w.win.__KB_THEME_LOCKED__ = undefined
+  check('...without any locked preset too', w.made.kbMsgActionsMode(w.doc, w.win) === 'tap')
+  w = build({ kaby: false, simple: false, mode: 'complete' })
+  const stop = w.tap.start()
+  w.finger.matches = true
+  w.listeners.filter((l) => l[0] === 'finger' && l[1] === 'change').forEach((l) => l[2]())
+  check('a window that becomes a hand-held phone enables the tap without a reload', w.html.getAttribute('data-kb-msg-actions') === 'tap')
+  press(w, w.t1.text)
+  check('...and a tap on an answer shows its row', shown(w.t1))
+  stop()
+  check('...stop() takes both media listeners away', w.listeners.length === 0)
 }
 
 console.log('apply / start / stop')

@@ -58,6 +58,9 @@ import { createDoorSessions } from './door-sessions.mjs'
 import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
+import { createEmailSignIn } from './signin-email.mjs'
+import { createSubscription } from './subscription.mjs'
+import { createPayments } from './pay.mjs'
 import { identityOf } from './computer-identity.mjs'
 import { lireSecretSession, writeGuard } from './session-guard.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
@@ -70,6 +73,7 @@ import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as jo
 import { actionKey, readItems as askRead, writeItems as askWrite, verdict as askVerdict, denyReason as askDeny, continuationText as askContinuation, ofRun as askOfRun, toContinue as askToContinue } from './automation-approvals.mjs'
 import { knowledgeTool } from './kyby-knowledge.mjs'
 import { createStepLog } from './kyby-steps.mjs'
+import { patchShown } from './patch-files.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
@@ -81,6 +85,8 @@ import { readJson, writeJson } from './kyby-files.mjs'
 import { UNREADABLE, spaceKind, publishSpaceSeam } from './team-space.mjs'
 import { documentsDir, ensureTeamFolder, isChildOf, rootOf } from './team-folder.mjs'
 import { activeAutomationsIn, createTeamInstances, personalHomeOf, personalOnlyRoute, shouldExit, teamOfEnv } from './team-instances.mjs'
+import { createAccountPages } from './account-pages.mjs'
+import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -941,6 +947,12 @@ const apiFetch = async (path, options = {}) => {
     const got = await readBoundedText(res, Number.isFinite(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : MAX_RESPONSE_BYTES)
     if (got.tooLarge === true) return { status: 0, body: null, error: 'response_too_large' }
     if (got.error !== undefined) return { status: 0, body: null, error: got.error }
+    // `wantHeaders`: the sign-in reads the session, the wait and the second step's cookie; nothing else is handed over, and only to who asks.
+    const wanted = Array.isArray(options.wantHeaders) ? options.wantHeaders : []
+    const seen = wanted.length === 0 ? null : {
+      headers: Object.fromEntries(wanted.filter((n) => n !== 'set-cookie').map((n) => [n, res.headers.get(n)])),
+      cookies: wanted.includes('set-cookie') ? res.headers.getSetCookie() : [],
+    }
     // `raw`: the caller wants the text as it came (a logo is an SVG, not JSON); it checks what it got.
     if (options.raw === true) return { status: res.status, body: null, text: got.text }
     let parsed = null
@@ -951,7 +963,7 @@ const apiFetch = async (path, options = {}) => {
     const grace = res.headers !== undefined && res.headers !== null && typeof res.headers.get === 'function' ? res.headers.get('x-kybernos-mfa-grace-ends') : null
     // The server's own clock, for the times it names (a used-up window comes back at ITS time; the person's clock can be hours off).
     const date = res.headers !== undefined && res.headers !== null && typeof res.headers.get === 'function' ? res.headers.get('date') : null
-    return { status: res.status, body: parsed, grace: typeof grace === 'string' && grace !== '' ? grace : null, date: typeof date === 'string' && date !== '' ? date : null }
+    return { status: res.status, body: parsed, grace: typeof grace === 'string' && grace !== '' ? grace : null, date: typeof date === 'string' && date !== '' ? date : null, ...seen }
   } catch (e) {
     return { status: 0, body: null, error: String((e && e.message) || e) }
   } finally {
@@ -1033,6 +1045,42 @@ const startPairing = async () => {
   return { ok: true, connected: false, status: 'pending', pairing: publicPairing(state) }
 }
 
+/** This computer's token has arrived (a claimed pairing, or the enrolment after a sign-in by e-mail code): it is kept, the account is read and
+ *  its models are imported. `from` says which server it came from and how this computer is named there. */
+const adoptToken = async (claimed, from = {}) => {
+  const next = {
+    token: claimed.token,
+    user: claimed.user !== undefined ? claimed.user : null,
+    expires_at: claimed.expires_at !== undefined ? claimed.expires_at : null,
+    connected_at: new Date().toISOString(),
+    api: from.api !== undefined ? from.api : resolveApi(),
+    device_label: from.device_label !== undefined ? from.device_label : deviceLabel(),
+  }
+  writeState(next)
+  // Connected again: « session ended » is over (the pairing already cleared it; this is for a claim that came by another way).
+  try { rmSync(endedFile(), { force: true }) } catch (e) { /* already absent */ }
+  // The claim carries the person, not their workspaces: read them (and the active space's plan) NOW, so the card, the model route's
+  // workspace header and the Team features start from the right space instead of the account-level word, until a page asks. This
+  // imports the catalogue too (cause `claim`); a server that cannot answer the lists leaves the claim standing, and the import
+  // below is the old behaviour.
+  const fresh = await readProfile('claim').catch(() => null)
+  if (fresh !== null && fresh.ok === true && fresh.connected === true) {
+    return { ok: true, connected: true, state: fresh.state, models: fresh.models, import_error: fresh.import_error }
+  }
+  if (fresh !== null && fresh.connected === false && fresh.status === 'revoked') return { ok: true, connected: false, status: 'revoked' }
+  // Sign-in = catalogue import (cloud feature no. 1). The import never
+  // throws and never calls into question the claim that has just succeeded:
+  // an unavailable catalogue shows, gets resynchronised, blocks nothing.
+  const imported = await importCatalog('claim')
+  return {
+    ok: true,
+    connected: true,
+    state: publicState(next),
+    models: imported.summary !== undefined ? imported.summary : null,
+    import_error: imported.ok === true ? undefined : imported.error,
+  }
+}
+
 const pollPairingOnce = async () => {
   const state = readState()
   if (isConnected(state)) return { ok: true, connected: true, state: publicState(state) }
@@ -1051,46 +1099,16 @@ const pollPairingOnce = async () => {
   const verdicts = ['pending', 'claimed', 'denied', 'expired']
   if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || verdicts.indexOf(res.body.status) < 0) return { ok: false, error: 'reponse_illisible', status: res.status }
   const status = res.body.status
-  if (status === 'claimed' && typeof res.body.token === 'string') {
-    // End of the pairing: the device secret and the code disappear here.
-    const next = {
-      token: res.body.token,
-      user: res.body.user !== undefined ? res.body.user : null,
-      expires_at: res.body.expires_at !== undefined ? res.body.expires_at : null,
-      connected_at: new Date().toISOString(),
-      api: state.api !== undefined ? state.api : resolveApi(),
-      device_label: state.device_label !== undefined ? state.device_label : deviceLabel(),
-    }
-    writeState(next)
-    // Connected again: « session ended » is over (the pairing already cleared it; this is for a claim that came by another way).
-    try { rmSync(endedFile(), { force: true }) } catch (e) { /* already absent */ }
-    // The claim carries the person, not their workspaces: read them (and the active space's plan) NOW, so the card, the model route's
-    // workspace header and the Team features start from the right space instead of the account-level word, until a page asks. This
-    // imports the catalogue too (cause `claim`); a server that cannot answer the lists leaves the claim standing, and the import
-    // below is the old behaviour.
-    const fresh = await readProfile('claim').catch(() => null)
-    if (fresh !== null && fresh.ok === true && fresh.connected === true) {
-      return { ok: true, connected: true, state: fresh.state, models: fresh.models, import_error: fresh.import_error }
-    }
-    if (fresh !== null && fresh.connected === false && fresh.status === 'revoked') return { ok: true, connected: false, status: 'revoked' }
-    // Sign-in = catalogue import (cloud feature no. 1). The import never
-    // throws and never calls into question the claim that has just succeeded:
-    // an unavailable catalogue shows, gets resynchronised, blocks nothing.
-    const imported = await importCatalog('claim')
-    return {
-      ok: true,
-      connected: true,
-      state: publicState(next),
-      models: imported.summary !== undefined ? imported.summary : null,
-      import_error: imported.ok === true ? undefined : imported.error,
-    }
-  }
+  // End of the pairing: the device secret and the code disappear here.
+  if (status === 'claimed' && typeof res.body.token === 'string') return adoptToken(res.body, state)
   if (status === 'pending') {
     return { ok: true, connected: false, status: 'pending', pairing: publicPairing(state) }
   }
   // denied / expired: the request is dead, we forget everything (the user will
   // start another one; the server never re-mints a request that has already been handled).
-  clearState()
+  // Only that request: a sign-in by e-mail code that finished while this poll was away keeps its connection.
+  const now = readState()
+  if (now !== null && now.device_secret === state.device_secret) clearState()
   return { ok: true, connected: false, status }
 }
 
@@ -1101,6 +1119,44 @@ const pollPairing = () => {
   if (pollFlight !== null) return pollFlight
   pollFlight = pollPairingOnce().finally(() => { pollFlight = null })
   return pollFlight
+}
+
+// Signing in with a code sent by e-mail, typed in the app (signin-email.mjs). `apiFetch`, not `apiCall`: the bearer of these calls is a
+// short session, and a refusal of it says nothing about the device token.
+const emailSignIn = createEmailSignIn({
+  call: (path, options) => apiFetch(path, options),
+  adopt: (claimed) => adoptToken(claimed),
+  connected: () => { const state = readState(); return isConnected(state) ? { ok: true, connected: true, state: publicState(state) } : null },
+  identity: () => ({ client: CLIENT_NAME, version: CLIENT_VERSION, device_label: deviceLabel() }),
+  origin: () => new URL(resolveApi()).origin,
+})
+
+// The person's own subscription, shown and managed in the app (subscription.mjs), and what they buy there (pay.mjs). It is the person's own space
+// whatever the active one is: a team is managed on the server's pages.
+const ownSpace = () => {
+  const state = readState()
+  if (isConnected(state) !== true) return { error: 'not_connected' }
+  const list = Array.isArray(state.workspaces) ? state.workspaces : []
+  const mine = list.find((w) => w !== null && typeof w === 'object' && typeof w.id === 'string' && (w.personal === true || w.name === 'My workspace'))
+  return mine === undefined ? { error: 'no_personal_space' } : { token: state.token, workspaceId: mine.id }
+}
+const ownSubscription = createSubscription({
+  call: (path, options) => apiCall(path, options),
+  ownSpace,
+  ended: (res, token) => sessionEndedBy(res, token),
+})
+const payments = createPayments({
+  call: (path, options) => apiCall(path, options),
+  ownSpace,
+  ended: (res, token) => sessionEndedBy(res, token),
+  handOver: (req, body, url, deps, extra) => openOrHandBack(req, body, url, deps, extra),
+})
+/** The budgets, and whether the person's own space is the active one: the alert above the composer speaks of them only then (a team has its own notices). */
+const ownBudgets = async (fresh) => {
+  const answer = await ownSubscription.budgets(fresh)
+  if (answer.ok !== true) return answer
+  const own = ownSpace()
+  return { ...answer, active: own.error === undefined && espaceActif(readState()) === own.workspaceId }
 }
 
 const statusRoute = () => {
@@ -1387,6 +1443,39 @@ const creationEntry = (e) => {
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
 const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd].join('|')).sort()
 
+/** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
+ *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left
+ *  out; so is a model that says it cannot use tools, which an agent needs. No model name is written here. */
+export const cheapestChat = (chat) => {
+  let best = null
+  for (const e of chat) {
+    if (e.source === 'workspace' || (Array.isArray(e.capabilities) && e.capabilities.length > 0 && !e.capabilities.includes('tools'))) continue
+    const p = e.pricing !== null && typeof e.pricing === 'object' ? e.pricing : null
+    const cost = p === null ? NaN : Number.parseFloat(p.input_usd_per_million) + Number.parseFloat(p.output_usd_per_million)
+    if (!Number.isFinite(cost) || cost <= 0) continue
+    if (best === null || cost < best.cost) best = { id: e.id, cost }
+  }
+  return best === null ? null : best.id
+}
+
+/** What each chat model costs, as the server writes it: US dollars per million tokens, `[read, written]`. The model picker shows it. A model of the
+ *  workspace's own keys carries no price of the platform, and a price that does not read is left out, never guessed. */
+const PRICE_RE = /^\d{1,6}(?:\.\d{1,9})?$/
+export const chatPrices = (chat) => {
+  const out = {}
+  for (const e of chat) {
+    if (e.source === 'workspace') continue
+    const p = e.pricing !== null && typeof e.pricing === 'object' ? e.pricing : null
+    if (p === null) continue
+    const read = String(p.input_usd_per_million)
+    const written = String(p.output_usd_per_million)
+    if (PRICE_RE.test(read) && PRICE_RE.test(written)) out[e.id] = [read, written]
+  }
+  return out
+}
+/** Sorted `id|read|written` lines: what the comparison of two catalogues looks at. */
+const priceKey = (prices) => (prices !== null && typeof prices === 'object' ? Object.keys(prices).sort().map((id) => [id].concat(prices[id]).join('|')) : [])
+
 const serverCatalog = (entries) => {
   const chat = []
   const creation = []
@@ -1399,7 +1488,7 @@ const serverCatalog = (entries) => {
       if (c !== null) creation.push(c)
     }
   }
-  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation }
+  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat), prices: chatPrices(chat) }
 }
 
 /** Accepted shapes: `{data: [{id, …}]}` (native LiteLLM, or Kybernos server with `kind`) or `{models: {id: …}}`
@@ -1434,7 +1523,7 @@ const fetchCatalog = async (state) => {
   }
   const parsed = parseCatalogIds(res.body)
   if (parsed === null) return { ok: false, error: 'catalogue_illisible', status: res.status }
-  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation }
+  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest, prices: parsed.prices === undefined ? {} : parsed.prices }
 }
 
 /** The workspace a model call is billed to is named by the CALLER (`x-kybernos-workspace`); without it the server bills the person's PERSONAL
@@ -1461,7 +1550,7 @@ const providerValue = (state, entries) => {
 }
 
 /** Already imported identically? (comparison of sorted ids + plan + base) */
-const catalogFingerprint = (state, entries, plan, embed, space, creation, vision) => JSON.stringify([
+const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices) => JSON.stringify([
   baseUrl(state),
   plan,
   entries.map((e) => e.id).slice().sort(),
@@ -1469,6 +1558,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
   typeof space === 'string' ? space : null,
   creationKey(creation),
   Array.isArray(vision) ? vision : [],
+  priceKey(prices),
 ])
 
 /** Import (or refresh): catalogue → settings → credential → state.
@@ -1496,7 +1586,7 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models))) {
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
   }
@@ -1511,6 +1601,8 @@ const importCatalog = async (cause, options = {}) => {
     ids: cat.models.map((e) => e.id),
     embed: cat.embed,
     creation: cat.creation,
+    cheapest: cat.cheapest,
+    prices: cat.prices,
     // The models that read pictures (`input: [text, image]` in the route): an import from before this field has none, and is rewritten once if the server lists some.
     vision: visionIds(cat.models),
     // The space this route names on every call (and whose catalogue it lists): a later refresh compares it with the active one.
@@ -1594,6 +1686,10 @@ const publicModels = (models) => {
     embed: typeof models.embed === 'string' ? models.embed : null,
     // Pictures, videos and voices (see `creationEntry`): listed on the Models page, never in the chat route.
     creation: Array.isArray(models.creation) ? models.creation.slice() : [],
+    // The cheapest general chat model by price, when the server gives prices (see `cheapestChat`).
+    cheapest: typeof models.cheapest === 'string' ? models.cheapest : null,
+    // What each chat model costs (see `chatPrices`): the model picker reads it with the status.
+    prices: models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? { ...models.prices } : {},
     settings: models.settings === true,
     credential: models.credential === true,
     cause: models.cause !== undefined ? models.cause : null,
@@ -1872,7 +1968,7 @@ const listenerAuthority = (req) => {
   return (authority) => ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port].indexOf(authority) >= 0 || kbTrusted(authority)
 }
 /** False when the Host header names an authority that is not this listener's: a page that rebinds its own name to this machine (DNS rebinding) reaches the
- *  routes with Host = its own name. DSH serves plugin routes BEFORE its own authentication and its `/api` Host fence does not cover them, so this is the
+ *  routes with Host = its own name. DSH before 0.2.3 serves plugin routes BEFORE its own authentication and its `/api` Host fence does not cover them, so this is the
  *  fence. Applied to every route, the open ones (status, server, models) included. */
 const hostAllowed = (req) => {
   try {
@@ -1975,135 +2071,26 @@ const consoleLink = async (req, body, deps = {}) => {
   return openOrHandBack(req, body, url, deps, { expires_in: expires })
 }
 
-// ── Plans and payment, for the upgrade popup (the pricing table and « Subscribe ») ──────────────────────────────────────────────────────────
-// The catalogue and the quotes are PUBLIC on the server; buying is the workspace's owner or admin (the server decides: a 403 comes back as such). The popup is a page of
-// DSH, so the device token stays here: it asks these routes, which add it. Every answer is reduced to what the popup shows — a status and the server's error CODE, never
-// its sentence — and the payment page is opened in the system browser, like the console link.
-const PLAN_KEY_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
-const PLAN_COMPONENT_RE = /^[A-Za-z0-9:_-]{1,64}$/
+// ── The plan catalogue, for the footer menu ─────────────────────────────────────────────────────────────────────────────────────────────
+// Whether somebody is already on the top plan, and what the next level costs: the catalogue is public data of the server. What is bought, and how, is pay.mjs's. A failed read is a
+// status and the server's error CODE, never its sentence.
 const CURRENCY_RE = /^[A-Za-z]{3}$/
 const ERROR_CODE_RE = /^[a-z][a-z0-9_]{0,48}$/
 
-/** A failed call, as the popup needs it. `status` 0 = the server did not answer. */
+/** A failed call, as the page needs it. `status` 0 = the server did not answer. */
 const billingFailure = (res) => {
   const code = res.body !== null && res.body !== undefined && typeof res.body === 'object' && typeof res.body.error === 'string' && ERROR_CODE_RE.test(res.body.error) ? res.body.error : null
   return { ok: false, status: res.status, error: code !== null ? code : (res.status === 0 ? 'injoignable' : 'refuse') }
 }
 const queryOf = (req) => { try { return new URL(String(req.url), 'http://localhost').searchParams } catch (e) { return new URLSearchParams() } }
-const asPriceText = (v) => (typeof v === 'string' && v.length <= 24 ? v : null)
 
-/** GET /kybernos-cloud/plans?currency=: the plans on sale (levels, seat bands, top-up packs), from the active server. Public: no token is sent. */
+/** GET /kybernos-cloud/plans?currency=: the plans on sale, from the active server, for the next level the limit strip offers. Public: no token is sent. */
 const plansRoute = async (req) => {
   const currency = (queryOf(req).get('currency') || '').trim()
   if (currency !== '' && CURRENCY_RE.test(currency) !== true) return { ok: false, status: 400, error: 'unknown_currency' }
   const res = await apiCall('/v1/plans' + (currency === '' ? '' : '?currency=' + encodeURIComponent(currency.toUpperCase())))
   if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || Array.isArray(res.body.plans) !== true) return billingFailure(res)
-  return {
-    ok: true,
-    plans: res.body.plans,
-    credits_per_usd: typeof res.body.credits_per_usd === 'number' ? res.body.credits_per_usd : null,
-    tax_basis: ['inclusive', 'exclusive', 'not_stated'].indexOf(res.body.tax_basis) >= 0 ? res.body.tax_basis : 'not_stated',
-  }
-}
-
-/** GET /kybernos-cloud/plans/quote?plan=&currency=&component=&quantity=&interval=: what a purchase costs. Public: no token is sent. */
-const planQuote = async (req) => {
-  const q = queryOf(req)
-  const plan = (q.get('plan') || '').trim()
-  const currency = (q.get('currency') || '').trim()
-  const component = (q.get('component') || '').trim()
-  const interval = (q.get('interval') || '').trim()
-  const quantityRaw = (q.get('quantity') || '1').trim()
-  const quantity = /^\d{1,6}$/.test(quantityRaw) ? Number(quantityRaw) : NaN
-  if (PLAN_KEY_RE.test(plan) !== true || CURRENCY_RE.test(currency) !== true || (component !== '' && PLAN_COMPONENT_RE.test(component) !== true)
-    || (interval !== '' && interval !== 'year' && interval !== 'month') || !(quantity >= 1 && quantity <= 100000)) return { ok: false, status: 400, error: 'bad_request' }
-  const query = ['currency=' + encodeURIComponent(currency.toUpperCase()), 'quantity=' + quantity]
-  if (component !== '') query.push('component=' + encodeURIComponent(component))
-  if (interval !== '') query.push('interval=' + interval)
-  const res = await apiCall('/v1/plans/' + plan + '/quote?' + query.join('&'))
-  if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || asPriceText(res.body.total) === null) return billingFailure(res)
-  const b = res.body
-  return {
-    ok: true,
-    quote: {
-      currency: typeof b.currency === 'string' ? b.currency : currency.toUpperCase(),
-      interval: b.interval === 'year' || b.interval === 'month' || b.interval === 'once' ? b.interval : null,
-      total: asPriceText(b.total),
-      monthly_total: asPriceText(b.monthly_total),
-      tax_basis: ['inclusive', 'exclusive', 'not_stated'].indexOf(b.tax_basis) >= 0 ? b.tax_basis : 'not_stated',
-      lines: (Array.isArray(b.lines) ? b.lines : []).slice(0, 12).filter((l) => l !== null && typeof l === 'object').map((l) => ({
-        label: typeof l.label === 'string' ? l.label.slice(0, 80) : '', quantity: Number.isFinite(l.quantity) ? l.quantity : 1,
-        unit: asPriceText(l.unit), subtotal: asPriceText(l.subtotal),
-      })),
-    },
-  }
-}
-
-/** The workspace a billing call is for: the one asked, else the active one; it must be one of the account's. */
-const billingWorkspace = (state, body) => {
-  const asked = body !== null && typeof body === 'object' && typeof body.workspace_id === 'string' ? body.workspace_id.trim().toLowerCase() : ''
-  const known = Array.isArray(state.workspaces) ? state.workspaces : []
-  // No workspace asked: the active one, which is the first when none was chosen (the same rule as everywhere else: espaceActif).
-  const active = espaceActif(state)
-  const id = asked !== '' ? asked : (typeof active === 'string' ? active.trim().toLowerCase() : '')
-  const mine = known.some((w) => w !== null && typeof w === 'object' && String(w.id).toLowerCase() === id)
-  return id !== '' && new RegExp('^' + UUID_SRC + '$', 'i').test(id) && mine ? id : null
-}
-
-/** Where the payment page and the portal send the person back to: the server's own web app, on this workspace's plan page (its own address is a trusted one). */
-const billingBackUrl = (workspaceId, flag) => resolveWeb().replace(/\/+$/, '') + '/account?' + flag + '#plan&ws=' + workspaceId
-
-/** Both payment calls hand over a page of the payment provider: http(s) only, and in the system browser when asked (never a page of this DSH). */
-const billingPage = async (req, body, res, deps) => {
-  let url = null
-  try {
-    const u = new URL(String(res.body.url))
-    if (u.protocol === 'https:' || u.protocol === 'http:') url = u.toString()
-  } catch (e) { url = null }
-  if (url === null) return { ok: false, status: res.status, error: 'lien_invalide' }
-  return openOrHandBack(req, body, url, deps, {})
-}
-
-/** POST /kybernos-cloud/billing/checkout: { workspace_id?, plan, component?, quantity?, currency, interval?, open? } → the payment page of that purchase. */
-const billingCheckout = async (req, body, deps = {}) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const b = body !== null && typeof body === 'object' ? body : {}
-  const workspaceId = billingWorkspace(state, b)
-  if (workspaceId === null) return { ok: false, error: 'espace_inconnu' }
-  const plan = typeof b.plan === 'string' ? b.plan.trim() : ''
-  const component = typeof b.component === 'string' ? b.component.trim() : ''
-  const currency = typeof b.currency === 'string' ? b.currency.trim() : ''
-  const interval = typeof b.interval === 'string' ? b.interval.trim() : ''
-  const quantity = b.quantity === undefined ? 1 : b.quantity
-  if (PLAN_KEY_RE.test(plan) !== true || CURRENCY_RE.test(currency) !== true || (component !== '' && PLAN_COMPONENT_RE.test(component) !== true)
-    || (interval !== '' && interval !== 'year' && interval !== 'month') || Number.isInteger(quantity) !== true || quantity < 1 || quantity > 100000) return { ok: false, status: 400, error: 'bad_request' }
-  const payload = { plan, quantity, currency: currency.toUpperCase() }
-  if (component !== '') payload.component = component
-  if (interval !== '') payload.interval = interval
-  const ask = (withBack) => apiCall('/v1/workspaces/' + workspaceId + '/billing/checkout', {
-    method: 'POST', token: state.token,
-    body: withBack ? Object.assign({}, payload, { success_url: billingBackUrl(workspaceId, 'paid=1'), cancel_url: billingBackUrl(workspaceId, 'paid=0') }) : payload,
-  })
-  let res = await ask(true)
-  // A server whose web app is not on its list of trusted redirects refuses the return addresses: its own default (its home page) is fine.
-  if (res.status === 422 && res.body !== null && typeof res.body === 'object' && res.body.error === 'invalid_redirect') res = await ask(false)
-  if (res.status !== 200 || res.body === null || typeof res.body !== 'object') return billingFailure(res)
-  return billingPage(req, b, res, deps)
-}
-
-/** POST /kybernos-cloud/billing/portal: { workspace_id?, open? } → the payment provider's customer portal (card, invoices, cancellation). */
-const billingPortal = async (req, body, deps = {}) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const b = body !== null && typeof body === 'object' ? body : {}
-  const workspaceId = billingWorkspace(state, b)
-  if (workspaceId === null) return { ok: false, error: 'espace_inconnu' }
-  const ask = (withBack) => apiCall('/v1/workspaces/' + workspaceId + '/billing/portal', { method: 'POST', token: state.token, body: withBack ? { return_url: billingBackUrl(workspaceId, 'back=1') } : {} })
-  let res = await ask(true)
-  if (res.status === 422 && res.body !== null && typeof res.body === 'object' && res.body.error === 'invalid_redirect') res = await ask(false)
-  if (res.status !== 200 || res.body === null || typeof res.body !== 'object') return billingFailure(res)
-  return billingPage(req, b, res, deps)
+  return { ok: true, plans: res.body.plans }
 }
 
 /** Opens an http(s) address in the system browser, from the process that runs on the person's machine. True when it was handed over, false when it could not be (no desktop,
@@ -2157,8 +2144,10 @@ const budgetWindowView = (w) => {
   if (percent === null) return null
   const at = typeof w.resets_at === 'string' && Number.isFinite(Date.parse(w.resets_at)) ? new Date(Date.parse(w.resets_at)).toISOString() : null
   const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted ? at : null }
+  // `lifted`: the allowance is used up and the space's credit is what lets calls through (the server's `lifted_by_topup`).
+  if (w.lifted_by_topup === true) view.lifted = true
   // A window whose limit is zero is not an allowance that fills and empties: nothing comes back into it (a Free space, once its credit is spent). A flag, not an amount.
-  if (exhausted && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
+  if ((exhausted || view.lifted === true) && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
   return view
 }
 
@@ -2196,6 +2185,29 @@ const quotaFacts = async () => {
     server_time: Number.isFinite(stamped) ? new Date(stamped).toISOString() : null,
   }
 }
+
+// ── The Settings pages « My account » and « Referral » (account-pages.mjs) ──────────────────────────────────────────────────────────────────
+/** The person's OWN space as the account page words it: the plan's name and how much of the allowance is used (a percent, never money). `null` when there is no such space or the plan
+ *  could not be read. The window that turns calls away, else the most used of the person's own, else of the space's. */
+const personalPlan = async (state) => {
+  const list = Array.isArray(state.workspaces) ? state.workspaces : []
+  const mine = list.find((w) => w !== null && typeof w === 'object' && typeof w.id === 'string' && (w.personal === true || w.name === 'My workspace'))
+  if (mine === undefined) return null
+  const [plan, budget] = await Promise.all([
+    readSpacePlan(state, mine.id),
+    apiCall('/v1/workspaces/' + encodeURIComponent(mine.id) + '/llm/budget', { token: state.token }),
+  ])
+  if (plan === null) return null
+  const windows = budget.status === 200 && budget.body !== null && typeof budget.body === 'object' && Array.isArray(budget.body.windows)
+    ? budget.body.windows.map(budgetWindowView).filter((w) => w !== null) : []
+  const most = (some) => some.slice().sort((a, b) => b.used_percent - a.used_percent)[0]
+  const worst = windows.find((w) => w.exhausted === true) || most(windows.filter((w) => w.kind === 'member')) || most(windows)
+  // `window_seconds`: which allowance the percent speaks of. `empty`: a window whose limit is zero was never an allowance (a Free space), so the page must not call it « used up ».
+  // `lifted`: calls go on, paid from the credit, so the page must not say that nothing is left.
+  const usage = worst === undefined ? null : { used_percent: worst.exhausted === true ? 100 : worst.used_percent, exhausted: worst.exhausted === true, window_seconds: worst.window_seconds, ...(worst.empty === true ? { empty: true } : {}), ...(worst.lifted === true ? { lifted: true } : {}) }
+  return { workspace_id: mine.id, key: plan.key, label: plan.label, usage }
+}
+const accountPages = createAccountPages({ apiCall, readState, isConnected, sessionEndedBy, serverIdentity, apiBase: () => resolveApi(), personalPlan })
 
 // ── What the account menu shows of each space the person belongs to ────────────────────────────────────────────────────────────────────────
 // The list of spaces carries no usage and no head count, and the menu's rows show both (« Admin · 6 members », and how much of the allowance is used, as a percent). Read per space
@@ -2490,14 +2502,9 @@ const shareRevoke = async (req, body) => {
 }
 
 // ── Members of a space (« Share » card) ──────────────────────────────────────
-// Read: GET /v1/workspaces/:id/members (member key accepted). Write
-// (invitation, removal): today the server only opens it to the master key
-// (the kybernos-workspace-invite EF calls it with requesting_user_id) — a user
-// key gets 403/404/405/501. These cases return `{ok:false,
-// error:'indisponible'}`: the card shows it as it is, with no false success.
+// Read only: GET /v1/workspaces/:id/members (member key accepted). Inviting, removing someone and changing a role are done on the website (the
+// server refuses a device on a team, `403 managed_on_web`, so that a stolen one cannot change it): the panel opens it through `console/link`.
 const MEMBER_ROLES = ['owner', 'admin', 'member']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Target space: the requested one if it exists in the account, else the active one. */
 const memberSpace = (state, wanted) => {
@@ -2528,54 +2535,6 @@ const membersGet = async (req) => {
     .filter((m) => m !== null && typeof m === 'object' && typeof m.user_id === 'string')
     .map((m) => ({ user_id: m.user_id, role: MEMBER_ROLES.indexOf(m.role) !== -1 ? m.role : 'member', status: typeof m.status === 'string' ? m.status : 'active', created_at: typeof m.created_at === 'string' ? m.created_at : null, ...(typeof m.name === 'string' && m.name.trim() !== '' ? { name: m.name.trim().slice(0, 120) } : {}), ...(typeof m.email === 'string' && m.email.trim() !== '' ? { email: m.email.trim().slice(0, 254) } : {}) }))
   return { ok: true, workspace_id: wid, members, status: 200 }
-}
-
-/** The refusals of `POST /invitations` that the Share panel can act on, as ONE word each (`already_member`, `seat_limit`, `forbidden`,
- *  `rate_limited`); any other refusal keeps the server's own code. The server's sentence is never passed on. */
-const inviteError = (res) => {
-  const code = res && res.body && typeof res.body.error === 'string' ? res.body.error.trim().toLowerCase() : ''
-  if (code === 'already_member' || code === 'seat_limit') return code
-  if (res.status === 403) return 'forbidden'
-  if (res.status === 429) return 'rate_limited'
-  return shareError(res, 'invitation refusee')
-}
-
-const membersInvite = async (req, body) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const wid = memberSpace(state, body.workspace_id)
-  if (wid === null) return { ok: false, error: 'espace_absent' }
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const userId = typeof body.user_id === 'string' ? body.user_id.trim() : ''
-  if (email === '' && userId === '') return { ok: false, error: 'email requis' }
-  if (email !== '' && EMAIL_RE.test(email) !== true) return { ok: false, error: 'email invalide' }
-  if (userId !== '' && UUID_RE.test(userId) !== true) return { ok: false, error: 'user_id invalide' }
-  // The EF's contract: admin | member — never owner from here.
-  const role = body.role === 'admin' ? 'admin' : (body.role === 'member' ? 'member' : '')
-  if (role === '') return { ok: false, error: 'role invalide (admin|member)' }
-  // The new server separates the two: an e-mail address is an INVITATION (`POST …/invitations`, a link valid 7 days; 501 when the
-  // server sends no e-mail, which the page words as « not available on this server »), a user id is an upsert of the role
-  // (`POST …/members`). Sending `{email, role}` to `/members` is a 400 `invalid_request`.
-  const byEmail = email !== ''
-  const res = byEmail
-    ? await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/invitations', { method: 'POST', token: state.token, body: { email, role } })
-    : await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/members', { method: 'POST', token: state.token, body: { role, user_id: userId } })
-  if (memberUnavailable(res)) return { ok: false, error: 'indisponible', status: res.status }
-  if (res.status !== 200 && res.status !== 201) return { ok: false, status: res.status, error: byEmail ? inviteError(res) : shareError(res, 'invitation refusee') }
-  return byEmail ? { ok: true, invited: true, status: res.status } : { ok: true, status: res.status }
-}
-
-const membersRemove = async (req, body) => {
-  const state = readState()
-  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
-  const wid = memberSpace(state, body.workspace_id)
-  if (wid === null) return { ok: false, error: 'espace_absent' }
-  const userId = typeof body.user_id === 'string' ? body.user_id.trim() : ''
-  if (UUID_RE.test(userId) !== true) return { ok: false, error: 'user_id invalide' }
-  const res = await apiCall('/v1/workspaces/' + encodeURIComponent(wid) + '/members', { method: 'DELETE', token: state.token, body: { user_id: userId } })
-  if (memberUnavailable(res)) return { ok: false, error: 'indisponible', status: res.status }
-  if (res.status !== 200) return { ok: false, status: res.status, error: shareError(res, 'retrait refuse') }
-  return { ok: true, status: 200 }
 }
 
 const artifactList = async (req) => {
@@ -5227,6 +5186,17 @@ const legalRoute = async () => {
   return { ok: true, terms: legalLink(res.body.terms), privacy: legalLink(res.body.privacy) }
 }
 
+/** GET /kybernos-cloud/sign-in-options: which social sign-ins the active server offers (`GET /v1/public/social`, public: asked before any account).
+ *  The two names the sign-in screens draw, and `email`: a code by e-mail (false only when the server says so; unknown stays unsaid). An
+ *  unreachable server or an unreadable answer says « not offered », never « offered ». */
+const signInOptionsRoute = async () => {
+  const res = await apiCall('/v1/public/social')
+  const list = res.status === 200 && res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.providers) ? res.body.providers : null
+  if (list === null) return { ok: false, google: false, apple: false, error: res.status === 0 ? 'reseau' : 'indisponible' }
+  const has = (id) => list.some((p) => p !== null && typeof p === 'object' && p.id === id)
+  return { ok: true, google: has('google'), apple: has('apple'), email: res.body.email_codes === true }
+}
+
 // Kybernos connections (ADR 0008 of the server): the routes the connectors page calls, and three native tools for the agents. Nothing is
 // asked of a server that does not offer them (`services.connections`), and nothing is sent without the account's own token.
 // Which provider Settings › Connectors selected (kybernos-composio writes `<DSH home>/kybernos/connectors.json`): read each time, it is a
@@ -5631,6 +5601,8 @@ const turnApprovalSubject = (exec) => {
   let raw = ''
   try { raw = JSON.stringify(args) } catch (e) { raw = '' }
   const summary = (name + ' ' + raw).trim()
+  // A patch of one or several files: the person reads what happens to which file. `summary` keeps the whole call, so that a « yes » covers that patch and no other.
+  if (name === 'apply_patch') return { kind: 'edit', summary, shown: patchShown(args.input) }
   // A connected app's tool carries its whole payload (a page to deploy, a mail with its body): the person is shown which app and which action, then each field cut short.
   // Any other tool is worded the same way: its name in words and its fields, never the raw JSON (« memory write (text: …) », not « memory_write {"text":…} »).
   return { kind: name.startsWith('mcp__') ? 'connector' : 'other', summary, shown: connectorShown(name, args) }
@@ -5998,7 +5970,11 @@ const toolGate = (ctx) => {
   const native = nativeGate(ctx)
   return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx) }
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+const publishPendingAsks = () => {
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+}
+const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -6428,15 +6404,17 @@ const mountKybyNative = (ctx) => {
 }
 
 // `session: true` is a route that WRITES on the person's behalf: besides the same-origin rule it needs DSH's signed browser-session cookie
-// (session-guard.mjs, the terminal's rule). Plugin routes are served before DSH's own login and an Origin header is forgeable by any local
+// (session-guard.mjs, the terminal's rule). DSH before 0.2.3 serves plugin routes before its own login and an Origin header is forgeable by any local
 // program, so a `curl -X POST ...` with no header at all used to reach them. A-16 (audit 2026-10-20) counted 31 of them here: they are all
 // under the rule now, because their caller is a page (Memory, Skills, Connectors, Team console, Share card, the servers page, the phone link
 // — the phone's tunnel replays the machine's Origin and cookie). L3-04 and L3-05 (recette 2026-10-25) found fifteen more that had stayed at the
 // Origin alone and that a page drives too: the Account page's instructions (the file every agent reads), the Telegram and WhatsApp pairing
 // and unlinking, Kaby's computer, the Home computer's actions, the console link and the two payment pages.
 // A POST row is either `session: true`, or it says in `noSession` which caller that is not a browser keeps it at the strict Origin alone
-// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, seven: `server/apply`, `turn`,
-// `turn/answer`, `turn/continue`, `turn/journal`, `turn/stop` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
+// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, six: `turn`, `turn/answer`,
+// `turn/continue`, `turn/journal`, `turn/stop` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
+// `auth: localProgram` (route-auth.mjs) marks the rows a program of this computer calls with no browser session: DSH 0.2.3-alpha.2 and later
+// ask for one on every other route.
 const ROUTES = [
   { path: '/kybernos-cloud/kyber', method: 'GET', guarded: true, run: kyberRoute },
   // A pairing creates a link that, once opened in Telegram and confirmed there, connects the chat to the account's Kaby: same origin, strictly, and the signed session (L3-05).
@@ -6474,6 +6452,17 @@ const ROUTES = [
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
+  // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
+  { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },
+  { path: '/kybernos-cloud/signin/verify', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.verify(body) },
+  { path: '/kybernos-cloud/signin/second-factor', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.secondFactor(body) },
+  { path: '/kybernos-cloud/signin/cancel', method: 'POST', guarded: true, strict: true, session: true, run: () => emailSignIn.cancel() },
+  // The card and the invoices are in this answer: the read is guarded like a write. Stopping asks for {confirm: true}.
+  { path: '/kybernos-cloud/subscription', method: 'GET', guarded: true, strict: true, session: true, run: () => ownSubscription.view() },
+  { path: '/kybernos-cloud/subscription/stop', method: 'POST', guarded: true, strict: true, session: true, confirm: true, run: () => ownSubscription.stop() },
+  { path: '/kybernos-cloud/subscription/resume', method: 'POST', guarded: true, strict: true, session: true, run: () => ownSubscription.resume() },
+  // What is left of the person's own budgets (`?fresh=1` after a refused call or a payment).
+  { path: '/kybernos-cloud/budgets', method: 'GET', guarded: true, strict: true, session: true, run: (req) => ownBudgets(queryOf(req).get('fresh') === '1') },
   { path: '/kybernos-cloud/start', method: 'POST', guarded: true, session: true, run: startPairing },
   { path: '/kybernos-cloud/poll', method: 'POST', guarded: true, session: true, run: pollPairing },
   { path: '/kybernos-cloud/status', method: 'GET', guarded: false, run: statusRoute },
@@ -6507,25 +6496,31 @@ const ROUTES = [
   // A pooled computer has just been handed its identity (see computerClaimed): loopback, same origin, nothing in the request.
   // Strict only: its caller is the claim step of the cloud computer's image (services/computer-image/claimer.mjs), a process with an Origin and no browser session. The request carries nothing
   // and the identity comes from the volume (computer-identity.mjs), so a program that sends it can only ask DSH to read what the platform wrote there.
-  { path: '/kybernos-cloud/computer/claimed', method: 'POST', strict: true, noSession: 'the claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session', run: computerClaimed },
-  { path: '/kybernos-cloud/computer/route', method: 'GET', guarded: true, run: computerRoute },
+  { path: '/kybernos-cloud/computer/claimed', method: 'POST', auth: localProgram, strict: true, noSession: 'the claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session', run: computerClaimed },
+  { path: '/kybernos-cloud/computer/route', method: 'GET', auth: localProgram, guarded: true, run: computerRoute },
   // Strict only: the computer's own runner is the caller, a process with no browser session. The handlers add the runner's own check (`turnAuthorized`), so the Origin is not their only fence.
-  { path: '/kybernos-cloud/turn', method: 'POST', strict: true, noSession: "the cloud computer's own runner starts a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 200000, run: turnStart },
-  { path: '/kybernos-cloud/turn/answer', method: 'POST', strict: true, noSession: "the cloud computer's own runner answers a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 4096, run: turnAnswer },
-  { path: '/kybernos-cloud/turn/continue', method: 'POST', strict: true, noSession: "the cloud computer's own runner continues a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 8192, run: turnContinue },
-  { path: '/kybernos-cloud/turn/stop', method: 'POST', strict: true, noSession: "the cloud computer's own runner stops a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnStop },
-  { path: '/kybernos-cloud/turn/journal', method: 'POST', strict: true, noSession: "the cloud computer's own runner asks for the Journal page of a finished turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnJournal },
+  { path: '/kybernos-cloud/turn', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner starts a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 200000, run: turnStart },
+  { path: '/kybernos-cloud/turn/answer', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner answers a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 4096, run: turnAnswer },
+  { path: '/kybernos-cloud/turn/continue', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner continues a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 8192, run: turnContinue },
+  { path: '/kybernos-cloud/turn/stop', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner stops a turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnStop },
+  { path: '/kybernos-cloud/turn/journal', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner asks for the Journal page of a finished turn here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 1024, run: turnJournal },
   // The terms and privacy addresses of the active server (public document, no token).
   { path: '/kybernos-cloud/legal', method: 'GET', guarded: true, run: legalRoute },
-  // Strict only: the servers page drives it too, but kybernos-servers' host (packages/kybernos-servers/host.mjs) calls it over loopback with this listener's Origin and no cookie when it
-  // applies the active server. The loopback call must learn to send the session cookie before this row can join the rule.
-  { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, noSession: "kybernos-servers' host applies the active server over loopback with an Origin and no browser session", run: serverApply },
-  { path: '/kybernos-cloud/models', method: 'GET', guarded: false, run: modelsRoute },
+  // Which social sign-ins that server offers (public document, no token): the first run draws Google and Apple and says plainly when one is not offered.
+  { path: '/kybernos-cloud/sign-in-options', method: 'GET', guarded: true, run: signInOptionsRoute },
+  // Called by the host of kybernos-servers (packages/kybernos-servers/host.mjs) when it applies the active server: that loopback call carries the session of the page that asked.
+  { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
+  { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
   // Referral code of the linked account (sidebar footer invitation card):
   // the card is served by the same origin, hence `guarded` — a third-party tab
   // has no business reading the account's code.
   { path: '/kybernos-cloud/referral', method: 'GET', guarded: true, run: referralRoute },
+  // The Settings pages « My account » and « Referral » (account-pages.mjs). The reads hand out the account's data with its token, so they are strict (a request that names no origin is
+  // refused); the one write (use somebody's referral code) needs the signed browser session like every write here.
+  { path: '/kybernos-cloud/account', method: 'GET', guarded: true, strict: true, run: () => accountPages.account() },
+  { path: '/kybernos-cloud/account/referral', method: 'GET', guarded: true, strict: true, run: () => accountPages.referral() },
+  { path: '/kybernos-cloud/account/redeem', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => accountPages.redeem(req, body) },
   // Artifacts (phase A). `body: true` → the JSON body is read (bounded by `cap`)
   // and passed to the handler; the content can be a whole artifact in base64.
   { path: '/kybernos-cloud/artifacts', method: 'GET', guarded: true, run: artifactList },
@@ -6550,19 +6545,25 @@ const ROUTES = [
   { path: '/kybernos-cloud/members', method: 'GET', guarded: true, run: membersGet },
   // The Team console in the browser: a single-use link (60 s) requested from the server with the device token, never the token itself.
   { path: '/kybernos-cloud/console/link', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2048, run: consoleLink },
-  // The upgrade popup: the plans and their quotes (public data of the server, no token sent), and the two payment calls (owner or admin of the workspace: the server decides).
+  // The footer menu's catalogue, and the offers screens (public data of the server, no token sent).
   { path: '/kybernos-cloud/plans', method: 'GET', guarded: true, strict: true, run: plansRoute },
-  { path: '/kybernos-cloud/plans/quote', method: 'GET', guarded: true, strict: true, run: planQuote },
-  { path: '/kybernos-cloud/billing/checkout', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2048, run: billingCheckout },
-  { path: '/kybernos-cloud/billing/portal', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: billingPortal },
+  { path: '/kybernos-cloud/offers', method: 'GET', guarded: true, strict: true, run: () => payments.offers() },
+  // Buying, for the person's own space: the payment page, where it stands, opening it again, closing it, and the provider's page for the card (pay.mjs). Reading where a
+  // payment stands can make the server apply it, so it asks for the signed session like the writes.
+  { path: '/kybernos-cloud/billing/checkout', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body, deps) => payments.start(req, body, deps) },
+  { path: '/kybernos-cloud/billing/checkout/status', method: 'GET', guarded: true, strict: true, session: true, run: (req) => payments.status(queryOf(req).get('session')) },
+  { path: '/kybernos-cloud/billing/checkout/reopen', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body, deps) => payments.reopen(req, body, deps) },
+  { path: '/kybernos-cloud/billing/checkout/cancel', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.cancel(body) },
+  { path: '/kybernos-cloud/billing/portal', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body, deps) => payments.portal(req, body, deps) },
+  { path: '/kybernos-cloud/billing/change/preview', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.preview(body) },
+  // The card is charged here: `payments.change` asks for {confirm: true}, sent by the button that showed the amount.
+  { path: '/kybernos-cloud/billing/change', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => payments.change(body) },
   // The facts behind a refused model call (the quota notice): the active space's plan, its payment, and the windows of the person that are used up.
   { path: '/kybernos-cloud/quota', method: 'GET', guarded: true, run: quotaFacts },
   // Distinct paths: the router indexes by path, so a GET and a POST on one path would mask each other. The write is strict (a request that
   // names no origin is refused) and needs the signed session: it changes a file every agent reads, and an agent has a shell (L3-04).
   { path: '/kybernos-cloud/instructions', method: 'GET', guarded: true, run: instructionsRead },
   { path: '/kybernos-cloud/instructions/save', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 16384, run: instructionsSave },
-  { path: '/kybernos-cloud/members/invite', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: membersInvite },
-  { path: '/kybernos-cloud/members/remove', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: membersRemove },
   // Account memory (cloud feature no. 2): read, write, list and settings.
   // Each path is DISTINCT (the router indexes by path: two routes on
   // `/memory` would mask each other — observed by the host test).
@@ -6669,7 +6670,7 @@ const mountWebRoutes = (ctx, webServer) => {
         sendJson(res, 500, { ok: false, error: 'internal error' })
       }
     }
-    ctx.effect(() => webServer.register({ kind: 'exact', path: route.path, handler }), 'kybernos-cloud: route ' + route.path)
+    ctx.effect(() => webServer.register({ kind: 'exact', path: route.path, ...(route.auth === undefined ? {} : { auth: route.auth }), handler }), 'kybernos-cloud: route ' + route.path)
   }
   console.log('[kybernos-cloud] routes /kybernos-cloud/* enregistrees (start, poll, status, refresh, disconnect, models, models/sync, referral, artifacts, memory/*)')
 }
@@ -7101,7 +7102,7 @@ export {
   // The strict origin guard (test: kybernos-cloud/test-console-link.mjs).
   sameOriginStrict,
   // Memory — exported for the host suite (fake server, no real API).
-  consoleLink, openExternal, plansRoute, planQuote, billingCheckout, billingPortal,
+  consoleLink, openExternal, plansRoute,
   asMemory, validateMemory, createMemory, patchMemory, deleteMemory, searchMemories, spaceOf, readStateForSpace, MEMORY_TEAM_NOTE, TEAM_SPACE_REFUSAL,
   sanitizeMemory, sortMemories, renderMemoryChunk, renderMemoryPrompt, MEMORY_MARKER, MEMORY_OFF_MARKER, RELEVANCE_TUNING, noteUserTurn, userPromptText, pickRelevant, sessionQuery, sessionPick,
   embedTexts, putEmbedding, meaningStatus, indexMemories, findByMeaning, meaningCache, EMBED_DIM, EMBED_MODEL,

@@ -174,7 +174,8 @@ window.__ModuleLoader__.load({
         return s
       }
       const ICON_SEARCH = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
-      const ICON_SEARCH_PLUS = '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/><path d="M10.5 7.8v5.4M7.8 10.5h5.4"/>'
+      // The header's search: a plain magnifier (it wore a « + » until 2026-11-26, read as « zoom in »).
+      const ICON_SEARCH_HDR = '<circle cx="10.5" cy="10.5" r="7.5"/><path d="M21 21l-5.2-5.2"/>'
       const ICON_GEAR = '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 
       /** `text` with the [start,end) `marks` as <mark> elements, appended to `parent` (never innerHTML: the text is the person's chats). */
@@ -736,7 +737,10 @@ window.__ModuleLoader__.load({
       // ── the top icon: at the very top of the sidebar, beside « Collapse sidebar » ────────────────────────────────
       // It replaces the menu row. Found by the label of the collapse button (the sidebar's own), borrowing its class so it looks like
       // DSH's own icon buttons; only while the sidebar is open (a collapsed one has no such button, and no room).
+      // The engine marks its toggle `data-sidebar-toggle` and the frame of a folded sidebar `data-sidebar-collapsed`: that is read first, in every language (the label alone lost the icon in Spanish).
+      const sidebarFolded = () => { try { const f = document.querySelector('[data-slot="root"] > div'); return f !== null && f !== undefined && typeof f.hasAttribute === 'function' && f.hasAttribute('data-sidebar-collapsed') } catch (e) { return false } }
       const isCollapseBtn = (b) => {
+        if (typeof b.hasAttribute === 'function' && b.hasAttribute('data-sidebar-toggle')) return !sidebarFolded()
         const label = String((b.getAttribute && (b.getAttribute('aria-label') || b.title)) || '')
         return /collapse|réduire|replier|masquer/i.test(label) && /sidebar|barre|panneau/i.test(label)
       }
@@ -762,7 +766,7 @@ window.__ModuleLoader__.load({
         b.setAttribute('aria-label', kt('Rechercher partout', 'Search everywhere'))
         b.title = kt('Rechercher partout (⌘K)', 'Search everywhere (⌘K)')
         b.className = String(collapse.className).replace(/\bwide\b|_wide\b/g, '') + ' kbsr-hdr kbsr-top'
-        b.appendChild(svgIcon(ICON_SEARCH_PLUS, 16))
+        b.appendChild(svgIcon(ICON_SEARCH_HDR, 18))
         b.addEventListener('click', (ev) => { ev.stopPropagation(); openDialog() })
         collapse.parentNode.insertBefore(b, collapse)
       }

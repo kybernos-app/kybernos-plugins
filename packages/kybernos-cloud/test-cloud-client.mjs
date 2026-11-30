@@ -31,20 +31,25 @@ const clientSource = readFileSync(join(here, 'client.js'), 'utf8')
 let staticPass = 0
 const sok = (label) => { staticPass += 1; console.log('  ✓ ' + label) }
 
-// The five pages of the account that used to sit in DSH's Settings (Account, Referral, Security, Account data, Support & legal) are gone from
-// this bundle, with what only they used: the account memory section, the model re-import and DSH chats buttons, the referral and legal
-// reads, the profile helpers, and the dictionary lines and CSS of all of that. The host routes stay (the Atlas reads `/kybernos-cloud/memory`,
-// test-cloud-host.mjs holds the contract); only the client side is pinned as removed here.
+// The five pages of the account that used to sit in DSH's Settings (Account, Referral, Security, Account data, Support & legal) were removed
+// with what only they used (the account memory section, the profile helpers, their dictionary lines and CSS). On 2026-11-26 the owner brought
+// TWO of them back as new pages, « My account » and « Referral » (the chat is the person's single entry point): they read through the host's
+// `/kybernos-cloud/account*` routes and leave every change that commits the account to the web. What stays gone is pinned here; the host
+// routes the old pages used stay (the Atlas reads `/kybernos-cloud/memory`, test-cloud-host.mjs holds the contract).
 for (const gone of ["callLocal('/memory", 'memoAct', "t('memoTitle')", 'setMemoReport', "callLocal('/referral'", "callLocal('/legal'",
   'AccountSection', 'DataSection', 'ProfileMain', 'kybernos-cloud-profile', "id: 'kybernos-account'", "id: 'kybernos-data'", 'KB_ACC_KEY', 'kbAccRead', 'kbAccWrite',
   'props.page === true', 'accSub', 'dataSub', 'refTitle', 'supTitle']) {
   assert.equal(clientSource.includes(gone), false, 'removed with the account pages of Settings, must not come back: ' + gone)
 }
-sok('les cinq pages du compte ne sont plus dans les Reglages : ni section, ni memoire, ni parrainage, ni legal, ni profil local cote client')
-// What came back, and only that: the « Kybernos » section of what stays on THIS computer (the custom instructions through the host's two routes, the re-import
-// of the active server's models, the send of the DSH chats). It is the bundle's only Settings section and holds nothing of the account.
-assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 1, 'une seule section de Reglages')
-assert.ok(clientSource.includes("id: 'kybernos-local'"), 'la section s appelle kybernos-local (cle de nav connue du plugin de base)')
+sok('les anciennes pages du compte ne reviennent pas : ni leurs sections, ni la memoire, ni les lectures legal/referral directes, ni le profil local')
+// The bundle's Settings sections: « Kybernos » (what stays on THIS computer: the custom instructions through the host's two routes, the re-import of the
+// active server's models, the send of the DSH chats; nothing of the account), and the account's two pages.
+assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 3, 'trois sections de Reglages : Kybernos, My account, Referral')
+for (const id of ['kybernos-local', 'kybernos-my-account', 'kybernos-referral']) assert.ok(clientSource.includes("id: '" + id + "'"), 'la section ' + id + ' (cle de nav connue du plugin de base)')
+// The account pages read the host's own routes and nothing else of the account; the code is the one write.
+for (const needle of ["useAccountRead('/account')", "useAccountRead('/account/referral')", "callLocal('/account/redeem', 'POST', { code })"]) {
+  assert.ok(clientSource.includes(needle), 'cablage des pages du compte manquant: ' + needle)
+}
 for (const needle of ["callLocal('/instructions', 'GET')", "callLocal('/instructions/save', 'POST', { text: text })", "run('models', '/models/sync')", "run('chats', '/chats/push')"]) {
   assert.ok(clientSource.includes(needle), 'cablage de la section Kybernos manquant: ' + needle)
 }
@@ -70,9 +75,9 @@ for (const needle of ["entree('space-browser'", "menuTeamsBrowser", "onSpaceBrow
   assert.ok(!clientSource.includes(needle), 'l entree « ouvrir dans le navigateur » ne doit plus exister: ' + needle)
 }
 assert.ok(clientSource.includes("entree('space-settings'"), 'l entree « Teams settings » reste')
-// Two client calls to the host's console-link route, and only two: the quota notice's button, and the footer's account page (the menu's Team settings, Account and Referral
-// entries: `section: 'plan'` and `'overview'`). Both ask the HOST to open the system browser (`open: true`): a tab opened by the page and pointed at the link is « cross-site »
-// and the server refuses it (« link expired »).
+// Two client calls to the host's console-link route, and only two: the quota notice's button, and the app's pages in the browser (the menu's Team settings, the ↗ buttons of the
+// Settings pages, and Account or Referral where Settings cannot show theirs). Both ask the HOST to open the system browser (`open: true`): a tab opened by the page and pointed
+// at the link is « cross-site » and the server refuses it (« link expired »).
 assert.equal((clientSource.match(/callLocal\('\/console\/link'/g) || []).length, 2, 'deux appels client a /console/link : la notice de quota et la page du compte du pied')
 assert.equal((clientSource.match(/callLocal\('\/console\/link', 'POST', [^\n]*open: true/g) || []).length, 2, 'le lien de la console est ouvert par l hote (open: true), jamais par un onglet de la page')
 assert.ok(/const ouvrirAppli = \(section\) => \(\) => \{\s*setMenuOpen\(false\)\s*openAccountPage\(section, actif\)/.test(clientSource) && /section: section, open: true/.test(clientSource), 'les entrees du menu demandent un lien de console, ouvert par l hote')
@@ -80,63 +85,83 @@ assert.ok(clientSource.includes("onSpace: ouvrirAppli('plan')"), 'Team settings 
   // V1-05 (video review): the space name is drawn at least twice (footer card, menu head) and CSS ellipsises it; with no
   // title a long name was unreadable in both places (measured live: title and aria-label empty).
   assert.ok(/className: 'kbfp-cardname', title: nomEspace \}/.test(clientSource) && /className: 'kbfp-mheadname', title: vueEspace\.name \}/.test(clientSource), 'le nom de l espace porte son infobulle là où le CSS le coupe (V1-05)')
-assert.ok(clientSource.includes("onAccount: ouvrirAppli('overview')") && clientSource.includes("onReferral: ouvrirAppli('referral')"), 'Account ouvre la vue d ensemble et Referral sa propre page (2026-10-18), dans le navigateur')
-// « Phone and channels » (decision of 2026-10-19): ONE entry of the connected menu, just before « Settings », that opens kybernos-mobile's window (the phone link on the left,
-// Kaby's messaging apps on the right). It replaced « Remote control », its popover (MobilePanel, with its fake QR code) and the 60-second poll of the phone link's status the
-// old entry needed to decide whether to show itself: the window says by itself what this server and this plan allow. The window draws itself in a root of its own
-// (`window.__KB_MOBILE__.open()`): this footer mounts nothing (a window drawn inside the footer slides away with a phone's drawer, which moves with a transform).
+assert.ok(clientSource.includes("onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview')") && clientSource.includes("onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral')"), 'Account et Referral ouvrent leurs pages des Reglages (2026-11-26)')
+// Where Settings cannot show the page, the app's own page opens in the browser, as before.
+assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenuOpen\(false\)\s*ouvrirReglagesCompte\(nom, id, ouvrirAppli\(section\)\)/.test(clientSource), 'repli sur la page web quand les Reglages ne montrent pas la page')
+// No « Phone and channels » entry any more (2026-11-27): the phone link and Kaby's messaging apps are two Settings pages (Remote control, Kaby Connect), reached from
+// Settings. The footer offers no way to a window that no longer exists, mounts nothing and polls nothing for it.
 {
   // V1-07 (video review): the menu was one block mixing three families, and the entries that OPEN THE SERVER'S CONSOLE
   // (Account, Referral, Team settings) had no arrow while Upgrade/Website/Help did. Now: three blocks in that order
-  // (account · appearance · console), the console block keeping « Phone and channels » right before « Settings ».
+  // (account · appearance · console), the console block holding « Settings ».
   assert.ok(
     clientSource.indexOf("'data-kb': 'menu-block-account'") > 0 &&
     clientSource.indexOf("'data-kb': 'menu-block-account'") < clientSource.indexOf("'data-kb': 'menu-block-appearance'") &&
     clientSource.indexOf("'data-kb': 'menu-block-appearance'") < clientSource.indexOf("'data-kb': 'menu-block-console'") &&
-    /'data-kb': 'menu-block-console'[\s\S]{0,900}?entree\('phone'[\s\S]{0,420}?entree\('settings'/.test(clientSource),
-    'trois blocs (compte · apparence · console), « Phone and channels » juste avant Settings')
+    /'data-kb': 'menu-block-console'[\s\S]{0,420}?entree\('settings'/.test(clientSource),
+    'trois blocs (compte · apparence · console), Settings dans le dernier')
   // Display (Auto · Simple · Complete): one row beside Appearance, in the signed-in menu and in the signed-out one, drawn only while kybernos-mobile's seam (`window.__KB_MODE__`) is there; it opens that bundle's sheet.
-  assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\)\)/.test(clientSource), 'Display sits beside Appearance in both menus')
-  assert.ok(/menuDisplay: 'Affichage'/.test(clientSource) && /menuDisplay: 'Display'/.test(clientSource) && /displayComplete: 'Complet'/.test(clientSource) && /displayComplete: 'Complete'/.test(clientSource), 'fr/en')
+  assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*h\(LanguageRow, \{ onClose: props\.onClose \}\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\), h\(LanguageRow, \{ onClose: props\.onClose \}\)\)/.test(clientSource), 'Display and Language sit beside Appearance in both menus')
+  assert.ok(/menuDisplay: 'Thème'/.test(clientSource) && /menuDisplay: 'Theme'/.test(clientSource) && !/displayAuto|displaySimple|displayComplete/.test(clientSource), 'fr/en: the row is called « Theme », the names come from the Theme plugin')
+  // The phone app's account menu (mock-up of 2026-11-26): the web's rows, minus what the app does not offer, and no row that would open a web page without the shell's screen.
+  for (const hook of ['menu-space-settings', 'menu-website', 'menu-signup', 'menu-plans', 'menu-plan-manage']) assert.ok(clientSource.includes('html.kb-app .kbfp-menu :is(') && clientSource.includes('[data-kb="' + hook + '"]'), hook + ' is left out in the app')
+  assert.ok(!/data-kbmob-caps~="(account|referral)"/.test(clientSource) && clientSource.includes('html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"])'), 'a plan row whose native screen the shell does not list is not drawn; Account and Referral are the web\'s own rows, drawn in every app')
+  assert.ok(/choiceRow\('menu-appearance'/.test(clientSource) && /choiceRow\('menu-display'/.test(clientSource) && /themeSystem: 'System'/.test(clientSource) && /themeSystem: 'Système'/.test(clientSource), 'Appearance (Light, Dark, System) and Display (Auto, Simple, Complete) are rows of choices in the app')
   {
     const dm = clientSource.match(/const displayRow = \(entree\) => \{[\s\S]*?\n        \}\n/)
-    assert.ok(dm !== null, 'displayRow is where the test expects it')
-    const makeRow = (win) => new Function('window', 'h', 't', 'DisplayIcon', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null)
+    const cm = clientSource.match(/const displayChoices = \(\) => \{[\s\S]*?\n        \}\n/)
+    const tm = clientSource.match(/const themesSeam = \(\) => \{[\s\S]*?\n        \}\n[\s\S]*?const themeChoices = \(\) => \{[\s\S]*?\n        \}\n/)
+    assert.ok(dm !== null && cm !== null && tm !== null, 'displayRow, displayChoices and themeChoices are where the test expects them')
+    const themesFor = (win) => new Function('window', tm[0] + '\nreturn themeChoices')(win)
+    const makeRow = (win) => {
+      const choices = new Function('window', 'return ' + cm[0].replace('const displayChoices = ', '').trim())(win)
+      return new Function('window', 'h', 't', 'DisplayIcon', 'displayChoices', 'themeChoices', 'appScreens', 'AppDisplayRow', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null, choices, themesFor(win), () => null, () => null)
+    }
     const seen = []
     const entree = (...args) => { seen.push(args); return { row: args[0] } }
     const opened = []
-    const seam = (pref) => ({ state: () => ({ pref }), openSheet: () => { opened.push(pref); return true } })
+    const seam = (mode) => ({ state: () => ({ mode }), openSheet: () => { opened.push(mode); return true } })
     assert.equal(makeRow({})(entree), null, 'no seam (the Mobile bundle is off): no row')
-    assert.equal(makeRow({ __KB_MODE__: { state: () => ({ pref: 'auto' }) } })(entree), null, 'a seam that cannot open the sheet: no row')
+    assert.equal(makeRow({ __KB_MODE__: { state: () => ({ mode: 'simple' }) } })(entree), null, 'a seam that cannot open the sheet: no row')
     assert.equal(makeRow({ __KB_MODE__: { openSheet () {}, state: () => { throw new Error('boom') } } })(entree), null, 'a seam that throws: no row, no error')
     assert.deepEqual(seen, [], 'nothing was drawn by those')
     const row = makeRow({ __KB_MODE__: seam('simple') })(entree)
     assert.equal(row.row, 'display', 'the row is the entry « display » (the data-kb hook the menus\' arrangement knows)')
     assert.equal(seen[0][2], 'menuDisplay', 'its label')
-    assert.equal(seen[0][4].tail, 'displaySimple', 'its tail says the choice')
+    assert.equal(seen[0][4].tail, 'Assistant', 'its tail names the preset on screen')
     seen[0][3]()
     assert.deepEqual(opened, ['simple'], 'a tap opens the sheet')
-    makeRow({ __KB_MODE__: seam('complete') })(entree); makeRow({ __KB_MODE__: seam('auto') })(entree)
-    assert.deepEqual([seen[1][4].tail, seen[2][4].tail], ['displayComplete', 'displayAuto'], 'Complete and Auto too')
+    makeRow({ __KB_MODE__: seam('complete') })(entree)
+    assert.equal(seen[1][4].tail, 'Cowork', 'the other preset')
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEME_LOCKED__: { display: () => [{ mode: 'simple', name: 'Asistente' }, { mode: 'complete', name: 'Cowork' }] } })(entree)
+    assert.equal(seen[2][4].tail, 'Asistente', 'the Theme plugin’s own list wins')
+    const three = { display: () => [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }, { mode: 'creator', name: 'Creator' }] }
+    makeRow({ __KB_MODE__: { state: () => ({ mode: 'simple', pref: 'creator' }), openSheet: () => true }, __KB_THEME_LOCKED__: three })(entree)
+    assert.equal(seen[3][4].tail, 'Creator', 'a page chosen as Creator says Creator, not Assistant, whose mode it shares')
+    assert.ok(/const read = \(\) => \{ try \{ const s = window\.__KB_MODE__\.state\(\); return s\.pref === 'creator' \? 'creator' : s\.mode \}/.test(clientSource), 'the row of choices in the app marks the same preset')
+    // With the Theme plugin the row speaks of themes: a trade shares Assistant's display, and is named by its own name.
+    const all = [['assistant', 'general', 'Assistant'], ['cowork', 'general', 'Cowork'], ['creator', 'general', 'Creator'], ['immo', 'trade', 'Immobilier'], ['droit', 'trade', 'Droit']].map((x) => ({ id: x[0], kind: x[1], name: x[2] }))
+    const used = []
+    const themes = (on, more) => ({ v: 1, list: () => all, active: () => all.find((x) => x.id === on), use: (id) => { used.push(id); return Promise.resolve({ ok: true }) }, ...more })
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEMES__: themes('immo') })(entree)
+    assert.equal(seen[4][4].tail, 'Immobilier', 'the tail names the theme worn, not the display it shares')
+    const worn = themesFor({ __KB_THEMES__: themes('immo') })()
+    assert.deepEqual(worn.items.map((x) => x[0]), ['assistant', 'cowork', 'creator', 'immo'], 'the general themes and the trade worn, no other trade')
+    assert.equal(worn.current, 'immo')
+    worn.use('cowork')
+    assert.deepEqual(used, ['cowork'], 'a choice is the Theme plugin\'s')
+    assert.deepEqual(themesFor({ __KB_THEMES__: themes('assistant') })().items.map((x) => x[0]), ['assistant', 'cowork', 'creator'])
+    for (const broken of [{}, { __KB_THEMES__: { v: 2 } }, { __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) }, { __KB_THEMES__: themes('gone') }]) assert.equal(themesFor(broken)(), null)
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) })(entree)
+    assert.equal(seen[5][4].tail, 'Assistant', 'a Theme seam that fails: the display, as before')
+    assert.ok(clientSource.includes("window.addEventListener('kb-theme-change', themeOn)") && clientSource.includes("going[0] !== null ? going[0] : themed.current") && clientSource.includes("'data-kb': 'menu-theme-refused'"), 'in the app a choice is pressed at once, until the theme has changed; a refusal is said')
   }
-  assert.ok(/entree\('account'[^\n]*props\.onAccount, \{ ext: true \}\)/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true, ext: true \}\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'les entrées qui ouvrent la console web portent la flèche, comme Upgrade (V1-07)')
-  assert.ok(/menuPhone: 'Phone and channels'/.test(clientSource) && /menuPhone: 'Téléphone et canaux'/.test(clientSource), 'fr/en')
+  assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
+  assert.ok(!/menuPhone|menu-phone|phoneOpener|__KB_MOBILE__|PhoneIcon/.test(clientSource), 'no entry, no opener and no icon left for the former window')
   assert.ok(!/MobilePanel|menuRemote|menu-remote|remoteOffer|kbf-qr|kbf-popcenter|mobTitle|mobScan|mobSoon|mobHelp|setMobileOpen|mobileOpen|\\bphoneOpen\\b|setPhoneOpen|phoneDialog/.test(clientSource), 'plus de panneau telephone, de faux QR code, de sondage du statut du lien, ni de fenetre montee dans le pied')
-  assert.ok(!clientSource.includes("'kybernos-mobile/remote/status'"), 'le pied ne lit plus le statut du lien telephone : la fenetre le dit elle-meme')
-  assert.ok(/phone: phoneOpener\(\) !== null,\s*onPhone: \(\) => \{ setMenuOpen\(false\); setNotifOpen\(false\); const open = phoneOpener\(\); if \(open !== null\) open\(\) \}/.test(clientSource), 'le menu se ferme et demande la fenetre quand le paquet qui la dessine est la')
+  assert.ok(!clientSource.includes("'kybernos-mobile/remote/status'"), 'le pied ne lit pas le statut du lien telephone : la page le dit elle-meme')
   assert.ok(/const ouvrirServeurs = \(\) => \{ setMenuOpen\(false\); setNotifOpen\(false\); openServersPage\(\) \}/.test(clientSource), 'Switch server ouvre Settings › Servers')
-  const m = clientSource.match(/const phoneOpener = \(\) => \{[\s\S]*?\n        \}\n/)
-  assert.ok(m !== null, 'phoneOpener est la ou le test l attend')
-  const phoneOpener = (win) => new Function('window', 'return ' + m[0].replace('const phoneOpener = ', '').trim())(win)()
-  const asked = []
-  const open = phoneOpener({ __KB_MOBILE__: { version: 3, open () { asked.push('open'); return true } } })
-  assert.equal(typeof open, 'function', 'the bundle publishes open: the entry is offered')
-  open()
-  assert.deepEqual(asked, ['open'], 'and it asks that bundle for the window')
-  for (const none of [{}, { __KB_MOBILE__: null }, { __KB_MOBILE__: { version: 2, Dialog () {} } }, { __KB_MOBILE__: { open: 'x' } }])
-    assert.equal(phoneOpener(none), null, 'no window to open, no entry: ' + JSON.stringify(none))
-  assert.equal(phoneOpener({ get __KB_MOBILE__ () { throw new Error('frozen') } }), null, 'a seam that throws offers nothing')
-  sok('Phone and channels : une entree avant Settings, qui demande sa fenetre a kybernos-mobile (open) quand elle existe ; le pied ne monte plus rien, plus de panneau telephone ni de sondage')
+  sok('account menu : plus d’entree « Phone and channels » ; les deux pages sont dans Settings')
 }
 // A1-29: both footer menus (signed out, and the profile's) work with the keyboard. The focus moves INTO the menu when it opens, ArrowUp/ArrowDown (round the ends), Home and
 // End move between its buttons, Tab and Escape close it and give the focus back to the button that opened it. The signed-out menu is a portal on <body> (the last thing the
@@ -166,6 +191,19 @@ assert.ok(clientSource.includes("onAccount: ouvrirAppli('overview')") && clientS
   }
   assert.ok(/toggleRef: cardRef/.test(clientSource) && /ref: cardRef/.test(clientSource), 'the profile menu knows its button')
   sok('menus du pied : le focus entre dans le menu, fleches/Home/End, Tab et Echap le ferment et rendent le focus au bouton')
+}
+// The Language submenu: beside the account menu, bottom edges level, to the left when the right has no room, never outside the window.
+{
+  const m = clientSource.match(/\/\/ <side-box:begin>[\s\S]*?\/\/ <side-box:end>/)
+  assert.ok(m !== null, 'where the submenu sits is a marked block')
+  const side = new Function(m[0] + '\nreturn subPanelSide')()
+  assert.deepEqual(side({ left: 8, right: 256, bottom: 700 }, 1400, 800), { left: '262px', bottom: '100px', width: '250px', maxHeight: '692px' }, 'to the right of the menu')
+  assert.equal(side({ left: 500, right: 748, bottom: 700 }, 800, 800).left, '244px', 'to its left when the right has no room')
+  assert.equal(side({ left: 8, right: 256, bottom: 900 }, 300, 800).left, '8px', 'never outside the window')
+  assert.equal(side({ left: 8, right: 256, bottom: 900 }, 1400, 800).bottom, '8px', 'nor below it')
+  assert.ok(/c\.closest\('\.kbfp-menu, \.kbfp-sub'\) !== null\) return\s+const gear/.test(clientSource), 'a press inside the submenu does not close the signed-out menu')
+  assert.ok(/menuLanguage: 'Langue'/.test(clientSource) && /menuLanguage: 'Language'/.test(clientSource), 'fr/en: the row’s label')
+  sok('menus du pied : le sous-menu Language se place a cote du menu, sans sortir de la fenetre')
 }
 // The words: a shared space is a Team, creating one says so (docs/vocabulary.md in the app repo: workspace = the container incl. the personal one).
 for (const [needle, why] of [["wsNewTitle: 'Create a team'", 'en: Create a team'], ["wsNewName: 'Team name'", 'en: Team name'],
@@ -229,7 +267,7 @@ assert.ok(/view\.note === 'denied' \? t\('pairingDenied'\) : t\('pairingExpired'
 sok('la carte parle en phrases : codes internes traduits (reseau, trop_de_demandes, ...), heure de validité du code, refus / expiration distincts d une révocation')
 // The card's plan row is the ACTIVE team's plan label (what the footer chip says), not the account-level word of the profile: « Plan team » next to a chip that
 // said « Solo Studio » was measured right after a pairing.
-assert.ok(/label: t\('plan'\), value: \(st\.space_plan !== undefined && st\.space_plan !== null && st\.space_plan\.key === 'none' \? t\('planNone'\) : null\) \|\| \(st\.space_plan !== undefined && st\.space_plan !== null && typeof st\.space_plan\.label === 'string'/.test(clientSource), 'la ligne Plan de la carte lit le libelle de l espace actif avant le mot du compte (et dit « No plan » pour une equipe sans formule)')
+assert.ok(clientSource.includes("h(Row, { label: t('plan'), value: planNameOf(st, user, t) })"), 'la ligne Plan de la carte lit le libelle de l espace actif avant le mot du compte (planNameOf : « No plan » pour une equipe sans formule, « Gratuit » dans la langue de la personne)')
 sok('carte : la ligne Plan dit le plan de l espace actif (comme la pastille), le mot du compte seulement en repli')
 // The team switcher's list names the personal space the way the card and the chip do (« Personal »), not by the server's name for it (« My workspace »).
 // The rows of the list are built by spaceRowOf (pure, test-teams-menu.mjs plays it): its name and initials come from espaceVue, and the list draws exactly those.
@@ -256,7 +294,7 @@ assert.ok(clientSource.includes("'data-kb': 'connector-ask-allow'") && clientSou
 // Two rules of CSS keep that card on screen: the dock row wraps under it, and the simple view of a chat (core plugin) does not fold it away with the other cues (it did, until the live run).
 assert.ok(clientSource.includes('[data-composer-dock]:has([data-kb="connector-ask"]){flex-wrap:wrap}'), 'la rangee du dock passe a la ligne sous la carte')
 const corePluginSource = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')
-assert.ok(corePluginSource.includes('[data-slot="conversation.composer.dock"] > :not([data-kb="changes"]):not([data-kb="connector-ask"]){display:none!important}'), 'la vue simple du chat ne replie pas la carte d une application connectee')
+assert.ok(corePluginSource.includes('[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),') && corePluginSource.includes('[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}'), 'la vue simple du chat ne replie pas la carte d une application connectee')
 sok('application connectee en Full access : la carte du moteur dans le dock du composer, le choix part a l hote, une carte simple en repli')
 // ── Step 6 part 3: the signed-out phone. The shell's own sign-in door (`signin` in KybernosCaps) and the padlocks of the rows the locked Simple preset lists ──
 {
@@ -290,7 +328,7 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
   assert.ok(/pointer-events:none/.test(css) && /mask:url\("data:image\/svg\+xml,/.test(css.replace(/-webkit-mask:[^;]*;/, '')), 'a decorative padlock (a mask in the text colour) that never takes the tap')
   assert.ok(/phase === 'disconnected' \|\| phase === 'pairing' \? padlockRows\(\) : \[\]/.test(clientSource), 'locked only while the footer knows nobody is signed in (not while it is still loading)')
   assert.ok(/document\.addEventListener\('click', tap, true\)[\s\S]{0,160}removeEventListener\('click', tap, true\)[\s\S]{0,60}removeAttribute\('data-kb-padlock'\)/.test(clientSource), 'the tap is taken before the engine\'s own handler, and everything is given back when somebody signs in')
-  assert.ok(/const signInHere = \(\) => \{\s*if \(shellCan\('signin'\) === true\) \{ try \{ window\.location\.assign\('kybernos:\/\/signin'\); return \}/.test(clientSource) && /onConnect: pairing \? openCard : signInHere/.test(clientSource) && /onSignIn: \(\) => \{ setPadlockSheet\(null\); signInHere\(\) \}/.test(clientSource), 'the menu\'s « Sign in » and the sheet\'s both go through the one door: the shell\'s link when listed, else the card')
+  assert.ok(/const signInHere = \(\) => \{\s*if \(shellCan\('signin'\) === true && onAppServer\(serverInfo, serverInfo === null \? undefined : serverInfo\.source\) === true\) \{ try \{ window\.location\.assign\('kybernos:\/\/signin'\); return \}/.test(clientSource) && /onConnect: pairing \? openCard : signInHere/.test(clientSource) && /onSignIn: \(\) => \{ setPadlockSheet\(null\); signInHere\(\) \}/.test(clientSource), 'the menu\'s « Sign in » and the sheet\'s both go through the one door: the shell\'s link when listed, else the card')
   assert.ok(/'data-kb': 'padlock-later', onClick: props\.onClose/.test(clientSource), '« Not now » only closes')
   sok('the padlock: drawn by a stylesheet keyed on the html attribute, taken at the capture phase, removed when somebody signs in; « Sign in » is the shell\'s door when listed, else the card')
 }
@@ -332,8 +370,10 @@ globalThis.window = {
   addEventListener () {}, removeEventListener () {}, dispatchEvent: () => true,
 }
 // Node expose `navigator` en lecture seule : on le remplace par defineProperty.
+// The plugin keeps THIS object (it is a parameter of the factory below): a scene that changes the clipboard changes it here.
+const pluginNavigator = { clipboard: { writeText: async () => {} } }
 Object.defineProperty(globalThis, 'navigator', {
-  value: { clipboard: { writeText: async () => {} } },
+  value: pluginNavigator,
   configurable: true,
   writable: true,
 })
@@ -382,7 +422,7 @@ ok('bouton enregistre dans sidebar.footer.action (id=kybernos-cloud, order=21)')
 
 // The bundle puts NO full-frame page in the `main` slot any more: the old local Team page (`SpaceMain`, key `kybernos-cloud-space`) went as unreachable,
 // and the profile page (`kybernos-cloud-profile`: Account, Referral, Appearance, Security, Data, Support) went with the five account entries of DSH's
-// Settings. The account's pages are the app's own, opened in the browser by the footer menu (the console link).
+// Settings. « My account » and « Referral » are Settings sections (`settings.section`); what commits the account opens in the browser (the console link).
 const mains = registrations.filter((r) => r.options.name === 'main')
 assert.deepEqual(mains.map((r) => r.options.key), [], 'no `main` page in the bundle')
 ok('slot main : plus aucune page locale (ni profil, ni espace)')
@@ -392,11 +432,12 @@ assert.ok(inserted[0].textContent.includes('.kbc-scrim'), 'le CSS de la carte do
 assert.ok(inserted[0].textContent.includes('.kbf-root'), 'le CSS de la rangee d identite doit etre injecte')
 ok('CSS injecte via styles.insert')
 
-// One Settings section of ours: « Kybernos » (what stays on this computer). Neither Account nor Account data, nor anything else of the account.
+// Our Settings sections: « Kybernos » (what stays on this computer), then the account's two pages.
 const settingsSections = registrations.filter((r) => r.options.name === 'settings.section')
-assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-local'], 'this bundle registers one Settings section: Kybernos')
-assert.equal(settingsSections[0].options.label, 'Kybernos')
-ok('une seule section Settings : Kybernos (ce qui reste sur cet ordinateur)')
+assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-local', 'kybernos-my-account', 'kybernos-referral'], 'this bundle registers three Settings sections')
+assert.deepEqual(settingsSections.map((r) => r.options.label), ['Kybernos', 'My account', 'Referral'])
+assert.deepEqual(settingsSections.map((r) => r.options.order), [11, 12, 13])
+ok('trois sections Settings : Kybernos (ce qui reste sur cet ordinateur), My account, Referral')
 
 // ── Rendu réel du composant (React) ─────────────────────────────────────────
 // L'état de connexion vient d'un effet fetch : au premier rendu la rangée est
@@ -522,7 +563,8 @@ const doc = globalThis.document
 doc.activeElement = null
 doc.createElement = () => element(doc)
 doc.createElementNS = () => element(doc)
-doc.createTextNode = () => texteNode()
+// React creates a text node WITH its text when an element holds more than one child: it is kept, or the words beside an icon would not be seen.
+doc.createTextNode = (words) => { const n = texteNode(); n.nodeValue = String(words ?? ''); return n }
 doc.documentElement = element(doc)
 doc.body = element(doc)
 doc.defaultView = { document: doc, addEventListener () {}, removeEventListener () {}, HTMLIFrameElement: class {} }
@@ -768,6 +810,225 @@ ok('section Kybernos : instructions lues sur l hote, deconnecte (actions serveur
 }
 ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (a la suite, sous un titre et la date, par le Save ordinaire) / Modifier / Ecarter, rien de sauve avant un clic')
 
+// ── Settings › « My account » and « Referral », rendered for real ────────────────────────────────────────────────────────────────
+// Both read the host's own routes; what commits the account leaves for the web through the console link. The words and the controls follow the answers: nothing is
+// stated that the server did not say, nothing is promised that it may refuse.
+{
+  const MyAccount = settingsSections[1].component
+  const Referral = settingsSections[2].component
+  const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
+  const find = (n, pred) => {
+    if (n.nodeType === 1 && pred(n)) return n
+    for (const c of (n.childNodes || [])) { const r = find(c, pred); if (r !== null) return r }
+    return null
+  }
+  const byKb = (name) => (n) => n.attributes !== undefined && n.attributes['data-kb'] === name
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  const world = { answers: {}, calls: [], toasts: [] }
+  const realFetch = globalThis.fetch
+  const realClipboard = pluginNavigator.clipboard
+  doc.querySelector = () => null
+  const winTimer = globalThis.window.setTimeout
+  globalThis.window.setTimeout = () => 0 // the toast's own « go away » timer
+  const bodyAppend = doc.body.appendChild
+  doc.body.appendChild = (n) => { world.toasts.push(n.textContent); return n }
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(String(url), 'http://localhost').pathname.replace(/^.*\/kybernos-cloud/, '')
+    world.calls.push((init && init.method ? init.method : 'GET') + ' ' + path + (init && init.body ? ' ' + init.body : ''))
+    const answer = world.answers[path]
+    return { ok: true, status: 200, json: async () => (typeof answer === 'function' ? answer() : answer) }
+  }
+  const draw = async (Page) => {
+    const el = element(doc)
+    const root = ReactClient.createRoot(el)
+    await act(async () => { root.render(createElement(Page, null)); await new Promise((r) => setTimeout(r, 30)) })
+    return { el, html: () => htmlDe(el), get: (kb) => find(el, byKb(kb)), close: () => act(async () => { root.unmount() }) }
+  }
+  const click = async (page, kb) => { const n = page.get(kb); assert.ok(n !== null, 'no control « ' + kb + ' »'); await act(async () => { propsOf(n).onClick({}); await new Promise((r) => setTimeout(r, 30)) }) }
+
+  // Signed out, ended, and a server that does not answer (named), with « Retry » reading again.
+  world.answers = { '/account': { ok: false, connected: false, status: 'none' } }
+  let page = await draw(MyAccount)
+  assert.ok(page.html().includes('Sign in from the account menu, bottom left, to see your account.') && page.get('acc-identity') === null, 'signed out: said, and nothing of an account')
+  await page.close()
+  world.answers = { '/account': { ok: false, connected: false, status: 'revoked', error: 'session_ended' } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Your session ended'), 'a session the server ended is said')
+  await page.close()
+  world.answers = { '/account': { ok: false, connected: true, error: 'injoignable', server: { name: 'Kybernos', host: 'api.example.test', can_switch: false } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Your account could not be loaded') && page.html().includes('The server “Kybernos” (api.example.test) does not answer.'), 'the silent server is named')
+  const full = {
+    ok: true,
+    connected: true,
+    profile: { email: 'ada@example.test', name: 'Ada Lovelace', plan: 'free', mfa: false, has_password: false },
+    plan: { workspace_id: '11111111-2222-3333-4444-555555555555', key: 'free', label: 'Free', usage: { used_percent: 100, exhausted: true } },
+    devices: { total: 10, list: [{ kind: 'device', label: 'Study laptop', client: 'Kybernos', last_used_at: null, created_at: '2026-11-26T10:00:00Z', current: true }, { kind: 'browser', label: null, client: null, last_used_at: '2026-11-25T10:00:00Z', created_at: '2026-11-20T10:00:00Z', current: false }] },
+  }
+  world.answers = { '/account': full, '/console/link': { ok: true, opened: true } }
+  await click(page, 'acc-retry')
+  let html = page.html()
+  assert.ok(html.includes('Ada Lovelace') && html.includes('ada@example.test') && html.includes('>AL<') && html.includes('Signed in'), 'who')
+  assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
+  assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
+  assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
+  assert.ok(htmlDe(page.get('acc-plan-open')).includes('See plans'), 'a free plan is offered « See plans »')
+  world.calls.length = 0
+  await click(page, 'acc-plan-open')
+  assert.deepEqual(world.calls, ['POST /console/link {"section":"plan","open":true,"workspace_id":"11111111-2222-3333-4444-555555555555"}'], 'the plan page of the person\'s own space, opened by the host')
+  assert.equal(world.toasts.at(-1), 'Your account page is opening in your browser.')
+  for (const [kb, section] of [['acc-edit', 'overview'], ['acc-password-open', 'security'], ['acc-mfa-open', 'security'], ['acc-device-open-1', 'devices'], ['acc-devices-all', 'devices'], ['acc-export-open', 'data'], ['acc-delete-open', 'data'], ['acc-support', 'support']]) {
+    world.calls.length = 0
+    await click(page, kb)
+    assert.deepEqual(world.calls, ['POST /console/link {"section":"' + section + '","open":true}'], kb + ' opens « ' + section + ' » on the web')
+  }
+  await page.close()
+  // A plan with no allowance of its own (a limit of zero) was never « used up ».
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: true, empty: true } } } }
+  page = await draw(MyAccount)
+  html = page.html()
+  assert.ok(html.includes('Free. No included allowance.') && !html.includes('used up'), 'an empty allowance is worded as none')
+  await page.close()
+  // Added budget lifts a used-up allowance: calls pass, so the page never says that nothing is left.
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, empty: true, lifted: true, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. No budget included each month: your added budget pays.') && !page.html().includes('% of your'), 'nothing included, paid from the added budget')
+  await page.close()
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 100, exhausted: false, lifted: true, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. Your 28 days limit is reached: your added budget pays.'), 'used up, paid from the added budget')
+  await page.close()
+  // An allowance with room says what is left of which window; a host that gives no window says what is used.
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 12, exhausted: false, window_seconds: 2419200 } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. 88% of your 28 days allowance is left.'), 'what is left, of which window')
+  await page.close()
+  world.answers = { '/account': { ...full, plan: { ...full.plan, usage: { used_percent: 12, exhausted: false } } } }
+  page = await draw(MyAccount)
+  assert.ok(page.html().includes('Free. 12% used.'), 'no window known: what is used')
+  await page.close()
+  // The server's documents are linked where it publishes them; where it publishes none, the web page that says who to ask.
+  world.answers = { '/account': full, '/legal': { ok: true, terms: { version: '1', url: 'https://app.example.test/legal/terms' }, privacy: null } }
+  page = await draw(MyAccount)
+  assert.equal(propsOf(page.get('acc-terms')).href, 'https://app.example.test/legal/terms')
+  assert.ok(propsOf(page.get('acc-terms')).rel === 'noopener noreferrer' && page.get('acc-privacy') === null && page.get('acc-support') === null, 'only what is published, opened apart')
+  await page.close()
+  // What the devices run and when: the app by its name, a browser by its own, « last used » not said of this one.
+  world.answers = { '/account': { ...full, devices: { total: 2, list: [{ kind: 'device', label: 'Study laptop', client: 'dsh', last_used_at: new Date().toISOString(), created_at: '2020-11-26T10:00:00Z', current: true }, { kind: 'browser', label: 'Browser', client: 'web', last_used_at: new Date().toISOString(), created_at: '2020-11-20T10:00:00Z', current: false }] } } }
+  page = await draw(MyAccount)
+  assert.ok(htmlDe(page.get('acc-device-0')).includes('Kybernos app · signed in 26 Nov 2020<') , 'this device: the app, since when, and no « last used »')
+  assert.ok(htmlDe(page.get('acc-device-1')).includes('Web browser') && htmlDe(page.get('acc-device-1')).includes('Signed in 20 Nov 2020 · last used today') && !htmlDe(page.get('acc-device-1')).includes('web ·'))
+  await page.close()
+  // An older server says neither whether there is a password nor a second factor, and the plan or the list may not be read: nothing is stated.
+  world.answers = { '/account': { ...full, profile: { ...full.profile, mfa: null, has_password: null }, plan: null, devices: null } }
+  page = await draw(MyAccount)
+  html = page.html()
+  assert.ok(!html.includes('no password') && !html.includes('>Off.') && !html.includes('>On.<') && html.includes('Your plan could not be read.') && html.includes('The list could not be read.'), 'nothing is stated that the server did not say')
+  assert.ok(htmlDe(page.get('acc-plan-open')).includes('Manage'), 'an unknown plan is not offered an upgrade')
+  await page.close()
+  assert.ok(!world.calls.some((c) => /\/(memory|referral)\b/.test(c) && !c.includes('/account/')), 'the page reads its own route and the server\'s documents only')
+
+  // Referral: an offer that runs, the code and the link, the people, the box.
+  const card = { code: 'ABCD2345', share_url: 'https://app.example.test/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: '2026-12-31T12:00:00Z' }, redeemed: 2, earned_usd: '10', people: [{ at: '2026-11-12T10:00:00Z', who: 'm***@g***.com', reward_usd: '5' }], referred: false, can_redeem: true, cannot_redeem: null, people_left: 8 }
+  const answer = (c) => ({ '/account/referral': { ok: true, connected: true, card: c } })
+  world.answers = answer(card)
+  page = await draw(Referral)
+  html = page.html()
+  assert.ok(html.includes('You and the person you invite may each get $5.00 of budget') && html.includes('Limits apply.') && html.includes('Up to 8 more people') && html.includes('The budget lasts 90 days. The offer runs until 31 December 2026.'), 'the offer, said as « may », with its limits')
+  assert.ok(htmlDe(page.get('rfp-code')).includes('ABCD2345'), 'the code')
+  assert.ok(htmlDe(page.get('rfp-link')).includes(card.share_url), 'the link')
+  assert.ok(html.includes('2 people used it · $10.00 of budget earned.') && html.includes('m***@g***.com') && html.includes('$5.00') && html.includes('and 1 more'), 'what it brought')
+  assert.ok(page.get('rfp-have') !== null, 'the box, since the server says this account may use a code')
+  // « Copied » only when the browser said so.
+  pluginNavigator.clipboard = { writeText: async () => { throw new Error('refused') } }
+  await click(page, 'rfp-copy-code')
+  assert.ok(world.toasts.at(-1).startsWith('Copying did not work here.'), 'a refused copy is not called a copy')
+  const copied = []
+  pluginNavigator.clipboard = { writeText: async (v) => { copied.push(v) } }
+  await click(page, 'rfp-copy-link')
+  assert.deepEqual([copied, world.toasts.at(-1)], [[card.share_url], 'Your link is copied.'])
+  pluginNavigator.clipboard = realClipboard
+  // A code: typed, sent once, answered under the box; a refusal that settles nothing leaves the box.
+  const type = async (value) => { await act(async () => { propsOf(page.get('rfp-field')).onChange({ target: { value } }); await new Promise((r) => setTimeout(r, 0)) }) }
+  const send = async () => { await act(async () => { propsOf(page.get('rfp-have')).onSubmit({ preventDefault () {} }); await new Promise((r) => setTimeout(r, 30)) }) }
+  world.calls.length = 0
+  await send()
+  assert.ok(page.html().includes('Type the code first.') && world.calls.length === 0, 'an empty box is not sent')
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'invalid_code' } }
+  await type('  wxyz6789 ')
+  await send()
+  assert.deepEqual(world.calls.filter((c) => c.startsWith('POST')), ['POST /account/redeem {"code":"wxyz6789"}'])
+  assert.ok(htmlDe(page.get('rfp-said')).includes('That code cannot be used.') && page.get('rfp-have') !== null, 'a code that cannot be used: said under the box, which stays')
+  // Accepted: said above the page, the card is read again and the box is gone even if a stale card still offers it.
+  world.answers = { ...answer(card), '/account/redeem': { ok: true, reward_usd: '5', valid_until: null } }
+  world.calls.length = 0
+  await send()
+  assert.ok(htmlDe(page.get('rfp-done')).includes('The code was accepted') && htmlDe(page.get('rfp-answer')).includes('$5.00 of budget was added to your account') && htmlDe(page.get('rfp-answer')).includes('The budget does not expire.'))
+  assert.equal(page.get('rfp-have'), null, 'one code per account: the box is not offered again')
+  assert.ok(world.calls.includes('GET /account/referral'), 'the card is read again')
+  await page.close()
+  // An answer that settles things for the account closes the box, whatever the card read afterwards says.
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'not_new' } }
+  page = await draw(Referral)
+  await type('WXYZ6789')
+  await send()
+  assert.ok(htmlDe(page.get('rfp-answer')).includes('this account is past that') && page.get('rfp-have') === null, 'settled: said above, no box')
+  await page.close()
+  // A server that wants the browser, and an answer nobody understands.
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'browser' }, '/console/link': { ok: true, opened: true } }
+  page = await draw(Referral)
+  await type('WXYZ6789')
+  await send()
+  assert.ok(page.get('rfp-web') !== null, 'the web page is offered')
+  world.calls.length = 0
+  await click(page, 'rfp-web')
+  assert.deepEqual(world.calls, ['POST /console/link {"section":"referral","open":true}'])
+  world.answers = { ...answer(card), '/account/redeem': { ok: false, error: 'unknown' } }
+  await send()
+  assert.ok(htmlDe(page.get('rfp-said')).includes('we cannot tell whether the code was used'))
+  await page.close()
+  // A code at its cap promises nothing; between two offers the page says so in words and shows no code of its own; a referred account is told, with no box.
+  world.answers = answer({ ...card, people_left: 0, can_redeem: false, cannot_redeem: 'cap' })
+  page = await draw(Referral)
+  html = page.html()
+  assert.ok(html.includes('Using your code earns nothing at the moment.') && !html.includes('may each get') && page.get('rfp-limits') === null && page.get('rfp-have') === null, 'a code at its cap: no promise')
+  await page.close()
+  world.answers = answer({ ...card, offer: null, redeemed: 0, earned_usd: '0', people: [], can_redeem: false, cannot_redeem: 'no_offer', people_left: null })
+  page = await draw(Referral)
+  assert.ok(page.get('rfp-quiet') !== null && page.get('rfp-code') === null && page.get('rfp-have') === null && page.html().includes('No referral offer can be used right now'), 'nothing to offer: said, never blank')
+  await page.close()
+  world.answers = answer({ ...card, referred: true, can_redeem: false, cannot_redeem: 'already_referred' })
+  page = await draw(Referral)
+  assert.ok(page.get('rfp-referred') !== null && page.get('rfp-have') === null)
+  await page.close()
+  world.answers = { '/account/referral': { ok: false, connected: true, error: 'invalid_card' } }
+  page = await draw(Referral)
+  assert.ok(page.html().includes('Your referral code could not be loaded') && page.get('acc-retry') !== null, 'a card with holes is an error, never a page with holes')
+  await page.close()
+  // A count of 1 in a translated language: the pack's own « 1 » row, never the name of the key.
+  {
+    const ready = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', 'es.pack.json'), 'utf8')).kb
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'kybernos.i18n.es' ? JSON.stringify(ready) : null), setItem () {}, removeItem () {} } })
+    globalThis.window.__KB_LANG_RESOLVE__ = () => 'es'
+    world.answers = answer({ ...card, offer: { ...card.offer, valid_days: 1 }, people_left: 1, redeemed: 1 })
+    page = await draw(Referral)
+    html = page.html()
+    assert.ok(!/rfp[A-Za-z]+1/.test(html.replace(/<[^>]*>/g, ' ')), 'no key name on screen: ' + html.replace(/<[^>]*>/g, ' ').match(/rfp[A-Za-z]+1/g))
+    for (const key of ['rfpValid1', 'rfpCap1']) assert.ok(html.includes(ready['cloud.' + key]), 'the Spanish row ' + key)
+    assert.ok(html.includes(ready['cloud.rfpUsed1'].replace('{amount}', '10,00')) || html.includes(ready['cloud.rfpUsed1'].split('{amount}')[0]), 'the Spanish row rfpUsed1')
+    await page.close()
+    delete globalThis.window.__KB_LANG_RESOLVE__
+    if (before === undefined) delete globalThis.localStorage
+    else Object.defineProperty(globalThis, 'localStorage', before)
+  }
+  doc.body.appendChild = bodyAppend
+  delete doc.querySelector
+  globalThis.window.setTimeout = winTimer
+  globalThis.fetch = realFetch
+}
+ok('pages « My account » et « Referral » : deconnecte, serveur muet nomme, faits du serveur seulement, boutons ↗ par le lien de console, copie, code (refus, accepte, regle, navigateur), offre au plafond, rien a offrir')
+
 // « Teams settings » is a NAMED entry of the account menu. It opens the app's plan page for the active team in the person's browser, signed in (the console link,
 // asked of the host, which opens the system browser). No frame, no bridge to the core, no local page.
 assert.ok(source.includes("entree('space-settings', h(BuildingIcon, { size: 18 }), t('menuTeamsSettings'), props.onSpace, { ext: true })"),
@@ -795,7 +1056,9 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
 {
   const m = source.match(/\/\/ <space-face:begin>[\s\S]*?\/\/ <space-face:end>/)
   assert.ok(m !== null, 'the workspace face is a marked block')
-  const face = new Function(m[0] + '\nreturn { espaceVue, espaceActifVue, planDeEspace, planNameOf, extraFaceOf, initiales }')()
+  const share = source.match(/\/\/ <share-said>[\s\S]*?\/\/ <\/share-said>/)
+  assert.ok(share !== null, 'the share helper is a marked block')
+  const face = new Function(share[0] + '\n' + m[0] + '\nreturn { espaceVue, espaceActifVue, planDeEspace, planNameOf, extraFaceOf, initiales }')()
   const dict = { wsPersonal: 'Personal', spaceTitle: 'Team', planNone: 'No plan', none: '—' }
   const t = (k) => dict[k] !== undefined ? dict[k] : k
   const personal = { id: 'p', name: 'My workspace', personal: true }
@@ -808,27 +1071,29 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   assert.deepEqual(face.espaceActifVue({ workspaces: [] }, t), { name: 'Team', initials: 'TE' }, 'no workspace known: « Team »')
   // The old call sites that cut the initials from the server's raw name (the list said MW next to a card that said PE) must not come back.
   assert.equal(/initiales\(w && w\.name/.test(source), false, 'no list cuts initials from the raw name')
-  assert.equal((source.match(/initiales\(/g) || []).length, 2, 'initiales() is called by the one source only (espaceVue, and the « Team » fallback of espaceActifVue)')
+  // A workspace's face comes from one source (espaceVue, and the « Team » fallback of espaceActifVue). The only other call is the PERSON's avatar on « My account ».
+  assert.equal((source.match(/initiales\(/g) || []).length, 3, 'initiales() is called by the one source of a workspace\'s face, and for the person on « My account »')
+  assert.ok(source.includes('initiales(profile.name, profile.email)'), 'the third call is the person\'s, from their own name and address')
   // The plan slot: a team with no plan says so (it is neither « Free » nor an unknown « — »).
   assert.equal(face.planNameOf({ space_plan: { key: 'none', label: null } }, { plan: 'free' }, t), 'No plan', 'no plan at all: said, not « — » and not the account\'s « free »')
   assert.equal(face.planDeEspace({ space_plan: { key: 'none', label: null } }, {}).none, true)
   assert.equal(face.planDeEspace({ space_plan: { key: 'free', label: 'Free' } }, {}).none, false)
-  assert.equal(face.planNameOf({ space_plan: { key: 'free', label: 'Free' } }, {}, t), 'Free')
+  assert.equal(face.planNameOf({ space_plan: { key: 'free', label: 'Free' } }, {}, t), 'paFree', '« Free » is said in the person’s language, whatever the server wrote')
   assert.equal(face.planNameOf({ space_plan: { key: 'solo', label: 'solo Studio' } }, {}, t), 'Solo Studio')
   assert.equal(face.planNameOf({}, {}, t), '—', 'unknown stays « — »')
   assert.equal(face.planNameOf({}, { plan: 'team' }, t), 'Team', 'no read of the space: the account\'s word, as before')
   ok('one source for a workspace\'s name and initials (Personal/PE in the card, the menu and both lists) and for its plan (« No plan » for a team without one)')
 
   // The member's own extra budget (kybernos-server ADR 0066): the account card's row, from the plan route's line. Nothing is drawn where the plan carries none.
-  const words = { extraNone: 'None', extraValue: '{used} used of {cap} · {left} left', extraHint: 'Models {models} · Cloud {cloud} · Connectors {connectors}' }
+  const words = { extraNone: 'None', extraShare: '{pct} used of {cap} · {left} left', extraShareHint: 'Used: Models {models} · Cloud {cloud} · Connectors {connectors}', pctSaid: '{pct}%' }
   const tx = (k) => words[k] !== undefined ? words[k] : k
   assert.equal(face.extraFaceOf(undefined, tx), null, 'an older server or a personal space: no row')
   assert.equal(face.extraFaceOf(null, tx), null)
   assert.deepEqual(face.extraFaceOf({ cap_usd: '12.50', used_usd: '4.00', left_usd: '8.50', source: 'member', used_by_pot: { models: '3.00', cloud: '1.00', connectors: '0.00' } }, tx),
-    { value: '$4.00 used of $12.50 · $8.50 left', hint: 'Models $3.00 · Cloud $1.00 · Connectors $0.00' })
-  assert.equal(face.extraFaceOf({ cap_usd: '0.00', used_usd: '0.00', left_usd: '0.00', source: 'none', used_by_pot: {} }, tx).value, 'None', 'a cap of 0 is the default and is said as « none »')
-  assert.equal(face.extraFaceOf({ cap_usd: '5.00', used_usd: '5.00', left_usd: '0.00', source: 'everyone' }, tx).hint, 'Models $0.00 · Cloud $0.00 · Connectors $0.00', 'no breakdown given: zeros, never a crash')
-  for (const k of ['extra', 'extraNone', 'extraValue', 'extraHint']) assert.equal((source.match(new RegExp('\\n        ' + k + ': '.replace(/ /g, ' '), 'g')) || []).length, 2, k + ' exists in English and in French')
+    { value: '32% used of $12.50 · $8.50 left', hint: 'Used: Models 24% · Cloud 8% · Connectors 0%' }, 'what is used is a share of the cap; the cap and what is left are money')
+  assert.deepEqual(face.extraFaceOf({ cap_usd: '0.00', used_usd: '0.00', left_usd: '0.00', source: 'none', used_by_pot: {} }, tx), { value: 'None', hint: 'Used: Models — · Cloud — · Connectors —' }, 'a cap of 0 is the default and is said as « none »; nothing to divide by is « — »')
+  assert.equal(face.extraFaceOf({ cap_usd: '5.00', used_usd: '5.00', left_usd: '0.00', source: 'everyone' }, tx).hint, 'Used: Models 0% · Cloud 0% · Connectors 0%', 'no breakdown given: zeros, never a crash')
+  for (const k of ['extra', 'extraNone', 'extraShare', 'extraShareHint', 'pctSaid']) assert.equal((source.match(new RegExp('\\n        ' + k + ': '.replace(/ /g, ' '), 'g')) || []).length, 2, k + ' exists in English and in French')
   assert.ok(/h\(ExtraRow, \{ extra: st\.space_plan !== undefined && st\.space_plan !== null \? st\.space_plan\.extra : null \}\)/.test(source), 'the account card draws the row right after the plan')
   ok('the account card tells the member\'s extra budget (figure, « none » for the default 0, per-pot hint) and draws nothing where the plan carries none')
 }
@@ -1577,7 +1842,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   globalThis.window.clearTimeout = clearTimeout
   // The menu measures itself to place its side panel, and takes focus: the minimal DOM gets the few methods that need.
   const realCreate = doc.createElement
-  doc.createElement = () => Object.assign(realCreate(), { getBoundingClientRect: () => ({ left: 0, top: 0, right: 220, width: 220, height: 300 }), getClientRects: () => [], contains: () => false, focus () {}, querySelectorAll: () => [] })
+  doc.createElement = () => Object.assign(realCreate(), { getBoundingClientRect: () => ({ left: 0, top: 0, right: 220, width: 220, height: 300, bottom: 300 }), getClientRects: () => [], contains: () => false, focus () {}, querySelectorAll: () => [] })
   globalThis.window.innerWidth = 1400
   const settle = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
   const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
@@ -1734,6 +1999,62 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     await act(async () => { await press(find(fm, byKb('menu-plan-cta'))) })
     await act(async () => { free.root.unmount() })
     ok('carte du plan par role : membre = barre Equipe + les siennes (5 h, 7 j), admin = + Manage, + Add credits quand le pot est plein ; perso gratuit = Upgrade, ni ligne de quota ni jauge ; ambre des 75 %, heure de retour seulement quand c\'est plein')
+  }
+
+  // 2 bis. The Language row: the current language by its own name; a submenu beside the menu on a wide screen, the Language plugin's sheet on a narrow one; no row without that plugin.
+  {
+    const FakeList = (props) => createElement('button', { type: 'button', 'data-kb': 'fake-languages', 'data-wide': String(props.wide), onClick: props.onClose })
+    const asked = []
+    const seam = { version: 1, current: () => ({ id: 'en', name: 'English' }), List: FakeList, open: (page) => { asked.push(page); return true } }
+    const kept = globalThis.window.matchMedia
+    for (const [who, status] of [['signed in', stateOf(1, 'admin', 'p')], ['signed out', { ok: true, connected: false, status: 'none' }]]) {
+      world.status = status
+      world.quota = null
+      world.summary = null
+      doc.body.childNodes.length = 0
+      const inPage = (el, kb) => find(el, byKb(kb)) || find(doc.body, byKb(kb))
+      delete globalThis.window.__KB_LANG_PICKER__
+      let foot = await draw()
+      await open(foot.el)
+      assert.ok(inPage(foot.el, 'menu-settings') !== null, who + ': the menu is open')
+      assert.equal(inPage(foot.el, 'menu-language'), null, who + ': no Language plugin, no row')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+      // a wide screen
+      globalThis.window.__KB_LANG_PICKER__ = seam
+      globalThis.window.matchMedia = () => ({ matches: false, addEventListener () {}, removeEventListener () {} })
+      foot = await draw()
+      await open(foot.el)
+      let row = inPage(foot.el, 'menu-language')
+      assert.ok(row !== null && htmlDe(row).includes('>Language<') && htmlDe(row).includes('>English<'), who + ': the row says the language in use')
+      await press(row)
+      await settle()
+      const list = inPage(foot.el, 'fake-languages')
+      assert.ok(inPage(foot.el, 'language-submenu') !== null && list !== null && list.attributes['data-wide'] === 'true', who + ': a submenu with the plugin’s list')
+      assert.deepEqual(asked, [], who + ': no sheet on a wide screen')
+      await press(list)
+      await settle()
+      assert.equal(inPage(foot.el, 'language-submenu'), null, who + ': a choice shuts it')
+      assert.equal(inPage(foot.el, 'menu-settings'), null, who + ': and the menu with it')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+      // a narrow one
+      globalThis.window.matchMedia = () => ({ matches: true, addEventListener () {}, removeEventListener () {} })
+      foot = await draw()
+      await open(foot.el)
+      row = inPage(foot.el, 'menu-language')
+      await press(row)
+      await settle()
+      assert.deepEqual(asked.splice(0), ['list'], who + ': the sheet, on its list')
+      assert.equal(inPage(foot.el, 'language-submenu'), null)
+      assert.equal(inPage(foot.el, 'menu-settings'), null, who + ': the menu is closed first')
+      await act(async () => { foot.root.unmount() })
+      doc.body.childNodes.length = 0
+    }
+    delete globalThis.window.__KB_LANG_PICKER__
+    if (kept === undefined) delete globalThis.window.matchMedia
+    else globalThis.window.matchMedia = kept
+    ok('menu du compte : la ligne Language dit la langue en cours ; sous-menu sur grand ecran, feuille sur petit ecran ; pas de ligne sans le plugin Language (connecte et non connecte)')
   }
 
   // 3. Choosing a team opens that team's own DSH in a window of its own (docs/dev/team-profiles-cadrage.md): the card says « Starting… » while it starts, the window is named after the team,
@@ -1914,7 +2235,8 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
       const where = count > 3 ? find(doc.body, byClass('kbfp-sub')) : menu
       await press(find(where, byKb('space-join')))
       await settle()
-      return find(el, byKb('join-team'))
+      // The dialog is drawn on <body> (client.js `onBody`), not inside the footer.
+      return find(doc.body, byKb('join-team'))
     }
     const noteOf = (el) => { const n = find(el, byKb('join-note')); return n === null ? null : htmlDe(n) }
 
@@ -1926,7 +2248,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     const rows = findAll(menu, (n) => n.attributes !== undefined && (n.attributes['data-kb'] === 'space-create' || n.attributes['data-kb'] === 'space-join'))
     assert.deepEqual(rows.map((n) => n.attributes['data-kb']), ['space-create', 'space-join'], 'the join row is right under « Create a team »')
     assert.ok(htmlDe(rows[1]).includes('Join with an invitation link'), 'and says what it is')
-    assert.equal(find(foot.el, byKb('join-team')), null, 'nothing is open, nothing was asked of the host by itself')
+    assert.equal(find(doc.body, byKb('join-team')), null, 'nothing is open, nothing was asked of the host by itself')
     assert.equal(world.calls.filter((c) => c.indexOf('/invitation/') >= 0).length, 0)
     await act(async () => { foot.root.unmount() })
     reset(4)
@@ -1946,17 +2268,17 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     assert.ok(card !== null && card.attributes['data-step'] === 'paste', 'the row opens the dialog')
     assert.equal(find(foot.el, byClass('kbfp-menu')), null, 'the menu closes behind it')
     assert.ok(htmlDe(find(card, byKb('join-check'))).includes('disabled'), 'nothing pasted: nothing to check')
-    await typeIn(foot.el, 'hello there')
-    await press(find(foot.el, byKb('join-check')))
+    await typeIn(doc.body, 'hello there')
+    await press(find(doc.body, byKb('join-check')))
     await settle()
-    assert.ok(noteOf(foot.el).includes('neither an invitation link nor its code'), 'junk is said, in words: ' + noteOf(foot.el))
+    assert.ok(noteOf(doc.body).includes('neither an invitation link nor its code'), 'junk is said, in words: ' + noteOf(doc.body))
     assert.equal(world.calls.filter((c) => c.indexOf('/invitation/') >= 0).length, 0, 'junk never reaches the host')
-    await typeIn(foot.el, LINK)
-    assert.equal(noteOf(foot.el), null, 'typing clears the note')
-    await press(find(foot.el, byKb('join-check')))
+    await typeIn(doc.body, LINK)
+    assert.equal(noteOf(doc.body), null, 'typing clears the note')
+    await press(find(doc.body, byKb('join-check')))
     await settle()
     assert.deepEqual(world.bodies.filter((b) => b.path === '/invitation/preview').map((b) => b.body), [{ token: INVITE }], 'the host gets the token and only the token, not the link')
-    card = find(foot.el, byKb('join-team'))
+    card = find(doc.body, byKb('join-team'))
     assert.equal(card.attributes['data-step'], 'preview')
     assert.equal(find(card, byKb('join-who')) !== null && htmlDe(find(card, byKb('join-who'))).includes('Ada Lovelace invited you to join “Studio B” as member.'), true, 'the preview says who invited, the team and the role: ' + htmlDe(card).slice(0, 400))
     assert.ok(htmlDe(find(card, byKb('join-sent-to'))).includes('Sent to dev@example.test.'))
@@ -1970,7 +2292,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     assert.deepEqual(order.slice(0, 3), ['POST /invitation/preview', 'POST /invitation/accept', 'POST /team-dsh/open'], 'accepted, then the team opens in its own DSH: ' + JSON.stringify(order))
     assert.deepEqual(world.bodies.filter((b) => b.path === '/team-dsh/open').map((b) => b.body), [{ workspace_id: 't2' }], 'the team just joined')
     assert.equal(world.calls.filter((c) => c === 'POST /space/active').length, 0, 'the model route of this DSH is not moved')
-    assert.equal(find(foot.el, byKb('join-team')), null, 'the dialog is closed')
+    assert.equal(find(doc.body, byKb('join-team')), null, 'the dialog is closed')
     await settle(900)
     assert.equal(world.opened.length, 1, 'one window opened, named after the team: ' + JSON.stringify(world.opened))
     await act(async () => { foot.root.unmount() })
@@ -1980,10 +2302,10 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     world.inviteAccept = { ok: true, state: {}, joined: { id: 't1', name: 'Acme', role: 'member', plan_key: 'none' } }
     foot = await draw()
     await dialog(foot.el)
-    await typeIn(foot.el, INVITE)
-    await press(find(foot.el, byKb('join-check')))
+    await typeIn(doc.body, INVITE)
+    await press(find(doc.body, byKb('join-check')))
     await settle()
-    await press(find(foot.el, byKb('join-accept')))
+    await press(find(doc.body, byKb('join-accept')))
     await settle(120)
     assert.equal(world.calls.filter((c) => c === 'POST /space/active' || c === 'POST /team-dsh/open').length, 0, 'a team without a plan is not opened')
     const flash = htmlDe(foot.el)
@@ -2010,15 +2332,15 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
       if (step === 'preview') world.invitePreview = answer; else world.inviteAccept = answer
       foot = await draw()
       await dialog(foot.el)
-      await typeIn(foot.el, LINK)
-      await press(find(foot.el, byKb('join-check')))
+      await typeIn(doc.body, LINK)
+      await press(find(doc.body, byKb('join-check')))
       await settle()
-      if (step === 'accept') { await press(find(foot.el, byKb('join-accept'))); await settle(60) }
-      const note = noteOf(foot.el)
+      if (step === 'accept') { await press(find(doc.body, byKb('join-accept'))); await settle(60) }
+      const note = noteOf(doc.body)
       const label = step + ' ' + answer.error + ': '
       assert.ok(note !== null && words.every((w) => note.includes(w)), label + 'the sentence names ' + words.join(', ') + ' -> ' + note)
-      assert.equal(find(foot.el, byKb('join-team')).attributes['data-step'], step === 'preview' ? 'paste' : 'preview', label + 'the dialog stays at the step it was at')
-      const exit = find(foot.el, byKb('join-browser'))
+      assert.equal(find(doc.body, byKb('join-team')).attributes['data-step'], step === 'preview' ? 'paste' : 'preview', label + 'the dialog stays at the step it was at')
+      const exit = find(doc.body, byKb('join-browser'))
       assert.equal(exit !== null, browser, label + (browser ? 'the server\'s own page is offered' : 'no browser exit for a planned refusal'))
       if (browser) assert.equal(exit.attributes.href, 'https://dev.kybernos.app/invitations/accept?token=' + INVITE, label + 'on the ACTIVE server\'s web address, with the token')
       assert.equal(world.calls.filter((c) => c === 'POST /space/active' || c === 'POST /team-dsh/open').length, 0, label + 'nothing was opened')
@@ -2030,20 +2352,20 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     world.invitePreview = { ok: false, error: 'invitation_unusable', status: 404 }
     foot = await draw()
     await dialog(foot.el)
-    await typeIn(foot.el, 'https://other-server.example/invitations/accept?token=' + INVITE)
-    await press(find(foot.el, byKb('join-check')))
+    await typeIn(doc.body, 'https://other-server.example/invitations/accept?token=' + INVITE)
+    await press(find(doc.body, byKb('join-check')))
     await settle()
-    assert.ok(noteOf(foot.el).includes('This link comes from other-server.example; your active server is dev.kybernos.app.'), 'a link from another server says so: ' + noteOf(foot.el))
+    assert.ok(noteOf(doc.body).includes('This link comes from other-server.example; your active server is dev.kybernos.app.'), 'a link from another server says so: ' + noteOf(doc.body))
     assert.deepEqual(world.bodies.filter((b) => b.path === '/invitation/preview').map((b) => b.body), [{ token: INVITE }], 'still only the token goes to the host')
     await act(async () => { foot.root.unmount() })
     reset(2)
     world.invitePreview = { ok: true, preview: { ...PREVIEW.preview, email: 'someone.else@example.test', inviter: null, role: 'admin' } }
     foot = await draw()
     await dialog(foot.el)
-    await typeIn(foot.el, INVITE)
-    await press(find(foot.el, byKb('join-check')))
+    await typeIn(doc.body, INVITE)
+    await press(find(doc.body, byKb('join-check')))
     await settle()
-    card = find(foot.el, byKb('join-team'))
+    card = find(doc.body, byKb('join-team'))
     assert.ok(htmlDe(find(card, byKb('join-who'))).includes('You were invited to join “Studio B” as admin.'), 'no inviter: the sentence without a name')
     assert.ok(find(card, byKb('join-mismatch')) !== null && htmlDe(find(card, byKb('join-mismatch'))).includes('someone.else@example.test') && htmlDe(find(card, byKb('join-mismatch'))).includes('dev@example.test'), 'an invitation sent to another address says which one')
     assert.equal(htmlDe(find(card, byKb('join-accept'))).includes('disabled'), false, 'the server decides: the button stays')
@@ -2067,8 +2389,8 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
       await open(foot.el)
       await press(find(find(foot.el, byClass('kbfp-menu')), byKb('space-create')))
       await settle()
-      await act(async () => { propsOf(find(foot.el, byClass('kbc-input'))).onChange({ target: { value: 'Acme' } }); await new Promise((r) => setTimeout(r, 0)) })
-      await press(find(foot.el, byClass('kbc-btn-primary')))
+      await act(async () => { propsOf(find(doc.body, byClass('kbc-input'))).onChange({ target: { value: 'Acme' } }); await new Promise((r) => setTimeout(r, 0)) })
+      await press(find(doc.body, byClass('kbc-btn-primary')))
       await settle(300)
     }
 

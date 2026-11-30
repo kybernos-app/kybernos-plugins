@@ -76,9 +76,12 @@ try {
   console.log('kybernos-call admin: what the settings page reads and changes')
   const store = createStore({ dshHome: async () => home, now: () => '2026-10-08T12:00:00.000Z' })
   const cloneCalls = []
+  const cloneCookies = []
+  // The machine's browser-session secret, as DSH keeps it: the host signs its own loopback sign-in with it.
+  writeFileSync(join(home, '.credentials.yaml'), 'client-connection/browser-session:\n  secret: ' + Buffer.alloc(32, 7).toString('base64url') + '\n')
   const sample = Buffer.from('RIFF....WAVEfmt fake audio')
   // the app's own route that serves a kept recording
-  const core = createServer((req, res) => { cloneCalls.push(req.url); if (req.url.includes('voiceId=v-missing')) { res.writeHead(404); res.end(); return } res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(sample) })
+  const core = createServer((req, res) => { cloneCalls.push(req.url); cloneCookies.push(req.headers.cookie); if (req.url.includes('voiceId=v-missing')) { res.writeHead(404); res.end(); return } res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(sample) })
   await new Promise((resolve) => core.listen(0, '127.0.0.1', resolve))
   const providerCalls = []
   const providerServices = {
@@ -158,6 +161,7 @@ try {
   c = await admin.cloneSample({ rootId: 'root-1', voiceId: 'v-1abc', name: 'Claire' })
   assert.deepEqual(c, { ok: true, remote: { provider: 'elevenlabs', id: 'RemoteVoice777' }, requiresVerification: false })
   assert.match(cloneCalls[cloneCalls.length - 1], /^\/kybernos\/voice-sample-audio\?rootId=root-1&voiceId=v-1abc$/)
+  assert.match(String(cloneCookies[cloneCookies.length - 1]), /^dsh-auth-[A-Za-z0-9_-]+=v1\./, 'DSH 0.2.3-alpha.2 and later ask for a session on that route')
   assert.equal(providerCalls[0].key, 'xi_good_key')
   assert.equal(providerCalls[0].name, 'Kybernos · Claire')
   assert.equal(providerCalls[0].sample.mime, 'audio/wav')

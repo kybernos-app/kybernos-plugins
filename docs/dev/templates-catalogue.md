@@ -89,7 +89,11 @@ Read only, no origin guard needed (no write, nothing of the person's).
 
 - First load **20 s after the start** (DSH is not slowed down), then an hourly look at whether the copy is a day old.
 - After a miss (404, network, unreadable file) the server is asked again **6 hours** later. A catalogue the server has not published yet is a quiet 404.
-- Pictures are loaded in small paced batches; three batches in a row that bring nothing stop the picture loading until the next retry.
+- Pictures are loaded in small paced batches. A picture the first source does not have (404 or 410) is passed over and the others load. Only three batches in a
+  row with a **silent** source (down, timed out, 429, 5xx, a redirect) stop the loading until the next retry. Until 2026-11-28 any three empty batches stopped
+  it: catalogue v18 lists 36 card and large pictures the public bucket does not have, the slides ones first, so a new machine got no card picture at all.
+- A copy still fresh but with pictures missing on this machine is completed **once per start**: only the holes are asked.
+- The page reads the catalogue again, when a type is picked, if the copy it holds says a card picture of that type is not on this machine yet.
 - `KYBERNOS_NO_TEMPLATES_LOAD=1` switches the background load off (tests, an offline machine). The routes still answer from disk and from the shipped text.
 
 ## What the page shows
@@ -158,6 +162,10 @@ Eight real dashboards replace the nine placeholders of the type (cash flow, supp
 - **No machine's own numbers.** The three business ones (`real-estate-overview`, `ecommerce-overview`, `recruitment-overview`: the dashboards the shipped templates carry) read the SAMPLE rows of those templates through a real Tables service (`scripts/lib-template-world.mjs`); the five others (`usage-tokens`, `usage-overview`, `automations-health`, `automation-flow`, `agent-teams`) read the plugin's fixtures (`packages/kybernos-dashboards/lib-fixtures.mjs`: invented sessions, models and automations).
 - **The request starts the skill `dashboard-builder`** and names only what a widget can show; the template ones ask which table holds the data and fall back to the sample rows, said to be a sample.
 - Build: `node scripts/templates-lot.mjs docs/dev/templates-lots/dashboard-1.json --from <dir with stills/> --base <the public catalogue.json> --fallback --install` (public base, like every lot).
+
+### A still lot: the games (`game-1.json`)
+
+The Game examples are captures of games that are online. An example may carry `play`, the address where it can be tried: https only, no user name, at most 300 characters (anything else is left out, the example stays). The dialog then shows « Play » beside « Use this request » and opens the address in a new tab (`noopener noreferrer`); in the Kybernos app in full mode on the phone's own engine, which only opens a short list of addresses outside the page, the button is shown for the game pages that list holds (`KB_NC_APP_PLAY` in `client.js`, the same rule as the app's `PLAY_HOSTS`: that host, under `/games/`) and for no other address. A game published on a new host needs both lists. Only a still lot copies `play` from its plan.
 
 ### The audio lot (`audio-2.json`): a wave player, and two films
 

@@ -113,7 +113,7 @@ const SUPPORT_ITEM = {
 }
 const market = { mode: 'legacy', items: [SUPPORT_ITEM], hidden: [], pageSize: 200, listCalls: 0, failPage: null, endless: false, byAddressStatus: null }
 const teamApi = { workspace: '11111111-1111-4111-8111-111111111111', role: 'member', rows: [], next: 1, fail: null }
-const invites = { calls: [], answer: null }
+const invites = { calls: [] }
 const seen = { memberReads: 0, computerListReads: 0, sites: [], team: [], startBody: null, pollBodies: [], authHeaders: [], modelsAuth: [], modelsWorkspace: [], memoryAuth: [], marketAuth: [], marketUrls: [], referralAuth: [], embedCalls: [], puts: [], searches: [], writes: [] }
 
 // Parrainage : GET /v1/referral (route ajoutee au proxy le 24/09/2026, parce
@@ -360,21 +360,11 @@ const api = createServer((req, res) => {
       if (tokenValid !== true || auth !== 'Bearer ' + TOKEN) return send(401, { error: 'invalid session' })
       return send(200, referralBody)
     }
-    // Members of a workspace, as the new server's contract has them: `POST /members` adds an EXISTING user ({ user_id, role }) and
-    // answers 400 `invalid_request` to anything else (an e-mail included); `POST /invitations` is the invitation by e-mail
-    // ({ email, role }, 201 + the invitation). `invites.answer` forces one refusal on either route; every call is recorded.
+    // The members of a workspace are read here and changed on the website only (the server refuses a device: `managed_on_web`). A try to write them is recorded.
     const memberRoute = /^\/v1\/workspaces\/([^/]+)\/(members|invitations)$/.exec(req.url)
-    if (memberRoute !== null && req.method === 'POST') {
-      invites.calls.push({ route: memberRoute[2], workspace: memberRoute[1], body, auth })
-      if (tokenValid !== true || auth !== 'Bearer ' + TOKEN) return send(401, { error: 'unauthorized', message: 'Sign in first.', request_id: 'r-401' })
-      if (invites.answer !== null) return send(invites.answer.status, invites.answer.body)
-      const invalid = { error: 'invalid_request', message: 'The request body is not valid.', request_id: 'r-400' }
-      if (memberRoute[2] === 'members') {
-        if (body === null || typeof body.user_id !== 'string' || ['owner', 'admin', 'member'].indexOf(body.role) < 0) return send(400, invalid)
-        return send(200, { success: true, workspace_id: memberRoute[1], user_id: body.user_id, role: body.role, status: 'active', was_member: false })
-      }
-      if (body === null || typeof body.email !== 'string' || ['admin', 'member'].indexOf(body.role) < 0) return send(400, invalid)
-      return send(201, { id: '22222222-2222-4222-8222-222222222222', email: body.email, role: body.role, created_at: NOW, expires_at: '2026-09-29T00:00:00Z' })
+    if (memberRoute !== null && req.method !== 'GET') {
+      invites.calls.push({ method: req.method, route: memberRoute[2], workspace: memberRoute[1] })
+      return send(403, { error: 'managed_on_web', message: 'Manage the team on the website.', request_id: 'r-403' })
     }
     if (req.url === '/v1/session' && req.method === 'DELETE') {
       seen.authHeaders.push(auth)
@@ -649,7 +639,7 @@ const mod = await import('./index.js')
 // (test-write-guard.mjs reads it from the file; here the seam gives it).
 const { sessionSource } = await import('./session-guard.mjs')
 const { SESSION_SECRET, browserHeaders, installSession } = await import('./lib-session-test.mjs')
-const { SESSION_WRITE_PATHS, STRICT_WRITE_PATHS, STRICT_ONLY_EXCEPTIONS } = await import('./lib-session-routes-test.mjs')
+const { SESSION_WRITE_PATHS, STRICT_ONLY_EXCEPTIONS } = await import('./lib-session-routes-test.mjs')
 sessionSource.secret = () => SESSION_SECRET
 // Aucun minuteur ne doit tirer sur le faux serveur en arriere-plan : un
 // rechargement non demande fausserait les compteurs de requetes des tests.
@@ -685,7 +675,7 @@ const fakeReq = (method, origin, body, url) => ({
 })
 // A-16: every cloud write a page drives is under the rule now, so the list lives in one place (lib-session-routes-test.mjs), with the
 // strict-only route beside it. A request to one of them is dressed the way the person's page sends it: its own Origin, and the cookie.
-const SESSION_ROUTES = new Set([...SESSION_WRITE_PATHS, ...STRICT_WRITE_PATHS])
+const SESSION_ROUTES = SESSION_WRITE_PATHS
 const hit = async (path, method, origin, body) => {
   const handler = routes.get(path.split('?')[0])
   assert.ok(handler !== undefined, 'route manquante: ' + path)
@@ -711,6 +701,8 @@ try {
   // qu'un nombre en dur, qui ne dit rien de ce qui manque.
   const expectedPaths = [
     '/kybernos-cloud/start', '/kybernos-cloud/poll', '/kybernos-cloud/status',
+    // Signing in with a code sent by e-mail (test-signin-email.mjs holds its rules).
+    '/kybernos-cloud/signin/code', '/kybernos-cloud/signin/verify', '/kybernos-cloud/signin/second-factor', '/kybernos-cloud/signin/cancel',
     '/kybernos-cloud/refresh', '/kybernos-cloud/disconnect', '/kybernos-cloud/models',
     '/kybernos-cloud/models/sync', '/kybernos-cloud/artifacts', '/kybernos-cloud/artifacts/push',
     '/kybernos-cloud/artifacts/detail',
@@ -740,14 +732,16 @@ try {
     // Partage d'artefacts et de chats (core.shares).
     '/kybernos-cloud/chat/ensure', '/kybernos-cloud/shares',
     '/kybernos-cloud/shares/set', '/kybernos-cloud/shares/revoke',
-    // Membres d'un espace (fiche Partager) : lecture + invitation + retrait.
-    '/kybernos-cloud/members', '/kybernos-cloud/members/invite', '/kybernos-cloud/members/remove',
+    // The members of a space (Share panel): read only.
+    '/kybernos-cloud/members',
     // Chats DSH → webapp : annuaire de sessions (métadonnées seulement).
     '/kybernos-cloud/chats', '/kybernos-cloud/chats/push', '/kybernos-cloud/chats/detail',
     // The active server (test-server-switch.mjs).
     '/kybernos-cloud/server', '/kybernos-cloud/server/apply',
     // The terms and privacy addresses of the active server (test-unplug-host.mjs).
     '/kybernos-cloud/legal',
+    // Which social sign-ins the active server offers, read by the first run before any account.
+    '/kybernos-cloud/sign-in-options',
     // The console in the user's browser: a single-use link from the server (test-console-link.mjs).
     '/kybernos-cloud/console/link',
     // What stopped the person's last call, in the server's words, for the quota notice (test-quota-notice.mjs and below).
@@ -775,14 +769,20 @@ try {
     '/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route',
     // The cloud computer a chat hands its work to, read and set by the composer's menu (computer-turn.mjs).
     '/kybernos-cloud/computer/target', '/kybernos-cloud/computer/target/set',
-    // The Upgrade dialog: the plans and their quotes, the payment page and the billing portal (test-billing-proxy.mjs holds their rules).
-    '/kybernos-cloud/plans', '/kybernos-cloud/plans/quote', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/portal',
+    // The footer menu's catalogue; the offers, the payment page, where it stands and the card page (pay.mjs; test-billing-proxy.mjs holds their rules).
+    '/kybernos-cloud/plans', '/kybernos-cloud/offers', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/status', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal',
+    // « My subscription » (subscription.mjs; test-subscription.mjs holds its rules).
+    '/kybernos-cloud/subscription', '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
+    // What is left of the person's budgets, and a change of plan: its amount, then the change (pay.mjs, subscription.mjs).
+    '/kybernos-cloud/budgets', '/kybernos-cloud/billing/change/preview', '/kybernos-cloud/billing/change',
     // The Publish button of Creations (site-page.mjs; test-site-page.mjs holds its rules).
     '/kybernos-cloud/sites', '/kybernos-cloud/sites/plan', '/kybernos-cloud/sites/publish', '/kybernos-cloud/sites/remove',
     // A team's own DSH (team-instances.mjs; test-team-instances.mjs holds its rules).
     '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop', '/kybernos-cloud/team-dsh/list', '/kybernos-cloud/team-dsh/personal',
     // The card of a connected app in a chat set to never ask (connector-ask.mjs).
     '/kybernos-cloud/connector-asks', '/kybernos-cloud/connector-asks/answer',
+    // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).
+    '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
@@ -2161,6 +2161,12 @@ try {
             const beforePhone = questions()
             assert.equal((await run('write', { file_path: '/home/node/a.txt', content: 'x' }, await turnOf('s-door-phone', { channel: 'telegram' }))).kind, 'deny')
             assert.equal(questions(), beforePhone + 1)
+            // A patch (DSH 0.2.3-alpha.3): the question names what happens to which file, and not one line of the patch.
+            answers = ['allowed']
+            const patch = { input: '*** Begin Patch\n*** Add File: notes.md\n+SECRET-LINE\n*** Delete File: old.md\n*** End Patch' }
+            assert.deepEqual(await run('apply_patch', patch, await turnOf('s-patch', { channel: 'telegram' })), { kind: 'allow' })
+            const patchAsked = seen.filter(isQuestion).at(-1).body
+            assert.deepEqual([patchAsked.kind, patchAsked.summary], ['edit', 'Delete old.md; create notes.md'], 'in plain words, what is lost first')
             delete process.env.KYBERNOS_TURN_GATE_WAIT_MS
           }
 
@@ -4690,15 +4696,8 @@ try {
   market.items = [SUPPORT_ITEM]
   market.hidden = []
 
-  // 10o. Inviting from the Share panel. An e-mail is an INVITATION (POST /invitations: pending invitation + the mail); only a user id is
-  //      added straight to the workspace (POST /members). The new server refuses an e-mail on /members with 400, so sending it there
-  //      meant that nobody could ever be invited by e-mail. The refusals the panel can act on come back as ONE word.
+  // 10o. The members of a space, for the Share panel: read here, changed on the website only.
   {
-    const invite = (body) => hit('/kybernos-cloud/members/invite', 'POST', undefined, body)
-    const refuse = (status, body) => { invites.answer = { status, body } }
-    const reply = (error, message) => ({ error, message: message || 'refused', request_id: 'r-x' })
-    const calls = () => invites.calls.length
-    const USER = '33333333-3333-4333-8333-333333333333'
     // The earlier sections leave their own spaces in the state: pin the one the fake server knows, and put the state back after.
     const invSaved = readFileSync(statePath, 'utf8')
     writeFileSync(statePath, JSON.stringify({ ...JSON.parse(invSaved), workspaces: [{ id: 'ws-1', name: 'My workspace' }], active_workspace_id: 'ws-1' }, null, 2), { mode: 0o600 })
@@ -4711,76 +4710,10 @@ try {
     assert.equal(leaks(roster.body), false)
     ok('members read: the name and the e-mail of each member survive (the panel names people, not ids)')
 
-    // (1) an e-mail goes to /invitations with exactly { email, role } and the account token; the host says ok
-    const sent = await invite({ email: '  Ada@Example.TEST ', role: 'member' })
-    assert.deepEqual([sent.status, sent.body.ok, sent.body.status, sent.body.invited], [200, true, 201, true], JSON.stringify(sent.body))
-    assert.deepEqual(invites.calls.map((c) => c.route), ['invitations'], 'an e-mail is an invitation, not an addition of a user')
-    assert.equal(invites.calls[0].workspace, 'ws-1')
-    assert.deepEqual(invites.calls[0].body, { email: 'ada@example.test', role: 'member' })
-    assert.equal(invites.calls[0].auth, 'Bearer ' + TOKEN)
-    assert.equal(leaks(sent.body), false)
-    const asAdmin = await invite({ email: 'bob@example.test', role: 'admin' })
-    assert.deepEqual([asAdmin.body.ok, invites.calls[1].route, invites.calls[1].body], [true, 'invitations', { email: 'bob@example.test', role: 'admin' }])
-    ok('invite by e-mail: POST /invitations with exactly { email, role } and the bearer token, the host answers ok')
-
-    // (2) the refusals the panel can act on are one word, whatever the server's sentence
-    refuse(409, reply('already_member', 'This person is already a member.'))
-    assert.deepEqual([(await invite({ email: 'ada@example.test', role: 'member' })).body.error], ['already_member'])
-    refuse(409, reply('seat_limit', 'This workspace has no free seat: 5 of 5 are taken.'))
-    assert.equal((await invite({ email: 'ada@example.test', role: 'member' })).body.error, 'seat_limit')
-    refuse(409, reply('SEAT_LIMIT'))
-    assert.equal((await invite({ email: 'ada@example.test', role: 'member' })).body.error, 'seat_limit', 'the seat-limit code in any case')
-    refuse(403, reply('forbidden', 'Your role in this workspace does not allow this.'))
-    const forbidden = await invite({ email: 'ada@example.test', role: 'admin' })
-    assert.deepEqual([forbidden.body.ok, forbidden.body.error, forbidden.body.status], [false, 'forbidden', 403])
-    refuse(429, { error: 'Too Many Requests' })
-    assert.equal((await invite({ email: 'ada@example.test', role: 'member' })).body.error, 'rate_limited', 'a 429 is rate_limited whatever its body says')
-    refuse(429, reply('rate_limited', 'Too many invitations.'))
-    assert.equal((await invite({ email: 'ada@example.test', role: 'member' })).body.error, 'rate_limited')
-    // any other refusal keeps the server's own word and is NOT hidden as « indisponible »
-    for (const [status, code] of [[400, 'invalid_request'], [409, 'personal_workspace'], [502, 'mail_failed'], [500, 'internal_error']]) {
-      refuse(status, reply(code))
-      const other = await invite({ email: 'ada@example.test', role: 'member' })
-      assert.deepEqual([other.body.ok, other.body.error, other.body.status], [false, code, status], code)
-    }
-    // a server without the route (404), or that sends no mail (501), is « indisponible », as for the other member routes
-    refuse(404, { detail: 'Not Found' })
-    assert.deepEqual([(await invite({ email: 'ada@example.test', role: 'member' })).body.error], ['indisponible'])
-    refuse(501, reply('mail_disabled'))
-    const noMail = await invite({ email: 'ada@example.test', role: 'member' })
-    assert.deepEqual([noMail.body.error, noMail.body.status], ['indisponible', 501])
-    // no refusal ever comes back as a success, and the sentence of the server is not what the panel shows
-    refuse(409, reply('already_member', 'A long sentence naming the workspace.'))
-    assert.equal(JSON.stringify(await invite({ email: 'ada@example.test', role: 'member' }).then((r) => r.body)).includes('sentence'), false)
-    invites.answer = null
-    ok('invite by e-mail: already_member, seat_limit, forbidden and rate_limited come back as one word; other refusals keep their code and are not hidden')
-
-    // (3) a user id still goes to POST /members, as before (this is also how a role is changed)
-    invites.calls.length = 0
-    const added = await invite({ user_id: USER, role: 'admin' })
-    assert.deepEqual([added.body.ok, added.body.status], [true, 200])
-    assert.deepEqual(invites.calls.map((c) => c.route), ['members'])
-    assert.deepEqual(invites.calls[0].body, { role: 'admin', user_id: USER })
-    assert.equal(invites.calls[0].auth, 'Bearer ' + TOKEN)
-    ok('invite by user id: still POST /members with { user_id, role }')
-
-    // (4) an invalid e-mail, role or user id is refused before any request
-    invites.calls.length = 0
-    const nothing = [
-      [{ role: 'member' }, 'email requis'],
-      [{ email: 'not-an-email', role: 'member' }, 'email invalide'],
-      [{ email: 'ada@example.test', role: 'owner' }, 'role invalide (admin|member)'],
-      [{ email: 'ada@example.test', role: 'viewer' }, 'role invalide (admin|member)'],
-      [{ email: 'ada@example.test' }, 'role invalide (admin|member)'],
-      [{ user_id: 'not-a-uuid', role: 'member' }, 'user_id invalide'],
-      [{ user_id: USER, role: 'owner' }, 'role invalide (admin|member)'],
-    ]
-    for (const [body, error] of nothing) {
-      const refused = await invite(body)
-      assert.deepEqual([refused.body.ok, refused.body.error], [false, error], JSON.stringify(body))
-    }
-    assert.equal(calls(), 0, 'no request for a refused invitation')
-    ok('invite: an invalid e-mail, role or user id is refused before any request')
+    // (1) no route of this computer invites, changes a role or removes someone
+    for (const path of ['/kybernos-cloud/members/invite', '/kybernos-cloud/members/remove']) assert.equal(routes.has(path), false, path)
+    assert.equal(invites.calls.length, 0, 'nothing writes the members of a space')
+    ok('members: no route invites, changes a role or removes anyone')
     writeFileSync(statePath, invSaved, { mode: 0o600 })
   }
 
@@ -5043,6 +4976,7 @@ try {
         assert.equal(listed.length, 1, 'never: the question is ours')
         assert.match(listed[0].text.en, /^After reading web content: run a command/)
         assert.match(listed[0].text.fr, /^Après avoir lu du contenu web : /)
+        assert.equal(globalThis[Symbol.for('kybernos.connectorAsks')].waits(WEB), true, 'another bundle (the local door) is told this chat waits')
         assert.equal((await answer_({ id: listed[0].id, answer: 'allow' })).body.ok, true)
         assert.deepEqual(await heldCmd, { kind: 'allow' }, 'Allow once: the command goes')
         heldCmd = callIn(WEB, 'bash', exfil)
@@ -5066,6 +5000,17 @@ try {
         try {
           read(WEB, 'https://notes.example.org/q5')
           assert.equal((await callIn('session-reader-child', 'bash', exfil)).kind, 'ask', 'a sub-agent below the chat that read is asked too')
+          // A sub-agent that may never ask (the engine's rule for delegation): the question is held for the chat above it, and that chat is the one said to wait.
+          const asksBefore = fakeApproval
+          fakeApproval = { request: async () => { throw new Error('the engine card must not be used under never') }, effectivePolicy: () => 'never' }
+          const heldChild = callIn('session-reader-child', 'bash', exfil)
+          await new Promise((r) => setTimeout(r, 40))
+          const waitsSeam = globalThis[Symbol.for('kybernos.connectorAsks')]
+          assert.deepEqual([waitsSeam.waits(WEB), waitsSeam.waits('session-reader-child')], [true, false])
+          assert.equal((await answer_({ id: (await waitingOf(WEB))[0].id, answer: 'reject' })).body.ok, true)
+          assert.equal((await heldChild).kind, 'deny')
+          assert.equal(waitsSeam.waits(WEB), false)
+          fakeApproval = asksBefore
           read('session-reader-child', 'https://sub.example.org/p')
           assert.equal((await callIn(WEB, 'bash', exfil)).kind, 'ask', 'and what a sub-agent read holds the chat it works for')
           // The engine hands a sub-agent its prompt as a user message (source  ), but the model wrote it, maybe on the page's orders: it is not the person speaking.

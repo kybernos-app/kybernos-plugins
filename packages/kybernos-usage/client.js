@@ -51,7 +51,10 @@ window.__ModuleLoader__.load({
         planLimits: ['Limites du plan {name}', '{name} plan limits'],
         planLimitsNoName: ['Limites de ton plan', 'Your plan limits'],
         rolling: ['Fenêtres glissantes : l’usage ancien en sort peu à peu.', 'Rolling windows: older use drops out gradually.'],
-        balance: ['Crédit restant', 'Credit left'],
+        balance: ['Budget ajouté', 'Added budget'],
+        gift: ['Budget offert', 'Free budget'],
+        giftUsed: ['{pct}\u00a0% utilisés', '{pct}% used'],
+        giftOver: ['fini', 'used up'],
         viaPlan: ['Cette session passe par ton plan : elle compte en pourcentage, pas en dollars.', 'This session runs on your plan: it counts as a percentage, not in dollars.'],
         sessionOwn: ['Cette session · {model}', 'This session · {model}'],
         cacheLine: ['{tokens} tokens, dont {pct} lus dans le cache (environ {saved} évités).', '{tokens} tokens, {pct} of them read from the cache (about {saved} saved).'],
@@ -80,11 +83,30 @@ window.__ModuleLoader__.load({
         pillOwn: ['Coût de cette session avec ta clé : {cost}', 'This session’s cost on your key: {cost}'],
 
         pageLead: ['Le serveur compte ton plan Kybernos, en pourcentage. Tes propres clés et tes modèles locaux sont calculés sur cet ordinateur : rien n’est envoyé.', 'The server counts your Kybernos plan, as a percentage. Your own keys and local models are worked out on this computer: nothing is sent.'],
-        planSec: ['Ton plan Kybernos', 'Your Kybernos plan'],
-        planSecSub: ['vu par le serveur', 'as the server sees it'],
-        planSolo: ['Plan {name}', '{name} plan'],
+        limitsTitle: ['Limites d’usage', 'Usage limits'],
+        limitsLead: ['Ton plan limite les modèles Kybernos. Tes propres clés et tes modèles locaux ne comptent pas.', 'Your plan limits Kybernos models. Your own keys and local models do not count.'],
+        updatedNow: ['Mis à jour à l’instant', 'Updated just now'],
+        updatedAgo: ['Mis à jour il y a {n} min', 'Updated {n} min ago'],
+        winHours: ['Fenêtre de {n} h', '{n}-hour window'],
+        winDays: ['Fenêtre de {n} jours', '{n}-day window'],
+        used: ['{pct} utilisé', '{pct} used'],
+        opensAt: ['Rouvre à {at}', 'Opens again at {at}'],
+        opensTomorrow: ['Rouvre demain à {at}', 'Opens again tomorrow at {at}'],
+        opensOn: ['Rouvre {day} à {at}', 'Opens again {day} at {at}'],
+        needMore: ['Besoin de plus ?', 'Need more?'],
+        seePlans: ['Voir les plans', 'See plans'],
+        ownCard: ['Tes clés', 'Your own keys'],
+        ownToday: ['{cost} aujourd’hui', '{cost} today'],
+        ownWeek: ['{cost} sur les 7 derniers jours', '{cost} in the last 7 days'],
+        ownPartial: ['Les modèles sans prix ne sont pas comptés.', 'Models without a price are not counted.'],
+        details: ['Détails', 'Details'],
+        noAllowance: ['aucun quota', 'no allowance'],
+        onCredit: ['budget', 'budget'],
+        onCreditLine: ['Les appels sont payés sur ton budget.', 'Calls are paid from your budget.'],
+        limitNone: ['Ton plan n’a pas de quota propre.', 'Your plan has no allowance of its own.'],
+        limitNoneCap: ['Un plafond fixé dans cette équipe ne te laisse aucun quota.', 'A cap set in this team gives you no allowance.'],
         planConnect: ['Connecte un compte Kybernos pour voir ton plan', 'Sign in to a Kybernos account to see your plan'],
-        planConnectLine: ['Les limites, les crédits et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, credits and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
+        planConnectLine: ['Les limites, les budgets et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, budgets and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
         planUnavailable: ['Le serveur ne répond pas. Les chiffres du plan reviendront avec lui.', 'The server is not answering. The plan’s figures will come back with it.'],
         ownSec: ['Tes clés et modèles locaux', 'Your keys and local models'],
         ownSecSub: ['calculé sur cette machine', 'worked out on this machine'],
@@ -126,7 +148,6 @@ window.__ModuleLoader__.load({
         save: ['Enregistrer', 'Save'],
         saved: ['Enregistré', 'Saved'],
         why: ['Pourquoi deux blocs. Le serveur ne voit que les appels qui passent par lui, et il les compte en pourcentage. Tes clés et tes modèles locaux ne passent pas par lui : seul cet ordinateur peut les chiffrer.', 'Why two blocks. The server only sees calls that go through it, and counts them as a percentage. Your keys and local models do not go through it: only this computer can count them.'],
-        pageName: ['Usage', 'Usage'],
         limitNear: ['{pct} de ta fenêtre de {window} est utilisée.', '{pct} of your {window} window is used.'],
         limitPitch: ['{name} donne {n} fois plus.', '{name} gives you {n} times more.'],
         limitPlans: ['Voir les plans', 'See the plans'],
@@ -167,7 +188,8 @@ window.__ModuleLoader__.load({
       // ── pure helpers (exposed in __test) ──────────────────────────────────────────────────────────────────────
       const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
       const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
-      const decimal = (s) => (lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? s.replace('.', ',') : s)
+      const isFrench = () => lang().slice(0, 2) === 'fr' || lang() === 'kybernos'
+      const decimal = (s) => (isFrench() ? s.replace('.', ',') : s)
       // Money, locale-aware (F23): French writes « 5,64 $ », English writes
       // « $5.64 » — the unit follows the locale, not one fixed layout.
       const fmtMoney = (n) => {
@@ -271,7 +293,8 @@ window.__ModuleLoader__.load({
             backAt = Date.now() + (at - now)
           }
         }
-        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), back, backAt, exhausted: w.exhausted === true, kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
+        // `empty`: a limit of zero. Nothing fills and nothing comes back: such a window is told in words, never as a share used. `cap`: a team's admin set it.
+        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), back, backAt, exhausted: w.exhausted === true, empty: w.empty === true, cap: w.scope === 'team', kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
       }
       /** A window named in a sentence: « 5 h », « 24 h », « 7 jours ». */
       const windowShort = (secs) => (secs <= 48 * 3600 ? L('windowHours', { n: Math.round(secs / 3600) }) : L('windowDays', { n: Math.round(secs / 86400) }))
@@ -284,15 +307,18 @@ window.__ModuleLoader__.load({
       // From this share of a window on, the chip turns amber and the strip under the composer says so (the same 75 % as the account menu and the quota notice).
       const LIMIT_NEAR = 75
       const tone = (pct) => (pct >= 100 ? 'err' : (pct >= LIMIT_NEAR ? 'warn' : 'ok'))
+      /** The windows that have something in them: the only ones with a share to tell. */
+      const filled = (windows) => windows.filter((w) => w.empty !== true)
       /**
        * The window that counts now. Calls are turned away until EVERY used-up window has room again, so among the used-up ones it is the one that opens LAST
        * (the web console and the quota notice name it the same way); with none used up, the busiest (the longer on a tie).
        */
       const bindingWindow = (windows) => {
         if (!Array.isArray(windows) || windows.length === 0) return null
-        const out = windows.filter((w) => w.exhausted === true).sort((a, b) => (b.backAt === null ? 0 : b.backAt) - (a.backAt === null ? 0 : a.backAt) || b.seconds - a.seconds)
+        // A used-up window of nothing never opens, so it comes before any that will.
+        const out = windows.filter((w) => w.exhausted === true).sort((a, b) => (b.empty === true ? 1 : 0) - (a.empty === true ? 1 : 0) || (b.backAt === null ? 0 : b.backAt) - (a.backAt === null ? 0 : a.backAt) || b.seconds - a.seconds)
         if (out.length > 0) return out[0]
-        return windows.slice().sort((a, b) => b.pct - a.pct || b.seconds - a.seconds)[0]
+        return filled(windows).sort((a, b) => b.pct - a.pct || b.seconds - a.seconds)[0] || null
       }
       /** 'out' while calls are turned away, 'near' from LIMIT_NEAR, 'ok' otherwise; null when there is nothing to say (signed out, no plan, payment, no figure). */
       const limitState = (plan) => {
@@ -322,6 +348,20 @@ window.__ModuleLoader__.load({
         if (c.day === null) return L('limitBackAt', { at: c.at })
         return c.day === 'tomorrow' ? L('limitBackTomorrow', { at: c.at }) : L('limitBackOn', { day: c.day, at: c.at })
       }
+      /** The same time on the Usage page: « Opens again at 14:39 », or null when the server gave no time (a window with room has none). */
+      const opensSentence = (w, now) => {
+        if (!isObj(w) || w.backAt === null || w.backAt === undefined) return null
+        const c = clockAt(w.backAt, now)
+        if (c.day === null) return L('opensAt', { at: c.at })
+        return c.day === 'tomorrow' ? L('opensTomorrow', { at: c.at }) : L('opensOn', { day: c.day, at: c.at })
+      }
+      /** A window as a card of the Usage page names it: « 5-hour window », « 30-day window »; a team's shared one says so. */
+      const windowName = (w) => {
+        const name = w.seconds <= 48 * 3600 ? L('winHours', { n: Math.round(w.seconds / 3600) }) : L('winDays', { n: Math.round(w.seconds / 86400) })
+        return w.kind === 'pool' ? L('teamPool', { w: name }) : name
+      }
+      /** A phone's screen is at most 600 px wide: the rule of the phone styles above. */
+      const wideScreen = () => { try { return !(typeof window.matchMedia === 'function' && window.matchMedia('(max-width:600px)').matches) } catch (e) { return true } }
       // The « once per window » line at LIMIT_NEAR is hidden for good by its cross, until that window has gone back under LIMIT_NEAR. Remembered in this browser (the
       // convenience of one person), with a copy in memory for when the browser refuses storage.
       const DISMISS_KEY = 'kybernos-usage:limit-hidden'
@@ -359,11 +399,35 @@ window.__ModuleLoader__.load({
         await Promise.all(keys.map(async (k) => { out[k] = await loadPrice(k) }))
         return out
       }
+      // ── the welcome budget: not money the person paid, so it is told as a share used, never in dollars (owner, 2026-11-30) ──
+      /** How much of `whole` is `part`: null when there is nothing to divide by; 0 only for nothing, 100 only for all of it. The twin of kybernos-cloud's. */
+      const shareSaid = (part, whole) => {
+        const p = Number(part)
+        const w = Number(whole)
+        if (!Number.isFinite(p) || !(w > 0)) return null
+        if (p <= 0) return 0
+        const said = Math.round((p / w) * 100)
+        return p < w ? Math.min(99, Math.max(1, said)) : Math.max(100, said)
+      }
+      /** What is left beside the plan, as two things. `gift`, the welcome budget: `{ over: true }` once none of it can be spent, else `{ over: false, used }` (`used` null:
+       *  nothing to divide by); null when the account has none, or none left beside added money. `added`: the money the person added that is left (the server counts the
+       *  welcome budget in that balance too), or null. When the budgets tell nothing, the balance `usd` is all there is to say, as money. */
+      const besideOf = (answer, usd, now) => {
+        const budgets = isObj(answer) && answer.ok === true && answer.active === true && isObj(answer.budgets) ? answer.budgets : null
+        const w = budgets !== null && isObj(budgets.welcome) ? budgets.welcome : null
+        if (w === null) return { gift: null, added: usd }
+        const cents = (x) => Math.round(Number(x) * 100)
+        const left = w.expires_at === null || Date.parse(w.expires_at) > now ? cents(w.remaining) : 0
+        // Both figures from the same answer, so that they were true at the same moment.
+        const money = Math.max(0, cents(isObj(budgets.added) ? budgets.added.remaining : usd) - left)
+        const gift = left > 0 ? { over: false, used: shareSaid(cents(w.granted) - left, cents(w.granted)) } : (money === 0 ? { over: true } : null)
+        return { gift, added: money > 0 ? money / 100 : null }
+      }
       const planStore = { at: 0, value: undefined, inflight: null }
       const loadPlan = (force) => {
         if (force !== true && planStore.value !== undefined && Date.now() - planStore.at < 45000) return Promise.resolve(planStore.value)
         if (planStore.inflight !== null) return planStore.inflight
-        planStore.inflight = Promise.all([getJson('/kybernos-cloud/quota'), getJson('/kybernos-cloud/status')]).then(([quota, status]) => {
+        planStore.inflight = Promise.all([getJson('/kybernos-cloud/quota'), getJson('/kybernos-cloud/status')]).then(async ([quota, status]) => {
           let v = null
           if (isObj(quota) && quota.ok === true) {
             // The host answers { ok, connected, state: { …, space_plan } } (kybernos-cloud's statusRoute): the plan of the active space lives under `state`. Read at the top of the
@@ -386,6 +450,8 @@ window.__ModuleLoader__.load({
               spacePlan: sp,
               windows: (Array.isArray(quota.usage) ? quota.usage : []).map((w) => windowView(w, now)).filter((w) => w !== null),
             }
+            // The budgets are only read for the person's own space (the route's), and only where there is a balance to say.
+            v.beside = v.usd === null ? null : (v.personal ? besideOf(await getJson('/kybernos-cloud/budgets'), v.usd, Date.now()) : { gift: null, added: v.usd })
           } else if (isObj(quota) && quota.connected === false) v = { connected: false, windows: [] }
           planStore.value = v; planStore.at = Date.now(); planStore.inflight = null
           return v
@@ -424,7 +490,7 @@ window.__ModuleLoader__.load({
 .kbus-pill.is-warn .kbus-n{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbus-pill.is-err .kbus-n{color:var(--dsw-alias-state-error-primary,#f87171)}
 .kbus-wrap{position:relative;display:inline-flex}
-.kbus-pop{position:absolute;bottom:calc(100% + 10px);left:0;z-index:70;width:min(340px,calc(100vw - 48px));max-height:min(560px,calc(100vh - 180px));overflow-y:auto;text-align:left;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:18px;padding:12px 18px;color:var(--dsw-alias-label-primary,#e8eaec);box-shadow:0 16px 44px rgba(0,0,0,.30);font-size:14px}
+.kbus-pop{position:absolute;bottom:calc(100% + 10px);left:var(--kbus-pop-left,0px);box-sizing:border-box;z-index:70;width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(560px,calc(100vh - 180px));overflow-y:auto;text-align:left;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:18px;padding:12px 18px;color:var(--dsw-alias-label-primary,#e8eaec);box-shadow:0 16px 44px rgba(0,0,0,.30);font-size:14px}
 .kbus-head{display:flex;align-items:center;gap:8px;min-height:32px}
 .kbus-name{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-x{width:30px;height:30px;border:0;background:transparent;border-radius:8px;color:var(--dsw-alias-label-tertiary,#8a9096);cursor:pointer;margin-right:-8px;padding:0}
@@ -432,8 +498,8 @@ window.__ModuleLoader__.load({
 .kbus-pop h3{margin:10px 0 4px;font-size:18px;font-weight:700;line-height:1.25}
 .kbus-pop p{margin:0;font-size:14px;line-height:1.45;color:var(--dsw-alias-label-secondary,#cfd3d6)}
 .kbus-sep{height:1px;background:var(--dsw-alias-border-l1,rgba(255,255,255,.06));margin:12px 0}
-.kbus-lim{display:grid;gap:12px;margin:6px 0 0}
-.kbus-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px}
+.kbus-lim{display:grid;gap:12px;margin:6px 0 0;min-width:0}
+.kbus-r{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-width:0;font-size:13.5px}
 .kbus-r .kbus-v{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,#cfd3d6);white-space:nowrap}
 .kbus-r .kbus-v b{color:var(--dsw-alias-label-primary,#e8eaec);font-weight:600}
 .kbus-meter{height:6px;border-radius:3px;background:var(--dsw-alias-border-l2,rgba(255,255,255,.10));overflow:hidden;margin:5px 0 0}
@@ -482,13 +548,22 @@ window.__ModuleLoader__.load({
 .kbus-strip .kbus-lim{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 16px;margin:0}
 .kbus-strip-ask{margin:0;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-page{padding:0 0 32px;max-width:860px;color:var(--dsw-alias-label-primary,#e8eaec)}
+.kbus-badge{display:inline-flex;align-items:center;margin-left:8px;padding:2px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));font-size:12.5px;font-weight:500}
+.kbus-sum{margin:6px 0 0;max-width:62ch;color:var(--dsw-alias-label-secondary,#cfd3d6)}
+.kbus-upd{margin:4px 0 0;font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8a9096)}
+.kbus-cards{display:grid;gap:8px;margin:14px 0 0}
+.kbus-cards .kbus-r{font-size:14px}
+.kbus-cards .kbus-meter{height:8px;border-radius:4px;margin-top:10px}
+.kbus-cards .kbus-line{margin-top:8px}
+.kbus-more{margin:22px 0 0}
+.kbus-more>summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:600;color:var(--dsw-alias-label-secondary,#cfd3d6)}
 /* Light schemes: label-tertiary is 3.7:1 on white. Inside this page it reads as label-secondary, 5.8:1 (audit A1-05); the dark scheme keeps its hierarchy. */
 body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}
 .kbus-lead{margin:6px 0 0;color:var(--dsw-alias-label-tertiary,#8a9096);max-width:62ch}
 .kbus-sec{margin:26px 0 0}
 .kbus-sec>h3{margin:0 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px;font-weight:600}
 .kbus-sec>h3 small{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary,#8a9096)}
-.kbus-card{border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:14px;background:var(--dsw-alias-bg-layer-2,transparent);padding:14px 16px}
+.kbus-card{box-sizing:border-box;min-width:0;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:14px;background:var(--dsw-alias-bg-layer-2,transparent);padding:14px 16px}
 .kbus-card.warn{border-color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbus-card.err{border-color:var(--dsw-alias-state-error-primary,#f87171)}
 .kbus-card h4{margin:0;font-size:14px;font-weight:600}
@@ -537,6 +612,10 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 .kbus-wk-chips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .kbus-wk-warn{margin:10px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--dsw-alias-state-warn-primary,#f59e0b);color:var(--dsw-alias-state-warn-primary,#f59e0b);font-size:12.5px}
 @media (prefers-reduced-motion:reduce){.kbus-sw::after{transition:none}}
+/* A phone: the cards of the mock-up of 2026-11-26 (rounded, no line, 21 px rows) and nothing under 15.5 px. */
+@media (max-width:600px){.kbus-page .kbus-more.kbus-more :is(div,span,p,small,li,button,input,label,h3,h4,b,a){font-size:var(--kbmob-t-min,13px)}.kbus-page .kbus-more.kbus-more .kbus-kpi .v{font-size:24px}.kbus-cards .kbus-card{border:0;border-radius:22px;padding:16px 18px;background:var(--kbmob-card,var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06)))}.kbus-cards .kbus-r,.kbus-cards .kbus-card h4,.kbus-cards .kbus-btn,.kbus-more>summary{font-size:var(--kbmob-t-row,16px)}.kbus-cards .kbus-btn{height:50px;border-radius:25px}.kbus-page .kbus-sum,.kbus-cards .kbus-line,.kbus-cards .kbus-r .kbus-v{font-size:var(--kbmob-t-sub,14px)}.kbus-page .kbus-upd,.kbus-badge{font-size:var(--kbmob-t-min,13px)}.kbus-more>summary{min-height:44px}}
+/* The app of a phone with no plans screen of its own offers no plan (the account menu hides its « Upgrade » the same way). */
+html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
 @media (max-width:760px){.kbus-page{padding:0 0 24px}.kbus-kpis{grid-template-columns:minmax(0,1fr)}.kbus-row{grid-template-columns:minmax(0,1fr) auto}.kbus-row .sh{display:none}}
 `
       const placeCss = () => {
@@ -559,12 +638,21 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
           return () => window.removeEventListener('kybernos-lang-change', f)
         }, [])
       }
+      /** « Older use drops out » is true of a window that fills: with windows of nothing only, nothing ever comes back. */
+      const RollingNote = ({ windows }) => (windows.length > 0 && windows.every((w) => w.empty === true) ? null : h('p', { className: 'kbus-line' }, L('rolling')))
       const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => h('div', { key: i },
-        h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.pct + NB + '%'), w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
-        h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
+        h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
+        w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
       const dollars = (n) => { try { return new Intl.NumberFormat(lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n) } catch (e) { return '$' + n.toFixed(2) } }
-      const BalanceRow = ({ usd }) => (usd === null ? null : h('div', { className: 'kbus-lim' },
-        h('div', { className: 'kbus-r' }, h('span', null, L('balance')), h('span', { className: 'kbus-v' }, h('b', null, dollars(usd))))))
+      /** What is left beside the plan (see `besideOf`): the welcome budget as a share used, and the added budget, which is money. */
+      const BalanceRow = ({ beside }) => {
+        if (!isObj(beside)) return null
+        const row = (key, name, value) => h('div', { className: 'kbus-lim', key }, h('div', { className: 'kbus-r' }, h('span', null, name), h('span', { className: 'kbus-v' }, h('b', null, value))))
+        const gift = beside.gift
+        return h(React.Fragment, null,
+          isObj(gift) ? row('gift', L('gift'), gift.over === true ? L('giftOver') : (gift.used === null ? '—' : L('giftUsed', { pct: gift.used }))) : null,
+          beside.added !== null ? row('added', L('balance'), dollars(beside.added)) : null)
+      }
 
       /** External workers rolling limits & live load card (shown only when kybernos-workers reports quotas). */
       function WorkersBlock ({ quotas, onRefresh, refreshing }) {
@@ -671,6 +759,19 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
           h('circle', { cx: 8, cy: 8, r, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeDasharray: filled.toFixed(2) + ' ' + c.toFixed(2), transform: 'rotate(-90 8 8)' }))
       }
 
+      /** Computes a horizontal offset (relative to the chip wrapper) that keeps the usage popover inside the viewport. */
+      const clampPopOffset = (anchorRect, popWidth, viewportWidth, margin, rtl) => {
+        const m = typeof margin === 'number' && Number.isFinite(margin) ? margin : 16
+        const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) ? viewportWidth : 0
+        if (vw <= 760 || !isObj(anchorRect) || typeof anchorRect.left !== 'number' || !Number.isFinite(anchorRect.left)) return null
+        const pw = typeof popWidth === 'number' && Number.isFinite(popWidth) && popWidth > 0 ? popWidth : Math.min(340, Math.max(0, vw - m * 2))
+        const anchorRight = typeof anchorRect.right === 'number' && Number.isFinite(anchorRect.right) ? anchorRect.right : anchorRect.left
+        const desired = rtl === true ? anchorRight - pw : anchorRect.left
+        const maxLeft = Math.max(m, vw - m - pw)
+        const clamped = Math.min(Math.max(desired, m), maxLeft)
+        return Math.round(clamped - anchorRect.left)
+      }
+
       function Chip (props) {
         const sessionId = props.sessionId
         const up = typeof props.useProjection === 'function' ? props.useProjection : null
@@ -689,7 +790,9 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
         const [price, setPrice] = React.useState(undefined)
         const [month, setMonth] = React.useState(null)
         const [ctxInsight, setCtxInsight] = React.useState(null)
+        const [popLeft, setPopLeft] = React.useState(null)
         const wrap = React.useRef(null)
+        const popRef = React.useRef(null)
         useLangTick()
 
         const model = isObj(selection) && isObj(selection.lastUsed) ? selection.lastUsed : null
@@ -736,17 +839,35 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
           document.addEventListener('mousedown', away)
           return () => { window.removeEventListener('keydown', esc, true); document.removeEventListener('mousedown', away) }
         }, [open])
+        React.useEffect(() => {
+          if (!open) { setPopLeft(null); return undefined }
+          const align = () => {
+            try {
+              if (wrap.current === null) return
+              const rect = wrap.current.getBoundingClientRect()
+              const pw = popRef.current !== null ? (popRef.current.getBoundingClientRect().width || 340) : 340
+              const rtl = typeof document !== 'undefined' && document.documentElement !== null && document.documentElement.dir === 'rtl'
+              setPopLeft(clampPopOffset(rect, pw, typeof window !== 'undefined' ? window.innerWidth : 0, 16, rtl))
+            } catch (e) { /* keep default offset */ }
+          }
+          align()
+          window.addEventListener('resize', align)
+          return () => window.removeEventListener('resize', align)
+        }, [open])
 
         const tokens = isObj(usage) ? { u: usage.uncachedInputTokens | 0, o: usage.outputTokens | 0, cr: usage.cacheReadTokens | 0, cw: usage.cacheWriteTokens | 0 } : null
         const windows = isObj(plan) ? plan.windows : []
-        const worst = windows.length > 0 ? Math.max.apply(null, windows.map((w) => w.pct)) : null
+        const worst = filled(windows).length > 0 ? Math.max.apply(null, filled(windows).map((w) => w.pct)) : null
+        const nothing = windows.some((w) => w.empty === true && w.exhausted === true) // calls are refused and nothing will come back
         const kind = key === null ? null : kindOf(key, price === undefined ? null : price)
         const cost = kind === 'priced' && tokens !== null ? costOf(tokens, price) : null
         const overBudget = month !== null && month.budget && month.budget.usd !== null && month.spent >= month.budget.usd
 
         // What the chip says: the plan's busiest window on a Kybernos model, the session's cost on a key of one's own.
         let label = null; let cls = ''; let aria = ''
-        if (onPlan && worst !== null) { label = worst + NB + '%'; cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : ''); aria = L('pillPlan', { pct: label }) }
+        if (onPlan && nothing) { label = L('noAllowance'); cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; aria = L('pillPlan', { pct: label }) }
+        else if (onPlan && worst !== null) { label = worst + NB + '%'; cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : ''); aria = L('pillPlan', { pct: label }) }
+        else if (onPlan && windows.length > 0) { label = L('onCredit'); cls = 'is-muted'; aria = L('onCreditLine') }
         else if (!onPlan && key !== null && tokens !== null) {
           if (kind === 'free') { label = L('gratis'); cls = 'is-muted'; aria = L('free') }
           else if (kind === 'unknown') { label = L('unknownChip'); cls = 'is-muted'; aria = L('priceUnknown') }
@@ -754,7 +875,7 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
         }
         if (label === null) return null
 
-        const card = !open ? null : h('div', { className: 'kbus-pop', role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
+        const card = !open ? null : h('div', { className: 'kbus-pop', ref: popRef, style: popLeft !== null ? { '--kbus-pop-left': popLeft + 'px' } : undefined, role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
           h('div', { className: 'kbus-head' },
             h('span', { className: 'kbus-name' }, svg(onPlan ? ICON.gauge : ICON.coin), L('title')),
             h('button', { type: 'button', className: 'kbus-x', 'data-act': 'close', 'aria-label': L('close'), onClick: () => setOpen(false) }, svg(ICON.x, 14))),
@@ -771,14 +892,14 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
               : h('div', null,
                 h('div', { className: 'kbus-hd' }, h('span', null, plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName'))),
                 h(LimitRows, { windows }),
-                h('p', { className: 'kbus-line' }, L('rolling')),
-                plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { usd: plan.usd })) : null),
+                h(RollingNote, { windows }),
+                plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { beside: plan.beside })) : null),
           onPlan ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
           h('p', { className: 'kbus-line' }, L('detailHint')))
 
         return h('span', { className: 'kbus-wrap', ref: wrap, 'data-kb': 'usage-chip' },
           h('button', { type: 'button', className: 'kbus-pill ' + cls, 'aria-expanded': open ? 'true' : 'false', 'aria-haspopup': 'dialog', 'data-kb': 'kybernos-usage-pill', 'data-act': 'toggle', title: aria, onClick: () => setOpen(!open) },
-            h('span', { className: 'kbus-ico' }, onPlan ? h(Ring, { pct: worst }) : svg(ICON.coin)),
+            h('span', { className: 'kbus-ico' }, onPlan ? h(Ring, { pct: nothing || worst === null ? 0 : worst }) : svg(ICON.coin)),
             h('span', { className: 'kbus-n' }, label)),
           card)
       }
@@ -850,12 +971,15 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
         const [tab, setTab] = React.useState('models')
         const [summary, setSummary] = React.useState(undefined) // undefined: loading · null: failed
         const [prices, setPrices] = React.useState({})
-        const [plan, setPlan] = React.useState(undefined)
+        const [plan, setPlan] = React.useState(planStore.value)
         const [workerQuotas, setWorkerQuotas] = React.useState([])
         const [workersRefreshing, setWorkersRefreshing] = React.useState(false)
         const [budget, setBudget] = React.useState({ usd: '', alert: true })
         const [budgetOpen, setBudgetOpen] = React.useState(false)
         const [flash, setFlash] = React.useState('')
+        // Everything under the plan and the keys (workers, by day, by model, the budget) stays on the page: open on a computer, closed on a phone, whose screen is the mock-up's.
+        const [detailsOpen, setDetailsOpen] = React.useState(wideScreen())
+        const [, setTick] = React.useState(0)
         useLangTick()
         const days = period === 'today' ? 1 : (period === '7' ? 7 : 30)
         const load = React.useCallback(() => {
@@ -874,6 +998,15 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
           return () => { alive = false }
         }, [])
         React.useEffect(() => { placeCss(); return load() }, [load])
+        // The plan is read again every minute and as soon as a turn ends or a call is refused: « Updated … » stays true.
+        React.useEffect(() => {
+          let alive = true
+          const read = (force) => loadPlan(force).then((v) => { if (alive) { setPlan(v); setTick((n) => n + 1) } })
+          const timer = setInterval(() => { read(false) }, 60000)
+          const again = () => { read(true) }
+          window.addEventListener('kybernos-cloud:quota-read', again)
+          return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-cloud:quota-read', again) }
+        }, [])
 
         // The 31-day summary is cut down to the chosen period here, so switching periods costs no request.
         const view = React.useMemo(() => {
@@ -900,16 +1033,44 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
           setTimeout(() => setFlash(''), 2500)
         }
 
-        const planCard = () => {
-          if (plan === undefined) return h('div', { className: 'kbus-card' }, h('p', { className: 'kbus-line', style: { margin: 0 } }, L('loading')))
-          if (plan === null) return h('div', { className: 'kbus-card' }, h('p', { className: 'kbus-line', style: { margin: 0 } }, L('planUnavailable')))
+        // The plan as the mock-up draws it: one card per window the server counts, then the way to more of it.
+        const note = (text) => h('div', { className: 'kbus-card' }, h('p', { className: 'kbus-line', style: { margin: 0 } }, text))
+        const planCards = () => {
+          if (plan === undefined) return note(L('loading'))
+          if (plan === null) return note(L('planUnavailable'))
           if (plan.connected === false) return h('div', { className: 'kbus-card' }, h('h4', null, L('planConnect')), h('p', { className: 'kbus-line' }, L('planConnectLine')))
-          const worst = plan.windows.length > 0 ? Math.max.apply(null, plan.windows.map((w) => w.pct)) : 0
-          return h('div', { className: 'kbus-card ' + (limitState(plan) === 'out' ? 'err' : (worst >= LIMIT_NEAR ? 'warn' : '')), 'data-kb': 'kybernos-usage-plan' },
-            h('div', { className: 'kbus-hd' }, h('h4', null, plan.name !== null ? L('planSolo', { name: plan.name }) : L('planSec'))),
-            h(LimitRows, { windows: plan.windows }),
-            plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { usd: plan.usd })) : null,
-            h('p', { className: 'kbus-line' }, L('rolling')))
+          const canBuy = plan.personal === true || plan.role === 'owner' || plan.role === 'admin'
+          return h('div', { className: 'kbus-cards', style: { margin: 0 }, 'data-kb': 'kybernos-usage-plan' },
+            plan.windows.map((w, i) => {
+              const back = opensSentence(w, Date.now())
+              return h('div', { key: i, className: 'kbus-card' },
+                h('div', { className: 'kbus-r' }, h('span', null, windowName(w)), h('span', { className: 'kbus-v' }, w.empty === true ? L('noAllowance') : L('used', { pct: w.pct + (isFrench() ? NB : '') + '%' }))),
+                // a window of nothing: no bar, and nothing comes back
+                w.empty === true ? null : h('div', { className: 'kbus-meter ' + (w.exhausted || w.pct >= 100 ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : '')), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })),
+                w.empty !== true && back !== null ? h('p', { className: 'kbus-line' }, back) : null)
+            }),
+            h('div', { className: 'kbus-card kbus-need' }, canBuy
+              ? [h('h4', { key: 't' }, L('needMore')), h('button', { key: 'b', type: 'button', className: 'kbus-btn', 'data-act': 'see-plans', onClick: () => openPlans(plan) }, L('seePlans'))]
+              : h('p', { className: 'kbus-line', style: { margin: 0 } }, L('limitAsk'))))
+        }
+        // The person's own keys, counted on this computer: today and the last seven days.
+        const ownCard = () => {
+          if (!isObj(summary)) return null
+          const over = (n) => {
+            const cut = summary.daily.slice(summary.daily.length - n)
+            const models = {}
+            for (const d of cut) for (const k of Object.keys(d.models)) models[k] = addTo(models[k] === undefined ? zero() : models[k], d.models[k])
+            return aggregate({ daily: cut, models }, prices)
+          }
+          const week = over(7)
+          return h('div', { className: 'kbus-card', 'data-kb': 'kybernos-usage-own' },
+            h('div', { className: 'kbus-r' }, h('span', null, L('ownCard')), h('span', { className: 'kbus-v' }, L('ownToday', { cost: fmtMoney(over(1).cost) }))),
+            h('p', { className: 'kbus-line' }, L('ownWeek', { cost: fmtMoney(week.cost) }) + (week.unknownTokens > 0 ? ' · ' + L('ownPartial') : '')))
+        }
+        const updated = () => {
+          if (!isObj(plan) || plan.connected !== true || !(planStore.at > 0)) return null
+          const n = Math.floor((Date.now() - planStore.at) / 60000)
+          return h('p', { className: 'kbus-upd' }, n < 1 ? L('updatedNow') : L('updatedAgo', { n }))
         }
 
         const own = () => {
@@ -988,21 +1149,28 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 
         // The page's two description paragraphs live in the « ? » card (the Suite's Help takes them as `lead`); only without the Suite are they drawn under the title.
         const leadFallback = (cls, text) => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', { className: cls }, text) } catch (e) { return h('p', { className: cls }, text) } }
+        // the plan's chip sits after the title; it is built apart from the `pageHead` call, whose class names are the title's (test-page-titles)
+        const planBadge = isObj(plan) && typeof plan.name === 'string' && plan.name !== '' ? h('span', { className: 'kbus-badge' }, plan.name) : null
         return h('div', { className: 'kbus-page', 'data-kb': 'kybernos-usage-page' },
           // The title and the Suite's « ? How it works » button (its card is help.json), in the one head every Settings page shares.
-          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('pageName') }),
+          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('limitsTitle'), after: planBadge }),
           leadFallback('kbus-lead', L('pageLead')),
           leadFallback('kbus-lead kbus-for', L('pageFor')),
+          h('p', { className: 'kbus-sum' }, L('limitsLead')),
+          updated(),
           overBanner,
-          h('div', { className: 'kbus-sec' }, h('h3', null, L('planSec'), h('small', null, L('planSecSub'))), planCard()),
-          h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
-          h('div', { className: 'kbus-sec' },
-            h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
-            h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('ownSec') },
-              [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
-            own()),
-          h('div', { className: 'kbus-sec' }, budgetBlock),
-          h('p', { className: 'kbus-line' }, L('why')))
+          h('div', { className: 'kbus-cards' }, planCards(), ownCard()),
+          h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
+            h('summary', null, L('details')),
+            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside }), h(RollingNote, { windows: plan.windows }))) : null,
+            h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
+            h('div', { className: 'kbus-sec' },
+              h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
+              h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('ownSec') },
+                [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
+              own()),
+            h('div', { className: 'kbus-sec' }, budgetBlock),
+            h('p', { className: 'kbus-line' }, L('why'))))
       }
 
       // ── the limit strip: under the composer, only when the plan's busiest window is close or used up ────────────────────────────
@@ -1011,6 +1179,8 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
       // It reads the same plan as the chip and asks the footer's meter to read again at the end of a turn (`kybernos-cloud:quota-read`), so neither lags behind the call.
       const TURN_SETTLE_MS = 2000
       const openPlans = (plan) => {
+        // A phone app that lists a plans screen of its own draws the offers itself, as its account menu does (kybernos-mobile): a store subscription is never sold by the page.
+        try { if (String(document.documentElement.getAttribute('data-kbmob-caps') || '').split(' ').indexOf('plans') >= 0) { window.location.assign('kybernos://plans'); return } } catch (e) { /* no document: the dialog below */ }
         try { const u = window.__KB_UPGRADE__; if (isObj(u) && typeof u.open === 'function') { u.open(); return } } catch (e) { /* the dialog is not mounted: the account page is next */ }
         try { window.dispatchEvent(new CustomEvent('kybernos-cloud:plan', { detail: { workspace_id: isObj(plan) ? plan.workspaceId : null } })) } catch (e) { /* no window events */ }
       }
@@ -1076,7 +1246,7 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
         return h('div', { className: 'kbus-strip out', role: 'status', 'data-kb': 'limit-strip', 'data-state': 'out' },
           h('div', { className: 'kbus-strip-row' },
             h(Ring, { pct: 100 }),
-            h('span', { className: 'kbus-strip-t' }, h('b', null, L('limitOut', { window: w.short })), back !== null ? ' ' + back : '')),
+            h('span', { className: 'kbus-strip-t' }, h('b', null, w.empty !== true ? L('limitOut', { window: w.short }) : (w.cap === true ? L('limitNoneCap') : L('limitNone'))), w.empty !== true && back !== null ? ' ' + back : '')),
           h('div', { className: 'kbus-paths' },
             offer !== null ? h('button', { type: 'button', className: 'kbus-path primary', 'data-kb': 'limit-upgrade', onClick: () => openPlans(plan) },
               h('b', null, L('limitUpgrade', { name: offer.name })), upgradeSub !== null ? h('small', null, upgradeSub) : null) : null,
@@ -1090,7 +1260,7 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.

@@ -45,7 +45,9 @@ export const TOOL_PROFILES_ENV = 'KYBERNOS_TOOL_PROFILES'
  * when the filter is built.
  */
 export const CORE_TOOLS = [
-  'read', 'write', 'edit', 'glob', 'grep', 'bash',
+  // `apply_patch` is the file editor DSH 0.2.3-alpha.3 adds next to `edit`; `working_directory` exists on the older
+  // engines of the supported range only. A name the engine does not list is left out of the filter.
+  'read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'bash',
   'job_list', 'job_output', 'job_kill', 'todo_write',
   'ask_user_question', 'present', 'skill', 'working_directory', 'subagent',
 ]
@@ -313,11 +315,12 @@ export const filterFor = (profile, visibleNames, named = [], workerPolicy = null
 }
 
 /**
- * The tool names the engine refused as "unknown global" in a `tools.restrict()` error.
+ * The tool names the engine refused as unknown in a `tools.restrict()` error.
  *
  * `restrict` only accepts tools the agent INHERITS (the global layer and its ancestors). A tool registered in the
  * agent's own layer (`subagent` on the 0.2.2 engine) is visible to the agent but is not restrictable, so a filter
- * naming it is refused whole: `names unknown global tool "subagent"; known global tools: ...`.
+ * naming it is refused whole: `names unknown global tool "subagent"; known global tools: ...` up to DSH
+ * 0.2.3-alpha.2, `names unknown inherited tool "subagent"; known inherited tools: ...` from 0.2.3-alpha.3.
  *
  * @param {unknown} error what `tools.restrict()` threw
  * @returns {string[]} the refused names, or [] when the error is not that refusal
@@ -325,7 +328,7 @@ export const filterFor = (profile, visibleNames, named = [], workerPolicy = null
 export const unknownGlobalNames = (error) => {
   try {
     const text = String(error !== null && typeof error === 'object' && error.message !== undefined ? error.message : error)
-    const quoted = /names unknown global tools? ((?:"[^"]*"(?:, )?)+);/.exec(text)
+    const quoted = /names unknown (?:global|inherited) tools? ((?:"[^"]*"(?:, )?)+);/.exec(text)
     if (quoted === null) return []
     return [...quoted[1].matchAll(/"([^"]*)"/g)].map((m) => m[1])
   } catch (e) { return [] }
@@ -364,11 +367,19 @@ export const claimedText = (message) => {
   } catch (e) { return '' }
 }
 
-const visibleNamesOf = (tools, agent) => {
+/**
+ * The names in the engine's tool list, as one agent sees it, or in the unscoped view when no agent is given. Up to DSH
+ * 0.2.3-alpha.2 the list is `tools.schemas(scope)`; from 0.2.3-alpha.3 `schemas` is gone and it is `tools.getAll(scope)`.
+ * On the new engine's programmatic preset the list of an agent is its single program entry, too small to filter, so
+ * that session keeps its full surface.
+ *
+ * @returns {string[]|null} null when the service gives no list
+ */
+const listedNames = (tools, ...scope) => {
   try {
-    const schemas = typeof tools.schemas === 'function' ? tools.schemas(agent) : []
-    return Array.isArray(schemas) ? schemas.map((s) => (s !== null && typeof s === 'object' ? s.name : undefined)).filter((n) => typeof n === 'string') : []
-  } catch (e) { return [] }
+    const list = typeof tools.schemas === 'function' ? tools.schemas(...scope) : tools.getAll(...scope)
+    return Array.isArray(list) ? list.map((s) => (s !== null && typeof s === 'object' ? s.name : undefined)).filter((n) => typeof n === 'string') : null
+  } catch (e) { return null }
 }
 
 const alreadyRequested = (agent) => {
@@ -416,7 +427,8 @@ export function mountToolProfiles(ctx, options = {}) {
     try { return agent.ctx.get(name) } catch (e) { return undefined }
   }
   const globalCount = (tools) => {
-    try { const all = tools.schemas(); return Array.isArray(all) ? all.length : -1 } catch (e) { return -1 }
+    const all = listedNames(tools)
+    return all === null ? -1 : all.length
   }
 
   const policyOf = (agent) => {
@@ -434,7 +446,7 @@ export function mountToolProfiles(ctx, options = {}) {
     const tools = serviceOf(agent, 'tools')
     if (tools === undefined || tools === null || typeof tools.restrict !== 'function') return false
     if (alreadyRequested(agent) === true) return false
-    const visible = visibleNamesOf(tools, agent)
+    const visible = listedNames(tools, agent) ?? []
     let filter = filterFor(profile, visible, namedTools(text), workerPolicy)
     if (filter === null) return false
     // Prove the filter is scoped BEFORE trusting it: a global leak would copy this economy

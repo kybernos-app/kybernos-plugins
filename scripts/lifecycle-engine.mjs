@@ -409,6 +409,59 @@ const PREMIERE_SANS_MODE = '0.2.2-alpha.2'
 const PREMIERE_EQUIPE_SOUS_AGENTS = '0.2.2-rc.2'
 const CLES_EQUIPE_REFUSEES = ['maxMembers', 'maxMessageBytes', 'disposalTimeoutMs', 'maxPendingMessagesPerMember']
 
+// Third case, seen on a real profile on 2026-11-30 (0.2.3-alpha.3): `@deepseek-ai/dsh-subagent-claude-code` and `-codex` are
+// bundles that mount their own rows (`subagent-<id>`, `tool-subagent-<id>`). Rows Kybernos wrote under its own ids load beside
+// them, and DSH refuses the second at every start ('tool "subagent_claude_code" is already registered'). Under the bundle's id
+// ours replaces the bundle's. Renamed only when the profile selects that bundle: without it nothing collides.
+const RANGEES_DE_BUNDLE = ['claude-code', 'codex'].flatMap((id) => {
+  const bundle = '@deepseek-ai/dsh-subagent-' + id
+  return [
+    { ancien: 'kybernos-workers-' + id, nouveau: 'tool-subagent-' + id, paquet: '@deepseek-ai/dsh-tool-subagent', bundle },
+    { ancien: id, nouveau: 'subagent-' + id, paquet: bundle, bundle }
+  ]
+})
+
+// The loader rows of a patch: the top-level `- id:` lines and the items of a top-level `- insert:` list, each with the `name:`
+// it loads. A `- id:` nested deeper is something else (a model in a provider's list, for instance).
+function rangeesDuPatch (lignes) {
+  const rangees = []
+  let retrait = null // indent of the items of the `- insert:` list being read: null outside one, -1 before its first item
+  lignes.forEach((l, i) => {
+    if (/^[^\s#]/.test(l)) retrait = /^- insert:\s*(#.*)?$/.test(l) ? -1 : null
+    const m = /^( *)- id:\s*(['"]?)([^'"\s#]+)\2\s*(?:#.*)?$/.exec(l)
+    if (m === null) return
+    const indent = m[1].length
+    if (retrait === -1 && indent > 0) retrait = indent
+    if (indent !== 0 && indent !== retrait) return
+    let nom = null
+    for (let k = i + 1; k < lignes.length && nom === null; k += 1) {
+      if (/^\s*(#|$)/.test(lignes[k])) continue
+      if (/^ */.exec(lignes[k])[0].length <= indent) break
+      const n = /^( *)name:\s*(['"]?)([^'"\s#]+)\2/.exec(lignes[k])
+      if (n !== null && n[1].length === indent + 2) nom = n[3]
+    }
+    rangees.push({ ligne: i, id: m[3], nom })
+  })
+  return rangees
+}
+
+// Renames in place, with every entry aimed at the old id (a `disabled: true` keeps its effect). When the file already names the
+// new id, renaming could undo that entry, so the row is left and named.
+function renommerRangeesDeBundle (lignes, bundles, rapport) {
+  for (const r of RANGEES_DE_BUNDLE) {
+    if (!bundles.includes(r.bundle)) continue
+    const rangees = rangeesDuPatch(lignes)
+    if (!rangees.some((x) => x.id === r.ancien && x.nom === r.paquet)) continue
+    if (rangees.some((x) => x.id === r.nouveau)) { rapport.gardes.push(r.ancien); continue }
+    for (const x of rangees) if (x.id === r.ancien) lignes[x.ligne] = lignes[x.ligne].replace(r.ancien, r.nouveau)
+    rapport.renommes.push({ ancien: r.ancien, nouveau: r.nouveau })
+  }
+}
+
+function bundlesDuProfil (fs, profilDir) {
+  try { return JSON.parse(fs.lire(join(profilDir, 'package.json'))).dsh.profile.bundles.filter((b) => typeof b === 'string') } catch { return [] }
+}
+
 // The row that starts at `lignes[i]`: this line and every following line indented under it.
 function finDeRangee (lignes, i) {
   let fin = i + 1
@@ -417,15 +470,17 @@ function finDeRangee (lignes, i) {
 }
 
 export function migrerProfil ({ fs, profilDir, cible }) {
-  const rapport = { retires: [], gardes: [], nettoyes: [] }
-  if (typeof cible !== 'string' || cible === '' || comparerVersions(cible, PREMIERE_SANS_MODE) < 0) return rapport
+  const rapport = { retires: [], gardes: [], nettoyes: [], renommes: [] }
+  if (typeof cible !== 'string' || cible === '') return rapport
   const chemin = join(profilDir, 'cordis.patch.yml')
   if (!fs.existe(chemin)) return rapport
+  const sansMode = comparerVersions(cible, PREMIERE_SANS_MODE) >= 0
   const equipe = comparerVersions(cible, PREMIERE_EQUIPE_SOUS_AGENTS) >= 0
   const lignes = fs.lire(chemin).split('\n')
+  renommerRangeesDeBundle(lignes, bundlesDuProfil(fs, profilDir), rapport)
   const sortie = []
   for (let i = 0; i < lignes.length; i += 1) {
-    if (/^- id: tools\s*$/.test(lignes[i])) {
+    if (sansMode && /^- id: tools\s*$/.test(lignes[i])) {
       const fin = finDeRangee(lignes, i)
       const corps = lignes.slice(i + 1, fin).filter((l) => l.trim() !== '')
       const soloMode = corps.length === 2 && /^ {2}config:\s*$/.test(corps[0]) && /^ {4}mode:/.test(corps[1])
@@ -457,7 +512,7 @@ export function migrerProfil ({ fs, profilDir, cible }) {
     }
     sortie.push(lignes[i])
   }
-  if (rapport.retires.length > 0 || rapport.nettoyes.length > 0) fs.ecrire(chemin, sortie.join('\n'))
+  if (rapport.retires.length > 0 || rapport.nettoyes.length > 0 || rapport.renommes.length > 0) fs.ecrire(chemin, sortie.join('\n'))
   return rapport
 }
 
@@ -579,26 +634,66 @@ export function verifierBundles ({ fs, profilDir, packages }) {
 // eight others) for the first user who already had a file.
 // Rule: a satellite marked `"defaut": "actif"` in the manifest is active
 // UNLESS it was explicitly disabled (the file's `desactives` list).
+//
+// `"defaut": "developpement"` is a satellite that is not ready for users: off for
+// everyone, whatever an older file lists, until someone switches it on by name. That
+// choice is kept apart, in the file's `developpement` list (an old `actives` list is
+// never one), and the satellite is on when it is in BOTH lists. Marked `actif` again,
+// it comes on everywhere, except where it was switched off.
 // Returns null if the file is unreadable or absent (the caller then keeps its
-// « everything active » behaviour).
+// « everything active » behaviour, see inactifsParDefaut for the exceptions).
+const noms = (x) => Array.isArray(x) ? x : []
+export function enDeveloppement (satellites) {
+  return new Set(noms(satellites).filter((s) => s && s.defaut === 'developpement').map((s) => s.nom))
+}
+
 export function activesResolues ({ brut, satellites, socle }) {
   const liste = Array.isArray(brut) ? brut : Array.isArray(brut?.actives) ? brut.actives : null
   if (liste === null) return null
-  const desactives = new Set(Array.isArray(brut?.desactives) ? brut.desactives : [])
+  const desactives = new Set(noms(brut?.desactives))
   const parDefaut = satellites.filter((s) => s.defaut === 'actif' && !desactives.has(s.nom)).map((s) => s.nom)
-  return [...new Set([...socle, ...liste, ...parDefaut])]
+  const dev = enDeveloppement(satellites)
+  const choisis = new Set(noms(brut?.developpement))
+  return [...new Set([...socle, ...liste, ...parDefaut])].filter((n) => !dev.has(n) || choisis.has(n))
 }
 
 // The satellites a fresh profile must NOT switch on: those the manifest marks `"defaut": "inactif"` (the phone-only bundle, which swaps the real program launcher for an
-// in-app one: loaded on a computer it misses `@deepseek-ai/dsh-subprocess`, leaves nine entries inactive and the installer rolls the whole install back, UJ-39).
-// An absent activation file means « everything is active » EXCEPT these. Returns a Set of names.
+// in-app one: loaded on a computer it misses `@deepseek-ai/dsh-subprocess`, leaves nine entries inactive and the installer rolls the whole install back, UJ-39),
+// and those in development. An absent activation file means « everything is active » EXCEPT these. Returns a Set of names.
 export function inactifsParDefaut (satellites) {
-  return new Set((Array.isArray(satellites) ? satellites : []).filter((s) => s && s.defaut === 'inactif').map((s) => s.nom))
+  return new Set([...noms(satellites).filter((s) => s && s.defaut === 'inactif').map((s) => s.nom), ...enDeveloppement(satellites)])
 }
 
-// What has to be written in `desactives`: the « active by default » satellites
-// that were just switched off (without it, the next read would turn them back on).
-export function desactivesAEcrire ({ liste, satellites }) {
+// What the activation file holds once `liste` (the satellites now on) was decided. `avant` is the file as it was read (any shape, or
+// null), `allumes` / `eteints` the names switched on / off BY NAME just now.
+//   desactives     the « actif » satellites left off (without it, the next read would turn them back on), and the earlier switch-offs
+//                  of what is in development (so that being marked « actif » later does not undo them);
+//   developpement  what was switched on by name while in development. Never deduced from `liste`: a list saved before a satellite
+//                  went into development (an old file, what safe mode set aside) is not a choice.
+// A name that is not a satellite (a switch of the core, see basculerFonction) is carried over untouched.
+export function activationAEcrire ({ liste, satellites, avant = null, allumes = [], eteints = [] }) {
   const actifs = new Set(liste)
-  return satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom)
+  const dev = enDeveloppement(satellites)
+  const modules = new Set(satellites.map((s) => s.nom))
+  const horsRegle = (n) => dev.has(n) || !modules.has(n)
+  const desactives = new Set([
+    ...satellites.filter((s) => s.defaut === 'actif' && !actifs.has(s.nom)).map((s) => s.nom),
+    ...[...noms(avant?.desactives), ...eteints].filter((n) => horsRegle(n) && !allumes.includes(n))
+  ])
+  const developpement = [...new Set([...noms(avant?.developpement), ...allumes.filter((n) => dev.has(n))])].filter((n) => !eteints.includes(n))
+  return { actives: liste, desactives: [...desactives], ...(developpement.length > 0 ? { developpement } : {}) }
+}
+
+// A switch of the core (packages/kybernos-plugin/features.json: a part of the main bundle that is not a satellite) in the same file.
+// Only the two lists that concern it move: a machine with no `actives` list keeps « everything active ».
+export function basculerFonction ({ brut, id, actif }) {
+  const avant = Array.isArray(brut) ? { actives: brut } : (brut !== null && typeof brut === 'object' ? brut : {})
+  const sans = (x) => noms(x).filter((n) => n !== id)
+  const developpement = actif ? [...sans(avant.developpement), id] : sans(avant.developpement)
+  const { developpement: ancien, ...reste } = avant
+  return {
+    ...reste,
+    desactives: actif ? sans(avant.desactives) : [...sans(avant.desactives), id],
+    ...(developpement.length > 0 ? { developpement } : {})
+  }
 }

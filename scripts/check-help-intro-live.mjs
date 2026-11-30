@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The help that explains and links, in a real GUI: the animated help that opens the first time a page is visited (Skills, Connectors,
-// Phone and channels), the one « ? How it works » button on every page, the article link on a card, and the lines that say what Usage,
+// Remote control), the one « ? How it works » button on every page, the article link on a card, and the lines that say what Usage,
 // Tools, Workers and Commands are for.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-help-intro-live.mjs [--shots <dir>] [--frozen]
@@ -10,6 +10,7 @@
 // Needs a DSH that serves this checkout (scripts/sandbox/start.sh): the hub, the pages and the help.json catalogue are the checkout's.
 // Refuses :3080. Read-only: nothing here changes a setting (the browser is a throw-away one, its localStorage starts empty: that IS
 // « the first visit »). Exit code 0 / 1 / 3.
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage } from './live-page.mjs'
 
@@ -17,6 +18,10 @@ const args = process.argv.slice(2)
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null
 const frozen = args.includes('--frozen')
 const skipped = []
+/** True when the instance's own profile turns that bundle off (`disabled: true` under its id): its pages do not exist there, which is said, not failed. */
+const offInProfile = (id) => {
+  try { return new RegExp('^- id: ' + id + '\\n  disabled: true$', 'm').test(readFileSync(join(process.env.DSH_HOME || '', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')) } catch (e) { return false }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let pass = 0
 let fail = 0
@@ -34,9 +39,12 @@ const mouse = async (x, y) => { for (const t of ['mouseMoved', 'mousePressed', '
 const press = async (sel) => { const p = await val(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`); if (p === null || p === undefined) return false; await mouse(p.x, p.y); await sleep(350); return true }
 
 const sidebar = async (label, marker) => {
-  // The sidebar entries (Skills, Connectors…): click the leaf of the left column that says the word.
+  // The sidebar entries (Skills, Apps…): the leaf of the left column that says the word, or, for « #id », the main row by its hook (`data-kb-row`, whatever it is called today).
   // The entry appears when the plugins have loaded: wait for it rather than click on nothing.
-  const p = await poll(() => val(`(() => { const e = Array.from(document.querySelectorAll('[data-slot="sidebar"] *, nav *')).filter((x) => x.children.length === 0 && (x.innerText || '').trim() === ${JSON.stringify(label)} && x.getBoundingClientRect().width > 3)[0]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`), 20000)
+  const find = label.startsWith('#')
+    ? `[...document.querySelectorAll('[data-kb-row="${label.slice(1)}"]')].filter((x) => x.getBoundingClientRect().width > 3)[0]`
+    : `Array.from(document.querySelectorAll('[data-slot="sidebar"] *, nav *')).filter((x) => x.children.length === 0 && (x.innerText || '').trim() === ${JSON.stringify(label)} && x.getBoundingClientRect().width > 3)[0]`
+  const p = await poll(() => val(`(() => { const e = ${find}; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`), 20000)
   if (p === null || p === undefined || p === false) return false
   // A click made while the shell is still settling can open nothing: the page is there once its own text is, so click again if it is not.
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -75,7 +83,7 @@ const mockState = (id) => val(`(() => { const r = ${intro(id)}; if (!r) return n
 const introText = (id) => val(`(() => { const r = ${intro(id)}; return r ? r.innerText.replace(/\\s+/g, ' ').trim() : '' })()`)
 
 // The « ? How it works » button of a page, whatever draws it: since 2026-11-02 a bare round « ? » whose label is « How it works » (aria-label and title). What a person sees.
-const pills = () => val(`(() => Array.from(document.querySelectorAll('button')).filter((b) => { const r = b.getBoundingClientRect(); if (r.width < 20 || r.height < 10) return false; const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top !== null && b.contains(top) && /^(How it works|Comment ça marche)$/.test(b.getAttribute('aria-label') || '') && b.innerText.trim() === '?' }).map((b) => { const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); return { h: Math.round(r.height), radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, font: cs.fontSize, cls: b.className.split(' ')[0], kb: b.getAttribute('data-kb') || b.getAttribute('data-act') || '' } }))()`)
+const pills = () => val(`(() => Array.from(document.querySelectorAll('button')).filter((b) => { const r = b.getBoundingClientRect(); if (r.width < 20 || r.height < 10) return false; const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top !== null && b.contains(top) && /^(How it works|Comment ça marche)$/.test(b.getAttribute('aria-label') || '') && b.innerText.trim() === '?' }).map((b) => { const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); return { h: Math.round(r.height), radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, font: getComputedStyle(b.querySelector('.kbhp-q, .kbln-help-q') || b).fontSize, cls: b.className.split(' ')[0], kb: b.getAttribute('data-kb') || b.getAttribute('data-act') || '' } }))()`)
 
 try {
   await sleep(3000)
@@ -127,7 +135,7 @@ try {
 
   // ═══ Connectors ═══
   console.log('\n── Connectors ──')
-  check('the Connectors page opens', (await sidebar('Connectors', 'Discover')) === true)
+  check('the Apps page (connectors) opens', (await sidebar('#connectors', 'Discover')) === true)
   check('an animated help opens at the first visit', (await poll(() => hasIntro('kybernos-composio'), 10000)) === true)
   const ct = await introText('kybernos-composio')
   check('with the real words: Add a connection, Connected, Pending', /Add a connection/.test(ct) && /Connected/.test(ct) && /Pending/.test(ct), ct)
@@ -151,28 +159,31 @@ try {
     check(label + ' — exactly one help button, labelled « How it works »', Array.isArray(p) && p.length === 1, p)
     if (Array.isArray(p) && p.length === 1) forms.push(label + ':' + [p[0].h, p[0].radius, p[0].border, p[0].font].join('/'))
   }
-  await looks('Agent Teams', await sidebar('Agent Teams'), pills)
+  await looks('AI Agent Teams', await sidebar('AI Agent Teams'), pills)
   await shot('pill-agent-teams')
   await looks('Automations', await sidebar('Automations'), pills)
   await looks('Skills', await sidebar('Skills'), pills)
-  await looks('Connectors', await sidebar('Connectors'), pills)
+  await looks('Apps', await sidebar('#connectors'), pills)
   await openSettingsDialog()
-  await looks('Calls', await goTo('Calls'), async () => { await sleep(500); return pills() })
+  if (offInProfile('kybernos-call')) skipped.push('Calls (off in this profile)')
+  else await looks('Calls', await goTo('Calls'), async () => { await sleep(500); return pills() })
   await shot('pill-calls')
   await looks('Usage', await goTo('Usage'), pills)
   await looks('Memory & Lessons', await goTo('Memory & Lessons'), pills)
-  await looks('Phone and channels', await goTo('Phone and channels'), pills)
+  await looks('Remote control', await goTo('Remote control'), pills)
+  await looks('Kaby Connect', await goTo('Kaby Connect'), pills)
   await looks('Agent presets', await goTo('Agent presets'), pills)
   await looks('Language', await goTo('Language'), pills)
-  await looks('Atlas', await goTo('Atlas'), pills)
+  if (offInProfile('kybernos-atlas')) skipped.push('Atlas (off in this profile)')
+  else await looks('Atlas', await goTo('Atlas'), pills)
   // The pages that style every button of their own (« button{font:inherit} »): the pill must not follow them.
   for (const label of ['Commands', 'Workers', 'Theme', 'Web Search', 'Kybernos Suite']) await looks(label, await goTo(label), pills)
   const shapes = new Set(forms.map((f) => f.split(':')[1]))
-  check('the same size, round ends, border and font on all of them (' + forms.length + ' pages)', forms.length >= 15 - skipped.length && shapes.size === 1 && [...shapes][0].startsWith('30/16px/1px/12.5px'), forms)
+  check('the same size, round ends, border and font on all of them (' + forms.length + ' pages)', forms.length >= 16 - skipped.length && shapes.size === 1 && [...shapes][0] === '44/12px/0px/16px', forms)
 
-  // ═══ Phone and channels ═══
-  console.log('\n── Phone and channels ──')
-  await goTo('Phone and channels')
+  // ═══ Remote control ═══
+  console.log('\n── Remote control ──')
+  await goTo('Remote control')
   check('an animated help opens at the first visit', (await poll(() => hasIntro('kybernos-mobile'), 8000)) === true)
   const rt = await introText('kybernos-mobile')
   check('with the words of the screen: the QR, the 4-digit code, Allow', /QR/.test(rt) && /4-digit code/.test(rt) && /Allow/.test(rt), rt)
@@ -186,7 +197,7 @@ try {
   console.log('\n── Agent presets (a page of DSH itself, drawn by no plugin) ──')
   check('the Agent presets page opens', (await goTo('Agent presets')) === true)
   check('the animation opens on it at the first visit', (await poll(() => hasIntro('kybernos-plugin-presets'), 8000)) === true)
-  check('it sits right after the page’s introduction, above the cards', (await val(`(() => { const h = document.querySelector('[data-kb="native-intro-host"]'); return !!h && h.previousElementSibling !== null && h.previousElementSibling.tagName === 'P' && /Choose the agent/.test(h.previousElementSibling.innerText) && !!h.nextElementSibling && /Built-in/.test(h.nextElementSibling.innerText) })()`)) === true)
+  check('it sits right after the page’s introduction, above the cards', (await val(`(() => { const h = document.querySelector('[data-kb="native-intro-host"]'); if (!h || h.previousElementSibling === null || h.previousElementSibling.tagName !== 'P' || !/Choose the agent/.test(h.previousElementSibling.innerText)) return false; const cards = [...document.querySelectorAll('h1, h2, h3, h4, div, span')].find((e) => !h.contains(e) && e.children.length === 0 && /^Built-in/.test((e.innerText || '').trim()) && (h.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0); return !!cards && h.getBoundingClientRect().bottom <= cards.getBoundingClientRect().top + 1 })()`)) === true)
   const pt = await introText('kybernos-plugin-presets')
   check('it explains presets with the page’s own words (Standard mode, PTC, Creator, New task default)', /Know the modes/.test(pt) && /PTC/.test(pt) && /Creator/.test(pt) && /New task default/.test(pt) && /Standard mode/.test(pt), pt)
   check('it is animating', (await running('kybernos-plugin-presets')) >= 12)
@@ -215,8 +226,8 @@ try {
 
   // Reduced motion: no animation at all, and the end of the story is what stays on screen.
   console.log('\n── reduced motion ──')
-  // Back on Phone and channels, where the animation was seen once: the card plays it again.
-  await goTo('Phone and channels')
+  // Back on Remote control, where the animation was seen once: the card plays it again.
+  await goTo('Remote control')
   await sleep(800)
   if ((await hasIntro('kybernos-mobile')) !== true) { await press('[data-kb="help-button"][data-id="kybernos-mobile"]'); await press('[data-kb="help-panel"] [data-kb="help-replay"]'); await sleep(500) }
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
@@ -249,7 +260,7 @@ try {
   await goTo('Tools')
   await sleep(1500)
   const tt = await cardText('kybernos-plugin', 'tools')
-  check('Tools says what it adds to a profile and says the coding assistants live in Workers', tt !== null && /Tools add abilities to a DSH profile/.test(tt) && /managed only in Workers/.test(tt), tt)
+  check('Tools says what it adds to a profile and says the coding assistants live in Workers', tt !== null && /Tools add abilities to a Kybernos profile/.test(tt) && /managed only in Workers/.test(tt), tt)
   await shot('tools')
   await goTo('Workers')
   await sleep(1500)
@@ -274,10 +285,10 @@ try {
   console.log('\n── French ──')
   await val(`window.__kbOrig = window.__KB_LANG_RESOLVE__; window.__kbLang = document.documentElement.lang; window.__KB_LANG_RESOLVE__ = () => 'kybernos'; document.documentElement.lang = 'fr'; localStorage.removeItem('kybernos.help.intro.kybernos-mobile')`)
   await goTo('Usage')
-  await goTo('Phone and channels')
+  await goTo('Remote control')
   await poll(() => hasIntro('kybernos-mobile'), 8000)
   const ft = await introText('kybernos-mobile')
-  check('the Phone and channels animation speaks French', /Relier un téléphone en trois étapes/.test(ft) && /Affiche le code/.test(ft) && /Autoriser/.test(ft), ft)
+  check('the Remote control animation speaks French', /Relier un téléphone en trois étapes/.test(ft) && /Affiche le code/.test(ft) && /Autoriser/.test(ft), ft)
   await press('[data-kb="help-button"][data-id="kybernos-mobile"]')
   const fl = await val(`(() => { const a = document.querySelector('[data-kb="help-panel"] [data-kb="help-link"]'); return a ? { href: a.href, text: a.innerText.trim() } : null })()`)
   check('the card’s link says « Lire l’article » and goes to the French article', fl !== null && /Lire l’article/.test(fl.text) && fl.href === 'https://help.kybernos.app/fr/features/what-is-remote-control/', fl)

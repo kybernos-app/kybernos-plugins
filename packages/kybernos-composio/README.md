@@ -37,7 +37,8 @@ switch off, delete.
     on the real Platform catalogue, only 123 of 1,601 have a managed sign-in, the others take an API key), then either sends the person to the app's own page in a new tab (the row stays pending and the page
     asks the server about that one connection every 5 s, 10 minutes at most) or, for an app with no OAuth, takes its
     API key (sent once, never stored, logged or shown again). A refused add that may have gone through says to check
-    the list, and is never sent twice. Not signed in to Kybernos: a button starts the pairing right there. The page
+    the list, and is never sent twice. The window asks a **connection name** only when an account of that app is already there (or to keep one a connection had; 2026-11-27). On a phone (the app, or a
+    phone-sized screen) every sentence about the page that opens says « your browser » instead of « a new tab ». In the **Assistant** display « OAuth » is not written under an app or on a connected account. Not signed in to Kybernos: a button starts the pairing right there. The page
     asks the cloud half of this machine (`/kybernos-cloud/connections*`, which holds the account's token); with a
     cloud half that does not know those routes, or a server that does not announce `services.connections`, the
     switch is not shown at all. The agents get three tools for the same connections from that same cloud half
@@ -97,7 +98,8 @@ switch off, delete.
 DSH watches `cordis.patch.yml` and reloads it by itself about 2 to 3 seconds after a write (measured on DSH
 0.2.0-rc.2 in an isolated instance: add, change, rename and remove all took effect with the same process, and an
 entry with `disabled: true` is skipped), so a saved server needs no restart. The row shows what DSH says, read with
-`pluginInventory.list()` and `tools.schemas()`:
+`pluginInventory.list()` and the engine's tool list (`tools.schemas()` up to DSH 0.2.3-alpha.2, `tools.getAll()` from
+0.2.3-alpha.3):
 
 | Chip | Meaning |
 | --- | --- |

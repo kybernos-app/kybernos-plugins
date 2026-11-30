@@ -15,15 +15,17 @@ sessionSource.secret = () => SESSION_SECRET
 export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/artifacts/detail', '/kybernos-cloud/artifacts/push', '/kybernos-cloud/chat/ensure', '/kybernos-cloud/chats/push',
   '/kybernos-cloud/connections/delete', '/kybernos-cloud/connections/link', '/kybernos-cloud/connector-asks/answer', '/kybernos-cloud/disconnect', '/kybernos-cloud/invitation/accept',
-  '/kybernos-cloud/kyby/mandate/set', '/kybernos-cloud/kyby/native/set', '/kybernos-cloud/marketplace/install', '/kybernos-cloud/members/invite', '/kybernos-cloud/members/remove',
+  '/kybernos-cloud/kyby/mandate/set', '/kybernos-cloud/kyby/native/set', '/kybernos-cloud/marketplace/install',
   '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/delete', '/kybernos-cloud/memory/index/run', '/kybernos-cloud/memory/no-expiry', '/kybernos-cloud/memory/wipe',
   '/kybernos-cloud/memory/settings/set', '/kybernos-cloud/memory/tidy/apply', '/kybernos-cloud/memory/tidy/dismiss',
   '/kybernos-cloud/memory/tidy/scan', '/kybernos-cloud/memory/tidy/settings', '/kybernos-cloud/memory/tidy/undo', '/kybernos-cloud/memory/update',
-  '/kybernos-cloud/models/sync', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
+  '/kybernos-cloud/models/sync', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/server/apply', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
   // The Publish button of the Creations: the person's click puts a page online, so the signed session is what proves it is a person in a browser.
   '/kybernos-cloud/sites/plan', '/kybernos-cloud/sites/publish', '/kybernos-cloud/sites/remove',
   '/kybernos-cloud/space/active', '/kybernos-cloud/space/applied', '/kybernos-cloud/space/create', '/kybernos-cloud/space/folder',
   '/kybernos-cloud/start', '/kybernos-cloud/team/lessons/add', '/kybernos-cloud/team/lessons/delete',
+  // Signing in with a code sent by e-mail: these four sign this computer in.
+  '/kybernos-cloud/signin/code', '/kybernos-cloud/signin/verify', '/kybernos-cloud/signin/second-factor', '/kybernos-cloud/signin/cancel',
   '/kybernos-cloud/team/lessons/retire', '/kybernos-cloud/team/lessons/review', '/kybernos-cloud/team/skills/add', '/kybernos-cloud/team/skills/delete',
   '/kybernos-cloud/team/skills/retire', '/kybernos-cloud/team/skills/review',
   '/kybernos-cloud/team/automations/add', '/kybernos-cloud/team/automations/check', '/kybernos-cloud/team/automations/delete', '/kybernos-cloud/team/automations/retire', '/kybernos-cloud/team/automations/review',
@@ -33,20 +35,19 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/instructions/save', '/kybernos-cloud/telegram/pairing', '/kybernos-cloud/telegram/pairing/cancel', '/kybernos-cloud/telegram/unlink',
   '/kybernos-cloud/whatsapp/pairing', '/kybernos-cloud/whatsapp/pairing/cancel', '/kybernos-cloud/whatsapp/unlink', '/kybernos-cloud/kyby/computer',
   '/kybernos-cloud/computer/open', '/kybernos-cloud/computer/resume', '/kybernos-cloud/computer/suspend', '/kybernos-cloud/computer/target/set', '/kybernos-cloud/computer/update/start', '/kybernos-cloud/console/link',
-  '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/portal', '/kybernos-cloud/invitation/preview',
+  '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal', '/kybernos-cloud/billing/change/preview', '/kybernos-cloud/billing/change', '/kybernos-cloud/invitation/preview',
+  // « My subscription »: stopping and resuming are the person's click.
+  '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
+  // The Settings page « Referral »: using somebody's code is a write on the account.
+  '/kybernos-cloud/account/redeem',
   // A team's own DSH: starting a process and copying a profile.
   '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop',
 ])
 
-/** The write routes that need a strict same-origin request but not the cookie, because a caller that is not a browser reaches them too, and that a test
- *  dresses with the page's Origin (`asBrowser`). The turn routes and `computer/claimed` are in STRICT_ONLY_EXCEPTIONS only: their tests send their own headers. */
-export const STRICT_WRITE_PATHS = new Set(['/kybernos-cloud/server/apply'])
-
 /** Every POST route that may stay at the strict Origin alone, with the caller that makes it so. ROUTES marks the same paths `noSession` and writes the
  *  reason; test-write-guard.mjs checks that the two lists are the same, so a route cannot be left out of the cookie rule, or put back to the Origin
- *  alone, without a reason written down in both places. */
+ *  alone, without a reason written down in both places. Their tests send their own headers. */
 export const STRICT_ONLY_EXCEPTIONS = new Map([
-  ['/kybernos-cloud/server/apply', 'kybernos-servers host'],
   ['/kybernos-cloud/turn', "computer's own runner"],
   ['/kybernos-cloud/turn/answer', "computer's own runner"],
   ['/kybernos-cloud/turn/continue', "computer's own runner"],
@@ -55,12 +56,10 @@ export const STRICT_ONLY_EXCEPTIONS = new Map([
   ['/kybernos-cloud/computer/claimed', 'computer image claimer'],
 ])
 
-/** `req` as the person's own browser sends it to `path`: the page's Origin and (under the rule) DSH's session cookie. The cookie is signed for
- *  the authority the request reports on its socket (a test that moves the listener's port gets a cookie for that port, as DSH does). */
+/** `req` as the person's own browser sends it to `path`: the page's Origin and DSH's session cookie. The cookie is signed for the authority
+ *  the request reports on its socket (a test that moves the listener's port gets a cookie for that port, as DSH does). */
 export const asBrowser = (path, req) => {
-  const p = String(path).split('?')[0]
-  const session = SESSION_WRITE_PATHS.has(p)
-  if (session !== true && STRICT_WRITE_PATHS.has(p) !== true) return req
+  if (SESSION_WRITE_PATHS.has(String(path).split('?')[0]) !== true) return req
   const socket = req.socket !== undefined ? req.socket : { localPort: 3080, remoteAddress: '127.0.0.1' }
   const authority = '127.0.0.1:' + (typeof socket.localPort === 'number' ? socket.localPort : 3080)
   return {
@@ -69,7 +68,7 @@ export const asBrowser = (path, req) => {
     headers: {
       ...req.headers,
       origin: req.headers.origin !== undefined ? req.headers.origin : 'http://' + authority,
-      ...(session === true ? { cookie: sessionCookie(authority) } : {}),
+      cookie: sessionCookie(authority),
     },
   }
 }

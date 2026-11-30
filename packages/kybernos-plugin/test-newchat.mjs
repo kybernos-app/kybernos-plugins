@@ -21,7 +21,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
 const a = src.indexOf('// KB-NEWCHAT-BEGIN')
 const b = src.indexOf('// KB-NEWCHAT-END')
 assert.ok(a > 0 && b > a, 'the KB-NEWCHAT block exists')
-const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMPLATES, KB_NC_ART, kbNcCols, KB_NC_WORDS, kbNcTemplates, kbNcChapters, KB_NC_PHONE_SLIDER, KB_NC_PHONE_ORDER, KB_NC_PHONE_ADVANCED, KB_NC_PHONE_COUNT, kbNcPhoneCards, kbNcDetect, kbNcFill, kbNcSuggest, kbNcAccentSource, kbNcCloud, kbNcDot, kbNcActions, kbNcRefusalKey, kbNcIsNativeSchedules, kbNcHideNative, KB_NC_HERO_COUNT, kbNcPickLine, kbNcCat, kbNcKits, kbNcExamples, kbNcPicUrl, kbNcStructure, kbNcAdaptText, kbNcRemixText, kbNcMadeLine, kbNcVideoUrl, kbNcPromptMode, KB_NC_DB_SEL })')
+const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMPLATES, KB_NC_ART, kbNcCols, KB_NC_WORDS, kbNcTemplates, kbNcChapters, KB_NC_PHONE_SLIDER, KB_NC_PHONE_ORDER, KB_NC_PHONE_ADVANCED, KB_NC_PHONE_COUNT, kbNcPhoneCards, kbNcDetect, kbNcFill, kbNcSuggest, kbNcAccentSource, kbNcCloud, kbNcDot, kbNcActions, kbNcRefusalKey, kbNcIsNativeSchedules, kbNcHideNative, KB_NC_HERO_COUNT, kbNcPickLine, kbNcCat, kbNcKits, kbNcExamples, kbNcPicUrl, kbNcStructure, kbNcAdaptText, kbNcRemixText, kbNcMadeLine, kbNcPlayUrl, kbNcVideoUrl, kbNcPromptMode, KB_NC_DB_SEL })')
 
 // 1. the 16 types, in the four chapters of the shelf; each is offered only when the bundle it needs is installed
 {
@@ -48,14 +48,14 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   const ph = (offered, simple, want) => api.kbNcPhoneCards(offered, simple, want)
   assert.deepEqual(J(ph(everyId, false).slider), J(['doc', 'image', 'slides', 'sheet', 'video', 'automation']), 'the full app: the six of the mock-up, in its order')
   assert.deepEqual(J(ph(everyId, false).all), J(api.KB_NC_PHONE_ORDER), 'and the sheet holds the 16, in the mock-up\'s order')
-  assert.deepEqual(J(ph(everyId, true).all), J(['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'game', 'website', 'miniapp', 'automation']), 'Simple: the eleven of the mock-up (no 3D, App with tables, Team, Skill, Plugin)')
+  assert.deepEqual(J(ph(everyId, true).all), J(['doc', 'image', 'slides', 'sheet', 'dashboard', 'video', 'audio', 'model3d', 'game', 'website', 'miniapp', 'automation']), 'Simple: the eleven of the mock-up and 3D, back since 2026-11-28 (no App with tables, Team, Skill, Plugin)')
   assert.ok(api.KB_NC_PHONE_ORDER.length === api.KB_NC_TEMPLATES.length && api.KB_NC_TEMPLATES.every((t) => api.KB_NC_PHONE_ORDER.indexOf(t.id) >= 0) && api.KB_NC_PHONE_SLIDER.length === api.KB_NC_PHONE_COUNT, 'the order names every type once; the slider has its count')
   const core3 = api.kbNcChapters([], null, true).reduce((n, g) => n.concat(g.templates.filter((t) => t.off !== true).map((t) => t.id)), [])
   assert.deepEqual(J(ph(core3, true).slider), J(['doc', 'image', 'sheet', 'automation', 'dashboard'].filter((id) => core3.indexOf(id) >= 0).concat(['audio', 'game']).slice(0, 6)), 'a type this install cannot serve (Slides, Video need a bundle) is skipped and the next of the order takes its place: the slider is never short')
   assert.deepEqual(J(ph(everyId, false, ['website', 'plugin', 'nope']).slider), J(['website', 'plugin', 'doc', 'image', 'slides', 'sheet']), 'the field of work asks for its own types first, an unknown id is ignored, the six are kept')
   assert.deepEqual(J(ph([], false)), J({ slider: [], all: [] }), 'nothing offered, nothing drawn')
   assert.deepEqual(J(ph(undefined, true, 'x')), J({ slider: [], all: [] }), 'garbage in is nothing')
-  ok('the phone\'s cards: the slider\'s six, the sheet\'s order, Simple\'s eleven, a missing type is replaced, the field of work comes first')
+  ok('the phone\'s cards: the slider\'s six, the sheet\'s order, Simple\'s twelve, a missing type is replaced, the field of work comes first')
   // The field of work asks for its own templates first: inside a chapter, then the chapters themselves; nothing is added and nothing hidden is shown.
   const every = ['@local/kybernos-slides', '@local/kybernos-dashboards', '@local/kybernos-motion', '@local/kybernos-miniapps', '@local/kybernos-modeleur']   // the first five satellites; the Tables bundle is left out on purpose
   const first = (boot, want) => J(api.kbNcChapters(boot, want).map((g) => g.id + ':' + g.templates.map((t) => t.id).join('/')))
@@ -368,7 +368,7 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.ok(!/'data-kb': 'newchat-(phone|ncs)/.test(cards) && /h\(KbNcsSheet, \{ ids: cards\.all, card: phoneCard, onClose/.test(cards), 'its hooks are not named newchat-… (the Kaby mode hides those); the sheet is its own component, opened by « See all »')
   assert.ok(/kbt\('kbnc\.ph\.create'\)/.test(cards) && /kbt\('kbnc\.ph\.all'\)/.test(cards) && /kbt\('kbnc\.t\.' \+ id\)/.test(cards) && /kbt\('kbnc\.try'\)/.test(cards) && /kbt\('kbnc\.chip\.remove'\)/.test(cards), 'the words: three new keys (Create, See all, the headline) and the existing ones (kbnc.t.*, Try, Remove)')
   assert.ok(/'data-kb-keyboard': '1', onMouseDown: hold, onClick: \(\) => pickPhone\(id\)/.test(cards) && /const pickPhone = \(id\) => \{ allPair\[1\]\(false\); prefill\(id\); kbNcGiveFocus\(\) \}/.test(cards) && /suggest\(picked, i\); kbNcGiveFocus\(\)/.test(cards), 'a tap on a card fills the composer (chip and start of the message, never sent) and gives it the focus; the card carries `data-kb-keyboard` (the phone layer\'s guard lets that focus through) and keeps the keyboard up (no focus change on press)')
-  assert.ok(/'data-kb': 'ncs-chip-x', 'data-kb-keyboard': '1'/.test(cards) && /\.kb8-ncs-pick \.kb8-nc-chip-x\{width:44px;height:44px/.test(src) && /\.kb8-ncs-card\{flex:none;width:112px;height:84px/.test(src) && /\.kb8-ncs-lbl\{[^}]*font-size:14px/.test(src) && /\.kb8-ncs-head \.all\{[^}]*min-height:44px/.test(src), 'the cards are 112 x 84 with 14 px labels, the chip\'s cross and « See all » are 44 px targets')
+  assert.ok(/'data-kb': 'ncs-chip-x', 'data-kb-keyboard': '1'/.test(cards) && /\.kb8-ncs-pick \.kb8-nc-chip-x\{width:44px;height:44px/.test(src) && /\.kb8-ncs-card\{flex:none;width:112px;height:104px/.test(src) && /\.kb8-ncs-lbl\{[^}]*font-size:var\(--kbmob-t-min,13px\)/.test(src) && /\.kb8-ncs-head \.all\{[^}]*min-height:44px/.test(src), 'the cards are 112 x 104 with labels at the smallest phone size, the chip\'s cross and « See all » are 44 px targets')
   assert.ok(/'data-kb': 'newchat-cloud'/.test(cards) && /'data-kb': 'newchat-cloud-open'/.test(cards) && /'data-kb': 'newchat-cloud-' \+ verb/.test(cards), 'the Cloud Computer line keeps its hooks and its actions')
   assert.ok(/kbNcDot\(cloud\.kind\)/.test(cards) && /kbNcActions\(cloud\)/.test(cards), 'and its state dot and the actions its state allows')
   // every hook of the page is called before the early return (a hook after it changes the count when the first message is sent: React error #300)
@@ -490,7 +490,44 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
     root.unmount()
   }
 
-  ok('the examples catalogue retries once on the next type choice after a failed read, deduplicates in-flight requests, and never reloads a valid catalogue')
+  // (d) a card picture the host does not have yet: the catalogue is read again when that type is picked (and only then), so it shows without reloading the page
+  {
+    const withReady = (video) => {
+      const p = JSON.parse(JSON.stringify(samplePayload))
+      p.catalogue.templates[0].image.ready = true
+      p.catalogue.templates[1].image.ready = video
+      return p
+    }
+    let n = 0
+    const { lite, h, Harness, urls } = buildRunner(() => {
+      n += 1
+      if (n === 3) return Promise.reject(new Error('network down'))
+      const payload = withReady(n >= 4)
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(payload) })
+    })
+    const root = lite.mount(h(Harness, { chosen: null }))
+    await root.settle()
+    const pick = async (chosen) => { root.update(h(Harness, { chosen })); await root.settle() }
+    await pick('website')
+    assert.equal(urls.length, 1, 'a type whose pictures are all here asks nothing')
+    await pick('video')
+    assert.equal(urls.length, 2, 'a type with a missing picture asks again')
+    await pick('video')
+    assert.equal(urls.length, 2, 'once per pick, not at every render')
+    await pick(null)
+    await pick('video')
+    assert.equal(urls.length, 3, 'asked again at the next pick')
+    assert.equal(root.tree.props['data-count'], '1', 'a failed second read keeps the examples already read')
+    await pick('website')
+    await pick('video')
+    assert.equal(urls.length, 4, 'and again until the picture is here')
+    await pick('website')
+    await pick('video')
+    assert.equal(urls.length, 4, 'then nothing more is asked')
+    root.unmount()
+  }
+
+  ok('the examples catalogue retries once on the next type choice after a failed read, deduplicates in-flight requests, and reads a valid catalogue again only for a missing picture')
 }
 
 // 6e-shelf. the examples: what is shown, what a click does, the dialog
@@ -538,6 +575,21 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.equal(api.kbNcMadeLine(undefined, 'Made with', 'seed'), '', 'an example that was not generated has no such line')
   assert.equal(api.kbNcMadeLine({ label: 'x' }, 'Made with', 'seed'), '')
   // a video example: its clip is asked of the host by name; its prompt is a request (no « Use this prompt » / Remix), unlike a generated picture's
+  const game = { play: 'https://games.example.test/g' }
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 (Macintosh) Safari'), game.play, 'a browser, computer or phone')
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KabyMode/1 KybernosPlace/local'), game.play, 'the app in Simple sends a new window to the system browser')
+  assert.equal(api.kbNcPlayUrl(game, 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/cloud'), game.play, 'a cloud computer in the app too')
+  const full = 'Mozilla/5.0 KybernosHost/0.1.0 (android) KybernosPlace/local'
+  assert.equal(api.kbNcPlayUrl(game, full), '', 'the app in full mode refuses a window on a host it does not know: no dead button')
+  const ours = 'https://arcade-xi-ten.vercel.app/games/breakout/'
+  assert.equal(api.kbNcPlayUrl({ play: ours }, full), ours, 'a game page the app opens outside the page keeps its button')
+  assert.equal(api.kbNcPlayUrl({ play: ours + '?level=2' }, full), ours + '?level=2')
+  for (const u of ['https://arcade-xi-ten.vercel.app/', 'https://arcade-xi-ten.vercel.app/games', 'https://arcade-xi-ten.vercel.app/games/../admin', 'https://arcade-xi-ten.vercel.app/?next=/games/x', 'https://arcade-xi-ten.vercel.app.evil.test/games/x', 'https://evil.test@arcade-xi-ten.vercel.app/games/x', 'https://arcade-xi-ten.vercel.app:8443/games/x', 'https://evil.test/arcade-xi-ten.vercel.app/games/x']) assert.equal(api.kbNcPlayUrl({ play: u }, full), '', u)
+  for (const e of [{}, null, { play: '' }, { play: 'http://games.example.test/' }, { play: 'javascript:alert(1)' }, { play: 7 }, { play: 'https://a.test/' + 'a'.repeat(300) }]) assert.equal(api.kbNcPlayUrl(e, ''), '')
+  const lot = JSON.parse(readFileSync(join(here, '../../docs/dev/templates-lots/game-1.json'), 'utf8'))
+  const published = [...JSON.stringify(lot).matchAll(/"play":"([^"]+)"/g)].map((x) => x[1])
+  assert.ok(published.length >= 5, 'the games lot names where each game is played')
+  for (const u of published) assert.equal(api.kbNcPlayUrl({ play: u }, full), u, 'the app opens every published game: ' + u)
   assert.equal(api.kbNcVideoUrl({ video: { src: 'video/video_a.mp4' } }), '/kybernos/templates-video?f=video%2Fvideo_a.mp4')
   assert.equal(api.kbNcVideoUrl({ image: { src: 'a.webp' } }), '')
   assert.equal(api.kbNcVideoUrl({ video: { src: '' } }), '')
@@ -558,6 +610,8 @@ const api = vm.runInNewContext(src.slice(a, b) + '\n;({ KB_NC_GROUPS, KB_NC_TEMP
   assert.ok(/seam\.add\(kit\.id, \{ sample: true, kit: true \}\)/.test(d), 'a template with a kit is made through the Apps seam, with its sample rows and its kit, as the Apps page does')
   assert.ok(!/setDraft|submit/.test(d), 'the dialog never touches the composer or sends: the page does, through kbNcFill')
   assert.ok(/e\.kind === 'template'/.test(d) && /kit\.have === true/.test(d), 'an app that already exists is opened, not made twice')
+  assert.ok(/playUrl === '' \? null : h\('a', \{[^\n]*href: playUrl, target: '_blank', rel: 'noopener noreferrer'[^\n]*'data-kb': 'newchat-example-playlink' \}, kbt\('kbnc\.sh\.playgame'\)\)/.test(d), 'Play is a link that opens a new tab with no way back to this page')
+  for (const [lang, word] of [['en', 'Play'], ['fr', 'Jouer']]) assert.equal(JSON.parse(readFileSync(join(I18N_DIR, lang + '.json'), 'utf8'))['kbnc.sh.playgame'], word)
   assert.ok(/kbNcVideoUrl\(e\)/.test(d) && /'data-kb': 'newchat-example-play'/.test(d) && /playPair\[1\]\('playing'\)/.test(d), 'a clip is only asked of the host once someone presses Play')
   assert.ok(/h\('video',/.test(d) && /onError: \(\) => playPair\[1\]\('failed'\)/.test(d) && /kbnc\.sh\.noclip/.test(d), 'a clip that cannot be read says so, and the first frame comes back')
   ok('the examples: only what this install can serve, pictures from the host, the structure of an App, the dialog is a modal that never sends and opens the Apps page on the app it made')

@@ -27,6 +27,17 @@ const PREFER = {
   google: [/flash/i, /pro/i],
 }
 
+/**
+ * The starting model of a person who is new: the provider's small, low-cost general model. For a Kybernos account the caller asks for it by id (the
+ * cheapest of the catalogue, by price: kybernos-cloud knows the prices). A route not listed keeps its first general model.
+ */
+const STARTER = {
+  anthropic: [/haiku/i],
+  openai: [/^gpt-.*mini(?!.*(audio|realtime|search|transcribe|tts))/i, /nano/i],
+  google: [/flash-lite/i, /flash/i],
+  deepseek: [/chat/i],
+}
+
 const newest = (ids) => ids.slice().sort().reverse()[0]
 
 /**
@@ -35,13 +46,14 @@ const newest = (ids) => ids.slice().sort().reverse()[0]
  * @param {string} [wanted]  a model the caller asked for: kept when the route offers it
  * @returns {string|null}
  */
-export const pickModel = (provider, ids, wanted) => {
+export const pickModel = (provider, ids, wanted, starter) => {
   const all = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && id !== '') : []
   if (all.length === 0) return null
   if (typeof wanted === 'string' && all.indexOf(wanted) >= 0) return wanted
   const chat = all.filter((id) => !SPECIALISED.test(id))
   const pool = chat.length > 0 ? chat : all
-  const prefs = Object.prototype.hasOwnProperty.call(PREFER, provider) ? PREFER[provider] : []
+  const table = starter === true ? STARTER : PREFER
+  const prefs = Object.prototype.hasOwnProperty.call(table, provider) ? table[provider] : []
   for (const re of prefs) {
     const hits = pool.filter((id) => re.test(id))
     if (hits.length > 0) return newest(hits)
@@ -72,7 +84,8 @@ export const defaultWorks = async (deps) => {
 /**
  * Make `provider`'s model the one the next message uses, if the current default could not answer.
  * @param deps     { llm, agentDefaultModel, sessionController?, settings, credentials }
- * @param request  { provider, model?, sessionId?, force? }  `force` only counts with a sessionId
+ * @param request  { provider, model?, sessionId?, force?, starter? }  `force` only counts with a sessionId; `starter` (a new person) sets the
+ *                 low-cost starting model even when the current default would answer
  * @returns {Promise<{ok:true,switched:boolean,provider?:string,model?:string,scope?:'session'|'default',reason?:string}|{ok:false,error:string}>}
  */
 export const selectAfterConnect = async (deps, request) => {
@@ -84,12 +97,13 @@ export const selectAfterConnect = async (deps, request) => {
   try {
     if (!deps.llm.listProviders().some((p) => p !== null && p.id === provider)) return { ok: true, switched: false, reason: 'provider-not-routable' }
     const models = await deps.llm.listModels(provider)
-    const model = pickModel(provider, (Array.isArray(models) ? models : []).map((m) => (m !== null && typeof m === 'object' ? m.id : null)), wanted)
+    const starter = request.starter === true
+    const model = pickModel(provider, (Array.isArray(models) ? models : []).map((m) => (m !== null && typeof m === 'object' ? m.id : null)), wanted, starter)
     if (model === null) return { ok: true, switched: false, reason: 'no-model' }
     // From a chat that has just failed for want of a key, the person has said what they want: that chat takes the new
     // model even if the profile's default would have worked for another one.
     const forced = request.force === true && sessionId !== null
-    if (!forced && await defaultWorks(deps)) return { ok: true, switched: false, reason: 'default-works' }
+    if (!forced && !starter && await defaultWorks(deps)) return { ok: true, switched: false, reason: 'default-works' }
     const resolved = await deps.llm.resolveCallConfig({ provider, model })
     const selection = {
       provider: resolved.provider,

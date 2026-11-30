@@ -15,14 +15,13 @@ const table = src.slice(a, b)
 let n = 0
 const ok = (label) => { n += 1; console.log('  ✓ ' + label) }
 
-// every row that sends to the models page, in the four languages
-const rows = table.split('\n').filter((l) => /(?:→|←) (?:Models|AI Provider|Fournisseur)/.test(l))
-assert.ok(rows.length >= 5, 'the wizard has at least five lines that point at the models page (' + rows.length + ')')
+// every row that spells a path to a page, in the four languages (the first run mostly has buttons that open the page themselves)
+const rows = table.split('\n').filter((l) => /(?:→|←) (?:Models|AI Provider|Fournisseur|AI provider)/.test(l))
 for (const r of rows) {
   assert.ok(!/(?:→|←) Models\b/.test(r), 'a line says « Settings → Models »: ' + r.slice(0, 80))
   assert.ok(/Réglages → Fournisseur IA et modèles/.test(r) || !/Réglages → /.test(r), 'the French line must name « Fournisseur IA et modèles »: ' + r.slice(0, 80))
 }
-ok('the wizard names the models page « AI provider and models » (« Fournisseur IA et modèles ») in all ' + rows.length + ' lines')
+ok('no line of the first run calls the models page « Models » (' + rows.length + ' lines spell a path)')
 assert.ok(!/Réglages → Models/.test(table) && !/Réglages → AI Provider/.test(table), 'no French line keeps an English page name')
 ok('no French line of the wizard keeps the English page name')
 

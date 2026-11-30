@@ -13,7 +13,8 @@ export function genererCles () {
   return { privatePem: privateKey.export({ type: 'pkcs8', format: 'pem' }), publicPem: pem, keyId: idDeCle(pem) }
 }
 
-/** Pure. The release document for a catalogue, a suite version and the archives built for it ({ plateforme: { nom, url, sha256, taille } }). */
+/** Pure. The release document for a catalogue, a suite version and the archives built for it ({ plateforme: { nom, url, sha256, taille } }).
+ *  A module in development is not published: every panel lists the release, including copies that do not know that state. */
 export function assemblerRelease ({ catalogue, versionSuite, archives, notes = {}, publieLe = new Date().toISOString() }) {
   return {
     schema: 2,
@@ -22,7 +23,7 @@ export function assemblerRelease ({ catalogue, versionSuite, archives, notes = {
     catalogue: {
       schema: catalogue.schema,
       familles: catalogue.familles,
-      modules: catalogue.modules.map((m) => (Array.isArray(notes[m.id]) && notes[m.id].length > 0 ? { ...m, notes: notes[m.id] } : m))
+      modules: catalogue.modules.filter((m) => m.defaut !== 'developpement').map((m) => (Array.isArray(notes[m.id]) && notes[m.id].length > 0 ? { ...m, notes: notes[m.id] } : m))
     }
   }
 }

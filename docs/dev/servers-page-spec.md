@@ -156,8 +156,8 @@ address field, the added row is announced (`role="status"`). Colours come from D
   Not buildable in DSH without a **server ADR** (a route, or an explicit decision that DSH must never carry a password). Until then it does not exist.
 
 ## 6. Security and privacy
-The token goes only to the profile's addresses, shown before adding. No secret in the registry. Every POST is same-origin strict (plugin routes are
-served before DSH's own auth). The discovery fetch: no redirect, 64 KB, 8 s, https or loopback http; **private addresses are allowed on purpose**
+The token goes only to the profile's addresses, shown before adding. No secret in the registry. Every POST is same-origin strict (DSH before 0.2.3
+serves plugin routes before its own auth). The discovery fetch: no redirect, 64 KB, 8 s, https or loopback http; **private addresses are allowed on purpose**
 (on-premises servers live on internal networks) and DSH is the user's own program, not a shared server. No password is handled in phase 1. The
 Enterprise card sends nothing. Removing a server deletes its connection file.
 

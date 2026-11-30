@@ -417,7 +417,7 @@
       "wave": "W1",
       "prio": "P0",
       "area": "account",
-      "title": "Sidebar footer signed out and signed in: one button, its menus, the Upgrade dialog, refusals of Subscribe",
+      "title": "Sidebar footer signed out and signed in: one button, its menus, where Upgrade and See plans lead",
       "runner": "script",
       "cmd": "source scripts/sandbox/env.sh && node scripts/check-footer-live.mjs --frozen",
       "env": "sandbox",

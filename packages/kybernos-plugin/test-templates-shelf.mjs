@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SHELF_PUBLIC_BASE, SHELF_SCHEMA, createShelf, shelfBundled, shelfImageName, shelfValidate, shelfVideoAnswer, shelfVideoName } from './templates-shelf.mjs'
+import { SHELF_PUBLIC_BASE, SHELF_SCHEMA, createShelf, shelfBundled, shelfImageName, shelfPlayUrl, shelfValidate, shelfVideoAnswer, shelfVideoName } from './templates-shelf.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -27,6 +27,15 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   assert.equal(b.types.length, 16, 'the 16 types of the shelf')
   const TEXT_TYPES = ['sheet', 'doc', 'skill', 'team', 'plugin', 'automation']
   assert.equal(b.templates.length, raw.templates.length, 'no entry is dropped by the check (a drop would be a typo in the file)')
+  // the check changes nothing the file says: a text over its limit (a picture's description: 160 characters) would reach the page cut mid-sentence
+  const changed = []
+  const compare = (said, read, at) => {
+    if (said !== null && typeof said === 'object') {
+      for (const [k, v] of Object.entries(said)) compare(v, read?.[k], at + '.' + (v?.id ?? k))
+    } else if (said !== read) changed.push(typeof said === 'string' ? `${at} (${said.length} characters in the file, ${String(read ?? '').length} read)` : at)
+  }
+  compare(raw, b, 'catalogue')
+  assert.deepEqual(changed, [], 'the check of the host changes no text of the shipped catalogue')
   assert.equal(b.templates.length, 116)
   for (const t of b.types) assert.equal(b.templates.filter((x) => x.type === t.id).length, t.id === 'video' || t.id === 'dashboard' ? 8 : t.id === 'model3d' ? 4 : TEXT_TYPES.includes(t.id) || t.id === 'audio' ? 6 : 9, t.id + ' has its examples')
   assert.equal(new Set(b.templates.map((t) => t.id)).size, b.templates.length, 'ids are unique')
@@ -223,6 +232,71 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   assert.equal(server.calls.length, calls, 'a name outside the shape is never asked of the server')
   assert.ok((await s4.image(B + '.webp')).length > 12)
   ok('a reply that is not a picture, or too big, is not kept; a name outside the shape is never asked for')
+}
+
+// 4b. pictures that were never published (404) never stop the others; a source that is silent does, and a fresh copy with holes is completed once
+{
+  const base = JSON.parse(readFileSync(join(here, 'templates-fallback.json'), 'utf8'))
+  const cards = base.templates.filter((t) => t.image !== undefined)
+  const unpublished = new Set(cards.filter((t) => t.type === 'slides').map((t) => t.image.src))
+  assert.ok(unpublished.size >= 9 && cards[0].type === 'slides', 'the shipped catalogue opens on a whole type: its pictures are the first ones asked')
+  const server = { calls: [], bucket: 'ok', second: 404 }
+  const reply = (status, body) => ({ status, headers: { get: (k) => (k.toLowerCase() === 'content-length' && body !== null ? String(body.length) : null) }, arrayBuffer: async () => (body === null ? new ArrayBuffer(0) : body.buffer.slice(body.byteOffset, body.byteOffset + body.length)) })
+  const fetchFn = async (url) => {
+    server.calls.push(String(url))
+    const u = new URL(url)
+    if (u.hostname === 'server.example.test') { if (server.second === 'down') throw new Error('down'); return reply(server.second, null) }
+    if (server.bucket === 'down') throw new Error('down')
+    if (typeof server.bucket === 'number') return reply(server.bucket, null)
+    if (u.pathname === '/catalogue.json') return reply(200, Buffer.from(JSON.stringify(Object.assign({}, base, { version: 9 }))))
+    const name = u.pathname.slice('/shelf/'.length)
+    return unpublished.has(name) ? reply(404, null) : reply(200, webp(60))
+  }
+  let clock = 1_000_000_000_000
+  const make = (dir) => createShelf({ dir: () => dir, api: () => 'https://server.example.test', publicBase: 'https://bucket.example.test/', fetchFn, now: () => clock, pace: { batch: 3, everyMs: 0 } })
+  // the second source answering 404 or nothing changes nothing: the first one said the picture is not there
+  for (const second of [404, 'down']) {
+    server.second = second
+    const dir = join(tmp, 'holes-' + second)
+    const r = await make(dir).load()
+    assert.equal(r.ok, true)
+    assert.equal(r.images, cards.length - unpublished.size, 'every published picture is here although the first ' + unpublished.size + ' asked were not (second source: ' + second + ')')
+    const ready = (await make(dir).catalogue()).templates.filter((t) => t.image !== undefined && t.image.ready === true)
+    assert.ok(ready.some((t) => t.type === 'model3d') && ready.some((t) => t.type === 'audio'), 'the 3D and audio cards have their picture')
+  }
+  // a fresh copy that misses pictures (an earlier version gave up half way) is completed once after a start, and only the holes are asked
+  server.second = 404
+  const dir = join(tmp, 'holes-404')
+  clock = Date.now()
+  const lost = cards.filter((t) => t.type === 'model3d').map((t) => t.image.src)
+  for (const f of lost) rmSync(join(dir, 'shelf', f))
+  const s = make(dir)
+  assert.equal(await s.due(), false, 'the copy is fresh')
+  server.calls.length = 0
+  assert.deepEqual(J(await s.load()), { ok: true, skipped: true, images: lost.length })
+  assert.ok(!server.calls.some((u) => u.endsWith('catalogue.json')), 'the catalogue itself is not asked again')
+  assert.equal(server.calls.filter((u) => u.startsWith('https://bucket.')).length, lost.length + unpublished.size, 'only what is missing')
+  server.calls.length = 0
+  assert.deepEqual(J(await s.load()), { ok: true, skipped: true })
+  assert.equal(server.calls.length, 0, 'once per start: the next hourly look asks nothing')
+  // a source that is silent, failing or redirecting stops the loading after three batches, and is asked again later
+  for (const state of ['down', 503, 429, 302]) {
+    server.bucket = state
+    rmSync(join(dir, 'shelf'), { recursive: true, force: true })
+    const t = make(dir)
+    server.calls.length = 0
+    assert.deepEqual(J(await t.load()), { ok: true, skipped: true, images: 0 })
+    assert.equal(server.calls.filter((u) => u.startsWith('https://bucket.')).length, 9, state + ': three batches of three, then it stops')
+    server.calls.length = 0
+    assert.deepEqual(J(await t.load()), { ok: true, skipped: true })
+    assert.equal(server.calls.length, 0, state + ': not hammered')
+    server.bucket = 'ok'
+    clock += 7 * 3600 * 1000
+    const again = await t.load()
+    assert.equal(again.images, cards.length - unpublished.size, state + ': a few hours later the pictures come')
+    clock = Date.now()
+  }
+  ok('pictures that are not published never stop the others; a silent source does and is asked again later; a fresh copy with holes is completed once')
 }
 
 // 5. an address that is not https (or the loopback) is never asked; the cycle can be stopped
@@ -477,6 +551,28 @@ process.on('exit', () => { try { rmSync(tmp, { recursive: true, force: true }) }
   const idx = readFileSync(join(here, 'index.js'), 'utf8')
   assert.ok(idx.includes('publicBase: typeof process.env.KYBERNOS_TEMPLATES_BASE') && idx.includes('SHELF_PUBLIC_BASE'))
   ok('the public bucket is asked first (a path in its address is kept), the server second; a 404 or a silent bucket falls through; only https or the loopback is asked')
+}
+
+// 8. `play`: where an example can be tried. https only, bounded, no user name; a bad address costs the field, never the example
+{
+  const base = JSON.parse(readFileSync(join(here, 'templates-fallback.json'), 'utf8'))
+  const one = (play) => shelfValidate(Object.assign({}, base, { templates: [Object.assign({}, base.templates[0], { play })] })).templates
+  const good = 'https://games.example.test/games/ember-isle?level=2#start'
+  assert.equal(one(good)[0].play, good, 'an https address is kept as it is')
+  assert.equal(shelfPlayUrl('https://games.example.test'), 'https://games.example.test/')
+  const bad = [undefined, null, 7, ['https://a.test/'], '', 'http://games.example.test/g', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', '//games.example.test/g', 'https:games.example.test', 'HTTPS://games.example.test/',
+    'https://', 'https://user:pw@games.example.test/', 'https://user@games.example.test/', ' https://games.example.test/', 'https://games.example.test/a b', 'https://games.example.test/\n', 'https://games.example.test\\@evil.test/',
+    'https://games.example.test/' + 'a'.repeat(300), 'https://games.example.test/' + '\u00e9'.repeat(120)]
+  for (const v of bad) {
+    const list = one(v)
+    assert.equal(list.length, 1, 'the example stays: ' + JSON.stringify(v))
+    assert.equal(list[0].play, undefined, 'no address: ' + JSON.stringify(v))
+  }
+  // the plan of the game lot: every cell has an address the host keeps, and a still
+  const plan = JSON.parse(readFileSync(join(here, '..', '..', 'docs', 'dev', 'templates-lots', 'game-1.json'), 'utf8'))
+  assert.equal(plan.type, 'game')
+  assert.ok(plan.cells.length > 0 && plan.cells.every((c) => typeof c.still === 'string' && shelfPlayUrl(c.play) === c.play && c.request.length <= 700))
+  ok('an example\'s play address is https only and bounded; a bad one is left out and the example stays; the game plan\'s addresses pass')
 }
 
 console.log('\n' + pass + ' groups passed')

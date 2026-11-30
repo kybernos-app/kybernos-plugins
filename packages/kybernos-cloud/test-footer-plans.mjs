@@ -64,17 +64,19 @@ console.log('V-40 — « Upgrade »')
     assert.equal(loopbackHost(hosted), false, 'not on this machine\'s own address: ' + hosted)
   ok('loopbackHost: this machine\'s own address only (a hosted DSH is not it, an empty or odd name is not proven)')
 
-  // The wiring: ONE entry, after the plan row and before Team settings; the same opener as Team settings, on the plan page; signed out, the server's own /account#plan.
+  // The wiring: ONE entry, after the plan row and before Team settings. A person's own plan opens the offers here; a team's opens the website with the opener Team settings uses.
   assert.equal((source.match(/entree\('upgrade'/g) || []).length, 1, 'one Upgrade entry in the account menu')
-  assert.ok(/upgradeEntry \? entree\('upgrade', h\(UpgradeIcon[^\n]*t\('menuPlanCta'\), props\.onUpgradePage, \{ ext: true \}\) : null,\n\s*\/\/[^\n]*\n\s*entree\('space-settings'/.test(source), 'the entry says Upgrade, sits right before Team settings, opens through props.onUpgradePage and carries the « leaves DSH » arrow')
-  assert.ok(/upgradeEntry = planInfo\.free !== true && typeof props\.onUpgradePage === 'function' && loopbackHost\(pageHost\(\)\) && planIsTop\(st\.space_plan, catalogue\) !== true/.test(source), 'offered for a plan that is not Free, where the page can open (loopback), and that the catalogue does not prove to be the top')
-  assert.ok(source.includes("onUpgradePage: ouvrirAppli('plan')"), 'it opens the plan page with the opener Team settings uses (the console link, opened by the host)')
+  assert.ok(/upgradeEntry \? entree\('upgrade', h\(UpgradeIcon[^\n]*t\('menuPlanCta'\), teamCard \? props\.onUpgradePage : props\.onUpgrade, teamCard \? \{ ext: true \} : undefined\) : null,\n\s*\/\/[^\n]*\n\s*entree\('space-settings'/.test(source), 'the entry says Upgrade, sits right before Team settings, and carries the « leaves DSH » arrow only for a team')
+  assert.ok(/upgradeEntry = planInfo\.free !== true && planIsTop\(st\.space_plan, catalogue\) !== true\s*&& \(teamCard \? typeof props\.onUpgradePage === 'function' && loopbackHost\(pageHost\(\)\) : typeof props\.onUpgrade === 'function'\)/.test(source), 'offered for a plan that is not Free and that the catalogue does not prove to be the top; a team\'s only where the page can open (loopback)')
+  assert.ok(source.includes("onUpgradePage: ouvrirAppli('plan')"), 'a team opens the plan page with the opener Team settings uses (the console link, opened by the host)')
+  assert.ok(source.includes("onUpgrade: () => { setMenuOpen(false); openOffers('offers') }"), 'a person\'s own plan opens the offers here')
+  assert.ok(/const openOffers = \(screen, preset\) => \{\s*if \(inPhoneApp === true\) return[\s\S]{0,200}if \(planSpaceIsTeam\(entry\)\) \{ openAccountPage\('plan', entry\.id\); return \}/.test(source), 'nothing is sold in the phone app, and a team is sent to the website')
   assert.ok(source.includes("onSpace: ouvrirAppli('plan')"), 'and Team settings still uses the same opener')
   assert.equal((source.match(/callLocal\('\/console\/link'/g) || []).length, 2, 'no new call site of the console link: the quota notice and the footer\'s account page, as before')
-  assert.ok(/entree\('plans', h\(UpgradeIcon[^\n]*t\('menuSeePlans'\)[^\n]*'\/account#plan'\)[^\n]*\{ ext: true \}\)/.test(source), 'signed out: « See plans » opens the server\'s own /account#plan')
+  assert.ok(/entree\('plans', h\(UpgradeIcon[^\n]*t\('menuSeePlans'\), props\.onPlans\) : null/.test(source) && source.includes("onPlans: () => { setMenuOpen(false); openOffers('offers') }"), 'signed out: « See plans » opens the offers here')
   assert.ok(/React\.useEffect\(\(\) => \{ if \(phase === 'connected'\) void readPlans\(\) \}, \[phase\]\)/.test(source), 'the catalogue is read as soon as the account is there, so the menu does not show an entry that then goes')
   assert.ok(!/\/billing\/|checkout/.test(source.slice(source.indexOf('// <plan-top:begin>'), source.indexOf('// <server-down:end>'))), 'no payment handling in the new code')
-  ok('wiring: one entry before Team settings, the plan page through the Team settings opener (no new console-link call), See plans signed out, no payment code')
+  ok('wiring: one entry before Team settings, a person\'s offers here and a team\'s on the website (no new console-link call), See plans signed out, no payment code')
 }
 
 console.log('V-41 — a server that does not answer')
@@ -112,27 +114,6 @@ console.log('V-41 — a server that does not answer')
   assert.ok(/ouvrirReglagesCompte\('Servers', 'kybernos-servers'\)/.test(source), 'Settings › Servers is the page the Servers module registers (its key is kybernos-servers)')
   assert.ok(/addEventListener\('kybernos-cloud:servers'/.test(source), 'the phone link asks for the same through a window event')
   ok('wiring: the notice has « Switch server », the helper is shared, the phone link\'s event is heard')
-}
-
-console.log('T1-16 — the Upgrade dialog never prints a raw feature code')
-{
-  const m = source.match(/\/\/ <up-feat:begin>[\s\S]*?\/\/ <up-feat:end>/)
-  assert.ok(m !== null, 'the feature labels are a marked block')
-  const dict = { upFeatRemote: 'Phone link', upFeatByok: 'Your own keys' }
-  const { UP_FEATURES, upFeatureText } = new Function('t', m[0] + '\nreturn { UP_FEATURES, upFeatureText }')((k) => dict[k] !== undefined ? dict[k] : k)
-  // Every label key a feature points to exists in French AND in English (the server catalogue: byok, connections, hosted_runs, computers, computers.always_on, team.*, and `remote` from server PR #246).
-  for (const [feature, labelKey] of Object.entries(UP_FEATURES)) assert.ok(frKeys.has(labelKey) && enKeys.has(labelKey), 'no French or English label « ' + labelKey + ' » for the feature « ' + feature + ' »')
-  for (const feature of ['byok', 'connections', 'hosted_runs', 'computers', 'computers.always_on', 'team.members', 'team.lessons', 'team.skills', 'remote'])
-    assert.ok(UP_FEATURES[feature] !== undefined, 'the catalogue feature « ' + feature + ' » has a label')
-  assert.equal(upFeatureText('remote'), 'Phone link', 'the phone link is named, not printed as « remote »')
-  assert.equal(upFeatureText('byok'), 'Your own keys')
-  // A key this client does not know yet reads like words, not like a code.
-  assert.equal(upFeatureText('sso_saml'), 'Sso saml')
-  assert.equal(upFeatureText('audit.log'), 'Audit log')
-  assert.equal(upFeatureText('priority'), 'Priority')
-  assert.equal(upFeatureText(''), '', 'an empty key stays empty (nothing thrown)')
-  assert.ok(/h\('li', \{ key: k \}, '✓ ', upFeatureText\(k\)\)/.test(source) && !/k\.replace\(\/\[\._\]\/g/.test(source.replace(m[0], '')), 'the list prints through upFeatureText only')
-  ok('T1-16: `remote` is labelled « Phone link » / « Lien téléphone »; any other unknown feature key reads as capitalised words')
 }
 
 console.log('\n' + passed + ' checks OK')

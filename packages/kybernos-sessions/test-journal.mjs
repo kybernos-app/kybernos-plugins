@@ -54,5 +54,17 @@ check('a failed memory.cjs call is kept but not counted as written', failed.entr
 const bad = parse([{ type: 'tool/call', data: { name: 'memory_write', callId: 'z', arguments: '{not json' } }])
 check('unreadable arguments do not break the parse', bad.souvenirs.length === 1 && bad.souvenirs[0].text === '')
 
+// ── the files of a chat's work: « Save my work » commits these ─────────────
+{
+  const work = mod.__test.classerJournal
+  const patch = (...lines) => call('apply_patch', { input: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') }, 'p' + lines.length)
+  const one = work([patch('*** Add File: src/new.js', '+x', '  *** Update File: ./old.js', '*** Move to: lib/old.js', '@@', '+y', '*** Delete File: /Users/me/My project/gone.md', '*** Add File: /elsewhere/other.txt', '+z', '*** Add File: ../../outside.txt', '+z')], '/Users/me/My project')
+  check('a patch: every file of the work\'s folder, relative ones included, the outside ones left out', JSON.stringify(one.chemins) === JSON.stringify(['/Users/me/My project/src/new.js', '/Users/me/My project/old.js', '/Users/me/My project/lib/old.js', '/Users/me/My project/gone.md']) && one.ecritures === 1 && one.quoi === 'write', one)
+  check('a patch that only touches another folder is not this chat\'s work', work([patch('*** Add File: /elsewhere/other.txt', '+z')], '/Users/me/p').ecritures === 0)
+  check('a patch that cannot be read still counts as a write', work([call('apply_patch', { input: 'rubbish' }, 'p0')], '/Users/me/p').ecritures === 1)
+  const single = work([call('write', { file_path: '/Users/me/p/a.js', content: '' }, 'w1')], '/Users/me/p')
+  check('a single write is read as before', JSON.stringify(single.chemins) === JSON.stringify(['/Users/me/p/a.js']) && single.ecritures === 1)
+}
+
 console.log('\n' + String(pass) + ' verifications, ' + String(fail) + ' failure(s)')
 process.exit(fail === 0 ? 0 : 1)

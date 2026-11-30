@@ -142,6 +142,29 @@ console.log('the layers in the page')
   check('never more than eight layers, whatever the page holds', T.layerList(w.doc, w.win, true).length <= 8)
 }
 
+{
+  const w = makeWorld()
+  w.state.dialogs.push(w.el(['[role="dialog"]', '.kb-ob:not([data-kb-ob-back])']))
+  check('the first run on its first step is not a layer: Back stays the app\u2019s own', T.layerList(w.doc, w.win, false).length === 0)
+  w.state.dialogs.push(w.el(['[role="dialog"]']))
+  check('once it can step back it is a dialog like any other', T.layerList(w.doc, w.win, false).map((l) => l.kind).join() === 'dialog')
+}
+
+console.log('the chat header « … » menu is a layer without a second scrim')
+{
+  const w = makeWorld()
+  const layers = T.createLayers(w.win, w.doc, w.hooks)
+  layers.start()
+  const chatMenu = w.el(['.kbmob-chatmenu', '[role="menu"]'])
+  w.state.sheets.push(chatMenu)
+  layers.report()
+  check('it is told as a sheet, so Back closes it', JSON.stringify(layerMessages(w).slice(-1)) === '[{"type":"layers","depth":1,"top":"sheet"}]', layerMessages(w))
+  check('the page is not dimmed: it draws its own mask', w.body.children.filter((c) => c.className === 'kbmob-scrim').length === 0)
+  layers.close()
+  check('closing it sends it an Escape', w.events.some((e) => e.key === 'Escape' && e.type === 'keydown' && e.el === chatMenu), w.events)
+  layers.stop()
+}
+
 console.log('the layers told to the shell and closed by it')
 {
   const w = makeWorld()

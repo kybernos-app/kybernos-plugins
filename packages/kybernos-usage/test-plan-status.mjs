@@ -20,7 +20,7 @@ let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 // ── The host and its fake server ────────────────────────────────────────────────────────────────────────────────────────────
-const fake = { balance: 3680, usd: '10.00' }
+const fake = { balance: 3680, usd: '10.00', welcome: null }
 const json = (res, status, payload) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(payload)) }
 const server = createServer((req, res) => {
   req.resume()
@@ -39,6 +39,9 @@ const server = createServer((req, res) => {
         { kind: 'member', window_seconds: 86400, scope: 'plan', used_percent: 17, exhausted: false },
       ] })
     }
+    if (/^\/v1\/workspaces\/[^/]+\/billing\/budgets$/.test(req.url)) {
+      return fake.welcome === 'unread' ? json(res, 404, { error: 'not_found' }) : json(res, 200, { billed: true, pots: {}, added_budget: { remaining_usd: fake.usd === null ? '0.00' : fake.usd }, welcome: fake.welcome })
+    }
     if (req.url.startsWith('/v1/models')) return json(res, 200, { object: 'list', data: [{ id: 'glm', object: 'model' }] })
     json(res, 404, { error: 'not_found', message: 'No such route.' })
   })
@@ -55,15 +58,20 @@ const host = await import(pathToFileURL(join(here, '..', 'kybernos-cloud', 'inde
 const statusRoute = host.ROUTES.find((r) => r.path === '/kybernos-cloud/status')
 const quotaRoute = host.ROUTES.find((r) => r.path === '/kybernos-cloud/quota')
 assert.ok(statusRoute !== undefined && typeof statusRoute.run === 'function' && quotaRoute !== undefined && typeof quotaRoute.run === 'function', 'the host has a status route and a quota route')
+const budgetsRoute = host.ROUTES.find((r) => r.path === '/kybernos-cloud/budgets')
+assert.ok(budgetsRoute !== undefined && typeof budgetsRoute.run === 'function', 'and a budgets route')
 const signIn = () => writeFileSync(statePath, JSON.stringify({ token: TOKEN, api: process.env.KYBERNOS_CLOUD_API, user: { id: 'u-1', name: 'Ada', email: 'ada@example.test' }, workspaces: [{ id: PERSONAL, name: 'My workspace', personal: true, role: 'owner' }] }), { mode: 0o600 })
 /** The host's own answers, after its own read of the plan from the (fake) server. */
 const realStatus = async () => { await host.profileRefreshTick(); return JSON.parse(JSON.stringify(await statusRoute.run())) }
 const realQuota = async () => JSON.parse(JSON.stringify(await quotaRoute.run()))
+/** The host's own answer, read from the server again each time (it keeps one for a moment unless asked fresh). */
+const realBudgets = async () => JSON.parse(JSON.stringify(await budgetsRoute.run({ url: '/kybernos-cloud/budgets?fresh=1' })))
 
 // ── The page: client.js against a stub loader, `fetch` answered by the host's status and a quota fixture ────────────────────
 let captured = null
 let status = null
 let quota = null
+let budgets = null
 globalThis.window = { __ModuleLoader__: { load: (m) => { captured = m } }, __KB_LANG_RESOLVE__: () => 'en', addEventListener () {}, removeEventListener () {} }
 globalThis.document = { documentElement: { lang: 'en' }, querySelector: () => null, head: { appendChild () {} }, createElement: () => ({ setAttribute () {} }) }
 const answer = (body) => Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
@@ -73,6 +81,7 @@ globalThis.fetch = (url, init) => {
   if (/^https?:\/\//.test(String(url))) return realFetch(url, init)
   if (String(url) === '/kybernos-cloud/quota') return answer(quota)
   if (String(url) === '/kybernos-cloud/status') return answer(status)
+  if (String(url) === '/kybernos-cloud/budgets') return answer(budgets)
   return answer({ ok: true })
 }
 const React = { createElement: (type, props, ...kids) => ({ type, props, kids }), useState: (v) => [v, () => {}], useEffect () {}, useRef: (v) => ({ current: v }), useMemo: (f) => f(), useCallback: (f) => f }
@@ -102,11 +111,11 @@ try {
     assert.equal(plan.name, 'Solo Studio', 'and so is the plan\'s name')
     assert.deepEqual(plan.windows.map((w) => w.pct), [42, 17])
     ok('loadPlan reads the balance and the name from `state.space_plan` of that answer (the windows still come from the quota)')
-    const row = textOf(T.BalanceRow({ usd: plan.usd }))
-    assert.match(row, /Credit left/)
+    const row = textOf(T.BalanceRow(plan))
+    assert.match(row, /Added budget/)
     assert.match(row, /\$10\.00/)
-    assert.doesNotMatch(row, /credits/i, 'the person never sees the credits unit')
-    ok('and the row « Credit left $10.00 » is drawn from it')
+    assert.doesNotMatch(row, /credit/i, 'no credits on screen')
+    ok('and the row « Added budget $10.00 » is drawn from it: money added is said in dollars')
   }
 
   // A balance the server gave only in credits (no dollar field) draws no row: the page never shows the credits unit and never converts.
@@ -119,7 +128,7 @@ try {
     assert.equal(plan.connected, true)
     assert.equal(plan.usd, null, 'unknown stays unknown')
     assert.equal(plan.name, 'Solo Studio')
-    assert.equal(T.BalanceRow({ usd: plan.usd }), null, 'no row')
+    assert.equal(T.BalanceRow(plan), null, 'no row')
     ok('a balance with no dollar field draws no row (no credits unit, no conversion)')
     fake.usd = '10.00'
   }
@@ -131,9 +140,52 @@ try {
     quota = await realQuota()
     const plan = await T.loadPlan(true)
     assert.equal(plan.usd, 0)
-    assert.match(textOf(T.BalanceRow({ usd: plan.usd })), /\$0\.00/)
+    assert.match(textOf(T.BalanceRow(plan)), /\$0\.00/)
     ok('a balance of zero is drawn as $0.00')
     fake.usd = '10.00'
+  }
+
+  // The welcome budget is not money the person added: while the balance is nothing but it, it is told as a share used, never in dollars.
+  {
+    const welcome = (remaining, expires = '2999-01-01T00:00:00.000Z') => ({ granted_usd: '0.50', remaining_usd: remaining, expires_at: expires })
+    const read = async (usd, w) => {
+      fake.usd = usd
+      fake.welcome = w
+      status = await realStatus()
+      quota = await realQuota()
+      budgets = await realBudgets()
+      return T.loadPlan(true)
+    }
+    let plan = await read('0.32', welcome('0.32'))
+    let row = textOf(T.BalanceRow(plan))
+    assert.match(row, /Free budget.*36% used/)
+    assert.doesNotMatch(row, /\$/)
+    ok('only the welcome budget: « Free budget 36 % used », no dollars')
+    plan = await read('0.00', welcome('0.00'))
+    row = textOf(T.BalanceRow(plan))
+    assert.match(row, /Free budget.*used up/)
+    assert.doesNotMatch(row, /\$|%/)
+    plan = await read('0.00', welcome('0.20', '2001-01-01T00:00:00.000Z'))
+    assert.match(textOf(T.BalanceRow(plan)), /used up/, 'run out: not a share « used »')
+    ok('the welcome budget is over: said so, no invented figure')
+    plan = await read('5.32', welcome('0.32'))
+    row = textOf(T.BalanceRow(plan))
+    assert.match(row, /Free budget.*36% used.*Added budget.*\$5\.00/)
+    ok('welcome and added money: the share used of the one, the other in dollars without the welcome in it')
+    plan = await read('4.00', welcome('0.00'))
+    row = textOf(T.BalanceRow(plan))
+    assert.match(row, /Added budget.*\$4\.00/)
+    assert.doesNotMatch(row, /Free budget/)
+    ok('the welcome budget is over and money was added: the money only')
+    plan = await read('0.10', { granted_usd: '0.00', remaining_usd: '0.10', expires_at: null })
+    assert.match(textOf(T.BalanceRow(plan)), /Free budget.*—/)
+    ok('a welcome budget of nothing: « — »')
+    plan = await read('10.00', 'unread')
+    assert.match(textOf(T.BalanceRow(plan)), /Added budget.*\$10\.00/, 'a server without the budgets route: the balance it gives')
+    ok('a server that tells no budgets: the balance as before')
+    fake.usd = '10.00'
+    fake.welcome = null
+    budgets = null
   }
 
   // Signed out: the host answers `connected: false` with no state; the page says so and invents nothing.

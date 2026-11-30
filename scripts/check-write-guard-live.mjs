@@ -77,7 +77,7 @@ const GUARDED = [
   ['POST', '/kybernos-models/annotations/save', {}], ['POST', '/kybernos-models/journal', null], ['POST', '/kybernos-models/key/check', {}],
   ['POST', '/kybernos-models/providers/park', {}], ['POST', '/kybernos-models/providers/take', {}], ['POST', '/kybernos-models/providers/forget', {}],
   ['POST', '/kybernos-models/scores/list', {}],
-  ['POST', '/kybernos-cloud/memory/delete', { id: 'zz' }], ['POST', '/kybernos-cloud/members/remove', {}], ['POST', '/kybernos-cloud/team/lessons/delete', { id: 1 }],
+  ['POST', '/kybernos-cloud/memory/delete', { id: 'zz' }], ['POST', '/kybernos-cloud/team/lessons/delete', { id: 1 }],
   ['POST', '/kybernos-cloud/team/skills/delete', { id: 'zz' }], ['POST', '/kybernos-cloud/team/automations/delete', { id: 'zz' }], ['POST', '/kybernos-cloud/connections/delete', { id: 'zz' }],
   ['POST', '/kybernos-miniapps/install', { id: 'zz-guard-live', html: '<b>x</b>' }], ['POST', '/kybernos-miniapps/uninstall', { id: 'zz-guard-live' }],
   // A-16 (21/10): the slash entries take the cookie like the rest. Their callers are two pages (same-origin fetch); the agent writes through the host tool `enregistrer_entree`, not through this route.

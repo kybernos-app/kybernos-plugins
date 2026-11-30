@@ -145,7 +145,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   ok('WhatsApp and WeChat have a mark', typeof T.BRAND.whatsapp === 'function' && typeof T.BRAND.wechat === 'function' && typeof T.BRAND.telegram === 'function')
   ok('the assistant has one name, said through a token, in both languages, and no « Kyber » or « Kyby » is spelt out', T.NAME === 'Kaby' && T.L('title') === 'Kaby' && T.kt('{NAME}', '{NAME}') === '{NAME}' && !Object.values(T.S).some((p) => /\b(Kyber|Kyby|Kaby)\b/.test(p[0] + ' ' + p[1])) && /\{NAME\}/.test(JSON.stringify(T.S)))
   ok('the channels that are not there yet say « soon » in both languages', T.L('soon') === 'Bientôt' && T.kt('Bientôt', 'Soon') === 'Bientôt')
-  ok('a channel that is not there yet says « Soon » once: the chip says it, the line under the name says what it means (C-09)', /later\('wechat', 'WeChat', L\('soon'\), L\('notYet'\)\)/.test(src) && !/sub: L\('soon'\)/.test(src) && T.L('notYet') === 'Pas encore disponible' && T.L('notYet') !== T.L('soon'))
+  ok('a channel that is not there yet says « Soon » once, as the line under its name (iMessage adds that it is for Macs)', /later\('wechat', 'WeChat', L\('soon'\)\)/.test(src) && /later\('imessage', 'iMessage', L\('soon'\) \+ ' · ' \+ L\('imMac'\)\)/.test(src))
 }
 
 {
@@ -155,7 +155,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   // Kaby's chat is a native DSH conversation: the page owns no transcript and no composer, only the way in and the strip above it.
   ok('the page holds no chat of its own: no draft box, no send, no transcript', !/kybernos-kyber-draft|kybernos-kyber-send|kbky-msgs|kybernos-kyber\/kyby\/send|\/kybernos-cloud\/kyby['"]/.test(src.replace(/kyby\/native/g, '')))
   ok('the way in is the host\'s pointer and DSH\'s own sessions service', /\/kybernos-cloud\/kyby\/native/.test(src) && /uiSvc\.openSession\(sid\)/.test(src) && /wsSvc\.create\(\{ path: state\.kybyCwd \}\)/.test(src) && /sessionsSvc\.create\(workspaceId !== null \? \{ workspaceId \}/.test(src))
-  ok('the strip is registered above the composer, for Kaby\'s session only', /SLOT_DOCK = 'conversation\.input\.dock'/.test(src) && /state\.kybySid !== sid\) return null/.test(src))
+  ok('what is registered above a composer only keeps the Settings dot true: it draws nothing', /SLOT_DOCK = 'conversation\.input\.dock'/.test(src) && /'kybernos-kyby-watch'/.test(src) && !/'kybernos-kyber-dock'/.test(src))
   ok('the diagnostics hook can open the chat', /openChat \(\) \{ return openChat\(\) \}/.test(src))
   ok('the words for the way in exist in both languages', T.S.openChat !== undefined && T.S.openChatHint !== undefined && T.S.openChatFail !== undefined)
 }
@@ -181,8 +181,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
 {
   // Calm: what there is to DO, not everything there is.
   ok('Kaby\'s chat is made in a workspace of its own, already chosen, and a chat made without one is made again', /ws\.items\.some\(\(i\) => i !== null && Array\.isArray\(i\.sessionIds\) && i\.sessionIds\.includes\(sid\)\)/.test(src))
-  ok('the strip is as wide as the composer\'s card and centred like it, by the engine\'s own variables (and the dock is padded by the engine\'s side clearance), with the old full width as the fallback', /\.kbky-strip\{box-sizing:border-box;width:100%;max-width:var\(--dsh-composer-card-max-width,none\);margin-inline:auto/.test(src) && /\.kbky-dock\{margin:0 0 8px;padding:0 var\(--dsh-composer-side-clearance,16px\)\}/.test(src))
-  ok('the strip is ONE line (a name, three chips, one button, a list that opens above it); the code panel lives under Telegram\'s row on the « Phone and channels » screen; the computer is a sub-block of Kaby\'s block there; no settings, no radio, no « Other channels » group', /const Strip = \(\) => \{/.test(src) && /chip\('remote'/.test(src) && /chip\('telegram'/.test(src) && /chip\('computer'/.test(src) && /h\(ComputerBlock, \{ view: v \}\)/.test(src) && !/ChannelsTile|ComputerTile|stripIsOpen|toggleStrip|stripPref|kybernos-kyber\.strip/.test(src) && !/radio|Other channels|Autres canaux/.test(src))
+  ok('there is no strip (2026-11-27): no strip view, no dock, no strip style; the code panel lives under Telegram\'s row on Settings › Kaby Connect, with the computer below', !/const Strip|KybyDock|kbky-strip|kbky-dock|kbky-pop\b|openKabySettings/.test(src) && /id: 'kybernos-kyber', order: 46, label: L\('connectPage'\)/.test(src) && /h\(ComputerBlock, \{ view: v \}\)/.test(src))
   ok('the server the host names is kept, with whether another can be switched to', (() => { const v = T.derive({ ok: true, connected: true, telegram: null, home: null, server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }, server); return v.server.name === 'Kybernos (local)' && v.server.host === 'localhost:8791' && v.server.canSwitch === true })())
   ok('an odd or missing server is dropped, and then there is nothing to switch to', (() => { const a = T.derive({ ok: true, connected: true, telegram: null, home: null, server: { name: '<b>x</b>'.repeat(40), host: 7, can_switch: 'yes' } }, server); const b = T.derive({ ok: true, connected: true, telegram: null, home: null }, server); return a.server.canSwitch === false && a.server.name.length <= 60 && a.server.host === '' && b.server.canSwitch === false && b.server.name === '' })())
   ok('the diagnostics hook tells whether a chat is Kaby\'s (the new-chat cards stay out of it)', /isKybySession \(sid\)/.test(src))
@@ -190,7 +189,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
 
 {
   ok('a computer that does not exist yet is « made at your first request that needs one », not a missing thing', T.L('noHome').startsWith('Créé') && T.S.onRequest !== undefined)
-  ok('the computer is always a plain select (this computer and the cloud ones), and a cloud choice is sent to the host', /'data-kb': 'kybernos-kyber-pick'/.test(src) && /\/kybernos-cloud\/kyby\/computer/.test(src) && /whereOf\(state\.where, v\)/.test(src))
+  ok('the computer is always one group of radio rows (this computer and the cloud ones), and a cloud choice is sent to the host', /'data-kb': 'kybernos-kyber-pick'/.test(src) && /\/kybernos-cloud\/kyby\/computer/.test(src) && /whereOf\(state\.where, v\)/.test(src))
   ok('no setting of where a message runs is left in the page', !/telegram\/settings|home_target|homeTarget/.test(src))
 }
 
@@ -250,7 +249,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   const soonFromNow = (s) => new Date(Date.now() + s * 1000).toISOString()
   const WAITING = () => ({ id: '0f3b1b72-1111-4222-8333-444455556666', link: 'https://t.me/kybernos_bot?start=pair_abc', bot: 'kybernos_bot', qr: { size: 21, modules: Array.from({ length: 21 }, (_, y) => '10101010101010101010' + String(y % 2)) }, expiresAt: soonFromNow(240), state: 'waiting', reason: null, sender: '', error: '' })
 
-  // ── the phone link's status: on the phone app's own engine the route is absent (404): asked once, not at every reload of the strip ──
+  // ── the phone link's status: on the phone app's own engine the route is absent (404): asked once, not at every reload ──
   {
     reset()
     const realFetch = globalThis.fetch
@@ -260,9 +259,9 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       return realFetch(url, opts)
     }
     await T.actions.load(); await T.actions.load(); await T.actions.load()
-    ok('a 404 on the phone link\'s status is asked ONCE: the strip reloads three times and the route is not asked again', remoteCalls === 1, remoteCalls)
-    ok('...and the strip then says nothing of the phone link', T.state.remote === null)
-    // inside the phone app the route is cut on purpose: it is not asked at all (a fresh page, so a fresh strip)
+    ok('a 404 on the phone link\'s status is asked ONCE: the page reloads three times and the route is not asked again', remoteCalls === 1, remoteCalls)
+    ok('...and the page then says nothing of the phone link', T.state.remote === null)
+    // inside the phone app the route is cut on purpose: it is not asked at all (a fresh page)
     {
       const had = globalThis.window.navigator
       globalThis.window.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36 KybernosHost/0.1.0 (android) KybernosCaps/where,account' }
@@ -281,88 +280,75 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     reset()
   }
 
-  // ── the strip: ONE line above the composer: the name, three chips that say how things stand, one button to the screen that sets them up ──
-  const phoneOpens = []
-  globalThis.window.__KB_MOBILE__ = { version: 3, open () { phoneOpens.push('open'); return true } }
+  // ── no strip: nothing above the composer; the states are said by the Kaby page's list, each line with one button to the page that sets it up ──
+  const pageOpens = []
+  globalThis.window.__KB_SETTINGS_PAGE__ = (names) => { pageOpens.push(names.join()) }
   const REMOTE_READY = { ok: true, available: true, enabled: true, configured: true, devices: [] }
   reset(); set({ home: { id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended', manual_control: true } }); T.state.remote = REMOTE_READY
   {
-    const line = ui(T.views.Strip)
-    ok('the strip is one line headed with the assistant\'s name: no tiles, no fold button, and it never opens by itself', textOf(one(line, 'kybernos-kyber-strip')).startsWith('Kaby') && byKb(line, 'kybernos-kyber-tile-channels').length === 0 && byKb(line, 'kybernos-kyber-computer').length === 0 && byKb(line, 'kybernos-kyber-strip-toggle').length === 0 && byKb(line, 'kybernos-kyber-pop').length === 0)
-    ok('three chips: the remote control, Telegram and the computer, each a button that announces a list', ['kybernos-kyber-remote-chip', 'kybernos-kyber-status', 'kybernos-kyber-computer-chip'].every((k) => { const c = one(line, k); return c !== undefined && c.tag === 'button' && c.props['aria-haspopup'] === 'true' && c.props['aria-expanded'] === 'false' }))
-    ok('the remote control reads « prêt » (on by default, ready to pair), Telegram says it is not connected (amber: it can be), the computer says what it is', textOf(one(line, 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · prêt' && /ok/.test(one(line, 'kybernos-kyber-remote-chip').props.className) && textOf(one(line, 'kybernos-kyber-status')) === 'Telegram · inactif' && /warn/.test(one(line, 'kybernos-kyber-status').props.className) && /Home · En veille/.test(textOf(one(line, 'kybernos-kyber-computer-chip'))))
-    ok('one button, « Régler… », opens the Phone and channels screen and calls no server', textOf(one(line, 'kybernos-kyber-open-phone')) === 'Régler…' && (await (async () => { phoneOpens.length = 0; calls.length = 0; await press(line, 'kybernos-kyber-open-phone'); return phoneOpens.length === 1 && calls.length === 0 })()))
-    ok('it asks for no code, and draws none (the code lives on the Phone and channels screen)', T.state.pairing === null && byKb(line, 'kybernos-kyber-telegram').length === 0 && byKb(line, 'kybernos-kyber-qr').length === 0)
-    set({ tg: LINKED, home: { id: 'aaaaaaaa-1111', name: 'Home', state: 'running', manual_control: true } })
-    const on = ui(T.views.Strip)
-    ok('connected: the Telegram chip is green and says so; an awake computer is green too', /ok/.test(one(on, 'kybernos-kyber-status').props.className) && textOf(one(on, 'kybernos-kyber-status')) === 'Telegram · actif' && /ok/.test(one(on, 'kybernos-kyber-computer-chip').props.className))
-    T.state.remote = { ...REMOTE_READY, devices: [{ id: 'a' }] }
-    ok('one phone linked: « 1 téléphone »', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · 1 téléphone')
+    ok('there is no strip view, and what is registered above the composer draws nothing at all', T.views.Strip === undefined && T.views.KybyDock === undefined && ui(T.views.KybyWatch).length === 0)
+    const remote = () => one(ui(T.views.StatusList), 'kybernos-kyber-row-remote')
+    const states = [
+      [REMOTE_READY, 'ready', 'rmSubReady'],
+      [{ ...REMOTE_READY, devices: [{ id: 'a' }] }, 'linked', 'rmSub1'],
+      [{ ...REMOTE_READY, enabled: false }, 'off', 'rmSubOff'],
+      [{ ...REMOTE_READY, configured: false }, 'none', 'rmSubNone'],
+      [{ ...REMOTE_READY, entitled: false }, 'locked', 'rmSubLocked'],
+      [{ ...REMOTE_READY, entitled: false, devices: [{ id: 'a' }] }, 'locked', 'rmSubLocked'],
+      [{ ...REMOTE_READY, entitled: false, enabled: false }, 'off', 'rmSubOff'],
+      [{ ...REMOTE_READY, entitled: false, configured: false }, 'none', 'rmSubNone'],
+      [{ ...REMOTE_READY, entitled: false, connected: false }, 'ready', 'rmSubReady'],
+      [{ ...REMOTE_READY, entitled: null }, 'ready', 'rmSubReady']
+    ]
+    const wrong = states.filter(([r, key, sub]) => { T.state.remote = r; const row = remote(); return !(row.props['data-state'] === key && textOf(row).includes(T.L(sub, { n: 1 }))) })
+    ok('the remote line keeps its order of truth: off, then not offered, then not in the plan, then linked, then ready (L1-104)', wrong.length === 0, wrong.map(([r]) => r))
     T.state.remote = { ...REMOTE_READY, devices: [{ id: 'a' }, { id: 'b' }] }
-    ok('two: « 2 téléphones »', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · 2 téléphones')
-    T.state.remote = { ...REMOTE_READY, enabled: false }
-    ok('switched off: « désactivé », not green', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · désactivé' && !/ok/.test(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip').props.className))
-    T.state.remote = { ...REMOTE_READY, configured: false }
-    ok('a server that does not offer the phone link: « pas encore proposé »', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · pas encore proposé')
-    // L1-104 (recette 2026-10-25): a plan that does not include the phone link was drawn « prêt », in green, while the window « Set up… » opens said « Not included in your plan ».
-    T.state.remote = { ...REMOTE_READY, entitled: false }
-    {
-      const chip = one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')
-      ok('a plan without the phone link: « hors de ton offre », not green, and never « prêt »', textOf(chip) === 'Contrôle à distance · hors de ton offre' && !/ok/.test(chip.props.className) && !/prêt/.test(textOf(chip)), textOf(chip))
-      globalThis.window.__KB_LANG_RESOLVE__ = () => 'en'
-      const en = textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip'))
-      globalThis.window.__KB_LANG_RESOLVE__ = () => 'fr'
-      ok('and in English', en === 'Remote control · not in your plan' && !/ready/.test(en), en)
-      T.state.remote = { ...REMOTE_READY, entitled: false, devices: [{ id: 'a' }] }
-      ok('even with a phone still linked from the earlier plan: the window shows the paywall first, so the strip says the same', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · hors de ton offre')
-      T.state.remote = { ...REMOTE_READY, entitled: false, enabled: false }
-      ok('switched off AND not in the plan: « désactivé » (the window draws its « off » state before the paywall, so does the strip)', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · désactivé')
-      T.state.remote = { ...REMOTE_READY, entitled: false, configured: false }
-      ok('a server that does not offer the phone link AND a plan without it: « pas encore proposé » (the window says that first)', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · pas encore proposé')
-      T.state.remote = { ...REMOTE_READY, entitled: false, connected: false }
-      ok('signed out AND a plan without it: no claim about the plan (the window says « Sign in needed » first)', !/hors de ton offre/.test(textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip'))))
-      for (const known of [true, null, undefined]) {
-        T.state.remote = { ...REMOTE_READY, entitled: known }
-        ok('entitled ' + known + ' (in the plan, or not known yet): « prêt » as before', textOf(one(ui(T.views.Strip), 'kybernos-kyber-remote-chip')) === 'Contrôle à distance · prêt')
-      }
-    }
+    ok('two phones are counted', textOf(remote()).includes(T.L('rmSubN', { n: 2 })))
     for (const none of [null, { ok: false }, { ok: true, available: false }]) {
       T.state.remote = none
-      ok('no phone link on this DSH (' + JSON.stringify(none) + '): the strip says nothing of it, and still says the rest', byKb(ui(T.views.Strip), 'kybernos-kyber-remote-chip').length === 0 && byKb(ui(T.views.Strip), 'kybernos-kyber-computer-chip').length === 1)
+      ok('no phone link on this DSH (' + JSON.stringify(none) + '): the list says nothing of it, and still says the rest', byKb(ui(T.views.StatusList), 'kybernos-kyber-row-remote').length === 0 && byKb(ui(T.views.StatusList), 'kybernos-kyber-row-computer').length === 1)
     }
-    T.state.view = T.derive({ ok: true, connected: false }, server)
     T.state.remote = REMOTE_READY
-    const out = ui(T.views.Strip)
-    ok('signed out: no Telegram chip (nothing to say), the remote control and this computer are still there', byKb(out, 'kybernos-kyber-status').length === 0 && byKb(out, 'kybernos-kyber-remote-chip').length === 1 && /Cet ordinateur · Prêt/.test(textOf(one(out, 'kybernos-kyber-computer-chip'))))
-    delete globalThis.window.__KB_MOBILE__
-    ok('without the bundle that draws the screen there is no button (never a dead one), the chips remain', byKb(ui(T.views.Strip), 'kybernos-kyber-open-phone').length === 0 && byKb(ui(T.views.Strip), 'kybernos-kyber-computer-chip').length === 1)
-    globalThis.window.__KB_MOBILE__ = { version: 3, open () { phoneOpens.push('open'); return true } }
-
-    // ── the name and the portrait the person gave Kaby (kybernos-kaby-customisation, through window.__KB_KABY__) ──
-    ok('without that bundle the strip keeps the glyph and the product name, with no customise button', byKb(ui(T.views.Strip), 'kybernos-kyber-customise').length === 0 && textOf(one(ui(T.views.Strip), 'kybernos-kyber-strip')).startsWith('Kaby'))
-    const kabyAsked = []
-    globalThis.window.__KB_KABY__ = { profile: () => ({ name: 'Léa', portrait: null }), open () { kabyAsked.push('open'); return true } }
-    {
-      const mine = ui(T.views.Strip)
-      const btn = one(mine, 'kybernos-kyber-customise')
-      ok('with it, the strip heads with the name the person chose, in ONE button that says what it does', btn !== undefined && btn.tag === 'button' && btn.props['aria-label'] === 'Personnaliser Léa' && nodes([btn]).some((n) => n.tag === 'b' && textOf(n) === 'Léa') && textOf(one(mine, 'kybernos-kyber-strip')).includes('Léa'))
-      ok('no portrait yet: the first letter of the name, drawn in a round monogram, and no image', byKb(mine, 'kybernos-kyber-portrait').length === 0 && nodes([btn]).some((n) => n.tag === 'text' && textOf(n) === 'L'))
-      ok('a click opens Settings › Kaby, through the seam', (() => { kabyAsked.length = 0; btn.props.onClick(); return kabyAsked.length === 1 })())
-      ok('the chips and the button of the strip are still there', byKb(mine, 'kybernos-kyber-computer-chip').length === 1 && byKb(mine, 'kybernos-kyber-open-phone').length === 1)
-      globalThis.window.__KB_KABY__ = { profile: () => ({ name: 'Léa', portrait: { url: '/kybernos-kaby-customisation/portrait?v=1' } }), open () {} }
-      const withPic = ui(T.views.Strip)
-      const pic = one(withPic, 'kybernos-kyber-portrait')
-      ok('with a portrait: the picture the host serves, round, with no alt text (the button already says it)', pic !== undefined && pic.tag === 'img' && pic.props.src === '/kybernos-kaby-customisation/portrait?v=1' && pic.props.alt === '')
-      globalThis.window.__KB_KABY__ = { profile: () => { throw new Error('not ready') }, open () {} }
-      ok('a seam that throws leaves the strip as it was, never breaks it', byKb(ui(T.views.Strip), 'kybernos-kyber-customise').length === 0 && textOf(one(ui(T.views.Strip), 'kybernos-kyber-strip')).startsWith('Kaby'))
-      globalThis.window.__KB_KABY__ = { open () {} }
-      ok('a seam without a profile reader is no seam', byKb(ui(T.views.Strip), 'kybernos-kyber-customise').length === 0)
-    }
+  }
+  {
+    // the name and the face the person gave Kaby (kybernos-kaby-customisation, through window.__KB_KABY__) head the Kaby page
+    const had = { face: globalThis.window.__KB_KABY_FACE__, doc: globalThis.document }
+    if (globalThis.document === undefined) globalThis.document = {}
+    globalThis.window.__KB_KABY_FACE__ = { svg: (doc, who) => ({ outerHTML: '<svg data-w="' + who.face + '"></svg>' }) }
+    globalThis.window.__KB_KABY__ = { profile: () => ({ name: 'Léa', character: 'sprout', portrait: null }), open () {} }
+    const hero = one(ui(T.views.Page), 'kybernos-kyber-page')
+    ok('the Kaby page heads with the face and the name the person chose', byKb([hero], 'kybernos-kyber-face').some((n) => n.props['data-face'] === 'sprout') && nodes([hero]).some((n) => n.tag === 'b' && textOf(n) === 'Léa'))
     delete globalThis.window.__KB_KABY__
-    ok('the strip re-reads the profile when the bundle says it changed (window event kb-kaby-profile), and stops listening when it goes', /addEventListener\('kb-kaby-profile', again\)/.test(src) && /removeEventListener\('kb-kaby-profile', again\)/.test(src))
+    globalThis.window.__KB_KABY_FACE__ = had.face
+    if (had.doc === undefined) delete globalThis.document
+    ok('the page re-reads the profile when the bundle says it changed (window event kb-kaby-profile), and stops listening when it goes', /addEventListener\('kb-kaby-profile', again\)/.test(src) && /removeEventListener\('kb-kaby-profile', again\)/.test(src))
+  }
+  {
+    // the orange dot of Settings › Kaby Connect: only while a linked messaging app is broken
+    const had = globalThis.document
+    const attrs = new Map()
+    globalThis.document = { documentElement: { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) } }
+    const effects = []
+    const realEffect = React.useEffect
+    React.useEffect = (fn) => { effects.push(fn) }
+    const dot = () => { effects.length = 0; ui(T.views.KybyWatch); effects.forEach((fn) => { try { fn() } catch (e) { /* the other effects of the store */ } }); return attrs.get('data-kb-kaby-broken') === '1' }
+    reset(); set({ home: null }); const off = dot()
+    reset(); set({ tg: LINKED, home: null }); const fine = dot()
+    reset(); set({ tg: Object.assign({}, LINKED, { linked: Object.assign({}, LINKED.linked, { blocked: true }) }), home: null }); const blocked = dot()
+    const blockedRow = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-row')
+    const again = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-reconnect')
+    const part = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-disconnect')
+    reset(); set({ home: null, wa: { configured: true, enabled: true, available: false, linked: { display: 'Amina', linked_at: '2026-10-20T10:00:00.000Z', paused: false } } }); const closed = dot()
+    reset(); set({ home: null, wa: { configured: true, enabled: true, available: false, linked: null } }); const unlinked = dot()
+    ok('the dot is on for a blocked Telegram and for a linked WhatsApp whose bridge is closed, and off otherwise', !off && !fine && blocked && closed && !unlinked, [off, fine, blocked, closed, unlinked])
+    ok('a blocked Telegram offers « Reconnect » (the bot\'s own link) and keeps « Disconnect », and says why', again !== undefined && again.props.href === 'https://t.me/kybernos_bot' && part !== undefined && textOf(blockedRow).includes(T.L('discSub').split('{')[0].trim()), textOf(blockedRow))
+    ok('the style puts the dot on the Kaby Connect row only', /html\[data-kb-kaby-broken\] \[class\*="navList"\] \[data-kb-t="kaby connect"\]::after/.test(src))
+    React.useEffect = realEffect
+    globalThis.document = had
+    if (had === undefined) delete globalThis.document
   }
 
-  // ── the list the chips open (and the tab shows): the same three lines in words, each with one button to the screen that sets it up ──
+  // ── the list of the Kaby page and of the tab: the same three lines in words, each with one button to the page that sets it up ──
   reset(); set({ home: null }); T.state.remote = REMOTE_READY
   {
     const tile = ui(T.views.StatusList)
@@ -370,17 +356,15 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('the list says where Telegram stands (not connected), the remote control (ready) and the computer, in this order', row !== undefined && textOf(row).includes('Telegram') && textOf(row).includes('Pas connecté') && /Actif, prêt à relier un téléphone · aucun téléphone relié/.test(textOf(one(tile, 'kybernos-kyber-row-remote'))) && /Ordinateur de Kaby/.test(textOf(one(tile, 'kybernos-kyber-row-computer'))) && nodes(tile).map((n) => n.props['data-kb']).filter((k) => /^kybernos-kyber-(row-remote|tg-row|row-computer)$/.test(k)).join() === 'kybernos-kyber-row-remote,kybernos-kyber-tg-row,kybernos-kyber-row-computer')
     ok('it has no switch, no code, no link to the bot: the list shows states, it does not act', byKb(tile, 'kybernos-kyber-tg-switch').length === 0 && byKb(tile, 'kybernos-kyber-telegram').length === 0 && byKb(tile, 'kybernos-kyber-bot').length === 0 && byKb(tile, 'kybernos-kyber-tg-switch-server').length === 0)
     const buttons = nodes(tile).filter((n) => n.tag === 'button' || n.tag === 'a')
-    ok('one button per line, all to the same screen: Régler…, Connecter (Telegram is not connected yet), Régler…', buttons.map((b) => textOf(b)).join() === 'Régler…,Connecter,Régler…', buttons.map((b) => textOf(b)))
-    phoneOpens.length = 0
-    await press(tile, 'kybernos-kyber-set-telegram')
-    ok('each opens the window of the Phone and channels screen (kybernos-mobile\'s open), calling no server', phoneOpens.length === 1 && calls.length === 0)
-    const was = globalThis.window.__KB_MOBILE__
-    delete globalThis.window.__KB_MOBILE__
+    ok('one button per line: Régler… (remote), Connecter (Telegram is not connected yet), Régler… (computer)', buttons.map((b) => textOf(b)).join() === 'Régler…,Connecter,Régler…', buttons.map((b) => textOf(b)))
+    pageOpens.length = 0
+    await press(tile, 'kybernos-kyber-set-remote'); await press(tile, 'kybernos-kyber-set-telegram'); await press(tile, 'kybernos-kyber-set-computer')
+    ok('each opens its own Settings page (Remote control, then Kaby Connect twice), calling no server', pageOpens.join('|') === 'kybernos-mobile|kybernos-kyber|kybernos-kyber' && calls.length === 0, pageOpens)
+    const was = globalThis.window.__KB_SETTINGS_PAGE__
+    delete globalThis.window.__KB_SETTINGS_PAGE__
     const bare = ui(T.views.StatusList)
-    ok('without the bundle that draws the screen there is no button (never a dead one), the states are still said', byKb(bare, 'kybernos-kyber-set-telegram').length === 0 && textOf(one(bare, 'kybernos-kyber-tg-row')).includes('Pas connecté'))
-    globalThis.window.__KB_MOBILE__ = { version: 2, Dialog () {} }
-    ok('an older bundle (no open) offers none either', byKb(ui(T.views.StatusList), 'kybernos-kyber-set-telegram').length === 0)
-    globalThis.window.__KB_MOBILE__ = was
+    ok('without the seam that opens a page there is no button (never a dead one), the states are still said', byKb(bare, 'kybernos-kyber-set-telegram').length === 0 && textOf(one(bare, 'kybernos-kyber-tg-row')).includes('Pas connecté'))
+    globalThis.window.__KB_SETTINGS_PAGE__ = was
     set({ tg: LINKED, home: null })
     ok('connected: the row says who (Connecté : …) and the button is « Gérer »', textOf(one(ui(T.views.StatusList), 'kybernos-kyber-tg-row')).includes('Connecté : Amina (@alex)') && textOf(one(ui(T.views.StatusList), 'kybernos-kyber-set-telegram')) === 'Gérer')
     T.state.remote = { ...REMOTE_READY, entitled: false }
@@ -400,13 +384,14 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('the tab is this list under the assistant\'s name, with the refresh button', (() => { const pane = ui(T.views.Pane); return byKb(pane, 'kybernos-kyber-status-list').length === 1 && byKb(pane, 'kybernos-kyber-refresh').length === 1 })())
   }
 
-  // ── the column of the « Phone and channels » screen: the same doors, told honestly ──
+  // ── the body of Settings › Kaby Connect: the same doors, told honestly ──
   reset(); set({ home: null })
   {
     const col = ui(T.views.ChannelsColumn)
     const rowOf = (id) => one(col, 'kybernos-kyber-' + id)
-    ok('the block is headed with the assistant\'s name and the tag « always asks first », leads with one sentence, and says in two lines what the messaging apps do (Kaby answers, computer off or not) and never do (control the computer)',
-      textOf(one(col, 'kybernos-kyber-column-title')).startsWith('Kaby') && textOf(one(col, 'kybernos-kyber-column-tag')) === 'Demande toujours d’abord' && /Ton assistant\. Il te répond sur les messageries et travaille sur un ordinateur\./.test(textOf(one(col, 'kybernos-kyber-column-lead'))) && /Ce que ça fait/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /même quand cet ordinateur est éteint/.test(said(col)) && /Jamais/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /ne contrôle jamais cet ordinateur/.test(said(col)))
+    ok('the body opens on the tag « always asks first » and says in two lines what the messaging apps do (Kaby answers, computer off or not) and never do (control the computer)',
+      textOf(one(col, 'kybernos-kyber-column-tag')) === 'Demande toujours d’abord' && /Ce que ça fait/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /même quand cet ordinateur est éteint/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /Jamais/.test(textOf(one(col, 'kybernos-kyber-column-rights'))))
+    ok('the page carries the title « Kaby Connect » and the one sentence about it', (() => { const page = ui(T.views.ConnectPage); return textOf(one(page, 'kybernos-kyber-connect')).startsWith('Kaby Connect') && byKb(page, 'kybernos-kyber-column').length === 1 })())
     ok('four rows in this order: Telegram, WhatsApp, WeChat, iMessage',
       (() => { const order = nodes(col).map((n) => n.props['data-kb']).filter((k) => ['kybernos-kyber-tg-row', 'kybernos-kyber-chan-whatsapp', 'kybernos-kyber-chan-wechat', 'kybernos-kyber-chan-imessage'].includes(k)); return order.join() === 'kybernos-kyber-tg-row,kybernos-kyber-chan-whatsapp,kybernos-kyber-chan-wechat,kybernos-kyber-chan-imessage' })())
     ok('WhatsApp is a beta, and says it is not available on this server (no server announces it)', /WhatsApp/.test(textOf(rowOf('chan-whatsapp'))) && /Bêta/.test(textOf(rowOf('chan-whatsapp'))) && /Pas encore disponible sur ce serveur/.test(textOf(rowOf('chan-whatsapp'))) && rowOf('chan-whatsapp').props['data-state'] === 'off')
@@ -417,7 +402,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('and WhatsApp\'s greyed switch asks for nothing even if it is pressed', calls.length === 0 && T.state.wa.pairing === null && T.state.wa.starting === false)
     ok('and nothing to press or follow on those rows: no button, no link', ['chan-whatsapp', 'chan-wechat', 'chan-imessage'].every((k) => walk(rowOf(k)).every((n) => (n.tag !== 'a') && (n.tag !== 'button' || n.props.role === 'switch'))))
     ok('« It does » says that several apps share one conversation and one memory', /une seule conversation et une seule mémoire/.test(textOf(one(col, 'kybernos-kyber-column-rights'))))
-    ok('Telegram has the same row and the same working switch as in the strip', one(col, 'kybernos-kyber-tg-switch').props['aria-checked'] === 'false' && one(col, 'kybernos-kyber-tg-switch').props.disabled === false)
+    ok('Telegram has its row and its working switch', one(col, 'kybernos-kyber-tg-switch').props['aria-checked'] === 'false' && one(col, 'kybernos-kyber-tg-switch').props.disabled === false)
     // a server that has the door but whose bridge is not open: the row says so and stays greyed
     T.state.view = T.derive({ ok: true, connected: true, telegram: { configured: true, enabled: true, bot: 'kybernos_bot', linked: null }, whatsapp: { configured: true, enabled: true, available: false, linked: null }, home: null }, server)
     const ann = ui(T.views.ChannelsColumn)
@@ -434,7 +419,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('on a server with no Telegram bot the column says why, on the row, and the switch is greyed', /n’a pas de bot Telegram/.test(textOf(one(col, 'kybernos-kyber-tg-row'))) && one(col, 'kybernos-kyber-tg-switch').props.disabled === true)
     T.state.view = T.derive({ ok: true, connected: false }, server)
     const out = ui(T.views.ChannelsColumn)
-    ok('signed out: the column keeps its heading, asks to sign in, and lists no channel', textOf(one(out, 'kybernos-kyber-column-title')).startsWith('Kaby') && /Connecte-toi à Kybernos/.test(said(out)) && byKb(out, 'kybernos-kyber-tg-row').length === 0)
+    ok('signed out: the body keeps its tag, asks to sign in, and lists no channel', byKb(out, 'kybernos-kyber-column-tag').length === 1 && /Connecte-toi à Kybernos/.test(said(out)) && byKb(out, 'kybernos-kyber-tg-row').length === 0)
     T.state.view = null
     ok('before anything was read it says it is reading', /Lecture/.test(said(ui(T.views.ChannelsColumn))))
   }
@@ -442,11 +427,11 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   answer = (u) => (u.endsWith('/telegram/pairing') ? { ok: true, id: '0f3b1b72-1111-4222-8333-444455556666', link: 'https://t.me/kybernos_bot?start=pair_abc', bot: 'kybernos_bot', expires_at: soonFromNow(300), qr: { size: 21, modules: Array.from({ length: 21 }, () => '101010101010101010101') } } : { ok: true })
   {
     await press(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-switch')
-    ok('from the column the switch asks the host for a code, one POST, as in the strip', calls.length === 1 && calls[0].method === 'POST' && calls[0].url === '/kybernos-cloud/telegram/pairing', JSON.stringify(calls))
+    ok('the switch of the page asks the host for a code, one POST', calls.length === 1 && calls[0].method === 'POST' && calls[0].url === '/kybernos-cloud/telegram/pairing', JSON.stringify(calls))
     const col = ui(T.views.ChannelsColumn)
     const order = nodes(col).map((n) => n.props['data-kb'])
     ok('the code (QR, steps, the bot link) sits right under the Telegram row and above WhatsApp', byKb(col, 'kybernos-kyber-qr').length === 1 && one(col, 'kybernos-kyber-open').props.href === 'https://t.me/kybernos_bot?start=pair_abc' && order.indexOf('kybernos-kyber-telegram') > order.indexOf('kybernos-kyber-tg-row') && order.indexOf('kybernos-kyber-telegram') < order.indexOf('kybernos-kyber-chan-whatsapp'))
-    ok('the list the strip opens says the same thing (one pairing, wherever it is looked at), and draws none of the code', /Code à scanner/.test(textOf(one(ui(T.views.StatusList), 'kybernos-kyber-tg-row'))) && byKb(ui(T.views.StatusList), 'kybernos-kyber-qr').length === 0 && byKb(ui(T.views.Strip), 'kybernos-kyber-qr').length === 0)
+    ok('the Kaby page\'s list says the same thing (one pairing, wherever it is looked at), and draws none of the code', /Code à scanner/.test(textOf(one(ui(T.views.StatusList), 'kybernos-kyber-tg-row'))) && byKb(ui(T.views.StatusList), 'kybernos-kyber-qr').length === 0)
     calls.length = 0
     await press(col, 'kybernos-kyber-tg-switch')
     ok('and the same switch cancels it', calls.length === 1 && calls[0].url === '/kybernos-cloud/telegram/pairing/cancel' && byKb(ui(T.views.ChannelsColumn), 'kybernos-kyber-telegram').length === 0)
@@ -463,8 +448,8 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('and the pairing is then polled', T.state.pairing !== null && T.state.pairing.state === 'waiting' && timers.some((x) => x.ms === 2000))
     const strip = ui(T.views.ChannelsColumn)
     const panel = one(strip, 'kybernos-kyber-telegram')
-    ok('the code is shown on the screen, under the Telegram row: QR, three steps, the bot\'s link, the time left', panel !== undefined && panel.props['data-state'] === 'waiting' && byKb(strip, 'kybernos-kyber-qr').length === 1 && nodes(strip).filter((n) => n.tag === 'li').length === 3 && one(strip, 'kybernos-kyber-open').props.href === 'https://t.me/kybernos_bot?start=pair_abc' && /Expire dans \d:\d\d/.test(textOf(one(strip, 'kybernos-kyber-left'))))
-    ok('the panel sits right under the Telegram row, and the strip and its list draw none of it', (() => { const order = nodes(strip).map((n) => n.props['data-kb']); return order.indexOf('kybernos-kyber-telegram') === order.indexOf('kybernos-kyber-tg-row') + order.slice(order.indexOf('kybernos-kyber-tg-row')).findIndex((k) => k === 'kybernos-kyber-telegram') && byKb(ui(T.views.StatusList), 'kybernos-kyber-telegram').length === 0 && byKb(ui(T.views.Strip), 'kybernos-kyber-telegram').length === 0 })())
+    ok('the code is shown on the screen, under the Telegram row: QR, three steps, the bot\'s link, the time left', panel !== undefined && panel.props['data-state'] === 'waiting' && byKb(strip, 'kybernos-kyber-qr').length === 1 && nodes(strip).filter((n) => n.tag === 'ol').length === 2 && nodes(strip).filter((n) => n.tag === 'li').length === 6 && one(strip, 'kybernos-kyber-open').props.href === 'https://t.me/kybernos_bot?start=pair_abc' && /Expire dans \d:\d\d/.test(textOf(one(strip, 'kybernos-kyber-left'))))
+    ok('the panel sits right under the Telegram row, and the list draws none of it', (() => { const order = nodes(strip).map((n) => n.props['data-kb']); return order.indexOf('kybernos-kyber-telegram') === order.indexOf('kybernos-kyber-tg-row') + order.slice(order.indexOf('kybernos-kyber-tg-row')).findIndex((k) => k === 'kybernos-kyber-telegram') && byKb(ui(T.views.StatusList), 'kybernos-kyber-telegram').length === 0 })())
     const sw = one(strip, 'kybernos-kyber-tg-switch')
     ok('the switch is on and the row says what is expected of the person', sw.props['aria-checked'] === 'true' && textOf(one(strip, 'kybernos-kyber-tg-row')).includes('Code à scanner'))
     calls.length = 0
@@ -569,7 +554,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     {
       const col = ui(T.views.ChannelsColumn)
       const panel = one(col, 'kybernos-kyber-whatsapp')
-      ok('the code is shown under WhatsApp\'s row: QR, three steps, the wa.me link, the time left; none of it for Telegram', panel !== undefined && panel.props['data-state'] === 'waiting' && byKb(col, 'kybernos-kyber-qr').length === 1 && nodes(col).filter((n) => n.tag === 'li').length === 3 && one(col, 'kybernos-kyber-wa-open').props.href === WA_LINK && /Expire dans/.test(textOf(one(col, 'kybernos-kyber-wa-left'))) && byKb(col, 'kybernos-kyber-telegram').length === 0)
+      ok('the code is shown under WhatsApp\'s row: QR, three steps, the wa.me link, the time left; none of it for Telegram', panel !== undefined && panel.props['data-state'] === 'waiting' && byKb(col, 'kybernos-kyber-qr').length === 1 && nodes(col).filter((n) => n.tag === 'ol').length === 2 && nodes(col).filter((n) => n.tag === 'li').length === 6 && one(col, 'kybernos-kyber-wa-open').props.href === WA_LINK && /Expire dans/.test(textOf(one(col, 'kybernos-kyber-wa-left'))) && byKb(col, 'kybernos-kyber-telegram').length === 0)
       ok('the steps say to send the typed message and to answer 1', /message déjà écrit/.test(textOf(panel)) && /Réponds 1/.test(textOf(panel)) && !/Telegram/.test(textOf(panel)))
       ok('the row says what is expected and the switch is on', textOf(one(col, 'kybernos-kyber-chan-whatsapp')).includes('Code à scanner') && one(col, 'kybernos-kyber-whatsapp-switch').props['aria-checked'] === 'true' && one(col, 'kybernos-kyber-tg-switch').props['aria-checked'] === 'false')
       const order = nodes(col).map((n) => n.props['data-kb'])
@@ -656,7 +641,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   }
 
   // ── a connected chat: the switch asks before it disconnects ──
-  reset(); set({ tg: LINKED, home: null }); T.state.stripPref = true
+  reset(); set({ tg: LINKED, home: null })
   {
     const strip = ui(T.views.ChannelsColumn)
     const sw = one(strip, 'kybernos-kyber-tg-switch')
@@ -720,16 +705,9 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     reset(); setK(BOT, { pairing: 'unsupported', server: Object.assign({}, SRV, { can_switch: false }) })
     ok('a bot on a server too old for the routes: still « old », still greyed, no button without another server', (() => { const r = rowOf(); return /ne sait pas encore relier/.test(textOf(r.row)) && r.sw.props.disabled === true && r.btn === undefined })())
 
-    // the strip: open only while Telegram is not connected yet (that is the thing to do), folded otherwise; the person's fold wins
+    // in the Kaby page's list both states say Telegram is not available
     reset(); setK(NOBOT, { pairing: 'supported', server: SRV })
-    ok('no bot, even with a server to switch to: the strip stays folded (the way out is on the screen\'s Telegram row, one button away)', byKb(ui(T.views.Strip), 'kybernos-kyber-tile-channels').length === 0)
-    reset(); setK(NOBOT, { pairing: 'supported', server: Object.assign({}, SRV, { can_switch: false }) })
-    ok('no bot and nowhere to go: folded, as before', byKb(ui(T.views.Strip), 'kybernos-kyber-tile-channels').length === 0)
-    reset(); setK(null, { pairing: 'unsupported', server: SRV })
-    ok('too old with a server to switch to: folded too', byKb(ui(T.views.Strip), 'kybernos-kyber-tile-channels').length === 0)
-    reset(); setK(NOBOT, { pairing: 'supported', server: SRV }); T.state.stripPref = false
-    ok('the person\'s fold wins over all of it', byKb(ui(T.views.Strip), 'kybernos-kyber-tile-channels').length === 0)
-    ok('the chip says Telegram is unavailable in both states (no bot, a server too old)', textOf(one(ui(T.views.Strip), 'kybernos-kyber-status')) === 'Telegram · indisponible' && (setK(null, { pairing: 'unsupported', server: SRV }), textOf(one(ui(T.views.Strip), 'kybernos-kyber-status'))) === 'Telegram · indisponible')
+    ok('no bot: the list shows the row and offers no pairing there', byKb(ui(T.views.StatusList), 'kybernos-kyber-tg-row').length === 1 && byKb(ui(T.views.StatusList), 'kybernos-kyber-qr').length === 0)
     // T2-16: a person already on Kybernos Cloud is not told to switch to Kybernos Cloud
     {
       const CLOUD = { name: 'Kybernos Cloud', host: 'server.kybernos.app', can_switch: true }
@@ -759,13 +737,14 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   }
 
   // ── the computer tile ──
+  const checked = (t) => nodes(t).find((x) => x.props.role === 'radio' && x.props['aria-checked'] === 'true')
   const computer = (home, computers, o) => { reset(); set(Object.assign({ home, computers: computers || [] }, o || {})); return ui(T.views.ComputerBlock, { view: T.state.view }) }
   {
     const none = computer(null)
-    ok('no cloud computer yet and no choice made: this computer, ready, no button', textOf(one(none, 'kybernos-kyber-field')).includes('Cet ordinateur') && textOf(one(none, 'kybernos-kyber-computer-state')) === 'Prêt' && byKb(none, 'kybernos-kyber-wake').length === 0 && byKb(none, 'kybernos-kyber-upsell').length === 0)
+    ok('no cloud computer yet and no choice made: this computer, ready, no button', textOf(checked(none)).includes('Cet ordinateur') && textOf(one(none, 'kybernos-kyber-computer-state')) === 'Prêt' && byKb(none, 'kybernos-kyber-wake').length === 0 && byKb(none, 'kybernos-kyber-upsell').length === 0)
     T.state.where = 'cloud'
     const cloudNone = ui(T.views.ComputerBlock, { view: T.state.view })
-    ok('the cloud one chosen before it exists: named Home, « on request », made at the first request that needs one, no button', textOf(one(cloudNone, 'kybernos-kyber-field')).includes('Home') && textOf(one(cloudNone, 'kybernos-kyber-computer-state')) === 'À la demande' && said(cloudNone).includes('Créé à ta première demande') && byKb(cloudNone, 'kybernos-kyber-wake').length === 0 && byKb(cloudNone, 'kybernos-kyber-upsell').length === 0)
+    ok('the cloud one chosen before it exists: named Home, « on request », made at the first request that needs one, no button', textOf(checked(cloudNone)).includes('Home') && textOf(one(cloudNone, 'kybernos-kyber-computer-state')) === 'À la demande' && said(cloudNone).includes('Créé à ta première demande') && byKb(cloudNone, 'kybernos-kyber-wake').length === 0 && byKb(cloudNone, 'kybernos-kyber-upsell').length === 0)
     const asleep = computer({ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended', manual_control: true })
     ok('asleep, on a paid plan: the chip says so and the person may wake it', textOf(one(asleep, 'kybernos-kyber-computer-state')) === 'En veille' && one(asleep, 'kybernos-kyber-wake') !== undefined && byKb(asleep, 'kybernos-kyber-sleep').length === 0)
     await press(asleep, 'kybernos-kyber-wake')
@@ -795,43 +774,46 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     const many = computer({ id: 'bbbbbbbb-2222', name: 'Atelier', state: 'running', manual_control: true },
       [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }, { id: 'bbbbbbbb-2222', name: 'Atelier', state: 'running' }])
     const sel = one(many, 'kybernos-kyber-pick')
-    ok('several computers: a real select, this computer first, the linked cloud one selected, named for a screen reader', sel !== undefined && sel.tag === 'select' && sel.props.value === 'bbbbbbbb-2222' && sel.kids.length === 3 && textOf(sel.kids[0]) === 'Cet ordinateur' && textOf(sel.kids[1]) === 'Home (cloud)' && /Ordinateur lié à Kaby/.test(sel.props['aria-label']))
+    const radios = (g) => nodes([g]).filter((n) => n.props.role === 'radio')
+    const choose = async (g, value) => { radios(g).find((n) => n.props['data-value'] === value).props.onClick(); await flush() }
+    ok('several computers: one radio group, this computer first, the linked cloud one checked, named for a screen reader', sel !== undefined && sel.props.role === 'radiogroup' && sel.props['data-value'] === 'bbbbbbbb-2222' && radios(sel).length === 3 && textOf(radios(sel)[0]).startsWith('Cet ordinateur') && textOf(radios(sel)[1]).startsWith('Home (cloud)') && radios(sel).filter((n) => n.props['aria-checked'] === 'true').length === 1 && /Ordinateur lié à Kaby/.test(sel.props['aria-label']))
     answer = (u) => (u.endsWith('/kyby/computer') ? { ok: true, computer_id: 'aaaaaaaa-1111' } : { ok: true })
-    await sel.props.onChange({ target: { value: 'aaaaaaaa-1111' } }); await flush()
+    await choose(sel, 'aaaaaaaa-1111')
     ok('choosing sends the id to the host, then reads the state again', calls[0].url === '/kybernos-cloud/kyby/computer' && calls[0].body.computer_id === 'aaaaaaaa-1111' && calls.some((c) => c.url === '/kybernos-cloud/kyber'))
     const kyberAnswer = { ok: true, connected: true, telegram: null, home: { id: 'bbbbbbbb-2222', name: 'Atelier', state: 'running' }, computers: [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }, { id: 'bbbbbbbb-2222', name: 'Atelier', state: 'running' }] }
     answer = (u) => (u.endsWith('/kyby/computer') ? { ok: false, error: 'not_found' } : (u === '/kybernos-cloud/kyber' ? kyberAnswer : { ok: true }))
-    await sel.props.onChange({ target: { value: 'aaaaaaaa-1111' } }); await flush()
+    await choose(sel, 'aaaaaaaa-1111')
     ok('an older server that cannot keep the choice says so, in words', T.state.computerError === 'err_computer_old' && said(ui(T.views.ComputerBlock, { view: T.state.view })).includes('Ce serveur ne sait pas encore enregistrer ce choix'))
-    ok('one cloud computer: this computer and that one', (() => { const s = one(computer({ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended', manual_control: true }, [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }]), 'kybernos-kyber-pick'); return s.kids.length === 2 && s.props.value === 'aaaaaaaa-1111' && s.props.disabled === false })())
+    ok('one cloud computer: this computer and that one', (() => { const g = one(computer({ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended', manual_control: true }, [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }]), 'kybernos-kyber-pick'); return radios(g).length === 2 && g.props['data-value'] === 'aaaaaaaa-1111' })())
   }
 
   // ── « this computer » (V-04): selectable next to the cloud one, remembered, and needing no server ──
   {
     const home = { id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended', manual_control: true }
     const tile = computer(home, [{ id: 'aaaaaaaa-1111', name: 'Home', state: 'suspended' }])
-    ok('with a cloud computer already made, it is the one shown until the person says otherwise', one(tile, 'kybernos-kyber-pick').props.value === 'aaaaaaaa-1111' && one(tile, 'kybernos-kyber-wake') !== undefined)
+    ok('with a cloud computer already made, it is the one shown until the person says otherwise', one(tile, 'kybernos-kyber-pick').props['data-value'] === 'aaaaaaaa-1111' && one(tile, 'kybernos-kyber-wake') !== undefined)
     calls.length = 0
-    one(tile, 'kybernos-kyber-pick').props.onChange({ target: { value: 'local' } }); await flush()
+    const pickRow = async (tree, value) => { nodes([one(tree, 'kybernos-kyber-pick')]).find((n) => n.props.role === 'radio' && n.props['data-value'] === value).props.onClick(); await flush() }
+    await pickRow(tile, 'local')
     ok('choosing this computer calls no server at all', calls.length === 0 && timers.length === 0, JSON.stringify(calls))
     ok('and is remembered, in memory and on disk', T.state.where === 'local' && stored.get('kybernos-kyber.where') === 'local')
     const local = ui(T.views.ComputerBlock, { view: T.state.view })
-    ok('the tile then names this computer, ready, with what it means and no wake / sleep / open', one(local, 'kybernos-kyber-pick').props.value === 'local' && textOf(one(local, 'kybernos-kyber-computer-state')) === 'Prêt' && /Kaby travaille sur cet ordinateur/.test(textOf(one(local, 'kybernos-kyber-local-line'))) && ['wake', 'sleep', 'pcopen', 'upgrade', 'upsell'].every((k) => byKb(local, 'kybernos-kyber-' + k).length === 0))
-    ok('the folded strip says it too', (() => { T.state.stripPref = false; const c = one(ui(T.views.Strip), 'kybernos-kyber-computer-chip'); T.state.stripPref = null; return textOf(c) === 'Cet ordinateur · Prêt' && /ok/.test(c.props.className) })())
+    ok('the tile then names this computer, ready, with what it means and no wake / sleep / open', one(local, 'kybernos-kyber-pick').props['data-value'] === 'local' && textOf(one(local, 'kybernos-kyber-computer-state')) === 'Prêt' && /Kaby travaille sur cet ordinateur/.test(textOf(one(local, 'kybernos-kyber-local-line'))) && ['wake', 'sleep', 'pcopen', 'upgrade', 'upsell'].every((k) => byKb(local, 'kybernos-kyber-' + k).length === 0))
+    const listComputer = () => textOf(one(ui(T.views.StatusList), 'kybernos-kyber-row-computer'))
+    ok('the Kaby page\'s list says it too', /Cet ordinateur · Prêt/.test(listComputer()), listComputer())
     // inside the phone app the engine runs on the phone: the computer is « this phone » (the recette said « This computer » next to a chat header that said « On this phone »)
     {
       const had = globalThis.window.navigator
       globalThis.window.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36 KybernosHost/0.1.0 (android) KybernosCaps/where' }
-      const chipApp = textOf(one(ui(T.views.Strip), 'kybernos-kyber-computer-chip'))
+      const rowApp = listComputer()
       const pickApp = textOf(one(ui(T.views.ComputerBlock, { view: T.state.view }), 'kybernos-kyber-pick'))
       globalThis.window.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36' }
-      const chipWeb = textOf(one(ui(T.views.Strip), 'kybernos-kyber-computer-chip'))
+      const rowWeb = listComputer()
       globalThis.window.navigator = had
-      ok('in the phone app the chip says « Ce téléphone · Prêt », and the choice offers « Ce téléphone »', chipApp === 'Ce téléphone · Prêt' && pickApp.includes('Ce téléphone') && !pickApp.includes('Cet ordinateur'), [chipApp, pickApp])
-      ok('in a phone\'s browser (no app marker) it is still the computer', chipWeb === 'Cet ordinateur · Prêt', chipWeb)
-      ok('the popover is a card at the foot of the screen on a narrow screen (it covered the logo and the headline of the home)', /@media \(max-width:520px\)\{\.kbky-pop\{position:fixed;[^}]*bottom:16px/.test(T.CSS.join ? T.CSS.join('\n') : String(T.CSS)))
+      ok('in the phone app the list says « Ce téléphone · Prêt », and the choice offers « Ce téléphone »', /Ce téléphone · Prêt/.test(rowApp) && pickApp.includes('Ce téléphone') && !pickApp.includes('Cet ordinateur'), [rowApp, pickApp])
+      ok('in a phone\'s browser (no app marker) it is still the computer', /Cet ordinateur · Prêt/.test(rowWeb), rowWeb)
     }
-    one(local, 'kybernos-kyber-pick').props.onChange({ target: { value: 'aaaaaaaa-1111' } }); await flush()
+    await pickRow(local, 'aaaaaaaa-1111')
     ok('going back to the cloud computer asks the host and is remembered', T.state.where === 'cloud' && stored.get('kybernos-kyber.where') === 'cloud' && calls[0].url === '/kybernos-cloud/kyby/computer' && calls[0].body.computer_id === 'aaaaaaaa-1111')
     // remembered across a page load: a second copy of the bundle reads it back
     const saved = captured
@@ -854,7 +836,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       reset(); T.state.view = { kind }
       const ch = ui(T.views.ChannelsColumn)
       const sel = one(ch, 'kybernos-kyber-pick')
-      ok(kind + ': the note and the computer sub-block with this computer only (a select with nothing else to pick), and no messaging app', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 0 && sel !== undefined && sel.kids.length === 1 && sel.props.disabled === true && calls.length === 0)
+      ok(kind + ': the note and the computer sub-block with this computer only, and no messaging app', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 0 && sel !== undefined && nodes([sel]).filter((n) => n.props.role === 'radio').length === 1 && calls.length === 0)
     }
   }
 
@@ -890,23 +872,18 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     const page = ui(T.views.Page)
     ok('the page says what Kaby is: a phone with a remote control, in French here', /téléphone avec télécommande/.test(said(page)) && /Kaby/.test(said(page)))
     ok('and in English: a phone with a remote control that works on the desktop', /phone with a remote control/.test(T.S.intro[1]) && /works on your desktop/.test(T.S.intro[1]))
-    ok('the strip above the composer is one line and carries no paragraph of help', byKb(ui(T.views.Strip), 'kybernos-kyber-intro').length === 0 && byKb(ui(T.views.Strip), 'kybernos-kyber-computer-help').length === 0)
     const col = ui(T.views.ChannelsColumn)
-    ok('the computer sub-block has ONE short line under its title (what it is), not the long explanation of « on request »', /La machine sur laquelle Kaby travaille\./.test(textOf(one(col, 'kybernos-kyber-computer-help'))) && !/À la demande/.test(textOf(one(col, 'kybernos-kyber-computer-help'))))
+    ok('the computer sub-block is its title and its rows: no paragraph of help', byKb(col, 'kybernos-kyber-computer-help').length === 0 && textOf(one(col, 'kybernos-kyber-computer')).startsWith('Ordinateur de Kaby'))
     ok('in English too', T.S.compLead[1] === 'The machine {NAME} works on.' && T.S.compH[1] === '{NAME}’s computer')
   }
   {
-    // the « ? How it works » pill: the Suite's own, called by id, on the strip's line; nothing where the Suite does not offer it
+    // the « ? How it works » pill: the Suite's own, called by id, on the Kaby page; nothing where the Suite does not offer it
     reset(); set({ home: null })
     const had = globalThis.window.__KB_HELP__
     globalThis.window.__KB_HELP__ = { Help: (p) => React.createElement('span', { 'data-kb': 'help-stub', 'data-id': p.id }) }
-    const strip = ui(T.views.Strip)
-    const pill = one(strip, 'help-stub')
-    ok('the strip carries the Suite\'s help pill for this bundle', pill !== undefined && pill.props['data-id'] === 'kybernos-kyber')
-    ok('on the same line as the chips, not inside one of them', ['kybernos-kyber-remote-chip', 'kybernos-kyber-status', 'kybernos-kyber-computer-chip'].every((k) => byKb(strip, k).length === 0 || walk(one(strip, k)).every((n) => n.props['data-kb'] !== 'help-stub')))
     ok('the page carries it too', byKb(ui(T.views.Page), 'help-stub').length === 1)
     delete globalThis.window.__KB_HELP__
-    ok('without the Suite\'s help nothing is drawn and nothing throws', byKb(ui(T.views.Strip), 'help-stub').length === 0 && byKb(ui(T.views.Page), 'help-stub').length === 0)
+    ok('without the Suite\'s help nothing is drawn and nothing throws', byKb(ui(T.views.Page), 'help-stub').length === 0)
     if (had !== undefined) globalThis.window.__KB_HELP__ = had
   }
 
@@ -925,15 +902,6 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     await T.actions.load(); await flush()
     ok('with nothing on screen it does not keep polling', timers.length === 0)
   }
-
-  // ── the dock: Kaby's own chat and no other ──
-  {
-    reset(); set({ home: null })
-    T.state.kybySid = 'sid-kaby'
-    ok('the strip is above the composer of Kaby\'s chat', byKb(ui(T.views.KybyDock, { sessionId: 'sid-kaby' }), 'kybernos-kyber-strip').length === 1)
-    ok('and above no other chat, nor with no session', ui(T.views.KybyDock, { sessionId: 'sid-other' }).length === 0 && ui(T.views.KybyDock, {}).length === 0)
-  }
-
 
   // ── « no camera or no app? »: the same token written by hand, in DSH, nothing sent anywhere ──
   {
@@ -965,7 +933,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('a link that carries no token offers no code (nothing invented)', byKb(ui(T.views.ChannelsColumn), 'kybernos-kyber-code').length === 0)
   }
 
-  // ── what the strip tells the page about Kaby's chat, and how it sits above the composer ──
+  // ── what the page is told about Kaby's chat ──
   {
     reset()
     const events = []
@@ -984,9 +952,8 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     globalThis.window.dispatchEvent = realDispatch
     globalThis.CustomEvent = realCustom
     ok('a window with no dispatch does not break the read', await (async () => { try { globalThis.window.dispatchEvent = undefined; answer = (u) => (u === '/kybernos-cloud/kyby/native' ? { ok: true, sessionId: 'another' } : { ok: true }); await T.actions.readSessionPointer(); return T.state.kybySid === 'another' } finally { globalThis.window.dispatchEvent = realDispatch } })())
-    const css = T.CSS
-    ok('in the dock the strip is as wide as the composer\'s card (the engine\'s side clearance, 16 px without it) and has its radius (28 px)', /\.kbky-dock\{[^}]*padding:0 var\(--dsh-composer-side-clearance,16px\)/.test(css) && /\.kbky-strip\{[^}]*border-radius:28px/.test(css))
-    ok('the tiles and the panel have the radius that nests in it (16 px), the same one', /\.kbky-tile\{[^}]*border-radius:16px/.test(css) && /\.kbky-panel\{[^}]*border-radius:16px/.test(css))
+    const css = String(T.CSS)
+    ok('the computer rows and the panel are drawn by their own classes', /\.kbky-radio\b/.test(css) && /\.kbky-panel\{/.test(css) && !/\.kbky-strip/.test(css))
   }
 
   globalThis.setTimeout = realTimeout
@@ -1004,6 +971,70 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   ok('a chat that never materializes ends false and throws nothing', (await T.askFirst({ binding: () => undefined }, 'session-aaaaaaaa', 3, 1)) === false)
   ok('a host with no such command (matched false) or a refusal ends false', (await T.askFirst({ binding: () => ({ session: { command: async () => ({ ok: true, value: { matched: false } }) } }) }, 's', 2, 1)) === false && (await T.askFirst({ binding: () => ({ session: { command: async () => ({ ok: false, error: { code: 'x' } }) } }) }, 's', 2, 1)) === false)
   ok('a service that throws is survived', (await T.askFirst({ binding: () => { throw new Error('boom') } }, 's', 2, 1)) === false)
+}
+
+// ── Kaby's chat is reopened, not made again: a list that has not arrived yet says nothing about which chats exist ──
+{
+  const realFetch = globalThis.fetch
+  const realTimer = globalThis.setTimeout
+  globalThis.setTimeout = (fn) => realTimer(fn, 0) // every wait passes at once
+  const POINTED = 'session-kaby-known'
+  const LOADING = { ids: [], byId: {}, phase: 'pending' }
+  const listed = (...ids) => ({ ids, byId: Object.fromEntries(ids.map((id) => [id, { id }])), phase: 'ready' })
+  const folders = (...ids) => ({ phase: 'ready', items: [{ workspaceId: 'ws-kaby', sessionIds: ids }] })
+  const NO_FOLDERS = { phase: 'pending', items: [] }
+  /** A store that shows `early` for its first `looks` reads, then `then`. */
+  const late = (looks, early, then) => { let n = 0; return () => (n++ < looks ? early : then) }
+  const always = (v) => () => v
+  const KNOWN = { ok: true, sessionId: POINTED, cwd: '/home/x/kyby' }
+  /** One page load: what the engine's two lists show, what the host says of the pointer (null: the read fails), and what openChat then does. */
+  const pageLoad = async ({ sessions, workspaces, pointer = KNOWN }) => {
+    const page = captured.factory((n) => (n === 'react' ? React : undefined))
+    const made = []; const opened = []; const written = []
+    globalThis.fetch = async (url, opts) => {
+      if (opts && opts.method === 'POST') { written.push(JSON.parse(opts.body)); return { ok: true, json: async () => ({ ok: true }) } }
+      return { ok: pointer !== null, json: async () => pointer }
+    }
+    const services = {
+      sessions: { list: { getSnapshot: sessions }, create: async (o) => { made.push(o); return 'session-new' }, binding: () => ({ session: { command: async () => ({ ok: true, value: { matched: true } }) } }) },
+      uiWorkspace: { openSession: (sid) => { opened.push(sid) }, workspaces: { list: { getSnapshot: workspaces } } },
+      workspaces: { create: async () => ({ workspaceId: 'ws-kaby' }), rename: async () => {} },
+    }
+    page.apply({ effect: () => {}, get: (n) => services[n], slots: { inject: () => {}, register: () => {} } })
+    const done = await globalThis.window.__KB_KYBER__.openChat()
+    return { done, made, opened, written, page }
+  }
+  const reopened = (r) => r.done === true && r.made.length === 0 && r.written.length === 0 && r.opened.join() === POINTED
+  const untouched = (r) => r.done === false && r.made.length === 0 && r.written.length === 0 && r.opened.length === 0
+  const said = (r) => JSON.stringify({ done: r.done, made: r.made.length, written: r.written, opened: r.opened })
+
+  let r = await pageLoad({ sessions: late(5, LOADING, listed(POINTED)), workspaces: always(folders(POINTED)) })
+  ok('the chat list arrives late: Kaby\'s chat is waited for and reopened, none is made', reopened(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: late(5, NO_FOLDERS, folders(POINTED)) })
+  ok('the workspace list arrives late: the same', reopened(r), said(r))
+  r = await pageLoad({ sessions: always(LOADING), workspaces: always(folders()) })
+  ok('a chat list that never arrives: the opening fails, no chat is made and the pointer is not moved', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)), pointer: null })
+  ok('the pointer cannot be read (cut link): no chat is made and the pointer is not moved', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)), pointer: { ok: false, error: 'folder_failed' } })
+  ok('the host cannot say which chat is Kaby\'s: the same', untouched(r), said(r))
+  r = await pageLoad({ sessions: always(listed('session-other')), workspaces: always(folders('session-other')) })
+  ok('the pointed chat is gone from a list that has arrived: one is made, remembered and opened', r.done === true && r.made.length === 1 && r.written.length === 1 && r.written[0].sessionId === 'session-new' && r.opened.join() === 'session-new', said(r))
+  r = await pageLoad({ sessions: always(listed()), workspaces: always(folders()), pointer: { ok: true, sessionId: null, cwd: '/home/x/kyby' } })
+  ok('the first time (no pointer yet): one is made in Kaby\'s workspace', r.done === true && r.made.length === 1 && r.made[0].workspaceId === 'ws-kaby', said(r))
+  r = await pageLoad({ sessions: always({ byId: { [POINTED]: {} } }), workspaces: always({ items: [{ sessionIds: [POINTED] }] }) })
+  ok('an engine whose lists say no phase is taken as loaded', reopened(r), said(r))
+
+  const readyWith = async (sessions, workspaces) => (await pageLoad({ sessions: always(sessions), workspaces: always(workspaces) })).page.__test.shellReady()
+  ok('the shell is not ready while either list is still on its way', (await readyWith(LOADING, folders())) === false && (await readyWith(listed(), NO_FOLDERS)) === false && (await readyWith(listed(), folders())) === true)
+
+  r = await pageLoad({ sessions: always(listed(POINTED)), workspaces: always(folders(POINTED)) })
+  globalThis.fetch = async () => ({ ok: false, json: async () => null })
+  const answered = await r.page.__test.actions.readSessionPointer()
+  ok('a read that fails keeps what was known, and says it could not tell', answered === undefined && r.page.__test.state.kybySid === POINTED && r.page.__test.state.kybyCwd === '/home/x/kyby', { answered, sid: r.page.__test.state.kybySid })
+
+  globalThis.fetch = realFetch
+  globalThis.setTimeout = realTimer
 }
 
 // the amber of a warning LINE must not win over the chip in the title (UJ-49: « Beta » read 2.44:1): the line is a direct child of the text block, the chip is not

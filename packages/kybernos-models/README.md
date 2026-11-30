@@ -70,7 +70,7 @@ Checked on a real GUI by `scripts/check-models-live.mjs`.
 
 All answer in JSON. A route that writes or acts (every `POST` below, and `modelsdev?force=1`, a forced download) needs the page's own pair:
 the right `Origin` (else `Referer`) of this DSH **and** DSH's signed browser-session cookie (`session-guard.mjs`, the terminal's rule; `docs/dev/route-origin-rule.md`).
-No header or a foreign origin is refused (`403`); the right origin without a valid cookie is refused (`401`). Plugin routes are served before DSH's own login,
+No header or a foreign origin is refused (`403`); the right origin without a valid cookie is refused (`401`). DSH before 0.2.3 serves plugin routes before its own login,
 so this is the only door: a local program that sends the right `Origin` is not the signed-in browser. Every caller is a page of this DSH (the Models page and the
 first-run wizard), which carries both by itself. The reads (`GET`) stay open behind the Host fence; `providers/parked` also refuses a foreign `Origin`.
 

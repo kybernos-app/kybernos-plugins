@@ -21,9 +21,9 @@
  *
  *   Options: --no-probe (answer at once, the chain is not verified) · env KB_AUTO_HOST (default: the DSH it runs under, DSH_WEB_PORT, else http://127.0.0.1:3080).
  *
- * The session's own model is NEVER changed (that is what keeps its cache warm): only delegated work is routed. Plugin routes
- * are served before DSH's own authentication and accept a request with no Origin, so a local process with no cookie can call
- * them. If the host does not answer, the command says so and exits 0 with `actif:false`: delegate as usual.
+ * The session's own model is NEVER changed (that is what keeps its cache warm): only delegated work is routed. The two routes
+ * it calls ask for no browser session (`auth: localProgram` for DSH 0.2.3 and later; older engines ask none) and accept a request
+ * with no Origin, so a local process with no cookie can call them. If the host does not answer, the command says so and exits 0 with `actif:false`: delegate as usual.
  */
 import { fileURLToPath } from 'node:url'
 

@@ -11,14 +11,15 @@
 //   POST /kybernos-servers/rename    { id, name }
 //   POST /kybernos-servers/remove    { id }                           forgets that server's sign-in on this device; nothing is touched on the server
 //
-// A server is an address and the person's account on it: nothing here asks for anything else. Every POST is same-origin strict (plugin
-// routes are served before DSH's own auth): a request that names no origin of this server is refused. Every POST also needs DSH's signed session
+// A server is an address and the person's account on it: nothing here asks for anything else. Every POST is same-origin strict (DSH before 0.2.3
+// serves plugin routes before its own auth): a request that names no origin of this server is refused. Every POST also needs DSH's signed session
 // (`session: true` on its row of ROUTES, session-guard.mjs): an Origin header alone is forgeable by any local program (L3-16).
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { createHash, createHmac } from 'node:crypto'
 import { discover, slugFor } from './discovery.mjs'
-import { writeGuard } from './session-guard.mjs'
+import { sessionSource, writeGuard } from './session-guard.mjs'
 import { BUILTIN_ID, ID, cleanName, findByApi, suggestName, uniqueId, uniqueName, withName, withProfile, without } from './registry.mjs'
 
 export const dshHome = (env = process.env) => {
@@ -54,20 +55,37 @@ const saveRegistry = (registry) => writeText(registryFile(), JSON.stringify(regi
 /** Puts the file back exactly as it was before an operation (or removes it when there was none). */
 const restoreRegistry = (text) => { if (text === null) { try { rmSync(registryFile(), { force: true }) } catch (e) { /* nothing to remove */ } } else writeText(registryFile(), text) }
 
+/** DSH 0.2.3-alpha.2 and later ask for their browser session on the sibling routes too. When the request being answered carries a valid one, the
+ *  internal call goes under that same sign-in, signed again for the loopback address (a cookie's name depends on the address, and the page may be
+ *  open on `localhost`). A caller with no valid session is lent none. */
+const lentSession = (req, authority) => {
+  try {
+    if (writeGuard(req) !== null) return {}
+    const now = sessionSource.now()
+    const body = Buffer.from(JSON.stringify({ version: 1, authority, issuedAt: now, expiresAt: now + 120000 }), 'utf8').toString('base64url')
+    const name = 'dsh-auth-' + createHash('sha256').update(authority).digest('base64url')
+    return { cookie: name + '=v1.' + body + '.' + createHmac('sha256', sessionSource.secret()).update(body).digest('base64url') }
+  } catch (e) { return {} }
+}
+
 /** A call to a sibling route of this same DSH (the cloud plugin). Never throws: `{ ok, status, body }`. */
 const localCall = async (req, path, method = 'GET') => {
   const port = req.socket !== undefined && req.socket !== null ? req.socket.localPort : undefined
   if (typeof port !== 'number') return { ok: false, status: 0, body: null }
   try {
-    const r = await fetch('http://127.0.0.1:' + port + path, { method, headers: { origin: 'http://127.0.0.1:' + port }, signal: AbortSignal.timeout(60000) })
+    const authority = '127.0.0.1:' + port
+    const r = await fetch('http://' + authority + path, { method, headers: { origin: 'http://' + authority, ...lentSession(req, authority) }, signal: AbortSignal.timeout(60000) })
     let body = null
     try { body = await r.json() } catch (e) { body = null }
     return { ok: r.ok, status: r.status, body }
   } catch (e) { return { ok: false, status: 0, body: null } }
 }
+/** The engine's version, or null when it cannot be read (no version check then). The maintenance plugin asks the `dsh` command: a phone has none, and what
+ *  comes back there (`unknown`, an error line) is not a version, which would read as older than every server's `dsh_min` and refuse them all. */
 const engineVersion = async (req) => {
   const r = await localCall(req, '/kybernos-maintenance/state')
-  return r.ok && r.body !== null && typeof r.body.global === 'string' ? r.body.global : null
+  const said = r.ok && r.body !== null && typeof r.body.global === 'string' ? r.body.global.trim() : ''
+  return /^v?\d+\.\d+(\.\d+)?([-+][0-9A-Za-z.+-]*)?$/.test(said) ? said.replace(/^v/, '') : null
 }
 const cloudView = async (req) => {
   const r = await localCall(req, '/kybernos-cloud/server')
@@ -133,7 +151,8 @@ export const status = async (req) => {
   const { registry } = loadRegistry()
   const stored = registry === null ? [] : registry.servers
   const servers = cloud.servers.map((s) => {
-    const entry = stored.find((e) => e !== null && typeof e === 'object' && e.id === s.id)
+    // (not the web address of a registry entry whose server the environment replaced: that row's addresses are the environment's)
+    const entry = cloud.source === 'env' && s.active === true ? undefined : stored.find((e) => e !== null && typeof e === 'object' && e.id === s.id)
     return entry === undefined ? s : Object.assign({}, s, typeof entry.web === 'string' ? { web: entry.web } : {})
   })
   return { ok: true, cloud: { server: cloud.server, servers, source: cloud.source, error: cloud.error, rejected: cloud.rejected } }
@@ -233,7 +252,7 @@ export const remove = async (req, body) => {
   return { ok: true, id, apply }
 }
 
-// Every POST needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-16): plugin routes are served before DSH's own login and
+// Every POST needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-16): DSH before 0.2.3 serves plugin routes before its own login and
 // an Origin header is forgeable by any local program, and these routes decide where the account's token and the model traffic go (a server's address is where the person's messages are
 // sent), or make this computer call any address it is given (`check`). Their only caller is the Servers page, which carries the cookie by itself; a paired phone is refused.
 // `check` writes nothing but it is a request this computer makes to an address a stranger chose, so it is under the same rule. `test-write-guard.mjs` fails on a POST row without `session: true`.

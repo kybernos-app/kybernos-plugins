@@ -18,7 +18,7 @@
 // Pure but for the disk cache and the network, both injected (fetch, clock): tested on a local server and a temp folder
 // (test-i18n-packs.mjs). The bundle holds no key until the maintainer generates one: then the network is never asked.
 import { createHash, createPublicKey, verify } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STORE_ID } from './i18n-store.mjs'
 
@@ -166,6 +166,30 @@ export function applyPack(store, pack, now) {
   const w = store.write(pack.lang, body)
   if (w.ok !== true) return { ok: false, error: String(w.error) }
   return { ok: true, added, kept, total }
+}
+
+/**
+ * The main languages the plugin ships ready (owner, 2026-11-26: « précharger les langues principales »): every `<lang>.pack.json` of
+ * `dir`, written into the store at start so the language is there at once, with no network and no model. Never over a translation (applyPack
+ * fills what is missing), and never a language the person removed. A file that does not read is skipped.
+ * @returns {string[]} the languages that received texts.
+ */
+export function installReady(store, dir, now) {
+  let names
+  try { names = readdirSync(dir).filter((n) => FILE_RE.test(n)).sort() } catch (e) { return [] }
+  const removed = store.removed()
+  const done = []
+  for (const name of names) {
+    const lang = name.slice(0, -'.pack.json'.length)
+    if (removed[lang] !== undefined) continue
+    try {
+      const v = sanitizePack(JSON.parse(readFileSync(join(dir, name), 'utf8')))
+      if (v.ok !== true || v.pack.lang !== lang) continue
+      const r = applyPack(store, v.pack, now)
+      if (r.ok === true && r.added > 0) done.push(lang)
+    } catch (e) { /* a damaged pack: the language is translated like any other */ }
+  }
+  return done
 }
 
 // ── the disk and the network ──────────────────────────────────────────────────────────────────────────────────────────

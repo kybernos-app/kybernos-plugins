@@ -1,10 +1,10 @@
 // ── The phone-link routes that CHANGE who can reach this computer need DSH's signed session, not only an Origin ──────────────────────────
 //
 // Audit 2026-10-24 (interfaces triage, T2-01): `remote/enable`, `pair`, `pair/approve`, `pair/deny`, `pair/cancel`, `devices/revoke` and `devices/revoke-all` were behind
-// the Host fence and `sameOriginStrict` alone. DSH serves plugin routes BEFORE its own login and an Origin header is forgeable by any local program, so one `POST …/pair` then
+// the Host fence and `sameOriginStrict` alone. DSH before 0.2.3 serves plugin routes BEFORE its own login and an Origin header is forgeable by any local program, so one `POST …/pair` then
 // `POST …/pair/approve` linked a stranger's phone: remote control of the machine. They now carry the pair the repo's rule asks for (docs/dev/route-origin-rule.md): strict same
-// origin AND the signed browser-session cookie (`writeGuard`, session-guard.mjs: the terminal's code, copied here like kybernos-call does). The page that drives them (the
-// account menu's window and Settings › Phone and channels) is same origin, so the browser sends the cookie itself. `status` is a read and stays Origin-only.
+// origin AND the signed browser-session cookie (`writeGuard`, session-guard.mjs: the terminal's code, copied here like kybernos-call does). The page that drives them (Settings ›
+// Remote control) is same origin, so the browser sends the cookie itself. `status` is a read and stays Origin-only.
 //
 //   node packages/kybernos-mobile/test-write-guard.mjs
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'

@@ -84,8 +84,10 @@ export function createAdmin ({ store, services, call, health = null, installer =
     // The recording is the one the app kept on this machine for that voice.
     let sample = null
     try {
-      const base = 'http://127.0.0.1:' + String(env.DSH_WEB_PORT ?? '3080')
-      const res = await doFetch(base + '/kybernos/voice-sample-audio?rootId=' + encodeURIComponent(rootId) + '&voiceId=' + encodeURIComponent(voiceId), { signal: AbortSignal.timeout(15000) })
+      // The route that serves it wants DSH's session (0.2.3-alpha.2 and later): the same loopback sign-in as the call's own turns (call-host.mjs).
+      const auth = await call.sessionCookie()
+      const base = auth === null ? 'http://127.0.0.1:' + String(env.DSH_WEB_PORT ?? '3080') : auth.base
+      const res = await doFetch(base + '/kybernos/voice-sample-audio?rootId=' + encodeURIComponent(rootId) + '&voiceId=' + encodeURIComponent(voiceId), { headers: auth === null ? {} : { cookie: auth.cookie }, signal: AbortSignal.timeout(15000) })
       if (res.status !== 200) return { ok: false, code: 'no-sample', error: 'the recording is not on this machine (HTTP ' + String(res.status) + ')' }
       const bytes = Buffer.from(await res.arrayBuffer())
       if (bytes.length === 0 || bytes.length > 12 * 1024 * 1024) return { ok: false, code: 'no-sample', error: 'the recording is empty or too large' }

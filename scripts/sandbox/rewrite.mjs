@@ -12,6 +12,7 @@
 //   2. pnpm-lock.yaml and node_modules/.pnpm/lock.yaml: the `specifier:`/`version:` link pairs.
 //   3. node_modules/@local/*: symlinks recreated (absolute) from the resulting package.json.
 //   3b. node_modules/@kybernos-themes/*: the sector templates' symlinks, re-pointed at the worktree's copy of each template.
+//   3c. node_modules/*: the links made by hand into a checkout's packages/, re-pointed the same way.
 //   4. node_modules/.pnpm-workspace-state-v1.json: the project key (the profile's absolute path).
 //   5. cordis.patch.yml: ~/.dsh/mcp/*.mjs paths -> <dshHome>/mcp/, the lsp `cwd` -> the worktree.
 //   6. A bundle the worktree has and the profile does not list yet (a NEW plugin) is added, as a link and as a
@@ -19,7 +20,7 @@
 //   7. One workspace, the worktree itself, when the sandbox has none: a chat started there lives in a git folder,
 //      which the git chip needs. An existing workspace file is never touched.
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 
 const [profileDir, worktree, dshHome, realHome] = process.argv.slice(2).map((p) => resolve(p))
@@ -124,6 +125,19 @@ if (existsSync(themesLinkDir)) {
   }
 }
 
+// 3c. Links made by hand at the root of node_modules (the home-made providers) lead into some checkout's packages/: the same path in this one.
+let rootLinked = 0
+const modulesDir = join(profileDir, 'node_modules')
+for (const entry of existsSync(modulesDir) ? readdirSync(modulesDir) : []) {
+  const p = join(modulesDir, entry)
+  if (!lstatSync(p).isSymbolicLink()) continue
+  const inside = /\/packages\/(.+)$/.exec(resolve(modulesDir, readlinkSync(p)))
+  if (inside === null || !existsSync(join(pkgsDir, inside[1]))) continue
+  rmSync(p)
+  symlinkSync(join(pkgsDir, inside[1]), p)
+  rootLinked += 1
+}
+
 // 4. pnpm workspace state: the project key is the profile's absolute path
 const statePath = join(profileDir, 'node_modules', '.pnpm-workspace-state-v1.json')
 if (existsSync(statePath)) {
@@ -162,4 +176,4 @@ if (!existsSync(wsFile)) {
   workspaceSeeded = true
 }
 
-console.log(JSON.stringify({ links: Object.keys(links).length, linkedLocal: linked, themesLinked, lockPairs, relanceDropped, mcpPathsRepointed: mcpHits, bundlesAdded, workspaceSeeded }))
+console.log(JSON.stringify({ links: Object.keys(links).length, linkedLocal: linked, themesLinked, rootLinked, lockPairs, relanceDropped, mcpPathsRepointed: mcpHits, bundlesAdded, workspaceSeeded }))

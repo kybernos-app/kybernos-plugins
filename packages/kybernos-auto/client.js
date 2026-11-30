@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
 
     const lang = () => {
       try {
-        const l = window.__KB_LANG_RESOLVE__ && window.__KB_LANG_RESOLVE__()
+        const l = window.__KB_LANG_RESOLVE__ ? window.__KB_LANG_RESOLVE__() : localStorage.getItem('kybernos.theme.lang') // the stored choice when the resolver is not there yet (this bundle may load first)
         const s = String(l || '')
         // French only when the resolved language IS French (the 'kybernos' default
         // or a fr base); every other language — translated (es…) or not — gets

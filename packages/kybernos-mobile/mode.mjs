@@ -10,10 +10,10 @@
 //   mode    Simple or Complete: this file.
 // The web on a computer is NOT a mobile preset: under Auto it is Complete whatever the width of its window, and nothing here reads the width.
 //
-// What the person chose is `pref`: `auto` (the default), `simple` or `complete`. It is kept per ACCOUNT, not per device: the DSH folder of the account holds it (`mode-store.mjs`, the route
+// What the person chose is `pref`: `auto` (the default), `simple`, `complete` or `creator` (the page is Simple, the menu is the Creator preset's, with « Creations »: an older build reads it as Auto). It is kept per ACCOUNT, not per device: the DSH folder of the account holds it (`mode-store.mjs`, the route
 // `MODE_ROUTE`), and the page keeps a copy in its own storage (`MODE_STORAGE_KEY`) so that the first paint already knows it. The page resolves the mode ONCE per load, in the head, before
 // anything is drawn (`MODE_EARLY_SCRIPT`), in this order, and never again while it lives (no re-evaluation when the window is resized; a change of mode reloads the page):
-//   1. an explicit choice (`simple` or `complete`);
+//   1. an explicit choice (`simple`, `complete`, or `creator`, which is a Simple page);
 //   2. inside the Kybernos app, the shell's own word: its user agent carries `KabyMode/<n>` (Simple) or does not (Complete: an app that was used before the switch stays what it was);
 //   3. a touch device (a coarse primary pointer and touch points) is Simple;
 //   4. otherwise Complete.
@@ -29,7 +29,7 @@ export const MODE_STORAGE_KEY = 'kybernos.mode.v1'
 /** The host route that keeps the person's choice with the account (GET reads, POST writes). */
 export const MODE_ROUTE = '/kybernos-mobile/mode'
 /** What a person can choose. */
-export const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete'])
+export const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
 /** What the page can be. */
 export const MODES = Object.freeze(['simple', 'complete'])
 /** The class on <html> while the mode is Simple, and the attributes that say what was resolved and why. */
@@ -48,13 +48,17 @@ export const cleanPref = (v) => {
   return MODE_PREFS.indexOf(w) >= 0 ? w : null
 }
 
-/** The document the store and the page's copy hold: `{ v: 1, pref, at }`, or null for anything else. `at` is the moment of the choice, in ms (a newer one wins when two copies disagree). */
+/** The id of the theme a Simple page wears (the Theme plugin's trade themes: `edu`, `droit`…), or null for anything else. It lives with the display choice so that the head knows both at once. */
+export const cleanThemeId = (v) => (typeof v === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(v) ? v : null)
+
+/** The document the store and the page's copy hold: `{ v: 1, pref, at }`, plus `theme` (only with the Simple choice), or null for anything else. `at` is the moment of the choice, in ms (a newer one wins when two copies disagree). */
 export const cleanDoc = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
   const pref = cleanPref(raw.pref)
   if (pref === null) return null
   const at = typeof raw.at === 'number' && Number.isFinite(raw.at) && raw.at >= 0 && raw.at <= 8.64e15 ? Math.floor(raw.at) : 0
-  return { v: 1, pref, at }
+  const theme = pref === 'simple' ? cleanThemeId(raw.theme) : null
+  return theme === null ? { v: 1, pref, at } : { v: 1, pref, at, theme }
 }
 
 /**
@@ -73,13 +77,16 @@ export function bootMode (w) {
     if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
     var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
     if (pref === 'advanced') pref = 'complete'
-    if (pref !== 'simple' && pref !== 'complete') pref = 'auto'
+    if (pref !== 'simple' && pref !== 'complete' && pref !== 'creator') pref = 'auto'
     out.pref = pref
+    // the theme a Simple choice wears (a trade theme of the Theme plugin): said on <html> so its menu is known at the first paint
+    var theme = pref === 'simple' && typeof doc.theme === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(doc.theme) ? doc.theme : ''
+    if (theme !== '') root.setAttribute('data-kb-theme-id', theme); else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-kb-theme-id')
     var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
     var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
     var touch = false
     try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
-    if (pref !== 'auto') { out.mode = pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
+    if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
     if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
     root.setAttribute('data-kb-mode', out.mode)
     root.setAttribute('data-kb-mode-pref', out.pref)
@@ -89,12 +96,13 @@ export function bootMode (w) {
 }
 
 /**
- * The sheet « Display » (client.js `buildModeSheet`): a bottom sheet on a phone, a dialog elsewhere. Delivered by the host in the head, with the resolver: mobile.css is the phone's alone and is
+ * The sheet « Theme » (client.js `buildModeSheet`): a bottom sheet on a phone, a dialog elsewhere. Delivered by the host in the head, with the resolver: mobile.css is the phone's alone and is
  * inert above 700 px, and this sheet is drawn at every width. Tokens of the phone look, then DSH's own, then a system colour; no colour of its own.
  */
 export const MODE_CSS_ID = 'kbmob-mode'
 export const MODE_CSS = [
-  '.kbmob-modeback{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;}',
+  // above the engine's Settings dialog (1000): the palette opens this sheet from there too
+  '.kbmob-modeback{position:fixed;inset:0;z-index:1100;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;}',
   '.kbmob-modescrim{position:absolute;inset:0;background:rgba(0,0,0,.5);}',
   '.kbmob-modesheet{position:relative;box-sizing:border-box;width:100%;max-width:480px;max-height:92vh;overflow:auto;padding:8px 16px calc(16px + var(--kb-sab,env(safe-area-inset-bottom,0px)));border-radius:20px 20px 0 0;background:var(--kbmob-sheet,var(--dsw-alias-bg-layer-2,Canvas));color:var(--kbmob-fg,var(--dsw-alias-label-primary,CanvasText));box-shadow:0 -8px 32px rgba(0,0,0,.35);}',
   '.kbmob-modegrab{width:40px;height:4px;border-radius:2px;margin:4px auto 12px;background:var(--kbmob-card2,var(--dsw-alias-border-l2,GrayText));}',
@@ -124,7 +132,7 @@ export function modeRows (stored) {
   try {
     if (/<\/script|<!--/i.test(MODE_EARLY_SCRIPT)) return []
     const doc = cleanDoc(stored)
-    const given = doc === null || doc.at === 0 ? '' : 'window.__KB_MODE_HOST__={pref:' + JSON.stringify(doc.pref) + ',at:' + doc.at + '};'
+    const given = doc === null || doc.at === 0 ? '' : 'window.__KB_MODE_HOST__={pref:' + JSON.stringify(doc.pref) + ',at:' + doc.at + (doc.theme === undefined ? '' : ',theme:' + JSON.stringify(doc.theme)) + '};'
     const rows = [{ kind: 'html', placement: 'head', html: '<script>' + given + MODE_EARLY_SCRIPT + '</script>' }]
     if (!/<\/style/i.test(MODE_CSS)) rows.unshift({ kind: 'html', placement: 'head', html: '<style id="' + MODE_CSS_ID + '">' + MODE_CSS + '</style>' })
     return rows

@@ -107,7 +107,8 @@ window.__ModuleLoader__.load({
       // Official condensed sheet — light / dark, values as they are.
       const TK = {
         light: { base: '#FFFFFF', l1: '#FFFFFF', l2: '#FFFFFF', l3: '#FFFFFF', platform: '#F5F6F7', overlay: '#E9ECF2', b1: '#0000000A', b2: '#0000001A', b3: '#0000001F', b4: '#00000029', brand: '#0F1115', onBrand: '#FFFFFF', t1: '#0F1115', t2: '#61666B', t3: '#81858C', t4: '#ADB2B8', link: '#4176E6', hov: '#2631480F', act: '#2631481A', err: '#EC1313', ok: '#22C55E', warn: '#F59E0B', biz: '#4176E6', side: '#F9FAFB', navAct: '#EBEEF2', navHov: '#F1F3F5', input: '#FFFFFF', selector: '#F5F6F7', code: '#F9FAFB', codeBanner: '#F9FAFB', inline: '#FAFAFA', tipBg: '#2C2C2E', okSoft: '#E6FAED', errSoft: '#FEE2E2', warnSoft: '#FEF5E7', bizSoft: '#E4EDFD', okTx: '#15803D', warnTx: '#B45309', off: '#CFD3D6' },
-        dark: { base: '#151517', l1: '#232324', l2: '#2C2C2E', l3: '#353638', platform: '#353638', overlay: '#61666B', b1: '#FFFFFF0F', b2: '#FFFFFF1F', b3: '#FFFFFF29', b4: '#FFFFFF33', brand: '#F9FAFB', onBrand: '#0F1115', t1: '#F9FAFB', t2: '#CFD3D6', t3: '#ADB2B8', t4: '#81858C', link: '#7AAAFF', hov: '#FFFFFF14', act: '#FFFFFF24', err: '#F25A5A', ok: '#22C55E', warn: '#F59E0B', biz: '#7AAAFF', side: '#1B1B1C', navAct: '#43454A', navHov: '#2C2C2E', input: '#2C2C2E', selector: '#353638', code: '#1B1B1C', codeBanner: '#2C2C2E', inline: '#292929', tipBg: '#43454A', okSoft: '#233C2C', errSoft: '#570C0C', warnSoft: '#27241F', bizSoft: '#34415B', okTx: '#4ED17E', warnTx: '#F7AD31', off: '#61666B' }
+        // The dark scheme is a warm grey, close to Claude's (mock-up of 2026-11-26, « Web: lighter dark mode »): chat #262624, sidebar #1F1E1D, composer and cards #30302E, the level above #3A3A37, text #F2F1EC, muted #A9A79E.
+        dark: { base: '#262624', l1: '#2B2B29', l2: '#30302E', l3: '#3A3A37', platform: '#3A3A37', overlay: '#6B6A63', b1: '#FFFFFF0F', b2: '#FFFFFF1F', b3: '#FFFFFF29', b4: '#FFFFFF33', brand: '#F2F1EC', onBrand: '#1F1E1D', t1: '#F2F1EC', t2: '#CFCDC4', t3: '#A9A79E', t4: '#918F86', link: '#7AAAFF', hov: '#FFFFFF14', act: '#FFFFFF24', err: '#F25A5A', ok: '#22C55E', warn: '#F59E0B', biz: '#7AAAFF', side: '#1F1E1D', navAct: '#454541', navHov: '#30302E', input: '#30302E', selector: '#3A3A37', code: '#1F1E1D', codeBanner: '#30302E', inline: '#353532', tipBg: '#454541', okSoft: '#233C2C', errSoft: '#570C0C', warnSoft: '#27241F', bizSoft: '#34415B', okTx: '#4ED17E', warnTx: '#F7AD31', off: '#6B6A63' }
       }
       const SURF = ['base', 'l1', 'l2', 'l3', 'side', 'input', 'code', 'codeBanner', 'navAct', 'navHov', 'selector', 'platform']
 
@@ -426,13 +427,31 @@ window.__ModuleLoader__.load({
 
       const ACCS = ['#4176E6', '#679EFE', '#2DD4BF', '#22A06B', '#34D399', '#F59E0B', '#FB923C', '#EC4899', '#A855F7', '#7C3AED', '#0EA5E9', '#0F1115']
 
-      // Fonts: proven system stacks, applied through --dsw-font-family on :root and on body (since
+      // The default font is Figtree, drawn from this plugin's own files (vendor/figtree/, SIL OFL 1.1) served by the machine itself:
+      // no request to a font service. Latin only: Arabic and every other script fall through to the device's font. FAMILY, FILES
+      // and the rule repeat figtree.mjs (this file has no imports; test-client.mjs checks they stay identical).
+      const FIGTREE_ROUTE = 'kybernos-theme/vendor/figtree/'
+      const FIGTREE_STACK = "'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      const FIGTREE_LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+      const FIGTREE_LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'
+      const FIGTREE_FACES = [
+        ['figtree-latin-wght-normal.woff2', 'normal', FIGTREE_LATIN],
+        ['figtree-latin-ext-wght-normal.woff2', 'normal', FIGTREE_LATIN_EXT],
+        ['figtree-latin-wght-italic.woff2', 'italic', FIGTREE_LATIN],
+        ['figtree-latin-ext-wght-italic.woff2', 'italic', FIGTREE_LATIN_EXT]
+      ]
+      const figtreeCss = (base) => FIGTREE_FACES.map(([file, style, range]) =>
+        "@font-face{font-family:'Figtree';font-style:" + style + ";font-weight:300 900;font-display:swap;src:url('" + base + file + "') format('woff2');unicode-range:" + range + '}').join('')
+      const figtreeBase = () => { try { return new URL(FIGTREE_ROUTE, document.baseURI).pathname } catch (e) { return '/' + FIGTREE_ROUTE } }
+
+      // Fonts: Figtree, then proven system stacks, applied through --dsw-font-family on :root and on body (since
       // 0.2.1-alpha.2, see appliquerPolice). The catalogue is the studio's 9 fonts plus the 21 of the old
       // “Colour Pack” (kybernos-plugin): nothing disappears, the order follows the sans / serif / mono
-      // groups of the page that was removed.
+      // groups of the page that was removed. The id `dsh` is « the Kybernos default » (stored by every look made before
+      // Figtree, so they all follow it); the engine's own font is the `system-ui` row.
       const FONTS = [
         // Sans serif
-        { id: 'dsh', stack: null },
+        { id: 'dsh', stack: FIGTREE_STACK },
         { id: 'system-ui', stack: 'system-ui, -apple-system, sans-serif' },
         { id: 'sf-pro', name: 'SF Pro Text', stack: "'SF Pro Text', -apple-system, BlinkMacSystemFont, system-ui, sans-serif" },
         { id: 'helvetica', name: 'Helvetica Neue', stack: "'Helvetica Neue', Helvetica, Arial, sans-serif" },
@@ -466,7 +485,7 @@ window.__ModuleLoader__.load({
         { id: 'courier', name: 'Courier New', stack: "'Courier New', Courier, monospace" }
       ]
       named(FONTS, {
-        dsh: ['Kybernos (défaut)', 'Kybernos (default)'],
+        dsh: ['Figtree (Kybernos)', 'Figtree (Kybernos)'],
         'system-ui': ['Système', 'System'],
         mono: ['Mono système', 'System mono']
       })
@@ -913,18 +932,20 @@ window.__ModuleLoader__.load({
         // `rowsDescription` shown under the label (`below`) or behind an « i » (`info`, only the descriptions a page marks `data-kb-desc="fold"`); `helpButton` the « ? » in a square (`boxed`)
         // or the sign alone (`bare`) or the sign with its word, « Help » (`named`: the owner's item 27, the mockup's page bar); `cardsFrame` cards with their frame (`boxed`) or on the page (`flat`); `chipsStyle` outlined pills (`pill`) or plain text (`plain`); `groupTitles` the group names
         // of the Settings menu shown (`shown`) or hidden, a space taking their place (`hidden`).
-        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'boxed', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
+        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
         // The menu, the chat and the search on a small screen (600 px or less; see PRES_RULES), same rule: every default is today's look. `drawerSize` the drawer's search, rows, workspaces and
         // dock, and the button that opens it, at the usual size (`standard`) or made for a thumb (`large`); `drawerPanels` the engine's own rows of the drawer (its pinned pages, such as « Code review ») shown
         // as they are (`shown`) or left out so that only Kybernos's rows are drawn (`hidden`); `composerSize` the message box's buttons and its text (`standard` | `large`); `newChatCards` what an empty chat
         // offers to make, on a phone: ONE slider of the illustrated cards with « See all » (`slider`, the default: the owner's mock-up of 2026-11-24), all of them in a grid on the page (`grid`), or none (`hidden`).
         // The search is touch comfort (TOUCH_RULES), not a setting of its own.
         drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider',
+        // `presMine`: the phone settings the person chose on « Personnaliser ». Theirs even at the usual value: a display that asks for another one does not win over it (`presIsMine`).
+        presMine: Object.freeze([]),
         // `rating`: how an answer is rated on a phone (the row under it, list item 31): two thumbs (`thumbs`, the default since 2026-11-24: the owner's rule, in Simple AND Complete; up = a 5 sent at once, with the
         // share box shown under it, down = a 1 that opens the sheet) or the five stars (`stars`, a choice). Wider than 600 px: stars, whatever this says.
         rating: 'thumbs',
-        // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px (what the engine drew), `standard` 17 px (the default, Simple and Complete alike: the
-        // owner's mock-up; the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (12, 13.5, 14, 14 px) and scrolls sideways. These are the sizes that SHOW. Wider than 600 px: the engine's own size.
+        // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px, `standard` 17 px (the default, Simple and Complete alike: the
+        // the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (15.5 to 17 px) and scrolls sideways. These are the sizes at the phone's normal font setting, which then applies (up to 115 %). Wider than 600 px: the engine's own size.
         messageSize: 'standard',
         // Chat: the colour of your messages and its text, the frame of the agent's replies and their text
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
@@ -938,9 +959,19 @@ window.__ModuleLoader__.load({
         // (owner's call, 2026-11-24); personal like the pills: never in a theme, a vibe or the dice. Banners and the floating window are not part of it.
         notifCounters: 'hidden'
       }
+      /** The floating Widget (kybernos-pulse) marks <html> with `data-kbpu="on"` while it runs. It is what draws the notification counters, so their setting is offered only with it. Never throws. */
+      const widgetRuns = () => { try { return document.documentElement.getAttribute('data-kbpu') === 'on' } catch (e) { return false } }
       const ENUMS = { glassEffect: ['frosted', 'liquid'], bgFit: ['cover', 'fill', 'center', 'stretch'], radius: ['sharp', 'standard', 'soft'], focusRing: ['accent', 'double', 'thick'], iconSet: ICON_SET_IDS, sideTone: ['auto', 'darker', 'lighter', 'tinted'], shadow: ['none', 'soft'], replyBg: ['none', 'card', 'outline', 'tint'],
         tabsNav: ['tabs', 'list'], rowsLayout: ['stacked', 'inline'], rowsDescription: ['below', 'info'], helpButton: ['boxed', 'bare', 'named'], cardsFrame: ['boxed', 'flat'], chipsStyle: ['pill', 'plain'], groupTitles: ['shown', 'hidden'],
         drawerSize: ['standard', 'large'], drawerPanels: ['shown', 'hidden'], composerSize: ['standard', 'large'], newChatCards: ['slider', 'grid', 'hidden'], rating: ['stars', 'thumbs'], messageSize: ['compact', 'standard', 'large', 'xlarge'], notifCounters: ['shown', 'hidden'] }
+      /** The phone settings « Personnaliser » offers beside each screen of the phone drawn: a few first, `rest` behind « more settings ». */
+      const PRES_SCREENS = Object.freeze({
+        start: Object.freeze({ keys: Object.freeze(['newChatCards', 'composerSize']), rest: Object.freeze([]) }),
+        chat: Object.freeze({ keys: Object.freeze(['messageSize', 'rating']), rest: Object.freeze([]) }),
+        menu: Object.freeze({ keys: Object.freeze(['drawerSize', 'drawerPanels']), rest: Object.freeze([]) }),
+        settings: Object.freeze({ keys: Object.freeze(['rowsLayout', 'rowsDescription', 'helpButton']), rest: Object.freeze(['tabsNav', 'cardsFrame', 'chipsStyle', 'groupTitles']) })
+      })
+      const PRES_KEYS = Object.freeze(Object.keys(PRES_SCREENS).reduce((all, id) => all.concat(PRES_SCREENS[id].keys, PRES_SCREENS[id].rest), []))
       /** Your bubble: one of DSH's own / the accent / a soft tone / a dark one, or any colour (a hex). The three text colours are a hex or null (= the colour of the app). */
       const BUBBLE_CHOICES = ['auto', 'accent', 'soft', 'dark']
       const HEX_KEYS = ['textUser', 'replyColor', 'textReply']
@@ -954,6 +985,7 @@ window.__ModuleLoader__.load({
         BOOLS.forEach((k) => { if (typeof raw[k] === 'boolean') out[k] = raw[k] })
         if (typeof raw.bubbleUser === 'string') { if (BUBBLE_CHOICES.indexOf(raw.bubbleUser) >= 0) out.bubbleUser = raw.bubbleUser; else if (validHex(raw.bubbleUser)) out.bubbleUser = toHex(HEX(raw.bubbleUser)) }
         HEX_KEYS.forEach((k) => { if (raw[k] === null) out[k] = null; else if (typeof raw[k] === 'string' && validHex(raw[k])) out[k] = toHex(HEX(raw[k])) })
+        if (Array.isArray(raw.presMine)) out.presMine = PRES_KEYS.filter((k) => raw.presMine.indexOf(k) >= 0)
         return out
       }
       /** What an imported file is allowed to set: only known keys, of valid type and
@@ -983,7 +1015,7 @@ window.__ModuleLoader__.load({
       }
 
       // ── Export: the SAME state, in three real formats ─────────────────────────────────────────────
-      const yamlScalaire = (v) => (v === null ? 'null' : (typeof v === 'string' ? JSON.stringify(v) : String(v)))
+      const yamlScalaire = (v) => (v === null ? 'null' : (typeof v === 'string' || Array.isArray(v) ? JSON.stringify(v) : String(v)))
       const exportEtat = (S) => { const o = {}; Object.keys(DEF).forEach((k) => { o[k] = S[k] }); return o }
       /** `format`: 'json' | 'yaml' | 'css'. Returns the text of the file. */
       const exportTexte = (format, S) => {
@@ -1016,7 +1048,7 @@ window.__ModuleLoader__.load({
           if (out.ov === null || typeof out.ov !== 'object') out.ov = {}
           // A damaged stored value (by hand, or by an older version) falls back to the default.
           const ok = valeursValides(s)
-          Object.keys(ENUMS).concat(Object.keys(RANGES), BOOLS, HEX_KEYS, ['bubbleUser']).forEach((k) => { out[k] = ok[k] !== undefined ? ok[k] : DEF[k] })
+          Object.keys(ENUMS).concat(Object.keys(RANGES), BOOLS, HEX_KEYS, ['bubbleUser', 'presMine']).forEach((k) => { out[k] = ok[k] !== undefined ? ok[k] : DEF[k] })
           return out
         } catch (e) { return { ...DEF } }
       }
@@ -1057,6 +1089,30 @@ window.__ModuleLoader__.load({
 
       /** The schemes in which the look sets its OWN brand colour: an accent (every scheme) or a `<scheme>:brand` override (Ember, the Advanced editor). The
        *  Kybernos accent (kybernos-plugin, `--kybernos-accent`) is the brand orange unless the look says otherwise; this is how it says so (makeTheme: the same test). */
+      // ── The default dark scheme (no theme applied) ───────────────────────────────────────────────────
+      // « No theme » passes DSH's own tokens through; its dark ones are a cool near-black. The default look is the warm grey of TK.dark: the 17 pilotable tokens, then every other surface, text and line
+      // of the engine's dark scheme that was a cool grey (measured on 0.2.3-alpha.2). Dark only: the light scheme stays DSH's. A theme the person applies is untouched by this list.
+      const WARM_EXTRA = {
+        'alias-bg-document-preview': '#262624', 'alias-bg-multi-select': '#2B2B29', 'alias-bg-module-platform': '#3A3A37', 'alias-bg-overlay': '#6B6A63',
+        'alias-card-fill': '#30302E', 'alias-card-fill-hover': '#363634', 'alias-settings-card-fill': '#30302E', 'alias-hovercard-bg': '#30302E',
+        'alias-button-elevated-fill': '#454541', 'alias-button-floating-fill': '#30302E', 'alias-button-floating-hover': '#3A3A37', 'alias-button-ghost-active-fill': '#454541', 'alias-button-ghost-active-hover': '#6B6A63', 'alias-button-ghost-active-border': '#918F86', 'alias-button-primary-dimmed': '#454541',
+        'alias-illustration-background': '#30302E', 'alias-illustration-backing': '#454541', 'alias-illustration-inset': '#454541', 'alias-illustration-shadow': '#454541', 'alias-illustration-surface': '#6B6A63',
+        'alias-interactive-bg-hover-solid': '#3A3A37', 'alias-markdown-citation': '#3A3A37', 'alias-markdown-code-block-banner': '#30302E', 'alias-markdown-code-segment-selected': '#3A3A37', 'alias-markdown-code-segment-unselected': '#1F1E1D', 'alias-markdown-inline-code': '#353532', 'alias-markdown-placeholder': '#30302E', 'alias-markdown-tag': '#30302E',
+        'alias-menu-group-header-fill': '#3A3A37F0', 'alias-onboarding-secondary-fill': '#4A4A45', 'alias-scrollbar-bg-l1': '#44443F', 'alias-scrollbar-bg-l2': '#5A5A54', 'alias-scrollbar-hover-l1': '#5A5A54', 'alias-scrollbar-hover-l2': '#6C6B65', 'alias-state-idle-primary': '#5A5A54', 'alias-toast-bg': '#454541', 'alias-tooltip-bg': '#454541',
+        'menu-surface-fill': '#3A3A37A3', 'specific-menu': '#3A3A37A3', 'specific-bubble': '#30302E', 'specific-bubble-highlight': '#454541', 'specific-guide-hero': '#44443F', 'specific-login-input': '#1F1E1D', 'specific-selector': '#3A3A37', 'specific-sidebar-nav-item-active': '#454541', 'specific-sidebar-nav-item-active-accent': '#3A3A37', 'specific-tip': '#3A3A37',
+        'alias-border-l2': '#3D3D3A', 'alias-border-selected': '#A9A79E',
+        'alias-brand-primary-invert': '#F2F1EC', 'alias-brand-text': '#F2F1EC', 'alias-label-primary-bluish': '#F2F1EC', 'alias-label-primary-dimmed': '#E6E5DF', 'alias-label-primary-foreground': '#1F1E1D', 'alias-label-primary-inverted': '#3A3A37', 'alias-label-dimmed': '#454541', 'alias-label-document-preview': '#CFCDC4',
+        'alias-menu-icon': '#E6E5DF', 'alias-hovercard-label-secondary': '#CFCDC4', 'alias-hovercard-label-tertiary': '#A9A79E'
+      }
+      const warmDark = () => {
+        const out = {}
+        for (const [k, , css] of TOKMAP) out['--dsw-' + css] = TK.dark[k]
+        for (const k of Object.keys(WARM_EXTRA)) out['--dsw-' + k] = WARM_EXTRA[k]
+        return out
+      }
+      // Only while « no theme » is on (`data-kbth-warm`, appliquerJetons); one point of specificity above DSH's own dark rule.
+      const warmCss = () => 'html[data-kbth-warm] body[data-ds-dark-theme]{' + Object.entries(warmDark()).map(([n, v]) => n + ':' + v).join(';') + '}'
+
       const accentsPropres = (S) => (estNaturel(S) ? [] : ['light', 'dark'].filter((mode) => Boolean(S.acc) || Boolean(S.ov && S.ov[mode + ':brand'])))
 
       // ── Wallpaper: filters, fit (also used by the glass preview) ─────────────
@@ -1140,7 +1196,10 @@ window.__ModuleLoader__.load({
       /** What the host paints first: the same layer and font as the ones applied here, from the same function. */
       const bootSnapshot = (S) => {
         const f = FONTS.find((x) => x.id === S.fontText) || FONTS[0]
-        return { v: 1, tokens: jetonsDe(S) || {}, font: typeof f.stack === 'string' ? f.stack : null }
+        let tokens = jetonsDe(S)
+        // « No theme »: the first paint carries the warm dark scheme alone (a pair with no `light`), so the page does not flash DSH's near-black.
+        if (tokens === null) { tokens = {}; for (const [n, v] of Object.entries(warmDark())) tokens[n] = { dark: v } }
+        return { v: 1, tokens, font: typeof f.stack === 'string' ? f.stack : null }
       }
       const bootHostUrl = () => { try { return new URL('kybernos-theme/boot', document.baseURI).pathname } catch (e) { return '/kybernos-theme/boot' } }
       let bootEnvoye = ''
@@ -1174,6 +1233,7 @@ window.__ModuleLoader__.load({
           else document.documentElement.removeAttribute('data-kbth-brand')
         } catch (e) { /* not in a browser */ }
         const jetons = jetonsDe(S)
+        try { if (jetons === null) document.documentElement.setAttribute('data-kbth-warm', '1'); else document.documentElement.removeAttribute('data-kbth-warm') } catch (e) { /* not in a browser */ }
         if (jetons === null) { retirerFeuilleBoot(); return }
         try { layerDispose = themeSvc.overrideTokens('kybernos-theme', jetons); retirerFeuilleBoot() } catch (e) { layerDispose = null }
       }
@@ -1229,7 +1289,7 @@ window.__ModuleLoader__.load({
        * the phone's Simple turns it on). It is a static stylesheet keyed on `html[data-kb-touch="on"]` and a 480 px media query, so switching it is an attribute flip, and it only uses the
        * STABLE hooks of the app: ARIA roles, `data-slot`, `data-kb*` and the Kybernos plugins' own classes (never a hashed class, but the engine's `_danger_` marker, matched as a substring).
        * Groups, in order: sheets (every menu and popover spans the screen's width, every dialog but Settings sits at the bottom edge, edge to edge: the engine anchors them to their button with `justify-self`, which is what left the workspace menu 168 px wide
-       * and the view options on the right half), rows (46 px rows of 13 px text become 54 px rows of 16 px text with 22 px icons), the account sheet's Appearance switch, the drawer's rows and icons,
+       * and the view options on the right half), rows (46 px rows of 13 px text become 48 px rows of 16 px text with 20 px icons), the account sheet's Appearance switch, the drawer's rows and icons,
        * Settings (the list, then every page at 1.14 times its size), the search palette (a full-width sheet that hangs from the TOP edge: the keyboard opens at once and leaves 513 px of 813, a bottom sheet would sit under it; no keyboard hints, the scopes on one scrolling line, bigger rows), and section tabs as a list.
        */
       const TOUCH_ATTR = 'data-kb-touch'
@@ -1246,27 +1306,27 @@ window.__ModuleLoader__.load({
       const TOUCH_RULES = [
         [['[role="menu"]', '[role="listbox"]', '[data-trigger-menu]'], 'justify-self:stretch'],
         [['[role="menu"]'], 'border-radius:22px 22px 0 0'],
-        [['[role="menu"] [role^="menuitem"]', '[role="listbox"] [role="option"]'], 'min-height:54px;padding-inline:14px;gap:14px;font-size:16px'],
-        [['[role="menu"] [role^="menuitem"] svg'], 'width:22px;height:22px;flex:none'],
+        [['[role="menu"] [role^="menuitem"]', '[role="listbox"] [role="option"]'], 'min-height:48px;padding-inline:14px;gap:14px;font-size:16px'],
+        [['[role="menu"] [role^="menuitem"] svg'], 'width:20px;height:20px;flex:none'],
         [['[role="menu"] [class*="_danger_"]'], 'margin-top:8px'],
-        [['[data-kb="menu-appearance"]'], 'min-height:58px;font-size:16px'],
-        [['[data-kb="menu-appearance"] > svg'], 'width:22px;height:22px'],
+        [['[data-kb="menu-appearance"]'], 'min-height:48px;font-size:16px'],
+        [['[data-kb="menu-appearance"] > svg'], 'width:20px;height:20px'],
         [['[data-kb="menu-appearance"] .kbfp-mlab'], 'font-size:16px'],
-        [['[data-kb="menu-appearance"] .kbfp-seg'], 'height:46px;padding:3px;gap:4px;border-radius:23px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.16))'],
+        [['[data-kb="menu-appearance"] .kbfp-seg'], 'height:44px;padding:2px;gap:4px;border-radius:22px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.16))'],
         [['[data-kb="menu-appearance"] .kbfp-seg button.on'], 'background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 4px rgba(0,0,0,.25)'],
-        [['[data-kb="menu-appearance"] .kbfp-seg button'], 'width:54px;height:40px;border-radius:20px'],
-        [['[data-kb="menu-appearance"] .kbfp-seg svg'], 'width:24px;height:24px'],
-        [['[data-kb-row]'], 'min-height:58px;font-size:18px'],
-        [['[data-kb-row] svg'], 'width:26px;height:26px'],
-        [['[data-slot="sidebar"] [data-row-key]'], 'min-height:56px;font-size:16px'],
+        [['[data-kb="menu-appearance"] .kbfp-seg button'], 'width:52px;height:40px;border-radius:20px'],
+        [['[data-kb="menu-appearance"] .kbfp-seg svg'], 'width:20px;height:20px'],
+        [['[data-kb-row]'], 'min-height:44px;font-size:16px'],
+        [['[data-kb-row] svg'], 'width:20px;height:20px'],
+        [['[data-slot="sidebar"] [data-row-key]'], 'min-height:44px;font-size:16px'],
         [['[data-slot="sidebar"] [data-row-key] button'], 'min-width:44px;min-height:44px'],
-        [['[data-slot="sidebar"] [data-row-key] svg'], 'width:22px;height:22px'],
-        [[SETTINGS + ' [class*="navList"] [data-kb-t]'], 'min-height:62px;font-size:18px'],
-        [[SETTINGS + ' [class*="navList"] [data-kb-t] svg'], 'width:26px;height:26px'],
+        [['[data-slot="sidebar"] [data-row-key] svg'], 'width:20px;height:20px'],
+        [[SETTINGS + ' [class*="navList"] [data-kb-t]'], 'min-height:48px;font-size:16px'],
+        [[SETTINGS + ' [class*="navList"] [data-kb-t] svg'], 'width:20px;height:20px'],
         // « Back to workspace » (the Settings header, `.kbsb`): 14 px text and a 15 px arrow in a 22 px line were the smallest thing on a screen of 18 px rows (owner's phone, 2026-11-23). It reads like a row's title
-        // (18 px, the arrow at 24 px) and its tap zone is 48 px high with room on each side.
-        [[SETTINGS + ' .kbsb'], 'min-height:48px;max-width:100%;gap:10px;padding:0 14px 0 0;font-size:18px;font-weight:600;line-height:24px'],
-        [[SETTINGS + ' .kbsb svg'], 'width:24px;height:24px;flex:none'],
+        // (16 px, the arrow at 20 px) and its tap zone is 44 px high with room on each side.
+        [[SETTINGS + ' .kbsb'], 'min-height:44px;max-width:100%;gap:10px;padding:0 14px 0 0;font-size:16px;font-weight:600;line-height:22px'],
+        [[SETTINGS + ' .kbsb svg'], 'width:20px;height:20px;flex:none'],
         [[SETTINGS + ' .kbsb-label'], 'min-width:0;overflow:hidden;text-overflow:ellipsis'],
         [[SETTINGS + ' [data-slot="settings.section"]'], 'zoom:' + TOUCH_ZOOM],
         [[SETTINGS + ' [data-slot="settings.section"] [data-kb="help-panel"]'], 'zoom:' + (Math.round(1e4 / TOUCH_ZOOM) / 1e4)],
@@ -1285,17 +1345,17 @@ window.__ModuleLoader__.load({
         [['.kbsr-dlg'], 'width:100%;max-width:none;max-height:58dvh;border-radius:0 0 22px 22px;border-top-width:0'],
         [['.kbsr-top .kbsr-kbd', '.kbsr-hh'], 'display:none'],
         [['.kbsr-foot > span:has(> .kbsr-kbd)'], 'display:none'],
-        // the search on a phone: the field 52 px high at 18 px, a ✕ of 52 px where a computer has the « Esc » key, the scopes on ONE line that scrolls (44 px chips at 16 px, the right edge fading to say there is more)
-        [['.kbsr-top'], 'min-height:64px;padding:6px 6px 6px 16px;gap:12px'],
-        // the field: 18 px (the phone layer's `input:not(…)` rule makes every field 16 px with a heavier selector, so this one names the tag and the hook too)
-        [['input.kbsr-in[data-kb="search-input"]'], 'height:52px;font-size:18px'],
-        [['.kbsr-x'], 'display:flex;align-items:center;justify-content:center;flex:none;width:52px;height:52px;padding:0;border:0;border-radius:26px;background:transparent;color:inherit;cursor:pointer'],
-        [['.kbsr-x svg'], 'width:24px;height:24px'],
+        // the search on a phone: the field 44 px high at 16 px, a ✕ of 44 px where a computer has the « Esc » key, the scopes on ONE line that scrolls (44 px chips at 16 px, the right edge fading to say there is more)
+        [['.kbsr-top'], 'min-height:52px;padding:4px 6px 4px 16px;gap:12px'],
+        // the field: 16 px (the phone layer's `input:not(…)` rule makes every field 16 px with a heavier selector, so this one names the tag and the hook too)
+        [['input.kbsr-in[data-kb="search-input"]'], 'height:44px;font-size:16px'],
+        [['.kbsr-x'], 'display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:22px;background:transparent;color:inherit;cursor:pointer'],
+        [['.kbsr-x svg'], 'width:20px;height:20px'],
         [['.kbsr-scopes'], 'flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 14px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)'],
         [['.kbsr-chip'], 'flex:none;height:44px;padding:0 14px 0 12px;font-size:16px'],
         [['.kbsr-it'], 'padding:12px 10px'],
         [TOUCH_TABS, 'display:flex;flex-direction:column;align-items:stretch;gap:6px;overflow:visible;position:static;width:100%;padding:0;border:0;border-radius:0;background:transparent'],
-        [TOUCH_TABS.map((x) => x + ' > *'), 'justify-content:flex-start;text-align:start;width:100%;min-height:52px;padding:0 16px;font-size:16px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-radius:12px;box-shadow:none;background:transparent'],
+        [TOUCH_TABS.map((x) => x + ' > *'), 'justify-content:flex-start;text-align:start;width:100%;min-height:48px;padding:0 16px;font-size:16px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-radius:12px;box-shadow:none;background:transparent'],
         [TOUCH_TABS.map((x) => x + ' > [aria-selected="true"]'), 'background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.12));border-color:var(--dsw-alias-brand-primary,currentColor);font-weight:600'],
         [TOUCH_TABS.map((x) => x + ' > *::after'), 'display:none']
       ]
@@ -1335,22 +1395,20 @@ window.__ModuleLoader__.load({
         // tabsNav = list: the Kaby page is a menu (one row per section), then the section alone with a back row at the top (`.kbth-navback`, put by `presWalk`; the title says the section)
         ['tabs-list', [PRES_KABY + '[data-kb-nav="menu"] > .kbkc-panel', PRES_KABY + '[data-kb-nav="page"] > .kbkc-tabs'], 'display:none'],
         ['tabs-list', [PRES_KABY + ' > .kbkc-tabs'], 'display:flex;flex-direction:column;gap:0;margin:0 -8px;padding:0;border:0;overflow:visible;position:static;width:auto;border-radius:0;background:transparent'],
-        ['tabs-list', [PRES_TAB], 'display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:62px;margin:0;padding:0 8px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));border-radius:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-primary,inherit);font-size:18px;font-weight:500;text-align:start;white-space:normal'],
+        ['tabs-list', [PRES_TAB], 'display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:48px;margin:0;padding:0 8px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));border-radius:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-primary,inherit);font-size:16px;font-weight:500;text-align:start;white-space:normal'],
         ['tabs-list', [PRES_TAB + ':last-child'], 'border-bottom:0'],
         ['tabs-list', [PRES_TAB + '[aria-selected="true"]'], 'background:transparent;font-weight:500;border-color:var(--dsw-alias-border-l1,rgba(128,128,128,.25))'],
         ['tabs-list', [PRES_TAB + ':last-child[aria-selected="true"]'], 'border-bottom-color:transparent'],
-        ['tabs-list', [PRES_TAB + '::after'], 'content:"";display:block;flex:none;width:9px;height:9px;margin-inline-end:4px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.45'],
-        ['tabs-list', ['[dir="rtl"] ' + PRES_TAB + '::after'], 'transform:rotate(-135deg)'],
         ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] > .kbth-navback'], 'display:flex;align-self:flex-start;align-items:center;gap:4px;order:-2;position:relative;z-index:1;min-height:44px;margin:0 0 -26px;padding:0 12px 0 0;border:0;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 72%,transparent);font:inherit;font-size:15px;font-weight:500;text-align:start;cursor:pointer'],
         ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] > .kbth-navback::before'], 'content:"";display:block;flex:none;width:8px;height:8px;margin-inline:8px 2px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)'],
         ['tabs-list', ['[dir="rtl"] ' + PRES_KABY + '[data-kb-nav="page"] > .kbth-navback::before'], 'transform:rotate(-135deg)'],
         ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]'], 'font-size:0;line-height:0'],
-        ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]::before'], 'content:attr(data-kb-section);font-size:18px;line-height:1.3'],
+        ['tabs-list', [PRES_KABY + '[data-kb-nav="page"] [data-kb-section]::before'], 'content:attr(data-kb-section);font-size:17px;line-height:1.3'],
         // rowsLayout = inline: the label and its text on the left, the switch or the small button opposite (a segmented choice or two buttons stay under the text)
-        ['rows-inline', [PRES_MEM_INLINE], 'flex-wrap:nowrap;align-items:center;gap:14px;padding:10px 0;min-height:56px'],
+        ['rows-inline', [PRES_MEM_INLINE], 'flex-wrap:nowrap;align-items:center;gap:14px;padding:8px 0;min-height:48px'],
         ['rows-inline', [PRES_MEM_INLINE + ' > div:first-child'], 'flex:1 1 0;min-width:0'],
         ['rows-inline', [PRES_MEM_INLINE + ' > .ctl'], 'width:auto;flex:none'],
-        ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw)'], 'flex-direction:row;flex-wrap:nowrap;align-items:center;gap:14px;min-height:56px'],
+        ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw)'], 'flex-direction:row;flex-wrap:nowrap;align-items:center;gap:14px;min-height:48px'],
         ['rows-inline', [PRES_PAGE + ' .kbln-set-row:has(> label.kbln-sw) > .kbln-set-txt'], 'flex:1 1 0;min-width:0'],
         ['rows-inline', [PRES_PAGE + ' .kbkc-mrow'], 'align-items:flex-start;gap:6px 14px;padding-inline:0'],
         ['rows-inline', [PRES_PAGE + ' .kbkc-mrow > .kbkc-mtext'], 'flex:1 1 0;min-width:0'],
@@ -1380,7 +1438,7 @@ window.__ModuleLoader__.load({
         ['desc-info', ['.kbth-info:focus-visible'], 'outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:-2px'],
         // helpButton = bare: the « ? » alone, its 44 px tap zone stays (the phone layer makes it a square of the card's tone)
         ['help-bare', PRES_HELP_BTN, 'background:transparent;background-color:transparent;border-color:transparent;box-shadow:none'],
-        ['help-bare', PRES_HELP_Q, 'width:auto;height:auto;border-radius:0;background:transparent;font-size:22px;font-weight:600;line-height:1;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 80%,transparent)'],
+        ['help-bare', PRES_HELP_Q, 'width:auto;height:auto;border-radius:0;background:transparent;font-size:20px;font-weight:500;line-height:1;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 60%,transparent)'],
         ['help-bare', PRES_HELP_BTN.map((x) => x + ':focus-visible'), 'outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:-2px;border-radius:12px'],
         // helpButton = named: the « ? » AND its word in one pill, as the page bar of the mockup draws it. The word is no text of the page: `presWalk` stamps `data-kb-help-word` (« Help » / « Aide », in the language at that
         // moment) on each help button and the rule reads it. The pill keeps the phone layer's tone (no outline) and its 44 px; the accessible name stays the button's own (« How it works »)
@@ -1391,60 +1449,64 @@ window.__ModuleLoader__.load({
         // (`visibility:hidden`); the header keeps a gap (16 px, no height) so the groups do not run into one another: a group is told from the next by space alone (a line between nearly every row,
         // each group often being one page, read as a list of boxes, and drew one above the first row)
         ['groups-hidden', [PRES_PAGE + ' [data-kb-settings] [data-kb-fold-toggle]'], 'visibility:hidden;height:0;min-height:0;margin:16px 0 0;padding:0;overflow:hidden;border:0;font-size:0;line-height:0;background:none'],
-        // drawerSize = large: the drawer of the phone app (search, rows, workspaces, Recents, dock) and the button that opens it, sized for a thumb (targets 52 px, text 19 to 22 px). The phone layer
-        // (`kybernos-mobile/mobile.css`, menu C2) places the drawer and the touch comfort sizes it at 56 to 58 px; this goes over both. The dock's own height is a variable the scroll area clears.
-        ['drawer-large', [PRES_SIDEBAR], '--kbmob-dock-h:120px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:68px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:52px;height:52px;min-width:52px;min-height:52px;border-radius:26px;background:color-mix(in srgb,currentColor 9%,transparent)'],
+        // drawerSize = large: a person's own choice (the Theme page). The larger drawer of 2026-11-26: the phone app's search, rows, workspaces, Recents and the button that opens it, menu rows 58 px at 22 px
+        // with 27 px icons, folder, chat and pinned rows and the section names at 21 px, rows 56 px as seen on the screen (divided by the app's text zoom), the round buttons 46 px. Simple no longer asks for
+        // it (owner, 2026-11-27: sizes « as an app », which are the phone layer's own, `kybernos-mobile/mobile.css`).
+        ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:60px;gap:16px;font-size:22px'],
+        // « New chat » and the menu's rows fill the width and the height there is (owner, 2026-11-26: « use the space »)
+        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat'], 'height:60px;min-height:60px;gap:16px'],
+        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-nct'], 'font-size:22px;font-weight:500'],
+        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-plus'], 'width:38px;height:38px'],
+        ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row]'], 'min-height:58px;gap:18px;font-size:22px'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] .kb4-lab'], 'font-size:22px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] svg'], 'width:28px;height:28px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb-row] svg'], 'width:27px;height:27px'],
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
-        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:60px;gap:16px;font-size:22px'],
-        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:48px;padding:10px 4px 0 16px;font-size:19px;font-weight:600'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:22px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
+        // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, the workspace names and the chats at 56 px
+        ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:56px'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:21px;font-weight:500'],
         // the title may use the line (the engine gives it 45 % of the header, « Espaces de travail » was cut at 19 px)
-        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:19px;font-weight:600;max-width:none'],
+        ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] > span'], 'font-size:21px;font-weight:500;max-width:none'],
         // the header's three buttons (options, import, add) do nothing on the phone (the phone layer makes them untouchable and invisible): they only fill the line
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header] button'], 'display:none'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:64px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:60px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:22px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:28px;height:28px'],
-        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:52px;min-height:52px'],
-        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:17px;font-weight:600;padding:14px 16px 6px'],
-        // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same 17 px / 600 and the same padding; mobile.css gives it the 44 px tap height
-        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:17px;font-weight:600;padding:14px 16px 6px'],
-        // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' 22 px, the row at their 60 px, the « … » and the chevron at the sizes the rows of the
-        // drawer use. The room kept at the end of a title follows the bigger « … ».
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:60px;line-height:60px;font-size:22px;padding-inline-end:56px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:60px;font-size:22px;padding:0 16px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:52px;font-size:22px'],
-        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:52px;height:52px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"]'], 'min-height:56px;font-size:21px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="session:"]'], 'min-height:56px;font-size:21px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] span', PRES_WS + ' [data-row-key^="session:"] span'], 'font-size:21px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_WS + ' [data-row-key^="workspace:"] button'], 'min-width:44px;min-height:44px'],
+        ['drawer-large', [PRES_WS + ' [role="tree"]::after'], 'font-size:21px;font-weight:500;padding:20px 14px 6px'],
+        // « Pinned » (the plugin's folding header, a button) is drawn like « Recents » just above (owner's list 25): the same size, weight and padding; mobile.css gives it the 44 px tap height
+        ['drawer-large', [PRES_WS + ' .kbpin_header'], 'font-size:21px;font-weight:500;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px'],
+        // and the pinned ROWS are Recents rows (owner, 2026-11-24): the title, the folder label and the rename field at the chats' size, the row at their 56 px, the « … » and the chevron at the sizes the rows of the
+        // drawer use.
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_open'], 'height:56px;line-height:56px;font-size:21px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_folder'], 'height:56px;font-size:21px;padding-block:0;padding-inline:var(--kbmob-list-folder,14px) 14px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_edit'], 'height:44px;font-size:21px'],
+        ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
-        ['drawer-large', ['.kbmob-avatar'], 'width:56px;height:56px;font-size:22px'],
-        ['drawer-large', ['.kbmob-newchat'], 'height:56px;border-radius:28px;gap:12px;font-size:21px'],
-        ['drawer-large', ['.kbmob-newchat svg'], 'width:26px;height:26px'],
-        ['drawer-large', ['.kbmob-menu'], 'width:52px;height:52px;border-radius:26px'],
-        ['drawer-large', ['.kbmob-menu svg'], 'width:30px;height:30px'],
+        ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
+        ['drawer-large', ['.kbmob-menu svg'], 'width:26px;height:26px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,
         // their unpin buttons, and its « More » launcher) are left out. No word is read: the engine translates their names, so a rule keyed on one language left the other with extra rows. A row is the engine's
         // when it is a `panelEntry` of the sidebar's nav that does not hold the Kybernos menu (`.kb4-menu`); `moreAnchor` is the launcher's own box. A row the Kybernos menu draws is never one of them.
         ['panels-hidden', [PRES_SIDEBAR + ' nav > [class*="panelEntry"]:not(:has(.kb4-menu))', PRES_SIDEBAR + ' nav > [class*="moreAnchor"]'], 'display:none'],
-        // composerSize = large: the message box's buttons are 52 px with drawings of 26 px, the model's name is 17 px inside a frame (it read as a label), the text 20 px.
-        // EVERY empty-field sentence of the box is 20 px, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
-        // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby anything » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
-        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:20px;line-height:1.4'],
-        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:20px'],
+        // composerSize = large: a person's own choice too: the message box's text is 23 px as seen on the screen.
+        // EVERY empty-field sentence of the box is that size, whatever the engine build draws it with: the box `[data-composer-placeholder]` itself (a build draws the sentence as its own text node,
+        // and the phone layer sizes that box at 12 to 16 px; Simple's « Ask Kaby » is such a node), the engine's slot inside it, and the placeholder of a plain field of the box.
+        ['composer-large', [PRES_CARD + ' [data-composer-input]', PRES_CARD + ' [data-composer-placeholder]', PRES_CARD + ' [data-composer-placeholder] *', PRES_CARD + ' [data-slot="conversation.input.placeholder"]', PRES_CARD + ' [data-slot="conversation.input.placeholder"] *'], 'font-size:23px;line-height:1.4'],
+        ['composer-large', [PRES_CARD + ' input::placeholder', PRES_CARD + ' textarea::placeholder'], 'font-size:23px'],
         ['composer-large', [PRES_CARD + ' [data-composer-input]'], 'min-height:60px'],
-        ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:48px;height:48px;min-width:48px;min-height:48px'],
+        ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"]', PRES_CARD + ' button[class*="_primary"]'], 'width:46px;height:46px;min-width:46px;min-height:46px'],
         ['composer-large', [PRES_CARD + ' button[aria-haspopup="listbox"] svg', PRES_CARD + ' button[class*="_primary"] svg'], 'width:24px;height:24px'],
-        // The model chip (list item 24, the mock-up's composer block): 15 px in a 48 px frame, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
+        // The model chip in it: 15.5 px as seen on the screen in a 36 px pill, as wide as its name needs and no wider, pushed against the send button; the name is whole and only an
         // overflowing one ends in an ellipsis (the chip gives way before the send button does: it shrinks, the buttons never do).
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:48px;min-height:48px;padding:0 10px 0 12px;gap:6px;font-size:15px;line-height:1.2;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:24px'],
-        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"]'], 'flex:0 1 auto;min-width:0;margin-left:auto;height:36px;min-height:36px;padding:0 12px;gap:6px;font-size:15.5px;line-height:1.2;border:0;border-radius:18px'],
+        ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-label'], 'font-size:15.5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'],
         // The two icons never give way to a long name (a build of the engine lets every span of the seat shrink: measured at 6 px with an overflowing name, the icons were cut).
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] .kbmsl-ic', PRES_CARD + ' [data-kb="model-seat"] .kbmsl-chev'], 'flex:none;overflow:visible'],
         ['composer-large', [PRES_CARD + ' [data-kb="model-seat"] svg'], 'width:16px;height:16px;flex:none'],
@@ -1470,7 +1532,8 @@ window.__ModuleLoader__.load({
         ['rating-thumbs', ['.kbq-rating-partage-apres'], 'min-height:44px;gap:10px;font-size:14px'],
         ['rating-thumbs', ['.kbq-rating-partage-apres input'], 'width:22px;height:22px;margin:0;flex:none'],
         // messageSize (list item 33): the engine keeps the size of the chat's text in --dsh-content-font-size (on <body>, set by General › Font size, 12 to 17 px); the phone's stylesheet gives the chat 17 px
-        // (`standard`, no token), uses that variable for the answer's text and derives the size of the code from it. The three other sizes are this variable on the chat itself (the menu is not touched).
+        // as seen on the screen (`standard`, no token), uses that variable for the answer's text and derives the size of the code from it. The three other sizes are this variable on the chat itself, two
+        // pixels apart (15, 19, 21), divided by the app's text zoom like the standard one (the menu is not touched).
         ['msg-compact', [PRES_FLOW], '--dsh-content-font-size:15px'],
         ['msg-large', [PRES_FLOW], '--dsh-content-font-size:19px'],
         ['msg-xlarge', [PRES_FLOW], '--dsh-content-font-size:21px']
@@ -1490,10 +1553,12 @@ window.__ModuleLoader__.load({
           return root.classList.contains('kb-kaby')
         } catch (e) { return false }
       }
-      /** The tokens that are on: a person's own setting (anything but the default) wins; the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
+      /** Is phone setting `k` the person's own: anything but the usual value, or the usual one chosen on « Personnaliser » over what a display asks for. */
+      const presIsMine = (S, k) => S[k] !== undefined && (S[k] !== DEF[k] || (Array.isArray(S.presMine) && S.presMine.indexOf(k) >= 0))
+      /** The tokens that are on: a person's own setting wins (`presIsMine`); the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
       const presTokens = (S) => {
         const locked = presSimplePhone() ? lockedPresentation() : {}
-        return PRES_TOKENS.filter((t) => (S[t[0]] !== undefined && S[t[0]] !== DEF[t[0]] ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
+        return PRES_TOKENS.filter((t) => (presIsMine(S, t[0]) ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
       }
       const INFO_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg>'
       let presSeq = 0
@@ -1684,6 +1749,7 @@ window.__ModuleLoader__.load({
        *    grid does not reflow); it comes back while the pointer or the keyboard is in it, or while a menu opened from it is open
        *    (an open section of the rail is aria-expanded too, so only a popup trigger counts).
        *  - The top bar of a chat (title, pin, ⋯) does the same with a 6 px sliver at the top.
+       *  Never under 601 px: a window that narrow has the phone's layout, whose header is fixed and carries the menu, new chat and « … » buttons.
        *  Found by the suffix of the shell's hashed classes, which survives a rebuild (the prefix does not). */
       const AUTOHIDE_FRAME = '[class*="_frame"]:has(>[class*="_sidebarCol"] [class*="_collapsed"])'
       const AUTOHIDE_RAIL = AUTOHIDE_FRAME + '>[class*="_sidebarCol"]'
@@ -1694,7 +1760,7 @@ window.__ModuleLoader__.load({
       const TAB_W = 44
       const TAB_H = 18
       const TAB_CHEVRON = 'url("data:image/svg+xml;utf8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2 4.5l4 4 4-4\' fill=\'none\' stroke=\'black\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")'
-      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine){' +
+      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
         AUTOHIDE_FRAME + '>[class*="_centerCol"]{grid-column:1 / 3;grid-row:1}' +
         AUTOHIDE_FRAME + '>[class*="_rightbarCol"]{grid-column:3;grid-row:1}' +
         AUTOHIDE_RAIL + '{grid-column:1;grid-row:1;z-index:40;transform:translateX(calc(-100% + 8px));transition:transform .18s ease .2s,box-shadow .18s ease .2s;background:var(--dsw-alias-bg-layer-1)}' +
@@ -2806,17 +2872,17 @@ window.__ModuleLoader__.load({
        *      (`window.__KB_MENU_ENTRIES__`), never a Simple-only id;
        *   2. Referral stays in the account menu, locked (it is in the surface's `never`: it cannot even be listed);
        *   3. Help and Send feedback stay;
-       *   4. Phone and channels is hidden, and so are the entries that open the web or a team (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
+       *   4. Remote control and Kaby Connect are Settings pages it shows (since 2026-11-27; « The Kybernos app » stays out), while the entries that open the web or a team are hidden (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
        *      embedded engine cannot start a team's engine (`dsh_not_found`), so no row of the phone may offer one (the toast of kybernos-cloud stays as the fallback for a path that still opens a team);
-       *   5. Settings keeps five pages: Kaby, Memory & Lessons, Theme, Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn inside About since item 28: kybernos-mobile files them there); General,
-       *      Usage, Connectors, and every other page (any added later too) are hidden (`unlisted: hide`). General is the one page a person's own arrangement can never hide (the surface's
+       *   5. Settings keeps eight pages, in the web's order: My account and Referral (the pages of the chat's Settings, 2026-11-26: the account menu opens them), Usage (the « Usage limits » screen of
+       *      the mock-up of 2026-11-26, opened from the account menu too), Kaby, Memory & Lessons, Theme, Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn
+       *      inside About since item 28: kybernos-mobile files them there); General, Connectors, and every other page (any added later too) are hidden (`unlisted: hide`). General is the one page a person's own arrangement can never hide (the surface's
        *      `never`); a locked preset is shipped here and read through `lockedMenu`, which is the only path that cleans with `trusted`, so it can hide it. Connectors stays in the MAIN menu, as « Apps »;
        *   6. nothing about the chat's own wording or look (the gear, the time): that stays in Kaby mode; a preset shows or hides entries and, through `options`, turns a behaviour on (touch comfort, the padlock,
        *      `messageActions`: the row under an answer appears on a tap).
        */
-      const LOCKED_PRESETS = {
-        'locked-simple': {
-          name: { fr: 'Simple (téléphone)', en: 'Simple (phone)' },
+      const LOCKED_SIMPLE = {
+          name: { fr: 'Assistant', en: 'Assistant' },
           // Options are settings of THIS plugin that the preset turns on while the app is in Kaby mode (never stored, never in the person's settings): `touch` is touch comfort (TOUCH_RULES).
           // `appPage` is read by kybernos-mobile (through `window.__KB_THEME_LOCKED__.options`) for the app’s parts that Simple draws inside About (they were the page « The Kybernos app » until item 28): `log: false` does not draw the engine-log card (a developer's card),
           // `computer: 'linked'` draws the computer card only when a computer is really linked (the phone's own engine, or no news yet, says nothing a person needs). Absent or unreadable = everything is drawn,
@@ -2826,40 +2892,121 @@ window.__ModuleLoader__.load({
           // `messageActions` is read by the Kybernos plugin (the one that draws the row): `'tap'` hides the row under the agent's answers (copy, read aloud, stars, branch, usage, report) until a tap on the answer,
           // and puts its buttons at 44 px (kybernos-mobile). Absent or another word = the row is drawn as in the full app (shown on a phone, on hover on a computer).
           // `presentation` is the layout of the Settings pages (PRES_RULES): menu of rows for the Kaby page, rows opposite their label, « ? Help » named, cards on the page, chips as text, descriptions a page marks behind an « i ».
-          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'named', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
+          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'standard', drawerPanels: 'hidden', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
           menu: {
-            entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2, label: { en: 'Apps', fr: 'Apps' } }],
+            entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2 }],
             unlisted: 'hide',
             locked: true,
             surfaces: {
               secondary: {
                 entries: [
                   { id: 'spaces', shown: false, order: 0 }, { id: 'create-team', shown: false, order: 1 }, { id: 'join-team', shown: false, order: 2 }, { id: 'plan', shown: true, order: 3 },
-                  { id: 'upgrade', shown: false, order: 4 }, { id: 'team-settings', shown: false, order: 5 }, { id: 'appearance', shown: true, order: 6 }, { id: 'phone', shown: false, order: 7 },
-                  { id: 'website', shown: false, order: 8 }, { id: 'help', shown: true, order: 9 }, { id: 'feedback', shown: true, order: 10 },
+                  { id: 'upgrade', shown: false, order: 4 }, { id: 'team-settings', shown: false, order: 5 }, { id: 'appearance', shown: true, order: 6 },
+                  { id: 'website', shown: false, order: 7 }, { id: 'help', shown: true, order: 8 }, { id: 'feedback', shown: true, order: 9 },
                   // signed out (the account menu's own rows): « Create an account » and « See plans » open the server's web pages (the phone app offers no sign-up, and offers are not for a person with no account); « Sign in » is never hidden
-                  { id: 'signup', shown: false, order: 11 }, { id: 'plans', shown: false, order: 12 }
+                  { id: 'signup', shown: false, order: 10 }, { id: 'plans', shown: false, order: 11 }
                 ],
                 unlisted: 'show'
               },
               settings: {
                 // General is hidden too (a locked preset is the one reader the surface's `never` does not bind: see `trustedNever`); the phone's Settings opens on the list, and every General setting is
                 // one tap away in the full app (« Need more? »), the language and the look have their own pages.
-                entries: [{ id: 'general', shown: false, order: 0 }].concat(['kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
+                entries: [{ id: 'general', shown: false, order: 0 }].concat(['my-account', 'referral', 'remote-control', 'kaby-connect', 'usage', 'kaby', 'memory', 'theme', 'language', 'about'].map((id, i) => ({ id, shown: true, order: i + 1 }))),
                 unlisted: 'hide'
               }
             }
           }
+      }
+      /** `locked-creator` (owner, 2026-11-27: « un preset creator qui active dans le menu Creations ») is Assistant with « Creations » in the menu: the same options, pages and account menu, one row more. */
+      const LOCKED_PRESETS = {
+        'locked-simple': LOCKED_SIMPLE,
+        'locked-creator': {
+          name: { fr: 'Creator', en: 'Creator' },
+          options: LOCKED_SIMPLE.options,
+          menu: Object.assign({}, LOCKED_SIMPLE.menu, { entries: LOCKED_SIMPLE.menu.entries.concat([{ id: 'deliverables', shown: true, order: 3 }]) })
         }
       }
+      /**
+       * What the « Display » choice offers, in order (owner, 2026-11-26): one entry per preset, `mode` being the value kept (the former « Simple » and « Complete », so nobody's
+       * choice moves; `creator`, 2026-11-27, is a Simple page with its own menu: kybernos-mobile mode.mjs). Read through `window.__KB_THEME_LOCKED__.display()`; a preset added here appears in every Display choice.
+       */
+      const DISPLAY_PRESETS = Object.freeze([
+        Object.freeze({ mode: 'simple', id: 'locked-simple', name: 'Assistant' }),
+        Object.freeze({ mode: 'complete', id: null, name: 'Cowork' }),
+        Object.freeze({ mode: 'creator', id: 'locked-creator', name: 'Creator' })
+      ])
+      /**
+       * THE THEMES (owner, 2026-11-30: one concept, « Thème »). The three general ones are the three displays under a picture. A trade theme is the short
+       * Assistant display with a look of its own, a short menu of its own and the working instruction Kaby gets in that field. `pref` is what the display
+       * seam keeps (kybernos-mobile mode.mjs), `pack` the field of work (kybernos-plugin/domains/<pack>.json), `fullHome` whether the start screen stays
+       * the full one. A trade's `look` repeats the settings of its gallery theme (gallery.json) so it is known without asking the host; test-themes.mjs
+       * fails when the two drift. The three trades with no gallery theme (finance, marketing, development) have theirs here only.
+       */
+      const themeOfTrade = (id, look) => Object.freeze({ id, kind: 'trade', pref: 'simple', pack: id, fullHome: false, look: Object.freeze(look) })
+      const lightOv = (base, side, l2) => Object.freeze({ 'light:base': base, 'light:l1': '#ffffff', 'light:l2': l2, 'light:side': side, 'light:input': '#ffffff' })
+      const THEMES = Object.freeze([
+        Object.freeze({ id: 'assistant', kind: 'general', pref: 'simple', pack: 'general', fullHome: false }),
+        Object.freeze({ id: 'cowork', kind: 'general', pref: 'complete', pack: 'general', fullHome: true }),
+        Object.freeze({ id: 'creator', kind: 'general', pref: 'creator', pack: 'general', fullHome: true }),
+        themeOfTrade('edu', { mode: 'light', acc: '#6c4df6', ov: lightOv('#f7f5ff', '#f3efff', '#efeaff'), fontText: 'poppins', radius: 'soft' }),
+        themeOfTrade('sante', { mode: 'light', acc: '#1b7f76', ov: lightOv('#f3f6f5', '#edf3f1', '#e8efed'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('immo', { mode: 'light', acc: '#b4532a', ov: lightOv('#faf6f3', '#f7f1ec', '#f4ece7'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('droit', { mode: 'dark', acc: '#7a2236', ov: Object.freeze({ 'dark:base': '#16100f', 'dark:l1': '#221816', 'dark:l2': '#2d201d', 'dark:side': '#1a1210', 'dark:input': '#261a18' }), fontText: 'georgia', radius: 'sharp' }),
+        themeOfTrade('fin', { mode: 'light', acc: '#1e6b4a', ov: lightOv('#f6f9f8', '#eff4f2', '#e9f0ed'), fontText: 'inter', radius: 'standard' }),
+        themeOfTrade('com', { mode: 'light', acc: '#c25e0a', ov: lightOv('#fdf7f1', '#fbf1e6', '#f9ecdf'), fontText: 'inter', radius: 'soft' }),
+        themeOfTrade('mkt', { mode: 'light', acc: '#c2255c', ov: lightOv('#fdf6f8', '#fbeef2', '#f9e9ef'), fontText: 'poppins', radius: 'soft' }),
+        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), fontText: 'jetbrains-mono', radius: 'standard' }),
+        themeOfTrade('recrutement', { mode: 'dark', acc: '#4f5bd5', ov: Object.freeze({ 'dark:base': '#0d1024', 'dark:l1': '#141833', 'dark:l2': '#1c2142', 'dark:side': '#10142b', 'dark:input': '#1c2142' }), fontText: 'inter', radius: 'soft' })
+      ])
+      const themeById = (id) => THEMES.find((t) => t.id === id) || null
+      /** What a person reads about a theme, in the page's language: `name`, `short` (under its card), `tag` (one line) and `about` (what it changes). */
+      const themeWords = (id) => {
+        const trade = kt('Ses couleurs, son menu et ses conseils à Kaby.', 'Its colors, its menu and its advice to Kaby.')
+        const w = (name, tag, about, short) => ({ name, short: short === undefined ? name : short, tag, about })
+        switch (id) {
+          case 'assistant': return w('Assistant', kt('Le plus simple', 'The simplest'), kt('Le plus simple : un menu court.', 'The simplest: a short menu.'))
+          case 'cowork': return w('Cowork', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
+          case 'creator': return w('Creator', kt('Pour créer', 'For making things'), kt('Comme Assistant, avec « Créations » dans le menu.', 'Like Assistant, with “Creations” in the menu.'))
+          case 'edu': return w(kt('École et études', 'School and studies'), kt('Élèves, étudiants, profs', 'Pupils, students, teachers'), trade, kt('Études', 'Studies'))
+          case 'sante': return w(kt('Santé', 'Health'), kt('Soins et études de santé', 'Care and health studies'), trade)
+          case 'immo': return w(kt('Immobilier', 'Real estate'), kt('Maisons et agences', 'Homes and agencies'), trade)
+          case 'droit': return w(kt('Droit', 'Law'), kt('Lois et études de droit', 'Law and law studies'), trade)
+          case 'fin': return w('Finance', kt('Argent et comptes', 'Money and accounts'), trade)
+          case 'com': return w(kt('Commerce', 'Retail'), kt('Boutiques et clients', 'Shops and customers'), trade)
+          case 'mkt': return w('Marketing', kt('Pub et réseaux sociaux', 'Ads and social media'), trade)
+          case 'dev': return w(kt('Développement', 'Development'), kt('Code, sites, jeux', 'Code, websites, games'), trade, 'Dev')
+          case 'recrutement': return w(kt('Recrutement', 'Recruiting'), kt('Trouver des talents', 'Finding talent'), trade)
+          default: return w('', '', '')
+        }
+      }
+      /** The trade theme the page wears (the display seam says it on <html>), or null. */
+      const wornTrade = () => {
+        try {
+          const t = themeById(document.documentElement.getAttribute('data-kb-theme-id'))
+          return t !== null && t.kind === 'trade' ? t : null
+        } catch (e) { return null }
+      }
+      /** A trade theme's short menu: the four working pages instead of the phone's three rows. The names stay the menu's own (a field never renames the menu, 2026-11-26). */
+      const TRADE_ROWS = Object.freeze(['aiteams', 'deliverables', 'tasks', 'dashboards'])
+      const tradeEntries = () => [{ id: 'kyber', shown: false, order: 0 }].concat(TRADE_ROWS.map((id, i) => ({ id, shown: true, order: i + 1 })))
       /** A locked preset's options (a fresh copy; `{}` for an id this build does not ship). */
       const lockedOptions = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? JSON.parse(JSON.stringify(LOCKED_PRESETS[id].options)) : {})
       /** True when the phone's Simple preset turns touch comfort on. */
       const lockedTouch = () => lockedOptions('locked-simple').touch === true
       /** The Settings-page layout the phone's Simple preset asks for (`{}` when it asks for none). */
       const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
-      /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. */
-      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? menuClean(JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu)), true) : null)
+      /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
+       *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. `hidden`: the rows of the menu the
+       *  person put away on « Personnaliser ». */
+      const lockedArrangement = (id, trade, hidden) => {
+        const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
+        if (id === 'locked-simple' && trade) menu.entries = tradeEntries()
+        if (Array.isArray(hidden)) menu.entries.forEach((e) => { if (hidden.indexOf(e.id) >= 0) e.shown = false })
+        return menuClean(menu, true)
+      }
+      /** The rows the person put away from the menu a locked preset draws now: Creator's own, or the worn trade's. */
+      const lockedHidden = (id) => { const t = id === 'locked-creator' ? themeById('creator') : wornTrade(); return t === null ? [] : themeHidden(t.id) }
+      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null, lockedHidden(id)) : null)
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -3093,6 +3240,15 @@ window.__ModuleLoader__.load({
         return typeof j.error === 'string' && j.error !== '' ? j.error : 'refused'
       }
       /** The commit of a preset: merged over the stored look, stored (which posts the boot sheet), then drawn. */
+      /** The two choices a caller may leave to the person (the first run keeps them): `mode` (light or dark) and `fontText`. */
+      const SEAM_KEEPABLE = Object.freeze(['mode', 'fontText'])
+      /** `settings` without the ones the caller asked to keep. */
+      const seamKept = (settings, keep) => {
+        if (!Array.isArray(keep) || settings === null || typeof settings !== 'object') return settings
+        const out = { ...settings }
+        for (const k of keep) if (SEAM_KEEPABLE.indexOf(k) >= 0) delete out[k]
+        return out
+      }
       const seamApply = (ctx, settings) => {
         const next = { ...readState(), ...settings }
         if (writeState(next) !== true) return { ok: false, reason: 'the page could not store the look' }
@@ -3105,14 +3261,14 @@ window.__ModuleLoader__.load({
         return null
       }
       /** A record already in the library (the person's own theme, or an installed catalogue one): applied as it is, never POSTed. */
-      const seamCommit = (ctx, rec) => {
+      const seamCommit = (ctx, rec, keep) => {
         const r = presetRecord(rec)
         if (r === null) return { ok: false, reason: 'invalid preset' }
-        const bad = seamApply(ctx, r.settings)
+        const bad = seamApply(ctx, seamKept(r.settings, keep))
         return bad !== null ? bad : { ok: true, id: r.id }
       }
       /** The import: the host writes the disk copy, the browser adopts its answer (A1-3 for the fallback). */
-      const seamImport = async (ctx, doc) => {
+      const seamImport = async (ctx, doc, keep) => {
         const j = await libHost({ import: doc })
         const refusal = seamRefusal(j)
         if (refusal !== null) return { ok: false, reason: refusal }
@@ -3127,7 +3283,7 @@ window.__ModuleLoader__.load({
         }
         // The look is applied BEFORE the row is adopted: a look the page could not store leaves no row behind either
         // (the disk copy the host wrote comes back through libPull).
-        const bad = seamApply(ctx, rec.settings)
+        const bad = seamApply(ctx, seamKept(rec.settings, keep))
         if (bad !== null) return bad
         seamAdopt(rec)
         return { ok: true, id: rec.id }
@@ -3141,15 +3297,15 @@ window.__ModuleLoader__.load({
         return seamImport(ctx, { name: seamName(), settings, source: 'file' })
       }
       /** A string id: the library (by id, then by catalogue id), then the shipped gallery — which needs no network. */
-      const seamById = async (ctx, wanted) => {
+      const seamById = async (ctx, wanted, keep) => {
         const own = lib.presets.find((p) => p.id === wanted)
-        if (own !== undefined) return seamCommit(ctx, own)
+        if (own !== undefined) return seamCommit(ctx, own, keep)
         const installed = galInstalled(wanted)
-        if (installed !== null) return seamCommit(ctx, installed)
+        if (installed !== null) return seamCommit(ctx, installed, keep)
         if (gal.state !== 'ready' && (await galLoad()) !== true) return { ok: false, reason: 'unknown preset: ' + wanted }
         const theme = (gal.data === null ? [] : gal.data.themes).find((t) => t.id === wanted)
         if (theme === undefined) return { ok: false, reason: 'unknown preset: ' + wanted }
-        return seamImport(ctx, { name: theme.name, settings: theme.settings, source: 'gallery', gid: theme.id, v: theme.v, author: theme.author })
+        return seamImport(ctx, { name: theme.name, settings: theme.settings, source: 'gallery', gid: theme.id, v: theme.v, author: theme.author }, keep)
       }
       /** The menu a template asks for: a FULL arrangement over the rows of this install, in the order in use, every row shown, only the renamed rows carrying a label. null when it renames nothing. */
       const seamTemplateMenu = (menuLabels) => {
@@ -3207,9 +3363,9 @@ window.__ModuleLoader__.load({
         return { ok: true, id: rec.id }
       }
       /** `window.__KB_THEME_APPLY__(input)`: an id (string) or a settings bag. Never throws, always answers. */
-      const seamApplyInput = async (ctx, input) => {
+      const seamApplyInput = async (ctx, input, opts) => {
         try {
-          if (typeof input === 'string') return await seamById(ctx, input)
+          if (typeof input === 'string') return await seamById(ctx, input, opts !== null && typeof opts === 'object' ? opts.keep : undefined)
           if (input !== null && typeof input === 'object' && !Array.isArray(input) && input.preset !== undefined) return await seamTemplate(ctx, input)
           if (input !== null && typeof input === 'object' && !Array.isArray(input)) return await seamBag(ctx, input)
           return { ok: false, reason: 'a preset id or a settings object is expected' }
@@ -3225,7 +3381,7 @@ window.__ModuleLoader__.load({
       const publierSeam = (ctx) => {
         try {
           seamCtx = ctx
-          if (seamFn === null) seamFn = (input) => seamApplyInput(seamCtx, input)
+          if (seamFn === null) seamFn = (input, opts) => seamApplyInput(seamCtx, input, opts)
           try { if (window.__KB_THEME_APPLY__ === undefined) window.__KB_THEME_APPLY__ = seamFn } catch (e) { /* outside a browser */ }
           if (modeFn === null) {
             modeFn = (mode) => {
@@ -3241,7 +3397,7 @@ window.__ModuleLoader__.load({
           // The presets an app locks (the phone's Simple): read only, never in the library. Published once and made unwritable, so no other script can stand in for it.
           try {
             if (window.__KB_THEME_LOCKED__ === undefined) {
-              Object.defineProperty(window, '__KB_THEME_LOCKED__', { value: Object.freeze({ v: 1, ids: () => Object.keys(LOCKED_PRESETS), get: lockedMenu, options: lockedOptions, name: (id) => (Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? kt(LOCKED_PRESETS[id].name.fr, LOCKED_PRESETS[id].name.en) : '') }), writable: false, configurable: false, enumerable: false })
+              Object.defineProperty(window, '__KB_THEME_LOCKED__', { value: Object.freeze({ v: 1, display: () => DISPLAY_PRESETS.map((d) => ({ ...d })), ids: () => Object.keys(LOCKED_PRESETS), get: lockedMenu, options: lockedOptions, name: (id) => (Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? kt(LOCKED_PRESETS[id].name.fr, LOCKED_PRESETS[id].name.en) : '') }), writable: false, configurable: false, enumerable: false })
               window.dispatchEvent(new CustomEvent('kb-locked-presets-ready'))
             }
           } catch (e) { /* outside a browser, or a page that froze window */ }
@@ -3277,6 +3433,357 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
    otherwise the 2-column grid never has enough room. */
 [data-slot="settings.section"]:has(.kbth-page) { width: 100%; max-width: none; }
 
+/* ── The Theme page: twelve themes over the whole screen ── */
+.kbth-hub{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:372px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top bar" "list stage" "about stage";background:linear-gradient(var(--dsw-alias-bg-base),var(--dsw-alias-bg-base)),var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);text-align:start}
+/* The frame of the Settings pages keeps every page at 720 px: this one covers the screen. */
+.kbth-hub[data-kb="theme-hub"][data-theme-picked]{max-width:none}
+.kbth-hubtop,.kbth-tlist,.kbth-habout{background:var(--dsw-alias-bg-layer-1);border-inline-end:1px solid var(--dsw-alias-border-l1)}
+.kbth-hubtop{grid-area:top;display:grid;grid-template-columns:1fr auto;grid-template-areas:"back moon" "title title";align-items:center;gap:4px 12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 4px}
+.kbth-hubback{grid-area:back;justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 6px 0 0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;cursor:pointer}
+.kbth-hubback:hover{color:var(--dsw-alias-label-primary)}
+.kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbth-hubttl{grid-area:title;margin:0;font-size:22px;font-weight:700;line-height:1.25}
+.kbth-tlist{grid-area:list;min-height:0;overflow-y:auto;padding:4px 18px 14px}
+.kbth-tlab{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kbth-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.kbth-tcard{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;text-align:center;cursor:pointer}
+.kbth-tcard[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-tpic{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-2)}
+.kbth-tpic img{display:block;width:100%;height:100%;object-fit:cover}
+.kbth-tcard[aria-pressed="true"] .kbth-tpic{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-tcard:focus-visible{outline:none}
+.kbth-tcard:focus-visible .kbth-tpic{outline:3px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-tbadge{position:absolute;top:5px;inset-inline-start:5px;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:11px;font-weight:600}
+.kbth-tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-habout{grid-area:about;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-habout b{font-size:15px}
+.kbth-habout p{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kbth-kit{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0;border:0;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.kbth-hubhd{grid-area:bar;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"name devs act" "note note note";align-items:center;gap:8px 16px;padding:calc(14px + env(safe-area-inset-top,0px)) 26px 10px}
+.kbth-hubname{grid-area:name;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kbth-hubname b{font-size:16px}
+.kbth-hubname span{font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbth-hubname .kbth-peek{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);font-size:11px;font-weight:600;vertical-align:2px}
+.kbth-hubact{grid-area:act;justify-self:end;display:flex;align-items:center;gap:10px}
+.kbth-go,.kbth-undo,.kbth-yours{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 20px;border-radius:12px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
+/* The app's accent and its ink (the core's), moved a step away from the ink: some trades read at 4.1 to 4.3 without it. */
+.kbth-go{border:0;background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 92%,#000);color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground,#0f1115));cursor:pointer}
+body[data-ds-dark-theme] .kbth-go{background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 85%,#fff)}
+.kbth-undo{border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbth-yours{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
+.kbth-go:disabled,.kbth-undo:disabled{opacity:.6;cursor:default}
+.kbth-hubback:focus-visible,.kbth-moon:focus-visible,.kbth-go:focus-visible,.kbth-undo:focus-visible,.kbth-kit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-hubnote{grid-area:note;margin:0;font-size:13px;text-align:end;color:var(--dsw-alias-label-secondary)}
+.kbth-hubnote:empty{display:none}
+.kbth-stage{grid-area:stage;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0;min-height:0;padding:8px 26px 16px}
+/* The drawing is laid out of the flow: the room it is measured against never depends on the size it was last given. */
+.kbth-pvbox{position:relative;flex:1 1 0;align-self:stretch;min-width:0;min-height:0}
+.kbth-pvsize{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+/* The phone screens before and after the one shown: cut at the edge of the room, dimmed, each on the side its name has in the screen switch (mirrored on a right-to-left page). */
+.kbth-pvpeek{position:absolute;top:50%;overflow:hidden;transform:translateY(-50%);opacity:.34;cursor:pointer;transition:opacity .15s}
+.kbth-pvpeek:hover{opacity:.7}
+.kbth-pvpeek.is-before,[dir="rtl"] .kbth-pvpeek.is-after{left:0;right:auto}
+.kbth-pvpeek.is-after,[dir="rtl"] .kbth-pvpeek.is-before{left:auto;right:0}
+.kbth-pvpeek>.kbth-pv{pointer-events:none}
+.kbth-pvpeek.is-before>.kbth-pv,[dir="rtl"] .kbth-pvpeek.is-after>.kbth-pv{left:auto;right:0;transform-origin:100% 0}
+[dir="rtl"] .kbth-pvpeek.is-before>.kbth-pv{left:0;right:auto;transform-origin:0 0}
+.kbth-devs{grid-area:devs;display:inline-flex;gap:2px;padding:3px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}
+.kbth-screens{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.kbth-devs button,.kbth-screens button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.kbth-screens button{border-radius:999px}
+.kbth-devs button:hover,.kbth-screens button:hover{color:var(--dsw-alias-label-primary)}
+.kbth-devs button[aria-pressed="true"]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
+.kbth-screens button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}
+.kbth-devs button:focus-visible,.kbth-screens button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+/* The drawn app. Its colours are the variables previewPaint sets on .kbth-pv; sizes are the real ones, the whole drawing is scaled. */
+.kbth-pv{position:absolute;top:0;left:0;transform-origin:0 0;direction:ltr;text-align:start;font-family:var(--pv-font);font-size:14px;line-height:1.35;color:var(--pv-t1);user-select:none}
+.kbth-pv p,.kbth-pv ul,.kbth-pv li{margin:0;padding:0}
+.kbth-pv [data-go]{cursor:pointer}
+.kbth-pv-grow{flex:1}
+.kbth-pv-pc{display:flex;flex-direction:column;width:1040px;height:716px;border-radius:14px;overflow:hidden;background:var(--pv-base);box-shadow:0 0 0 1px var(--pv-line),0 18px 44px rgba(0,0,0,.22)}
+.kbth-pv-top{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;background:var(--pv-side);border-bottom:1px solid var(--pv-line)}
+.kbth-pv-top i{width:11px;height:11px;border-radius:50%;background:var(--dsw-alias-state-error-primary)}
+.kbth-pv-top i:nth-child(2){background:var(--dsw-alias-state-warn-primary)}
+.kbth-pv-top i:nth-child(3){background:var(--dsw-alias-state-success-primary)}
+.kbth-pv-body{flex:1;display:flex;min-height:0}
+.kbth-pv-rail{flex:none;display:flex;flex-direction:column;gap:2px;width:248px;box-sizing:border-box;padding:14px 10px 10px;overflow:hidden;background:var(--pv-side);border-right:1px solid var(--pv-line)}
+.kbth-pv-logo{flex:none;display:flex;align-items:center;gap:12px;padding:0 6px 14px;font-size:19px;font-weight:800}
+.kbth-pv-logo>svg{opacity:.75}
+.kbth-pv-new{flex:none;display:flex;align-items:center;gap:10px;height:42px;margin-bottom:8px;padding:0 9px;border-radius:calc(12px * var(--pv-rad));background:var(--pv-new);color:var(--pv-onnew);font-weight:700}
+.kbth-pv-new i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:calc(8px * var(--pv-rad));background:rgba(0,0,0,.14)}
+.kbth-pv-nav{flex:none;display:flex;align-items:center;gap:10px;min-height:31px;padding:0 10px;border-radius:calc(9px * var(--pv-rad));white-space:nowrap}
+.kbth-pv-nav>span:last-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kbth-pv-nav.is-on{background:var(--pv-hov)}
+.kbth-pv-ic{flex:none;display:flex;align-items:center;justify-content:center;width:16px;height:16px}
+.kbth-pv-ic.is-plain::before{content:"";width:11px;height:11px;border:1.5px solid currentColor;border-radius:3px}
+.kbth-pv-sech{flex:none;padding:14px 10px 4px;font-size:12px;color:var(--pv-t3)}
+.kbth-pv-nav.is-fold>svg{color:var(--pv-acc)}
+.kbth-pv-nav.is-chat{padding-left:34px}
+.kbth-pv-nav.is-chat.is-flat{padding-left:10px}
+.kbth-pv-nav.is-chat>span{flex:1}
+.kbth-pv-nav small{font-size:11px;color:var(--pv-t3)}
+.kbth-pv-acct{flex:none;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:calc(12px * var(--pv-rad));background:var(--pv-card)}
+.kbth-pv-av{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:calc(9px * var(--pv-rad));background:var(--pv-new);color:var(--pv-onnew)}
+.kbth-pv-acct b,.kbth-pv-acct small{display:block}
+.kbth-pv-acct b{font-size:13px}
+.kbth-pv-acct small{font-size:11.5px;color:var(--pv-t3)}
+.kbth-pv-acct>svg{margin-left:auto;color:var(--pv-t3)}
+.kbth-pv-main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;background:var(--pv-base)}
+.kbth-pv-main>*{position:relative}
+.kbth-pv-main>.kbth-pv-wall{position:absolute;inset:0}
+.kbth-pv-start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 40px}
+.kbth-pv-hero{display:flex;align-items:center;gap:14px;margin-bottom:6px;font-size:30px;font-weight:700;letter-spacing:-.015em;text-align:center}
+.kbth-pv-ctx{display:flex;gap:18px;width:100%;max-width:640px;padding-left:6px;font-size:13px}
+.kbth-pv-ctx span,.kbth-pv-pick{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.kbth-pv-comp{display:flex;flex-direction:column;justify-content:space-between;gap:10px;width:100%;max-width:640px;box-sizing:border-box;min-height:104px;padding:13px 13px 11px 16px;border:1px solid color-mix(in srgb,var(--pv-acc) 35%,var(--pv-line));border-radius:calc(18px * var(--pv-rad));background:var(--pv-card)}
+.kbth-pv-ph{color:var(--pv-t3)}
+.kbth-pv-bar{display:flex;align-items:center;gap:10px;font-size:13px}
+.kbth-pv-round{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--pv-hov)}
+.kbth-pv-round.is-send{background:var(--pv-send);color:#fff}
+.kbth-pv-sugg{display:inline-flex;align-items:center;gap:8px;max-width:640px;padding:7px 14px;border:1px solid var(--pv-acc);border-radius:calc(99px * var(--pv-rad));background:color-mix(in srgb,var(--pv-acc) 12%,var(--pv-card));font-size:13px;font-weight:600;white-space:nowrap}
+.kbth-pv-sugg>span{overflow:hidden;text-overflow:ellipsis}
+.kbth-pv-sugg>svg{flex:none;color:var(--pv-acc)}
+.kbth-pv-cards{display:flex;justify-content:center;gap:10px;max-width:100%;margin-top:4px}
+.kbth-pv-cards.is-all{gap:8px}
+.kbth-pv-card{flex:none;display:flex;flex-direction:column;width:82px;height:90px;overflow:hidden;border-radius:calc(14px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv .is-all>.kbth-pv-card{width:76px}
+.kbth-pv .kbth-pv-card .kbth-pv-stage{flex:none;height:54px}
+.kbth-pv .kbth-pv-card .kbth-pv-stage svg{width:58px;height:40px;filter:none;transform:none;transition:none}
+.kbth-pv .kbth-pv-card b{flex:1;display:flex;align-items:center;justify-content:center;padding:0 3px;font-size:10.5px;font-weight:600;line-height:1.15;text-align:center}
+.kbth-pv-all{margin-top:6px;font-size:13px;color:var(--pv-link)}
+.kbth-pv-chath{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;padding:0 20px;border-bottom:1px solid var(--pv-line);font-weight:700}
+.kbth-pv-chath>span:last-child{display:flex;gap:14px;opacity:.7}
+.kbth-pv-msgs{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;width:100%;max-width:700px;box-sizing:border-box;min-height:0;margin:0 auto;padding:16px 30px;overflow:hidden}
+.kbth-pv-me{align-self:flex-end;max-width:78%;padding:10px 15px;border-radius:calc(18px * var(--pv-rad));background:var(--pv-bubble);color:var(--pv-bubble-ink)}
+.kbth-pv-bot{align-self:flex-start;max-width:92%}
+.kbth-pv .kbth-pv-bot p{margin-bottom:7px}
+.kbth-pv .kbth-pv-bot ul{padding-left:20px;list-style:disc}
+.kbth-pv .kbth-pv-bot li{margin:4px 0}
+.kbth-pv-file{align-self:flex-start;display:flex;align-items:center;gap:12px;min-width:270px;padding:10px 14px 10px 10px;border-radius:calc(14px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line);font-size:13.5px}
+.kbth-pv-file i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:calc(10px * var(--pv-rad));background:var(--pv-acc);color:var(--pv-on)}
+.kbth-pv-file b,.kbth-pv-file small{display:block}
+.kbth-pv-file small{color:var(--pv-t3)}
+.kbth-pv-rate{display:flex;gap:14px;opacity:.7}
+.kbth-pv-rate.is-stars{gap:3px;font-size:21px;line-height:1}
+.kbth-pv-under{flex:none;display:flex;justify-content:center;padding:0 30px 18px}
+.kbth-pv .kbth-pv-under .kbth-pv-comp{min-height:90px}
+/* The phone */
+.kbth-pv-mob{width:412px;height:822px;box-sizing:border-box;padding:11px;border-radius:62px;background:#0b0b0d;box-shadow:inset 0 0 0 2px #3a3a40,0 18px 44px rgba(0,0,0,.28)}
+.kbth-pv-scr{position:relative;display:flex;flex-direction:column;width:390px;height:800px;overflow:hidden;border-radius:51px;background:var(--pv-base);font-size:15px}
+.kbth-pv-scr>*{position:relative}
+.kbth-pv-scr>.kbth-pv-wall{position:absolute;inset:0}
+.kbth-pv-scr.is-menu{background:var(--pv-side)}
+.kbth-pv-status{position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;height:48px;box-sizing:border-box;padding:4px 28px 0 36px;font-size:15.5px;font-weight:700}
+.kbth-pv-isle{position:absolute;top:12px;left:139px;width:112px;height:32px;border-radius:99px;background:#000}
+.kbth-pv-sig{display:flex;align-items:center;gap:6px}
+.kbth-pv-mh{flex:none;display:flex;align-items:center;gap:16px;height:52px;padding:0 18px;font-size:17px;font-weight:700}
+.kbth-pv-mt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pv-mhb{display:flex;align-items:center;justify-content:center;min-width:28px;height:36px}
+.kbth-pv-home{flex:none;width:134px;height:5px;margin:6px auto 8px;border-radius:99px;background:var(--pv-t1);opacity:.65}
+.kbth-pv-mstart{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;min-height:0;padding:0 16px 14px}
+.kbth-pv .kbth-pv-mstart>.kbth-pv-hero{justify-content:center;gap:12px;margin:0 0 auto;padding-top:100px;font-size:24px}
+.kbth-pv .kbth-pv-mstart>.kbth-pv-sugg{align-self:center;max-width:100%;box-sizing:border-box;font-size:13.5px}
+.kbth-pv-mall{align-self:flex-end;font-size:14.5px;font-weight:600;color:var(--pv-link)}
+.kbth-pv-slider{display:flex;gap:10px;margin-right:-16px;padding:1px;overflow:hidden}
+.kbth-pv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:1px}
+.kbth-pv .kbth-pv-slider>.kbth-pv-card{width:112px;height:108px}
+.kbth-pv .kbth-pv-grid>.kbth-pv-card{width:auto;height:96px}
+.kbth-pv .kbth-pv-slider .kbth-pv-stage{height:66px}
+.kbth-pv .kbth-pv-grid .kbth-pv-stage{height:56px}
+.kbth-pv .kbth-pv-slider .kbth-pv-stage svg,.kbth-pv .kbth-pv-grid .kbth-pv-stage svg{width:66px;height:46px}
+.kbth-pv .kbth-pv-slider>.kbth-pv-card b,.kbth-pv .kbth-pv-grid>.kbth-pv-card b{font-size:12.5px}
+.kbth-pv-mcomp{flex:none;display:flex;flex-direction:column;gap:12px;padding:14px 12px 12px 16px;border-radius:calc(24px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-ph{font-size:16px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-bar{font-size:14px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-round{width:38px;height:38px}
+.kbth-pv .kbth-pv-mcomp .kbth-pv-pick{min-height:36px;padding:0 12px;border-radius:99px;background:var(--pv-hov)}
+.kbth-pv .kbth-pv-mcomp.is-large{gap:34px;padding-top:18px}
+.kbth-pv .kbth-pv-mcomp.is-large .kbth-pv-ph{font-size:19px}
+.kbth-pv .kbth-pv-mcomp.is-large .kbth-pv-round{width:48px;height:48px}
+.kbth-pv-mchat{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;padding:0 16px 12px}
+.kbth-pv .kbth-pv-mchat>.kbth-pv-msgs{max-width:none;margin:0;padding:0}
+.kbth-pv .kbth-pv-mchat .kbth-pv-me{max-width:86%}
+.kbth-pv .kbth-pv-mchat .kbth-pv-file{align-self:stretch;min-width:0}
+.kbth-pv .kbth-pv-mchat .kbth-pv-rate svg{width:21px;height:21px}
+.kbth-pv .kbth-pv-mchat .kbth-pv-rate.is-stars{font-size:28px}
+.kbth-pv-drawer{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0;padding:4px 14px 0;overflow:hidden;font-size:16px}
+.kbth-pv-list{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0;overflow:hidden}
+.kbth-pv .kbth-pv-drawer .kbth-pv-logo{gap:24px;padding:6px 6px 14px;font-size:24px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-new{height:48px;font-size:16px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-new i{width:30px;height:30px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav{gap:14px;min-height:42px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-ic,.kbth-pv .kbth-pv-drawer .kbth-pv-ic svg{width:20px;height:20px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav.is-chat{min-height:40px;padding-left:44px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-nav.is-chat.is-flat{padding-left:10px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-sech{padding-top:12px;font-size:13px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct{margin-top:6px;padding:10px 12px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct b{font-size:15px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-acct small{font-size:13px}
+.kbth-pv .kbth-pv-drawer .kbth-pv-av{width:40px;height:40px}
+.kbth-pv .kbth-pv-drawer.is-large{font-size:19px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-nav{min-height:52px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-nav.is-chat{min-height:50px}
+.kbth-pv .kbth-pv-drawer.is-large .kbth-pv-new{height:58px;font-size:19px}
+.kbth-pv-set{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;padding:0 16px;overflow:hidden;font-size:15.5px}
+.kbth-pv-help{display:flex;align-items:center;justify-content:center;gap:5px;min-width:28px;height:36px;font-size:14px;font-weight:600}
+.kbth-pv-help i{display:flex;align-items:center;justify-content:center;width:20px;height:20px;font-style:normal;font-weight:800}
+.kbth-pv-help.is-boxed{min-width:36px;border:1.5px solid var(--pv-line);border-radius:calc(10px * var(--pv-rad))}
+.kbth-pv-help.is-named{padding:0 12px;border:1.5px solid var(--pv-line);border-radius:99px}
+.kbth-pv-help.is-named i{width:auto}
+.kbth-pv-grp{flex:none;margin:6px 4px -2px;font-size:12px;font-weight:700;color:var(--pv-t3)}
+.kbth-pv-box{flex:none;display:flex;flex-direction:column;padding:0 14px;border-radius:calc(16px * var(--pv-rad));background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
+.kbth-pv-box.is-flat{padding:0 2px;border-radius:0;border-bottom:1px solid var(--pv-line);background:transparent;box-shadow:none}
+.kbth-pv-mr{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:8px 0}
+.kbth-pv-mr+.kbth-pv-mr{border-top:1px solid var(--pv-line)}
+.kbth-pv-mr.is-stacked{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+.kbth-pv-mr b,.kbth-pv-mr small{display:block}
+.kbth-pv-mr b{font-weight:600}
+.kbth-pv-mr small{font-size:12.5px;color:var(--pv-t3)}
+.kbth-pv-info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:6px;border:1.5px solid currentColor;border-radius:50%;font-size:10px;font-weight:800;vertical-align:1px;opacity:.65}
+.kbth-pv-go{margin-left:auto;opacity:.5}
+.kbth-pv-chip{padding:4px 11px;border:1.5px solid var(--pv-link);border-radius:99px;font-size:13px;font-weight:700;color:var(--pv-link)}
+.kbth-pv-chip.is-plain{padding:0;border:0}
+.kbth-pv-sw{position:relative;flex:none;width:48px;height:29px;border-radius:99px;background:var(--pv-acc)}
+.kbth-pv-sw::after{content:"";position:absolute;top:3px;right:3px;width:23px;height:23px;border-radius:50%;background:#fff}
+.kbth-pv-tabs{flex:none;display:flex;gap:4px;border-bottom:1px solid var(--pv-line)}
+.kbth-pv-tabs span{padding:8px 14px;font-weight:600;opacity:.65}
+.kbth-pv-tabs span.is-on{border-bottom:3px solid var(--pv-link);opacity:1}
+.kbth-pv-prof{flex:none;display:flex;align-items:center;gap:12px;padding:10px 0}
+.kbth-pv .kbth-pv-prof .kbth-pv-av{width:42px;height:42px;border-radius:50%}
+.kbth-pv-prof b,.kbth-pv-prof small{display:block}
+.kbth-pv-prof small{color:var(--pv-t3)}
+
+.kbth-editor{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.kbth-editor>.kbth-hubback{align-self:flex-start}
+@media (max-width: 760px){
+.kbth-hub{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"top top" "devs devs" "stage stage" "note note" "list list" "about bar"}
+.kbth-hubtop,.kbth-tlist,.kbth-habout{border-inline-end:0}
+.kbth-hubtop{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"back title moon";padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.kbth-hubttl{font-size:16px}
+.kbth-tlist{display:flex;gap:22px;overflow-x:auto;overflow-y:hidden;padding:0 14px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-tgroup{flex:none}
+.kbth-tlab{margin:10px 0 8px}
+.kbth-tgrid{display:flex;gap:10px;padding:3px}
+.kbth-tcard{width:92px}
+.kbth-habout{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;gap:0}
+.kbth-habout p{display:none}
+/* The bar comes apart: the device switch goes above the drawing, the buttons to the bottom corner. */
+.kbth-hubhd{display:contents}
+.kbth-habout{background:var(--dsw-alias-bg-layer-1)}
+.kbth-hubname{display:none}
+.kbth-devs{justify-self:center;margin-top:8px}
+.kbth-hubact{grid-area:bar;justify-self:stretch;align-self:stretch;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)) 0;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.kbth-go,.kbth-undo,.kbth-yours{padding:0 14px}
+.kbth-hubnote{padding:0 14px 8px;text-align:center}
+.kbth-stage{gap:6px;padding:8px 8px 6px}
+.kbth-screens button{min-height:32px;padding:0 11px}
+}
+/* A low phone keeps the room for the drawing: no group titles, smaller cards. */
+@media (max-width:760px) and (max-height:700px){
+.kbth-hub .kbth-tlab{display:none}
+.kbth-hub .kbth-tcard{width:68px;font-size:12px}
+.kbth-hub .kbth-tlist{padding-top:6px;padding-bottom:6px}
+.kbth-hub .kbth-habout{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+.kbth-hub .kbth-devs{margin-top:2px}
+.kbth-hub .kbth-devs button{min-height:30px}
+.kbth-hub .kbth-screens button{min-height:28px}
+}
+@media (min-width:761px) and (max-width:1100px){
+.kbth-hubhd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name act" "devs devs" "note note"}
+.kbth-devs{justify-self:start}
+}
+
+/* « Personnaliser »: the same two columns; whole styles and six folded rows on the side, the drawing beside. */
+.kbth-hub[data-kb="theme-custom"][data-theme-picked]{max-width:none}
+.kbth-pe button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbth-pe [data-kb="theme-actions-open"] path{stroke-width:3.4}
+.kbth-pe-styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px;padding:2px}
+.kbth-pe-sty{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;padding:0;border:0;border-radius:10px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:center;cursor:pointer}
+.kbth-pe-sty i{display:flex;height:42px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden}
+.kbth-pe-sty u{width:36%;text-decoration:none}
+.kbth-pe-sty s{display:flex;flex:1;flex-direction:column;justify-content:flex-end;text-decoration:none}
+.kbth-pe-sty em{display:block;height:38%}
+.kbth-pe-sty span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-sty[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-pe-sty[aria-pressed="true"] i{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-pe-sty.is-add i{align-items:center;justify-content:center;border-style:dashed;color:var(--dsw-alias-label-primary)}
+.kbth-pe-rows{border:1px solid var(--dsw-alias-border-l2);border-radius:14px;overflow:hidden}
+.kbth-pe-row+.kbth-pe-row{border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-pe-rh{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 12px 0 14px;border:0;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.kbth-pe .kbth-pe-rh:focus-visible{outline-offset:-3px}
+.kbth-pe-rh:hover,.kbth-pe-rh[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}
+.kbth-pe-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-rh .kbth-pe-lab{font-weight:600}
+.kbth-pe-val{display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.kbth-pe-rh>svg{flex:none;color:var(--dsw-alias-label-secondary);transition:transform .15s}
+.kbth-pe-rh[aria-expanded="true"]>svg{transform:rotate(180deg)}
+.kbth-pe-rb{padding:2px 14px 14px}
+.kbth-pe-dot{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round}
+.kbth-pe-dots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px;padding:3px 0}
+.kbth-pe-dots button{width:100%;max-width:36px;aspect-ratio:1;padding:0;border:0;border-radius:50%;corner-shape:round;cursor:pointer}
+/* Eight in a row: the phone's smallest button size for Settings would push the row out, and the phone plugin would then stack it one under the other. */
+.kbth-pe .kbth-pe-dots button{min-width:0;min-height:0}
+.kbth-pe .kbth-pe-dots button[aria-pressed="true"]{outline:3px solid var(--dsw-alias-label-primary);outline-offset:2px}
+.kbth-pe-seg{display:flex;flex-wrap:wrap;gap:6px}
+.kbth-pe-seg+.kbth-pe-seg{margin-top:9px}
+.kbth-pe-seg button{min-height:34px;padding:0 13px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.kbth-pe-seg button[aria-pressed="true"]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
+.kbth-pe-walls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:2px}
+.kbth-pe-walls button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:0;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer}
+.kbth-pe-walls i{display:block;height:40px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px}
+.kbth-pe-walls span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbth-pe-walls button[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbth-pe-walls button[aria-pressed="true"] i{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-pe-line{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:0;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+/* The whole line is the switch, and already tall: without these two, the wider tap area a phone adds around every switch hangs on a far box and covers the page. */
+.kbth-pe-line{position:relative}
+/* The settings of a phone screen: one framed list, a switch on its line, a few choices under their name. */
+.kbth-pe-sets{margin-bottom:6px}
+.kbth-pe-sets>*+*{border-top:1px solid var(--dsw-alias-border-l1)}
+.kbth-pe-sets>.kbth-pe-set{box-sizing:border-box;min-height:52px;padding:8px 12px 8px 14px;border-radius:0;font-weight:600}
+.kbth-pe-set.is-choice{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;font-size:14px}
+.kbth-pe-set.is-choice b{font-weight:600}
+.kbth-pe-set .kbth-pe-seg{gap:5px}
+.kbth-pe-set .kbth-pe-seg button{padding:0 10px}
+.kbth-pe-here{margin-top:14px}
+.kbth-pe .kbth-pe-line::before{content:none}
+.kbth-pe-line>.kbth-pv-ic{color:var(--dsw-alias-label-secondary)}
+.kbth-pe-line>i{position:relative;flex:none;width:44px;height:26px;border-radius:99px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-label-primary) 28%,transparent)}
+.kbth-pe-line>i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;corner-shape:round;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:inset-inline-start .15s}
+.kbth-pe-line[aria-checked="true"]>i{background:var(--kybernos-accent,var(--dsw-alias-brand-primary))}
+.kbth-pe-line[aria-checked="true"]>i::after{inset-inline-start:21px}
+.kbth-pe-line:disabled{opacity:.5;cursor:default}
+.kbth-pe-none{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kbth-pe .kbth-pe-more{min-height:42px;margin-top:6px;font-size:14px}
+.kbth-pe .kbth-hubtop{position:relative}
+.kbth-pe-pop{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));inset-inline-end:18px;z-index:5;display:flex;flex-direction:column;min-width:224px;padding:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 16px 40px rgba(0,0,0,.28)}
+.kbth-pe-pop button{display:flex;align-items:center;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.kbth-pe-pop button:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 9%,transparent)}
+.kbth-pe-pop button:disabled{opacity:.4;cursor:default}
+.kbth-pe-pop hr{margin:4px 8px;border:0;border-top:1px solid var(--dsw-alias-border-l2)}
+.kbth-pe-veil{display:none}
+.kbth-pe-done{min-height:42px;padding:0 20px;border:0;border-radius:12px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+/* A part of the drawing under the pointer: its outline and the pencil with the row it opens (the innermost part only). */
+.kbth-pv [data-zone]{position:relative;cursor:pointer}
+.kbth-pv [data-zone]:hover:not(:has([data-zone]:hover)){outline:2px dashed var(--pv-acc);outline-offset:-3px}
+.kbth-pv [data-zone]:hover:not(:has([data-zone]:hover))::after{content:attr(data-pen);position:absolute;top:6px;right:6px;z-index:3;padding:3px 9px;border-radius:99px;background:var(--pv-acc);color:var(--pv-on);font-family:var(--pv-font);font-size:12px;font-weight:600;letter-spacing:0;line-height:1.4;white-space:nowrap}
+/* The title is a single line: its pencil sits above it, not on its words. */
+.kbth-pv [data-zone="letters"]:hover:not(:has([data-zone]:hover)){outline-offset:6px}
+.kbth-pv [data-zone="letters"]:hover:not(:has([data-zone]:hover))::after{top:auto;bottom:calc(100% + 12px);right:-6px}
+@media (min-width:761px){
+.kbth-hub[data-kb="theme-custom"]{grid-template-areas:"top bar" "list stage" "list stage"}
+}
+@media (max-width:760px){
+.kbth-hub[data-kb="theme-custom"]{grid-template-areas:"top top" "devs devs" "stage stage" "note note" "list list" "list list"}
+.kbth-hub[data-kb="theme-custom"]>.kbth-tlist{display:block;max-height:38vh;max-height:38dvh;overflow-x:hidden;overflow-y:auto;padding:4px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.kbth-pe .kbth-hubact{display:none}
+/* The actions come up from the bottom, over everything else. */
+.kbth-pe .kbth-hubtop{position:static}
+.kbth-pe-veil{display:block;position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.5)}
+.kbth-pe-pop{position:fixed;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));inset-inline:8px;min-width:0;padding:8px;border-radius:18px}
+.kbth-pe-pop button{min-height:46px;font-size:15.5px}
+}
+
 /* A single column: the side preview was removed (it was of no use). */
 .kbth-page{display:grid;grid-template-columns:1fr;gap:22px;max-width:720px;align-items:start}
 .kbth-main{display:flex;flex-direction:column;gap:22px;min-width:0}
@@ -3293,7 +3800,7 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
    Appearance section of this page (same preference via themeSvc.setTheme):
    marked data-kbth-own by the observer below, it disappears — one single
    place sets the appearance. */
-[data-kbth-own="appearance"]{display:none}
+[data-kbth-own="appearance"]{display:none !important}
 .kbth-sec{display:flex;flex-direction:column;gap:12px}
 .kbth-sec-h{display:flex;flex-direction:column;gap:3px}
 .kbth-sec-t{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -3643,7 +4150,7 @@ body:not([data-ds-dark-theme]) .kbth-pill.ok{color:var(--dsw-alias-label-primary
    having to guess it or to redraw. Every ink exceeds 5:1 on layer 1 of its scheme (tested). */
 .kbth-gr-ok{--kbth-ink:#4ED17E}
 .kbth-gr-warn{--kbth-ink:#F7AD31}
-.kbth-gr-err{--kbth-ink:#F25A5A}
+.kbth-gr-err{--kbth-ink:#F56C6C}
 body:not([data-ds-dark-theme]) .kbth-gr-ok{--kbth-ink:#15803D}
 body:not([data-ds-dark-theme]) .kbth-gr-warn{--kbth-ink:#B45309}
 body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B91C1C}
@@ -3748,8 +4255,25 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-pr-rel{position:relative}
 .kbth-pr-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .kbth-pr-h{margin:0;font-size:15px;font-weight:700;color:var(--dsw-alias-label-primary)}
-.kbth-pr-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.kbth-pr-tile{position:relative;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+/* One row that slides. A tile is sized so that half of the next one stays in sight, which is what says « there is more »: four and a half, fewer when the row
+   is narrow. The 4 px of padding keep the focus ring and the « in use » ring from being cut by the scrolling box; the ⋯ menu is drawn beside the box, and the
+   z-index keeps it over the window below (sticky, 3). */
+.kbth-pr-slider{position:relative;z-index:4;min-width:0}
+/* the box that is measured holds the row only: a query container around the ⋯ menu would hold it in on the phone, where it rises from the bottom of the screen */
+.kbth-pr-box{container-type:inline-size}
+.kbth-pr-tiles{--kbth-pr-n:4;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - var(--kbth-pr-n) * 8px) / (var(--kbth-pr-n) + .5));gap:8px;margin:-4px;padding:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:4px;scrollbar-width:none}
+.kbth-pr-tiles::-webkit-scrollbar{display:none}
+@container (max-width:559px){.kbth-pr-tiles{--kbth-pr-n:3}}
+@container (max-width:439px){.kbth-pr-tiles{--kbth-pr-n:2}}
+@container (max-width:289px){.kbth-pr-tiles{--kbth-pr-n:1}}
+.kbth-pr-arrow{appearance:none;position:absolute;z-index:6;top:13px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--dsw-alias-border-l3);border-radius:50%;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 4px 12px rgba(0,0,0,.28);cursor:pointer}
+.kbth-pr-arrow.prev{inset-inline-start:2px}
+.kbth-pr-arrow.next{inset-inline-end:2px}
+.kbth-pr-arrow:hover{border-color:var(--dsw-alias-border-l4)}
+.kbth-pr-arrow:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+[dir="rtl"] .kbth-pr-arrow>svg{transform:scaleX(-1)}
+@media (hover:none) and (pointer:coarse){.kbth-pr-arrow{display:none}}
+.kbth-pr-tile{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;scroll-snap-align:start;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .kbth-pr-tile:hover{border-color:var(--dsw-alias-border-l4)}
 .kbth-pr-tile.use{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}
 .kbth-pr-btn{appearance:none;display:flex;flex-direction:column;width:100%;padding:0;border:0;border-radius:inherit;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer}
@@ -3765,12 +4289,15 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-pr-tm{display:flex;flex-wrap:wrap;gap:4px}
 .kbth-pr-src,.kbth-pr-chip{padding:0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .kbth-pr-src.mine{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-label-primary)}
-.kbth-pr-more{appearance:none;position:absolute;right:6px;top:62px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.kbth-pr-more{appearance:none;position:absolute;inset-inline-end:6px;top:62px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
 .kbth-pr-more:hover,.kbth-pr-more[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.kbth-pr-ov{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l4);border-radius:12px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+/* The rename box and the delete question lie over their tile, in the same cell: on a narrow tile they make it (and the row) taller instead of being cut. */
+.kbth-pr-tile>.kbth-pr-btn,.kbth-pr-tile>.kbth-pr-ov{grid-area:1/1}
+.kbth-pr-ov{z-index:7;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:10px;overflow-wrap:anywhere;border:1px solid var(--dsw-alias-border-l4);border-radius:12px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+.kbth-pr-ov>.kbth-in{box-sizing:border-box}
 .kbth-pr-row{display:flex;flex-wrap:wrap;gap:6px}
 .kbth-pop{position:absolute;z-index:30;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;min-width:190px;padding:5px;border:1px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 10px 28px rgba(0,0,0,.28)}
-.kbth-pr-tile>.kbth-pop{top:92px;right:6px}
+.kbth-pr-slider>.kbth-pop{top:0;left:0;right:auto}
 .kbth-pi{appearance:none;padding:7px 10px;border:0;border-radius:7px;background:none;font:inherit;font-size:13px;text-align:start;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbth-pi:hover,.kbth-pi:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
 .kbth-pi.dng{color:var(--dsw-alias-state-error-primary)}
@@ -3839,8 +4366,6 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 .kbth-adv-cols{grid-template-columns:minmax(0,1fr)}
 .kbth-adv-tabs{flex-direction:row;overflow-x:auto;overflow-y:hidden;position:static;padding-bottom:4px}
 .kbth-adv-tab{flex:0 0 auto}
-.kbth-pr-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-.kbth-pr-tile>.kbth-pop{left:6px;right:6px;min-width:0}
 .kbth-pr-strip{gap:8px 12px}
 .kbth-mr-names{grid-template-columns:minmax(0,1fr);padding-left:0}
 .kbth-mr-b{min-width:32px;height:32px}
@@ -4445,6 +4970,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         }
         return h('div', { className: 'kbth-mr', 'data-kb': 'theme-menu-rows' },
           locked ? h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-locked' }, kt('Ce menu est réglé par une application : tu peux seulement tout réafficher.', 'This menu is set by an app: you can only show every entry again.')) : null,
+          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Cowork.', 'The menu on screen is your theme’s. Changes made here apply to the Cowork theme.')),
           h('div', { className: 'kbth-mr-list', role: 'list' },
             view.map((v, i) => {
               const open = naming === v.id && !locked
@@ -5083,6 +5609,18 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const t = makeTheme(m, { acc: st.acc === undefined ? null : st.acc, ov: st.ov || {}, lvl: 0, cb: false, tint: 0, dom: '', sideTone: st.sideTone || 'auto' })
         return { bg: t.base, side: t.side, line: t.t4, accent: st.acc === undefined || st.acc === null ? t.brand : st.acc }
       }
+      /**
+       * Where the row of presets must stand, in pixels from its start, for tile number `i` to show whole: `at` when it already does. `step` is a tile and its
+       * gap, `full` the number of whole tiles in view; `lead` keeps the tile before `i` in sight. Every answer is the start of a tile (where the row snaps).
+       */
+      const presetRowAt = (i, at, step, full, lead) => {
+        if (i < 0 || !(step > 0)) return at
+        const first = i * step
+        const last = (i - full + 1) * step
+        if (at <= first + 1 && at >= last - 1) return at
+        if (lead) return Math.max(0, (i - 1) * step)
+        return Math.max(0, at > first ? first : last)
+      }
 
       function PresetsBlock(props) {
         const S = props.S
@@ -5100,7 +5638,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const menuIn = it.M && (it.kind === 'menu' || it.rec !== undefined) && (() => { const d = presetMenuOf(it); return menuSame(d === null || d === undefined || menuIsDefault(d, rows) ? null : d, curMenu) })()
           if (it.vibe !== undefined) return stVibeOn(S, it.vibe)
           if (it.A && !it.M) return it.rec !== undefined && S.skin === it.rec.id
-          if (!it.A && it.M) return menuIn === true
+          if (!it.A && it.M) return menuIsTheirs() && menuIn === true
           return it.rec !== undefined && S.skin === it.rec.id && menuIn === true
         }
         // The names in the strip: the appearance (a vibe, one of mine, a shipped style, or custom) and the menu (one that is listed, or custom).
@@ -5111,7 +5649,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const aMod = vibeNow === undefined && ((recNow !== null && settingsDirty(S, recNow.settings)) || (recNow === null && skinNow !== null && settingsDirty(S, skinSettings(skinNow))))
         const menuNow = lib.menu
         const mItem = items.filter((it) => !it.A && it.M).concat(items.filter((it) => it.A && it.M)).find((it) => { const d = presetMenuOf(it); return menuSame(d === null || d === undefined || menuIsDefault(d, rows) ? null : d, menuNow) })
-        const mName = mItem !== undefined ? mItem.name : kt('Menu personnalisé', 'Custom menu')
+        const mName = !menuIsTheirs() ? kt('Celui du thème', 'The theme’s') : (mItem !== undefined ? mItem.name : kt('Menu personnalisé', 'Custom menu'))
         const dotOf = (() => { const t = makeTheme(props.dark ? 'dark' : 'light', optsDe(S)); return 'radial-gradient(circle at 50% 50%,' + (S.acc === null ? t.brand : S.acc) + ' 0 4px,' + t.base + ' 4.5px 100%)' })()
 
         const open = (it) => {
@@ -5147,7 +5685,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const bars = it.M ? menuView(presetMenuOf(it) === undefined ? null : presetMenuOf(it), rows).filter((v) => v.shown).length : 0
           const pvMenu = it.M ? (presetMenuOf(it) === undefined ? null : presetMenuOf(it)) : undefined
           const chips = [it.A ? kt('Apparence', 'Appearance') : null, it.M ? kt('Menu', 'Menu') : null].filter((x) => x !== null)
-          const badge = it.src === 'mine' ? (it.rec.source === 'gallery' ? kt('Galerie', 'Gallery') : kt('Les miens', 'Mine')) : (it.src === 'template' ? kt('Modèle', 'Template') : kt('Livré', 'Built-in'))
+          const badge = it.src === 'mine' ? (it.rec.source === 'gallery' ? kt('Galerie', 'Gallery') : kt('Les miens', 'Mine')) : (it.src === 'template' ? kt('Thème ajouté', 'Added theme') : kt('Livré', 'Built-in'))
           const pv = () => props.preview(it.vibe !== undefined ? stVibePatch(it.vibe).state : (it.rec !== undefined && it.rec.settings !== undefined ? { skin: it.rec.id, ...it.rec.settings } : null), pvMenu)
           return h('div', { key: it.key, className: 'kbth-pr-tile' + (used ? ' use' : ''), 'data-kb': 'theme-preset', 'data-id': it.key, 'data-src': it.src },
             h('button', { type: 'button', className: 'kbth-pr-btn', 'data-kb': 'theme-preset-open', 'aria-label': kt('Appliquer ', 'Apply ') + it.name, onClick: () => open(it), onMouseEnter: pv, onFocus: pv, onMouseLeave: () => props.preview(null), onBlur: () => props.preview(null) },
@@ -5158,19 +5696,141 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
               h('span', { className: 'kbth-pr-tt' }, h('span', { className: 'kbth-pr-nm' }, it.name),
                 h('span', { className: 'kbth-pr-tm' }, h('span', { className: 'kbth-pr-src ' + (mine ? 'mine' : 'built') }, badge), chips.map((ch) => h('span', { key: ch, className: 'kbth-pr-chip' }, ch))))),
             h('button', { type: 'button', className: 'kbth-pr-more', 'data-kb': 'theme-preset-more', 'aria-label': kt('Plus pour ', 'More for ') + it.name, 'aria-haspopup': 'menu', 'aria-expanded': menuFor === it.key ? 'true' : 'false', onClick: () => setMenuFor(menuFor === it.key ? null : it.key) }, '…'),
-            menuFor === it.key ? h('div', { className: 'kbth-pop', role: 'menu', 'data-kb': 'theme-preset-menu' },
-              h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-apply', onClick: () => open(it) }, kt('Appliquer…', 'Apply…')),
-              !mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-dup', onClick: () => dup(it) }, kt('Dupliquer dans Les miens', 'Duplicate to Mine')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-rename', onClick: () => { setMenuFor(null); setRenaming({ id: it.id, text: it.name }) } }, kt('Renommer', 'Rename')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi', 'data-kb': 'theme-preset-export', onClick: () => exportOne(it) }, kt('Exporter en fichier', 'Export as a file')) : null,
-              mine ? h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi dng', 'data-kb': 'theme-preset-delete', onClick: () => { setMenuFor(null); setConfirming(it.id) } }, kt('Supprimer…', 'Delete…')) : null) : null,
             renaming !== null && renaming.id === it.id ? h('div', { className: 'kbth-pr-ov', 'data-kb': 'theme-preset-renaming' },
               h('input', { className: 'kbth-in', maxLength: PRESET_NAME_MAX, value: renaming.text, autoFocus: true, 'aria-label': kt('Nouveau nom', 'New name'), 'data-kb': 'theme-preset-rename-in', onInput: (e) => setRenaming({ id: it.id, text: e.target.value }), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); doRename() } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } } }),
               h('div', { className: 'kbth-pr-row' }, h('button', { type: 'button', className: 'kbth-btn kbth-ldpri', 'data-kb': 'theme-preset-rename-ok', onClick: doRename }, kt('Enregistrer', 'Save')), h('button', { type: 'button', className: 'kbth-btn', onClick: () => setRenaming(null) }, kt('Annuler', 'Cancel')))) : null,
             confirming === it.id ? h('div', { className: 'kbth-pr-ov', 'data-kb': 'theme-preset-confirm' },
-              h('span', null, kt('Supprimer « ' + it.name + ' » ?', 'Delete “' + it.name + '”?')),
+              // The role also keeps the phone's settings layout off this box: it turns « a text and its buttons » into a side-by-side row, which a tile has no room for.
+              h('span', { role: 'alert' }, kt('Supprimer « ' + it.name + ' » ?', 'Delete “' + it.name + '”?')),
               h('div', { className: 'kbth-pr-row' }, h('button', { type: 'button', className: 'kbth-btn kbth-danger kbth-gr-err', 'data-kb': 'theme-preset-delete-yes', onClick: () => { libRemove(it.id); setConfirming(null); props.say({ ok: true, text: kt('« ' + it.name + ' » supprimé.', '“' + it.name + '” deleted.') }) } }, kt('Supprimer', 'Delete')), h('button', { type: 'button', className: 'kbth-btn', onClick: () => setConfirming(null) }, kt('Garder', 'Keep')))) : null)
         }
+
+        // The row slides on its own (trackpad, touch, keyboard focus); two arrows serve the mouse, each drawn only while there is more on its side.
+        const rowRef = React.useRef(null)
+        const popRef = React.useRef(null)
+        const touched = React.useRef(false)          // the person has moved the row or picked a filter: it is not moved for them again
+        const filterWas = React.useRef(filter)
+        const endsWere = React.useRef('')
+        const [ends, setEnds] = React.useState({ prev: false, next: false })
+        const rowEnds = () => {
+          const el = rowRef.current
+          if (el === null) return
+          const at = Math.abs(el.scrollLeft)          // negative on a right-to-left page
+          const next = { prev: at > 2, next: at < el.scrollWidth - el.clientWidth - 2 }
+          const said = '' + next.prev + next.next
+          if (said !== endsWere.current) { endsWere.current = said; setEnds(next) }
+        }
+        const rowMeasure = () => {
+          const el = rowRef.current
+          const first = el === null ? null : el.firstElementChild
+          if (first === null || !(el.clientWidth > 0)) return null
+          const step = first.getBoundingClientRect().width + 8
+          return { el, step, full: Math.max(1, Math.floor(el.clientWidth / step)), dir: getComputedStyle(el).direction === 'rtl' ? -1 : 1 }
+        }
+        const rowShow = (i, lead) => {
+          const m = rowMeasure()
+          if (m === null) return
+          const at = Math.abs(m.el.scrollLeft)
+          const to = presetRowAt(i, at, m.step, m.full, lead)
+          if (to !== at) m.el.scrollLeft = m.dir * to
+        }
+        const rowPage = (way) => {
+          const m = rowMeasure()
+          if (m === null) return
+          touched.current = true
+          const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          m.el.scrollBy({ left: m.dir * way * m.full * m.step, behavior: calm ? 'auto' : 'smooth' })
+        }
+        const moreButton = () => (rowRef.current === null ? null : rowRef.current.querySelector('[data-kb="theme-preset-more"][aria-expanded="true"]'))
+        // The ⋯ menu stands beside the scrolling box (which would cut it), under its button; it follows the button and closes once that has slid away.
+        const placeMenu = () => {
+          const pop = popRef.current
+          const btn = moreButton()
+          if (pop === null || btn === null) return
+          const el = rowRef.current
+          const room = el.parentElement.clientWidth
+          const x = btn.parentElement.offsetLeft - el.scrollLeft + btn.offsetLeft
+          if (x + btn.offsetWidth <= 0 || x >= room) { setMenuFor(null); return }
+          const want = getComputedStyle(el).direction === 'rtl' ? x : x + btn.offsetWidth - pop.offsetWidth
+          pop.style.left = Math.round(Math.max(0, Math.min(want, room - pop.offsetWidth))) + 'px'
+          pop.style.top = Math.round(btn.parentElement.offsetTop + btn.offsetTop + btn.offsetHeight + 4) + 'px'
+        }
+        // The tile in use is in view when the page opens, also when the library arrives from disk or the row gets its width later. With two in use (an appearance
+        // and a menu) the appearance wins.
+        const usedLook = shown.findIndex((it) => it.A && inUse(it))
+        const usedAt = usedLook >= 0 ? usedLook : shown.findIndex(inUse)
+        const settle = React.useRef(null)
+        settle.current = () => { if (!touched.current) rowShow(usedAt, true); rowEnds(); placeMenu() }
+        React.useEffect(() => {
+          const el = rowRef.current
+          if (el === null || typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(() => { try { settle.current() } catch (e) { /* gone */ } })
+          seen.observe(el)
+          return () => { try { seen.disconnect() } catch (e) { /* gone */ } }
+        }, [])
+        React.useEffect(() => {
+          // A filter starts again at the beginning of the row.
+          if (filterWas.current !== filter) { filterWas.current = filter; touched.current = true; if (rowRef.current !== null) rowRef.current.scrollLeft = 0 }
+        }, [filter])
+        React.useEffect(() => { if (!touched.current) rowShow(usedAt, true) }, [usedAt])
+        React.useEffect(() => { rowEnds() })
+        // A name being typed or a deletion being asked is shown on a whole tile, also when it started on the half one.
+        const overId = renaming !== null ? renaming.id : confirming
+        React.useEffect(() => { if (overId !== null) rowShow(shown.findIndex((it) => it.id === overId && it.kind === 'rec'), false) }, [overId])
+        // The menu: its tile comes fully into view and the keyboard goes to its first line. Escape closes it (and nothing else) and goes back to ⋯; a press
+        // anywhere else closes it too (on the phone, that is the dimmed page behind it).
+        React.useEffect(() => {
+          if (menuFor === null) return undefined
+          rowShow(shown.findIndex((it) => it.key === menuFor), false)
+          placeMenu()
+          const first = popRef.current === null ? null : popRef.current.querySelector('button')
+          if (first !== null) first.focus({ preventScroll: true })
+          const key = (e) => {
+            if (e.key !== 'Escape') return
+            e.preventDefault(); e.stopPropagation()
+            const btn = moreButton()
+            if (btn !== null) btn.focus({ preventScroll: true })
+            setMenuFor(null)
+          }
+          const down = (e) => {
+            const t = e.target
+            if (popRef.current !== null && popRef.current.contains(t)) return
+            if (t.closest && t.closest('[data-kb="theme-preset-more"]')) return   // ⋯ opens and closes by itself
+            setMenuFor(null)
+          }
+          document.addEventListener('keydown', key, true)
+          document.addEventListener('mousedown', down, true)
+          return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', down, true) }
+        }, [menuFor])
+
+        const menuIt = shown.find((it) => it.key === menuFor)
+        const menuEl = menuIt === undefined ? null : (() => {
+          const mine = !presetBuiltin(menuIt)
+          const line = (kb, label, tap, danger) => h('button', { type: 'button', role: 'menuitem', className: 'kbth-pi' + (danger === true ? ' dng' : ''), 'data-kb': kb, onClick: tap }, label)
+          return h('div', { className: 'kbth-pop', role: 'menu', ref: popRef, 'aria-label': kt('Plus pour ', 'More for ') + menuIt.name, 'data-kb': 'theme-preset-menu', 'data-id': menuIt.key },
+            line('theme-preset-apply', kt('Appliquer…', 'Apply…'), () => open(menuIt)),
+            !mine ? line('theme-preset-dup', kt('Dupliquer dans Les miens', 'Duplicate to Mine'), () => dup(menuIt)) : null,
+            mine ? line('theme-preset-rename', kt('Renommer', 'Rename'), () => { setMenuFor(null); setRenaming({ id: menuIt.id, text: menuIt.name }) }) : null,
+            mine ? line('theme-preset-export', kt('Exporter en fichier', 'Export as a file'), () => exportOne(menuIt)) : null,
+            mine ? line('theme-preset-delete', kt('Supprimer…', 'Delete…'), () => { setMenuFor(null); setConfirming(menuIt.id) }, true) : null)
+        })()
+        const arrow = (way, on, label) => h('button', { type: 'button', className: 'kbth-pr-arrow ' + way, 'data-kb': 'theme-preset-' + way, hidden: !on, 'aria-label': label, title: label, onClick: () => rowPage(way === 'prev' ? -1 : 1) },
+          h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' }, h('path', { d: way === 'prev' ? 'M10 3.5 5.5 8l4.5 4.5' : 'M6 3.5 10.5 8 6 12.5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' })))
+        const byHand = () => { touched.current = true }
+        // A browser leaves a half-seen button where it is when the keyboard reaches it: its tile is slid in. Not for a mouse press, which would move the tile
+        // from under the pointer before the click lands.
+        const byKeyboard = (e) => {
+          const t = e.target
+          if (typeof t.matches !== 'function' || !t.matches(':focus-visible')) return
+          const el = rowRef.current
+          const own = t.closest('[data-kb="theme-preset"]')
+          if (el !== null && own !== null) rowShow(Array.prototype.indexOf.call(el.children, own), false)
+        }
+        const row = h('div', { className: 'kbth-pr-slider', 'data-kb': 'theme-preset-slider', hidden: shown.length === 0, onPointerDownCapture: byHand, onKeyDownCapture: byHand, onTouchStartCapture: byHand, onWheelCapture: (e) => { if (e.deltaX !== 0 || e.shiftKey) byHand() } },
+          arrow('prev', ends.prev, kt('Préréglages précédents', 'Previous presets')),
+          h('div', { className: 'kbth-pr-box' }, h('div', { className: 'kbth-pr-tiles', 'data-kb': 'theme-preset-list', ref: rowRef, onFocus: byKeyboard, onScroll: () => { rowEnds(); placeMenu() } }, shown.map(tile))),
+          arrow('next', ends.next, kt('Préréglages suivants', 'Next presets')),
+          menuEl)
 
         const strip = h('div', { className: 'kbth-pr-strip', 'data-kb': 'theme-strip' },
           h('div', { className: 'kbth-pr-sp' }, h('span', { className: 'kbth-pr-k' }, kt('Apparence', 'Appearance')), h('span', { className: 'kbth-pr-v', 'data-kb': 'theme-strip-a' }, h('i', { className: 'kbth-pr-dot', style: { background: dotOf } }), aName, aMod ? h('span', { className: 'kbth-tone kbth-tone-mod', 'data-kb': 'theme-modified' }, kt('modifié', 'modified')) : null)),
@@ -5189,13 +5849,13 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           props.note !== null && props.note !== undefined ? h('div', { className: props.note.ok ? 'kbth-ok kbth-gr-ok' : 'kbth-bad kbth-gr-err', role: 'status', 'data-kb': 'theme-note' }, props.note.text) : null,
           h('div', { className: 'kbth-pr-head' },
             h('h3', { className: 'kbth-pr-h' }, kt('Préréglages', 'Presets')),
-            seg({ label: kt('Afficher les préréglages', 'Show presets'), kb: 'theme-preset-filter', items: counts.map((f) => ({ id: f[0], label: f[1] + ' ' + f[2], on: filter === f[0], tap: () => setFilter(f[0]) })) }),
+            seg({ label: kt('Afficher les préréglages', 'Show presets'), kb: 'theme-preset-filter', items: counts.map((f) => ({ id: f[0], label: f[1] + ' ' + f[2], on: filter === f[0], tap: () => { setMenuFor(null); setFilter(f[0]) } })) }),
             h('span', { className: 'kbth-st-sp' }),
             h('button', { type: 'button', className: 'kbth-btn', 'data-kb': 'theme-surprise', onClick: props.surprise }, kt('Me surprendre', 'Surprise me')),
             h('button', { type: 'button', className: 'kbth-btn', 'data-kb': 'theme-open-gallery', onClick: () => props.openClassic('galerie') }, kt('Galerie', 'Gallery')),
             h('label', { className: 'kbth-btn', style: { cursor: 'pointer' } }, kt('Importer…', 'Import…'), h('input', { type: 'file', accept: '.json,application/json', 'data-kb': 'theme-import', style: { display: 'none' }, onChange: (e) => { const input = e.target; const f = input.files && input.files[0]; if (f) props.importFile(f); input.value = '' } }))),
           h('p', { className: 'kbth-hint' }, kt('Un préréglage est un réglage enregistré. Il peut changer l’apparence, le menu, ou les deux. Rien ne change tant que tu n’en choisis pas un.', 'A preset is a saved setup. It can change the appearance, the menu, or both. Nothing changes until you pick one.')),
-          h('div', { className: 'kbth-pr-tiles', 'data-kb': 'theme-preset-list' }, shown.map(tile)),
+          row,
           shown.length === 0 ? h('div', { className: 'kbth-empty' }, kt('Aucun préréglage ici : règle l’apparence ou le menu, puis « Enregistrer comme préréglage ».', 'No preset here yet: set the appearance or the menu, then “Save as preset”.')) : null)
       }
 
@@ -5228,8 +5888,13 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const trialRef = React.useRef(null)
         trialRef.current = trial
         const [exportFmt, setExportFmt] = React.useState('yaml')  // displayed export format (not stored)
-        const [advTab, setAdvTab] = React.useState('couleurs')   // open tab of the advanced editor
-        const [classicOpen, setClassicOpen] = React.useState(false) // the advanced editor sits folded under the window
+        // `props.start`: the tab « Personnaliser » asked for (its « Galerie de styles » and « Importer… »): the editor opens on it, unfolded and in view.
+        const [advTab, setAdvTab] = React.useState(props.start || 'couleurs')   // open tab of the advanced editor
+        const [classicOpen, setClassicOpen] = React.useState(props.start !== undefined) // the advanced editor sits folded under the window
+        React.useEffect(() => {
+          if (props.start === undefined) return
+          try { const el = document.querySelector('[data-kb="theme-classic"]'); if (el !== null) el.scrollIntoView({ block: 'start' }) } catch (e) { /* the page stays where it is */ }
+        }, [])
         // Undo: the looks before each change (the page's state and the animation store), at most 40; a burst of changes (a slider drag) is one step.
         const histRef = React.useRef([])
         const histAt = React.useRef(0)
@@ -5541,8 +6206,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             })),
           h('div', { style: { height: 12 } }),
           h('div', { className: 'kbth-sec-h' },
-            h('div', { className: 'kbth-sec-t' }, kt('Jetons de couleur', 'Color tokens')),
-            h('div', { className: 'kbth-sec-d' }, kt('Modifie un jeton pour le mode courant : le contraste est recalculé aussitôt.', 'Edit a token for the current mode: contrast is recalculated right away.'))),
+            h('div', { className: 'kbth-sec-t' }, kt('Couleurs en détail', 'Detailed colors')),
+            h('div', { className: 'kbth-sec-d' }, kt('Change une couleur du mode en cours : le contraste est recalculé aussitôt.', 'Change one color of the current mode: contrast is recalculated right away.'))),
           h('div', { className: 'kbth-row' },
             seg({ items: TOK_CATS.map((c) => ({ id: c.id, label: c.label, on: tokCat === c.id, tap: () => setTokCat(c.id) })) })),
           h('div', { className: 'kbth-sec-d', style: { marginTop: 4 } }, kt('Couleurs du thème', 'Theme colors')),
@@ -5646,8 +6311,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           toggle(kt('Pastilles d’état', 'Status pills'), S.wgSessions, () => commit({ wgSessions: !S.wgSessions }), kt('Enregistré, synchro, revue, mémoire, leçons.', 'Saved, sync, review, memory, lessons.')),
           toggle(kt('Changements', 'Changes'), S.wgChanges, () => commit({ wgChanges: !S.wgChanges }), kt('Où en est le travail de cette conversation.', 'Where the work of this chat stands.')),
           toggle(kt('Usage', 'Usage'), S.wgUsage, () => commit({ wgUsage: !S.wgUsage }), kt('Quelle part de ton forfait est utilisée, ou ce que coûte la session.', 'How much of your plan is used, or what the session costs.')),
-          sech(kt('Notifications', 'Notifications'), kt('Les bannières du système et la fenêtre flottante ne changent pas : elles se règlent dans Réglages › Widget.', 'System banners and the floating window do not change: they are set in Settings › Widget.')),
-          toggle(kt('Compteurs de notifications', 'Notification counters'), S.notifCounters === 'shown', () => commit({ notifCounters: S.notifCounters === 'shown' ? 'hidden' : 'shown' }), kt('Le nombre entre parenthèses dans le titre de l’onglet, et le badge sur l’icône de l’appli (Dock).', 'The number in brackets in the tab title, and the badge on the app icon (Dock).')))
+          // No Widget (it is « in development »): neither the counters, which it draws, nor the pointer to its Settings page.
+          widgetRuns() ? sech(kt('Notifications', 'Notifications'), kt('Les bannières du système et la fenêtre flottante ne changent pas : elles se règlent dans Réglages › Widget.', 'System banners and the floating window do not change: they are set in Settings › Widget.')) : null,
+          widgetRuns() ? toggle(kt('Compteurs de notifications', 'Notification counters'), S.notifCounters === 'shown', () => commit({ notifCounters: S.notifCounters === 'shown' ? 'hidden' : 'shown' }), kt('Le nombre entre parenthèses dans le titre de l’onglet, et le badge sur l’icône de l’appli (Dock).', 'The number in brackets in the tab title, and the badge on the app icon (Dock).')) : null)
 
         // Icons: one select; the nine entries drawn at rest and in colour.
         const advIcones = h('div', { className: 'kbth-sec', 'data-kb': 'theme-icons' },
@@ -5974,6 +6640,1032 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
 
       // ══════════════════════════════════════════════════════════════════════
+      // 5b. THE THEMES AT WORK — which one is on, choosing one, going back.
+      //
+      //   A theme is three things at once: the display (kybernos-mobile's seam `window.__KB_MODE__`), the look (this plugin's state) and the field of
+      //   work whose instruction Kaby follows (the core's /kybernos/onboarding). The display says which theme is on (<html> attributes). This block keeps
+      //   what the person had before a trade theme (their own look and field) and each trade's look as they left it, so leaving a trade gives theirs back.
+      //   A choice made elsewhere (the phone's sheet, ⌘K, the app) is picked up by `themesReconcile`.
+      // ══════════════════════════════════════════════════════════════════════
+      const THEME_KEY = 'kybernos.theme.active.v1'          // { v, id, own, looks, field, hidden? }
+      const THEME_UNDO_KEY = 'kybernos.theme.undo.v1'       // sessionStorage: survives the reload a change of display costs, not the tab
+      const THEME_REOPEN_KEY = 'kybernos.theme.reopen.v1'   // sessionStorage: come back to the Theme page after that reload
+      const FIELD_URL = '/kybernos/onboarding'
+      const THEME_LOOK_KEYS = Object.freeze(['skin'].concat(PRESET_GROUPS.colors, PRESET_GROUPS.font, PRESET_GROUPS.radius, PRESET_GROUPS.icons, PRESET_GROUPS.chat, PRESET_GROUPS.glass))
+      /** The part of a state that is a look (never an accessibility setting, never a layout one), as a copy. */
+      const lookOf = (S) => { const out = {}; THEME_LOOK_KEYS.forEach((k) => { out[k] = S[k] }); return JSON.parse(JSON.stringify(out)) }
+      /** Is this look the one Kybernos ships? Light or dark is left out: it follows the person's device. */
+      const lookUntouched = (S) => THEME_LOOK_KEYS.every((k) => k === 'mode' || JSON.stringify(S[k]) === JSON.stringify(DEF[k]))
+      /** The look a trade theme wears until the person changes it: Kybernos's own, with the theme's colours, letters and corners. */
+      const tradeLook = (t) => lookOf({ ...DEF, ...t.look, skin: 'custom' })
+      /** A stored look, checked like an imported file (known keys, valid values), or null. */
+      const lookClean = (raw) => {
+        const ok = sanitiserImport(raw)
+        if (ok === null) return null
+        const out = lookOf(DEF)
+        THEME_LOOK_KEYS.forEach((k) => { if (ok[k] !== undefined) out[k] = ok[k] })
+        return out
+      }
+      const fieldClean = (raw) => (raw !== null && typeof raw === 'object' && typeof raw.profil === 'string' && MENU_ID.test(raw.profil)
+        ? { profil: raw.profil, goals: Array.isArray(raw.goals) ? raw.goals.filter((g) => typeof g === 'string').slice(0, 20) : [] }
+        : null)
+      /** A stored list of menu rows put away: row ids only, once each, never one a menu cannot lose. */
+      const hiddenClean = (list) => (Array.isArray(list) ? Array.from(new Set(list.filter((x) => typeof x === 'string' && MENU_ID.test(x) && MENU_NEVER.indexOf(x) < 0))).slice(0, MENU_ENTRIES_MAX) : [])
+      /** The record out of any value, or null. `hidden` is there only when a short menu (Creator's, a trade's) lost a row. */
+      const themeParse = (r) => {
+        if (r === null || typeof r !== 'object' || themeById(r.id) === null) return null
+        const looks = {}
+        const hidden = {}
+        THEMES.forEach((t) => {
+          if (t.kind === 'trade' && r.looks !== null && typeof r.looks === 'object') {
+            const l = lookClean(r.looks[t.id])
+            if (l !== null) looks[t.id] = l
+          }
+          if ((t.kind === 'trade' || t.id === 'creator') && r.hidden !== null && typeof r.hidden === 'object') {
+            const list = hiddenClean(r.hidden[t.id])
+            if (list.length > 0) hidden[t.id] = list
+          }
+        })
+        const rec = { v: 1, id: r.id, own: lookClean(r.own), looks, field: fieldClean(r.field) }
+        if (Object.keys(hidden).length > 0) rec.hidden = hidden
+        return rec
+      }
+      const themeRead = () => { try { return themeParse(JSON.parse(localStorage.getItem(THEME_KEY) || 'null')) } catch (e) { return null } }
+      const themeWrite = (rec) => { try { localStorage.setItem(THEME_KEY, JSON.stringify(rec)); return true } catch (e) { return false } }
+      /** The rows the person put away from the short menu of theme `id`. */
+      const themeHidden = (id) => { const rec = themeRead(); return rec === null || rec.hidden === undefined || rec.hidden[id] === undefined ? [] : rec.hidden[id] }
+      /** Stores them and has the menus read the theme again. False when the browser would not keep them. */
+      const themeHide = (id, list) => {
+        const rec = themeRead() || { v: 1, id: activeThemeId(), own: null, looks: {}, field: null }
+        if (!themeWrite(themeParse({ ...rec, hidden: { ...(rec.hidden || {}), [id]: list } }))) return false
+        themeRefresh()
+        return true
+      }
+      const tabGet = (k) => { try { return JSON.parse(window.sessionStorage.getItem(k) || 'null') } catch (e) { return null } }
+      const tabSet = (k, v) => { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, JSON.stringify(v)) } catch (e) { /* no storage: no « Annuler » after a reload */ } }
+
+      const htmlAttr = (name) => { try { const v = document.documentElement.getAttribute(name); return typeof v === 'string' ? v : '' } catch (e) { return '' } }
+      /** The id of the theme on: what the display says on <html>, or, where no display seam runs, what was last chosen here. */
+      const activeThemeId = () => {
+        const mode = htmlAttr('data-kb-mode')
+        if (mode === '') { const r = themeRead(); return r === null ? 'cowork' : r.id }
+        if (htmlAttr('data-kb-mode-pref') === 'creator') return 'creator'
+        if (mode !== 'simple') return 'cowork'
+        const t = wornTrade()
+        return t !== null ? t.id : 'assistant'
+      }
+      /** Whether the menu on screen is the person's own: only Cowork shows it, every other theme puts its short menu up (`themeArrangement`). */
+      const menuIsTheirs = () => activeThemeId() === 'cowork'
+      /** The look on screen, with the light or dark preference the engine really holds (a person on « System » stays on it when the look comes back). */
+      const themeSnapshot = () => {
+        const look = lookOf(readState())
+        const nat = prefNative(seamCtx !== null && seamCtx !== undefined ? seamCtx.theme : null)
+        if (nat !== null) look.mode = nat
+        return look
+      }
+      /** Stores a look over the state and draws it (light or dark included: it is part of a theme's look). */
+      const themeWear = (look) => look === null || seamApply(seamCtx, look) === null
+
+      /** The field of work saved by the core: `{ profil, goals }` (profil null = none chosen), or null when it cannot be read. */
+      const fieldRead = async () => {
+        try {
+          const j = await (await fetch(FIELD_URL, { cache: 'no-store', credentials: 'same-origin' })).json()
+          if (j === null || typeof j !== 'object' || j.ok !== true) return null
+          return { profil: typeof j.domain === 'string' ? j.domain : null, goals: Array.isArray(j.goals) ? j.goals.filter((g) => typeof g === 'string') : [] }
+        } catch (e) { return null }
+      }
+      /** Saves the field of work Kaby follows. The person's own instruction, when they wrote one, is kept by the host. */
+      const fieldWrite = async (field) => {
+        try {
+          const r = await fetch(FIELD_URL, { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'domain', profil: field.profil, goals: field.goals }) })
+          const j = await r.json()
+          return j !== null && typeof j === 'object' && j.ok === true
+        } catch (e) { return false }
+      }
+
+      let themeBusy = false
+      let themeShown = ''
+      const themeSubs = new Set()
+      const themeTell = () => { themeSubs.forEach((f) => { try { f() } catch (e) { /* a page that is gone */ } }) }
+      /** Says on <html> which theme is on and whether it keeps the full start screen, and tells who listens when the theme moves. */
+      const themePublish = () => {
+        const t = themeById(activeThemeId())
+        try {
+          const root = document.documentElement
+          root.setAttribute('data-kb-theme-active', t.id)
+          root.setAttribute('data-kb-home', t.fullHome ? 'full' : 'simple')
+        } catch (e) { /* no page */ }
+        if (themeShown === t.id) return
+        themeShown = t.id
+        themeTell()
+        try { window.dispatchEvent(new CustomEvent('kb-theme-change')) } catch (e) { /* no events */ }
+      }
+      /** The menus and the page wording read the theme again. */
+      const themeRefresh = () => { ['kb-domain-reload', 'kb-locked-presets-ready', 'kb-menu-prefs-change'].forEach((n) => { try { window.dispatchEvent(new CustomEvent(n)) } catch (e) { /* no events */ } }) }
+      const modeSeamNow = () => { try { const m = window.__KB_MODE__; return m !== undefined && m !== null && typeof m.set === 'function' && typeof m.state === 'function' ? m : null } catch (e) { return null } }
+      /** Does moving the display to `t` draw the page again? (Between Assistant and a trade it does not.) */
+      const themeReloads = (m, t) => { try { const a = m.state(); const b = m.wouldBe(t.pref); return b.mode !== a.mode || (t.pref === 'creator') !== (a.pref === 'creator') } catch (e) { return false } }
+      /** Asks the display to follow; true when it did, or when no display seam runs here (the look and the field are then all a theme is).
+       *  `here`: the choice was made on the Theme page, which comes back after the reload this change may cost. A choice from elsewhere leaves the person where they were. */
+      const themeDisplay = async (t, here) => {
+        const m = modeSeamNow()
+        if (m === null) return true
+        if (here === true && themeReloads(m, t)) tabSet(THEME_REOPEN_KEY, true)
+        let ok = false
+        try { ok = (await m.set(t.pref, t.kind === 'trade' ? { theme: t.id } : undefined)) === true } catch (e) { ok = false }
+        if (!ok) tabSet(THEME_REOPEN_KEY, null)
+        return ok
+      }
+      /** The look `to` gets when it replaces `from`, or null when the one on screen stays (between two general themes). The preview draws the same one. */
+      const lookFor = (rec, from, to) => (to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null))
+      /**
+       * Everything but the display: the look being left is kept, the new one is worn, the field follows. Between two general themes nothing but the record moves.
+       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed.
+       */
+      const themeMove = async (rec, from, to) => {
+        if (from.kind === 'general') rec.own = themeSnapshot(); else rec.looks[from.id] = themeSnapshot()
+        const look = lookFor(rec, from, to)
+        if (!themeWear(look)) return { ok: false, field: true }
+        rec.id = to.id
+        let field = true
+        if (to.kind === 'trade') {
+          const cur = await fieldRead()
+          if (from.kind === 'general') rec.field = cur !== null ? fieldClean(cur) : null
+          field = await fieldWrite({ profil: to.pack, goals: cur !== null && cur.profil === to.pack ? cur.goals : [] })
+        } else if (from.kind === 'trade') field = await fieldWrite(rec.field || { profil: to.pack, goals: [] })
+        themeWrite(rec)
+        return { ok: true, field }
+      }
+      /** Chooses a theme. Answers `{ ok, id, field?, reason? }`; never throws. `opts.here`: chosen on the Theme page (see themeDisplay). */
+      const themeUse = async (id, opts) => {
+        const to = themeById(id)
+        if (to === null) return { ok: false, reason: 'unknown theme' }
+        if (themeBusy) return { ok: false, reason: 'busy' }
+        const from = themeById(activeThemeId())
+        if (from === to) return { ok: true, id, field: true }
+        themeBusy = true
+        themeTell()
+        try {
+          const rec = themeRead() || { v: 1, id: from.id, own: null, looks: {}, field: null }
+          const before = { id: from.id, look: themeSnapshot(), record: JSON.parse(JSON.stringify(rec)), field: from.kind === 'trade' || to.kind === 'trade' ? await fieldRead() : null }
+          const moved = await themeMove(rec, from, to)
+          if (!moved.ok) return { ok: false, reason: 'the page could not store the look' }
+          tabSet(THEME_UNDO_KEY, before)
+          if (!(await themeDisplay(to, opts !== undefined && opts !== null && opts.here === true))) {
+            // The display did not follow: the person keeps what they had, whole.
+            themeWear(before.look)
+            themeWrite({ ...before.record, id: from.id })
+            if (before.field !== null) await fieldWrite(fieldClean(before.field) || { profil: 'general', goals: [] })
+            tabSet(THEME_UNDO_KEY, null)
+            return { ok: false, reason: 'the display did not change' }
+          }
+          themeRefresh()
+          return { ok: true, id, field: moved.field }
+        } catch (e) { return { ok: false, reason: String(e !== null && e.message ? e.message : e) } } finally { themeBusy = false; themePublish(); themeTell() }
+      }
+      const themeCanUndo = () => { const u = tabGet(THEME_UNDO_KEY); return u !== null && typeof u === 'object' && themeById(u.id) !== null && lookClean(u.look) !== null }
+      /** « Annuler »: the theme, the look and the field as they were before the last choice. */
+      const themeUndo = async (opts) => {
+        if (!themeCanUndo()) return { ok: false, reason: 'nothing to undo' }
+        if (themeBusy) return { ok: false, reason: 'busy' }
+        const u = tabGet(THEME_UNDO_KEY)
+        const to = themeById(u.id)
+        const from = themeById(activeThemeId())
+        themeBusy = true
+        themeTell()
+        try {
+          if (!themeWear(lookClean(u.look))) return { ok: false, reason: 'the page could not store the look' }
+          themeWrite({ ...(themeParse(u.record) || { v: 1, own: null, looks: {}, field: null }), id: to.id })
+          let field = true
+          if (from.kind === 'trade' || to.kind === 'trade') field = await fieldWrite(fieldClean(u.field) || { profil: to.pack, goals: [] })
+          tabSet(THEME_UNDO_KEY, null)
+          if (!(await themeDisplay(to, opts !== undefined && opts !== null && opts.here === true))) return { ok: false, reason: 'the display did not change' }
+          themeRefresh()
+          return { ok: true, id: to.id, field }
+        } catch (e) { return { ok: false, reason: String(e !== null && e.message ? e.message : e) } } finally { themeBusy = false; themePublish(); themeTell() }
+      }
+      /** Picks up a choice made elsewhere (the phone's sheet, ⌘K, the app): the same look and field follow, the display is left as it is. */
+      const themesReconcile = async () => {
+        if (themeBusy) return
+        const now = themeById(activeThemeId())
+        const rec = themeRead()
+        if (rec !== null && rec.id === now.id) { themePublish(); return }
+        themeBusy = true
+        try {
+          if (rec === null) {
+            // A trade met for the first time on this page (a new origin: the phone's engine changes its port at every start) wears its look.
+            if (now.kind === 'trade' && lookUntouched(readState())) themeWear(tradeLook(now))
+            themeWrite({ v: 1, id: now.id, own: null, looks: {}, field: null })
+          } else if ((await themeMove(rec, themeById(rec.id), now)).ok) themeRefresh()
+        } catch (e) { try { console.warn('[kybernos-theme] theme not picked up:', e) } catch (e2) { /* no console */ } } finally { themeBusy = false; themePublish() }
+      }
+      /** After the reload a change of display costs: back on the Theme page, where « Annuler » is. Gives up quietly after 15 seconds. */
+      const themeReopen = () => {
+        if (tabGet(THEME_REOPEN_KEY) !== true) return
+        tabSet(THEME_REOPEN_KEY, null)
+        let tries = 0
+        const step = () => {
+          tries += 1
+          try {
+            const cell = document.querySelector('[class*="navList"] [data-kb-t="theme"]')
+            if (cell !== null) { cell.click(); return }
+            if (tries % 8 === 1 && document.querySelector('[class*="navList"]') === null && typeof window.__kbOpenDshSettings === 'function') window.__kbOpenDshSettings()
+          } catch (e) { /* the next try */ }
+          if (tries < 60) setTimeout(step, 250)
+        }
+        setTimeout(step, 800)
+      }
+      /** `window.__KB_THEMES__`: the one way another bundle reads the theme on, chooses one and hears of a change. */
+      const themesSeam = Object.freeze({
+        v: 1,
+        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name })),
+        active: () => { const t = themeById(activeThemeId()); return { id: t.id, kind: t.kind, name: themeWords(t.id).name, fullHome: t.fullHome } },
+        use: (id) => themeUse(id),
+        /** Whether taking `id` would draw the page again (false for an id with no theme, and where no display seam runs). */
+        reloads: (id) => { const t = themeById(id); const m = modeSeamNow(); return t !== null && m !== null && themeReloads(m, t) },
+        canUndo: () => themeCanUndo(),
+        undo: () => themeUndo(),
+        busy: () => themeBusy,
+        subscribe: (fn) => { themeSubs.add(fn); return () => { themeSubs.delete(fn) } }
+      })
+      /** Publishes the seam, takes in what the display already says and follows it. Returns what undoes it. */
+      const themesStart = () => {
+        try { window.__KB_THEMES__ = themesSeam } catch (e) { /* a frozen window */ }
+        const follow = () => { themesReconcile() }
+        try { window.addEventListener('kb-mode-change', follow) } catch (e) { /* no events */ }
+        follow()
+        try { themeReopen() } catch (e) { /* the page stays where it is */ }
+        return () => {
+          try { window.removeEventListener('kb-mode-change', follow) } catch (e) { /* gone */ }
+          try { if (window.__KB_THEMES__ === themesSeam) delete window.__KB_THEMES__ } catch (e) { /* gone */ }
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5c. THE DRAWN PREVIEW — what a theme looks like: the app on a computer and on a phone, drawn at their real size and scaled to the page.
+      //
+      //   Drawn, not photographed, so it follows the theme at once. What could drift from the app is taken from the app: the colours from the function
+      //   that paints it (makeTheme), the look from the rule that would wear it (lookFor), the menu from the arrangement that would apply
+      //   (themeArrangement), the row names and line icons from the menu's registry, the card drawings and their words from the core
+      //   (`window.__KB_NC_PREVIEW__`), a trade's first cards and examples from its pack (/kybernos/domains). test-themes.mjs holds these links.
+      //   Nothing in it is a control (aria-hidden): the pills under it change the screen, a click on a drawn row does the same.
+      // ══════════════════════════════════════════════════════════════════════
+      const PV_SIZE = Object.freeze({ computer: Object.freeze([1040, 716]), phone: Object.freeze([412, 822]) })
+      const PV_SCREENS = Object.freeze({ computer: Object.freeze(['start', 'chat']), phone: Object.freeze(['start', 'chat', 'menu', 'settings']) })
+      /** The app's own accent, lent by the core (`window.__KB_ACCENT__`), for a look that sets no colour of its own; null without the core. */
+      const pvAccent = () => { try { const a = window.__KB_ACCENT__; return a !== undefined && a !== null && typeof a.accent === 'string' && typeof a.onAccent === 'string' ? a : null } catch (e) { return null } }
+      /** Engine colours no theme sets, so the drawing shows them as the app does (read in the app, DSH 0.2.3-alpha.3): the ground behind a card
+       *  drawing and the person's bubble when the look gives none. The default dark look has its own (WARM_EXTRA). */
+      const PV_ENGINE = Object.freeze({ platform: Object.freeze({ dark: '#353638', light: '#F5F6F7' }), bubble: Object.freeze({ dark: '#2C2C2E', light: '#EDF3FE' }) })
+      /** The first cards of the start screen: the short one (six), Creator's and Cowork's full ones. A trade puts its pack's `home` ahead of the short ones. */
+      const PV_CARDS = Object.freeze(['doc', 'slides', 'sheet', 'image', 'game', 'website'])
+      const PV_CARDS_FULL = Object.freeze({
+        cowork: Object.freeze(['website', 'slides', 'doc', 'sheet', 'image', 'app', 'video', 'automation']),
+        creator: Object.freeze(['image', 'video', 'audio', 'model3d', 'slides', 'website', 'app', 'game'])
+      })
+      const PV_PRES_KEYS = Object.freeze(Array.from(new Set(PRES_TOKENS.map((t) => t[0]))))
+      const pvScreenName = (s) => ({ start: kt('Nouveau chat', 'New chat'), chat: kt('Discussion', 'Chat'), menu: 'Menu', settings: kt('Réglages', 'Settings') }[s])
+
+      /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies, less the rows put away (`hidden`, the stored ones when not said). */
+      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade', hidden === undefined ? themeHidden(t.id) : hidden))
+      const previewRows = (t) => menuView(themeArrangement(t), menuRows()).filter((r) => r.shown)
+      /** The state the page would be in on theme `t`: today's settings under the look that theme would wear. */
+      const previewState = (t) => {
+        const from = themeById(activeThemeId())
+        const look = t === from ? null : lookFor(themeRead() || { own: null, looks: {} }, from, t)
+        return { ...readState(), ...(look === null ? themeSnapshot() : look) }
+      }
+      /** The phone layout theme `t` shows: the person's own settings, else what the short display asks for. */
+      const previewPres = (t, S) => {
+        const asked = t.pref === 'complete' ? {} : lockedPresentation()
+        const out = {}
+        PV_PRES_KEYS.forEach((k) => { out[k] = presIsMine(S, k) ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
+        return out
+      }
+      /** The colours, letters and corners of a state, as the variables the drawing reads. */
+      const previewPaint = (S) => {
+        const dark = S.mode === 'dark' || (S.mode !== 'light' && schemeSombre(readState()))
+        const mode = dark ? 'dark' : 'light'
+        const T = makeTheme(mode, optsDe(S))
+        const plain = pvAccent()
+        const own = plain === null || accentsPropres(S).indexOf(mode) >= 0
+        // As the core's accent sheet does it: its orange as it is on the dark scheme, mixed 14 % toward black on the light one; a look's own brand lifted 10 % toward white on the dark one.
+        const acc = own ? (dark ? mix(T.acc, '#FFFFFF', 0.1) : T.acc) : (dark ? plain.accent : mix(plain.accent, '#000000', 0.14))
+        const bubble = bulleDe(S, T, dark)
+        const font = FONTS.find((f) => f.id === S.fontText) || FONTS[0]
+        const wall = WPS.find((w) => w.id === S.wp && w.id !== 'none') || null
+        const natural = estNaturel(S)
+        const warm = natural && dark
+        const onBrand = natural ? T.onBrand : (dark ? '#0F1115' : '#FFFFFF')
+        return {
+          dark,
+          wall: wall === null ? null : { background: wall.css, opacity: Math.max(0, Math.min(100, Number(S.wpVis))) / 100 },
+          vars: {
+            '--pv-base': T.base, '--pv-side': T.side, '--pv-card': T.input, '--pv-t1': T.t1, '--pv-t3': T.t3, '--pv-line': T.b2, '--pv-hov': T.hov,
+            // The app's accent (switches, chips, the suggestion); the « New chat » button wears the brand colour itself; « send » is the engine's blue.
+            '--pv-acc': acc, '--pv-on': own ? T.onAcc : plain.onAccent, '--pv-link': own ? T.accText : mix(acc, dark ? '#FFFFFF' : '#000000', dark ? 0.2 : 0.22),
+            '--pv-new': T.brand, '--pv-onnew': onBrand, '--pv-send': T.biz,
+            '--pv-bubble': bubble.bg !== null ? bubble.bg : (warm ? WARM_EXTRA['specific-bubble'] : PV_ENGINE.bubble[mode]), '--pv-bubble-ink': bubble.text !== null ? bubble.text : T.t1,
+            '--pv-font': font.stack, '--pv-rad': String(RADIUS_ECHELLE[S.radius] === undefined ? 1 : RADIUS_ECHELLE[S.radius]),
+            '--pv-msg': Math.max(12, Math.min(17, Math.round(Number(S.fs) || 15))) + 'px',
+            // The tokens the card drawings of the core read, for this theme and not for the page around it.
+            '--dsw-alias-bg-layer-1': T.l1, '--dsw-alias-bg-layer-3': T.l3, '--dsw-alias-bg-module-platform': warm ? WARM_EXTRA['alias-bg-module-platform'] : PV_ENGINE.platform[mode], '--dsw-alias-border-l2': T.b2,
+            '--dsw-alias-label-primary': T.t1, '--dsw-alias-label-primary-foreground': onBrand, '--kb8-acc': T.brand === T.t1 ? T.biz : T.brand
+          }
+        }
+      }
+
+      /** The domain packs, asked once (a refusal is not kept: the next look asks again). */
+      let packsKept = null
+      const packsLoad = async () => {
+        if (packsKept !== null) return packsKept
+        try {
+          const j = await (await fetch('/kybernos/domains', { cache: 'no-store', credentials: 'same-origin' })).json()
+          if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.packs)) packsKept = j.packs
+        } catch (e) { /* no pack: the drawing keeps its own examples */ }
+        return packsKept === null ? [] : packsKept
+      }
+      /** A pack's text in the page language, else English, else '' . */
+      const pvText = (v) => {
+        if (typeof v === 'string') return v
+        if (v === null || typeof v !== 'object') return ''
+        const l = lang(); const two = l === 'kybernos' ? 'fr' : String(l).slice(0, 2).toLowerCase()
+        return typeof v[two] === 'string' ? v[two] : (typeof v.en === 'string' ? v.en : '')
+      }
+      /** The invented exchange a theme's chat screen shows (a sample, never somebody's data). */
+      const pvTalk = (id) => {
+        const t = (q, intro, points, file, meta, chats) => ({ q, intro, points, file, meta, chats: chats === undefined ? [] : chats })
+        switch (id) {
+          case 'assistant': return t(kt('Résume ce document', 'Summarize this document'), kt('Voici l’essentiel :', 'Here is the gist:'), [kt('Le projet commence en mars.', 'The project starts in March.'), kt('Le budget prévu est de 2 000 €.', 'The planned budget is €2,000.'), kt('Deux points restent à confirmer.', 'Two points are still to confirm.')], kt('Résumé', 'Summary'), kt('Document · 1 page', 'Document · 1 page'), [kt('Idées pour l’anniversaire', 'Birthday ideas'), kt('Recette du soir', 'Tonight’s recipe'), kt('Lettre au propriétaire', 'Letter to the landlord')])
+          case 'cowork': return t(kt('Prépare le compte rendu de la réunion', 'Write up the meeting'), kt('Le compte rendu est prêt :', 'The write-up is ready:'), [kt('3 décisions prises.', '3 decisions made.'), kt('4 tâches à faire, avec un nom.', '4 tasks, each with a name.'), kt('Prochaine réunion jeudi.', 'Next meeting on Thursday.')], kt('Compte rendu', 'Minutes'), kt('Document · 2 pages', 'Document · 2 pages'), [kt('Budget du trimestre', 'Quarterly budget'), kt('Planning de l’équipe', 'Team schedule'), kt('Réponse au fournisseur', 'Reply to the supplier')])
+          case 'creator': return t(kt('Fais une affiche pour la fête du quartier', 'Make a poster for the street party'), kt('J’ai préparé deux affiches :', 'I made two posters:'), [kt('Une très colorée, pour les enfants.', 'A very colorful one, for the children.'), kt('Une sobre, pour les commerçants.', 'A quiet one, for the shopkeepers.')], kt('Affiches', 'Posters'), kt('Image · 2 versions', 'Image · 2 versions'), [kt('Logo du club de foot', 'Football club logo'), kt('Vidéo de présentation', 'Introduction video'), kt('Menu du restaurant', 'Restaurant menu')])
+          case 'edu': return t(kt('Prépare mon plan de révision', 'Plan my revision'), kt('Ton plan sur 3 semaines :', 'Your 3-week plan:'), [kt('Semaine 1 : maths, 4 séances courtes.', 'Week 1: maths, 4 short sessions.'), kt('Semaine 2 : histoire et français.', 'Week 2: history and French.'), kt('Semaine 3 : examens blancs.', 'Week 3: mock exams.')], kt('Planning de révision', 'Revision plan'), kt('Tableau · 3 semaines', 'Table · 3 weeks'))
+          case 'sante': return t(kt('Rédige le compte rendu', 'Write up the visit'), kt('Voici le brouillon :', 'Here is the draft:'), [kt('Motif : douleur au genou.', 'Reason: knee pain.'), kt('Examen : mouvements normaux.', 'Exam: normal movement.'), kt('Suite : contrôle dans 3 semaines.', 'Next: check-up in 3 weeks.')], kt('Compte rendu', 'Visit note'), kt('Document · 1 page', 'Document · 1 page'))
+          case 'immo': return t(kt('Réponds aux nouvelles demandes', 'Answer the new requests'), kt('3 réponses sont prêtes à relire :', '3 replies are ready to read:'), [kt('Appartement T3 : visite jeudi.', 'Two-bedroom flat: visit on Thursday.'), kt('Maison avec jardin : dossier demandé.', 'House with a garden: file requested.'), kt('Studio : déjà loué, autre choix proposé.', 'Studio: already let, another one offered.')], kt('Réponses', 'Replies'), kt('Brouillons · 3', 'Drafts · 3'))
+          case 'droit': return t(kt('Relis ce contrat', 'Review this contract'), kt('3 points à vérifier :', '3 points to check:'), [kt('Durée : le contrat se renouvelle seul.', 'Term: the contract renews by itself.'), kt('Pénalités : aucune limite.', 'Penalties: no limit.'), kt('Départ : préavis de 6 mois.', 'Leaving: 6 months’ notice.')], kt('Liste des risques', 'Risk list'), kt('Document · 2 pages', 'Document · 2 pages'))
+          case 'fin': return t(kt('Rapproche les comptes', 'Reconcile the accounts'), kt('2 écarts trouvés :', '2 gaps found:'), [kt('Virement du 4 : il manque.', 'Transfer of the 4th: missing.'), kt('Frais de banque : comptés deux fois.', 'Bank fees: counted twice.')], kt('Rapprochement', 'Reconciliation'), kt('Tableur · 2 onglets', 'Spreadsheet · 2 tabs'))
+          case 'com': return t(kt('Trie les demandes du jour', 'Sort today’s requests'), kt('12 demandes triées :', '12 requests sorted:'), [kt('3 urgentes (livraison).', '3 urgent (delivery).'), kt('7 questions simples.', '7 simple questions.'), kt('2 retours de produit.', '2 product returns.')], kt('Demandes du jour', 'Today’s requests'), kt('Tableau · 12 lignes', 'Table · 12 rows'))
+          case 'mkt': return t(kt('Écris les posts de la semaine', 'Write this week’s posts'), kt('Voici tes 3 posts :', 'Here are your 3 posts:'), [kt('Lundi : les coulisses.', 'Monday: behind the scenes.'), kt('Mercredi : l’avis d’un client.', 'Wednesday: a customer’s word.'), kt('Vendredi : l’offre de la semaine.', 'Friday: the offer of the week.')], kt('Les 3 posts', 'The 3 posts'), kt('Document · 1 page', 'Document · 1 page'))
+          case 'dev': return t(kt('Relis cette modification', 'Review this change'), kt('2 remarques :', '2 remarks:'), [kt('Il manque un test sur la connexion.', 'A sign-in test is missing.'), kt('Un nom de variable n’est pas clair.', 'One variable name is unclear.')], kt('Relecture', 'Review'), kt('Note · 2 points', 'Note · 2 points'))
+          case 'recrutement': return t(kt('Trie les candidatures', 'Sort the applications'), kt('Sur 14 CV :', 'Out of 14 CVs:'), [kt('4 correspondent bien.', '4 fit well.'), kt('6 sont à creuser.', '6 need a closer look.'), kt('4 sont hors sujet.', '4 are off the mark.')], kt('Tri des CV', 'CV sorting'), kt('Tableau · 14 lignes', 'Table · 14 rows'))
+          default: return t('', '', [], '', '')
+        }
+      }
+      /** What the drawing of theme `t` says: the exchange, the earlier chats, the suggestion (trades only) and the cards. A trade's come from its pack when it is here. */
+      const previewData = (t, packs) => {
+        const talk = pvTalk(t.id)
+        const pack = t.kind === 'trade' && Array.isArray(packs) ? (packs.find((p) => p !== null && typeof p === 'object' && p.id === t.pack) || null) : null
+        const goals = pack !== null && Array.isArray(pack.goals) ? pack.goals.filter((g) => g !== null && typeof g === 'object') : []
+        const starter = goals.length > 0 ? pvText(goals[0].starter) : ''
+        const titles = goals.slice(1, 4).map((g) => pvText(g.title)).filter((x) => x !== '')
+        const home = pack !== null && Array.isArray(pack.home) ? pack.home : []
+        const q = starter !== '' ? starter : talk.q
+        return {
+          ...talk,
+          q,
+          chats: titles.length > 0 ? titles : talk.chats,
+          suggestion: t.kind === 'trade' ? q : null,
+          cards: t.fullHome ? PV_CARDS_FULL[t.id].slice() : Array.from(new Set(home.concat(PV_CARDS))).slice(0, 6)
+        }
+      }
+
+      /** The icons of the drawing's own furniture (24 box, stroked). The menu rows wear the app's. */
+      const PV_ICONS = Object.freeze({
+        plus: 'M12 5v14M5 12h14', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', panel: 'M4 5h16v14H4zM9 5v14', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+        down: 'M6 9l6 6 6-6', up: 'M12 19V5M6 11l6-6 6 6', mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7',
+        dots: 'M5 12h.01M12 12h.01M19 12h.01', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', thumbUp: 'M7 11v9H4v-9zM7 11l4-7c2 0 2.5 1.5 2 3.5L12.500 10H18a2 2 0 0 1 2 2.4l-1.2 6a2 2 0 0 1-2 1.6H7', thumbDown: 'M17 13V4h3v9zM17 13l-4 7c-2 0-2.5-1.5-2-3.5l.5-2.5H6a2 2 0 0 1-2-2.4l1.2-6A2 2 0 0 1 7.200 4H17',
+        user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5', updown: 'M8 9l4-4 4 4M8 15l4 4 4-4', spark: 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z', folder: 'M3 6h6l2 2h10v11H3z',
+        menu: 'M4 7h16M4 12h16M4 17h10', back: 'M15 18l-6-6 6-6', doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'
+      })
+      const pvIc = (name, size) => h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: PV_ICONS[name] }))
+      /** The « standard mode » picture beside the folder: the app's own agents icon when the menu lends it. */
+      const pvAgents = () => { try { const f = window.__KB_MENU_CLASSIC__; const svg = typeof f === 'function' ? f('teams', 14) : null; if (typeof svg === 'string') return h('span', { className: 'kbth-pv-ic', dangerouslySetInnerHTML: { __html: svg } }) } catch (e) { /* none */ } return null }
+      const pvBrand = () => { try { const b = window.__KB_BRAND__; return b !== undefined && b !== null && typeof b === 'object' ? b : null } catch (e) { return null } }
+      const pvKit = () => { try { const k = window.__KB_NC_PREVIEW__; return k !== undefined && k !== null && k.v === 1 ? k : null } catch (e) { return null } }
+      const pvWord = (size) => { const b = pvBrand(); return b !== null && typeof b.Wordmark === 'function' ? h(b.Wordmark, { size }) : h('b', null, 'Kybernos') }
+      const pvMark = (height) => { const b = pvBrand(); return b !== null && typeof b.Mark === 'function' ? h(b.Mark, { height }) : null }
+      /** A menu row's icon as the app draws it: the theme's icon set, else the app's line icon, else a plain square (a plugin's row). */
+      const pvRowIcon = (S, row) => {
+        let svg = null
+        try {
+          if (row.icon !== null) {
+            if (S.iconSet !== 'classic') svg = iconSvg(S.iconSet, row.icon, false, 16)
+            if (svg === null && typeof window.__KB_MENU_CLASSIC__ === 'function') svg = window.__KB_MENU_CLASSIC__(row.icon, 16)
+          }
+        } catch (e) { svg = null }
+        return typeof svg === 'string' ? h('span', { className: 'kbth-pv-ic', dangerouslySetInnerHTML: { __html: svg } }) : h('span', { className: 'kbth-pv-ic is-plain' })
+      }
+      const pvCards = (ids) => {
+        const kit = pvKit()
+        if (kit === null) return []
+        return ids.map((id) => {
+          const art = kit.card(id)
+          return typeof art !== 'string' ? null : h('span', { key: id, className: 'kbth-pv-card', 'data-card': id }, h('span', { className: 'kb8-sl-stage kbth-pv-stage', dangerouslySetInnerHTML: { __html: art } }), h('b', null, kit.label(id)))
+        })
+      }
+      const pvNewChat = (zone) => h('div', { className: 'kbth-pv-new', 'data-go': 'start', ...zone }, h('i', null, pvIc('plus', 15)), kt('Nouveau chat', 'New chat'))
+      /** A part of the drawing « Personnaliser » opens a row from: the row's id, and the words of the pencil shown over it. Nothing on a drawing that only shows. */
+      const pvZone = (v, id) => (v.zones !== true ? {} : { 'data-zone': id, 'data-pen': '✎ ' + ({ menu: 'Menu', accent: kt('Couleur', 'Colour'), letters: kt('Lettres', 'Letters'), wall: kt('Arrière-plan', 'Background') }[id]) })
+      const pvRows = (S, rows) => rows.map((r) => h('span', { key: r.id, className: 'kbth-pv-nav', 'data-row': r.id }, pvRowIcon(S, r), h('span', null, r.name)))
+      const pvHistory = (t, d, screen, phone) => {
+        const times = [kt('18 h', '6 pm'), kt('14 h', '2 pm'), kt('hier', 'Sun'), kt('lun.', 'Mon')]
+        const folders = t.id === 'cowork'
+        return [
+          h('div', { key: 'sech', className: 'kbth-pv-sech' }, folders ? kt('Espaces de travail', 'Workspaces') : kt('Conversations', 'Chats')),
+          folders ? h('span', { key: 'fold', className: 'kbth-pv-nav is-fold' }, pvIc('folder', 16), h('span', null, kt('Mes documents', 'My documents'))) : null
+        ].concat([d.q].concat(d.chats).map((title, i) => h('span', { key: 'chat' + i, className: 'kbth-pv-nav is-chat' + (folders ? '' : ' is-flat') + (i === 0 && screen === 'chat' ? ' is-on' : ''), 'data-go': 'chat' },
+          h('span', null, title), phone ? pvIc('dots', 16) : h('small', null, times[i % times.length]))))
+      }
+      const pvAccount = () => h('div', { className: 'kbth-pv-acct' }, h('span', { className: 'kbth-pv-av' }, pvIc('user', 17)), h('span', null, h('b', null, 'Sacha'), h('small', null, kt('Mon compte', 'My account'))), pvIc('updown', 15))
+      const pvChoice = (t) => (t.fullHome ? 'deepseek-v4.1-flash' : kt('Choix de l’IA', 'AI choice'))
+      // The size of the person's messages follows their text size (`--pv-msg`): written on the element, it is a value computed per theme.
+      const pvWrite = (t, words, zone) => h('div', { className: 'kbth-pv-comp', ...zone }, h('span', { className: 'kbth-pv-ph', style: { fontSize: 'calc(var(--pv-msg) - 1px)' } }, words),
+        h('div', { className: 'kbth-pv-bar' }, h('span', { className: 'kbth-pv-round' }, pvIc('plus', 16)),
+          h('span', { className: 'kbth-pv-pick' }, pvIc('shield', 14), t.fullHome ? kt('Accès complet', 'Full access') : kt('Agit sans demander', 'Acts without asking'), pvIc('down', 14)),
+          h('span', { className: 'kbth-pv-grow' }), h('span', { className: 'kbth-pv-pick' }, pvChoice(t), pvIc('down', 14)), pvIc('mic', 17),
+          h('span', { className: 'kbth-pv-round is-send' }, pvIc('up', 16))))
+      const pvSuggestion = (d) => (d.suggestion === null ? null : h('span', { className: 'kbth-pv-sugg', 'data-go': 'chat' }, pvIc('spark', 15), h('span', null, d.suggestion)))
+      const pvMessages = (t, d, rating) => h('div', { className: 'kbth-pv-msgs', style: { fontSize: 'var(--pv-msg)' } },
+        h('div', { className: 'kbth-pv-me' }, d.q),
+        h('div', { className: 'kbth-pv-bot' }, h('p', null, d.intro), h('ul', null, d.points.map((p) => h('li', { key: p }, p)))),
+        h('div', { className: 'kbth-pv-file' }, h('i', null, pvIc(t.id === 'creator' ? 'image' : 'doc', 20)), h('span', null, h('b', null, d.file), h('small', null, d.meta))),
+        rating === 'stars' ? h('div', { className: 'kbth-pv-rate is-stars' }, '☆☆☆☆☆') : h('div', { className: 'kbth-pv-rate' }, pvIc('copy', 17), pvIc('thumbUp', 17), pvIc('thumbDown', 17)))
+
+      const pvComputer = (v) => {
+        const { t, d, S, rows, screen, paint } = v
+        const main = screen === 'chat'
+          ? [
+              h('div', { key: 'head', className: 'kbth-pv-chath' }, h('span', null, d.q), h('span', null, pvIc('share', 18), pvIc('dots', 18))),
+              h(React.Fragment, { key: 'msgs' }, pvMessages(t, d, 'thumbs')),
+              h('div', { key: 'under', className: 'kbth-pv-under' }, pvWrite(t, kt('Répondre…', 'Reply…'), pvZone(v, 'accent')))
+            ]
+          : h('div', { className: 'kbth-pv-start' },
+              h('div', { className: 'kbth-pv-hero', ...pvZone(v, 'letters') }, pvMark(38), t.fullHome ? kt('Les idées sont les bienvenues', 'Ideas are welcome') : kt('Que veux-tu faire ?', 'What do you want to do?')),
+              h('div', { className: 'kbth-pv-ctx' }, h('span', null, pvIc('folder', 14), kt('Mes documents', 'My documents'), pvIc('down', 14)), t.fullHome ? h('span', null, pvAgents(), kt('Mode standard', 'Standard mode'), pvIc('down', 14)) : null),
+              pvWrite(t, t.fullHome ? kt('Décris ce que tu veux construire…', 'Describe what you want to build…') : kt('Demande à Kaby', 'Ask Kaby'), pvZone(v, 'accent')),
+              pvSuggestion(d),
+              h('div', { className: 'kbth-pv-cards' + (t.fullHome ? ' is-all' : '') }, pvCards(d.cards)),
+              t.fullHome ? null : h('span', { className: 'kbth-pv-all' }, pvKit() === null ? kt('Tout voir', 'See all') : pvKit().seeAll()))
+        return h('div', { className: 'kbth-pv-pc' },
+          h('div', { className: 'kbth-pv-top' }, h('i'), h('i'), h('i')),
+          h('div', { className: 'kbth-pv-body' },
+            h('div', { className: 'kbth-pv-rail', ...pvZone(v, 'menu') },
+              h('div', { className: 'kbth-pv-logo' }, pvWord(19), h('span', { className: 'kbth-pv-grow' }), pvIc('search', 16), pvIc('panel', 16)),
+              pvNewChat(pvZone(v, 'accent')), pvRows(S, rows), pvHistory(t, d, screen, false), h('span', { className: 'kbth-pv-grow' }), pvAccount()),
+            h('div', { className: 'kbth-pv-main', ...pvZone(v, 'wall') }, paint.wall === null ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall }), main)))
+      }
+
+      const pvStatus = () => h('div', { className: 'kbth-pv-status' }, h('span', null, '9:41'), h('span', { className: 'kbth-pv-isle' }),
+        h('span', { className: 'kbth-pv-sig' },
+          h('svg', { viewBox: '0 0 18 12', width: 18, height: 12, fill: 'currentColor' }, [[0, 8, 4], [5, 5, 7], [10, 2.5, 9.5], [15, 0, 12]].map((r) => h('rect', { key: r[0], x: r[0], y: r[1], width: 3, height: r[2], rx: 1 }))),
+          h('svg', { viewBox: '0 0 26 12', width: 26, height: 12, fill: 'none', stroke: 'currentColor' }, h('rect', { x: 0.5, y: 0.5, width: 22, height: 11, rx: 3 }), h('rect', { x: 2.5, y: 2.5, width: 15, height: 7, rx: 1.5, fill: 'currentColor', stroke: 'none' }), h('path', { d: 'M24.500 4v4', strokeWidth: 2, strokeLinecap: 'round' }))))
+      const pvTop = (left, title, right) => h('div', { className: 'kbth-pv-mh' }, left, h('span', { className: 'kbth-pv-mt' }, title), right === undefined ? null : right)
+      const pvTap = (icon, go) => h('span', { className: 'kbth-pv-mhb', 'data-go': go }, pvIc(icon, 22))
+      const pvPhoneWrite = (t, words, large) => h('div', { className: 'kbth-pv-mcomp' + (large ? ' is-large' : '') }, h('span', { className: 'kbth-pv-ph' }, words),
+        h('div', { className: 'kbth-pv-bar' }, h('span', { className: 'kbth-pv-round' }, pvIc('plus', large ? 21 : 16)), h('span', { className: 'kbth-pv-grow' }), h('span', { className: 'kbth-pv-pick' }, pvChoice(t), pvIc('down', 14)), h('span', { className: 'kbth-pv-round is-send' }, pvIc('up', large ? 21 : 16))))
+      const pvSettings = (p) => {
+        const frame = 'kbth-pv-box' + (p.cardsFrame === 'flat' ? ' is-flat' : '')
+        const group = (name) => (p.groupTitles === 'shown' ? h('div', { className: 'kbth-pv-grp' }, name) : null)
+        const row = (title, desc, control) => h('div', { className: 'kbth-pv-mr' + (p.rowsLayout === 'stacked' ? ' is-stacked' : '') },
+          h('span', null, h('b', null, title, desc !== '' && p.rowsDescription === 'info' ? h('span', { className: 'kbth-pv-info' }, 'i') : null), desc !== '' && p.rowsDescription === 'below' ? h('small', null, desc) : null), control)
+        const link = (title) => h('div', { key: title, className: 'kbth-pv-mr' }, h('b', null, title), h('span', { className: 'kbth-pv-go' }, '›'))
+        const chip = (x) => h('span', { className: 'kbth-pv-chip' + (p.chipsStyle === 'plain' ? ' is-plain' : '') }, x)
+        const tabs = [kt('Profil', 'Profile'), kt('Voix', 'Voice'), kt('Mémoire', 'Memory')]
+        return h('div', { className: 'kbth-pv-set' },
+          h('div', { className: 'kbth-pv-prof' }, h('span', { className: 'kbth-pv-av' }, pvIc('user', 20)), h('span', null, h('b', null, 'Sacha'), h('small', null, kt('Mon compte', 'My account')))),
+          group('Kaby'),
+          p.tabsNav === 'tabs' ? h('div', { className: 'kbth-pv-tabs' }, tabs.map((x, i) => h('span', { key: x, className: i === 0 ? 'is-on' : undefined }, x))) : h('div', { className: frame }, tabs.map(link)),
+          h('div', { className: frame },
+            row(kt('Voix de Kaby', 'Kaby’s voice'), kt('Pour lire les réponses à voix haute.', 'To read answers aloud.'), chip('Claire')),
+            row(kt('Réponses courtes', 'Short answers'), kt('Kaby va droit au but.', 'Kaby gets to the point.'), h('span', { className: 'kbth-pv-sw' })),
+            row(kt('Langue', 'Language'), '', chip(kt('Français', 'English')))),
+          group(kt('Application', 'App')),
+          h('div', { className: frame }, [kt('Thème', 'Theme'), kt('Utilisation', 'Usage'), kt('À propos', 'About')].map(link)))
+      }
+      const pvPhone = (v) => {
+        const { t, d, S, rows, screen, paint, pres } = v
+        const kit = pvKit()
+        // A wallpaper shows where the app's main area is see-through: the start screen and a chat, not the menu nor Settings.
+        const wall = paint.wall === null || (screen !== 'start' && screen !== 'chat') ? null : h('span', { className: 'kbth-pv-wall', style: paint.wall })
+        let body
+        if (screen === 'chat') {
+          body = h(React.Fragment, null, pvTop(pvTap('menu', 'menu'), d.q, pvTap('dots', 'chat')), h('div', { className: 'kbth-pv-mchat' }, pvMessages(t, d, pres.rating), pvPhoneWrite(t, kt('Répondre…', 'Reply…'), false)))
+        } else if (screen === 'menu') {
+          body = h('div', { className: 'kbth-pv-drawer' + (pres.drawerSize === 'large' ? ' is-large' : '') },
+            h('div', { className: 'kbth-pv-logo' }, pvWord(24), h('span', { className: 'kbth-pv-grow' }), pvIc('search', 22), pvIc('panel', 22)),
+            pvNewChat(),
+            h('div', { className: 'kbth-pv-list' }, pvRows(S, rows),
+              pres.drawerPanels === 'shown' ? [kt('Tâches d’automatisation', 'Automation tasks'), kt('Revue de code', 'Code review')].map((x) => h('span', { key: x, className: 'kbth-pv-nav is-panel' }, h('span', { className: 'kbth-pv-ic is-plain' }), h('span', null, x))) : null,
+              pvHistory(t, d, screen, true)),
+            pvAccount())
+        } else if (screen === 'settings') {
+          body = h(React.Fragment, null, pvTop(pvTap('back', 'menu'), kt('Réglages', 'Settings'), h('span', { className: 'kbth-pv-help is-' + pres.helpButton }, h('i', null, '?'), pres.helpButton === 'named' ? kt('Aide', 'Help') : null)), pvSettings(pres))
+        } else {
+          const cards = pres.newChatCards === 'hidden' ? null : h(React.Fragment, null,
+            h('span', { className: 'kbth-pv-mall' }, kit === null ? kt('Tout voir', 'See all') : kit.seeAll()),
+            h('div', { className: pres.newChatCards === 'grid' ? 'kbth-pv-grid' : 'kbth-pv-slider' }, pvCards(d.cards.slice(0, pres.newChatCards === 'grid' ? 6 : 4))))
+          body = h(React.Fragment, null, pvTop(pvTap('menu', 'menu'), kt('Nouveau chat', 'New chat')),
+            h('div', { className: 'kbth-pv-mstart' }, h('div', { className: 'kbth-pv-hero' }, pvMark(29), kit === null ? kt('Par où commencer ?', 'Where to start?') : kit.phoneTitle()),
+              pvSuggestion(d), cards, pvPhoneWrite(t, kt('Demande à Kaby', 'Ask Kaby'), pres.composerSize === 'large')))
+        }
+        return h('div', { className: 'kbth-pv-mob' }, h('div', { className: 'kbth-pv-scr' + (screen === 'menu' ? ' is-menu' : '') }, wall, pvStatus(), body, h('span', { className: 'kbth-pv-home' })))
+      }
+
+      /** The room a side screen needs to be worth drawing, and the gap it leaves to the phone, in pixels of the page. */
+      const PV_PEEK_MIN = 90
+      const PV_PEEK_GAP = 34
+      /** The drawing of theme `theme` on `device`, at `screen`, scaled to the room it is given. With `onZone`, the computer drawing says which part was clicked.
+       *  Where there is room, the phone shows the screens before and after beside it, dimmed: a click brings one forward. */
+      function ThemePreview (props) {
+        const { theme: t, device, screen } = props
+        const box = React.useRef(null)
+        const [scale, setScale] = React.useState(null)
+        const [room, setRoom] = React.useState(0)
+        const [packs, setPacks] = React.useState(() => packsKept || [])
+        React.useEffect(() => {
+          let on = true
+          packsLoad().then((p) => { if (on) setPacks(p) })
+          return () => { on = false }
+        }, [])
+        const [w, ht] = PV_SIZE[device]
+        React.useEffect(() => {
+          const el = box.current
+          if (el === null) return undefined
+          const fit = () => { if (el.clientWidth > 0 && el.clientHeight > 0) { setScale(Math.min(1, (el.clientWidth - 4) / w, (el.clientHeight - 4) / ht)); setRoom(el.clientWidth) } }
+          fit()
+          if (typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(fit)
+          seen.observe(el)
+          return () => seen.disconnect()
+        }, [w, ht])
+        const S = previewState(t)
+        const paint = previewPaint(S)
+        const zones = typeof props.onZone === 'function'
+        const v = { t, d: previewData(t, packs), S, rows: previewRows(t), screen, paint, zones, pres: device === 'phone' ? previewPres(t, S) : null }
+        if (v.pres !== null) paint.vars['--pv-msg'] = ({ compact: 15, standard: 16.5, large: 19, xlarge: 21.5 }[v.pres.messageSize] || 16.5) + 'px'
+        const go = (e) => {
+          const at = (mark) => (e.target && typeof e.target.closest === 'function' ? e.target.closest('[' + mark + ']') : null)
+          const zone = zones ? at('data-zone') : null
+          if (zone !== null) { props.onZone(zone.getAttribute('data-zone')); return }
+          const el = at('data-go')
+          if (el !== null) props.onScreen(el.getAttribute('data-go'))
+        }
+        const k = scale === null ? 1 : scale
+        const side = (room - w * k) / 2 - PV_PEEK_GAP
+        const sideScale = k * 0.84
+        // Drawn only: the screen switch under the drawing is the way for a keyboard.
+        const peek = (where, step) => {
+          const other = PV_SCREENS[device][PV_SCREENS[device].indexOf(screen) + step]
+          if (device !== 'phone' || scale === null || other === undefined || side < PV_PEEK_MIN) return null
+          return h('div', { className: 'kbth-pvpeek is-' + where, 'data-kb': 'theme-peek', 'data-id': other, 'aria-hidden': 'true', title: pvScreenName(other), onClick: () => props.onScreen(other), style: { width: Math.round(Math.min(side, w * sideScale)) + 'px', height: Math.round(ht * sideScale) + 'px' } },
+            h('div', { className: 'kbth-pv', style: { ...paint.vars, width: w + 'px', height: ht + 'px', transform: 'scale(' + sideScale + ')' } }, pvPhone({ ...v, screen: other })))
+        }
+        return h('div', { className: 'kbth-pvbox', ref: box },
+          peek('before', -1),
+          h('div', { className: 'kbth-pvsize', style: { width: Math.round(w * k) + 'px', height: Math.round(ht * k) + 'px', visibility: scale === null ? 'hidden' : 'visible' } },
+            h('div', { className: 'kbth-pv', 'data-kb': 'theme-preview', 'data-device': device, 'data-screen': screen, 'data-theme': t.id, 'data-scheme': paint.dark ? 'dark' : 'light', 'aria-hidden': 'true', onClick: go, style: { ...paint.vars, width: w + 'px', height: ht + 'px', transform: 'scale(' + k + ')' } },
+              device === 'phone' ? pvPhone(v) : pvComputer(v))),
+          peek('after', 1))
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5d. THE THEME PAGE — the twelve themes over the whole screen; « Personnaliser » changes the one on.
+      // ══════════════════════════════════════════════════════════════════════
+      const COVER_ROUTE = '/kybernos-theme/covers/'
+      const coverUrl = (id) => { try { return new URL(COVER_ROUTE.slice(1) + id + '.jpg', document.baseURI).pathname } catch (e) { return COVER_ROUTE + id + '.jpg' } }
+      const hubIcon = (d, size) => h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d }))
+      const HUB_BACK = 'M15 18l-6-6 6-6'
+      const HUB_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
+      const HUB_CHECK = 'M20 6L9 17l-5-5'
+      const HUB_PLUS = 'M12 5v14M5 12h14'
+      const HUB_DEVICES = Object.freeze([['computer', 'M3 4h18v12H3zM8 20h8M12 16v4'], ['phone', 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2']])
+      /** A narrow window shows the phone first: it is what the person holds. */
+      const hubFirstDevice = () => { try { return window.matchMedia('(max-width: 760px)').matches === true ? 'phone' : 'computer' } catch (e) { return 'computer' } }
+      /** The two switches around the drawing: which device it shows, and which screen. */
+      const hubDevices = (device, pick) => h('div', { className: 'kbth-devs', role: 'group', 'aria-label': kt('Appareil montré', 'Device shown') }, HUB_DEVICES.map(([id, d]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-device', 'data-id': id, 'aria-pressed': device === id ? 'true' : 'false', onClick: () => pick(id) }, hubIcon(d, 16), id === 'phone' ? kt('Téléphone', 'Phone') : kt('Ordinateur', 'Computer'))))
+      const hubScreens = (device, screen, pick) => h('div', { className: 'kbth-screens', role: 'group', 'aria-label': kt('Écran montré', 'Screen shown') }, PV_SCREENS[device].map((id) => h('button', { key: id, type: 'button', 'data-kb': 'theme-screen', 'data-id': id, 'aria-pressed': screen === id ? 'true' : 'false', onClick: () => pick(id) }, pvScreenName(id))))
+      /** The cell of Settings pressed before « Theme »: where « Réglages » goes back to. */
+      let settingsLast = ''
+      const rememberSettingsCell = (e) => {
+        try {
+          const c = e.target && typeof e.target.closest === 'function' ? e.target.closest('[class*="navList"] [data-kb-t]') : null
+          if (c !== null && c.getAttribute('data-kb-t') !== 'theme') settingsLast = c.getAttribute('data-kb-t')
+        } catch (err) { /* not a cell */ }
+      }
+      /** « Réglages »: the phone's own way back to the list when it shows one page; else the page the person came from, else the first one the menu shows. */
+      const settingsBack = () => {
+        try {
+          const modal = document.querySelector('[data-kbmob-page] [data-kbmob-backbtn]')
+          if (modal !== null && modal.getClientRects().length > 0) { modal.click(); return }
+          const cells = Array.from(document.querySelectorAll('[class*="navList"] [data-kb-t]')).filter((c) => c.getAttribute('data-kb-t') !== 'theme')
+          const shown = cells.filter((c) => c.getClientRects().length > 0)
+          const to = cells.find((c) => c.getAttribute('data-kb-t') === settingsLast) || shown[0] || cells[0]
+          if (to !== undefined) to.click()
+        } catch (e) { /* the settings menu is still there to click */ }
+      }
+
+      /** Scrolls the list itself (never the dialog around it) until the pressed card sits in its middle, along whichever way it overflows. */
+      const showInStrip = (list) => {
+        try {
+          const card = list === null ? null : list.querySelector('[aria-pressed="true"]')
+          if (card === null) return
+          const l = list.getBoundingClientRect()
+          const c = card.getBoundingClientRect()
+          if (c.left < l.left || c.right > l.right) list.scrollLeft += c.left - l.left - (l.width - c.width) / 2
+          if (c.top < l.top || c.bottom > l.bottom) list.scrollTop += c.top - l.top - (l.height - c.height) / 2
+        } catch (e) { /* the list stays where it is */ }
+      }
+
+      function ThemeHub (props) {
+        const [, bump] = React.useReducer((x) => x + 1, 0)
+        React.useEffect(() => themesSeam.subscribe(bump), [])
+        const active = themeById(activeThemeId())
+        const [picked, setPicked] = React.useState(null)
+        const [note, setNote] = React.useState('')
+        const [device, setDevice] = React.useState(hubFirstDevice)
+        const [wanted, setScreen] = React.useState('start')
+        const screen = PV_SCREENS[device].indexOf(wanted) >= 0 ? wanted : 'start'
+        const strip = React.useRef(null)
+        // The theme on may sit past the edge of the strip (a phone, a low window): bring it into view when the page opens, when the theme changes and when
+        // the list takes its size (a phone shows the page after drawing it).
+        React.useEffect(() => {
+          const list = strip.current
+          showInStrip(list)
+          if (list === null || typeof ResizeObserver !== 'function') return undefined
+          const seen = new ResizeObserver(() => showInStrip(list))
+          seen.observe(list)
+          return () => seen.disconnect()
+        }, [active.id])
+        const sel = themeById(picked) || active
+        const words = themeWords(sel.id)
+        const busy = themeBusy
+        const dark = schemeSombre(readState())
+        const kitSeam = (() => { try { const d = window.__KB_DOMAIN__; return d !== undefined && d !== null && typeof d.openKit === 'function' ? d : null } catch (e) { return null } })()
+        const said = (r) => setNote(r.ok !== true
+          ? kt('Le thème n’a pas changé. Réessaie.', 'The theme did not change. Try again.')
+          : (r.field === false ? kt('Les conseils à Kaby n’ont pas changé.', 'Kaby’s advice did not change.') : ''))
+        const choose = () => { setNote(''); themeUse(sel.id, { here: true }).then(said) }
+        const undo = () => { setNote(''); themeUndo({ here: true }).then((r) => { setPicked(null); said(r) }) }
+        const card = (t) => {
+          const w = themeWords(t.id)
+          return h('button', { key: t.id, type: 'button', className: 'kbth-tcard', 'aria-pressed': sel.id === t.id ? 'true' : 'false', 'aria-label': w.name + (active.id === t.id ? ' · ' + kt('Actif', 'In use') : ''), 'data-kb': 'theme-card', 'data-id': t.id, onClick: () => { setPicked(t.id); setNote('') } },
+            h('span', { className: 'kbth-tpic', style: t.look === undefined ? undefined : { background: t.look.acc } },
+              h('img', { src: coverUrl(t.id), alt: '', onError: (e) => { e.currentTarget.style.visibility = 'hidden' } }),
+              active.id === t.id ? h('span', { className: 'kbth-tbadge' }, hubIcon(HUB_CHECK, 11), kt('Actif', 'In use')) : null),
+            h('span', { className: 'kbth-tname' }, w.short))
+        }
+        const group = (kind, title) => h('div', { className: 'kbth-tgroup', role: 'group', 'aria-label': title },
+          h('h3', { className: 'kbth-tlab' }, title),
+          h('div', { className: 'kbth-tgrid' }, THEMES.filter((t) => t.kind === kind).map(card)))
+        const mine = sel.id === active.id
+        const main = !mine
+          ? h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-use', disabled: busy, onClick: choose }, busy ? kt('Un instant…', 'One moment…') : kt('Utiliser ce thème', 'Use this theme'))
+          : (sel.id === 'assistant'
+              ? h('span', { className: 'kbth-yours', 'data-kb': 'theme-yours' }, hubIcon(HUB_CHECK, 14), kt('Ton thème', 'Your theme'))
+              : h('button', { type: 'button', className: 'kbth-go', 'data-kb': 'theme-customize', disabled: busy, onClick: props.customize }, kt('Personnaliser', 'Customize')))
+        return h('div', { className: 'kbth-hub', 'data-kb': 'theme-hub', 'data-theme-picked': sel.id },
+          h('div', { className: 'kbth-hubtop' },
+            h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-back', onClick: settingsBack }, hubIcon(HUB_BACK, 16), kt('Réglages', 'Settings')),
+            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme')),
+            h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-dark', 'aria-pressed': dark ? 'true' : 'false', 'aria-label': kt('Mode sombre', 'Dark mode'), title: kt('Mode sombre', 'Dark mode'), onClick: () => { themeWear({ mode: dark ? 'light' : 'dark' }); bump() } }, hubIcon(HUB_MOON, 18))),
+          h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), group('trade', kt('Par métier', 'By trade'))),
+          h('div', { className: 'kbth-habout' },
+            h('b', null, words.name),
+            h('p', null, words.about),
+            kitSeam === null ? null : h('button', { type: 'button', className: 'kbth-kit', 'data-kb': 'theme-kit', onClick: () => { try { kitSeam.openKit(sel.pack) } catch (e) { setNote(kt('Le kit de départ ne s’ouvre pas. Réessaie.', 'The starter kit does not open. Try again.')) } } }, hubIcon(HUB_PLUS, 14), kt('Kit de départ', 'Starter kit'))),
+          h('div', { className: 'kbth-hubhd' },
+            h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name), mine ? null : h('span', { className: 'kbth-peek' }, kt('Aperçu', 'Preview'))), h('span', null, words.tag)),
+            hubDevices(device, setDevice),
+            h('div', { className: 'kbth-hubact' },
+              themeCanUndo() ? h('button', { type: 'button', className: 'kbth-undo', 'data-kb': 'theme-undo', disabled: busy, onClick: undo }, kt('Annuler', 'Undo')) : null,
+              main),
+            h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-note' }, note)),
+          h('div', { className: 'kbth-stage' },
+            h(ThemePreview, { theme: sel, device, screen, onScreen: setScreen }),
+            hubScreens(device, screen, setScreen)))
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // 5e. « PERSONNALISER » — the theme on, changed in place: whole styles, six folded rows and the drawn app, where a
+      //     click on a part opens its row. Every change is a setting of this page (`S`), the animation store or a menu,
+      //     so the editor behind « Plus de réglages » shows the same thing.
+      // ══════════════════════════════════════════════════════════════════════
+      /** The eight colours offered: [hex, French, English]. */
+      const PE_COLORS = Object.freeze([['#e5483b', 'Rouge', 'Red'], ['#c25e0a', 'Brique', 'Brick'], ['#f59e0b', 'Orange', 'Orange'], ['#1b7f76', 'Sarcelle', 'Teal'], ['#22c55e', 'Vert', 'Green'], ['#3b82f6', 'Bleu', 'Blue'], ['#6c4df6', 'Violet', 'Purple'], ['#c2255c', 'Framboise', 'Raspberry']])
+      /** The three corner shapes: [id, French value, English value, French button, English button]. */
+      const PE_SHAPES = Object.freeze([['sharp', 'Coins nets', 'Sharp corners', 'Nets', 'Sharp'], ['standard', 'Coins normaux', 'Regular corners', 'Normaux', 'Regular'], ['soft', 'Coins ronds', 'Round corners', 'Ronds', 'Round']])
+      /** The backgrounds offered here, under a short name (every one is in the editor); the one on is added when it is another. */
+      const PE_WALLS = Object.freeze([
+        { id: 'none', fr: 'Aucun', en: 'None' }, { id: 'carreaux', fr: 'Carreaux', en: 'Grid' }, { id: 'points', fr: 'Points', en: 'Dots' }, { id: 'peche', fr: 'Pêche', en: 'Peach' },
+        { id: 'menthe', fr: 'Menthe', en: 'Mint' }, { id: 'aurore', fr: 'Aurore', en: 'Aurora' }, { id: 'ocean', fr: 'Océan', en: 'Ocean' }, { id: 'iespace', fr: 'Espace', en: 'Space' }
+      ])
+      const peWallName = (id) => { const short = PE_WALLS.find((x) => x.id === id); if (short !== undefined) return kt(short.fr, short.en); const w = WPS.find((x) => x.id === id); return w === undefined ? id : w.name }
+      /** What a style of the editor also sets and one chosen here leaves alone: the person's text size and the pills under the message box. */
+      const PE_KEEPS = Object.freeze(['fs', 'wgSessions', 'wgChanges', 'wgUsage'])
+      /** A style as chosen here: its look and its waiting animation. */
+      const peStyle = (v) => { const p = stVibePatch(v); const state = { ...p.state }; PE_KEEPS.forEach((k) => { delete state[k] }); return { state, loop: p.loop } }
+      const peStyleOn = (S, v) => { const p = peStyle(v); return Object.keys(p.state).every((k) => settingText(S[k]) === settingText(p.state[k])) && ld.S.sel.length === 1 && ld.S.sel[0] === v.think && ld.S.pack === v.pack }
+      /** What a theme looks like before the person changes it: a trade's own look, else Kybernos's (light or dark then stays the person's). */
+      const peOwnLook = (t) => {
+        const look = t.kind === 'trade' ? tradeLook(t) : lookOf(DEF)
+        if (t.kind !== 'trade') delete look.mode
+        return look
+      }
+      /** Is the waiting animation one a style set (and not the person's own choice)? */
+      const peStyledLoop = () => ST_VIBES.some((v) => ld.S.sel.length === 1 && ld.S.sel[0] === v.think && ld.S.pack === v.pack)
+      /** Does state `S` still look like theme `t` came? */
+      const peIsOwn = (t, S) => {
+        const own = peOwnLook(t)
+        return Object.keys(own).every((k) => settingText(S[k]) === settingText(own[k])) && !peStyledLoop()
+      }
+      const peLoop = (loop) => { if (settingText({ sel: ld.S.sel, pack: ld.S.pack }) !== settingText({ sel: loop.sel, pack: loop.pack })) ldSet({ sel: loop.sel.slice(), pack: loop.pack }) }
+      /** The rows of theme `t`'s menu, each shown or not: Cowork's is the person's own menu; a short one is the theme's, less the rows the person put away. */
+      const peMenuRows = (t) => {
+        const rows = menuRows()
+        if (t.id === 'cowork') return menuView(lib.menu, rows)
+        const hidden = themeHidden(t.id)
+        return menuView(themeArrangement(t, []), rows).filter((r) => r.shown).map((r) => ({ ...r, shown: hidden.indexOf(r.id) < 0 }))
+      }
+      /** Shows or hides a menu row of theme `t`; false when the change could not be kept. */
+      const peShowRow = (t, id, shown) => {
+        if (t.id !== 'cowork') return themeHide(t.id, themeHidden(t.id).filter((x) => x !== id).concat(shown ? [] : [id]))
+        const next = menuEdit(lib.menu, menuRows(), (list) => { const x = list.find((y) => y.id === id); if (x !== undefined) x.shown = shown })
+        if (next !== undefined) menuUse(next)
+        return next !== undefined
+      }
+      /** Everything « Personnaliser » can change in the state: the look on screen (light or dark as the engine really holds it) and the text size. */
+      const peNow = () => ({ ...themeSnapshot(), fs: readState().fs })
+      const peUntouched = (t) => {
+        const now = peNow()
+        const S = readState()
+        return peIsOwn(t, now) && now.fs === DEF.fs && S.presMine.length === 0 && PRES_KEYS.every((k) => S[k] === DEF[k]) && (t.id === 'cowork' ? lib.menu === null : themeHidden(t.id).length === 0)
+      }
+      /** Everything one change here can move, as text: what « Annuler » puts back. */
+      const peSnapshot = (t) => JSON.stringify({ look: peNow(), pres: pePres(readState()), loop: { sel: ld.S.sel, pack: ld.S.pack }, menu: t.id === 'cowork' ? lib.menu : themeHidden(t.id) })
+      const peRestore = (t, text) => {
+        const was = JSON.parse(text)
+        if (!themeWear({ ...was.look, ...was.pres })) return false
+        peLoop(was.loop)
+        if (t.id !== 'cowork') return themeHide(t.id, was.menu)
+        menuUse(was.menu)
+        return true
+      }
+      /** The theme's own look and waiting animation again; with `all` (« Réinitialiser ») the usual text size, the usual phone settings and its whole menu too. A general theme says nothing
+       *  of light or dark: `mode`, the one the person last chose, comes back with it (a style tried in between set its own). */
+      const peWearOwn = (t, all, mode) => {
+        const look = peOwnLook(t)
+        if (look.mode === undefined && typeof mode === 'string') look.mode = mode
+        if (!themeWear(all === true ? { ...look, fs: DEF.fs, ...pePres(DEF) } : look)) return false
+        if (peStyledLoop()) peLoop(LD_DEF)
+        if (all !== true) return true
+        if (t.id !== 'cowork') return themeHide(t.id, [])
+        menuUse(null)
+        return true
+      }
+      /** « Me surprendre » here: a colour, light or dark, letters and corners, drawn among the ones offered. */
+      const peSurprise = () => {
+        const draw = (list) => list[Math.floor(Math.random() * list.length)]
+        return { skin: 'custom', ov: {}, acc: draw(PE_COLORS)[0], mode: draw(['light', 'dark']), fontText: draw(ST_FONTS)[0], radius: draw(PE_SHAPES)[0] }
+      }
+      /** The three tones a style tile shows (its side, its page and its accent), the ones the drawing of that look wears. */
+      const peTones = (look) => {
+        const v = previewPaint({ ...readState(), ...look }).vars
+        return { side: v['--pv-side'], base: v['--pv-base'], acc: v['--pv-acc'] }
+      }
+      /** The phone settings in plain words: a switch (`on` / `off` are the values it stores) or a few choices `[value, French, English]`. */
+      const PE_PRES = Object.freeze({
+        newChatCards: { fr: 'Cartes de départ', en: 'Starter cards', opts: [['slider', 'En ligne', 'In a row'], ['grid', 'Grille', 'Grid'], ['hidden', 'Cachées', 'Hidden']] },
+        composerSize: { fr: 'Grande zone pour écrire', en: 'Large message box', on: 'large', off: 'standard' },
+        messageSize: { fr: 'Taille du texte', en: 'Text size', opts: [['compact', 'Petit', 'Small'], ['standard', 'Moyen', 'Medium'], ['large', 'Grand', 'Large'], ['xlarge', 'Très grand', 'Very large']] },
+        rating: { fr: 'Noter une réponse', en: 'Rate an answer', opts: [['stars', 'Étoiles', 'Stars'], ['thumbs', 'Pouces', 'Thumbs']] },
+        drawerSize: { fr: 'Grand menu', en: 'Large menu', on: 'large', off: 'standard' },
+        drawerPanels: { fr: 'Lignes en plus', en: 'Extra rows', on: 'shown', off: 'hidden' },
+        rowsLayout: { fr: 'Valeur d’un réglage', en: 'A setting’s value', opts: [['stacked', 'Dessous', 'Below'], ['inline', 'À côté', 'Beside']] },
+        rowsDescription: { fr: 'Explications', en: 'Explanations', opts: [['below', 'Visibles', 'Shown'], ['info', 'Derrière « i »', 'Behind “i”']] },
+        helpButton: { fr: 'Bouton « ? »', en: '“?” button', opts: [['boxed', 'Carré', 'Square'], ['bare', 'Seul', 'Alone'], ['named', '« ? Aide »', '“? Help”']] },
+        tabsNav: { fr: 'Onglets de Kaby', en: 'Kaby’s tabs', opts: [['tabs', 'En haut', 'At the top'], ['list', 'En liste', 'As a list']] },
+        cardsFrame: { fr: 'Cadres autour des cartes', en: 'Frames around cards', on: 'boxed', off: 'flat' },
+        chipsStyle: { fr: 'Contour des pastilles', en: 'Outlined chips', on: 'pill', off: 'plain' },
+        groupTitles: { fr: 'Titres des groupes', en: 'Group titles', on: 'shown', off: 'hidden' }
+      })
+      /** The phone settings of state `S` as the person holds them: each value, and which ones they chose. */
+      const pePres = (S) => PRES_KEYS.reduce((out, k) => { out[k] = S[k]; return out }, { presMine: S.presMine.slice() })
+      /** One phone setting chosen here: kept as the person's own, so that it wins over what a display asks for, even at the usual value. */
+      const pePick = (k, value) => { const mine = readState().presMine; return themeWear({ [k]: value, presMine: PRES_KEYS.filter((x) => x === k || mine.indexOf(x) >= 0) }) }
+      const PE_DOTS = 'M5 12h.01M12 12h.01M19 12h.01'
+      const PE_DOWN = 'M6 9l6 6 6-6'
+
+      function ThemeCustom (props) {
+        const [, bump] = React.useReducer((x) => x + 1, 0)
+        React.useEffect(() => themesSeam.subscribe(bump), [])
+        React.useEffect(() => { lib.subs.add(bump); libPull(true); return () => { lib.subs.delete(bump) } }, [])
+        React.useEffect(() => {
+          const reg = menuRegistry()
+          if (reg === null || typeof reg.subscribe !== 'function') return undefined
+          let off = null
+          try { off = reg.subscribe(() => bump()) } catch (e) { off = null }
+          return () => { try { if (typeof off === 'function') off() } catch (e) { /* already detached */ } }
+        }, [])
+        const t = themeById(activeThemeId())
+        const [open, setOpen] = React.useState(null)
+        const [more, setMore] = React.useState(false)
+        const [note, setNote] = React.useState('')
+        const [device, setDevice] = React.useState(hubFirstDevice)
+        const [wanted, setScreen] = React.useState('start')
+        const screen = PV_SCREENS[device].indexOf(wanted) >= 0 ? wanted : 'start'
+        // The extra settings of the screen shown, unfolded or not: another screen starts folded.
+        const [rest, setRest] = React.useState(false)
+        const pickScreen = (id) => { setScreen(id); setRest(false) }
+        const history = React.useRef([])
+        // Light or dark as the person last chose it (here, or before coming): a style tried in between does not change it.
+        const ownMode = React.useRef(readState().mode)
+        const rowsBox = React.useRef(null)
+        // Assistant has nothing to change here: a choice made elsewhere sends the person back to the themes. Another theme starts a history of its own.
+        React.useEffect(() => { history.current = []; if (t.id === 'assistant') props.done() }, [t.id])
+        // A row opened from the drawing comes into view.
+        React.useEffect(() => {
+          if (open === null || rowsBox.current === null) return
+          const row = rowsBox.current.querySelector('[data-kb="theme-row"][data-id="' + open + '"]')
+          if (row !== null && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
+        }, [open])
+        // While the actions are open, Escape closes them and nothing else (not the Settings behind), and so does a press outside them. In a small window the veil
+        // closes them on the click that ends the tap, so that nothing under it is pressed by the same tap.
+        React.useEffect(() => {
+          if (!more) return undefined
+          const key = (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); setMore(false) }
+          const down = (e) => {
+            const to = e.target
+            if (to !== null && typeof to.closest === 'function' && to.closest('.kbth-pe-pop,.kbth-pe-veil,[data-kb="theme-actions-open"]') !== null) return
+            setMore(false)
+          }
+          document.addEventListener('keydown', key, true)
+          document.addEventListener('mousedown', down)
+          return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', down) }
+        }, [more])
+        const words = themeWords(t.id)
+        const S = readState()
+        const dark = S.mode === 'dark' || (S.mode !== 'light' && schemeSombre(S))
+        const own = peOwnLook(t)
+        const notKept = () => kt('Ce réglage n’a pas été gardé. Réessaie.', 'This setting was not kept. Try again.')
+        /** One change: made, then said (`done`) or said that it was not kept; remembered for « Annuler » only when it moved something. */
+        const step = (fn, done) => {
+          const before = peSnapshot(t)
+          const ok = fn() !== false
+          if (peSnapshot(t) !== before) {
+            history.current.push(before)
+            if (history.current.length > 40) history.current.shift()
+          }
+          setMore(false)
+          setNote(ok ? (done || '') : notKept())
+          bump()
+        }
+        const set = (patch) => step(() => seamApply(seamCtx, patch) === null)
+        const undo = () => {
+          const last = history.current.pop()
+          setMore(false)
+          if (last === undefined) return
+          const back = peRestore(t, last)
+          if (!back) history.current.push(last)
+          setNote(back ? kt('Dernier changement annulé', 'Last change undone') : notKept())
+          bump()
+        }
+        const style = (v) => step(() => { const p = peStyle(v); if (seamApply(seamCtx, p.state) !== null) return false; peLoop(p.loop); return true })
+        const keep = () => {
+          setMore(false)
+          const rec = libAdd(kt('Mon look', 'My look'), 'me', presetFromState(readState(), { font: true, radius: true, icons: true, chat: true, glass: true }))
+          setNote(rec === null
+            ? kt('Tes styles sont au maximum. Supprimes-en un dans « Plus de réglages ».', 'Your styles are full. Delete one under “More settings”.')
+            : kt('Look gardé sous « ' + rec.name + ' »', 'Look kept as “' + rec.name + '”'))
+          bump()
+        }
+
+        const pressed = (on) => (on ? 'true' : 'false')
+        const tile = (id, name, look, on, tap) => {
+          const tones = peTones(look)
+          return h('button', { key: id, type: 'button', className: 'kbth-pe-sty', 'data-kb': 'theme-style', 'data-id': id, 'aria-pressed': pressed(on), onClick: tap },
+            h('i', { 'aria-hidden': 'true' }, h('u', { style: { background: tones.side } }), h('s', { style: { background: tones.base } }, h('em', { style: { background: tones.acc } }))),
+            h('span', null, name))
+        }
+        const styles = h('div', { className: 'kbth-pe-styles', role: 'group', 'aria-label': 'Styles' },
+          tile('theme', kt('D’origine', 'Original'), own, peIsOwn(t, S), () => step(() => peWearOwn(t, false, ownMode.current))),
+          ST_VIBES.map((v) => tile(v.id, kt(v.fr, v.en).replace(/ \(.*\)$/, ''), peStyle(v).state, peStyleOn(S, v), () => style(v))),
+          h('button', { type: 'button', className: 'kbth-pe-sty is-add', 'data-kb': 'theme-keep', title: kt('Garder ce look', 'Keep this look'), onClick: keep }, h('i', { 'aria-hidden': 'true' }, hubIcon(HUB_PLUS, 18)), h('span', null, kt('Garder', 'Keep'))))
+
+        const seg = (items, current, tap) => h('div', { className: 'kbth-pe-seg' }, items.map(([id, label]) => h('button', { key: id, type: 'button', 'data-kb': 'theme-value', 'data-id': id, 'aria-pressed': pressed(id === current), onClick: () => tap(id) }, label)))
+        const row = (id, label, value, body) => h('div', { key: id, className: 'kbth-pe-row', 'data-kb': 'theme-row', 'data-id': id },
+          h('button', { type: 'button', className: 'kbth-pe-rh', 'aria-expanded': pressed(open === id), onClick: () => setOpen(open === id ? null : id) },
+            h('span', { className: 'kbth-pe-lab' }, label), h('span', { className: 'kbth-pe-val' }, value), hubIcon(PE_DOWN, 15)),
+          open === id ? h('div', { className: 'kbth-pe-rb' }, body()) : null)
+
+        const accent = (typeof S.acc === 'string' ? S.acc : peTones({}).acc).toLowerCase()
+        const colour = PE_COLORS.find((c) => c[0] === accent)
+        const colourName = settingText(S.acc) === settingText(own.acc) ? kt('Du thème', 'From the theme') : (colour !== undefined ? kt(colour[1], colour[2]) : kt('Autre', 'Other'))
+        const font = ST_FONTS.find((f) => f[0] === S.fontText)
+        const fontName = font !== undefined ? kt(font[1], font[2]) : (FONTS.find((f) => f.id === S.fontText) || FONTS[0]).name
+        const offered = PE_WALLS.map((w) => w.id)
+        const walls = offered.concat(offered.indexOf(S.wp) < 0 ? [S.wp] : []).map((id) => WPS.find((w) => w.id === id)).filter((w) => w !== undefined)
+        const menu = peMenuRows(t)
+        // « Nouveau chat » is always the first line of a menu: counted, and never put away.
+        const lines = 1 + menu.filter((r) => r.shown).length
+        const menuLine = (id, name, icon, shown, tap) => h('button', { key: id, type: 'button', className: 'kbth-pe-line', role: 'switch', 'data-kb': 'theme-menu-switch', 'data-id': id, 'aria-checked': pressed(shown), disabled: tap === null, onClick: tap === null ? undefined : tap }, icon, h('span', { className: 'kbth-pe-lab' }, name), h('i', { 'aria-hidden': 'true' }))
+        const shape = PE_SHAPES.find((x) => x[0] === S.radius) || PE_SHAPES[1]
+        const rows = h('div', { className: 'kbth-pe-rows', ref: rowsBox },
+          row('accent', kt('Couleur', 'Colour'), [h('i', { key: 'dot', className: 'kbth-pe-dot', style: { background: accent } }), colourName],
+            () => h('div', { className: 'kbth-pe-dots' }, PE_COLORS.map((c) => h('button', { key: c[0], type: 'button', 'data-kb': 'theme-value', 'data-id': c[0], style: { background: c[0] }, 'aria-label': kt(c[1], c[2]), title: kt(c[1], c[2]), 'aria-pressed': pressed(accent === c[0]), onClick: () => set({ acc: c[0] }) })))),
+          row('mode', kt('Clair ou sombre', 'Light or dark'), dark ? kt('Sombre', 'Dark') : kt('Clair', 'Light'),
+            () => seg([['light', kt('Clair', 'Light')], ['dark', kt('Sombre', 'Dark')]], dark ? 'dark' : 'light', (mode) => { ownMode.current = mode; set({ mode }) })),
+          row('letters', kt('Lettres', 'Letters'), fontName, () => [
+            h(React.Fragment, { key: 'font' }, seg(ST_FONTS.map((f) => [f[0], kt(f[1], f[2])]), S.fontText, (fontText) => set({ fontText }))),
+            device !== 'computer' ? null : h(React.Fragment, { key: 'size' }, seg(ST_SIZES.map((z) => [z[0], kt(z[2], z[3])]), ST_SIZE_ID(S.fs), (id) => set({ fs: ST_SIZES.find((z) => z[0] === id)[1] })))
+          ]),
+          row('wall', kt('Arrière-plan', 'Background'), peWallName(S.wp), () => h('div', { className: 'kbth-pe-walls' }, walls.map((w) => h('button', { key: w.id, type: 'button', 'data-kb': 'theme-value', 'data-id': w.id, 'aria-pressed': pressed(w.id === S.wp), onClick: () => set({ wp: w.id }) },
+            h('i', { 'aria-hidden': 'true', style: { background: w.id === 'none' ? peTones({}).base : w.css } }), h('span', null, peWallName(w.id)))))),
+          row('menu', 'Menu', lines + ' ' + (lines > 1 ? kt('lignes', 'rows') : kt('ligne', 'row')), () => [
+            menuLine('new-chat', kt('Nouveau chat', 'New chat'), h('span', { key: 'ic', className: 'kbth-pv-ic' }, pvIc('plus', 16)), true, null),
+            menu.map((r) => menuLine(r.id, r.name, h(React.Fragment, { key: 'ic' }, pvRowIcon(S, r)), r.shown, () => { step(() => peShowRow(t, r.id, !r.shown)); if (device === 'phone') pickScreen('menu') })),
+            menu.length > 0 ? null : h('p', { key: 'none', className: 'kbth-pe-none' }, kt('Les autres lignes apparaissent ici dès que Kybernos affiche son menu.', 'The other rows appear here as soon as Kybernos shows its menu.'))
+          ]),
+          row('shape', kt('Forme', 'Shape'), kt(shape[1], shape[2]), () => seg(PE_SHAPES.map((x) => [x[0], kt(x[3], x[4])]), S.radius, (radius) => set({ radius }))))
+
+        // Beside the phone: the settings of the screen shown, then the look, which is this device's (the phone keeps its own).
+        const onPhone = device === 'phone'
+        const pres = onPhone ? previewPres(t, S) : null
+        const presRow = (k) => {
+          const w = PE_PRES[k]
+          const label = kt(w.fr, w.en)
+          if (w.opts === undefined) {
+            const on = pres[k] === w.on
+            return h('button', { key: k, type: 'button', className: 'kbth-pe-line kbth-pe-set', role: 'switch', 'data-kb': 'theme-pres', 'data-id': k, 'aria-checked': pressed(on), onClick: () => step(() => pePick(k, on ? w.off : w.on)) }, h('span', { className: 'kbth-pe-lab' }, label), h('i', { 'aria-hidden': 'true' }))
+          }
+          return h('div', { key: k, className: 'kbth-pe-set is-choice', role: 'group', 'aria-label': label, 'data-kb': 'theme-pres', 'data-id': k }, h('b', null, label),
+            seg(w.opts.map((o) => [o[0], kt(o[1], o[2])]), pres[k], (value) => step(() => pePick(k, value))))
+        }
+        const here = PRES_SCREENS[screen]
+        const named = pvScreenName(screen)
+        const screenSettings = !onPhone ? null : [
+          h('h3', { key: 'title', className: 'kbth-tlab' }, kt('Écran « ' + named + ' »', '“' + named + '” screen')),
+          h('div', { key: 'rows', className: 'kbth-pe-rows kbth-pe-sets', 'data-kb': 'theme-screen-settings', 'data-id': screen }, here.keys.concat(rest ? here.rest : []).map(presRow)),
+          here.rest.length === 0 ? null : h('button', { key: 'more', type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-pres-rest', 'aria-expanded': pressed(rest), onClick: () => setRest(!rest) },
+            rest ? kt('− Moins', '− Less') : [h(React.Fragment, { key: 'plus' }, hubIcon(HUB_PLUS, 15)), kt(here.rest.length + ' autres réglages', here.rest.length + ' more settings')]),
+          h('h3', { key: 'device', className: 'kbth-tlab kbth-pe-here' }, kt('Sur cet appareil', 'On this device'))
+        ]
+
+        const item = (kb, label, tap, off) => h('button', { type: 'button', 'data-kb': kb, disabled: off === true, onClick: () => tap() }, label)
+        const veil = !more ? null : h('div', { className: 'kbth-pe-veil', 'aria-hidden': 'true', onClick: () => setMore(false) })
+        // A dialog and not a menu: the phone plugin turns every menu into a sheet of its own and takes the levels of the boxes around it away, so its header
+        // came over these Settings. A dialog is left where it is drawn, and Back still closes it (an Escape).
+        const pop = !more ? null : h('div', { className: 'kbth-pe-pop', role: 'dialog', 'aria-label': kt('Plus d’actions', 'More actions'), 'data-kb': 'theme-actions' },
+          onPhone ? null : item('theme-act-keep', kt('Garder ce look…', 'Keep this look…'), keep),
+          item('theme-act-undo', kt('Annuler', 'Undo'), undo, history.current.length === 0),
+          item('theme-act-reset', kt('Réinitialiser', 'Reset'), () => step(() => peWearOwn(t, true, ownMode.current), kt('Revenu au thème d’origine', 'Back to the original theme')), peUntouched(t)),
+          onPhone ? null : [
+            h('hr', { key: 'rule' }),
+            h(React.Fragment, { key: 'looks' },
+              item('theme-act-surprise', kt('Me surprendre', 'Surprise me'), () => step(() => seamApply(seamCtx, peSurprise()) === null)),
+              item('theme-act-gallery', kt('Galerie de styles', 'Style gallery'), () => props.openEditor('galerie')),
+              item('theme-act-import', kt('Importer…', 'Import…'), () => props.openEditor('partage')))
+          ])
+
+        return h('div', { className: 'kbth-hub kbth-pe', 'data-kb': 'theme-custom', 'data-theme-picked': t.id },
+          h('div', { className: 'kbth-hubtop' },
+            h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-custom-back', onClick: props.done }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
+            h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-actions-open', 'aria-haspopup': 'dialog', 'aria-expanded': pressed(more), 'aria-label': kt('Plus d’actions', 'More actions'), title: kt('Plus d’actions', 'More actions'), onClick: () => setMore(!more) }, hubIcon(PE_DOTS, 18)),
+            h('h2', { className: 'kbth-hubttl' }, kt('Personnaliser', 'Customize')),
+            veil, pop),
+          h('div', { className: 'kbth-tlist' },
+            onPhone ? [screenSettings, h(React.Fragment, { key: 'look' }, rows)] : [
+              h('h3', { key: 'title', className: 'kbth-tlab' }, 'Styles'),
+              h(React.Fragment, { key: 'look' }, styles, rows),
+              h('button', { key: 'more', type: 'button', className: 'kbth-kit kbth-pe-more', 'data-kb': 'theme-more-settings', onClick: () => props.openEditor() }, hubIcon(HUB_PLUS, 15), kt('Plus de réglages', 'More settings'))
+            ]),
+          h('div', { className: 'kbth-hubhd' },
+            h('div', { className: 'kbth-hubname' }, h('div', null, h('b', null, words.name)), h('span', null, words.tag)),
+            hubDevices(device, (id) => { setDevice(id); setOpen(null) }),
+            h('div', { className: 'kbth-hubact' }, h('button', { type: 'button', className: 'kbth-pe-done', 'data-kb': 'theme-custom-done', onClick: props.done }, kt('Terminé', 'Done'))),
+            h('p', { className: 'kbth-hubnote', role: 'status', 'data-kb': 'theme-custom-note' }, note)),
+          h('div', { className: 'kbth-stage' },
+            h(ThemePreview, { theme: t, device, screen, onScreen: pickScreen, onZone: device === 'computer' ? (zone) => { setMore(false); setOpen(zone) } : undefined }),
+            hubScreens(device, screen, pickScreen)))
+      }
+
+      /** Settings › Theme: the themes first, « Personnaliser » for the one on, and the editor (every setting) behind « Plus de réglages » and the settings search. */
+      function ThemeSection (props) {
+        // { page: 'hub' | 'custom' | 'editor', tab: the editor tab asked for }
+        const [view, setView] = React.useState({ page: 'hub' })
+        const go = (page, tab) => setView({ page, tab })
+        React.useEffect(() => {
+          const open = () => go('editor')
+          window.addEventListener('kb-theme-editor', open)
+          return () => window.removeEventListener('kb-theme-editor', open)
+        }, [])
+        if (view.page === 'hub') return h(ThemeHub, { customize: () => go('custom') })
+        if (view.page === 'custom') return h(ThemeCustom, { done: () => go('hub'), openEditor: (tab) => go('editor', typeof tab === 'string' ? tab : undefined) })
+        return h('div', { className: 'kbth-editor' },
+          h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-to-hub', onClick: () => go('hub') }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
+          h(Page, { ...props, start: view.tab }))
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
       // 6. MONTAGE.
       // ══════════════════════════════════════════════════════════════════════
 
@@ -5985,19 +7677,22 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         inject: ['slots', 'theme', 'locale'],
         // Read-only handles for test-client.mjs (same convention as kybernos-language).
         __test: {
-          makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY,
+          makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
           skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, TAB_W, TAB_H, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
-          appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, BOOT_ID,
+          appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,
           PRESET_FORMAT, PRESET_GROUPS, PRESET_KEYS, PRESET_LIMIT, PRESET_ID, LIB_KEY, lib, libClean, libRead, libWrite, libSet, libAdd, libPatch, libRemove, libPull, libFreeName, libNameTaken,
           gal, galTheme, galClean, galLoad, galRefresh, galInstalled, galInstall, galUpdate, galOnlineText, kbLang,
           presetSettings, presetRecord, presetFromState, presetFile, presetFromFileText, settingsDirty, skinSettings, groupsOf, fileSlug,
           ICON_ENTRIES, ICON_HUES, ICON_SETS, ICON_SET_IDS, iconInner, iconSvg, iconRegistry, appliquerIcones,
           optsDe, bulleDe, encreSur, BUBBLE_CHOICES, HEX_KEYS, Studio, StBoundary, ST_VIBES, ST_FONTS, ST_SIZES, ST_SPEEDS, ST_INKS, ST_ZONES, ST_RAND, stVibePatch, stLookKeys, stSurprise, stDshBubble,
           MENU_KEY, MENU_EVENT, MENU_SURFACES, menuSurfaceClean, menuHasContent, surfaceRows, surfaceView, surfaceEdit, menuSurfacesDefault, LOCKED_PRESETS, lockedMenu, menuClean, menuSame, menuUse, menuRegistry, menuRows, menuView, menuIsDefault, menuEdit, menuShowAll, menuFull, menuLines, menuLabelKey, MENU_BUILTINS, MENU_NEVER,
-          selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines,
+          selNav, segNav, KbSelect, MenuRows, SurfaceRows, MenuZones, seg, fontOptions, wallOptions, iconSetOptions, PresetsBlock, presetItems, presetRecItem, presetPlan, presetTicks, presetMenuOf, presetBuiltin, presetSwatch, presetAppearanceLines, presetRowAt,
           seamTemplate, seamTemplateMenu, seamApplyInput,
+          THEMES, themeById, themeWords, TRADE_ROWS, THEME_KEY, THEME_UNDO_KEY, THEME_REOPEN_KEY, THEME_LOOK_KEYS, lookOf, tradeLook, themeParse, activeThemeId, themeUse, themeUndo, themeCanUndo, themesReconcile, themesStart, themesSeam, ThemeHub, ThemeSection, publierSeam,
+          PV_SIZE, PV_SCREENS, PV_ENGINE, PV_CARDS, PV_CARDS_FULL, PV_PRES_KEYS, lookFor, themeArrangement, previewRows, previewState, previewPres, previewPaint, previewData, ThemePreview,
+          PRES_SCREENS, PRES_KEYS, PE_PRES, pePres, pePick, presIsMine, PE_COLORS, PE_SHAPES, PE_WALLS, PE_KEEPS, peStyle, peStyleOn, peOwnLook, peIsOwn, peMenuRows, peShowRow, peUntouched, peSnapshot, peRestore, peWearOwn, peSurprise, peTones, ThemeCustom, hiddenClean, themeRead, themeHidden, themeHide, themeWear,
         },
         apply(ctx) {
           // Tag macOS Electron host so hiddenInset traffic lights get clean top-left sidebar clearance.
@@ -6021,11 +7716,17 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           // (29/09) The “Appearance” block of General ▸ (DSH) is hidden: the
           // Appearance section of the Theme page sets the SAME preference through
           // themeSvc.setTheme — two places for one setting is one
-          // too many. The shell classes are hashed: we spot the block by
-          // its text (“Appearance” title + Light/Dark/System buttons) and we
-          // mark it data-kbth-own (the CSS rule above hides it).
+          // too many. The shell classes are hashed, but each keeps its own name
+          // (`<hash>_cubeRow`): the block is the parent of that row of three
+          // cubes, in every language; the English text is the fallback for an
+          // engine that names it otherwise. Marked data-kbth-own, the CSS rule
+          // above hides it.
           try {
             const marquer = () => {
+              document.querySelectorAll('[role="dialog"] [class*="cubeRow"]').forEach((row) => {
+                const d = row.parentElement
+                if (d !== null && d.getAttribute('data-kbth-own') === null && row.querySelectorAll('button[aria-pressed]').length === 3) d.setAttribute('data-kbth-own', 'appearance')
+              })
               document.querySelectorAll('[role="dialog"] div').forEach((d) => {
                 if (d.getAttribute('data-kbth-own') !== null) return
                 const t = d.textContent || ''
@@ -6038,6 +7739,26 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             const obs = new MutationObserver(() => { marquer() })
             obs.observe(document.body, { childList: true, subtree: true })
           } catch (e) { /* hors navigateur */ }
+          // The default font's files are declared first, whatever font is chosen (a browser downloads a file only when text uses it):
+          // the boot sheet that declares them too is removed as soon as the real layer is in.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => styles.insert(figtreeCss(figtreeBase())), 'kybernos-theme: Figtree faces')
+          } catch (e) {
+            try { console.error('[kybernos-theme] default font not declared', e) } catch (e2) { /* console indisponible */ }
+          }
+
+          // The default dark scheme (see warmCss), declared before the state applies: the boot sheet goes as soon as `data-kbth-warm` is set.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
+              ctx.effect(() => {
+                const off = styles.insert(warmCss())
+                return () => { try { document.documentElement.removeAttribute('data-kbth-warm') } catch (e) { /* not in a browser */ } if (typeof off === 'function') off() }
+              }, 'kybernos-theme: warm dark scheme')
+            }
+          } catch (e) {
+            try { console.error('[kybernos-theme] default dark scheme not declared', e) } catch (e2) { /* console indisponible */ }
+          }
+
           // The persisted state applies AS SOON AS ACTIVATED: when the page is
           // reloaded, the theme comes back before the user opens the settings
           // (v1 anti-flash — server-side injection will come in v2).
@@ -6095,6 +7816,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             try { console.error('[kybernos-theme] apply seam not published', e) } catch (e2) { /* console indisponible */ }
           }
 
+          // The themes: the seam the other bundles read, the display followed, the way back to the Theme page after a reload.
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => themesStart(), 'kybernos-theme: themes')
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => { document.addEventListener('click', rememberSettingsCell, true); return () => document.removeEventListener('click', rememberSettingsCell, true) }, 'kybernos-theme: remembers the settings page')
+          } catch (e) {
+            try { console.error('[kybernos-theme] themes not started', e) } catch (e2) { /* console indisponible */ }
+          }
+
           // The bottom-status animation: defensive end to end (a failure here does not touch DSH).
           try {
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => ldStart(ctx), 'kybernos-theme: thinking animation')
@@ -6105,7 +7834,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           if (ctx !== null && ctx !== undefined && ctx.slots !== null && ctx.slots !== undefined) {
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
               { name: 'settings.section', id: 'kybernos-theme', order: 1, label: kbthLabel('Thème', 'Theme') },
-              (props) => h(Page, { ...props, ctx }))), 'kybernos-theme: theme settings section')
+              (props) => h(ThemeSection, { ...props, ctx }))), 'kybernos-theme: theme settings section')
 
             ctx.effect(() => styles.insert(css), 'kybernos-theme: styles')
           }

@@ -1,5 +1,5 @@
 // The sidebar footer on a REAL page: ONE button (the profile row, or « Sign in / Sign up »), the menu it opens in both states, the links,
-// the Upgrade dialog with every state of « Subscribe », and DSH's account popover never showing.
+// where « Upgrade » and « See plans » lead, and DSH's account popover never showing.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-footer-live.mjs [--shots /tmp/shots] [--frozen]
 //   --frozen: a build whose plugins are frozen (docs/tests/soft-takeoff/plugins.json): the place of the Servers page, which is off there, is not checked
@@ -7,31 +7,35 @@
 // Background: the settings seat of DSH's sidebar renders the ACCOUNT launcher (slot `settings.launcher`); its trigger opens a popover
 // « Settings / Feedback / Sign in ». The footer used to click that trigger to reach Settings. Now the core plugin owns the seam
 // (`window.__kbOpenDshSettings`, plus a capture-phase guard on the launcher) and the footer is ours: packages/kybernos-plugin/client.js
-// (<kb-open-settings>) and packages/kybernos-cloud/client.js (CloudFoot, OffMenu, UserMenu, UpgradeDialog).
+// (<kb-open-settings>) and packages/kybernos-cloud/client.js (CloudFoot, OffMenu, UserMenu, PayPage).
 //
 // What is real: the DSH page, the sidebar footer, our menus, DSH's Settings dialog, its account launcher and popover, every click (CDP mouse
 // events), and for the not-connected scenes the host's status route. What is answered in the page (nothing leaves the machine, the device
-// token is never involved): the cloud status of the connected scenes, the pairing start/poll, the catalogue, the quote, the payment and
-// portal calls of the Upgrade dialog (the host routes themselves are proven by packages/kybernos-cloud/test-billing-proxy.mjs), the console
-// link, and `window.open` (recorded, never followed).
+// token is never involved): the cloud status of the connected scenes, the pairing start/poll, the catalogue, the offers and the subscription
+// the offers page reads (that page and its payments are checked by scripts/check-pay-live.mjs), the console link, the reads of the Settings
+// pages « My account » and « Referral » (their host half is proven by test-account-pages.mjs), and `window.open` (recorded, never followed).
 //
-// The menu's Team settings, Account and Referral open the APP in the browser (the console link, section plan / overview, asked of the host which opens the
-// system browser): no frame. The read-only copy of the account pages that DSH used to draw (an iframe of the server's console, with a relay and a key hand-off)
-// is gone from the core too, and so are its scenes here (docs/dev/frame-removal.md).
+// The menu's Team settings opens the APP in the browser (the console link, section plan, asked of the host which opens the system browser): no frame.
+// Account and Referral open the Settings pages « My account » and « Referral » that kybernos-cloud draws here (no console link; the web page only where the
+// Settings cannot show them). The read-only copy of the account pages that DSH used to draw (an iframe of the server's console, with a relay and a key
+// hand-off) is gone from the core too, and so are its scenes here (docs/dev/frame-removal.md).
 //
 // The menus are also driven with the KEYBOARD ONLY (audit A1-29): Enter opens one with the focus on its first item, the arrows walk it round the ends, Home / End jump, Escape and
 // Tab close it and give the focus back to the button that opened it. The keys are real key events (CDP Input.dispatchKeyEvent), nothing is focused by the page after the first focus.
 //
-// « Upgrade » (audit V-40): the menu has an entry for a plan that has something above it (not Free, which keeps its pill and the dialog; not the top level, not a paid
-// Team plan; where the page can open) that asks the host for the console link on the PLAN page, like Team settings; signed out, « See plans » opens the server's own
-// `/account#plan`. A server that does not answer (audit V-41) is NAMED in the footer's notice and in the phone link's panel, with « Switch server » (Settings › Servers).
+// « Upgrade » (audit V-40): the menu has an entry for a plan that has something above it (not Free, which keeps its pill; not the top level,
+// not a paid Team plan). One's own plan: the offers open in the app, as does « See plans » signed out. A server that does not answer (audit
+// V-41) is NAMED in the footer's notice and on the phone link's page, with « Switch server » (Settings › Servers).
+// The phone link has no menu entry and no window: it is the page Settings › Remote control (kybernos-mobile), whose states are checked here too.
 // Everything these scenes press is answered in the page (the console link, the pairing, the catalogue): nothing reaches the sandbox's host or a server.
 //
 // Sandbox only: it refuses :3080 (exit 3). It presses DSH's light/dark switch of the sandbox's own profile and puts it back.
 // Exit 0 all good, 1 a check failed, 3 not run.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, waitFor, showAllSettingsPages } from './live-page.mjs'
+import { openLivePage, waitFor, showAllSettingsPages, openThemeEditor } from './live-page.mjs'
+import { offersView } from '../packages/kybernos-cloud/pay.mjs'
+import { offersDocument } from '../packages/kybernos-cloud/lib-offers-test.mjs'
 
 const host = process.env.KB_HOST || '127.0.0.1:3080'
 if (host.endsWith(':3080')) { console.error('○ not run: this check must run against the sandbox (source scripts/sandbox/env.sh), never the real DSH on :3080'); process.exit(3) }
@@ -53,9 +57,13 @@ const CLOUD = (active = W_PERSONAL, planKey = 'free', level = null) => ({ ok: tr
   user: { email: 'dev@example.test', name: 'Dev Person', plan: planKey },
   workspaces: [{ id: W_PERSONAL, name: 'Personal', personal: true, role: 'owner' }, { id: W_TEAM, name: 'Studio', personal: false, role: 'owner' }],
   active_workspace_id: active, space_plan: { key: planKey, label: planKey === 'free' ? 'Free' : (level !== null ? level : 'Plus'), ...(level !== null ? { level } : {}), workspace_id: active }, web_url: 'https://dev.kybernos.app', device_label: 'This computer' } })
+// What the host answers to the two Settings pages for the connected person.
+const ACCOUNT = { ok: true, connected: true, profile: { email: 'dev@example.test', name: 'Dev Person', plan: 'free', mfa: false, has_password: true }, plan: { workspace_id: W_PERSONAL, key: 'free', label: 'Free', usage: null },
+  devices: { total: 1, list: [{ kind: 'device', label: 'This computer', client: 'Kybernos', last_used_at: '2026-11-20T10:00:00Z', created_at: '2026-11-01T10:00:00Z', current: true }] } }
+const REFERRAL = { ok: true, connected: true, card: { code: 'ABCD2345', share_url: 'https://dev.kybernos.app/r/ABCD2345', offer: { amount_usd: '5', valid_days: 90, ends_at: null }, redeemed: 0, earned_usd: '0', people: [], referred: false, can_redeem: true, cannot_redeem: null, people_left: null } }
 const PAIRING = { ok: true, connected: false, status: 'pending', pairing: { user_code: 'KB4-7QX2', activation_url: 'https://server.example.test/cloud/cli/activate?deviceId=d1', expires_at: '2099-01-01T00:00:00Z' } }
 const price = (cur, amount, interval) => ({ currency: cur, amount, mode: 'unit', interval })
-const PLANS = { ok: true, credits_per_usd: 3680, tax_basis: 'exclusive', plans: [
+const PLANS = { ok: true, plans: [
   { key: 'free', kind: 'free', name: 'Free', currencies: [], intervals: [], components: [{ key: 'free', name: 'Free', features: ['byok'], allowances: [], prices: [] }] },
   { key: 'solo', kind: 'individual', name: 'Individual', currencies: ['EUR', 'USD'], intervals: ['year', 'month'], monthly_premium_pct: 26, components: [
     { key: 'solo', name: 'Plus', display: { usage_multiple: 1 }, features: ['byok', 'connections', 'hosted_runs', 'computers'], allowances: [{ window_seconds: 2592000, member_credits: 18400 }], prices: [price('USD', '19.00', 'year'), price('USD', '24.00', 'month'), price('EUR', '17.00', 'year'), price('EUR', '21.00', 'month')] },
@@ -68,10 +76,13 @@ const PLANS = { ok: true, credits_per_usd: 3680, tax_basis: 'exclusive', plans: 
     { key: 'pack', name: 'Top-up', features: [], allowances: [], prices: [price('USD', '15.00', 'month'), price('EUR', '14.00', 'month')] },
   ] },
 ] }
+// What the offers page reads, as the host answers it: the offers of a server, and a person on Free.
+const OFFERS = { ok: true, offers: offersView(offersDocument()) }
+const FREE_SUB = { ok: true, subscription: { state: 'none', managed_by: null, actions: {} }, budgets: null, card: null, invoice: null }
 // The phone link's own status route (kybernos-mobile): offered, with two phones already linked, unless a scene says otherwise.
 const REMOTE_OFFERED = { ok: true, available: true, running: true, connected: true, configured: true, entitled: true, relay: 'idle', pairing: null, max_devices: 5,
   devices: [{ id: 'd1', label: 'Pixel 9', online: true, state: 'serving' }, { id: 'd2', label: 'iPhone', online: false, state: 'offline' }] }
-const fake = { quota: null, summary: null, teamOpen: null, status: null, calls: [], bodies: [], pair: null, plans: null, plansDelay: 0, checkout: null, portal: null, quote: null, link: null, pairingPending: false, start: null, remote: REMOTE_OFFERED, sync: null, push: null }
+const fake = { quota: null, summary: null, teamOpen: null, status: null, calls: [], bodies: [], pair: null, plans: null, link: null, pairingPending: false, start: null, remote: REMOTE_OFFERED, sync: null, push: null }
 const body64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64')
 
 const agentsBefore = existsSync(join(DSH_HOME, 'AGENTS.md')) ? readFileSync(join(DSH_HOME, 'AGENTS.md'), 'utf8') : null
@@ -139,16 +150,16 @@ const answerFor = (path, req) => {
   if (path === '/kybernos-cloud/start') { fake.calls.push('start'); return { body: fake.start !== null ? fake.start : PAIRING } }
   if (path === '/kybernos-cloud/poll') { fake.calls.push('poll'); return { body: { ok: true, connected: false, status: 'pending' } } }
   if (path === '/kybernos-cloud/console/link') { fake.bodies.push({ path, body: sent() }); return { body: fake.link || { ok: true, opened: true, expires_in: 60 } } }
-  // The catalogue is always answered here (the account menu reads it to know whether a plan is the top one): « cannot be read » unless a scene sets it. The routes that
-  // pay or sign someone in never reach the sandbox's host: with no answer set they say « no payment provider ».
-  if (path === '/kybernos-cloud/plans') fake.calls.push('plans')
-  if (path === '/kybernos-cloud/plans') return { body: fake.plans !== null ? fake.plans : { ok: false, status: 0, error: 'injoignable' }, delay: fake.plans !== null ? fake.plansDelay : 0 }
-  if (path === '/kybernos-cloud/billing/checkout' || path === '/kybernos-cloud/billing/portal') {
-    const set = path.endsWith('checkout') ? fake.checkout : fake.portal
-    fake.bodies.push({ path, body: sent() })
-    return { body: set === null ? { ok: false, status: 501, error: 'billing_disabled' } : (typeof set === 'function' ? set() : set) }
-  }
-  if (path === '/kybernos-cloud/plans/quote' && fake.quote !== null) { const u = new URL(req.url); fake.calls.push('quote:' + u.search); return { body: fake.quote(u.searchParams) } }
+  // The Settings pages « My account » and « Referral »: answered here, the sandbox's host has no such account to read. Using a code is never sent to it.
+  if (path === '/kybernos-cloud/account') { fake.calls.push('account'); return { body: ACCOUNT } }
+  if (path === '/kybernos-cloud/account/referral') { fake.calls.push('account-referral'); return { body: REFERRAL } }
+  if (path === '/kybernos-cloud/account/redeem') { fake.bodies.push({ path, body: sent() }); return { body: { ok: false, error: 'unknown' } } }
+  // The catalogue is always answered here (the account menu reads it to know whether a plan is the top one): « cannot be read » unless a scene sets it. So are the offers
+  // and the subscription of the offers page. A route that pays never reaches the sandbox's host: it says « no payment provider ».
+  if (path === '/kybernos-cloud/plans') { fake.calls.push('plans'); return { body: fake.plans !== null ? fake.plans : { ok: false, status: 0, error: 'injoignable' } } }
+  if (path === '/kybernos-cloud/offers') { fake.calls.push('offers'); return { body: OFFERS } }
+  if (path === '/kybernos-cloud/subscription') { fake.calls.push('subscription'); return { body: FREE_SUB } }
+  if (path.startsWith('/kybernos-cloud/billing/')) { fake.bodies.push({ path, body: sent() }); return { body: { ok: false, error: 'billing_disabled' } } }
   // The team menu's reads and the choice of a team (the Teams menu scenes): answered here when a scene gives them, by the sandbox's own host otherwise.
   if (path === '/kybernos-cloud/quota' && fake.quota !== null) { fake.calls.push('quota'); return { body: fake.quota } }
   if (path === '/kybernos-cloud/spaces/summary' && fake.summary !== null) { fake.calls.push('summary'); return { body: fake.summary } }
@@ -170,6 +181,7 @@ const interceptor = async () => {
     const a = answerFor(path, p.request)
     if (a === null) { page.send('Fetch.continueRequest', { requestId: p.requestId }); return }
     const go = () => page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: body64(a.body) })
+    // An answer may ask to be late (a team's DSH takes a moment to start).
     if (a.delay > 0) setTimeout(go, a.delay); else go()
   })
 }
@@ -196,6 +208,13 @@ const openDshSettings = async () => {
   return false
 }
 const settingsOpen = async () => (await waitFor(page, `document.querySelectorAll('[class*="navCell"]').length > 3`, 6000)) !== null
+// Settings › Remote control (kybernos-mobile): every page of the navigation is drawn first (they sit in folds), then the cell with that key is pressed.
+const openRemotePage = async () => {
+  if (!(await openDshSettings())) return false
+  await showAllSettingsPages(page)
+  await until(() => val(`(() => { const c = Array.from(document.querySelectorAll('[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n !== undefined && e[n].key === 'kybernos-mobile' }); if (!c) return false; c.click(); return true })()`), 15000)
+  return until(() => exists('[data-kb="mobile-page"]'), 8000)
+}
 // The cells of DSH's Settings navigation: the title drawn and the React key each cell is rendered with (the id of its section, the same in every language).
 const navCells = async () => (await val(`Array.from(document.querySelectorAll('[class*="navCell"]')).map((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); const key = n === undefined ? null : e[n].key; return { t: (e.textContent || '').trim(), key: typeof key === 'string' ? key : null } })`)) || []
 const clean = async () => { await key('Escape', 'Escape'); await reload() }
@@ -250,13 +269,6 @@ const keyboardMenu = async (label, trigger, menu) => {
   s = await spot()
   check(label + ': Tab closes the menu too and the focus is back on the button (not left on the page behind)', s.open !== true && s.trigger === true && !(await exists(menu)), s)
 }
-const openUpgrade = async (want = 'upgrade-plan-solo') => {
-  await openProfileMenu()
-  await press('[data-kb="menu-plan-cta"]')
-  if ((await waitFor(page, `document.querySelector('[data-kb="upgrade-dialog"]') !== null`, 4000)) === null) return false
-  return (await waitFor(page, `document.querySelector('[data-kb="${want}"], [data-kb="upgrade-load-error"], [data-kb="upgrade-none"]') !== null`, 6000)) !== null
-}
-
 let notRun = null
 let offCard = null
 try {
@@ -277,12 +289,12 @@ try {
     await shot('1-signed-out-row-light')
 
     check('a real click on the button opens our menu', await press('[data-kb="foot-signin"]') && (await waitFor(page, `document.querySelector('[data-kb="off-menu"]') !== null`, 4000)) !== null)
-    const WANTED_OFF = ['connect', 'signup', 'plans', 'appearance', 'settings', 'website', 'help', 'feedback']
+    const WANTED_OFF = ['connect', 'signup', 'plans', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback']
     // « Create an account » and « See plans » are drawn when the plans have been read: waited for as a fact (the full list), not guessed from two reads that agree.
     await until(async () => JSON.stringify(await entriesNow('[data-kb="off-menu"]')) === JSON.stringify(WANTED_OFF), 10000)
     const list = await entries('[data-kb="off-menu"]')
-    check('the menu: Sign in, Create an account, See plans, Appearance, Settings, Website, Help, Send feedback — in that order', JSON.stringify(list) === JSON.stringify(['connect', 'signup', 'plans', 'appearance', 'settings', 'website', 'help', 'feedback']), list)
-    check('no plan row, team, account, referral, phone and channels or log out', (await val(`!document.querySelector('[data-kb="off-menu"] [data-kb="menu-plan-cta"], [data-kb="off-menu"] [data-kb="menu-switch"], [data-kb="off-menu"] [data-kb="menu-account"], [data-kb="off-menu"] [data-kb="menu-referral"], [data-kb="off-menu"] [data-kb="menu-logout"], [data-kb="off-menu"] [data-kb="menu-space-settings"], [data-kb="off-menu"] [data-kb="menu-phone"]')`)) === true)
+    check('the menu: Sign in, Create an account, See plans, Appearance, Display, Language, Settings, Website, Help, Send feedback — in that order', JSON.stringify(list) === JSON.stringify(WANTED_OFF), list)
+    check('no plan row, team, account, referral or log out', (await val(`!document.querySelector('[data-kb="off-menu"] [data-kb="menu-plan-cta"], [data-kb="off-menu"] [data-kb="menu-switch"], [data-kb="off-menu"] [data-kb="menu-account"], [data-kb="off-menu"] [data-kb="menu-referral"], [data-kb="off-menu"] [data-kb="menu-logout"], [data-kb="off-menu"] [data-kb="menu-space-settings"]')`)) === true)
     const fits = await val(`(() => { const m = document.querySelector('[data-kb="off-menu"]'); const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight })()`)
     check('it fits the window and the button says it is open', fits === true && (await val(`document.querySelector('[data-kb="foot-signin"]').getAttribute('aria-expanded')`)) === 'true')
     check('no native popover (Settings ⌥⌘, / Feedback / Sign in) is on screen', (await nativeSeen()).length === 0, await nativeSeen())
@@ -300,7 +312,7 @@ try {
     await keyboardMenu('Signed out', '[data-kb="foot-signin"]', '[data-kb="off-menu"]')
 
     // Links: Website, Help (in DSH's language), Create an account (the server's own account page).
-    for (const entry of ['website', 'help', 'signup', 'plans']) {
+    for (const entry of ['website', 'help', 'signup']) {
       const n = await openedCount()
       // The menu is shut before it is opened (a press on the button while the previous menu is still going away would close it again and lose the entry's click),
       // and the entry is pressed again if the page recorded no window.open for it (three tries): the record is what the checks below read.
@@ -317,7 +329,14 @@ try {
     check('Website opens the constant https://kybernos.app', o[0] === 'https://kybernos.app', o)
     check('Help opens https://help.kybernos.app/<DSH language>/ (English here)', o[1] === 'https://help.kybernos.app/en/', o)
     check('Create an account opens the server\'s own /account page', typeof server === 'string' && o[2] === server.replace(/\/+$/, '') + '/account', { o, server })
-    check('See plans opens the server\'s own plan page (/account#plan: the app signs the person in, then shows the plans)', typeof server === 'string' && o[3] === server.replace(/\/+$/, '') + '/account#plan', { o, server })
+    await until(gone('[data-kb="off-menu"]'), 3000)
+    await press('[data-kb="foot-signin"]'); await until(() => exists('[data-kb="menu-plans"]'), 4000)
+    const beforePlans = await openedCount()
+    await press('[data-kb="menu-plans"]')
+    await until(() => exists('.kbpay[data-screen="offers"] [data-kb="pay-card-solo"]'), 5000)
+    check('See plans opens the offers in the app: nothing opened in the browser, the menu closed', (await exists('.kbpay[data-screen="offers"] [data-kb="pay-card-solo"]')) && (await openedCount()) === beforePlans && !(await exists('[data-kb="off-menu"]')))
+    await key('Escape', 'Escape'); await until(gone('.kbpay'), 3000)
+    check('Escape closes the offers', !(await exists('.kbpay')))
 
     // The Settings entry reaches DSH's own dialog.
     await press('[data-kb="foot-signin"]')
@@ -442,25 +461,22 @@ try {
     const list = await entries('.kbfp-menu')
     // `teams-sep` is the rule under the teams block (a hook since step 6 part 3, so that the phone's preset can hide it with the teams): not an entry of the skeleton.
     // Two spaces here, so the list is the top of the menu itself (its rows are `space-row`, not entries); from four spaces the top row is the `switch` entry (« Teams menu » below).
-    check('the menu keeps its skeleton: the spaces, plan, Team settings, Account, Referral, Appearance, Phone and channels, Settings, Website, Help, Feedback, Log out',
-      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'account', 'referral', 'appearance', 'phone', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
-    check('the plan row shows « Free » and Upgrade', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
+    check('the menu keeps its skeleton: the spaces, plan, Team settings, My subscription, Account, Referral, Appearance, Display, Language, Settings, Website, Help, Feedback, Log out',
+      JSON.stringify(list.filter((k) => k !== 'update' && k !== 'teams-sep')) === JSON.stringify(['plan-card', 'plan-cta', 'space-settings', 'subscription', 'account', 'referral', 'appearance', 'display', 'language', 'settings', 'website', 'help', 'feedback', 'logout']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-row"]').length`)) === 2, list)
+    check('the plan row shows « Free » and its « See plans » pill', /Free/.test((await text('.kbfp-mplan')) || '') && (await exists('[data-kb="menu-plan-cta"]')))
     await sleep(300)
     await shot('7-connected-menu')
     await pressKey('Escape'); await until(gone('.kbfp-menu'), 3000)
     await keyboardMenu('Connected', '[data-kb="workspace-card"] .kbfp-cardmain', '.kbfp-menu')
     await openProfileMenu()
 
-    // Phone and channels: kybernos-mobile's window, from the menu — and the footer's separate phone button is gone.
     check('the footer has no phone button and no bell: the profile row is the card\'s only button (the bell is hidden behind one flag, not deleted)', (await val(`document.querySelectorAll('[data-kb="workspace-card"] .kbfp-card > button').length`)) === 1 && !(await exists('.kbfp-bellwrap')) && !(await exists('[data-kb="workspace-card"] [title="Notifications"]')))
-    check('the entry is « Phone and channels », and there is no « Remote control » entry', /Phone and channels/.test((await text('[data-kb="menu-phone"]')) || '') && !(await exists('[data-kb="menu-remote"]')), await text('[data-kb="menu-phone"]'))
-    await press('[data-kb="menu-phone"]')
-    check('Phone and channels opens the window kybernos-mobile draws, and closes the menu', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"]') !== null`, 5000)) !== null && !(await exists('.kbfp-menu')))
-    check('the window is the bundle\'s: the phone link on the left (its « Add a phone » button, the phones already linked), no preview', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"] [data-kb="mobile-pair"]') !== null`, 5000)) !== null && /Pixel 9/.test((await text('[data-kb="mobile-devices"]')) || '') && (await text('.kbf-qrnote')) === null)
-    await shot('7b-phone-and-channels-window')
-    await key('Escape', 'Escape')
-    check('Escape closes the window', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"]') === null`, 4000)) !== null)
-    // Whatever the server and the plan say, the entry is there and the window says what is possible: nothing is a dead entry any more.
+    // The phone link: kybernos-mobile's own page of DSH's Settings (there is no entry for it in the menu, and no window).
+    console.log('Settings › Remote control — the phone link\'s page, whatever the server and the plan say')
+    await clean()
+    check('Settings › Remote control opens: « Add a phone », the phones already linked, no QR preview', (await openRemotePage()) === true && (await waitFor(page, `document.querySelector('[data-kb="mobile-page"] [data-kb="mobile-pair"]') !== null`, 8000)) !== null && /Pixel 9/.test((await text('[data-kb="mobile-devices"]')) || '') && (await text('.kbf-qrnote')) === null, await text('[data-kb="mobile-page"]'))
+    await shot('7b-settings-remote-control')
+    await clean()
     for (const [label, remote, marker] of [
       ['the server does not offer the phone link (configured: false)', Object.assign({}, REMOTE_OFFERED, { configured: false }), 'mobile-not-offered'],
       ['the plan does not include it (entitled: false)', Object.assign({}, REMOTE_OFFERED, { entitled: false }), 'mobile-paywall'],
@@ -468,31 +484,39 @@ try {
     ]) {
       fake.remote = remote
       await reload()
-      await openProfileMenu()
-      check(label + ': the entry is still there', await exists('[data-kb="menu-phone"]'), await entries('.kbfp-menu'))
-      await press('[data-kb="menu-phone"]')
-      check(label + ': the left column says so, the messaging column is still there', (await waitFor(page, `document.querySelector('[data-kb="phone-channels"] [data-kb="${marker}"]') !== null && document.querySelector('[data-kb="phone-channels-card"], [data-kb="phone-channels-off"]') !== null`, 6000)) !== null)
-      await key('Escape', 'Escape')
+      const there = await openRemotePage()
+      check(label + ': the page is there and says so', there === true && (await waitFor(page, `document.querySelector('[data-kb="mobile-page"] [data-kb="${marker}"]') !== null`, 8000)) !== null, await text('[data-kb="mobile-page"]'))
+      await clean()
     }
     fake.remote = REMOTE_OFFERED
     await reload()
     await openProfileMenu()
 
-    // Team settings, Account and Referral open the app in the browser: the host is asked for a single-use console link on the active workspace (section plan,
-    // overview, referral) and opens the system browser itself; nothing is drawn in DSH's content zone.
-    console.log('Team settings, Account and Referral — the app, in the browser')
+    // Team settings opens the app in the browser: the host is asked for a single-use console link on the active workspace (section plan) and opens the system
+    // browser itself. Account and Referral open pages of DSH's own Settings, drawn from the server's facts: no console link.
+    console.log('Team settings — the app, in the browser · Account and Referral — pages of the Settings')
     // The menu was left open by the scenes above and a press on the card toggles it: start from a closed one.
     if (await exists('.kbfp-menu')) await closeProfileMenu()
-    for (const [entry, section] of [['space-settings', 'plan'], ['account', 'overview'], ['referral', 'referral']]) {
+    fake.bodies.length = 0
+    await openProfileMenu()
+    await press('[data-kb="menu-space-settings"]')
+    await until(() => linkAsks().length >= 1, 5000)
+    await settle()
+    const asked = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
+    check('space-settings: asks the host for a console link on section plan, for the active workspace, opened by the host',
+      asked.length === 1 && asked[0].body.section === 'plan' && asked[0].body.open === true && asked[0].body.workspace_id === W_PERSONAL, asked)
+    check('space-settings: nothing is drawn in DSH\'s content zone and the menu is closed', !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')))
+    for (const [entry, root, read, mark] of [['account', 'acc-page', 'account', 'acc-identity'], ['referral', 'rfp-page', 'account-referral', 'rfp-offer']]) {
       fake.bodies.length = 0
+      const reads = fake.calls.filter((c) => c === read).length
       await openProfileMenu()
       await press('[data-kb="menu-' + entry + '"]')
-      await until(() => linkAsks().length >= 1, 5000)
+      check(entry + ': opens DSH\'s Settings on its own page, filled from the host\'s answer',
+        (await settingsOpen()) && (await waitFor(page, `document.querySelector('[data-kb="${root}"] [data-kb="${mark}"]') !== null`, 8000)) !== null && fake.calls.filter((c) => c === read).length > reads)
       await settle()
-      const asked = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
-      check(entry + ': asks the host for a console link on section ' + section + ', for the active workspace, opened by the host',
-        asked.length === 1 && asked[0].body.section === section && asked[0].body.open === true && asked[0].body.workspace_id === W_PERSONAL, asked)
-      check(entry + ': nothing is drawn in DSH\'s content zone and the menu is closed', !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')))
+      check(entry + ': no console link is asked, the menu is closed and DSH\'s account popover never showed', linkAsks().length === 0 && !(await exists('.kbfp-menu')) && (await nativeSeen()).length === 0, fake.bodies)
+      await shot('7c-settings-' + entry)
+      await clean()
     }
     // The workspace the person switched to is the one asked for.
     fake.status = CLOUD(W_TEAM)
@@ -564,9 +588,9 @@ try {
     await openProfileMenu()
 
     // ── Upgrade (V-40): the plan page of the app, in the browser ───────────────────────────────────────────────────────────────────────────────────────────
-    // An entry for a plan that has something above it: Plus is offered it, Pro (the top level) and a paid Team plan are not, Free has its pill (and the dialog).
-    // It asks the host for the console link on the PLAN page of the active workspace, like Team settings: nothing is bought, nothing is drawn in DSH.
-    console.log('Upgrade — an entry for a plan that has something above it; the plan page, in the browser')
+    // An entry for a plan that has something above it: Plus is offered it, Pro (the top level) and a paid Team plan are not, Free has its pill.
+    // One's own plan is changed in the app: the entry opens the offers page, and nothing is bought by opening it.
+    console.log('Upgrade — an entry for a plan that has something above it; one\'s own opens the offers in the app')
     fake.plans = PLANS
     fake.link = null
     for (const [label, status, wantEntry, wantPill] of [
@@ -586,22 +610,21 @@ try {
       const at = list.indexOf('upgrade')
       check(label + ': ' + (wantEntry ? 'the menu has « Upgrade », right after the plan and before Team settings' : 'no « Upgrade » entry'),
         (at >= 0) === wantEntry && (!wantEntry || (at === list.indexOf('plan-card') + 1 && list.indexOf('space-settings') === at + 1)), list)
-      check(label + ': the Free pill is ' + (wantPill ? 'there (it opens the dialog)' : 'not there'), (await exists('[data-kb="menu-plan-cta"]')) === wantPill, list)
+      check(label + ': the Free pill is ' + (wantPill ? 'there (it opens the offers)' : 'not there'), (await exists('[data-kb="menu-plan-cta"]')) === wantPill, list)
       if (wantEntry) { await sleep(300); await shot('v40-upgrade-entry') }
     }
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Plus')
     await reload()
     await openProfileMenu()
-    check('the entry says Upgrade and carries the arrow that leaves DSH', /Upgrade/.test((await text('[data-kb="menu-upgrade"]')) || '') && (await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
+    check('the entry says « See plans », without the arrow that leaves DSH (one\'s own plan stays in the app)', /See plans/.test((await text('[data-kb="menu-upgrade"]')) || '') && !(await exists('[data-kb="menu-upgrade"] .kbfp-mext')), await text('[data-kb="menu-upgrade"]'))
     fake.bodies.length = 0
     const openedBefore = await openedCount()
     await press('[data-kb="menu-upgrade"]')
-    await until(() => linkAsks().length >= 1, 5000)
+    await until(() => exists('.kbpay[data-screen="offers"]'), 5000)
     await settle()
-    const upLink = linkAsks()
-    check('Upgrade asks the host for a console link on the PLAN page of the active workspace, opened by the host (Team settings\' own mechanism)', upLink.length === 1 && upLink[0].body.section === 'plan' && upLink[0].body.open === true && upLink[0].body.workspace_id === W_PERSONAL, upLink)
-    check('it opens no dialog, draws nothing in DSH\'s content zone, closes the menu, and the page opened nothing itself (the host did)', !(await exists('[data-kb="upgrade-dialog"]')) && !(await exists('[data-kb="ws-console"]')) && !(await exists('.kbfp-menu')) && (await openedCount()) === openedBefore)
-    check('no payment route was asked: nothing is bought from here', !fake.bodies.some((b) => /billing/.test(b.path)), fake.bodies)
+    check('Upgrade opens the offers in the app: no console link, nothing opened in the browser, the menu closed, nothing bought',
+      (await exists('.kbpay[data-screen="offers"]')) && linkAsks().length === 0 && (await openedCount()) === openedBefore && !(await exists('.kbfp-menu')) && !fake.bodies.some((b) => /billing/.test(b.path)), fake.bodies)
+    await key('Escape', 'Escape'); await until(gone('.kbpay'), 3000)
     fake.plans = { ok: false, status: 0, error: 'injoignable' }
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Pro')
     const planReads2 = fake.calls.filter((c) => c === 'plans').length
@@ -614,13 +637,14 @@ try {
 
     // ── A server that does not answer (V-41): the notice names it and offers another ────────────────────────────────────────────────────────────────────
     console.log('A server that does not answer — named, with « Switch server »')
-    const settingsText = async () => (await val(`(document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]') || { innerText: '' }).innerText`)) || ''
+    // DSH 0.2.3-alpha.3 draws the settings slot as `display: contents`, whose innerText is empty: the first drawn box around it is read.
+    const settingsText = async () => (await val(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]'); while (n && n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return n ? n.innerText : '' })()`)) || ''
     const serversCell = async () => (await navCells()).some((c) => c.key === 'kybernos-servers')
     fake.status = CLOUD(W_PERSONAL, 'solo', 'Plus')
     fake.link = { ok: false, status: 0, error: 'injoignable', server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }
     await reload()
     await openProfileMenu()
-    await press('[data-kb="menu-upgrade"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     let said = (await text('[data-kb="foot-flash"]')) || ''
     check('the notice names the server that does not answer: its label and its host', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said), said)
@@ -637,32 +661,29 @@ try {
     await clean()
     fake.link = { ok: false, status: 0, error: 'injoignable', server: { name: 'Kybernos Cloud', host: 'api.kybernos.app', can_switch: false } }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     said = (await text('[data-kb="foot-flash"]')) || ''
     check('the only server: it is named, and there is nothing to switch to (no action)', /“Kybernos Cloud”/.test(said) && /api\.kybernos\.app/.test(said) && !(await exists('[data-kb="foot-switch-server"]')), said)
     fake.link = null
 
-    // The phone link's window says the same words, and its « Switch server » closes the window and asks the footer for Settings › Servers.
+    // The phone link's page says the same words, and its « Switch server » asks the footer for Settings › Servers.
     fake.pair = { ok: false, error: 'server_unavailable', server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }
     await reload()
-    await openProfileMenu()
-    await press('[data-kb="menu-phone"]')
-    await until(() => exists('[data-kb="phone-channels"] [data-kb="mobile-pair"]'), 6000)
-    await press('[data-kb="mobile-pair"]')
-    await until(() => exists('[data-kb="phone-channels"] [role="alert"]'), 6000)
-    said = (await text('[data-kb="phone-channels"] [data-kb="mobile-state"] ~ [role="alert"], [data-kb="phone-channels"] .kbmr-error[role="alert"]')) || ''
-    check('Phone and channels: the window names the server that does not answer (label, host)', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said) && !/The Kybernos server does not answer/.test(said), said)
+    await openRemotePage()
+    await until(() => exists('[data-kb="mobile-page"] [data-kb="mobile-pair"]'), 8000)
+    await jsClickReady('[data-kb="mobile-page"] [data-kb="mobile-pair"]')
+    await until(() => exists('[data-kb="mobile-page"] [role="alert"]'), 6000)
+    said = (await text('[data-kb="mobile-page"] [role="alert"]')) || ''
+    check('Settings › Remote control: the page names the server that does not answer (label, host)', /“Kybernos \(local\)”/.test(said) && /localhost:8791/.test(said) && /does not answer/.test(said) && !/The Kybernos server does not answer/.test(said), said)
     check('and offers « Switch server »', await exists('[data-kb="mobile-switch-server"]'), said)
     await sleep(300)
     await shot('v41-remote-server-down')
-    await press('[data-kb="mobile-switch-server"]')
-    await until(async () => (await settingsOpen()) === true, 5000)
-    check('« Switch server » closes the window and opens Settings', (await settingsOpen()) && !(await exists('[data-kb="phone-channels"]')))
     if (await serversCell()) {
+      await jsClickReady('[data-kb="mobile-switch-server"]')
       await until(async () => /Add a server/i.test(await settingsText()), 15000)
-      check('on the Servers page', /Add a server/i.test(await settingsText()), (await settingsText()).slice(0, 120))
-    }
+      check('« Switch server » goes to the Servers page, in the same Settings', !(await exists('[data-kb="mobile-page"]')) && /Add a server/i.test(await settingsText()), (await settingsText()).slice(0, 120))
+    } else console.log('  ○ skipped: this sandbox has no Servers module (cell kybernos-servers): « Switch server » is not followed')
     fake.pair = null
     await clean()
 
@@ -690,7 +711,7 @@ try {
     await sleep(300)
     check('390 px: the menu fits the window and « Upgrade » is in it', within(await rect('.kbfp-menu')) && within(await rect('[data-kb="menu-upgrade"]')), { menu: await rect('.kbfp-menu'), entry: await rect('[data-kb="menu-upgrade"]') })
     await shot('v40-upgrade-390')
-    await press('[data-kb="menu-upgrade"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => exists('[data-kb="foot-flash"]'), 5000)
     await sleep(300)
     check('390 px: the notice that names the server fits, « Switch server » with it', within(await rect('[data-kb="foot-flash"]')) && within(await rect('[data-kb="foot-switch-server"]')), { notice: await rect('[data-kb="foot-flash"]'), action: await rect('[data-kb="foot-switch-server"]') })
@@ -711,29 +732,29 @@ try {
     await reload()
     await openProfileMenu()
 
-    // Account asks the host for the console link itself, and a refusal is said above the footer.
+    // Team settings asks the host for the console link itself, and a refusal is said above the footer.
     await reload()
     fake.bodies.length = 0
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(() => linkAsks().length >= 1, 5000)
     await settle()
     const acc = fake.bodies.filter((b) => b.path === '/kybernos-cloud/console/link')
-    check('no bridge: Account asks the host for a console link on the overview, opened by the host', acc.length === 1 && acc[0].body.section === 'overview' && acc[0].body.open === true && acc[0].body.workspace_id === W_PERSONAL, acc)
+    check('no bridge: Team settings asks the host for a console link on the plan page, opened by the host', acc.length === 1 && acc[0].body.section === 'plan' && acc[0].body.open === true && acc[0].body.workspace_id === W_PERSONAL, acc)
     // A refused link says so, in a line above the footer.
     fake.link = { ok: false, status: 403, error: 'email_not_verified' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => /Confirm your e-mail/.test((await text('[data-kb="foot-flash"]')) || ''), 5000)
     check('a refused link (e-mail not confirmed) is said above the footer', /Confirm your e-mail/.test((await text('[data-kb="foot-flash"]')) || ''), await text('[data-kb="foot-flash"]'))
     fake.link = { ok: false, status: 0, error: 'injoignable' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => /could not be opened/.test((await text('[data-kb="foot-flash"]')) || ''), 5000)
     check('a server that does not answer is said too', /could not be opened/.test((await text('[data-kb="foot-flash"]')) || ''), await text('[data-kb="foot-flash"]'))
     fake.link = { ok: true, opened: false, url: 'https://active.example.test/api/auth/magic-link/verify?token=x' }
     await openProfileMenu()
-    await press('[data-kb="menu-account"]')
+    await press('[data-kb="menu-space-settings"]')
     await until(async () => (await opened()).includes('https://active.example.test/api/auth/magic-link/verify?token=x'), 5000)
     check('a host that could not open a browser hands the address back, and the page opens it', (await opened()).includes('https://active.example.test/api/auth/magic-link/verify?token=x'), await opened())
     fake.link = null
@@ -757,26 +778,27 @@ try {
     await press('[data-kb="menu-settings"]')
     check('Settings opens DSH\'s Settings, with no native popover', (await settingsOpen()) && (await nativeSeen()).length === 0, await nativeSeen())
 
-    // The five account entries of ours (Account, Referral, Account security, Account data, Support & legal) are not in DSH's Settings any more: the
-    // account's pages are the footer menu's embedded ones. Matched by the React key a cell is rendered with (not by its title: DSH has an Account
-    // section of its own), and by title for the four that have no namesake in DSH.
-    console.log('DSH\'s Settings does not list the five account entries of ours')
+    // The Settings list « My account » and « Referral » (the pages of 2026-11-26, in the Account fold) and none of the earlier account entries (the web app's
+    // embedded pages: Account security, Account data, Support & legal and the old sections). Matched by the React key a cell is rendered with (not by its
+    // title: DSH has an Account section of its own), and by title for the ones that have no namesake in DSH.
+    console.log('DSH\'s Settings lists « My account » and « Referral », and none of the earlier account entries')
     const cells = await navCells()
     const REMOVED = ['kybernos-account', 'kbac-referral', 'kbac-security', 'kybernos-data', 'kbac-support']
     check('the navigation is drawn (more than three cells)', cells.length > 3, cells)
     check('no cell is rendered with the key of a removed section', !cells.some((c) => REMOVED.includes(c.key)), cells.filter((c) => REMOVED.includes(c.key)))
-    check('none is titled Referral, Account security, Account data or Support & legal', !cells.some((c) => /^(referral|account security|account data|support (&|and|&amp;) legal)$/i.test(c.t)), cells.map((c) => c.t))
-    check('DSH\'s own entries and the other bundles\' are still listed (General, Theme, Phone and channels), and there is no Appearance page any more (the mode is on Theme)',
+    check('none is titled Account security, Account data or Support & legal', !cells.some((c) => /^(account security|account data|support (&|and|&amp;) legal)$/i.test(c.t)), cells.map((c) => c.t))
+    check('« My account » and « Referral » are listed', ['kybernos-my-account', 'kybernos-referral'].every((k) => cells.some((c) => c.key === k)), cells.map((c) => c.key))
+    check('DSH\'s own entries and the other bundles\' are still listed (General, Theme, Remote control), and there is no Appearance page any more (the mode is on Theme)',
       cells.some((c) => c.key === 'general') && cells.some((c) => c.key === 'kybernos-theme') && cells.some((c) => c.key === 'kybernos-mobile') && !cells.some((c) => c.key === 'kbac-appearance'), cells.map((c) => c.key))
     await shot('11-settings-without-account-entries')
-    // General is a row of its own, then eight groups (folds, one open at a time). Every page is drawn here (data-kb-all-pages) and read from the layout
+    // General is a row of its own, then nine groups (folds, one open at a time). Every page is drawn here (data-kb-all-pages) and read from the layout
     // (the organiser orders by CSS), headers and cells together. The organiser (a debounced observer) draws the headers a moment after the cells: wait for them.
     await waitFor(page, `document.querySelector('[data-kb-fold-toggle]') !== null`, 6000)
     await showAllSettingsPages(page)
-    await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 8`, 6000) // the organiser draws the headers a moment after the cells
+    await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 9`, 6000) // the organiser draws the headers a moment after the cells
     const flow = (await val(`(() => { const list = Array.from(document.querySelectorAll('[class*="navList"]')).find((l) => l.querySelector('[class*="navCell"]')); return Array.from(list.children).filter((c) => c.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((c) => { const n = Object.keys(c).find((k) => k.indexOf('__reactFiber$') === 0); return { t: (c.textContent || '').trim(), key: n ? c[n].key : null, head: c.dataset.kb === 'settings-group' } }) })()`)) || []
     const heads = flow.filter((x) => x.head).map((x) => x.t)
-    check('the group headers are the eight folds, in order: no « Account » header any more, and none named like a page (« Kybernos »)', heads.join('|') === 'Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Account') && !heads.includes('Kybernos'), heads)
+    check('the group headers are the nine folds, in order, « Account » first, and none named like a page (« Kybernos »)', heads.join('|') === 'Account|Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Kybernos'), heads)
     const at = flow.findIndex((x) => x.head && x.t === 'Devices & cloud')
     // On a frozen build (--frozen, docs/tests/soft-takeoff/plugins.json) the Servers page is off: the fold then opens on the next page, which is not a defect.
     if (process.argv.includes('--frozen') && !flow.some((x) => x.key === 'kybernos-servers')) console.log('  ○ Servers is not in the menu of this frozen build: its place under Devices & cloud is not checked')
@@ -785,8 +807,8 @@ try {
     const memEnd = flow.findIndex((x, i) => i > mem && x.head)
     const memGroup = flow.slice(mem + 1, memEnd < 0 ? flow.length : memEnd).map((x) => x.key)
     check('the section of what stays on this computer is under Memory & context, after Memory & Lessons', mem >= 0 && memGroup[0] === 'kybernos-memory' && memGroup.indexOf('kybernos-local') > 0, memGroup)
-    // Each of the remaining ones still opens: pick General and Phone and channels by key and read the page that comes up.
-    const pageText = async () => (await val(`(document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]') || { innerText: '' }).innerText`)) || ''
+    // Each of the remaining ones still opens: pick General and Remote control by key and read the page that comes up.
+    const pageText = async () => (await val(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]'); while (n && n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return n ? n.innerText : '' })()`)) || ''
     const openCell = async (cellKey) => {
       const was = await pageText()
       // The cell is drawn a moment after the dialog opens: it is waited for and pressed once it is there (the press itself answers true).
@@ -797,9 +819,14 @@ try {
     const general = await openCell('general')
     check('General still opens', general.length > 20, general.slice(0, 120))
     const remote = await openCell('kybernos-mobile')
-    check('Phone and channels still opens, with its own page', /phone and channels|phone/i.test(remote) && remote.length > 20, remote.slice(0, 160))
+    check('Remote control still opens, with its own page', /remote control/i.test(remote) && (await exists('[data-kb="mobile-page"]')), remote.slice(0, 160))
     const themePage = await openCell('kybernos-theme')
-    check('Theme opens, with the three mode cards (Light, Dark, System)', /theme/i.test(themePage) && (await val(`document.querySelectorAll('.kbth-mode').length`)) === 3, themePage.slice(0, 160))
+    // The three-way mode control is behind « Personnaliser », in the advanced editor (a folded block), on its first tab.
+    await openThemeEditor(page)
+    await val(`(() => { const d = document.querySelector('[data-kb="theme-classic"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')) } })()`)
+    const modeIds = () => val(`Array.from(document.querySelectorAll('[data-kb="theme-mode"] [role="radio"]')).map((r) => r.getAttribute('data-id')).join()`)
+    await until(async () => (await modeIds()) === 'light,dark,system', 8000)
+    check('Theme opens, and its advanced editor sets the mode: Light, Dark, System', /theme/i.test(themePage) && (await modeIds()) === 'light,dark,system', { modes: await modeIds(), page: themePage.slice(0, 160) })
 
     // ── The « Kybernos » section: the custom instructions through the host's file routes, the model re-import, the DSH chats ─────────────────────────────────
     console.log('The Kybernos section of Settings — what stays on this computer')
@@ -828,6 +855,7 @@ try {
     // section never drawn, is made again (the dialog opened first when it is not there), up to three times.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (attempt > 0 && !(await settingsOpen())) await openDshSettings()
+      await showAllSettingsPages(page) // the reload folded the navigation again
       await openCell('kybernos-local')
       if ((await waitFor(page, `document.querySelector('[data-kb="ky-section"]') !== null`, 8000)) !== null) break
     }
@@ -870,148 +898,7 @@ try {
     await shot('11b-kybernos-section')
     await clean()
 
-    // ── 8. The Upgrade dialog ─────────────────────────────────────────────────────────────────────────────────
-    console.log('Upgrade — the pricing table and Subscribe')
-    fake.plans = PLANS
-    fake.quote = (q) => ({ ok: true, quote: { currency: q.get('currency'), interval: q.get('interval'), total: String(Number(q.get('quantity')) * (q.get('interval') === 'year' ? 468 : 49)) + '.00', monthly_total: String(Number(q.get('quantity')) * 39) + '.00', tax_basis: 'exclusive', lines: [] } })
-
-    fake.plansDelay = 1500
-    const before = (await opened()).length
-    await openProfileMenu()
-    await press('[data-kb="menu-plan-cta"]')
-    check('the Upgrade button opens a dialog of ours', (await waitFor(page, `document.querySelector('[data-kb="upgrade-dialog"]') !== null`, 4000)) !== null && (await opened()).length === before)
-    check('while the catalogue loads it says so', await exists('[data-kb="upgrade-loading"]'))
-    await waitFor(page, `document.querySelector('[data-kb="upgrade-plan-solo"]') !== null`, 6000)
-    fake.plansDelay = 0
-    const cards = await val(`Array.from(document.querySelectorAll('[data-kb^="upgrade-plan-"]')).map((e) => e.getAttribute('data-kb').replace('upgrade-plan-', ''))`)
-    check('a personal workspace sees the individual levels, from the server\'s catalogue', JSON.stringify(cards) === JSON.stringify(['solo', 'studio']), cards)
-    const plus = (await text('[data-kb="upgrade-plan-solo"]')) || ''
-    check('a level shows its price per month, how it is billed, its usage and its credits', /Plus/.test(plus) && /\$19/.test(plus) && /billed yearly/.test(plus) && /Usage ×1/.test(plus) && /18,400 credits/.test(plus), plus)
-    check('the yearly/monthly switch and the currency switch are there; the dialog says prices exclude tax', (await exists('[data-kb="upgrade-interval"]')) && (await exists('[data-kb="upgrade-currency"]')) && /exclude tax/.test((await text('[data-kb="upgrade-dialog"]')) || ''))
-    await shot('8-upgrade-dialog')
-    await val(`(() => { const b = document.querySelector('[data-kb="upgrade-interval"] button:not(.on)'); if (b) b.click() })()`)
-    await until(async () => /\$24/.test((await text('[data-kb="upgrade-plan-solo"]')) || ''), 4000)
-    check('monthly switches the prices (and does not pretend to be yearly)', /\$24/.test((await text('[data-kb="upgrade-plan-solo"]')) || '') && /billed monthly/.test((await text('[data-kb="upgrade-plan-solo"]')) || ''))
-    await val(`(() => { const b = document.querySelector('[data-kb="upgrade-interval"] button:not(.on)'); if (b) b.click() })()`)
-
-    // Subscribe: success
-    fake.checkout = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-studio"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    await until(() => exists('[data-kb="upgrade-opened"]'), 5000)
-    const sub = fake.bodies.filter((b) => b.path === '/kybernos-cloud/billing/checkout')
-    check('Subscribe asks the host for that level\'s checkout, for the active workspace, in the system browser', sub.length === 1 && sub[0].body.plan === 'solo' && sub[0].body.component === 'studio' && sub[0].body.quantity === 1 && sub[0].body.interval === 'year' && sub[0].body.currency === 'USD' && sub[0].body.workspace_id === W_PERSONAL && sub[0].body.open === true, sub)
-    check('the dialog says the payment page is open, and offers to refresh the plan', (await exists('[data-kb="upgrade-opened"]')) && (await exists('[data-kb="upgrade-refresh"]')))
-    check('no token anywhere in what the page sent', JSON.stringify(sub).indexOf('kys-') < 0)
-    await shot('9-upgrade-opened')
-    fake.calls.length = 0
-    await press('[data-kb="upgrade-refresh"]')
-    await until(async () => fake.calls.includes('refresh') && !(await exists('[data-kb="upgrade-dialog"]')), 5000)
-    check('« I have paid » reads the account again and closes the dialog', fake.calls.includes('refresh') && !(await exists('[data-kb="upgrade-dialog"]')), fake.calls)
-
-    // Subscribe: every refusal says what happened and what to do.
-    const refuse = async (status, code, say, re, buttons) => {
-      fake.checkout = { ok: false, status, error: code }
-      await openUpgrade()
-      await press('[data-kb="upgrade-subscribe-solo"]')
-      await until(async () => (await exists('[data-kb="upgrade-error"]')) && ((await exists('[data-kb="upgrade-portal"]')) || (await exists('[data-kb="upgrade-retry"]')) || buttons === 'none'), 5000)
-      const err = await text('[data-kb="upgrade-error"]')
-      const portal = await exists('[data-kb="upgrade-portal"]')
-      const retry = await exists('[data-kb="upgrade-retry"]')
-      check(status + ' ' + code + ': ' + say, new RegExp(re).test(err || '') && portal === (buttons === 'portal') && retry === (buttons === 'retry'), { err, portal, retry })
-    }
-    await refuse(501, 'billing_disabled', '« payments are not available on this server », no button', 'not available on this server', 'none')
-    check('no payment provider: no Subscribe button can be pressed any more', (await val(`Array.from(document.querySelectorAll('[data-kb^="upgrade-subscribe-"]')).every((b) => b.disabled === true)`)) === true)
-    await shot('10-upgrade-501')
-    await clean()
-    await refuse(403, 'forbidden', 'an owner or admin must do it, no button', 'owner or admin', 'none')
-    await clean()
-    await refuse(409, 'already_subscribed', 'already subscribed or another currency: the billing portal is offered', 'already has a subscription', 'portal')
-    fake.portal = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-portal"]')
-    await until(async () => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/portal') && (await exists('[data-kb="upgrade-opened"]')), 5000)
-    check('the portal button asks the host for the workspace\'s billing portal, in the system browser', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/portal' && b.body.workspace_id === W_PERSONAL && b.body.open === true), fake.bodies)
-    check('and the dialog says it is open', await exists('[data-kb="upgrade-opened"]'))
-    await clean()
-    await refuse(422, 'interval_not_sold', 'not possible, with a retry', 'not possible', 'retry')
-    await clean()
-    let n = 0
-    fake.checkout = () => { n += 1; return n === 1 ? { ok: false, status: 502, error: 'bad_gateway' } : { ok: true, opened: true } }
-    await openUpgrade()
-    await press('[data-kb="upgrade-subscribe-solo"]')
-    await until(async () => (await exists('[data-kb="upgrade-error"]')) && (await exists('[data-kb="upgrade-retry"]')), 5000)
-    check('502: « nothing was charged » and a retry', /Nothing was charged/.test((await text('[data-kb="upgrade-error"]')) || '') && (await exists('[data-kb="upgrade-retry"]')), await text('[data-kb="upgrade-error"]'))
-    await press('[data-kb="upgrade-retry"]')
-    await until(() => exists('[data-kb="upgrade-opened"]'), 5000)
-    check('the retry goes through', await exists('[data-kb="upgrade-opened"]'))
-    await clean()
-    fake.checkout = { ok: false, status: 0, error: 'injoignable' }
-    await openUpgrade()
-    await press('[data-kb="upgrade-subscribe-solo"]')
-    await until(async () => (await exists('[data-kb="upgrade-error"]')) && (await exists('[data-kb="upgrade-retry"]')), 5000)
-    check('a server that does not answer: said, with a retry', /did not answer/.test((await text('[data-kb="upgrade-error"]')) || '') && (await exists('[data-kb="upgrade-retry"]')), await text('[data-kb="upgrade-error"]'))
-    await clean()
-
-    // The catalogue itself failing.
-    fake.plans = { ok: false, status: 0, error: 'injoignable' }
-    await openUpgrade()
-    check('a catalogue that cannot be read says so and offers to try again', (await exists('[data-kb="upgrade-load-error"]')) && /could not be loaded/.test((await text('[data-kb="upgrade-load-error"]')) || ''))
-    fake.plans = PLANS
-    await press('[data-kb="upgrade-load-error"] button')
-    await until(() => exists('[data-kb="upgrade-plan-solo"]'), 5000)
-    check('the retry loads it', await exists('[data-kb="upgrade-plan-solo"]'))
-    await key('Escape', 'Escape'); await until(gone('[data-kb="upgrade-dialog"]'), 3000)
-    check('Escape closes the dialog', !(await exists('[data-kb="upgrade-dialog"]')))
-    await reload()
-
-    // A team workspace buys seats, priced by the server's quote.
-    fake.status = CLOUD(W_TEAM)
-    await reload()
-    check('(a team workspace opens the dialog)', await openUpgrade('upgrade-plan-team'))
-    check('it sees the team plan with a seat stepper, not the individual levels', (await exists('[data-kb="upgrade-plan-team"]')) && !(await exists('[data-kb="upgrade-plan-solo"]')))
-    await val(`document.querySelector('[data-kb="upgrade-seats-more"]').click()`)
-    await val(`document.querySelector('[data-kb="upgrade-seats-more"]').click()`)
-    await until(async () => /Total\s*\$1,872(\.00)? per year/.test((await text('[data-kb="upgrade-total"]')) || ''), 6000) // the quote of 4 seats is asked of the server (answered in the page)
-    check('the total is the server\'s quote for the seats chosen (graduated prices are never computed here)', /Total\s*\$1,872(\.00)? per year/.test((await text('[data-kb="upgrade-total"]')) || '') && fake.calls.some((c) => /quantity=4/.test(c) && /interval=year/.test(c)), { total: await text('[data-kb="upgrade-total"]'), calls: fake.calls.slice(-3) })
-    fake.checkout = { ok: true, opened: true }
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-team"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    check('Subscribe sends the seats', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout' && b.body.plan === 'team' && b.body.quantity === 4 && b.body.workspace_id === W_TEAM), fake.bodies)
-    await shot('11-upgrade-team')
-    await clean()
-
-    // Top-up credits are a pack bought once.
-    fake.status = CLOUD(W_PERSONAL)
-    await reload()
-    await openUpgrade()
-    fake.bodies.length = 0
-    await press('[data-kb="upgrade-subscribe-topup"]')
-    await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout'), 5000)
-    check('top-up credits are bought as packs, with no interval', fake.bodies.some((b) => b.path === '/kybernos-cloud/billing/checkout' && b.body.plan === 'topup' && b.body.quantity === 1 && b.body.interval === undefined), fake.bodies)
     check('and no native popover showed in any of these scenes', (await nativeSeen()).length === 0, await nativeSeen())
-
-    // The dialog follows DSH's tokens: once in the other scheme (then put back).
-    await clean()
-    const schemeNow = async () => val(`document.documentElement.getAttribute('data-kb-theme')`)
-    const startScheme = await schemeNow()
-    const flip = startScheme === 'dark' ? 'Light' : 'Dark'
-    await openProfileMenu()
-    await val(`(() => { const b = document.querySelector('.kbfp-menu [data-kb="menu-appearance"] button[aria-label="${flip}"]'); if (b) b.click() })()`)
-    await until(async () => (await schemeNow()) === flip.toLowerCase(), 4000)
-    await press('[data-kb="menu-plan-cta"]')
-    await waitFor(page, `document.querySelector('[data-kb="upgrade-plan-solo"]') !== null`, 6000)
-    await sleep(300)
-    await shot('12-upgrade-' + flip.toLowerCase())
-    const surface = await val(`(() => { const d = document.querySelector('.kbup'); const cs = getComputedStyle(d); return { bg: cs.backgroundColor, fg: cs.color } })()`)
-    check('the dialog is drawn in the DSH scheme (its surface and text colours differ)', surface !== null && surface.bg !== surface.fg, surface)
-    await key('Escape', 'Escape'); await until(gone('[data-kb="upgrade-dialog"]'), 3000)
-    await openProfileMenu()
-    await val(`(() => { const b = document.querySelector('.kbfp-menu [data-kb="menu-appearance"] button[aria-label="${startScheme === 'dark' ? 'Dark' : 'Light'}"]'); if (b) b.click() })()`)
-    await until(async () => (await schemeNow()) === startScheme, 4000)
-    check('and the scheme is put back', (await schemeNow()) === startScheme, { startScheme, now: await schemeNow() })
     // ── Teams menu (plan « Équipes », steps 1, 2, 3 and 7) ────────────────────────────────────────────────────────────────────────────────────────────
     // The account menu lists the person's spaces while there are at most three of them (Personal + 2 teams), the plan card follows the role and shows percent and bars only, a switch
     // opens its own DSH (the card says « Starting… »), and a team space has its cues where the person writes. The host's answers are given in the page (the account, the usage, the
@@ -1087,7 +974,7 @@ try {
           check('3: each team row carries its own colour, two different ones, the personal tile none', rows[1].hue !== null && rows[2].hue !== null && rows[1].hue !== rows[2].hue && rows[0].hue === null, rows.map((r) => r.hue))
           check('3: the percent is the team\'s pool for an admin (84% and 12%), shown with a bar', JSON.stringify(rows.map((r) => r.pct)) === JSON.stringify(['3', '84', '12']) && (await val(`document.querySelectorAll('.kbfp-menu [data-kb="space-usage"] .kbfp-usebar').length`)) === 3, rows.map((r) => r.pct))
           const text3 = (await text('.kbfp-menu [data-kb="menu-block-teams"]')) || ''
-          check('3: no dollar, euro or credit in the list', !/[$€]|credit/i.test(text3.replace(/Add credits/g, '')), text3)
+          check('3: no dollar, euro or credit in the list', !/[$€]|credit/i.test(text3.replace(/Add budget/g, '')), text3)
         }
       } else {
         check(count + ': the menu itself holds no list, the row says « Switch team »', (await rowsOf('.kbfp-menu')).length === 0 && /Switch team/.test((await text('.kbfp-menu [data-kb="menu-switch"]')) || ''))
@@ -1127,7 +1014,7 @@ try {
       const c = await cardOf()
       const who = role + ' · ' + label + ': '
       check(who + 'the Team bar (30 days), then their own 5 hours and 7 days', c !== null && JSON.stringify(c.rows.map((r) => [r.win, r.label])) === JSON.stringify([['team', 'Team'], ['you', 'You'], ['you', 'You']]) && c.rows[0].pct === expect.team[0] && c.rows[0].level === expect.team[1], c)
-      check(who + (expect.manage ? 'Manage is there' : 'no Manage') + ', ' + (expect.credits ? 'Add credits is there (the pool is used up)' : 'no Add credits'), c !== null && c.manage === expect.manage && c.credits === expect.credits, c)
+      check(who + (expect.manage ? 'Manage is there' : 'no Manage') + ', ' + (expect.credits ? 'Add budget is there (the pool is used up)' : 'no Add budget'), c !== null && c.manage === expect.manage && c.credits === expect.credits, c)
       check(who + (expect.back ? 'the full bar says when it is back (« Back in about 3 h »)' : 'no time of return anywhere, each bar says how long its window is'), c !== null && (expect.back ? /Back in about 3.h/.test(c.rows[0].note) && c.rows[0].pct === '100' : (!/back|reset/i.test(c.text) && /Last 30 days/.test(c.rows[0].note) && /Last 5 hours/.test(c.rows[1].note) && /Last 7 days/.test(c.rows[2].note))), c && c.rows)
       if (expect.cap === true) check(who + 'the capped window says where the cap was set', c !== null && /a cap set in Acme/.test(c.rows[2].note), c && c.rows[2])
       check(who + 'no dollar, euro or credit amount in the card', c !== null && !/[$€]|\d+\s*credits?/i.test(c.text), c && c.text)
@@ -1138,7 +1025,7 @@ try {
         fake.bodies.length = 0
         await press('.kbfp-menu [data-kb="menu-plan-credits"]')
         await until(() => fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link'), 4000)
-        check('admin · full: Add credits opens the web plan page of this team through the console link', fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link' && b.body.section === 'plan' && b.body.workspace_id === W_TEAM && b.body.open === true), fake.bodies)
+        check('admin · full: Add budget opens the web plan page of this team through the console link', fake.bodies.some((b) => b.path === '/kybernos-cloud/console/link' && b.body.section === 'plan' && b.body.workspace_id === W_TEAM && b.body.open === true), fake.bodies)
         await openProfileMenu()
         fake.bodies.length = 0
         await press('.kbfp-menu [data-kb="menu-plan-manage"]')
@@ -1271,7 +1158,7 @@ try {
     await sleep(500) // the rows' head counts come from the summary the menu reads when it opens
     const frCard = await cardOf()
     const frRows = await rowsOf('.kbfp-menu')
-    check('French: the card says « Équipe », « Toi », « Sur 5 heures », « Revient dans environ 3 h » and has « Gérer » and « Recharger »', frCard !== null && frCard.rows[0].label === 'Équipe' && frCard.rows[1].label === 'Toi' && /Sur 5 heures/.test(frCard.rows[1].note) && /Revient dans environ 3.h/.test(frCard.rows[0].note) && /Gérer/.test(frCard.text) && /Recharger/.test(frCard.text), frCard)
+    check('French: the card says « Équipe », « Toi », « Sur 5 heures », « Revient dans environ 3 h » and has « Gérer » and « Ajouter du budget »', frCard !== null && frCard.rows[0].label === 'Équipe' && frCard.rows[1].label === 'Toi' && /Sur 5 heures/.test(frCard.rows[1].note) && /Revient dans environ 3.h/.test(frCard.rows[0].note) && /Gérer/.test(frCard.text) && /Ajouter du budget/.test(frCard.text), frCard)
     check('French: the rows say « Équipe · Admin · 6 membres »', frRows.some((r) => r.sub === 'Équipe · Admin · 6 membres'), frRows)
     await shot('t-fr-plan-full')
     await val(`(() => { window.__KB_LANG_RESOLVE__ = window.__kbLangBefore; delete window.__kbLangBefore })()`)

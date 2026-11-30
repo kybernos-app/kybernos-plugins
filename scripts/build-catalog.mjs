@@ -152,7 +152,7 @@ export function validerAide (dir, brut) {
 }
 
 /** Pure: assemble the catalogue from the sources of truth. `manifests` = { <dir>: plugin.json parsed }, `aides` = { <dir>: help.json parsed }. */
-export function construireCatalogue ({ lifecycle, satellites, manifests, aides }) {
+export function construireCatalogue ({ lifecycle, satellites, manifests, aides, fonctions = {} }) {
   const parNom = new Map()
   for (const b of satellites?.socle?.bundles ?? []) parNom.set(b.nom, { ...b, socle: true })
   for (const b of satellites?.satellites?.bundles ?? []) parNom.set(b.nom, { ...b, socle: false })
@@ -172,7 +172,8 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides }
       palier: 'core',
       version: mf.version,
       socle: s.socle === true,
-      defaut: s.defaut === 'actif' ? 'actif' : null,
+      // 'developpement' travels with the module: the panel shows it as a locked « Experimental » card and the signed release leaves it out.
+      defaut: s.defaut === 'actif' || s.defaut === 'developpement' ? s.defaut : null,
       poids_ko: typeof s.poids_ko === 'number' ? s.poids_ko : null,
       promesse: { fr: mf.description.fr, en: mf.description.en },
       // `maturite` is the module's `suite.stage` ('alpha' | 'beta'); a stable module carries no field at all, so adding the tag moves no other byte of the file.
@@ -183,7 +184,18 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides }
   })
   const dirs = new Set((lifecycle?.packages ?? []).map((p) => p.dir))
   for (const d of Object.keys(VEDETTES)) if (!dirs.has(d)) throw new Error('catalog: VEDETTES lists "' + d + '" which is not in lifecycle-packages.json')
-  return { schema: 1, familles: FAMILLES, modules }
+  // A part of the core in development has no bundle, so it is no module: it gets a card of its own in the Suite, so that it is not forgotten.
+  // Nothing installs, links or publishes it. Once released it is simply part of the core again, and the card goes.
+  const cartes = Object.entries(fonctions).filter(([, f]) => f?.defaut === 'developpement').map(([id, f]) => {
+    const c = f.carte
+    if (typeof c?.titre !== 'string' || typeof c?.promesse?.fr !== 'string' || typeof c?.promesse?.en !== 'string' || !FAMILLES.some((x) => x.id === c.famille)) {
+      throw new Error('catalog: the switch "' + id + '" of features.json is in development and needs a `carte` ({ titre, glyphe, famille, promesse: { fr, en } })')
+    }
+    const version = manifests?.['kybernos-plugin']?.version
+    if (typeof version !== 'string') throw new Error('catalog: no version for the core, which carries the switch "' + id + '"')
+    return { id, titre: c.titre, glyphe: c.glyphe, famille: c.famille, version, defaut: f.defaut, promesse: { fr: c.promesse.fr, en: c.promesse.en } }
+  })
+  return { schema: 1, familles: FAMILLES, modules, ...(cartes.length > 0 ? { fonctions: cartes } : {}) }
 }
 
 const lire = (...chemin) => JSON.parse(readFileSync(join(REPO, ...chemin), 'utf8'))
@@ -200,7 +212,7 @@ export function catalogueDuDepot () {
   }
   const aides = {}
   for (const p of lifecycle.packages) if (existsSync(join(REPO, 'packages', p.dir, 'help.json'))) aides[p.dir] = lire('packages', p.dir, 'help.json')
-  return construireCatalogue({ lifecycle, satellites: lire('docs', 'beta', 'satellites.json'), manifests, aides })
+  return construireCatalogue({ lifecycle, satellites: lire('docs', 'beta', 'satellites.json'), manifests, aides, fonctions: lire('packages', 'kybernos-plugin', 'features.json').features })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

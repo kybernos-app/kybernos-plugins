@@ -67,4 +67,18 @@ ok('a segmented radio (it has a label) keeps its finger-sized minimum')
   ok('the hit area is a ::before pseudo-element at zero specificity')
 }
 
+// drawn small, touched large (2026-11-27): the minimums above had grown the drawing itself, so a chosen segment spilled out of its track and a chosen tab became a square against its word
+{
+  const hit = rules.find((r) => /::before$/.test(r.selector) && /button\.kb6-tb-vbtn, button\.kb6-utab/.test(r.selector))
+  assert.ok(hit !== undefined, 'a hit area for the segments and the tabs')
+  assert.match(hit.body, /position:\s*absolute/)
+  assert.match(hit.body, /width:\s*max\(100%,\s*44px\)/)
+  assert.match(hit.body, /height:\s*max\(100%,\s*44px\)/)
+  const segment = rules.find((r) => r.selector === '[data-slot="main"] button.kb6-tb-vbtn')
+  assert.ok(segment !== undefined && /min-width:\s*0 !important/.test(segment.body) && /min-height:\s*0 !important/.test(segment.body), 'a segment is as large as its track lets it be')
+  const tab = rules.find((r) => r.selector === '[data-slot="main"] button.kb6-utab')
+  assert.ok(tab !== undefined && /padding:\s*6px 14px/.test(tab.body), 'the chosen tab has room on both sides of its word')
+  ok('segments, tabs, template chips and page numbers keep their drawing and reach 44 px with a pseudo-element')
+}
+
 console.log('\n' + pass + ' checks passed')

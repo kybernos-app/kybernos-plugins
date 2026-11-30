@@ -174,7 +174,7 @@ console.log('the routes')
 
   let r = monter(deps())
   let s = await appeler(r, '/kybernos-hub/suite', 'GET')
-  ok('with no release cached the panel gets the shipped catalogue, and is told what is missing', s.body.catalogue.source === 'embarque' && s.body.distant.miseAJour.raison === 'no-release' && s.body.distant.cle === true && s.body.modules.length === embarque.modules.length)
+  ok('with no release cached the panel gets the shipped catalogue, and is told what is missing', s.body.catalogue.source === 'embarque' && s.body.distant.miseAJour.raison === 'no-release' && s.body.distant.cle === true && s.body.modules.length === embarque.modules.length + (embarque.fonctions ?? []).length)
   let g = await appeler(r, '/kybernos-hub/catalogue/refresh', 'POST', {})
   ok('refresh asks the network and caches a verified release', g.code === 200 && g.body.etat === 'nouveau' && cache !== null && appelsReseau === 2, g.body)
   s = await appeler(r, '/kybernos-hub/suite', 'GET')

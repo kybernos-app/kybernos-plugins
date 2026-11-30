@@ -1,17 +1,22 @@
-# The Templates page
+# More themes (the gallery of theme packs)
 
-**Words.** The interface says **Templates** (« Modèles » in French) for these sector kits, and keeps **Theme** for the look: the colours
-and style of Kybernos (Settings › Theme, `packages/kybernos-theme`). The code keeps its older internal names (`KbThemesView`, `theme-installer.mjs`,
-`/kybernos/themes`, the `data-kb="theme-*"` hooks, `themes/<dir>/` folders, `kybernos-themes/<dir>` ids): they are not user-visible, and renaming
-them would break the installed records. Any new text the user reads says template, never theme, unless it is about the look.
+**Words** (2026-11-30, one concept « Thème »). The interface says **theme** everywhere: Settings › Theme holds the twelve themes
+(`packages/kybernos-theme`), and the packs a trade can add sit under **More themes** (« Plus de thèmes » in French), a part of the core that has its own
+switch (`features.json`, `templates`). The code keeps its older internal names (`KbThemesView`, `theme-installer.mjs`, `/kybernos/themes`, the
+`data-kb="theme-*"` hooks, `themes/<dir>/` folders, `kybernos-themes/<dir>` ids, the `templates` switch and page ids): they are not user-visible, and
+renaming them would break the installed records. The word « template » stays for what is not a theme: automation templates, the examples of a new chat.
 
-The page of `kybernos-plugin` that lists, shows and installs templates (`KbThemesView` in `packages/kybernos-plugin/client.js`, host half
+**Language.** The page speaks French when the interface is French, which is the language id `kybernos` or an `fr` tag (`kbThFr`), and English otherwise.
+The names and taglines of the shipped packs on a card or a theme page are still their English words (`kbThLabel`).
+
+The page of `kybernos-plugin` that lists, shows and installs theme packs (`KbThemesView` in `packages/kybernos-plugin/client.js`, host half
 `theme-installer.mjs`). Three screens, the plan and the report as dialogs over them. It follows the validated « Business Plugins » mockup.
 
 ## What it lists
 
 One card per theme id, from four sources merged (`kbThEntries`): the themes the product ships, the verified catalogue entries, the packages already in
-the profile (« Added »), the install records (« Installed »). A card shows a cover, a chip (the field the theme speaks for, else the verification level),
+the profile (« Added »), the install records (« Installed »). The shipped packs the Theme page already offers as a theme (`KB_TH_TWINS`: shop, estate
+agency, recruiting) get no card until they are added or installed (`kbThListed`); the new chat and the Apps page still make their tables. A card shows a cover, a chip (the field the theme speaks for, else the verification level),
 the name, one line, the colour and style, and what it brings (plugins, skills).
 
 - **Shipped themes** are folders `packages/kybernos-plugin/themes/<dir>/` (data only, the shape of `docs/dev/sector-bundles.md`). `themes-shipped.mjs`
@@ -28,12 +33,12 @@ the name, one line, the colour and style, and what it brings (plugins, skills).
 
 ## The screens
 
-1. **Gallery**: the grid, the next trades, then one line that leads to Settings › Templates (« A template of your own, or from a catalogue? »). The gallery chooses; it no longer adds.
+1. **Gallery**: the grid, the next trades, then one line that leads to Settings › More themes (« A theme of your own, or from a catalogue? »). The gallery chooses; it no longer adds.
 2. **Theme page**: breadcrumb, head (cover, name, line, counts, call to action), the plugins it needs with their status and the words it gives their
    menu rows, what else it adds (skills, agent teams, automations created off, connectors it suggests).
 3. **Plan dialog** over the theme page: the plugins, then the kit (each item ticked unless it is already there), the starter goals, one consent, one
    primary action that stays disabled until the consent is ticked. Escape or a click outside closes it.
-4. **Report dialog**: added, already there, failed, kept in place, style, field; then « Back to templates » (and « Open <first Business row> » when a
+4. **Report dialog**: added, already there, failed, kept in place, style, field; then « Back to the themes » (and « Open <first Business row> » when a
    plugin has declared one).
 
 Hooks for tests: `data-kb` = `theme-grid`, `theme-card` (+ `data-theme`), `theme-back`, `theme-install`, `theme-open`, `theme-remove`, `theme-plan`,
@@ -50,9 +55,9 @@ and making the theme's database (`db/<id>.json`, with the sample rows of `demo/d
 `source scripts/sandbox/env.sh && node scripts/check-themes-gallery-live.mjs [--shots <dir>] [--theme <id>] [--no-install]` (gallery, theme page, plan,
 install, report, installed card, removal; real mouse, measured).
 
-## Adding a template: Settings › Templates
+## Adding a theme: Settings › More themes
 
-Adding is a rare, technical gesture, so it lives in Settings (`KbThemesMarket` and `KbTplFolder` in `client.js`, section id `kybernos-themes-market`, the nav title is `templates`).
+Adding is a rare, technical gesture, so it lives in Settings (`KbThemesMarket` and `KbTplFolder` in `client.js`, section id `kybernos-themes-market`, the nav title key is `templates`).
 Two tabs, **From a folder** (the first) and **From a catalogue**, and a button that leads back to the gallery.
 
 - **From a folder.** One path field (`~/…` is read by the host). The path is checked as it is typed: the host's read-only `stage` answers what the folder holds

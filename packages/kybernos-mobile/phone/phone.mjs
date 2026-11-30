@@ -14,7 +14,7 @@ import * as e2e from '/__kb/remote-e2e.mjs'
 const lang = String(navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'
 const STR = {
   fr: {
-    scanTitle: 'Scanne le code de ton ordinateur', scanSub: 'Ouvre le menu du compte › Téléphone et canaux sur ton ordinateur et vise le code avec l\'appareil photo.',
+    scanTitle: 'Scanne le code de ton ordinateur', scanSub: 'Ouvre Réglages › Contrôle à distance sur ton ordinateur et vise le code avec l\'appareil photo.',
     connecting: 'Connexion à ton poste', verifyTitle: 'Autorise ce téléphone', verifySub: 'Sur ton ordinateur, vérifie que ce code est le même, puis touche Autoriser.',
     saslabel: 'Ce code doit être le même sur l\'ordinateur', waiting: 'Attente de ton accord sur l\'ordinateur…',
     offlineTitle: 'Ton ordinateur est hors ligne', offlineSub: 'Allume-le et ouvre Kybernos : la connexion reprend toute seule.',
@@ -29,15 +29,15 @@ const STR = {
     install: 'Installer', howTo: 'Comment faire', installed: 'Installée', later: 'Plus tard', next: 'Continuer', pairHere: 'Relier ici, sans installer',
     copyLink: 'Copier le lien de liaison', copied: 'Lien copié. Il vaut 5 minutes.',
     step1: 'Touche Partager, en bas de Safari.', step2: 'Touche « Sur l\'écran d\'accueil », puis « Ajouter ».', step3: 'Ouvre l\'icône, puis touche « Coller le lien » : l\'app se relie à ton ordinateur.',
-    stepsPaired: 'Cette icône se relie à part : copie un nouveau lien sur ton ordinateur (Téléphone et canaux › Ajouter un téléphone).',
+    stepsPaired: 'Cette icône se relie à part : copie un nouveau lien sur ton ordinateur (Réglages › Contrôle à distance › Ajouter un téléphone).',
     chromeSteps: 'Ouvre le menu ⋮ de Chrome, puis « Installer l\'application ».',
-    paste: 'Coller le lien', pasteSub: 'Sur ton ordinateur : menu du compte › Téléphone et canaux › Copier le lien. Colle-le ici.', pasteHere: 'Colle le lien ici', pasteBad: 'Ce n\'est pas un lien de liaison de Kybernos.',
+    paste: 'Coller le lien', pasteSub: 'Sur ton ordinateur : Réglages › Contrôle à distance › Copier le lien. Colle-le ici.', pasteHere: 'Colle le lien ici', pasteBad: 'Ce n\'est pas un lien de liaison de Kybernos.',
     revokedPasteSub: 'Il a été retiré depuis l\'ordinateur. Pour le relier à nouveau, copie le lien sur l\'ordinateur et colle-le ici.',
     kabyOfflineTitle: 'Kaby est sur ton ordinateur', kabyOfflineSub: 'Il est éteint, ou Kybernos n\'est pas ouvert. Allume-le : la connexion reprend toute seule.',
     refusedPhone: 'Cette action n\'est pas possible depuis le téléphone — fais-la sur l\'ordinateur.',
   },
   en: {
-    scanTitle: 'Scan the code on your computer', scanSub: 'Open the account menu › Phone and channels on your computer and aim the camera at the code.',
+    scanTitle: 'Scan the code on your computer', scanSub: 'Open Settings › Remote control on your computer and aim the camera at the code.',
     connecting: 'Connecting to your computer', verifyTitle: 'Allow this phone', verifySub: 'On your computer, check that this code is the same, then click Allow.',
     saslabel: 'This code must be the same on the computer', waiting: 'Waiting for your approval on the computer…',
     offlineTitle: 'Your computer is offline', offlineSub: 'Turn it on and open Kybernos: the connection resumes by itself.',
@@ -52,9 +52,9 @@ const STR = {
     install: 'Install', howTo: 'How to', installed: 'Installed', later: 'Later', next: 'Continue', pairHere: 'Link here, without installing',
     copyLink: 'Copy the pairing link', copied: 'Link copied. It lasts 5 minutes.',
     step1: 'Tap Share, at the bottom of Safari.', step2: 'Tap “Add to Home Screen”, then “Add”.', step3: 'Open the icon, then tap “Paste the link”: the app links to your computer.',
-    stepsPaired: 'This icon links on its own: copy a new link on your computer (Phone and channels › Add a phone).',
+    stepsPaired: 'This icon links on its own: copy a new link on your computer (Settings › Remote control › Add a phone).',
     chromeSteps: 'Open Chrome\'s ⋮ menu, then “Install app”.',
-    paste: 'Paste the link', pasteSub: 'On your computer: account menu › Phone and channels › Copy the link. Paste it here.', pasteHere: 'Paste the link here', pasteBad: 'That is not a Kybernos pairing link.',
+    paste: 'Paste the link', pasteSub: 'On your computer: Settings › Remote control › Copy the link. Paste it here.', pasteHere: 'Paste the link here', pasteBad: 'That is not a Kybernos pairing link.',
     revokedPasteSub: 'It was removed from the computer. To link it again, copy the link on the computer and paste it here.',
     kabyOfflineTitle: 'Kaby is on your computer', kabyOfflineSub: 'It is off, or Kybernos is not open. Turn it on: the connection resumes by itself.',
     refusedPhone: 'This cannot be done from the phone — do it on the computer.',
@@ -108,6 +108,23 @@ const veil = (text) => { const v = $('veil'); v.hidden = !text; v.textContent = 
 // is answered 403 `refused_on_phone`. The computer's own screen counts and explains those refusals; the phone used to count them in
 // silence, so a tap on a forbidden surface did nothing the person could see. Now one line says it, apart from the veil (which is
 // about the connection). It goes away on a tap, or by itself.
+// Only after something the person did: the computer's page also asks for refused things on its own (the phone link's state, the
+// sorting of chats), while it loads and later, and a line would then answer a person who did nothing. So a request is the person's
+// when it leaves within GESTURE_MS of a touch or a key in that page, and the page has not marked it as its own with
+// `x-kybernos-background` (a timer can fire right after a touch). Decided when it leaves: the answer may be slow.
+const GESTURE_MS = 3000
+let gestureAt = -Infinity
+const noteGesture = () => { gestureAt = Date.now() }
+const justActed = () => Date.now() - gestureAt <= GESTURE_MS
+// The computer's page runs in the frame, whose events do not reach this page: the listeners go on its window. Adding the same
+// listener twice does nothing, so this is called whenever the frame speaks.
+function watchGestures () {
+  try {
+    const w = $('app').contentWindow
+    for (const type of ['pointerdown', 'keydown']) w.addEventListener(type, noteGesture, true)
+  } catch (e) { /* no frame yet */ }
+}
+if ($('app')) $('app').addEventListener('load', watchGestures)
 const REFUSAL_SHOWN_MS = 8000
 let refusalTimer = null
 function hideRefusal () {
@@ -117,7 +134,6 @@ function hideRefusal () {
   if (box) { box.hidden = true; box.textContent = '' }
 }
 function showRefusal () {
-  kb.refusals += 1
   const box = $('refusal')
   if (!box) return
   box.textContent = STR.refusedPhone
@@ -165,7 +181,7 @@ function deviceLabel () {
 }
 
 // ── the tunnel: requests of the DSH page, through the service worker and the shim ───────────────────────────────
-const session = { channel: null, ws: null, ports: new Map(), headed: new Set(), sockets: new Set(), refusable: new Set(), seq: 0, saved: null, frameReady: false }
+const session = { channel: null, ws: null, ports: new Map(), headed: new Set(), sockets: new Set(), refusable: new Set(), asked: new Set(), seq: 0, saved: null, frameReady: false }
 
 async function sendEnc (header, body) {
   if (session.channel === null || session.ws === null || session.ws.readyState !== 1) return false
@@ -178,8 +194,10 @@ function onServiceWorkerMessage (ev) {
   if (d === null || typeof d !== 'object' || d.t !== 'req' || !ev.ports[0]) return
   kb.req += 1
   const id = 'r' + (++session.seq)
+  watchGestures()
+  if (justActed() && !(d.headers && d.headers['x-kybernos-background'])) session.asked.add(id)
   session.ports.set(id, ev.ports[0])
-  ev.ports[0].onmessage = (m) => { if (m.data && m.data.t === 'cancel') { void sendEnc({ t: 'cancel', id }); session.ports.delete(id) } }
+  ev.ports[0].onmessage = (m) => { if (m.data && m.data.t === 'cancel') { void sendEnc({ t: 'cancel', id }); session.ports.delete(id); session.asked.delete(id) } }
   const body = d.body instanceof ArrayBuffer ? new Uint8Array(d.body) : new Uint8Array(0)
   void sendEnc({ t: 'req', id, method: d.method, path: d.path, headers: d.headers }, body).then((sent) => {
     if (!sent) { ev.ports[0].postMessage({ t: 'res', status: 503, headers: { 'content-type': 'text/plain' } }); ev.ports[0].postMessage({ t: 'end' }); session.ports.delete(id) }
@@ -193,13 +211,16 @@ function onFrameFromComputer (header, body) {
       const p = session.ports.get(header.id)
       if (!p) return
       // The refusal arrives as an ordinary 403 answer: its small JSON body is what says it was the phone's rule.
-      if (session.refusable.delete(header.id) && isRefusedBody(body)) showRefusal()
+      if (session.refusable.delete(header.id) && isRefusedBody(body)) {
+        kb.refusals += 1
+        if (session.asked.has(header.id)) showRefusal()
+      }
       kb.bytes += body.length
       const copy = body.slice().buffer
       p.postMessage({ t: 'chunk', buf: copy }, [copy])
       return
     }
-    case 'end': { session.refusable.delete(header.id); const p = session.ports.get(header.id); if (p) { p.postMessage({ t: 'end' }); session.ports.delete(header.id); session.headed.delete(header.id) } return }
+    case 'end': { session.refusable.delete(header.id); session.asked.delete(header.id); const p = session.ports.get(header.id); if (p) { p.postMessage({ t: 'end' }); session.ports.delete(header.id); session.headed.delete(header.id) } return }
     case 'ws-open': kb.wsOpen += 1; toFrame({ kbws: 'open', id: header.id, protocol: header.protocol || '' }); return
     case 'ws-msg': {
       kb.wsMsgs += 1
@@ -208,7 +229,7 @@ function onFrameFromComputer (header, body) {
       return
     }
     case 'ws-close': session.sockets.delete(header.id); toFrame({ kbws: 'close', id: header.id, code: header.code || 1006 }); return
-    case 'refused': showRefusal(); return
+    case 'refused': kb.refusals += 1; if (justActed()) showRefusal(); return
     case 'bye': if (header.reason === 'revoked') void revoked(); return
     default: log('unknown frame ' + String(header.t).slice(0, 20))
   }
@@ -454,6 +475,7 @@ function dropTunnel () {
   session.ports.clear()
   session.headed.clear()
   session.refusable.clear()
+  session.asked.clear()
 }
 function onPeerDown () { dropTunnel(); if (kb.state === 'running') { veil(STR.peerDown); scheduleResume() } }
 function onRelayDown () { session.channel = null; dropTunnel(); if (kb.state === 'running') { veil(STR.relayDown); scheduleResume() } else if (kb.state === 'connecting' || kb.state === 'install') scheduleResume() }

@@ -97,14 +97,15 @@ console.log('the index only promises what the pages draw')
 console.log('the Replay copy names the steps the wizard has')
 {
   // « Replay the welcome pages to redo your profession, display mode, … »: display mode stopped being a step (it follows the field) and « profession » is the field-of-work step (T1-10, 2026-10-24).
-  const plan = /const kbObPlan = \(withField\) => \(withField === false \? \[[^\]]*\] : \[([^\]]*)\]\)/.exec(SRC)
-  const steps = plan === null ? [] : plan[1].split(',').map((s) => s.trim().replace(/'/g, ''))
-  check('the wizard plan has no display-mode step', steps.length >= 5 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
+  // The first run's questions, in order, as its side list names them.
+  const turns = /const steps = \[('signin'[^\]]*)\]/.exec(SRC)
+  const steps = turns === null ? [] : turns[1].split(',').map((s) => s.trim().replace(/'/g, ''))
+  check('the first run has no display-mode question', steps.length === 4 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
   const row = KB_SS_INDEX.find((r) => r[0] === 'general' && r[2] === 'Onboarding')
   check('the search row exists and does not offer to redo a display mode', row !== undefined && !/display mode/i.test(row[3]), row && row[3])
-  check('it names the field of work, the goals, the models and the starter kit (steps job, goals, model, kit)', ['job', 'goals', 'model', 'kit'].every((s) => steps.indexOf(s) >= 0) && /field of work, goals, models and starter kit/.test(row[3]), row && row[3])
+  check('it names the field of work, the goal and the starter kit (questions field, goal, kit)', ['field', 'goal', 'kit'].every((s) => steps.indexOf(s) >= 0) && /field of work, your goal and your starter kit/.test(row[3]), row && row[3])
   const fr = KB_SS_FR['general|Onboarding']
-  check('and so does its French twin', Array.isArray(fr) && !/mode d’affichage/.test(fr[1]) && /ton domaine, tes objectifs, tes modèles et ton kit de départ/.test(fr[1]), fr)
+  check('and so does its French twin', Array.isArray(fr) && !/mode d’affichage/.test(fr[1]) && /ton domaine, ton objectif et ton kit de départ/.test(fr[1]), fr)
   const sessions = readFileSync(new URL('../kybernos-sessions/client.js', import.meta.url), 'utf8')
   check('the page says the same thing as the search row, in both languages', sessions.includes(row[3]) && sessions.includes(fr[1]), null)
 }
@@ -155,7 +156,7 @@ console.log('French: the results read as the French pages do')
   check('a French reader can still type the English words: « font size », « api key »', frLabels(frRun('font size'))[0] === 'general/Font size' && frLabels(frRun('api key')).indexOf('connectors/Clé Composio') >= 0, frLabels(frRun('api key')))
   check('« nommer conversation » finds the French label', frLabels(frRun('nommer conversation'))[0] === 'general/Nommer chaque conversation à sa fin', frLabels(frRun('nommer conversation')))
   check('a typo is forgiven in French too: « apparance » finds the mode on the Theme page', frLabels(frRun('apparance')).indexOf('theme/Apparence') >= 0, frLabels(frRun('apparance')))
-  check('a row with its own target keeps it in French (the plan of the phone link, the engine of the version)', FR.find((e) => e.key === 'phone and channels|Link a phone').at === 'Relier un téléphone en trois étapes' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')
+  check('a row with its own target keeps it in French (the plan of the phone link, the engine of the version)', FR.find((e) => e.key === 'remote control|Link a phone').at === 'Relier un téléphone en trois étapes' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')
   check('English stays as it was: no French in the English index', kbSsBuild(KB_SS_INDEX).every((e) => e.label === KB_SS_INDEX.find((r) => key(r) === e.key)[2]))
   check('« fr » and « fr-CA » take the French too (the shell may say either)', kbSsLocalise(KB_SS_INDEX[0], 'fr', null).label === 'Premiers pas' && kbSsLocalise(KB_SS_INDEX[0], 'fr-CA', null).label === 'Premiers pas')
 }
@@ -166,7 +167,7 @@ console.log('other languages: served from the translation pack, English when it 
   check('the pack has a key per label, in the shape the Language page reads ({ fr, en }, both non-empty)', Object.keys(keys).length > KB_SS_INDEX.length && Object.values(keys).every((v) => typeof v.fr === 'string' && v.fr !== '' && typeof v.en === 'string' && v.en !== ''))
   check('the keys are stable and unique: from the page and the label, not from the position', new Set(KB_SS_INDEX.map((r) => kbSsSlug(r[0], r[2]))).size === KB_SS_INDEX.length && kbSsSlug('general', 'Font size') === 'general-font-size')
   check('the French half of the pack is the French twin, the English half the English row', keys['general-onboarding.l'].fr === 'Premiers pas' && keys['general-onboarding.l'].en === 'Onboarding' && keys['sec.behaviour'].fr === 'Comportement')
-  check('a row with a text to go to publishes it too', keys['phone-and-channels-link-a-phone.a'].fr === 'Relier un téléphone en trois étapes' && keys['phone-and-channels-link-a-phone.a'].en === 'Link a phone in three steps')
+  check('a row with a text to go to publishes it too', keys['remote-control-link-a-phone.a'].fr === 'Relier un téléphone en trois étapes' && keys['remote-control-link-a-phone.a'].en === 'Link a phone in three steps')
   const es = { 'settingsidx.general-font-size.l': 'Tamaño de fuente', 'settingsidx.general-font-size.d': 'Solo afecta al contenido de la conversación', 'settingsidx.sec.behaviour': 'Comportamiento' }
   const row = KB_SS_INDEX.find((r) => r[2] === 'Font size')
   const L = kbSsLocalise(row, 'es', es)

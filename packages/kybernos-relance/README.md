@@ -57,15 +57,14 @@ falling back to `node ~/.dsh/tools/dsh-relance.mjs actives --json`. The tool the
 
 - Host: `ctx.tools.register` (waits for the `tools` service through `ctx.inject`), plus `ctx.get` of
   `sessionController`, `approval` (`request`, `effectivePolicy`) and `webServer`. No static `@deepseek-ai/*` import.
-- Client: `ctx.effect` with an `EventSource` on DSH's own `/plugins/events` channel; `inject: []`. It reloads when more
-  than half of the plugin-graph revisions change, at most once per 20 s. A single-plugin rebuild is left to DSH's HMR.
-- `remote.*`: none. The bundle's only network use is that same-origin event stream. The script talks to the local
+- Client: no-op module (`inject: []`). The legacy `EventSource('/plugins/events')` workaround for DSH 0.1.x was removed because DSH 0.2.x (`@deepseek-ai/dsh-client-hmr`) replaced `/plugins/events` with the authenticated `pluginEvents/follow` Remote stream and preserves unchanged bundle revisions across host restarts.
+- `remote.*`: none. The browser half makes no network requests. The script talks to the local
   DSH only (`http://127.0.0.1:<port>`).
 
 ## Tests
 
 ```bash
-node packages/kybernos-relance/test-client.mjs   # fake EventSource/location: baseline, single rebuild, restart, anti-loop
+node packages/kybernos-relance/test-client.mjs   # verifies guarded no-op client and zero EventSource / /plugins/events requests
 node packages/kybernos-relance/test-host.mjs     # fake script, sessionController and approval; add -v to keep the temp DSH_HOME
 ```
 

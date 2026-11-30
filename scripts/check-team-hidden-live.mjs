@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { cookieDeSession } from './cdp-lib.mjs'
 import { openLivePage, openSettings, waitFor } from './live-page.mjs'
 
 const home = process.env.DSH_HOME || ''
@@ -50,7 +51,7 @@ const hostCall = (path, body) => mod.ROUTES.find((r) => r.path === '/kybernos-cl
 // What a page shows of the account's things: the sidebar and the new-chat page as text, the Settings navigation, the account menu.
 const PROBE_TEXT = `(() => {
   const labels = Array.from(document.querySelectorAll('button, a, [role="button"], [role="tab"]')).map((e) => (e.innerText || e.getAttribute('aria-label') || '').trim().split('\\n')[0]).filter((t) => t !== '')
-  return { labels, wizard: /Welcome to Kybernos/.test(document.body.innerText || ''), newchatCloud: document.querySelector('[data-kb="newchat-cloud"]') !== null, seams: { mobile: window.__KB_MOBILE__ !== undefined, kaby: window.__KB_KABY__ !== undefined, kyber: window.__KB_KYBER__ !== undefined } }
+  return { labels, wizard: /Welcome to Kybernos/.test(document.body.innerText || ''), newchatCloud: document.querySelector('[data-kb="newchat-cloud"]') !== null, seams: { kaby: window.__KB_KABY__ !== undefined, kyber: window.__KB_KYBER__ !== undefined } }
 })()`
 const NAV = `Array.from(document.querySelectorAll('button[class*="navCell"]')).map((x) => (x.innerText || '').trim().split('\\n')[0])`
 const MENU = `Array.from(document.querySelectorAll('.kbfp-menu [data-kb^="menu-"]')).map((e) => e.getAttribute('data-kb'))`
@@ -113,12 +114,14 @@ try {
 
   // The server half.
   const origin = opened.url.replace(/\/$/u, '')
-  const asked = await fetch(opened.url + 'kybernos-cloud/kyber', { headers: { origin } })
+  // asked the way the team's own page asks: with its browser-session cookie (since DSH 0.2.3 a plugin route answers 401 without it). Never printed.
+  const cookie = (() => { const was = process.env.DSH_HOME; process.env.DSH_HOME = teamHome; try { const c = cookieDeSession('127.0.0.1:' + opened.port); return c === null ? '' : c.nom + '=' + c.valeur } finally { process.env.DSH_HOME = was } })()
+  const asked = await fetch(opened.url + 'kybernos-cloud/kyber', { headers: { origin, cookie } })
   const askedBody = await asked.json().catch(() => null)
   check('the team\'s DSH refuses the Home computer\'s state: 403 personal_only', asked.status === 403 && askedBody !== null && askedBody.error === 'personal_only', { status: asked.status, body: askedBody })
-  const pairing = await fetch(opened.url + 'kybernos-cloud/telegram/pairing/state', { headers: { origin } })
+  const pairing = await fetch(opened.url + 'kybernos-cloud/telegram/pairing/state', { headers: { origin, cookie } })
   check('and the Telegram door', pairing.status === 403)
-  const status = await fetch(opened.url + 'kybernos-cloud/status')
+  const status = await fetch(opened.url + 'kybernos-cloud/status', { headers: { cookie } })
   check('while the status, which the page needs, is served', status.status === 200)
 
   // The pages.
@@ -129,12 +132,14 @@ try {
   check('both Settings dialogs opened', personal.settings === true && team.settings === true)
 
   const hasKaby = (labels) => labels.some((l) => /^kaby\b/iu.test(l))
-  check('(control) the personal DSH has Kaby and the phone link in its Settings, and publishes their seams', personal.nav.some((l) => /^kaby$/iu.test(l)) && personal.nav.some((l) => /phone and channels/iu.test(l)) && personal.text.seams.mobile === true && personal.text.seams.kaby === true, { nav: personal.nav, seams: personal.text.seams })
+  const PHONE_PAGES = /^(remote control|kaby connect)$/iu
+  const phonePages = (nav) => nav.filter((l) => PHONE_PAGES.test(l))
+  check('(control) the personal DSH has Kaby, Remote control and Kaby Connect in its Settings, and publishes Kaby\'s seams', personal.nav.some((l) => /^kaby$/iu.test(l)) && phonePages(personal.nav).length === 2 && personal.text.seams.kaby === true && personal.text.seams.kyber === true, { nav: personal.nav, seams: personal.text.seams })
   check('the team\'s Settings has no Kaby page', !team.nav.some((l) => /^kaby$/iu.test(l)), team.nav)
-  check('no « Phone and channels », in Settings or in the account menu', !team.nav.some((l) => /phone and channels/iu.test(l)) && !team.menu.includes('menu-phone') && team.text.seams.mobile === false, { nav: team.nav, menu: team.menu, seams: team.text.seams })
-  check('and none of the seams Kaby and the phone publish', team.text.seams.kaby === false && team.text.seams.kyber === false && team.text.seams.mobile === false, team.text.seams)
+  check('no « Remote control » and no « Kaby Connect » in the team\'s Settings', phonePages(team.nav).length === 0, team.nav)
+  check('and none of the seams Kaby publishes', team.text.seams.kaby === false && team.text.seams.kyber === false, team.text.seams)
   check('the team\'s page opens on its work: no first-run wizard over it', team.text.wizard === false, team.text.wizard)
-  check('the team\'s account menu still has its other entries', team.menu.length > 0 && team.menu.includes('menu-switch'), team.menu)
+  check('the team\'s account menu still has its other entries (the teams, Settings, Sign out)', ['menu-block-teams', 'menu-settings', 'menu-logout'].every((id) => team.menu.includes(id)), team.menu)
   check('the team\'s sidebar and new-chat page offer no Kaby and no Home computer card', !hasKaby(team.text.labels) && team.text.newchatCloud === false, { kaby: hasKaby(team.text.labels), card: team.text.newchatCloud })
   console.log('    (control) the personal page: Kaby entry ' + hasKaby(personal.text.labels) + ', Home computer card ' + personal.text.newchatCloud)
 } catch (e) {

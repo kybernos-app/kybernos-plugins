@@ -368,7 +368,7 @@ const openSimpleSettings = async () => {
   const tap = (sel) => val(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true })()`)
   const drawerOpen = async () => (await val(`(() => { const r = document.querySelector('[data-slot="root"] > div'); return r ? !r.hasAttribute('data-sidebar-collapsed') : null })()`)) === true
   if (!(await drawerOpen())) { await tap('[data-kb="mobile-menu"]'); await sleep(600) }
-  await tap('[data-kb="mobile-avatar"]'); await sleep(600)
+  await tap('[data-slot="sidebar.footer.action"] [data-kb="account-row"]'); await sleep(600)
   await tap('[data-kb="menu-settings"]'); await sleep(1500)
   await tap(SETTINGS_SEL + ' [data-kb-t="about"]'); await sleep(1800)
   return (await val(`document.querySelector(${JSON.stringify(SETTINGS_SEL)}) !== null`)) === true
