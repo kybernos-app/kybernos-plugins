@@ -102,7 +102,7 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     'trois blocs (compte · apparence · console), Settings dans le dernier')
   // Display (Auto · Simple · Complete): one row beside Appearance, in the signed-in menu and in the signed-out one, drawn only while kybernos-mobile's seam (`window.__KB_MODE__`) is there; it opens that bundle's sheet.
   assert.ok(/h\(AppearanceRow, null\),\s*displayRow\(entree\),\s*h\(LanguageRow, \{ onClose: props\.onClose \}\),\s*entree\('settings'/.test(clientSource) && /'data-kb': 'menu-block-appearance' \}, h\(AppearanceRow, null\), displayRow\(entree\), h\(LanguageRow, \{ onClose: props\.onClose \}\)\)/.test(clientSource), 'Display and Language sit beside Appearance in both menus')
-  assert.ok(/menuDisplay: 'Affichage'/.test(clientSource) && /menuDisplay: 'Display'/.test(clientSource) && !/displayAuto|displaySimple|displayComplete/.test(clientSource), 'fr/en: the row’s label here, the presets’ names from the Theme plugin')
+  assert.ok(/menuDisplay: 'Thème'/.test(clientSource) && /menuDisplay: 'Theme'/.test(clientSource) && !/displayAuto|displaySimple|displayComplete/.test(clientSource), 'fr/en: the row is called « Theme », the names come from the Theme plugin')
   // The phone app's account menu (mock-up of 2026-11-26): the web's rows, minus what the app does not offer, and no row that would open a web page without the shell's screen.
   for (const hook of ['menu-space-settings', 'menu-website', 'menu-signup', 'menu-plans', 'menu-plan-manage']) assert.ok(clientSource.includes('html.kb-app .kbfp-menu :is(') && clientSource.includes('[data-kb="' + hook + '"]'), hook + ' is left out in the app')
   assert.ok(!/data-kbmob-caps~="(account|referral)"/.test(clientSource) && clientSource.includes('html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"])'), 'a plan row whose native screen the shell does not list is not drawn; Account and Referral are the web\'s own rows, drawn in every app')
@@ -110,10 +110,12 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
   {
     const dm = clientSource.match(/const displayRow = \(entree\) => \{[\s\S]*?\n        \}\n/)
     const cm = clientSource.match(/const displayChoices = \(\) => \{[\s\S]*?\n        \}\n/)
-    assert.ok(dm !== null && cm !== null, 'displayRow and displayChoices are where the test expects them')
+    const tm = clientSource.match(/const themesSeam = \(\) => \{[\s\S]*?\n        \}\n[\s\S]*?const themeChoices = \(\) => \{[\s\S]*?\n        \}\n/)
+    assert.ok(dm !== null && cm !== null && tm !== null, 'displayRow, displayChoices and themeChoices are where the test expects them')
+    const themesFor = (win) => new Function('window', tm[0] + '\nreturn themeChoices')(win)
     const makeRow = (win) => {
       const choices = new Function('window', 'return ' + cm[0].replace('const displayChoices = ', '').trim())(win)
-      return new Function('window', 'h', 't', 'DisplayIcon', 'displayChoices', 'appScreens', 'AppDisplayRow', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null, choices, () => null, () => null)
+      return new Function('window', 'h', 't', 'DisplayIcon', 'displayChoices', 'themeChoices', 'appScreens', 'AppDisplayRow', 'return ' + dm[0].replace('const displayRow = ', '').trim())(win, (...a) => ({ a }), (k) => k, () => null, choices, themesFor(win), () => null, () => null)
     }
     const seen = []
     const entree = (...args) => { seen.push(args); return { row: args[0] } }
@@ -137,6 +139,22 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     makeRow({ __KB_MODE__: { state: () => ({ mode: 'simple', pref: 'creator' }), openSheet: () => true }, __KB_THEME_LOCKED__: three })(entree)
     assert.equal(seen[3][4].tail, 'Creator', 'a page chosen as Creator says Creator, not Assistant, whose mode it shares')
     assert.ok(/const read = \(\) => \{ try \{ const s = window\.__KB_MODE__\.state\(\); return s\.pref === 'creator' \? 'creator' : s\.mode \}/.test(clientSource), 'the row of choices in the app marks the same preset')
+    // With the Theme plugin the row speaks of themes: a trade shares Assistant's display, and is named by its own name.
+    const all = [['assistant', 'general', 'Assistant'], ['cowork', 'general', 'Cowork'], ['creator', 'general', 'Creator'], ['immo', 'trade', 'Immobilier'], ['droit', 'trade', 'Droit']].map((x) => ({ id: x[0], kind: x[1], name: x[2] }))
+    const used = []
+    const themes = (on, more) => ({ v: 1, list: () => all, active: () => all.find((x) => x.id === on), use: (id) => { used.push(id); return Promise.resolve({ ok: true }) }, ...more })
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEMES__: themes('immo') })(entree)
+    assert.equal(seen[4][4].tail, 'Immobilier', 'the tail names the theme worn, not the display it shares')
+    const worn = themesFor({ __KB_THEMES__: themes('immo') })()
+    assert.deepEqual(worn.items.map((x) => x[0]), ['assistant', 'cowork', 'creator', 'immo'], 'the general themes and the trade worn, no other trade')
+    assert.equal(worn.current, 'immo')
+    worn.use('cowork')
+    assert.deepEqual(used, ['cowork'], 'a choice is the Theme plugin\'s')
+    assert.deepEqual(themesFor({ __KB_THEMES__: themes('assistant') })().items.map((x) => x[0]), ['assistant', 'cowork', 'creator'])
+    for (const broken of [{}, { __KB_THEMES__: { v: 2 } }, { __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) }, { __KB_THEMES__: themes('gone') }]) assert.equal(themesFor(broken)(), null)
+    makeRow({ __KB_MODE__: seam('simple'), __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) })(entree)
+    assert.equal(seen[5][4].tail, 'Assistant', 'a Theme seam that fails: the display, as before')
+    assert.ok(clientSource.includes("window.addEventListener('kb-theme-change', themeOn)") && clientSource.includes("going[0] !== null ? going[0] : themed.current") && clientSource.includes("'data-kb': 'menu-theme-refused'"), 'in the app a choice is pressed at once, until the theme has changed; a refusal is said')
   }
   assert.ok(/entree\('account'[^\n]*props\.onAccount\),/.test(clientSource) && /entree\('referral'[^\n]*props\.onReferral, \{ amber: true \}\)\)/.test(clientSource) && /entree\('space-settings'[^\n]*props\.onSpace, \{ ext: true \}\)/.test(clientSource), 'la flèche dit « sort de DSH » (V1-07) : Team settings la porte, Account et Referral (pages des Réglages) non')
   assert.ok(!/menuPhone|menu-phone|phoneOpener|__KB_MOBILE__|PhoneIcon/.test(clientSource), 'no entry, no opener and no icon left for the former window')
