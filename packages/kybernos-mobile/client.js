@@ -2508,7 +2508,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       }
       /** The commands of the palette (⌘K's box, kybernos-search): « Theme… » opens the sheet, one command per general theme takes it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet, win) => {
-        const keywords = ['theme', 'thème', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
+        const keywords = ['theme', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
         const list = [{ id: 'display-open', label: () => modeText('title') + '…', keywords, hint: () => modeText('now')(wornName(win, seam.state())), run: () => { sheet.open() } }]
         for (const id of ['simple', 'complete', 'creator']) {
           list.push({ id: 'display-' + id, label: () => modeText('title') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use(THEME_OF_DISPLAY[id]); else seam.set(id) } })
