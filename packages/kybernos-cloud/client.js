@@ -293,6 +293,96 @@ window.__ModuleLoader__.load({
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Se connecter / Créer un compte',
         footSyncSub: 'Sync de tes sessions',
+        suTitle: 'Mon abonnement',
+        suPlanWord: 'Abonnement',
+        suCardWord: 'Carte',
+        suLoading: 'Chargement…',
+        suOpenWeb: 'Ouvrir la page du compte',
+        suUnsupported: 'Ton serveur ne sait pas encore faire ça dans l’app. Passe par la page du compte.',
+        suErrNetwork: 'Le serveur ne répond pas.',
+        suErrDisabled: 'Ce serveur ne vend pas d’abonnement.',
+        suErrForbidden: 'Ton compte n’a pas le droit de gérer cet abonnement.',
+        suErrRate: 'Trop de demandes. Attends une minute.',
+        suErrProvider: 'Le service de paiement ne répond pas. Réessaie dans un instant.',
+        suErrPastDue: 'Un paiement est en retard : mets d’abord ta carte à jour.',
+        suErrBusy: 'Un changement est déjà en cours. Réessaie dans un instant.',
+        suErrNone: 'Il n’y a plus d’abonnement en cours.',
+        suErrElsewhere: 'Cet abonnement se gère là où il a été acheté.',
+        suErrEnded: 'Ta connexion a pris fin. Reconnecte-toi.',
+        suErrFailed: 'Quelque chose a mal tourné. Réessaie.',
+        suFree: 'Gratuit',
+        suFreeLine: 'Tu ne paies rien.',
+        suSeePlans: 'Voir les abonnements',
+        suAddBudget: 'Ajouter du budget',
+        suName: '{name}',
+        suPerMonth: '{name} · {price} par mois',
+        suPerYear: '{name} · {price} par an',
+        suAmount: '{amount}',
+        suBoughtApple: 'Acheté sur l’App Store : change-le ou arrête-le sur ton iPhone.',
+        suBoughtGoogle: 'Acheté sur Google Play : change-le ou arrête-le sur ton téléphone Android.',
+        suGranted: 'Offert : rien à faire de ton côté.',
+        suNextPayment: 'Prochain paiement : {amount} le {date}',
+        suNextOn: 'Prochain paiement le {date}',
+        suActiveUntil: 'Actif jusqu’au {date}',
+        suChange: 'Changer d’offre',
+        suStopsOn: '{name} s’arrête le {date}',
+        suStops: '{name} va s’arrêter',
+        suNoMoreCharge: 'Tu ne seras plus prélevé.',
+        suResume: 'Reprendre {name}',
+        suRefused: 'Paiement refusé',
+        suRefusedPaused: 'Paiement refusé : Kaby est en pause',
+        suRefusedBefore: 'Mets ta carte à jour avant le {date}, sinon tu passes en Gratuit.',
+        suRefusedNow: 'Mets ta carte à jour, sinon tu passes en Gratuit.',
+        suRefusedFree: 'Paiement refusé : tu es passé en Gratuit',
+        suRefusedBack: 'Mets ta carte à jour pour retrouver {name}.',
+        suUpdateCard: 'Mettre à jour ma carte',
+        suWaiting: 'En attente de paiement',
+        suCard: 'Carte bancaire',
+        suCardNumber: '{brand} •••• {last4}',
+        suEdit: 'Modifier',
+        suInvoices: 'Factures',
+        suLastInvoice: 'Dernière : {amount}, {date}',
+        suSee: 'Voir',
+        suStopRow: 'Arrêter l’abonnement',
+        suStopRowSub: 'Tu gardes {name} jusqu’à la date payée',
+        suStop: 'Arrêter',
+        suUsage: 'Ton usage',
+        suUsageSub: '30 derniers jours. Le budget revient petit à petit.',
+        suUsageUnread: 'Impossible de lire ton usage pour l’instant.',
+        suNoBudget: 'Aucun budget pour l’instant.',
+        suPotModels: 'IA',
+        suPotCloud: 'Ordinateur en ligne',
+        suPotConnectors: 'Apps reliées',
+        suUsedOf: '{spent} utilisés sur {limit}',
+        suPotOver: 'Fini pour le moment.',
+        suPotOverBack: 'Fini. Il revient à partir du {date}.',
+        suPotPaused: 'En pause un moment.',
+        suPotPausedUntil: 'En pause jusqu’au {date}.',
+        suPotAdded: 'Le budget ajouté paie la suite.',
+        suAdded: 'Budget ajouté',
+        suNextExpiry: 'Prochaine échéance : {date}',
+        suGift: 'Budget offert',
+        suGiftLeft: 'il reste {left} sur {of}',
+        suGiftOver: 'fini',
+        suUntil: 'Jusqu’au {date}',
+        suDelete: 'Supprimer mon compte',
+        suDeleteStoreApple: 'Arrête d’abord l’abonnement sur ton iPhone',
+        suDeleteStoreGoogle: 'Arrête d’abord l’abonnement sur Google Play',
+        suDeleteButton: 'Supprimer',
+        suStopAsk: 'Arrêter {name} ?',
+        suStopNoPay: 'Tu ne paieras plus l’abonnement.',
+        suStopKeepUntil: 'Tu gardes {name} jusqu’au {date}.',
+        suStopKeep: 'Tu gardes {name} jusqu’à la date payée.',
+        suStopThenFree: 'Ensuite tu passes en Gratuit. Tes discussions restent.',
+        suStopNowEnds: 'L’abonnement s’arrête tout de suite.',
+        suStopNowFree: 'Tu passes en Gratuit. Tes discussions restent.',
+        suStopNowInvoice: 'La facture en attente ne sera pas prélevée.',
+        suStopKeepBudget: 'Le budget que tu as ajouté reste utilisable jusqu’à sa date.',
+        suStopComputer: 'En Gratuit, un ordinateur en ligne qui ne sert pas peut être effacé avec ses fichiers.',
+        suStopYes: 'Oui, arrêter',
+        suKeep: 'Garder {name}',
+        suPageOpened: 'La page s’est ouverte dans ton navigateur.',
+        suPageHere: 'Ouvrir la page',
         menuSignup: 'Créer un compte',
         // ── The e-mail sign-in page ──
         siTitle: 'Connecte-toi ou crée ton compte',
@@ -792,6 +882,96 @@ window.__ModuleLoader__.load({
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Sign in / Sign up',
         footSyncSub: 'Sync your sessions',
+        suTitle: 'My subscription',
+        suPlanWord: 'Subscription',
+        suCardWord: 'Card',
+        suLoading: 'Loading…',
+        suOpenWeb: 'Open the account page',
+        suUnsupported: 'Your server cannot do this in the app yet. Use the account page.',
+        suErrNetwork: 'The server is not answering.',
+        suErrDisabled: 'This server sells no subscription.',
+        suErrForbidden: 'Your account may not manage this subscription.',
+        suErrRate: 'Too many requests. Wait a minute.',
+        suErrProvider: 'The payment service is not answering. Try again in a moment.',
+        suErrPastDue: 'A payment is overdue: update your card first.',
+        suErrBusy: 'A change is already under way. Try again in a moment.',
+        suErrNone: 'There is no current subscription.',
+        suErrElsewhere: 'This subscription is managed where it was bought.',
+        suErrEnded: 'Your session has ended. Sign in again.',
+        suErrFailed: 'Something went wrong. Try again.',
+        suFree: 'Free',
+        suFreeLine: 'You pay nothing.',
+        suSeePlans: 'See the plans',
+        suAddBudget: 'Add budget',
+        suName: '{name}',
+        suPerMonth: '{name} · {price} a month',
+        suPerYear: '{name} · {price} a year',
+        suAmount: '{amount}',
+        suBoughtApple: 'Bought on the App Store: change or stop it on your iPhone.',
+        suBoughtGoogle: 'Bought on Google Play: change or stop it on your Android phone.',
+        suGranted: 'Given to you: nothing to do on your side.',
+        suNextPayment: 'Next payment: {amount} on {date}',
+        suNextOn: 'Next payment on {date}',
+        suActiveUntil: 'Active until {date}',
+        suChange: 'Change plan',
+        suStopsOn: '{name} stops on {date}',
+        suStops: '{name} is stopping',
+        suNoMoreCharge: 'You will not be charged again.',
+        suResume: 'Resume {name}',
+        suRefused: 'Payment refused',
+        suRefusedPaused: 'Payment refused: Kaby is paused',
+        suRefusedBefore: 'Update your card before {date}, or you move to Free.',
+        suRefusedNow: 'Update your card, or you move to Free.',
+        suRefusedFree: 'Payment refused: you are now on Free',
+        suRefusedBack: 'Update your card to get {name} back.',
+        suUpdateCard: 'Update my card',
+        suWaiting: 'Waiting for payment',
+        suCard: 'Bank card',
+        suCardNumber: '{brand} •••• {last4}',
+        suEdit: 'Edit',
+        suInvoices: 'Invoices',
+        suLastInvoice: 'Latest: {amount}, {date}',
+        suSee: 'View',
+        suStopRow: 'Stop the subscription',
+        suStopRowSub: 'You keep {name} until the date paid for',
+        suStop: 'Stop',
+        suUsage: 'Your usage',
+        suUsageSub: 'Last 30 days. The budget comes back little by little.',
+        suUsageUnread: 'Your usage cannot be read right now.',
+        suNoBudget: 'No budget yet.',
+        suPotModels: 'AI',
+        suPotCloud: 'Online computer',
+        suPotConnectors: 'Linked apps',
+        suUsedOf: '{spent} used of {limit}',
+        suPotOver: 'Used up for now.',
+        suPotOverBack: 'Used up. It starts coming back on {date}.',
+        suPotPaused: 'Paused for a while.',
+        suPotPausedUntil: 'Paused until {date}.',
+        suPotAdded: 'Your added budget pays from here.',
+        suAdded: 'Added budget',
+        suNextExpiry: 'Next expiry: {date}',
+        suGift: 'Welcome budget',
+        suGiftLeft: '{left} left of {of}',
+        suGiftOver: 'used up',
+        suUntil: 'Until {date}',
+        suDelete: 'Delete my account',
+        suDeleteStoreApple: 'First stop the subscription on your iPhone',
+        suDeleteStoreGoogle: 'First stop the subscription in Google Play',
+        suDeleteButton: 'Delete',
+        suStopAsk: 'Stop {name}?',
+        suStopNoPay: 'You will no longer pay for the subscription.',
+        suStopKeepUntil: 'You keep {name} until {date}.',
+        suStopKeep: 'You keep {name} until the date paid for.',
+        suStopThenFree: 'Then you move to Free. Your chats stay.',
+        suStopNowEnds: 'The subscription stops at once.',
+        suStopNowFree: 'You move to Free. Your chats stay.',
+        suStopNowInvoice: 'The open invoice will not be collected.',
+        suStopKeepBudget: 'The budget you added can be used until its date.',
+        suStopComputer: 'On Free, an online computer that is not used may be erased, with its files.',
+        suStopYes: 'Yes, stop',
+        suKeep: 'Keep {name}',
+        suPageOpened: 'The page opened in your browser.',
+        suPageHere: 'Open the page',
         menuSignup: 'Create an account',
         // ── The e-mail sign-in page ──
         siTitle: 'Sign in or create your account',
@@ -1214,6 +1394,46 @@ body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
 .kbsi-code:focus~i.kbsi-cur{border:2px solid #3b82f6}
 .kbsi-digits.kbsi-bad .kbsi-code~i{border:2px solid var(--dsw-alias-state-error-primary, #ff7466)}
 .kbsi a:focus-visible,.kbsi button:focus-visible,.kbsi .kbsi-mail:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+.kbmysub{position:fixed;inset:0;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:2147481000;overflow:auto;box-sizing:border-box;padding:calc(28px + var(--kb-sat, env(safe-area-inset-top, 0px))) 24px calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px)));background:var(--dsw-alias-bg-layer-1, #1b1b19);color:var(--dsw-alias-label-primary, #f2f1ea);font-size:15px;line-height:1.5;text-align:start}
+.kbmysub *{box-sizing:border-box}
+.kbmysub:focus{outline:none}
+.kbmysub-page{width:100%;max-width:832px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.kbmysub h2{margin:0;padding:0 52px 0 0;font-size:28px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.kbmysub h3{margin:0;padding:0;font-size:20px;font-weight:700;line-height:1.4}
+.kbmysub p{margin:0;padding:0;text-indent:0}
+.kbmysub-x{position:fixed;top:calc(18px + var(--kb-sat, env(safe-area-inset-top, 0px)));right:16px;width:44px;height:44px;border:0;border-radius:12px;background:var(--dsw-alias-bg-layer-1, #1b1b19);color:inherit;font:inherit;font-size:20px;cursor:pointer}
+.kbmysub-x:hover{background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14)),var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14)))}
+.kbmysub-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.kbmysub-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.kbmysub-card,.kbmysub-ask{border:1px solid var(--dsw-alias-border-l2, #3a3a35);border-radius:12px;background:var(--dsw-alias-bg-layer-2, #252523);padding:18px}
+.kbmysub .kbmysub-muted{font-size:14px;color:var(--dsw-alias-label-secondary, #b9b7ae);overflow-wrap:anywhere}
+.kbmysub .kbmysub-strong{font-weight:700}
+.kbmysub .kbmysub-err{font-size:14.5px;color:var(--dsw-alias-state-error-primary, #ff9d94)}
+.kbmysub-a{color:inherit;text-decoration:underline}
+.kbmysub-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.kbmysub-btn{flex:none;min-height:44px;padding:0 16px;border:1px solid var(--dsw-alias-border-l3, #55554e);border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.kbmysub-btn[data-tone="main"]{border-color:#d92d20;background:#d92d20;color:#fff;font-weight:700}
+.kbmysub-btn[data-tone="line"]{border-color:#d92d20;color:var(--dsw-alias-state-error-primary, #ff9d94)}
+.kbmysub-btn:disabled{opacity:.6;cursor:default}
+.kbmysub-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px solid;border-radius:12px;padding:16px 18px}
+.kbmysub-banner[data-kind="stopping"]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 45%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 12%, transparent)}
+.kbmysub-banner[data-kind="refused"]{border-color:color-mix(in srgb, #d92d20 60%, transparent);background:color-mix(in srgb, #d92d20 14%, transparent)}
+.kbmysub-use{margin-top:12px;display:flex;flex-direction:column;gap:5px}
+.kbmysub-usehead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+.kbmysub-bar{height:9px;border-radius:99px;overflow:hidden;background:var(--dsw-alias-bg-layer-3, #3a3a35)}
+.kbmysub-bar i{display:block;height:100%;border-radius:99px;background:var(--dsw-alias-state-success-primary, #8fd19e)}
+.kbmysub-use[data-level="wait"] .kbmysub-bar i{background:var(--dsw-alias-state-warn-primary, #e0a33e)}
+.kbmysub-use[data-level="full"] .kbmysub-bar i{background:var(--dsw-alias-state-error-primary, #ff7466)}
+.kbmysub-rows{padding-top:6px;padding-bottom:6px}
+.kbmysub-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+.kbmysub-row+.kbmysub-row{border-top:1px solid var(--dsw-alias-border-l2, #3a3a35)}
+.kbmysub-row>div{min-width:0}
+.kbmysub-link{align-self:center;min-height:44px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-secondary, #b9b7ae);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.kbmysub-veil{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.45)}
+.kbmysub-ask{width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:22px}
+.kbmysub-ask ul{margin:0;padding:0 0 0 18px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.kbmysub a:focus-visible,.kbmysub button:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+@media (max-width:760px){.kbmysub{padding-left:16px;padding-right:16px}.kbmysub h2{font-size:24px}.kbmysub-cols{grid-template-columns:minmax(0,1fr)}.kbmysub-card,.kbmysub-banner{padding-left:15px;padding-right:15px}.kbmysub-acts .kbmysub-btn{padding:0 8px}}
 @media (max-width:520px){.kbsi{padding-left:18px;padding-right:18px;padding-top:calc(70px + var(--kb-sat, env(safe-area-inset-top, 0px)))}.kbsi-col{margin:0}.kbsi h2{font-size:24px}}
 /* ── Refonte du pied (30/09, maquette « Menu ouvert ») ──────────────────────
     Une SEULE carte au bas du menu : tuile d'initiales, nom de l'espace,
@@ -1241,7 +1461,7 @@ body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
 .kbfp-pseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 14%,var(--dsw-alias-bg-layer-1,transparent));font-weight:600}
 .kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
 html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
-html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"]),
+html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"],[data-kb="menu-subscription"]),
 html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"]),
 html.kb-app .kbfp-menu [data-kb="menu-upgrade"] > .kbfp-mext{display:none!important}
 html.kb-app .kbfp-menu [data-kb="menu-referral"] > svg{color:inherit}
@@ -1589,6 +1809,12 @@ ${PADLOCK_CSS}
       h('path', { key: 'b', d: 'M4 21c0-4 3.6-7 8-7s8 3 8 7', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
     ], props)
 
+    // My subscription: a bank card.
+    const CardIcon = (props) => svgIcon(() => [
+      h('rect', { key: 'a', x: 3, y: 5.5, width: 18, height: 13, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.75 }),
+      h('path', { key: 'b', d: 'M3.5 10h17M7 14.5h4', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }),
+    ], props)
+
     const GiftMenuIcon = (props) => svgIcon(() => [
       h('rect', { key: 'a', x: 3, y: 8, width: 18, height: 4, rx: 1, stroke: 'currentColor', strokeWidth: 1.75 }),
       h('path', { key: 'b', d: 'M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
@@ -1868,6 +2094,118 @@ ${PADLOCK_CSS}
     /** « … the {terms} and the {privacy}. » → `[{ text } | { doc }]`. */
     const signInSentence = (words) => String(words).split(/(\{terms\}|\{privacy\})/).filter((s) => s !== '').map((s) => (s === '{terms}' ? { doc: 'terms' } : (s === '{privacy}' ? { doc: 'privacy' } : { text: s })))
     // </signin-words>
+
+    // <subscription-words>
+    // « My subscription »: what the page draws from the host's answer (subscription.mjs). Pure. A sentence is [key, blanks]; a blank is a word, or
+    // { m, c } money, { d } a date, { t } a date and an hour, { k } another sentence: the page words them in the person's language.
+    const SUB_ERRORS = {
+      unsupported: 'suUnsupported', network: 'suErrNetwork', injoignable: 'suErrNetwork', billing_disabled: 'suErrDisabled', forbidden: 'suErrForbidden', rate_limited: 'suErrRate',
+      provider: 'suErrProvider', payment_provider_error: 'suErrProvider', payment_past_due: 'suErrPastDue', change_in_progress: 'suErrBusy', no_subscription: 'suErrNone',
+      not_billed_here: 'suErrElsewhere', session_ended: 'suErrEnded', not_connected: 'suErrEnded', 'non connecte': 'suErrEnded',
+    }
+    const subErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : ''; return Object.prototype.hasOwnProperty.call(SUB_ERRORS, error) ? SUB_ERRORS[error] : 'suErrFailed' }
+    const SUB_POTS = { models: 'suPotModels', cloud: 'suPotCloud', connectors: 'suPotConnectors' }
+    const subAhead = (iso, now) => typeof iso === 'string' && Date.parse(iso) > now
+    const subCents = (v) => Math.round(Number(v) * 100)
+    const subShare = (part, whole) => Math.max(0, Math.min(100, Math.round(Number(part) / Number(whole) * 100)))
+    /** The usage card: null when this account has no budgets at all, `unread` when they could not be read. */
+    const subUsage = (budgets, now) => {
+      if (budgets === null || budgets === undefined) return { unread: true, monthly: false, lines: [] }
+      if (budgets.billed !== true) return null
+      const lines = []
+      for (const pot of budgets.pots) {
+        // A pot of nothing (the Free plan) has nothing to draw: what pays is the welcome budget or the added one, below.
+        if (pot.month === null || !(Number(pot.month.limit) > 0)) continue
+        const back = subAhead(pot.returns_at, now) ? pot.returns_at : null
+        let note = null
+        if (pot.state === 'exhausted') note = back !== null ? ['suPotOverBack', { date: { d: back } }] : ['suPotOver', {}]
+        else if (pot.state === 'paused') note = back !== null ? ['suPotPausedUntil', { date: { t: back } }] : ['suPotPaused', {}]
+        else if (pot.state === 'added') note = ['suPotAdded', {}]
+        lines.push({
+          id: pot.key, name: [SUB_POTS[pot.key], {}], value: ['suUsedOf', { spent: { m: pot.month.spent, c: 'USD' }, limit: { m: pot.month.limit, c: 'USD' } }],
+          percent: pot.state === 'exhausted' ? 100 : subShare(pot.month.spent, pot.month.limit), level: pot.state === 'exhausted' ? 'full' : (pot.state === 'paused' ? 'wait' : 'ok'), note,
+        })
+      }
+      const monthly = lines.length > 0
+      const gift = budgets.welcome
+      const left = gift !== null && (gift.expires_at === null || subAhead(gift.expires_at, now)) ? subCents(gift.remaining) : 0
+      const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
+      // `added` is everything that pays beyond the plan, the welcome budget included: it gets its own line only when it holds more than that.
+      if (extra > left) {
+        lines.push({ id: 'added', name: ['suAdded', {}], value: ['suAmount', { amount: { m: budgets.added.remaining, c: 'USD' } }], percent: null, level: 'ok', note: subAhead(budgets.added.next_expiry, now) ? ['suNextExpiry', { date: { d: budgets.added.next_expiry } }] : null })
+      } else if (gift !== null) {
+        lines.push(left > 0
+          ? { id: 'welcome', name: ['suGift', {}], value: ['suGiftLeft', { left: { m: gift.remaining, c: 'USD' }, of: { m: gift.granted, c: 'USD' } }], percent: 100 - subShare(gift.remaining, gift.granted), level: 'ok', note: gift.expires_at !== null ? ['suUntil', { date: { d: gift.expires_at } }] : null }
+          : { id: 'welcome', name: ['suGift', {}], value: ['suGiftOver', {}], percent: 100, level: 'full', note: null })
+      }
+      return { unread: false, monthly, lines }
+    }
+    /** The whole page for a view the host answered (`view.subscription`, `view.budgets`, `view.card`, `view.invoice`). */
+    const subscriptionModel = (view, now) => {
+      const s = view.subscription
+      const name = s.name !== null ? s.name : { k: 'suPlanWord' }
+      const store = s.managed_by === 'app_store' || s.managed_by === 'google_play'
+      const free = s.state === 'none'
+      const out = { free, store, banner: null, title: null, line: null, buttons: [], rows: [], usage: subUsage(view.budgets, now) }
+      if (free) {
+        out.title = ['suFree', {}]
+        out.line = ['suFreeLine', {}]
+        out.buttons = [{ id: 'plans', tone: 'main', label: ['suSeePlans', {}] }, { id: 'budget', tone: 'line', label: ['suAddBudget', {}] }]
+        return out
+      }
+      // Bought in a store, or given by the platform owner: nothing to stop, change or pay from here.
+      if (store || s.managed_by === 'owner') {
+        out.title = ['suName', { name }]
+        out.line = [s.managed_by === 'app_store' ? 'suBoughtApple' : (s.managed_by === 'google_play' ? 'suBoughtGoogle' : 'suGranted'), {}]
+        return out
+      }
+      const price = s.price !== null && s.currency !== null ? { m: s.price.amount, c: s.currency } : null
+      out.title = price !== null ? [s.price.per === 'year' ? 'suPerYear' : 'suPerMonth', { name, price }] : ['suName', { name }]
+      const until = s.ends_at !== null ? s.ends_at : s.period_end
+      const change = (tone) => (s.actions.change ? [{ id: 'change', tone, label: ['suChange', {}] }] : [])
+      const budget = { id: 'budget', tone: 'line', label: ['suAddBudget', {}] }
+      if (s.state === 'payment_failed') {
+        const f = s.payment_failed !== null ? s.payment_failed : { free_after: null, ai_paused: false, now_free: false }
+        const action = s.actions.manage_card ? { id: 'card', label: ['suUpdateCard', {}] } : null
+        out.banner = f.now_free
+          ? { kind: 'refused', title: ['suRefusedFree', {}], text: ['suRefusedBack', { name }], action }
+          : { kind: 'refused', title: [f.ai_paused ? 'suRefusedPaused' : 'suRefused', {}], text: subAhead(f.free_after, now) ? ['suRefusedBefore', { date: { t: f.free_after } }] : ['suRefusedNow', {}], action }
+        out.line = ['suWaiting', {}]
+      } else if (s.state === 'stopping') {
+        out.banner = {
+          kind: 'stopping', title: until !== null ? ['suStopsOn', { name, date: { d: until } }] : ['suStops', { name }], text: ['suNoMoreCharge', {}],
+          action: s.actions.resume ? { id: 'resume', label: ['suResume', { name }] } : null,
+        }
+        out.line = until !== null ? ['suActiveUntil', { date: { d: until } }] : null
+        out.buttons = change('plain').concat([budget])
+      } else {
+        const next = s.next_payment
+        if (next !== null && next.amount !== null && next.currency !== null) out.line = ['suNextPayment', { amount: { m: next.amount, c: next.currency }, date: { d: next.date } }]
+        else if (next !== null) out.line = ['suNextOn', { date: { d: next.date } }]
+        else if (until !== null) out.line = ['suActiveUntil', { date: { d: until } }]
+        out.buttons = change('main').concat([budget])
+      }
+      if (s.actions.manage_card) {
+        const card = view.card !== undefined && view.card !== null ? view.card : null
+        const last = view.invoice !== undefined && view.invoice !== null ? view.invoice : null
+        const brand = card !== null && card.brand !== null ? card.brand.charAt(0).toUpperCase() + card.brand.slice(1) : { k: 'suCardWord' }
+        out.rows.push({ id: 'card', title: ['suCard', {}], text: card !== null ? ['suCardNumber', { brand, last4: card.last4 }] : null, button: ['suEdit', {}] })
+        out.rows.push({ id: 'invoices', title: ['suInvoices', {}], text: last !== null ? ['suLastInvoice', { amount: { m: last.amount, c: last.currency }, date: { d: last.created } }] : null, button: ['suSee', {}] })
+      }
+      if (s.actions.stop && s.state !== 'stopping') out.rows.push({ id: 'stop', title: ['suStopRow', {}], text: s.state === 'active' ? ['suStopRowSub', { name }] : null, button: ['suStop', {}] })
+      return out
+    }
+    /** What stopping does, said before the red button. After a refused payment it ends at once. */
+    const subStopWords = (s) => {
+      const name = s.name !== null ? s.name : { k: 'suPlanWord' }
+      const until = s.next_payment !== null ? s.next_payment.date : s.period_end
+      const kept = [['suStopKeepBudget', {}], ['suStopComputer', {}]]
+      const points = s.state === 'payment_failed'
+        ? [['suStopNowEnds', {}], ['suStopNowFree', {}], ['suStopNowInvoice', {}]].concat(kept)
+        : [['suStopNoPay', {}], until !== null ? ['suStopKeepUntil', { name, date: { d: until } }] : ['suStopKeep', { name }], ['suStopThenFree', {}]].concat(kept)
+      return { title: ['suStopAsk', { name }], points, keep: ['suKeep', { name }] }
+    }
+    // </subscription-words>
 
     /** Local base path of the host half's routes (same computation as kybernos-plugin). */
     const apiBase = () => {
@@ -3699,6 +4037,143 @@ ${PADLOCK_CSS}
               banner,
               body)))
         }
+        // « My subscription » (approved screens 27, 28 and 33 to 35): one full page. The host reads the server (subscription.mjs); the words and what
+        // is offered come from `subscriptionModel`. Changing plan, adding budget and deleting the account still open today's screens.
+        const SubscriptionPage = (props) => {
+          const [data, again] = useAccountRead('/subscription')
+          const [ask, setAsk] = React.useState(false)
+          const [busy, setBusy] = React.useState('')
+          const [note, setNote] = React.useState(null)
+          const liveRef = React.useRef(true)
+          const boxRef = React.useRef(null)
+          React.useEffect(() => () => { liveRef.current = false }, [])
+          React.useEffect(() => { try { boxRef.current.focus() } catch (e) { /* not focusable */ } }, [])
+          React.useEffect(() => {
+            // Escape leaves the question first, then the page.
+            const onKey = (ev) => { if (ev.key !== 'Escape') return; ev.stopPropagation(); if (ask === true) setAsk(false); else props.onClose() }
+            window.addEventListener('keydown', onKey, true)
+            return () => window.removeEventListener('keydown', onKey, true)
+          }, [ask, props.onClose])
+          // The page (or the question over it) covers the rest: Tab stays inside.
+          const keepTab = (ev) => {
+            if (ev.key !== 'Tab' || boxRef.current === null) return
+            const inside = ask === true ? boxRef.current.querySelector('.kbmysub-ask') : boxRef.current
+            const all = inside === null ? [] : Array.from(inside.querySelectorAll('a[href], button:not([disabled])'))
+            if (all.length === 0) return
+            const edge = ev.shiftKey === true ? all[0] : all[all.length - 1]
+            const on = document.activeElement
+            if (on !== edge && on !== boxRef.current && inside.contains(on)) return
+            ev.preventDefault()
+            ;(ev.shiftKey === true ? all[all.length - 1] : all[0]).focus()
+          }
+
+          const date = (iso, hour) => {
+            const d = new Date(iso)
+            const how = hour === true ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long' }
+            if (d.getFullYear() !== new Date().getFullYear()) how.year = 'numeric'
+            try { return new Intl.DateTimeFormat(upLocale(), how).format(d) } catch (e) { return String(iso).slice(0, 10) }
+          }
+          const word = (v) => {
+            if (v === null || typeof v !== 'object') return String(v)
+            if (v.m !== undefined) return pitchMoney(Number(v.m), v.c)
+            if (v.d !== undefined) return date(v.d, false)
+            if (v.t !== undefined) return date(v.t, true)
+            return t(v.k)
+          }
+          const say = (sentence) => Object.keys(sentence[1]).reduce((text, k) => text.split('{' + k + '}').join(word(sentence[1][k])), t(sentence[0]))
+
+          const view = data !== null && data.ok === true && data.subscription !== undefined ? data : null
+          const model = view !== null ? subscriptionModel(view, Date.now()) : null
+          const toWeb = () => openOnWeb('plan', view !== null ? view.workspace_id : undefined)
+          const send = (what, path, payload) => {
+            if (busy !== '') return
+            setBusy(what)
+            setNote(null)
+            const failed = (res) => { setBusy(''); setAsk(false); setNote({ key: subErrorKey(res), bad: true }) }
+            callLocal(path, 'POST', payload).then((r) => {
+              if (liveRef.current !== true) return
+              if (r === null || r === undefined || r.ok !== true) { failed(r); return }
+              setBusy('')
+              setAsk(false)
+              if (what === 'portal') {
+                // A host that could not open a browser hands the address back.
+                const here = r.opened !== true && typeof r.url === 'string' && openHandedLink(r.url) !== true
+                setNote(here ? { key: 'suPageHere', url: r.url } : { key: 'suPageOpened' })
+                return
+              }
+              again()
+              try { window.dispatchEvent(new Event('kybernos-cloud:profile-changed')) } catch (e) { /* Event absent */ }
+            }).catch(() => { if (liveRef.current === true) failed({ error: 'network' }) })
+          }
+          const press = (id) => {
+            if (id === 'plans' || (id === 'budget' && model !== null && model.free === true)) { props.onPlans(); return }
+            if (id === 'card' || id === 'invoices') { send('portal', '/billing/portal', { workspace_id: view.workspace_id, open: true, back_to_app: true }); return }
+            if (id === 'resume') { send('resume', '/subscription/resume', {}); return }
+            if (id === 'stop') { setNote(null); setAsk(true); return }
+            toWeb()
+          }
+          const button = (kb, tone, words, onClick) => h('button', { key: kb, type: 'button', className: 'kbmysub-btn', 'data-tone': tone, 'data-kb': 'sub-' + kb, disabled: busy !== '', onClick: onClick }, words)
+
+          let body
+          if (data === null) body = h('p', { className: 'kbmysub-muted', role: 'status', 'data-kb': 'sub-loading' }, t('suLoading'))
+          else if (view === null) {
+            body = h('div', { className: 'kbmysub-card', 'data-kb': 'sub-error', 'data-error': String(data.error) },
+              h('p', { role: 'alert' }, t(subErrorKey(data))),
+              h('div', { className: 'kbmysub-acts' },
+                data.error === 'unsupported' ? null : button('retry', 'plain', t('retry'), again),
+                button('web', 'main', t('suOpenWeb'), toWeb)))
+          } else {
+            const banner = model.banner === null ? null : h('div', { key: 'banner', className: 'kbmysub-banner', 'data-kind': model.banner.kind, 'data-kb': 'sub-banner' },
+              h('div', null, h('p', { className: 'kbmysub-strong' }, say(model.banner.title)), h('p', { className: 'kbmysub-muted' }, say(model.banner.text))),
+              model.banner.action !== null ? button(model.banner.action.id === 'card' ? 'banner-card' : model.banner.action.id, 'main', say(model.banner.action.label), () => press(model.banner.action.id)) : null)
+            const plan = h('section', { key: 'plan', className: 'kbmysub-card', 'data-kb': 'sub-plan' },
+              h('h3', null, say(model.title)),
+              model.line !== null ? h('p', { className: 'kbmysub-muted' }, say(model.line)) : null,
+              model.buttons.length > 0 ? h('div', { className: 'kbmysub-acts' }, model.buttons.map((b) => button(b.id, b.tone, say(b.label), () => press(b.id)))) : null)
+            const use = model.usage
+            const usage = use === null ? null : h('section', { key: 'usage', className: 'kbmysub-card', 'data-kb': 'sub-usage' },
+              h('h3', null, t('suUsage')),
+              use.unread === true ? h('p', { className: 'kbmysub-muted' }, t('suUsageUnread'))
+                : (use.lines.length === 0 ? h('p', { className: 'kbmysub-muted' }, t('suNoBudget')) : (use.monthly === true ? h('p', { className: 'kbmysub-muted' }, t('suUsageSub')) : null)),
+              use.lines.map((l) => h('div', { key: l.id, className: 'kbmysub-use', 'data-kb': 'sub-use-' + l.id, 'data-level': l.level },
+                h('div', { className: 'kbmysub-usehead' }, h('span', { className: 'kbmysub-strong' }, say(l.name)), h('span', { className: 'kbmysub-muted' }, say(l.value))),
+                l.percent === null ? null : h('div', { className: 'kbmysub-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': l.percent, 'aria-label': say(l.name) + ' · ' + say(l.value) }, h('i', { style: { width: l.percent + '%' } })),
+                l.note !== null ? h('p', { className: 'kbmysub-muted' }, say(l.note)) : null)))
+            const row = (id, title, text, label, onClick) => h('div', { key: id, className: 'kbmysub-row' },
+              h('div', null, h('p', null, title), text !== null ? h('p', { className: 'kbmysub-muted' }, text) : null),
+              button(id, 'plain', label, onClick))
+            const rows = model.rows.map((r) => row(r.id, say(r.title), r.text !== null ? say(r.text) : null, say(r.button), () => press(r.id)))
+            if (model.store === true) rows.push(row('delete', t('suDelete'), t(view.subscription.managed_by === 'app_store' ? 'suDeleteStoreApple' : 'suDeleteStoreGoogle'), t('suDeleteButton'), toWeb))
+            // Bought in a store, deleting is a row of its own; otherwise a quiet link, under the rows when there are any.
+            const leave = model.store === true ? null : h('button', { type: 'button', className: 'kbmysub-link', 'data-kb': 'sub-delete', onClick: toWeb }, t('suDelete'))
+            body = [banner, h('div', { key: 'cols', className: 'kbmysub-cols' },
+              h('div', { className: 'kbmysub-col' }, plan, usage, rows.length === 0 ? leave : null),
+              rows.length === 0 ? null : h('div', { className: 'kbmysub-col' },
+                h('section', { className: 'kbmysub-card kbmysub-rows', 'data-kb': 'sub-rows' }, rows),
+                leave))]
+          }
+
+          let question = null
+          if (ask === true && view !== null) {
+            const words = subStopWords(view.subscription)
+            question = h('div', { className: 'kbmysub-veil', onClick: (ev) => { if (ev.target === ev.currentTarget) setAsk(false) } },
+              h('div', { className: 'kbmysub-ask', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'kbmysub-ask-title', 'data-kb': 'sub-ask' },
+                h('h3', { id: 'kbmysub-ask-title' }, say(words.title)),
+                h('ul', null, words.points.map((p) => h('li', { key: p[0] }, say(p)))),
+                button('stop-yes', 'main', t('suStopYes'), () => send('stop', '/subscription/stop', { confirm: true })),
+                // Keeping is where the focus goes: Enter never stops by itself.
+                h('button', { type: 'button', className: 'kbmysub-btn', 'data-tone': 'plain', 'data-kb': 'sub-keep', autoFocus: true, onClick: () => setAsk(false) }, say(words.keep))))
+          }
+
+          return onBody(h('div', { className: 'kbmysub', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbmysub-title', 'data-kb': 'subscription', ref: boxRef, tabIndex: -1, onKeyDown: keepTab },
+            h('button', { type: 'button', className: 'kbmysub-x', onClick: props.onClose, 'aria-label': t('close'), 'data-kb': 'sub-close' }, '✕'),
+            h('div', { className: 'kbmysub-page' },
+              h('h2', { id: 'kbmysub-title' }, t('suTitle')),
+              note !== null ? h('p', { className: note.bad === true ? 'kbmysub-err' : 'kbmysub-muted', role: note.bad === true ? 'alert' : 'status', 'data-kb': 'sub-note' },
+                note.url !== undefined ? h('a', { className: 'kbmysub-a', href: note.url, target: '_blank', rel: 'noopener noreferrer' }, t(note.key)) : t(note.key)) : null,
+              body),
+            question))
+        }
         const UserMenu = (props) => {
           React.useEffect(() => {
             const onKey = (ev) => { if (ev.key === 'Escape') { props.onClose(); focusTrigger(props.toggleRef) } }
@@ -3871,6 +4346,7 @@ ${PADLOCK_CSS}
             // open the server's web console (`ouvrirAppli` → `openAccountPage`) and carry it; Account and Referral open their
             // own pages of Settings (2026-11-26) and carry none.
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-account' },
+              typeof props.onSubscription === 'function' && card.team !== true ? entree('subscription', h(CardIcon, { size: 18 }), t('suTitle'), props.onSubscription) : null,
               entree('account', h(UserIcon, { size: 18 }), t('profCompte'), props.onAccount),
               entree('referral', h(GiftMenuIcon, { size: 18 }), t('profParrain'), props.onReferral, { amber: true })),
             // What is the account's (Account, Referral) stops here; what is the app's (Appearance, Settings) starts below the rule.
@@ -4056,6 +4532,7 @@ ${PADLOCK_CSS}
           const gearRef = React.useRef(null)
           const cardRef = React.useRef(null)
           const [upgradeOpen, setUpgradeOpen] = React.useState(false)
+          const [subOpen, setSubOpen] = React.useState(false)
           // The plan of the active space as the account state last said it, for `pitch()` below (read at the call, never captured stale).
           const spacePlanRef = React.useRef(null)
           // The same dialog, for a page that has to say « this needs a paid plan » (the Kaby page): it asks, it does not own the dialog.
@@ -4593,6 +5070,8 @@ ${PADLOCK_CSS}
                   onUpgrade: () => { setMenuOpen(false); setUpgradeOpen(true) },
                   onSpace: ouvrirAppli('plan'),
                   onUpgradePage: ouvrirAppli('plan'),
+                  // Not in the phone app: it sells through its own screens (the stores' rules).
+                  onSubscription: inPhoneApp ? undefined : () => { setMenuOpen(false); setSubOpen(true) },
                   onLogout: () => { void seDeconnecter() },
                 })
                 : null))
@@ -4638,6 +5117,9 @@ ${PADLOCK_CSS}
                 flashAct !== null && flashAct.for === flash ? h('button', { type: 'button', className: 'kbfp-flashact', 'data-kb': 'foot-flash-action', onClick: () => { const run = flashAct.run; setFlash(''); setFlashAct(null); run() } }, flashAct.label) : null)
               : null,
             corps,
+            subOpen === true && phase === 'connected'
+              ? h(SubscriptionPage, { onClose: () => setSubOpen(false), onPlans: () => { setSubOpen(false); setUpgradeOpen(true) } })
+              : null,
             upgradeOpen === true
               ? h(UpgradeDialog, { state: state, onClose: () => setUpgradeOpen(false), onChanged: () => { void load() } })
               : null,
