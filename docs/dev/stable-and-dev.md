@@ -1,0 +1,88 @@
+# The app you use, and the app you change
+
+Kybernos is built with Kybernos, so the app a developer works in must not be the code they are editing. There are two
+installs on one machine:
+
+| | Stable: you work in it | Dev: you change it |
+|---|---|---|
+| DSH home | `~/.dsh` (your chats, memory, keys, account) | `~/.kybernos-dev/home/.dsh` (none of yours is copied) |
+| Code | a clone of one validated commit, `~/.kybernos-stable/current` | the main checkout, as it is right now |
+| Address | `127.0.0.1:3080` | `127.0.0.1:3098` |
+| Changes when | you promote a version | any file changes (restart it for host code) |
+
+Two DSH **profiles** in one home would not do this: a profile only separates the plugins and their settings. Chats,
+memory, skills, automations, messaging, the account and the keys belong to the home and are shared by its profiles.
+
+## Putting a version in the app you use
+
+```bash
+node scripts/stable.mjs status
+```
+
+```bash
+node scripts/stable.mjs promote
+```
+
+```bash
+node scripts/stable.mjs promote --apply
+```
+
+Without `--apply` nothing is written. With it, the command:
+
+1. refuses while a chat is running (`--force` goes on), and asks again just before touching the app;
+2. clones the commit (default: `dev`) into `~/.kybernos-stable/versions/<commit>`;
+3. runs the tests of that clone, and stops there if one is red (`--no-gate` skips them; a clone that passed is not
+   tested again);
+4. saves the profile and copies your data to `~/.kybernos-stable/backups/<stamp>` (on macOS an APFS clone: instant, no
+   space taken until files change; readable by you only, since it holds your keys);
+5. points `current` at the clone and the profile at `current`;
+6. runs `dsh-lifecycle.mjs upgrade` only if the set of packages changed;
+7. restarts DSH, then checks that it answers a signed-in request, that its plugins answer, and that no more entries
+   fail to start than before. Any of these failing puts the previous version back.
+
+## Going back
+
+```bash
+node scripts/stable.mjs rollback
+```
+
+```bash
+node scripts/stable.mjs rollback --apply
+```
+
+It restores the profile and the code that ran before the last promotion. **Your data stays as it is.** If a version
+changed a data format and the older one cannot read it, the copy made before the promotion is in the backup folder
+named by the command; restoring it loses everything done since, so it is done by hand.
+
+## Restarting
+
+Starting DSH depends on the machine (a login item, a terminal, keys held in the environment), so the command does not
+guess. It runs `~/.kybernos-stable/restart` when that file is executable. Without it, `promote` puts the version in
+place and asks you to restart, and nothing is checked.
+
+## The development install
+
+```bash
+scripts/dev-instance.sh start
+```
+
+```bash
+scripts/dev-instance.sh open
+```
+
+```bash
+scripts/dev-instance.sh stop
+```
+
+It is the [test sandbox](live-testing.md) under a fixed folder, with no auto-stop. It starts with no model key and no
+account: add a test key in its own Settings. Having no data of yours, it runs none of your automations and answers none
+of your messaging channels. `scripts/dev-instance.sh refresh` rebuilds its profile after a package was added or removed.
+
+## Rules
+
+- A merge into `dev` does not change the app you use. Promoting is a decision of its owner.
+- Work in progress is looked at on the development install, never on `3080`: the app you use does not load it.
+- Commands that write the real profile (`kybernos-update`, `dsh-lifecycle.mjs satellites`) are run **from
+  `~/.kybernos-stable/current`**. Run from a development checkout, they link the app you use back to code being edited.
+- `~/.kybernos-stable/versions/` is never edited. A fix goes to `dev`, then is promoted.
+- When DSH itself changes (an engine update), try it on the development install first.

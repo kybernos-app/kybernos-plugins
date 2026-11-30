@@ -5,6 +5,11 @@ Unit tests prove a function; they do not prove a page. For anything the user
 running `dsh web`. This page explains how to sign in without a human, what the
 repo gives you, and the traps.
 
+On a machine where the app in use is a promoted copy
+([stable and dev](stable-and-dev.md)), `:3080` shows that copy, not the checkout.
+Work not promoted yet is tested on a sandbox or the development install
+(`KB_HOST=127.0.0.1:3098`, with its own `DSH_HOME` for the cookie).
+
 ## Signing in to `dsh web`
 
 `dsh web` answers **401** to anything without a session. There are two ways in.

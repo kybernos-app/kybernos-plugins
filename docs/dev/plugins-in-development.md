@@ -34,16 +34,19 @@ While something is in development:
 
 The names today: `kybernos-auto`, `kybernos-knowledge`, `kybernos-pulse`, `templates`. Name only what was asked for. These commands write the **real profile** (`~/.dsh`) of the machine they run on: look at the plan of the update first, which writes nothing.
 
+Where the app you use runs from a promoted copy ([stable-and-dev.md](stable-and-dev.md)), these commands are run from
+that copy. On a machine without one, run them from the checkout (`./kybernos-update`).
+
 ```bash
-./kybernos-update --dry
+~/.kybernos-stable/current/kybernos-update --dry
 ```
 
 ```bash
-node scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
+node ~/.kybernos-stable/current/scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
 ```
 
 ```bash
-./kybernos-update
+~/.kybernos-stable/current/kybernos-update
 ```
 
 Then restart Kybernos. `./kybernos-update` is needed when the satellite was never installed in this profile, which is the case after an update took it out. For a switch of the core alone (`--activer templates`), the restart is enough.

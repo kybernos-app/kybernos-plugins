@@ -15,30 +15,31 @@ Kybernos plugins for DSH. Open core: this repo is Apache-2.0; paid modules live 
 10. **Answer short, summarise the output.** What the maintainer reads after a task is a few lines: the result first, what was checked (and what was skipped), and the one decision or action that is theirs. Command output, test logs and long reports are summarised, never pasted or recapped step by step; the detail lives in the commit message, the docs or memory, and is given on request. A maintainer who has to ask twice for this was not listened to the first time.
 11. **Dev work: start from `dev`, in a worktree, land in `dev`.** Every branch is cut from the tip of `dev`, in its own worktree (a fresh worktree can come from `main`, far behind: `git rev-list --count HEAD..dev` must be 0 before the first edit, else `git merge --ff-only dev`). Commit on the branch. When the work is done, bring `dev` into the branch first (`git merge dev`), fix the conflicts there, run the gate below (`node scripts/run-all-tests.mjs`, 0 red), then merge the branch into `dev`: that merge has nothing left to resolve, so `dev` never holds a conflict or an untested merge. Rules 8 and 9 follow (clean up the branch, `backup` copy).
 12. **GitHub minutes are a budget.** The organisation is on the Team plan (3,000 minutes a month) and the server's CI alone ran 21 times on 2026-11-05, about 1,400 minutes: a full run is about 66 minutes, started by every push to a pull request branch and by every merge into the server's `dev`. Finish locally, push once per round, bring a branch up to date with `dev` only when a conflict or a stacked number (a migration) forces it, group work that touches the same generated files or the same migration journal, merge in a batch, and rerun only a failed job after reading its log. The details are in the server's `AGENTS.md` and `docs/runbooks/ci-cost.md`. Here CI runs on a pull request and on a push to `main` only: the shared tree's `dev` costs nothing, so what the gate below can prove locally does not need a pull request.
+13. **The app the owner uses is not this tree.** It runs from a promoted copy (`~/.kybernos-stable/current`), so a merge into `dev` changes nothing for them; the development install (`scripts/dev-instance.sh`) is where `dev` is seen running. `node scripts/stable.mjs promote` only describes the change; `--apply` (it restarts their app) only on the owner's go. Details: [`docs/dev/stable-and-dev.md`](docs/dev/stable-and-dev.md).
 
 Before pushing: `node scripts/garde-depot.mjs && node scripts/test-lifecycle-engine.mjs && node scripts/test-paquet.mjs`.
 
 **Before a merge into `dev`: `node scripts/run-all-tests.mjs`** (every test file CI runs, four at a time, under two minutes; `--only <text>` for a subset while you work, never as the final word). It must end with 0 red. CI only runs on a push to `main` or a pull request, and `dev` is merged here, so without this the suite never ran before a merge and four files sat red for a day (2026-10-23). There is no « known red »: a red file you did not break is still red on your merge, so it is fixed in the same session or ticketed that day, and the merge message says which.
 
-Testing what a user sees (a page, a translation, a layout) needs the real GUI: `docs/dev/live-testing.md` explains the sign-in (signed session cookie, not the stale token URL) and the helpers (`scripts/live-page.mjs`, `scripts/audit-i18n-live.mjs`).
+Testing what a user sees (a page, a translation, a layout) needs a running GUI, and for work not promoted yet that is the development install or the sandbox, never the owner's app (rule 13): `docs/dev/live-testing.md` explains the sign-in (signed session cookie, not the stale token URL) and the helpers (`scripts/live-page.mjs`, `scripts/audit-i18n-live.mjs`).
 
 What may enter the catalogue — a skill or a plugin — is decided in [`docs/dev/skills-vs-plugins.md`](docs/dev/skills-vs-plugins.md) (2026-11-01): nothing without an executable test and a use counter, a plugin carries a contract gate per package, a skill is the manual of a tested script. `scripts/test-skills-ratchet.mjs` holds the two numbers that may only shrink.
 
 ## Switching a plugin in development back on (« réallumer un plugin »)
 
 Four are off, and shown greyed « Experimental » in Kybernos Suite: `kybernos-auto`, `kybernos-knowledge`, `kybernos-pulse`, `templates`.
-These commands write the real profile (`~/.dsh`): run them only when the owner asks, naming only what was asked for, and look at the plan first.
+These commands write the real profile (`~/.dsh`): run them only when the owner asks, naming only what was asked for, and look at the plan first. They are run from the promoted copy, never from a checkout (rule 13).
 
 ```bash
-./kybernos-update --dry
+~/.kybernos-stable/current/kybernos-update --dry
 ```
 
 ```bash
-node scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
+node ~/.kybernos-stable/current/scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
 ```
 
 ```bash
-./kybernos-update
+~/.kybernos-stable/current/kybernos-update
 ```
 
 Then restart Kybernos. Details: [`docs/dev/plugins-in-development.md`](docs/dev/plugins-in-development.md).
