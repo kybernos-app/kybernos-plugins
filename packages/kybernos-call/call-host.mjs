@@ -11,6 +11,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } fr
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dshHomeSync } from './dsh-home.mjs'
+import { resolveCallAvatar } from './anam-avatar.mjs'
 import { configOf } from './providers.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
@@ -158,7 +159,19 @@ export function createCall (deps = {}) {
   const status = async () => {
     const secrets = await readSecrets()
     const settings = store !== null ? await store.readSettings() : null
-    const wantsFace = settings === null || settings.use.face === 'liveavatar'
+    const face = settings === null ? 'liveavatar' : settings.use.face
+    if (face === 'anam') {
+      const hasAnam = secrets !== null && typeof secrets.ANAM_API_KEY === 'string' && secrets.ANAM_API_KEY.length > 0
+      return {
+        ok: true,
+        secrets: (secrets === null ? 'absente' : 'posee'),
+        url: (secrets === null ? null : String(secrets.LIVEKIT_URL)),
+        provider: hasAnam ? 'anam' : 'none',
+        avatar: (hasAnam && typeof secrets.ANAM_AVATAR_ID === 'string' ? String(secrets.ANAM_AVATAR_ID) : null),
+        sandbox: false
+      }
+    }
+    const wantsFace = face === 'liveavatar'
     return {
       ok: true,
       secrets: (secrets === null ? 'absente' : 'posee'),
@@ -340,6 +353,24 @@ export function createCall (deps = {}) {
     }
     if (settings !== null && settings.use.face === 'none') wanted.mode = 'voice' // "No face" is a choice: a camera click still gets a voice call
     const meta = callMetadata(wanted, { sessionBrain: feed !== null })
+    const requestedFace = (str(asked.avatarProvider) === 'anam' || str(asked.avatarProvider) === 'liveavatar' || str(asked.avatarProvider) === 'none')
+      ? str(asked.avatarProvider)
+      : (settings !== null ? settings.use.face : null)
+    if (requestedFace === 'anam' || asked.budgetLow === true || str(asked.avatarId) !== null) {
+      const resolvedAvatar = resolveCallAvatar({
+        preferredProvider: requestedFace ?? 'none',
+        avatarId: str(asked.avatarId),
+        budgetLow: asked.budgetLow === true,
+        env: secrets
+      })
+      if (meta.mode === 'video' && resolvedAvatar.provider !== 'none') {
+        meta.avatarProvider = resolvedAvatar.provider
+        meta.avatarId = resolvedAvatar.avatarId
+      } else {
+        meta.mode = 'voice'
+        meta.avatarProvider = 'none'
+      }
+    }
     if (settings !== null) {
       meta.limits = { silenceMs: settings.silenceMinutes * 60000, maxMs: settings.maxMinutes * 60000 }
       // The models chosen on the provider pages: only values the catalogue lists can get here (configOf).

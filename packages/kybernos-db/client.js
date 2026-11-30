@@ -949,7 +949,19 @@ window.__ModuleLoader__.load({
 
       // ── files ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
       const SHOWN_IN_PLACE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] // what the page draws as a picture; the host decides from the bytes and hands over anything else (a PDF, an SVG) as a download
-      const isImage = (f) => SHOWN_IN_PLACE.indexOf(String(f.type).toLowerCase()) >= 0
+      const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|webm|opus)$/i
+      const isImage = (f) => f != null && SHOWN_IN_PLACE.indexOf(String(f.type).toLowerCase()) >= 0
+      /** True when an attachment is an audio file (by audio/* MIME type or known audio extension, excluding video/image MIME types). */
+      const isAudio = (f) => {
+        try {
+          if (!f || typeof f !== 'object') return false
+          const mime = typeof f.type === 'string' ? f.type.trim().toLowerCase() : ''
+          if (mime.startsWith('audio/')) return true
+          if (mime.startsWith('video/') || mime.startsWith('image/') || mime === 'text/html' || mime === 'application/pdf') return false
+          const name = typeof f.name === 'string' ? f.name.trim() : ''
+          return AUDIO_EXT.test(name)
+        } catch (e) { return false }
+      }
       /** Where a file a row holds is read from (the host serves it only to a row that holds it). */
       const fileUrl = (dbId, objKey, id, field, f) => BASE + '/file' + qs({ db: dbId, object: objKey, id, field: field.key, hash: f.hash })
 
@@ -1308,6 +1320,13 @@ window.__ModuleLoader__.load({
         .kbtb-fcn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
         .kbtb-fthumb{width:28px;height:28px;display:block;object-fit:cover;border-radius:7px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-3)}
         .kbtb-fchip.pic{height:28px}
+        .kbtb-flist{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
+        .kbtb-flist-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+        .kbtb-aud{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-width:0}
+        .kbtb-aud-el{width:100%;height:32px;display:block}
+        .kbtb-aud-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-aud-foot .kbtb-fa{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary);text-decoration:none}
+        .kbtb-aud-foot .kbtb-fa:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
         .kbtb-dfoot{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
         .kbtb-dfoot.split{justify-content:space-between;align-items:center;padding:12px 18px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
         .kbtb-stamp{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
@@ -1583,6 +1602,47 @@ window.__ModuleLoader__.load({
         const Thumb = ({ src, cls }) => {
           const [bad, setBad] = useState(false)
           return bad ? h('span', { className: cls + ' none' }, svg('clip', 14)) : h('img', { className: cls, src, alt: '', loading: 'lazy', onError: () => setBad(true) })
+        }
+        /** Inline audio player for a single audio attachment, keeping the download link as fallback. */
+        const AudioFile = ({ file, url }) => {
+          const [failed, setFailed] = useState(false)
+          const name = typeof file.name === 'string' && file.name !== '' ? file.name : kt('Audio', 'Audio')
+          const sizeLabel = typeof file.size === 'number' && file.size >= 0 ? fmtBytes(file.size) : ''
+          const aria = kt('Écouter ', 'Play ') + name + (sizeLabel !== '' ? ' (' + sizeLabel + ')' : '')
+          const dlAria = kt('Télécharger ', 'Download ') + name + (sizeLabel !== '' ? ' (' + sizeLabel + ')' : '')
+          return h('div', { className: 'kbtb-aud', 'data-kb': 'tables-audio', 'data-hash': file.hash },
+            failed ? null : h('audio', { className: 'kbtb-aud-el', controls: true, preload: 'metadata', src: url, 'aria-label': aria, onClick: stop, onError: () => setFailed(true) }),
+            h('div', { className: 'kbtb-aud-foot' },
+              h('a', { className: 'kbtb-fa', href: url, download: name, title: name + (sizeLabel !== '' ? ' · ' + sizeLabel : ''), 'aria-label': dlAria, onClick: stop }, svg('clip', 12), h('span', { className: 'kbtb-fcn' }, name)),
+              sizeLabel !== '' ? h('span', { className: 'kbtb-muted' }, sizeLabel) : null))
+        }
+        /** Full attachment rendering in record detail: inline audio players for audio files, chips for the rest. */
+        const FileDetail = ({ field, rec, ctx }) => {
+          try {
+            const list = rec && rec.values ? rec.values[field.key] : null
+            if (!Array.isArray(list) || list.length === 0) return null
+            const audios = []
+            const others = []
+            for (const f of list) {
+              if (!f || typeof f !== 'object') continue
+              const url = ctx.fileUrl(field, rec, f)
+              if (typeof url !== 'string' || url === '') continue
+              if (isAudio(f)) audios.push({ file: f, url })
+              else others.push({ file: f, url })
+            }
+            if (audios.length === 0 && others.length === 0) return null
+            return h('div', { className: 'kbtb-flist', 'data-kb': 'tables-files-detail' },
+              audios.map(({ file, url }) => h(AudioFile, { key: file.hash || file.name, file, url })),
+              others.length > 0 ? h('span', { className: 'kbtb-flist-chips', 'data-kb': 'tables-files' },
+                others.map(({ file: f, url }) => {
+                  const pic = isImage(f)
+                  const attrs = Object.assign({ className: 'kbtb-fa', title: f.name + ' · ' + fmtBytes(f.size), 'aria-label': f.name + ' (' + fmtBytes(f.size) + ')', href: url, onClick: stop }, pic ? { target: '_blank', rel: 'noopener noreferrer' } : { download: f.name })
+                  return h('span', { key: f.hash, className: 'kbtb-fchip' + (pic ? ' pic' : ''), 'data-kb': 'tables-file', 'data-hash': f.hash },
+                    h('a', attrs, pic ? h(Thumb, { src: url, cls: 'kbtb-fthumb' }) : [svg('clip', 12), h('span', { key: 'n', className: 'kbtb-fcn' }, f.name)]))
+                })) : null)
+          } catch (e) {
+            return h('span', { className: 'kbtb-files' }, svg('clip', 12), cellText(field, rec && rec.values ? rec.values[field.key] : [], ctx))
+          }
         }
         /** The files of a cell: a thumbnail for a picture, a name for the rest, each opening its file. */
         const FileChips = ({ field, rec, ctx }) => {
@@ -2548,9 +2608,13 @@ window.__ModuleLoader__.load({
         const FieldRow = ({ field, rec, p }) => {
           const v = rec.values[field.key]
           const long = field.type === 'longtext' && !empty(v) && field.protection !== 'secret'
+          const filesDetail = field.type === 'attachment' && !empty(v) && field.protection !== 'secret' && typeof p.ctx.fileUrl === 'function'
           return h('div', { className: 'kbtb-df' + (field.key === p.obj.title ? ' title' : ''), 'data-kb': 'tables-field-' + field.key },
             h('span', { className: 'kbtb-dl' }, field.label, field.protection !== 'normal' ? h('span', { className: 'kbtb-prot', title: kt('Protégé : ', 'Protected: ') + field.protection }, svg('lock', 11)) : null),
-            long ? h('p', { className: 'kbtb-long' }, String(v)) : empty(v) && field.type !== 'checkbox' ? h('span', { className: 'kbtb-nil' }, '—') : h('span', { className: 'kbtb-dv' }, h(Cell, { field, rec, ctx: p.ctx }), field.type === 'checkbox' && v !== true ? h('span', { className: 'kbtb-nil' }, kt('Non', 'No')) : null))
+            long ? h('p', { className: 'kbtb-long' }, String(v))
+              : empty(v) && field.type !== 'checkbox' ? h('span', { className: 'kbtb-nil' }, '—')
+              : filesDetail ? h('div', { className: 'kbtb-dv' }, h(FileDetail, { field, rec, ctx: p.ctx }))
+              : h('span', { className: 'kbtb-dv' }, h(Cell, { field, rec, ctx: p.ctx }), field.type === 'checkbox' && v !== true ? h('span', { className: 'kbtb-nil' }, kt('Non', 'No')) : null))
         }
         const Drawer = ({ p }) => {
           const d = p.drawer
@@ -3491,7 +3555,7 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips }
+        Page.parts = { PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
@@ -3589,7 +3653,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

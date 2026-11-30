@@ -100,13 +100,20 @@ class CallMeta:
     stt_provider: str = "groq"  # who listens: "groq" (the worker's own), "models" (a model of the user's provider) or "app" (the app's dictation)
     stt_model: str = ""    # the listening model chosen in the settings ("" = the worker's default; for "models": "<provider>:<model>")
     clone_model: str = ""  # the cloned-voice model chosen in the settings ("" = the default)
+    avatar_provider: str = ""  # "", "none", "liveavatar", or "anam"
+    avatar_id: str = ""    # optional per-call avatar id (e.g. Anam custom photo avatar)
 
 
 _MODEL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
+_AVATAR_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 
 def _model(value: object) -> str:
     return value if isinstance(value, str) and _MODEL_RE.match(value) else ""
+
+
+def _avatar_id(value: object) -> str:
+    return value if isinstance(value, str) and _AVATAR_ID_RE.match(value) else ""
 
 
 def _text(value: object, limit: int) -> str:
@@ -137,6 +144,11 @@ def parse_job_metadata(raw: str | None, env: Mapping[str, str] | None = None) ->
     mode = data.get("mode") if data.get("mode") in ("voice", "video") else (
         "voice" if env.get("KYBER_VISAGE", "1") == "0" else "video")
 
+    avatar_provider = data.get("avatarProvider") if data.get("avatarProvider") in ("none", "liveavatar", "anam") else ""
+    avatar_id = _avatar_id(data.get("avatarId"))
+    if not avatar_id and avatar_provider == "anam":
+        avatar_id = _avatar_id(env.get("ANAM_AVATAR_ID"))
+
     return CallMeta(
         session_id=_text(data.get("sessionId"), 120) or _text(env.get("KYBER_SESSION_ID"), 120),
         kyber_id=_text(data.get("kyberId"), 64) or _text(env.get("KYBER_ID"), 64),
@@ -150,6 +162,8 @@ def parse_job_metadata(raw: str | None, env: Mapping[str, str] | None = None) ->
         stt_provider=data.get("sttProvider") if data.get("sttProvider") in ("groq", "models", "app") else "groq",
         stt_model=_model(data.get("sttModel")),
         clone_model=_model(data.get("cloneModel")),
+        avatar_provider=avatar_provider,
+        avatar_id=avatar_id,
     )
 
 

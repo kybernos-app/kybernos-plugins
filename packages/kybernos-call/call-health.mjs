@@ -65,6 +65,10 @@ export function createHealth ({ store, services, call, fetch: doFetch = (...a) =
 
   const face = async (settings, keys) => {
     if (settings.use.face === 'none') return { status: 'ok', code: 'voice-only' }
+    if (settings.use.face === 'anam') {
+      if (!keys.ANAM_API_KEY) return { status: 'warn', code: 'no-key', provider: 'anam' }
+      return { status: 'ok', code: 'ok', provider: 'anam' }
+    }
     if (!keys.LIVEAVATAR_API_KEY) return { status: 'warn', code: 'no-key', provider: 'liveavatar' }
     const r = await services.testLiveAvatar(keys.LIVEAVATAR_API_KEY)
     return r.ok === true ? { status: 'ok', code: 'ok', provider: 'liveavatar', detail: r.detail } : { status: 'bad', code: refusal(r.error) ? 'refused' : 'failed', provider: 'liveavatar', detail: r.error }

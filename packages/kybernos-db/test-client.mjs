@@ -1367,6 +1367,62 @@ ok('a thumbnail that cannot be read falls back to the file\'s icon instead of a 
   const t = tree(React.createElement(P.Thumb, { src: '/x', cls: 'kbtb-thumb' }))
   assert.equal(all(t, (n) => n.type === 'img').length, 1); assert.equal(typeof all(t, (n) => n.type === 'img')[0].props.onError, 'function')
 })
+const MP3 = { name: 'call-01.mp3', size: 120000, type: 'audio/mpeg', hash: HASH('e') }
+const WAV = { name: 'voicemail.wav', size: 48000, type: 'audio/wav', hash: HASH('f') }
+const OPUS = { name: 'note.opus', size: 18000, type: 'application/octet-stream', hash: HASH('1') }
+const M4A = { name: 'meeting.M4A', size: 64000, type: '', hash: HASH('2') }
+ok('audio detection matches audio/* MIME types and audio extensions, never images, videos, or documents', () => {
+  assert.equal(typeof T.isAudio, 'function', 'isAudio helper is exported')
+  assert.equal(T.isAudio(MP3), true)
+  assert.equal(T.isAudio(WAV), true)
+  assert.equal(T.isAudio({ name: 'clip.ogg', type: 'audio/ogg' }), true)
+  assert.equal(T.isAudio({ name: 'voice.webm', type: 'audio/webm' }), true)
+  assert.equal(T.isAudio({ name: 'upper', type: 'AUDIO/MPEG' }), true)
+  assert.equal(T.isAudio(OPUS), true, '.opus extension matched even with octet-stream MIME')
+  assert.equal(T.isAudio(M4A), true, '.m4a extension matched case-insensitively')
+  assert.equal(T.isAudio({ name: 'rec.webm', type: '' }), true, '.webm with empty MIME is accepted as audio')
+  assert.equal(T.isAudio({ name: 'video.webm', type: 'video/webm' }), false, 'video/webm is not audio')
+  assert.equal(T.isAudio(PNG), false)
+  assert.equal(T.isAudio(PDF), false)
+  assert.equal(T.isAudio(TXT), false)
+  assert.equal(T.isAudio(SVG), false)
+  assert.equal(T.isAudio({ name: 'evil.mp3.html', type: 'text/html' }), false)
+  assert.equal(T.isAudio(null), false)
+  assert.equal(T.isAudio({}), false)
+})
+ok('record detail renders an inline audio player for audio attachments with controls, preload="metadata", no autoplay, accessible label, and fallback download link, leaving non-audio files unchanged', () => {
+  const row = rec('r1', { name: 'Call #1', files: [MP3, PNG, PDF, OPUS] })
+  const ctx = Object.assign({}, CTX, { fileUrl: (f, r, file) => T.fileUrl('db1', 'task', r.id, f, file) })
+  const p = pageApi({ obj: TASK, rows: [row], all: [row], ctx })
+  const t = tree(React.createElement(P.FieldRow, { field: FILES, rec: row, p }))
+  const players = all(t, (n) => n.type === 'audio')
+  assert.equal(players.length, 2, 'two audio files render two inline <audio> players')
+  assert.equal(players[0].props.controls, true)
+  assert.equal(players[0].props.preload, 'metadata')
+  assert.ok(!players[0].props.autoPlay, 'never autoplays')
+  assert.equal(players[0].props.src, '/kybernos-db/file?db=db1&object=task&id=r1&field=files&hash=' + HASH('e'))
+  assert.ok(typeof players[0].props['aria-label'] === 'string' && players[0].props['aria-label'].includes('call-01.mp3'), 'accessible label includes file name')
+  assert.equal(players[1].props.src, '/kybernos-db/file?db=db1&object=task&id=r1&field=files&hash=' + HASH('1'))
+  const links = all(t, (n) => n.type === 'a')
+  const dlMp3 = links.find((a) => a.props.download === 'call-01.mp3')
+  assert.ok(dlMp3 !== undefined && dlMp3.props.href === players[0].props.src, 'fallback download link is kept for audio')
+  const imgLink = links.find((a) => a.props.target === '_blank')
+  assert.ok(imgLink !== undefined, 'image attachment still opens in a new tab')
+  const pdfLink = links.find((a) => a.props.download === 'contract.pdf')
+  assert.ok(pdfLink !== undefined, 'non-audio PDF remains a download link')
+  // Non-audio only record produces zero <audio> elements
+  const nonAudioRow = rec('r2', { name: 'Docs', files: [PNG, PDF, TXT] })
+  const tNonAudio = tree(React.createElement(P.FieldRow, { field: FILES, rec: nonAudioRow, p: pageApi({ obj: TASK, rows: [nonAudioRow], all: [nonAudioRow], ctx }) }))
+  assert.equal(all(tNonAudio, (n) => n.type === 'audio').length, 0)
+  // Secret attachment field never exposes audio players
+  const secretFiles = Object.assign({}, FILES, { protection: 'secret' })
+  const tSecret = tree(React.createElement(P.FieldRow, { field: secretFiles, rec: row, p }))
+  assert.equal(all(tSecret, (n) => n.type === 'audio').length, 0)
+  // Throwing fileUrl is caught cleanly and falls back without crashing
+  const brokenCtx = Object.assign({}, CTX, { fileUrl: () => { throw new Error('boom') } })
+  const tBroken = tree(React.createElement(P.FieldRow, { field: FILES, rec: row, p: pageApi({ obj: TASK, rows: [row], all: [row], ctx: brokenCtx }) }))
+  assert.equal(all(tBroken, (n) => n.type === 'audio').length, 0)
+})
 
 console.log('── errors and the host ──')
 ok('each answer of the host has a sentence, and an unknown refusal shows the host\'s own words', () => {

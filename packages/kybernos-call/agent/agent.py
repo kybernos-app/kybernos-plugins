@@ -334,19 +334,42 @@ async def kybernos_appel(ctx: JobContext) -> None:
 
     avatar = None
     # A face only on a video call, and only when a provider is set: a voice call costs no face minutes.
-    if os.getenv("LIVEAVATAR_API_KEY") and meta.mode == "video":
-        from livekit.plugins import liveavatar
+    if meta.mode == "video" and meta.avatar_provider != "none":
+        if meta.avatar_provider == "anam":
+            anam_id = meta.avatar_id or os.getenv("ANAM_AVATAR_ID", "")
+            if os.getenv("ANAM_API_KEY") and anam_id:
+                try:
+                    from livekit.plugins import anam
 
-        t0 = time.time()
-        avatar = liveavatar.AvatarSession(
-            avatar_id=os.environ["LIVEAVATAR_AVATAR_ID"],
-            video_quality=os.getenv("LIVEAVATAR_QUALITY", "medium"),
-            # Sandbox: free, the Wayne avatar only, ~60 s per session.
-            is_sandbox=os.getenv("LIVEAVATAR_SANDBOX", "0") == "1",
-        )
-        await avatar.start(session, room=ctx.room)
-        marks.append({"t": round(time.time() - started, 3), "type": "avatar_join", "duration": round(time.time() - t0, 3)})
-        _say("face ready in", round(time.time() - t0, 3), "s")
+                    t0 = time.time()
+                    avatar = anam.AvatarSession(
+                        persona_config=anam.PersonaConfig(
+                            name=meta.name or "Assistant",
+                            avatar_id=anam_id,
+                        )
+                    )
+                    await avatar.start(session, room=ctx.room)
+                    marks.append({"t": round(time.time() - started, 3), "type": "avatar_join", "provider": "anam", "duration": round(time.time() - t0, 3)})
+                    _say("anam face ready in", round(time.time() - t0, 3), "s")
+                except ImportError:
+                    avatar = None
+                    _say("livekit-plugins-anam is not installed; falling back to voice-only")
+                except Exception as exc:
+                    avatar = None
+                    _say("anam avatar failed; falling back to voice-only:", exc)
+        elif os.getenv("LIVEAVATAR_API_KEY") and os.getenv("LIVEAVATAR_AVATAR_ID"):
+            from livekit.plugins import liveavatar
+
+            t0 = time.time()
+            avatar = liveavatar.AvatarSession(
+                avatar_id=meta.avatar_id or os.environ["LIVEAVATAR_AVATAR_ID"],
+                video_quality=os.getenv("LIVEAVATAR_QUALITY", "medium"),
+                # Sandbox: free, the Wayne avatar only, ~60 s per session.
+                is_sandbox=os.getenv("LIVEAVATAR_SANDBOX", "0") == "1",
+            )
+            await avatar.start(session, room=ctx.room)
+            marks.append({"t": round(time.time() - started, 3), "type": "avatar_join", "provider": "liveavatar", "duration": round(time.time() - t0, 3)})
+            _say("face ready in", round(time.time() - t0, 3), "s")
 
     # Without a face, the audio goes into the room; with one, it goes to the face.
     await session.start(
