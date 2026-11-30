@@ -59,6 +59,7 @@ import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
+import { createSubscription } from './subscription.mjs'
 import { identityOf } from './computer-identity.mjs'
 import { lireSecretSession, writeGuard } from './session-guard.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
@@ -1129,6 +1130,20 @@ const emailSignIn = createEmailSignIn({
   origin: () => new URL(resolveApi()).origin,
 })
 
+// The person's own subscription, shown and managed in the app (subscription.mjs). It is the person's own space whatever the active one is: a team is
+// managed on the server's pages.
+const ownSubscription = createSubscription({
+  call: (path, options) => apiCall(path, options),
+  ownSpace: () => {
+    const state = readState()
+    if (isConnected(state) !== true) return { error: 'not_connected' }
+    const list = Array.isArray(state.workspaces) ? state.workspaces : []
+    const mine = list.find((w) => w !== null && typeof w === 'object' && typeof w.id === 'string' && (w.personal === true || w.name === 'My workspace'))
+    return mine === undefined ? { error: 'no_personal_space' } : { token: state.token, workspaceId: mine.id }
+  },
+  ended: (res, token) => sessionEndedBy(res, token),
+})
+
 const statusRoute = () => {
   const state = readState()
   if (isConnected(state)) return { ok: true, connected: true, state: publicState(state) }
@@ -2158,7 +2173,8 @@ const billingCheckout = async (req, body, deps = {}) => {
   return billingPage(req, b, res, deps)
 }
 
-/** POST /kybernos-cloud/billing/portal: { workspace_id?, open? } → the payment provider's customer portal (card, invoices, cancellation). */
+/** POST /kybernos-cloud/billing/portal: { workspace_id?, open?, back_to_app? } → the payment provider's customer portal (card, invoices, cancellation).
+ *  `back_to_app`: send no return address, so the portal comes back to the server's neutral « return to Kybernos » page (the person has no web session there). */
 const billingPortal = async (req, body, deps = {}) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
@@ -2166,7 +2182,7 @@ const billingPortal = async (req, body, deps = {}) => {
   const workspaceId = billingWorkspace(state, b)
   if (workspaceId === null) return { ok: false, error: 'espace_inconnu' }
   const ask = (withBack) => apiCall('/v1/workspaces/' + workspaceId + '/billing/portal', { method: 'POST', token: state.token, body: withBack ? { return_url: billingBackUrl(workspaceId, 'back=1') } : {} })
-  let res = await ask(true)
+  let res = await ask(b.back_to_app !== true)
   if (res.status === 422 && res.body !== null && typeof res.body === 'object' && res.body.error === 'invalid_redirect') res = await ask(false)
   if (res.status !== 200 || res.body === null || typeof res.body !== 'object') return billingFailure(res)
   return billingPage(req, b, res, deps)
@@ -6589,6 +6605,10 @@ const ROUTES = [
   { path: '/kybernos-cloud/signin/verify', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.verify(body) },
   { path: '/kybernos-cloud/signin/second-factor', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.secondFactor(body) },
   { path: '/kybernos-cloud/signin/cancel', method: 'POST', guarded: true, strict: true, session: true, run: () => emailSignIn.cancel() },
+  // The card and the invoices are in this answer: the read is guarded like a write. Stopping asks for {confirm: true}.
+  { path: '/kybernos-cloud/subscription', method: 'GET', guarded: true, strict: true, session: true, run: () => ownSubscription.view() },
+  { path: '/kybernos-cloud/subscription/stop', method: 'POST', guarded: true, strict: true, session: true, confirm: true, run: () => ownSubscription.stop() },
+  { path: '/kybernos-cloud/subscription/resume', method: 'POST', guarded: true, strict: true, session: true, run: () => ownSubscription.resume() },
   { path: '/kybernos-cloud/start', method: 'POST', guarded: true, session: true, run: startPairing },
   { path: '/kybernos-cloud/poll', method: 'POST', guarded: true, session: true, run: pollPairing },
   { path: '/kybernos-cloud/status', method: 'GET', guarded: false, run: statusRoute },
