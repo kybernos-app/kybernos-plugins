@@ -563,6 +563,13 @@ asks for a new one), the second factor or a backup code. Google and Apple are dr
 only when the sentence naming the documents of `GET /kybernos-cloud/legal` was on screen. Texts: `si*` keys (French and English). Tests:
 `test-signin-screen.mjs`; looked at on a sandbox against a fake server only (computer, 360 px, light and dark).
 
+**The first run** (kybernos-plugin, screens s1, s1b and k1 of the approved journey) types the address on its own first screen and opens this
+page above itself through `window.__KB_SIGNIN__.open({ email, accepted, onDone, onClose, onBrowser })` (`v: 1`, published by the footer,
+never in the phone app): the code is asked for at once, `accepted` says the sentence naming the documents was on screen, `onDone` gets the
+answer of the host, and `onBrowser` hands the person to the device flow. Without the seam, or with a host or server that offers no e-mail
+code, the first run keeps its three buttons and the pairing. It offers no free community model any more: without an account, a key of one's
+own (a page of its own) or a model on this computer.
+
 | Route (`POST`, same origin strictly + signed session) | Body | Answer |
 |---|---|---|
 | `/kybernos-cloud/signin/code` | `{email, lang?}` | `{ok, resend_after}` |

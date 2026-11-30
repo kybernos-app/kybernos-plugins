@@ -1364,6 +1364,8 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbsi{position:fixed;inset:0;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:2147482000;display:flex;flex-direction:column;align-items:center;overflow:auto;box-sizing:border-box;padding:calc(64px + var(--kb-sat, env(safe-area-inset-top, 0px))) 24px calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px)));background:var(--dsw-alias-bg-layer-1, #1b1b19);color:var(--dsw-alias-label-primary, #f2f1ea);font-size:15px;line-height:1.5;text-align:center}
 .kbsi *{box-sizing:border-box}
 .kbsi:focus{outline:none}
+/* Opened by the first run, which covers the whole app: above it. */
+.kbsi.kbsi-over{z-index:2147483100}
 .kbsi-col{width:100%;max-width:380px;margin:auto 0;display:flex;flex-direction:column;gap:12px}
 .kbsi h2{margin:0;padding:0;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
 .kbsi p{margin:0;padding:0;text-indent:0}
@@ -2734,7 +2736,7 @@ ${PADLOCK_CSS}
 
         const SignInScreen = (props) => {
           const [step, setStep] = React.useState('start') // 'start' | 'code' | 'terms' | 'second'
-          const [email, setEmail] = React.useState('')
+          const [email, setEmail] = React.useState(typeof props.email === 'string' ? props.email : '')
           const [code, setCode] = React.useState('')
           const [backup, setBackup] = React.useState(false)
           const [busy, setBusy] = React.useState(null) // 'sending' | 'checking'
@@ -2824,6 +2826,12 @@ ${PADLOCK_CSS}
             setResent(false)
             setStuck(false)
           }
+          // Opened with the address already typed (the first run): the code is asked for at once. The yes to the documents was given there, if they were shown.
+          React.useEffect(() => {
+            if (typeof props.email !== 'string' || props.email.trim() === '') return
+            acceptRef.current = props.accepted === true
+            void sendCode(false)
+          }, [])
           const backRef = React.useRef(back)
           backRef.current = back
           React.useEffect(() => {
@@ -2927,7 +2935,7 @@ ${PADLOCK_CSS}
             ])
           }
 
-          return onBody(h('div', { className: 'kbsi', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbsi-title', 'data-kb': 'signin-screen', 'data-step': step, ref: boxRef, tabIndex: -1, onKeyDown: keepTab },
+          return onBody(h('div', { className: props.over === true ? 'kbsi kbsi-over' : 'kbsi', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbsi-title', 'data-kb': 'signin-screen', 'data-step': step, ref: boxRef, tabIndex: -1, onKeyDown: keepTab },
             h('button', { type: 'button', className: 'kbsi-x', onClick: back, 'aria-label': step === 'start' ? t('close') : t('siBack'), 'data-kb': 'signin-back' }, step === 'start' ? '✕' : '←'),
             h('div', { className: 'kbsi-col' }, kids)))
         }
@@ -4889,6 +4897,15 @@ ${PADLOCK_CSS}
             callLocal('/space/folder', 'POST', { workspace_id: id }).then((r) => { if (r !== null && r !== undefined && r.ok === true) void load() }).catch(() => null)
           }, [phase, state])
 
+          // The first run opens this same page above itself (`window.__KB_SIGNIN__`, read by kybernos-plugin): the address is typed there, and it says what comes next.
+          const [guest, setGuest] = React.useState(null) // { email, accepted, onDone, onClose, onBrowser }
+          React.useEffect(() => {
+            if (inPhoneApp === true) return undefined
+            const seam = { v: 1, open: (asked) => { if (asked !== null && typeof asked === 'object') setGuest(asked) } }
+            try { window.__KB_SIGNIN__ = seam } catch (e) { return undefined }
+            return () => { try { if (window.__KB_SIGNIN__ === seam) delete window.__KB_SIGNIN__ } catch (e) { /* gone */ } }
+          }, [])
+          const leaveGuest = (then, value) => { setGuest(null); try { if (typeof then === 'function') then(value) } catch (e) { /* the first run is gone */ } }
           const openAndConnect = () => { setPairNote(null); setAutoStart(true); setOpen(true) }
           const openCard = () => { setAutoStart(false); setOpen(true) }
           // « Sign in » from the signed-out menu and from a padlock's sheet: the shell's own door when it lists `signin` (`kybernos://signin`, contract §1c), else the device-code card as ever.
@@ -5189,6 +5206,20 @@ ${PADLOCK_CSS}
                 autoStart: autoStart,
                 signedOut: phase === 'disconnected',
                 onConnection: () => { void load() },
+              })
+              : null,
+            guest !== null
+              ? h(SignInScreen, {
+                over: true,
+                email: guest.email,
+                accepted: guest.accepted === true,
+                onClose: () => leaveGuest(guest.onClose),
+                onDone: (res) => {
+                  try { window.dispatchEvent(new Event('kybernos-cloud:profile-changed')) } catch (e) { /* Event absent */ }
+                  void load()
+                  leaveGuest(guest.onDone, res)
+                },
+                onBrowser: () => leaveGuest(guest.onBrowser),
               })
               : null)
         }

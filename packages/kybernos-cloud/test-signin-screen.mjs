@@ -102,7 +102,8 @@ test('the page asks the host only: its four sign-in routes, and never keeps or s
 test('the yes to the terms is sent only after the sentence was on screen', () => {
   assert.ok(page.includes("acceptRef.current === true ? { accept_terms: true } : {}"))
   assert.ok(page.includes('acceptRef.current = docs.length > 0'), 'continuing with the sentence on screen')
-  assert.equal((page.match(/acceptRef\.current = /g) || []).length, 2, 'there, and on « Accept and continue » only')
+  assert.ok(page.includes('acceptRef.current = props.accepted === true'), 'or typed on the first run\'s screen, which says whether it showed it')
+  assert.equal((page.match(/acceptRef\.current = /g) || []).length, 3, 'those two, and « Accept and continue »')
 })
 
 test('Google and Apple are drawn, greyed and marked « Soon » until they are plugged in', () => {
@@ -122,6 +123,16 @@ test('the page replaces the code card only where the host offers it, never insid
 test('the page is the whole screen even where the phone layer narrows dialogs', () => {
   const rule = between('.kbsi{', '}')
   for (const part of ['width:100%!important', 'max-width:none!important', 'max-height:none!important', 'margin:0!important']) assert.ok(rule.includes(part), part)
+})
+
+test('the first run opens this page above itself, with the address already typed', () => {
+  assert.ok(page.includes("React.useState(typeof props.email === 'string' ? props.email : '')"))
+  assert.ok(page.includes("if (typeof props.email !== 'string' || props.email.trim() === '') return") && page.includes('void sendCode(false)'), 'the code is asked for at once, and only for a typed address')
+  assert.ok(page.includes("props.over === true ? 'kbsi kbsi-over' : 'kbsi'"))
+  const z = (css) => Number(/z-index:(\d+)/.exec(css)[1])
+  assert.ok(z(between('.kbsi.kbsi-over{', '}')) > 2147483000, 'above the first run (z-index 2147483000)')
+  assert.ok(source.includes("window.__KB_SIGNIN__ = seam") && source.includes('if (inPhoneApp === true) return undefined\n            const seam = { v: 1, open:'), 'published by the footer, never in the phone app')
+  assert.ok(source.includes('over: true,\n                email: guest.email,') && source.includes("new Event('kybernos-cloud:profile-changed')"))
 })
 
 test('no step without a field takes the focus onto « Accept »', () => {
