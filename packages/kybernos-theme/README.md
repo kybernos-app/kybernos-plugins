@@ -1,7 +1,7 @@
 # kybernos-theme
 
-Settings › **Theme**: the **twelve themes** a person picks from, and behind « Personnaliser » the editor: **presets** (built-in and your own), accent,
-wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which order, under which names), a **gallery** of themes to install, and the
+Settings › **Theme**: the **twelve themes** a person picks from, « **Personnaliser** » to change the one on, and behind « Plus de réglages » the
+editor: **presets** (built-in and your own), accent, wallpaper, font, colour tokens, contrast, the **menu** (which entries show, in which order, under which names), a **gallery** of themes to install, and the
 **thinking animation** (the loader and the words DSH shows while the agent works).
 
 ## The twelve themes (2026-11-30)
@@ -18,7 +18,7 @@ One word, « Thème », for what used to be a display, a field of work and a loo
 - **The page** covers the whole screen over the Settings dialog; « Réglages » goes back to the settings page left behind. The cards look at a theme
   (nothing is applied), « Utiliser ce thème » applies it, « Annuler » goes back one choice (this tab only), the moon switches light and dark,
   « Kit de départ » opens the core's starter kit for that field of work, without changing the theme. In Assistant there is no « Personnaliser »; in
-  Cowork, Creator and the trades it opens the editor described below (« Thèmes » comes back).
+  Cowork, Creator and the trades it opens the view described below.
 - **The preview** (`ThemePreview`) is drawn in the page, not captured: the theme looked at, on a computer (start screen, chat) or a phone (start screen,
   chat, menu, Settings), scaled to the room left. It shows what choosing the theme would show on this device: the look it would wear (`previewState`), its
   menu rows (`previewRows`), the phone layout of its display, the person's wallpaper and icon set where the theme keeps them. A tap inside it changes
@@ -31,10 +31,11 @@ One word, « Thème », for what used to be a display, a field of work and a loo
   person's changes to it afterwards; entering a trade keeps the person's look and field, leaving it gives them back. Accessibility settings and text size
   never travel with a theme. A display that refuses leaves everything as it was; a field of work that cannot be saved is said, and the theme goes on.
 - **A trade's menu** is Assistant's with other rows: Teams, Creations, Automations, Dashboards, and no Kaby row (`locked-simple` answers so while
-  `<html data-kb-theme-id>` names a trade). Rows keep their names; the account menu and the Settings pages are Assistant's.
+  `<html data-kb-theme-id>` names a trade). Rows keep their names; the account menu and the Settings pages are Assistant's. A row put
+  away in « Personnaliser » leaves this menu too.
 - **A choice made elsewhere** (the phone's sheet, the command palette) reaches the same result through `kb-mode-change` (`themesReconcile`).
-- **Storage**: `localStorage` `kybernos.theme.active.v1` (`{ v: 1, id, own, looks, field }`); `sessionStorage` `kybernos.theme.undo.v1` and
-  `kybernos.theme.reopen.v1`.
+- **Storage**: `localStorage` `kybernos.theme.active.v1` (`{ v: 1, id, own, looks, field, hidden? }`; `hidden` is, per trade and for Creator, the
+  menu rows the person put away); `sessionStorage` `kybernos.theme.undo.v1` and `kybernos.theme.reopen.v1`.
 - **The one way to read it** from another bundle: `window.__KB_THEMES__` (`{ v: 1, list(), active(), use(id), reloads(id), canUndo(), undo(), busy(),
   subscribe(fn) }`; `active()` is `{ id, kind, name, fullHome }`, `reloads(id)` says whether taking that theme would load the page again), the window
   event `kb-theme-change`, and on `<html>`: `data-kb-theme-active="<id>"` and `data-kb-home="full|simple"`.
@@ -42,6 +43,21 @@ One word, « Thème », for what used to be a display, a field of work and a loo
   a test refuses a trade whose name or line differs from its field pack's.
 - **Pictures**: `covers/<id>.jpg`, served at `/kybernos-theme/covers/<id>.jpg` (restart `dsh web` after adding the routes), admitted in git by
   `scripts/garde-depot.mjs` for these twelve names only.
+- Tests: `test-themes.mjs`.
+
+## « Personnaliser »
+
+The theme on, changed in place (`ThemeCustom`). Beside the drawn app: **styles** (« D'origine », the six vibes, « Garder ») and **six folded rows**,
+one open at a time, each saying its value: Colour, Light or dark, Letters (with the text size, on the computer drawing), Background, Menu, Shape.
+A click on a part of the computer drawing opens its row. « ⋯ » holds Keep this look, Undo (this visit only), Reset, Surprise me, the style
+gallery and Import; « Plus de réglages » opens the editor.
+
+- Every change is a setting the editor shows too: the look through the page state, the animation through its store, Cowork's menu through the person's
+  menu, a short menu through `hidden` above (the new-chat row never leaves a menu).
+- A style chosen here leaves the text size and the pills under the message box as they are. « D'origine » puts back the theme's own look and keeps the
+  size and the menu; Reset puts those back too. On Cowork, which says nothing of light or dark, both give back the one the person last chose.
+- A small window shows the drawing above and the styles and rows below; the « ⋯ » actions come up from the bottom, as a dialog (a menu would be redrawn
+  by the phone plugin as one of its sheets, over these Settings).
 - Tests: `test-themes.mjs`.
 
 ## The editor
