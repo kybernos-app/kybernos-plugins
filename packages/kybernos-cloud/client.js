@@ -147,7 +147,8 @@ window.__ModuleLoader__.load({
         profCompte: 'Compte',
         profParrain: 'Parrainage',
         profApparence: 'Apparence',
-        menuDisplay: 'Affichage',
+        menuDisplay: 'Thème',
+        menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
         menuLanguage: 'Langue',
         profLogout: 'Se déconnecter',
         spaceMark: 'actif',
@@ -739,7 +740,8 @@ window.__ModuleLoader__.load({
         profCompte: 'Account',
         profParrain: 'Referral',
         profApparence: 'Appearance',
-        menuDisplay: 'Display',
+        menuDisplay: 'Theme',
+        menuThemeRefused: 'The theme did not change. Try again.',
         menuLanguage: 'Language',
         profLogout: 'Sign out',
         spaceMark: 'active',
@@ -1456,10 +1458,14 @@ body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
    rows of choices. No rule between the blocks, no « create » or « join » a team there. The rows beat the touch layer's sizes by one more class. */
 .kbfp-psw{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;min-height:48px;padding:4px 6px 4px 16px;box-sizing:border-box}
 .kbfp-psw-lab{flex:0 0 96px;color:var(--dsw-alias-label-tertiary);font-size:var(--kbmob-t-sub,14px)}
+.kbfp-pfail{margin:0;padding:0 16px 4px;color:var(--dsw-alias-state-error-primary,#ff9d94);font-size:var(--kbmob-t-min,13px)}
 .kbfp-pseg{flex:1 1 224px;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;border-radius:26px;corner-shape:round;background:var(--dsw-alias-bg-layer-3)}
 .kbfp-pseg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:22px;corner-shape:round;background:transparent;color:inherit;font:inherit;font-size:var(--kbmob-t-min,13px);cursor:pointer}
 .kbfp-pseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 14%,var(--dsw-alias-bg-layer-1,transparent));font-weight:600}
 .kbfp-pseg button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,rgb(76,110,245));outline-offset:-2px}
+/* Four choices (a trade theme is worn): two per line, so that a long name stays whole. */
+.kbfp-pseg[data-many]{flex-basis:100%;flex-wrap:wrap}
+.kbfp-pseg[data-many] button{flex:1 1 45%}
 html.kb-app .kbfp-menu .kbfp-msep,html.kb-app :is(.kbfp-menu,.kbfp-sub) :is([data-kb="space-create"],[data-kb="space-join"]),
 html.kb-app .kbfp-menu :is([data-kb="menu-space-settings"],[data-kb="menu-website"],[data-kb="menu-signup"],[data-kb="menu-plans"],[data-kb="menu-plan-manage"],[data-kb="menu-subscription"]),
 html.kb-app:not([data-kbmob-caps~="plans"]) .kbfp-menu :is([data-kb="menu-upgrade"],[data-kb="menu-plan-cta"],[data-kb="menu-plan-credits"]),
@@ -3495,8 +3501,25 @@ ${PADLOCK_CSS}
           } catch (e) { /* no Theme bundle */ }
           return [['simple', 'Assistant'], ['complete', 'Cowork']]
         }
-        // The Display row: next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
-        // The tail names the preset on screen. The menu is closed first, like any entry.
+        /** The Theme plugin's seam (`window.__KB_THEMES__`), or null. */
+        const themesSeam = () => {
+          try {
+            const s = window.__KB_THEMES__
+            return s !== undefined && s !== null && s.v === 1 && typeof s.list === 'function' && typeof s.active === 'function' && typeof s.use === 'function' ? s : null
+          } catch (e) { return null }
+        }
+        /** The theme worn and what a short row can offer beside it (the general themes, and a trade only while it is worn), or null without a Theme plugin that answers. */
+        const themeChoices = () => {
+          try {
+            const seam = themesSeam()
+            const worn = seam.active()
+            if (typeof worn.id !== 'string' || typeof worn.name !== 'string' || worn.name === '') return null
+            const items = seam.list().filter((x) => typeof x.id === 'string' && typeof x.name === 'string' && x.name !== '' && (x.kind === 'general' || x.id === worn.id)).map((x) => [x.id, x.name])
+            return { current: worn.id, name: worn.name, items: items, use: (id) => seam.use(id) }
+          } catch (e) { return null }
+        }
+        // The Theme row (« menu-display »): next to Appearance, it opens the sheet the Mobile bundle keeps (`window.__KB_MODE__`, published by kybernos-mobile). Without that seam (the bundle is off) there is no row.
+        // The tail names the theme on screen, or the display where there is no Theme plugin. The menu is closed first, like any entry.
         // In the phone app both settings are rows of choices (AppAppearanceRow, AppDisplayRow below).
         const displayRow = (entree) => {
           try {
@@ -3505,7 +3528,8 @@ ${PADLOCK_CSS}
             if (seam === undefined || seam === null || typeof seam.openSheet !== 'function' || typeof seam.state !== 'function') return null
             const now = seam.state()
             const mode = now.pref === 'creator' ? 'creator' : now.mode
-            const word = (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            const themed = themeChoices()
+            const word = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
@@ -3639,7 +3663,7 @@ ${PADLOCK_CSS}
         /** A setting drawn as a row of choices: its name, then one button per choice. */
         const choiceRow = (kb, label, items, current, pick) => h('div', { className: 'kbfp-psw', 'data-kb': kb },
           h('span', { className: 'kbfp-psw-lab' }, label),
-          h('span', { className: 'kbfp-pseg', role: 'group', 'aria-label': label },
+          h('span', { className: 'kbfp-pseg', role: 'group', 'aria-label': label, 'data-many': items.length > 3 ? '' : undefined },
             items.map((it) => h('button', { type: 'button', key: it[0], 'data-value': it[0], 'aria-pressed': it[0] === current ? 'true' : 'false', onClick: () => pick(it[0]) }, it[1]))))
         // Light, Dark, System: the theme's own preference (`window.__KB_THEME_MODE__`); without that seam, the two the footer's sun and moon know.
         const AppAppearanceRow = () => {
@@ -3661,15 +3685,34 @@ ${PADLOCK_CSS}
           const items = [['light', t('themeLight')], ['dark', t('themeDark')]].concat(seam ? [['system', t('themeSystem')]] : [])
           return choiceRow('menu-appearance', t('profApparence'), items, pair[0], pick)
         }
-        // The presets, in the menu itself: the choice goes to kybernos-mobile's seam, which reloads when the look changes. Without the seam there is no row.
+        // The choice, in the menu itself. With the Theme plugin it is a theme (`use`): the display, the look and the advice to Kaby move together, and a refusal is said.
+        // Without it, the displays, through kybernos-mobile's seam, which reloads when the look changes. Without either there is no row.
         const AppDisplayRow = () => {
           const read = () => { try { const s = window.__KB_MODE__.state(); return s.pref === 'creator' ? 'creator' : s.mode } catch (e) { return null } }
           const pair = React.useState(read)
+          const seen = React.useState(0)
+          const failed = React.useState(false)
+          const going = React.useState(null) // the theme asked for, until it is on or refused
           React.useEffect(() => {
-            const sur = () => pair[1](read())
+            const sur = () => { pair[1](read()); seen[1]((n) => n + 1) }
+            // The mode moves while a choice is still being made (it says « busy »): only a theme that changed ends the wait.
+            const themeOn = () => { going[1](null); sur() }
             window.addEventListener('kb-mode-change', sur)
-            return () => window.removeEventListener('kb-mode-change', sur)
+            window.addEventListener('kb-theme-change', themeOn)
+            return () => { window.removeEventListener('kb-mode-change', sur); window.removeEventListener('kb-theme-change', themeOn) }
           }, [])
+          const themed = themeChoices()
+          if (themed !== null) {
+            const choose = (id) => {
+              if (going[0] !== null || id === themed.current) return
+              failed[1](false)
+              going[1](id) // pressed at once: a change of display takes a few seconds, then the page reloads
+              const done = (r) => { if (r !== null && r !== undefined && r.ok === true) return; going[1](null); failed[1](true) }
+              try { Promise.resolve(themed.use(id)).then(done, () => done(null)) } catch (e) { done(null) }
+            }
+            const row = choiceRow('menu-display', t('menuDisplay'), themed.items, going[0] !== null ? going[0] : themed.current, choose)
+            return failed[0] !== true ? row : h(React.Fragment, null, row, h('p', { className: 'kbfp-pfail', role: 'alert', 'data-kb': 'menu-theme-refused' }, t('menuThemeRefused')))
+          }
           const seam = window.__KB_MODE__
           if (seam === undefined || seam === null || typeof seam.set !== 'function' || pair[0] === null) return null
           const pick = (to) => { pair[1](to); try { seam.set(to) } catch (e) { /* the mode layer is gone */ } }
