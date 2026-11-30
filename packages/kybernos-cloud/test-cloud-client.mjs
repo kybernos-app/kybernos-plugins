@@ -1005,6 +1005,23 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   page = await draw(Referral)
   assert.ok(page.html().includes('Your referral code could not be loaded') && page.get('acc-retry') !== null, 'a card with holes is an error, never a page with holes')
   await page.close()
+  // A count of 1 in a translated language: the pack's own « 1 » row, never the name of the key.
+  {
+    const ready = JSON.parse(readFileSync(join(here, '..', 'kybernos-plugin', 'i18n', 'ready', 'es.pack.json'), 'utf8')).kb
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'kybernos.i18n.es' ? JSON.stringify(ready) : null), setItem () {}, removeItem () {} } })
+    globalThis.window.__KB_LANG_RESOLVE__ = () => 'es'
+    world.answers = answer({ ...card, offer: { ...card.offer, valid_days: 1 }, people_left: 1, redeemed: 1 })
+    page = await draw(Referral)
+    html = page.html()
+    assert.ok(!/rfp[A-Za-z]+1/.test(html.replace(/<[^>]*>/g, ' ')), 'no key name on screen: ' + html.replace(/<[^>]*>/g, ' ').match(/rfp[A-Za-z]+1/g))
+    for (const key of ['rfpValid1', 'rfpCap1']) assert.ok(html.includes(ready['cloud.' + key]), 'the Spanish row ' + key)
+    assert.ok(html.includes(ready['cloud.rfpUsed1'].replace('{amount}', '10,00')) || html.includes(ready['cloud.rfpUsed1'].split('{amount}')[0]), 'the Spanish row rfpUsed1')
+    await page.close()
+    delete globalThis.window.__KB_LANG_RESOLVE__
+    if (before === undefined) delete globalThis.localStorage
+    else Object.defineProperty(globalThis, 'localStorage', before)
+  }
   doc.body.appendChild = bodyAppend
   delete doc.querySelector
   globalThis.window.setTimeout = winTimer
