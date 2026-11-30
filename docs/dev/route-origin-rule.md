@@ -30,10 +30,10 @@ holds on every engine.
 - **A frame sandboxed without `allow-same-origin` counts as another site** (measured on 2026-11-26 on `0.2.3-alpha.2`, in a real browser). Its page loads (that
   request carries the cookie), but every file the page then asks for is `cross-site`, without a cookie, and gets 403: the office editors (`/kybernos-office/v/…`) and
   the mockup editor (`/kybernos-maquettes/v/…`) stayed without their scripts and style sheets. `auth` cannot open this: no route declaration changes the fence.
-  **Fixed for the office editors on 2026-11-30** (measured: `app.css` 403 before, 200 after): `kybernos-office` answers `<ROUTE>/v/…` from DSH's
-  `webserver/request` seam, which runs before `authorize`, so the token-keyed files reach the frame (see `mountViewSeam` in `packages/kybernos-office/index.js`
-  and `node packages/kybernos-office/test-view-route.mjs`). The frame keeps its sandbox: nothing here needs `allow-same-origin`. **The mockup editor
-  (`kybernos-maquettes`) still has it: open.**
+  **Fixed for both editors on 2026-11-30** (measured: `app.css` 403 before, 200 after, in the pane and in the editor): `kybernos-office`
+  and `kybernos-maquettes` answer `<ROUTE>/v/…` from DSH's `webserver/request` seam, which runs before `authorize`, so the token-keyed files reach
+  the frame (see `mountViewSeam` in each `index.js`, and `test-view-route.mjs` in each package). The frame keeps its sandbox: nothing here needs
+  `allow-same-origin`. **Every other plugin with a sandboxed frame still has it**: the seam in `mountViewSeam` is the shape to copy.
 - **A program or a host that calls a route which is not listed sends the session cookie**: `kybernos-servers` to the cloud and maintenance routes, `kybernos-call`
   to `/kybernos/voice/config`, `/voice-sample-audio` and its health check, `scripts/mobile-remote-up.mjs`. A program that cannot have the cookie needs an entry in
   the table, which is a decision.
