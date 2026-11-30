@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { deckTool } from './deck-tool.mjs'
 import { deliverTool, writeCard } from './deliver.mjs'
 import { createHost } from './office-host.mjs'
-import { mountRoutes } from './routes.mjs'
+import { mountRoutes, ROUTE, serveView } from './routes.mjs'
 
 export const name = 'kybernos-office'
 
@@ -70,6 +70,37 @@ export function mountDeliver (ctx, host = null) {
   else ctx.inject(wanted, start)
 }
 
+/**
+ * Serves the editors' own files through DSH's `webserver/request` seam. From 0.2.3 the engine answers 403 to a request a browser
+ * marks `Sec-Fetch-Site: cross-site` (its `isTrustedApiRequest`), and a frame sandboxed without `allow-same-origin` sends every
+ * sub-resource that way: the editor's page loads (200) and its scripts and style sheets do not, so the pane stayed blank on
+ * « Opening… ». That seam runs before `webServer.authorize`, so the token-keyed view route can answer there; `auth` on a route
+ * cannot open this. Engines older than 0.2.3 have no seam (and no such fence), so the registered route keeps serving them.
+ */
+export function mountViewSeam (ctx, host) {
+  try {
+    if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') return
+    if (typeof serveView !== 'function') return
+    const serve = serveView(host, dire)
+    const seam = async (req, res, next) => {
+      let path = ''
+      try { path = String((req && req.url) || '').split('?')[0] } catch (e) { path = '' }
+      if (path !== ROUTE + '/v' && !path.startsWith(ROUTE + '/v/')) {
+        if (typeof next === 'function') await next()
+        return
+      }
+      try { await serve(req, res) } catch (e) { dire(`view seam: ${e?.message ?? e}`) }
+    }
+    const run = () => {
+      const off = ctx.on('webserver/request', seam)
+      return () => { try { if (typeof off === 'function') off() } catch (e) { /* already gone */ } }
+    }
+    if (typeof ctx.effect === 'function') ctx.effect(run, 'kybernos-office: view seam')
+    else run()
+    dire('view seam mounted')
+  } catch (e) { dire(`view seam not mounted: ${e?.message ?? e}`) }
+}
+
 export function apply (ctx) {
   try {
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbRetirerRoutes, 'kybernos-office: routes')
@@ -80,6 +111,7 @@ export function apply (ctx) {
     const direct = ctx.get('webServer')
     if (direct !== undefined) start(direct)
     else ctx.inject(['webServer'], (h) => start(h.webServer))
+    try { mountViewSeam(ctx, host) } catch (e) { dire(`view seam not mounted: ${e?.message ?? e}`) }
     try { mountDeliver(ctx, host) } catch (e) { dire(`deliver_files not registered: ${e?.message ?? e}`) }
   } catch (e) {
     console.log('[kybernos-office] disabled: ' + String(e?.message ?? e))

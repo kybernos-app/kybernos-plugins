@@ -17883,8 +17883,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         })))
     }
 
-    // Chargement partage entre la page pleine et le popup.
-    const useArtLoad = (path) => {
+    // Chargement partage entre la page pleine et le popup. `rev` is the refresh counter: bumping it re-reads the file from disk, so a
+    // page the agent just rewrote shows its new state without closing the pane (the popup's `art-popup-reload` button does exactly that).
+    const useArtLoad = (path, rev) => {
       const pair = React.useState({ state: 'loading', text: '', truncated: false, error: null })
       const load = pair[0]
       const setLoad = pair[1]
@@ -17897,7 +17898,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           else setLoad({ state: 'error', text: '', truncated: false, error: res !== null && res !== undefined ? String(res.error || kbe('error')) : kbe('error') })
         }).catch((e) => { if (dead === false) setLoad({ state: 'error', text: '', truncated: false, error: String(e && e.message ? e.message : e) }) })
         return () => { dead = true }
-      }, [path])
+      }, [path, rev])
       return load
     }
 
@@ -17966,23 +17967,27 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // Un seul lecteur pour les deux surfaces : le rendu ne doit pas dependre
     // de l'endroit ou l'artefact est ouvert.
-    const ArtBody = ({ name, load, path }) => {
+    const ArtBody = ({ name, load, path, rev }) => {
       const kind = kbArtType(name).id
       const fam = kbArtFamille(name)
+      // After a refresh (`rev` = the moment of the click) a file shown by its address is asked again under a new query, so the
+      // browser cannot answer from its cache: the person sees what the agent just wrote, not the copy of a minute ago.
+      const bust = typeof rev === 'number' && rev > 0 ? '&_=' + String(rev) : ''
       // Binaires (28/09) : le texte ne sert à rien — la source brute suffit.
       // Avant, l'échec de `art-read` (« fichier binaire ou illisible ») tombait
       // AVANT le rendu : une image affichait « Preview unavailable ». Image et
       // audio/vidéo rendent donc directement, sans attendre la lecture.
-      if (kind === 'image') return h('div', { className: 'kb6-imgwrap' }, h('img', { className: 'kb6-imgfull', src: kbArtRawUrl(path), alt: name }))
+      if (kind === 'image') return h('div', { className: 'kb6-imgwrap' }, h('img', { className: 'kb6-imgfull', src: kbArtRawUrl(path) + bust, alt: name }))
       if (fam === 'av') {
         const video = /\.(mp4|m4v|mov|webm|mkv|avi|mpg|mpeg)$/i.test(String(name))
         return h('div', { className: 'kb6-avwrap' }, video === true
-          ? h('video', { className: 'kb6-avfull', src: kbArtRawUrl(path), controls: true, title: name })
-          : h('audio', { className: 'kb6-avfull', src: kbArtRawUrl(path), controls: true, title: name }))
+          ? h('video', { className: 'kb6-avfull', src: kbArtRawUrl(path) + bust, controls: true, title: name })
+          : h('audio', { className: 'kb6-avfull', src: kbArtRawUrl(path) + bust, controls: true, title: name }))
       }
       // A file a declared editor can draw (the Office files): the editor shows it itself, read-only, and the bytes are never read as text.
+      // Its `key` carries the refresh counter, so a reload mounts a new element and the editor reads the file again.
       const embedEditor = kbFileEditors.forName(name)
-      if (embedEditor !== null && embedEditor.embed !== null && embedEditor.embeds(name) === true) return h(KbFileEmbed, { editor: embedEditor, path: path, name: name })
+      if (embedEditor !== null && embedEditor.embed !== null && embedEditor.embeds(name) === true) return h(KbFileEmbed, { key: 'rev' + String(typeof rev === 'number' ? rev : 0), editor: embedEditor, path: path, name: name })
       if (load.state === 'loading') return h('div', { className: 'kbg-empty' }, kbt('kbui.loading'))
       if (load.state === 'error') return h('div', { className: 'kbg-empty' }, kbt('deliverables.notfound') + ' — ' + load.error)
       if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: load.text, sandbox: 'allow-scripts', title: name })
@@ -17992,7 +17997,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Data (json/yaml/csv…): the fields and rows, with the source one click away (it used to be the raw text only).
       if (kind === 'data') return h(KbDataView, { text: load.text, name: name, truncated: load.truncated === true })
       // pdf (28/09) : le navigateur sait l'afficher — iframe du fichier brut.
-      if (/\.pdf$/i.test(String(name))) return h('iframe', { className: 'kb6-frame', src: kbArtRawUrl(path), title: name })
+      if (/\.pdf$/i.test(String(name))) return h('iframe', { className: 'kb6-frame', src: kbArtRawUrl(path) + bust, title: name })
       // ── MiniApp universel (.miniapp.json) ─────────────────────────────
       // Lit le JSON pour extraire kind + renderer, puis dispatche vers KbMiniApp.
       // Le texte interne est reconstruit au format attendu par les renderers
@@ -19551,7 +19556,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // Popup : panneau lateral superpose (le mode « side » de la maquette).
     // La page reste derriere — on ouvre, on rejoue, on ferme.
     const KbArtPopup = ({ path, name, onClose }) => {
-      const load = useArtLoad(path)
+      const artRevPair = React.useState(0)
+      const artRev = artRevPair[0]
+      const setArtRev = artRevPair[1]
+      const load = useArtLoad(path, artRev)
       const popSharePair = React.useState(null)
       const popShare = popSharePair[0]
       const setPopShare = popSharePair[1]
@@ -19612,6 +19620,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         } catch (e) { setOrigin({ found: false, error: kbe('Search unavailable') }) }
       }
       const leave = () => { if (kbEmbedCanLeave() === true) onClose() }
+      // Reload: an embedded editor holding unsaved changes asks first (the same guard as leaving), then the counter becomes the
+      // time of the click, so a file shown by its address is asked again under a new query and nothing comes from the cache.
+      const reloadFile = () => {
+        if (kbEmbedCanLeave() !== true) return
+        try { setArtRev((n) => Math.max(Date.now(), (typeof n === 'number' ? n : 0) + 1)) } catch (e) { /* a refresh that fails changes nothing */ }
+      }
       React.useEffect(() => {
         const onKey = (ev) => { if (ev.key === 'Escape') leave() }
         document.addEventListener('keydown', onKey)
@@ -19631,6 +19645,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               h('button', { type: 'button', className: 'kb6-popx' + (popFull === true ? ' on' : ''), 'data-kb': 'art-popup-full', 'aria-pressed': popFull === true ? 'true' : 'false', title: kbe('Full page'), onClick: togglePopFull }, Icon('maximize2', 14)),
               canPublish === true ? h('button', { type: 'button', className: 'kb6-popx kb6-pubbtn' + (pageOnline !== null ? ' live' : ''), 'data-kb': 'art-popup-publish', title: pageOnline !== null ? kbe('This page is online: see its options') : kbe('Put this page online on the internet'), onClick: (e) => setPopPub({ path: path, name: name, view: null, anchor: kbAncreDe(e.currentTarget) }) }, Icon('globe', 14), h('span', null, pageOnline !== null ? kbe('Online') : kbe('Publish'))) : null,
               h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-share', title: kbt('kbui.share'), 'aria-label': kbt('kbui.share'), onClick: (e) => setPopShare({ kind: 'deliverable', id: path, titre: name, path: path, anchor: kbAncreDe(e.currentTarget) }) }, Icon('share', 14)),
+              // Re-reads the file from disk and redraws the preview: while the agent rewrites a page, this is how the person sees the new
+              // state without closing the pane. It re-runs the whole read (`useArtLoad` on `artRev`), so a truncated or failed read recovers too.
+              h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-reload', title: kbe('Reload the file from disk', 'Relire le fichier depuis le disque'), 'aria-label': kbe('Reload', 'Recharger'), onClick: reloadFile }, Icon('refresh', 14)),
               h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-origin', title: kbe('Find the chat and section that delivered this file'), 'aria-label': kbe('Find origin'), onClick: findOrigin }, Icon('rotateCcw', 14)),
               h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-close', title: kbe('Close (Esc)'), 'aria-label': kbe('Close'), onClick: leave }, '✕'))),
           origin !== null && origin !== undefined
@@ -19645,7 +19662,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                       : null)
                   : h('span', { className: 'kb6-origin-line' }, origin.error !== null && origin.error !== undefined ? origin.error : kbe('No chat mentions this file')))
             : null,
-          h('div', { className: 'kb6-popbody' }, h(ArtBody, { name: name, load: load, path: path })),
+          h('div', { className: 'kb6-popbody' }, h(ArtBody, { name: name, load: load, path: path, rev: artRev })),
           (popShare !== null ? h(KbShareDialog, { item: popShare, onClose: () => setPopShare(null) }) : null),
           (popPub !== null ? h(KbPublishDialog, { item: popPub, onClose: () => setPopPub(null) }) : null))
       )
