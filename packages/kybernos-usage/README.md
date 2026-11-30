@@ -2,9 +2,10 @@
 
 How much your work uses, in two separate columns because the data comes from two separate places:
 
-- **Your Kybernos plan.** The server counts it, as a percentage of rolling windows (for example 5 hours and 30 days), and never shows money. This plugin only displays what `/kybernos-cloud/quota` and `/kybernos-cloud/status`
-  already return. It recomputes nothing. The per-model, per-day and per-member detail of the plan stays in the console
-  (`/v1/workspaces/:id/llm/usage`), it is not redone here.
+- **Your Kybernos plan.** The server counts it, as a percentage of rolling windows (for example 5 hours and 30 days). Its use is never shown in dollars. Beside it:
+  the welcome budget as a share used, and the added money left, in dollars (what the person paid; the balance counts the welcome budget, so it is taken out, from
+  `/kybernos-cloud/budgets`). The windows come as they are from `/kybernos-cloud/quota` and `/kybernos-cloud/status`. The per-model, per-day and per-member detail
+  of the plan stays in the console (`/v1/workspaces/:id/llm/usage`), it is not redone here.
 - **Your own keys and local models.** They never pass through the server, so only this computer can count them. Tokens come
   from the session projection `tokenUsage` (uncached input, output, cache read, cache write), are booked by the host and
   priced when drawn with the models.dev index kept by `@local/kybernos-models`.

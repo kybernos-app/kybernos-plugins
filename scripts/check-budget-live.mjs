@@ -5,26 +5,15 @@
 // Same set-up as scripts/check-pay-live.mjs (see scripts/pay-live-kit.mjs): the page, the host routes and every click are real; the Kybernos server is a stand-in
 // that this script puts in each state (`billing.gift`, `billing.pots`, `billing.subscribe`). The chat is given one of the stand-in's models with the model picker,
 // because the alert only speaks of the budgets that model is paid from.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { PERSONAL as P } from './fake-kybernos.mjs'
-import { runPayLive } from './pay-live-kit.mjs'
+import { ownModelFirst, runPayLive } from './pay-live-kit.mjs'
 
 const DAY = 86400000
-// The run starts on a model of the person's own: the sandbox keeps the last model picked, for its chats and for new ones. Both are put back (the sandbox's own files only).
-const OWN_MODEL = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' }
-const patchFile = join(process.env.DSH_HOME || '', 'profiles', 'web', 'cordis.patch.yml')
-const ownModelFirst = () => {
-  if (!patchFile.includes('.kybernos-sandbox') || !existsSync(patchFile)) return
-  for (const dir of [join('sessions'), join('storages', 'session_projcache')]) rmSync(join(process.env.DSH_HOME, dir), { recursive: true, force: true })
-  const before = readFileSync(patchFile, 'utf8')
-  const after = before.replace(/(- id: agent-default-model\n(?:  .*\n)*?    provider: ).*(\n    model: ).*/, '$1' + OWN_MODEL.provider + '$2' + OWN_MODEL.model)
-  if (after !== before) writeFileSync(patchFile, after)
-}
+// The run starts on a model of the person's own and puts it back.
 ownModelFirst()
 process.on('exit', ownModelFirst)
 
-await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val, pressKey, until, press, kb, exists, seen, gone, text, onScreen, settle, shot, reload, size, scheme, language, openMenu, openBySeam, offersReady, closePage, switchScheme, checkLayout, checkContrast, sleep }) => {
+await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val, pressKey, until, press, kb, exists, seen, gone, text, onScreen, settle, shot, reload, size, scheme, language, openMenu, openBySeam, pickModel, offersReady, closePage, switchScheme, checkLayout, checkContrast, sleep }) => {
   const ALERT = kb('budget-alert')
   const ALERT_TEXTS = [ALERT + ' .kbba-title', ALERT + ' .kbba-text', ALERT + ' .kbba-btn:first-child', ALERT + ' .kbba-btn:last-child']
   const ASK = kb('pay-ask')
@@ -34,23 +23,6 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   const buttons = (sel) => val(`Array.from(document.querySelectorAll(${JSON.stringify(sel + ' button')})).map((b) => b.getAttribute('data-kb') + ':' + b.innerText.replace(/[\\u00a0\\u202f]/g, ' ').trim())`)
   // The account is read again, as after a payment: the alert follows at once.
   const again = () => val(`window.dispatchEvent(new Event('kybernos-cloud:profile-changed'))`)
-  // The model picker of the message box, as a person uses it.
-  const pickModel = async (name) => {
-    const current = await text('.kbmsl-trigger')
-    if (current === name) return true
-    await press('.kbmsl-trigger')
-    await settle()
-    const mark = () => val(`(() => { const e = Array.from(document.querySelectorAll('button, [role="option"], [role="menuitem"], div')).filter((x) => { const r = x.getBoundingClientRect(); return r.width > 150 && r.height > 0 && r.height < 60 && (x.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(name)} })[0]; if (!e) return false; e.setAttribute('data-x-model', ${JSON.stringify(name)}); return true })()`)
-    if ((await until(mark, 4000)) !== true) {
-      await page.send('Input.insertText', { text: name })
-      await settle()
-      await until(mark, 4000)
-    }
-    await press('[data-x-model="' + name + '"]')
-    const picked = (await until(async () => (await text('.kbmsl-trigger')) === name, 6000)) === true
-    if (await exists('.kbmsl-menu')) await pressKey('Escape')
-    return picked
-  }
   const KYBERNOS_MODEL = 'Kybernos Glm'
   const above = () => val(`(() => { const a = document.querySelector('${ALERT}'); const t = document.querySelector('[contenteditable="true"], textarea'); if (!a || !t) return null; const r = a.getBoundingClientRect(); const c = t.getBoundingClientRect(); let box = t; while (box.parentElement && !/(^| )[^ ]*_card( |$)/.test(String(box.className))) box = box.parentElement; const b = box.getBoundingClientRect(); return { above: r.bottom <= c.top + 1, left: r.left >= 0, right: r.right <= window.innerWidth, top: r.top >= 0, edges: [Math.round(r.left - b.left), Math.round(b.right - r.right)] } })()`)
   const checkPlace = async (label, aligned = true) => { const p = await above(); check(label + ': above the message box, inside the window' + (aligned ? ', as wide as it' : ''), p !== null && p.above === true && p.left === true && p.right === true && p.top === true && (aligned === false || p.edges.every((e) => Math.abs(e) <= 4)), p) }
@@ -70,8 +42,8 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
 
   section('Free, almost nothing left of the welcome budget (mock-up screen 14)')
   check('the chat takes a Kybernos model from the picker', await pickModel(KYBERNOS_MODEL), await text('.kbmsl-trigger'))
-  check('the card says what is left', await alertIs('low'), await text(ALERT))
-  check('in dollars, with the offers and « Later »', (await text(ALERT)).includes('0,08 $') && JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-plans:Voir les abonnements', 'budget-later:Plus tard']), await buttons(ALERT))
+  check('the card says how much is used', await alertIs('low'), await text(ALERT))
+  check('in percent, no dollars, with the offers and « Later »', (await text(ALERT)).includes('84 % de ton budget offert') && !(await text(ALERT)).includes('$') && JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-plans:Voir les abonnements', 'budget-later:Plus tard']), await buttons(ALERT))
   await checkPlace('low')
   await checkLayout('low', ALERT)
   await checkContrast('low, dark', ALERT_TEXTS)
@@ -265,7 +237,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   await reload()
   await openMenu()
   const line = kb('menu-budget')
-  check('a subscriber sees the AI budget left', (await seen(line)) && (await until(async () => (await text(line) || '').includes('4,20 $'), 8000)) === true, await text(line))
+  check('a subscriber sees the share of the AI budget used', (await seen(line)) && (await until(async () => (await text(line) || '').includes('68 % utilisés'), 8000)) === true && !(await text(line)).includes('$'), await text(line))
   const menu = await text('.kbfp-menu')
   check('« See plans » and « Light or dark », no « credit », no old usage line', menu.includes('Voir les abonnements') && menu.includes('Clair ou sombre') && !/cr[ée]dit/i.test(menu) && !(await exists(kb('menu-usage-limits'))), menu)
   check('the line fits on one row', (await val(`(() => { const e = document.querySelector('${line}'); return e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 48 })()`)) === true)
@@ -280,7 +252,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   await again()
   await reload()
   await openMenu()
-  check('on Free: what is left of the welcome budget', (await seen(line)) && (await text(line)).includes('0,32 $'), await text(line))
+  check('on Free: the share of the welcome budget used', (await seen(line)) && (await text(line)).includes('36 % utilisés') && !(await text(line)).includes('$'), await text(line))
   await shot('s7-menu-free-fr')
   billing.old = true
   await sleep(21000) // the host keeps an answer about the budgets for twenty seconds

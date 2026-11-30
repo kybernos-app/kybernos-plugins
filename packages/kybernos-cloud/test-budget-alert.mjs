@@ -23,7 +23,7 @@ let passed = 0
 const test = (name, run) => { run(); passed += 1; console.log('  ✓ ' + name) }
 
 const words = between('// <budget-words>', '// </budget-words>')
-const money = between('// <subscription-words>', '// </subscription-words>') + between('// <pay-words>', '// </pay-words>')
+const money = between('// <share-said>', '// </share-said>') + between('// <subscription-words>', '// </subscription-words>') + between('// <pay-words>', '// </pay-words>')
 const lib = new Function(money + words + '\nreturn { budgetAlert, budgetLine, budgetView }')()
 
 const NOW = Date.parse('2026-11-30T12:00:00.000Z')
@@ -53,9 +53,10 @@ test('nothing to say: no budgets, not billed, a subscriber with budget, a Free a
   assert.equal(alert(free('added', gift('0.05'), '25.00')), null, 'the person bought budget: the end of the welcome one is no news')
 })
 
-test('Free, under 20 % of the welcome budget: what is left, the plans, and « Later » for good', () => {
+test('Free, under 20 % of the welcome budget: how much is used, the plans, and « Later » for good', () => {
   const a = alert(free('added', gift('0.08')))
-  assert.deepEqual([a.kind, a.tone, a.title, a.text, a.link], ['low', 'warn', ['bgLow', { left: usd('0.08') }], ['bgLowText', {}], null])
+  assert.deepEqual([a.kind, a.tone, a.title, a.text, a.link], ['low', 'warn', ['bgLowPct', { pct: { n: 84 } }], ['bgLowText', {}], null])
+  assert.deepEqual(alert(free('added', gift('0.001'))), null, 'less than a cent is nothing left')
   assert.deepEqual(ids(a), ['plans/main', 'later/plain'])
   assert.equal(a.actions[0].level, undefined, 'a Free account chooses on the offers page')
   assert.equal(alert(free('added', gift('0.08')), {}, a.actions[1].dismiss), null)
@@ -102,17 +103,22 @@ test('a short limit: when Kaby comes back, today by the hour; budget lifts it wh
   assert.deepEqual(ids(alert(paid(pot('paused')), { up: null })), ['key/plain'])
 })
 
-test('the menu line says what is left, in dollars', () => {
+test('the menu line says what is used in percent; money a person added stays in dollars', () => {
   const line = (b) => lib.budgetLine({ budgets: b }, NOW)
+  const used = (n) => ({ pct: { n } })
   assert.equal(lib.budgetLine(null, NOW), null)
   assert.equal(line(budgetsView({ billed: false, pots: {} })), null)
-  assert.deepEqual(line(free('added', gift('0.32'))), ['bgLineGift', { left: usd('0.32') }])
-  assert.deepEqual(line(free('exhausted', gift('0.00'))), ['bgLineGift', { left: usd('0.00') }])
-  assert.deepEqual(line(free('added', gift('0.32'), '25.00')), ['bgLineAdded', { left: usd('25.00') }])
+  assert.deepEqual(line(free('added', gift('0.32'))), ['bgLineGiftPct', used(36)])
+  assert.deepEqual(line(free('exhausted', gift('0.00'))), ['bgLineGiftOver', {}])
+  assert.deepEqual(line(free('exhausted', gift('0.20', '2026-11-01T00:00:00.000Z'))), ['bgLineGiftOver', {}], 'run out: not « 60 % used »')
+  assert.deepEqual(line(free('added', gift('0.32'), '25.00')), ['bgLineAdded', { left: usd('24.68') }], 'the money added, without the welcome budget in it')
   assert.deepEqual(line(free('exhausted', null)), ['bgLineAdded', { left: usd('0.00') }])
-  assert.deepEqual(line(paid()), ['bgLineAi', { left: usd('8.80') }])
-  assert.deepEqual(line(paid(pot('exhausted', { month: month('13.00', '13.40') }))), ['bgLineAi', { left: usd('0.00') }], 'never less than nothing')
+  assert.equal(line(free('added', { granted_usd: '0.00', remaining_usd: '0.10', expires_at: null })), null, 'nothing to divide by: no line, no invented figure')
+  assert.deepEqual(line(paid()), ['bgLineAiPct', used(32)])
+  assert.deepEqual(line(paid(pot('exhausted', { month: month('13.00', '13.40') }))), ['bgLineAiPct', used(103)], 'it may pass 100 %')
   assert.deepEqual(line(paid(pot('added'), { added_budget: { remaining_usd: '9.50' } })), ['bgLineAdded', { left: usd('9.50') }])
+  assert.deepEqual(line(paid(pot('added'), { added_budget: { remaining_usd: '9.80' }, welcome: gift('0.30') })), ['bgLineAdded', { left: usd('9.50') }])
+  assert.deepEqual(line(paid(pot('added'), { added_budget: { remaining_usd: '0.30' }, welcome: gift('0.30') })), ['bgLineGiftPct', used(40)], 'only the welcome budget pays: in percent')
   assert.equal(line(paid(pot('ok', { month: null }))), null)
 })
 

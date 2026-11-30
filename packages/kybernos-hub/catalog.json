@@ -2509,8 +2509,8 @@
             "en": "Read the chip: a percentage with a Kybernos model, an amount with your key, “free” with a local model."
           },
           {
-            "fr": "Clique-la : la carte montre la fenêtre de contexte, les limites de ton plan et tes crédits.",
-            "en": "Click it: the card shows the context window, your plan's limits and your credits."
+            "fr": "Clique-la : la carte montre la fenêtre de contexte, les limites de ton plan et ton budget.",
+            "en": "Click it: the card shows the context window, your plan's limits and your budget."
           },
           {
             "fr": "Quand une limite approche (75 %), une ligne le dit sous la zone de saisie ; une fois atteinte, elle donne l'heure de retour.",

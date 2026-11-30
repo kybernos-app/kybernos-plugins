@@ -20,7 +20,7 @@ const between = (from, to) => {
 let passed = 0
 const test = (name, run) => { run(); passed += 1; console.log('  ✓ ' + name) }
 
-const page = new Function(between('// <subscription-words>', '// </subscription-words>') + '\nreturn { SUB_ERRORS, SUB_POTS, subErrorKey, subUsage, subscriptionModel, subStopWords }')()
+const page = new Function(between('// <share-said>', '// </share-said>') + between('// <subscription-words>', '// </subscription-words>') + '\nreturn { shareSaid, SUB_ERRORS, SUB_POTS, subErrorKey, subUsage, subscriptionModel, subStopWords }')()
 
 // The two dictionaries, as written: { key: sentence }. Several keys may share a line.
 const dictionary = (from, to) => {
@@ -109,7 +109,26 @@ test('usage: a bar per pot of the plan, what each state says, and the added budg
   assert.deepEqual(use.lines.map((l) => [l.id, l.percent, l.level, l.note && l.note[0]]), [
     ['models', 32, 'ok', null], ['cloud', 100, 'full', 'suPotOverBack'], ['connectors', 10, 'wait', 'suPotPausedUntil'], ['added', null, 'ok', 'suNextExpiry'],
   ])
-  assert.deepEqual(use.lines[0].value, ['suUsedOf', { spent: { m: '4.20', c: 'USD' }, limit: { m: '13.00', c: 'USD' } }])
+  assert.deepEqual(use.lines.slice(0, 3).map((l) => l.value), [['suUsedPct', { pct: { n: 32 } }], ['suUsedPct', { pct: { n: 100 } }], ['suUsedPct', { pct: { n: 10 } }]], 'a share of the month, never dollars')
+  assert.deepEqual(use.lines[3].value, ['suAmount', { amount: { m: '10.00', c: 'USD' } }], 'added budget is money: dollars')
+})
+
+test('usage past the month’s budget: the words pass 100 %, the bar stops there', () => {
+  const nothing = { month: null }
+  const over = page.subUsage(budgetsView({ billed: true, pots: { models: pot('exhausted', '14.20', '13.00'), cloud: nothing, connectors: nothing }, added_budget: { remaining_usd: '0.00' }, welcome: null }), NOW)
+  assert.deepEqual(over.lines.map((l) => [l.value, l.percent]), [[['suUsedPct', { pct: { n: 109 } }], 100]])
+  assert.equal(JSON.stringify(over).includes('USD'), false)
+})
+
+test('a share is never invented: nothing to divide by, nothing used, nearly all of it', () => {
+  assert.equal(page.shareSaid('1.00', '0.00'), null)
+  assert.equal(page.shareSaid('1.00', undefined), null)
+  assert.equal(page.shareSaid(undefined, '13.00'), null)
+  assert.equal(page.shareSaid('0.00', '13.00'), 0)
+  assert.equal(page.shareSaid('0.01', '13.00'), 1, 'something used is not « 0 % »')
+  assert.equal(page.shareSaid('12.99', '13.00'), 99, 'some left is not « 100 % »')
+  assert.equal(page.shareSaid('13.00', '13.00'), 100)
+  assert.equal(page.shareSaid('26.00', '13.00'), 200)
 })
 
 test('usage on Free: no bar of a budget of nothing, the welcome budget instead, spent or not', () => {
@@ -120,10 +139,24 @@ test('usage on Free: no bar of a budget of nothing, the welcome budget instead, 
   }), NOW)
   const fresh = free('0.32', '0.32')
   assert.equal(fresh.monthly, false)
-  assert.deepEqual(fresh.lines.map((l) => [l.id, l.value[0], l.percent]), [['welcome', 'suGiftLeft', 36]])
+  assert.deepEqual(fresh.lines.map((l) => [l.id, l.value, l.percent]), [['welcome', ['suUsedPct', { pct: { n: 36 } }], 36]])
+  assert.equal(JSON.stringify(fresh).includes('USD'), false, 'the welcome budget is told in percent')
+  assert.deepEqual(free('0.00', '0.00').lines.map((l) => l.percent), [100])
+  const odd = page.subUsage(budgetsView({ billed: true, pots: { models: nothing, cloud: nothing, connectors: nothing }, added_budget: { remaining_usd: '0.10' }, welcome: { granted_usd: '0.00', remaining_usd: '0.10', expires_at: null } }), NOW)
+  assert.deepEqual(odd.lines.map((l) => [l.value, l.percent]), [[['suNoShare', {}], null]], 'a welcome budget of nothing: « — », no bar')
   assert.deepEqual(free('0.00', '0.00').lines.map((l) => [l.id, l.value[0]]), [['welcome', 'suGiftOver']])
   assert.deepEqual(free('0.00', '0.20', '2026-11-01T00:00:00.000Z').lines.map((l) => l.value[0]), ['suGiftOver'], 'run out: what was left is not offered as usable')
-  assert.deepEqual(free('5.32', '0.32').lines.map((l) => l.id), ['added'], 'more than the welcome budget: one line says all that is left')
+  const both = free('5.32', '0.32')
+  assert.deepEqual(both.lines.map((l) => l.id), ['welcome', 'added'], 'welcome budget and added money: each in its own words')
+  assert.deepEqual(both.lines[0].value, ['suUsedPct', { pct: { n: 36 } }])
+  assert.deepEqual(both.lines[1].value, ['suAmount', { amount: { m: '5.00', c: 'USD' } }], 'the money added, without the welcome budget in it')
+  assert.deepEqual(free('4.00', '0.00').lines.map((l) => l.id), ['added'], 'the welcome budget is over and money was added: the money only')
+  const dated = (next) => page.subUsage(budgetsView({
+    billed: true, pots: { models: nothing, cloud: nothing, connectors: nothing },
+    added_budget: { remaining_usd: '5.32', next_expiry: next }, welcome: { granted_usd: '0.50', remaining_usd: '0.32', expires_at: '2026-12-30T00:00:00.000Z' },
+  }), NOW).lines[1].note
+  assert.equal(dated('2026-12-30T00:00:00.000Z'), null, 'the welcome budget’s own date is already on its line')
+  assert.deepEqual(dated('2027-11-30T00:00:00.000Z'), ['suNextExpiry', { date: { d: '2027-11-30T00:00:00.000Z' } }])
 })
 
 test('usage that could not be read says so; an account with no budgets has no card', () => {

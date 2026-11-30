@@ -9,7 +9,7 @@
 //   billing.hang = true         hangs up on every billing route (a server that does not answer)
 //   billing.pay(sessionId)      the payment of that page is done; billing.expire(sessionId): the page ran out
 //   billing.sessions            every payment page opened, with the body that asked for it
-//   billing.pots = { state, spent, back, helps }   the AI budget of a subscriber (null: nothing used); billing.gift = '0.08' what is left of a Free account's welcome (null: never given)
+//   billing.pots = { state, spent, back, helps, cloud?, connectors? }   a subscriber's budgets, the AI one first; `cloud` and `connectors`: { state?, spent } (null: nothing used); billing.gift = '0.08' what is left of a Free account's welcome (null: never given); billing.added = '5.00' the money added
 //   billing.subscribe(level, interval)   a subscription that is already there; billing.unsubscribe()   back to Free; billing.changes   every change asked for, as the app sent it
 import { offersDocument } from '../packages/kybernos-cloud/lib-offers-test.mjs'
 
@@ -52,11 +52,15 @@ export const createFakeBilling = (workspaceId) => {
     const none = Object.assign(pot(spendable ? 'added' : 'exhausted', '0.00', '0.00'), { topup_helps: !spendable })
     const ai = billing.pots === null ? pot('ok', '13.00', '0.00')
       : Object.assign(pot(billing.pots.state, '13.00', billing.pots.spent), { returns_at: billing.pots.back, topup_helps: billing.pots.helps })
+    const other = (use) => pot(use === undefined ? 'ok' : (use.state || 'ok'), '3.00', use === undefined ? '0.00' : use.spent)
+    const gift = free && billing.gift !== null
+    // As on the server, `added_budget` is everything that pays beyond the plan: the money added and the welcome budget, whose date comes first.
+    const added = (Number(billing.added) + (gift ? Number(billing.gift) : 0)).toFixed(2)
     return {
       billed: true,
-      pots: free ? { models: none, cloud: none, connectors: none } : { models: ai, cloud: pot('ok', '3.00', '0.00'), connectors: pot('ok', '3.00', '0.00') },
-      added_budget: { remaining_usd: billing.added, next_expiry: billing.added === '0.00' ? null : new Date(Date.now() + 365 * DAY).toISOString() },
-      welcome: free && billing.gift !== null ? { granted_usd: '0.50', remaining_usd: billing.gift, expires_at: giftEnds } : null,
+      pots: free ? { models: none, cloud: none, connectors: none } : { models: ai, cloud: other(billing.pots === null ? undefined : billing.pots.cloud), connectors: other(billing.pots === null ? undefined : billing.pots.connectors) },
+      added_budget: { remaining_usd: added, next_expiry: added === '0.00' ? null : (gift && Number(billing.gift) > 0 ? giftEnds : new Date(Date.now() + 365 * DAY).toISOString()) },
+      welcome: gift ? { granted_usd: '0.50', remaining_usd: billing.gift, expires_at: giftEnds } : null,
     }
   }
   const find = (id) => billing.sessions.find((s) => s.id === id)
