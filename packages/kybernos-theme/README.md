@@ -74,19 +74,22 @@ Kybernos drawn from what is in use, that you click to change), and, folded under
 Every control stores a value (`DEF`) and something reads it: `test-client.mjs` refuses a control whose
 key is not in `DEF`, which is how 41 dead ones went unnoticed before. The word « look » is not used on the page: the page says *appearance*.
 
+Under any theme but Cowork the menu on screen is the theme's own: the strip says « The theme's », no menu preset shows « In use » and the menu rows
+carry a note that what is changed there applies to Cowork (`menuIsTheirs`).
+
 ## Presets
 
 ONE section for everything that can be applied. A preset changes the **appearance**, the **menu**, or both (two chips on its tile say which).
 
 - **Built-in**: the five vibes (Work, Dev, Study, Chill, Night, appearance only), two menus (Complete, Simple: the second keeps two entries and hides the
-  rest through the `unlisted` rule), and the templates installed from Settings › Templates (appearance and the menu names of the template).
+  rest through the `unlisted` rule), and the themes added from Settings › More themes (appearance and the menu names of the pack).
   A built-in preset cannot be renamed or deleted; *Duplicate to Mine* makes a copy that can.
 - **Mine**: what you saved, imported or installed from the gallery. Renamed in place, exported (a `kybernos-theme-preset` file), deleted after a
   confirmation. Up to 100, names up to 40 characters and unique.
-- The badge on a tile says where it comes from (Built-in, Template, Mine, Gallery); the filter says *All | Built-in | Mine* with the counts.
+- The badge on a tile says where it comes from (Built-in, Added theme, Mine, Gallery); the filter says *All | Built-in | Mine* with the counts.
 - **Hover** a tile and the window previews it (a preview is page state drawn in the window only, never the real interface; leaving it puts nothing back
   because nothing changed). **Click** it and an **Apply sheet** opens with a tick per part: *Appearance*, *Menu*, and *Accessibility* when the preset
-  holds those settings. A part that comes from outside (a file, the gallery, a template) starts with the Menu line **unticked** and accessibility
+  holds those settings. A part that comes from outside (a file, the gallery, an added theme) starts with the Menu line **unticked** and accessibility
   **never ticked**: nothing from outside changes your menu or your accessibility settings unless you tick it. Applying a menu from outside first
   keeps your current menu in Mine (« My menu »), so one click goes back.
 - **Save as preset…** opens a Save sheet with the same ticks (appearance, menu, accessibility off by default), a name, and saves into Mine.

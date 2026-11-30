@@ -201,7 +201,7 @@ on with the template, and makes the database once Tables runs (after a restart o
 A fourth folder, `dashboards/`, extends `kybernos/dashboards#preset` (owned by the Dashboards plugin, at most 4 files): a dashboard of the trade built from the Tables source
 (`db.rows`, with `"db": "<the template id>"` and the table's `object`: the database the theme's own `db/` template makes) and the widgets the Dashboards plugin already has. It is data too and inert (no note, no free text);
 its rules and an example are in [`plugin-contract.md`](plugin-contract.md) section 6.2b. A theme that ships one extends the point as an **optional** extension (`"optional": true`) and does NOT name `kybernos/dashboards` in `requires.plugins`:
-with the Dashboards plugin off the theme stays whole and only its dashboard is missing. The Templates page still lists the Dashboards among what the theme brings.
+with the Dashboards plugin off the theme stays whole and only its dashboard is missing. The « More themes » page still lists the Dashboards among what the theme brings.
 
 Several themes can be installed side by side: each makes its own database (the picker of the Tables page) and its dashboards are offered with its name on each card. The theme's field-of-work pack (`domains/<id>.json`) may rename
 the row of the Business group with `menu.labels.tables`.
@@ -242,7 +242,7 @@ There is no `provides`: a theme contributes, it does not open a point. Its `pack
 (`"dsh": { "bundle": { "patch": "./cordis.patch.yml" } }`, the file holding `[]`) and nothing else under `dsh`: DSH's
 manager installs a package only as a bundle, and a data theme is a bundle that loads nothing. `dataPackageProblems`
 (`packages/kybernos-registry/registry.mjs:57-75`) accepts a package with no `dsh` key too, and the registry reads it, but the
-manager answers `not-bundle` and puts the profile back as it was, so the Templates page refuses such a folder at the
+manager answers `not-bundle` and puts the profile back as it was, so the « More themes » page refuses such a folder at the
 first step (`bundleProblem`, `packages/kybernos-plugin/theme-installer.mjs`) and says why. This is also the shape the
 plugin-creator skill writes for a data plugin.
 

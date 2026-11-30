@@ -104,7 +104,7 @@ console.log('── in development: listed, locked, switched on by command only 
   ok('the four are cards, marked experimental and off, Templates included', cartes(neuf).map((m) => m.id).sort().join() === attendues && cartes(neuf).every((m) => m.voulu === false), JSON.stringify(cartes(neuf).map((m) => [m.id, m.voulu])))
   ok('...they close the list, together, and no other card carries the mark', neuf.modules.slice(-cartes(neuf).length).every((m) => m.experimental === true))
   const gabarit = neuf.modules.find((m) => m.id === 'templates')
-  ok('...the Templates card is a switch of the core with all a card draws', gabarit.fonction === true && gabarit.socle === false && gabarit.titre === 'Templates' && gabarit.version.length > 0 && gabarit.promesse.fr.length > 10 && gabarit.promesse.en.length > 10 && catalogue.familles.some((f) => f.id === gabarit.famille))
+  ok('...the Templates card is a switch of the core with all a card draws', gabarit.fonction === true && gabarit.socle === false && gabarit.titre === 'More themes' && gabarit.version.length > 0 && gabarit.promesse.fr.length > 10 && gabarit.promesse.en.length > 10 && catalogue.familles.some((f) => f.id === gabarit.famille))
   const ancien = charge({ catalogue, brut: { actives: [...DEV.map(nomDe), nomDe('kybernos-slides')] } })
   ok('an old file that listed them does not switch them on', cartes(ancien).every((m) => m.voulu === false))
   // The signed release never lists them: under it, older or strictly newer, this copy's cards are added.

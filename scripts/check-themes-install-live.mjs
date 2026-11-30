@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Settings › Templates, « From a folder », end to end on a SANDBOX dsh web: the path is checked as it is typed (a folder DSH would roll back is refused with a
+// Settings › More themes, « From a folder », end to end on a SANDBOX dsh web: the path is checked as it is typed (a folder DSH would roll back is refused with a
 // reason, a good one shows what it holds), the button is clicked with a real mouse, the gallery opens on the plan, the starter template installs and is removed again.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-themes-install-live.mjs [--shots <dir>]
@@ -76,12 +76,12 @@ const typeFolder = async (folder) => {
 const FOLDER_BUTTON = '[data-kb="kb-tpl-add"]'
 
 try {
-  console.log('Settings › Templates, from a folder')
+  console.log('Settings › More themes, from a folder')
   await sleep(2000)
   // the sandbox starts on a legacy field name that no pack answers to; give it a real one so the removal has a field to put back
   await ev(`fetch('/kybernos/onboarding', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'domain', profil: 'general', goals: [] }) }).then((r) => r.status)`, 10000)
   check('Settings opens', await openSettings(page))
-  check('the Templates page is in the Interface group', await goToSettingsPage(page, /^(Templates|Modèles)$/, { marker: `!!document.querySelector('[data-kb="kb-market"]')` }))
+  check('the More themes page is in the Interface group', await goToSettingsPage(page, /^(More themes|Plus de thèmes)$/, { marker: `!!document.querySelector('[data-kb="kb-market"]')` }))
   const there = await waitFor(page, `!!document.querySelector('[data-kb="kb-tpl-folder-path"]')`, 12000)
   check('it opens on « From a folder »: one path field, and the button is off until the folder is good', there !== null && (await ev(`document.querySelector('${FOLDER_BUTTON}').disabled`)) === true)
   check('the two ways are tabs: a folder, a catalogue', (await ev(`[...document.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('data-kb') + ':' + t.getAttribute('aria-selected')).join(',')`)) === 'kb-tpl-tab-folder:true,kb-tpl-tab-catalogue:false')

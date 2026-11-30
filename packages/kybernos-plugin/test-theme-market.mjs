@@ -274,7 +274,7 @@ const fakePorts = {
   // the listing draws no second gallery: it only leads to the sidebar page by the shell's own opener
   const links = (ui[1].match(/view: 'themes'/g) || []).length
   const pageBranch = /\bview === 'themes'|kbOpenPage/.test(ui[1]) || links !== (ui[1].match(/window\.__KB_OPEN__\(\{ view: 'themes' \}\)/g) || []).length
-  check('the listing is one component registered as a Settings section, never a second page', registrations === 1 && defs === 1 && pageBranch === false && /order: 30/.test(ui[1]) && /label: marketSay\(\['Modèles', 'Templates'\]/.test(ui[1]) && /marketCards\(view, lang\)/.test(ui[1]) && /marketState\(view, lang\)/.test(ui[1]), { registrations, defs, pageBranch })
+  check('the listing is one component registered as a Settings section, never a second page', registrations === 1 && defs === 1 && pageBranch === false && /order: 30/.test(ui[1]) && /label: marketSay\(\['Plus de thèmes', 'More themes'\]/.test(ui[1]) && /marketCards\(view, lang\)/.test(ui[1]) && /marketState\(view, lang\)/.test(ui[1]), { registrations, defs, pageBranch })
   check('the Settings menu knows the section: a nav key, an icon and the Interface group\'s word', /'kybernos-themes-market': 'templates'/.test(src) && /'templates': '<path/.test(src) && /id: 'look'[^}]*mots: \['theme', 'templates', 'langue', 'language'\]/.test(src))
   check('the registration is guarded, so a broken listing never stops the bundle from starting', /ctx\.effect\(\(\) => \{\s*try \{/.test(ui[1]) && /catch \(e\) \{ return undefined \}/.test(ui[1]))
   check('the listing uses the host\'s shell classes and its own prefix only', !/(^|[^a-z-])kb[0-9a-z]*-[a-z]+\{/.test(ui[1].replace(/\.kbtm-[^{]*\{/g, '')))
@@ -378,7 +378,7 @@ const fakePorts = {
   rmSync(uiDir, { recursive: true, force: true })
 }
 
-/* ── 11. Settings › Templates is where a template is ADDED: a folder tab (checked as you type, previewed, then added) and a catalogue tab ───────── */
+/* ── 11. Settings › More themes is where a theme is ADDED: a folder tab (checked as you type, previewed, then added) and a catalogue tab ───────── */
 {
   const page = ui[1]
   check('two tabs: from a folder (the first) and from a catalogue', /'data-kb': 'kb-tpl-tab-' \+ id/.test(page) && /useState\('folder'\)/.test(page) && /tabButton\('folder'/.test(page) && /tabButton\('catalogue'/.test(page) && /role: 'tablist'/.test(page) && /role: 'tabpanel'/.test(page))
