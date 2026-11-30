@@ -202,9 +202,9 @@ to every new chat (user-global file first, then the project's):
   Free (that plan keeps its pill, which opens the offers), on the top level of the individual plan or on a paid Team plan (the public catalogue,
   `GET /kybernos-cloud/plans`, says which is the top; not read = the entry stays).
 - **See plans** (signed out): opens the offers inside the app; choosing one asks to sign in first, and the offers come back after it.
-- **The budget line** (connected, the person's own space active, outside the phone app): under the plan, what is left in dollars (free, AI or
-  added budget), instead of « Usage limits »; a tap opens « My subscription ». A server that does not publish the budgets keeps the old entry,
-  and the page stays in Settings either way.
+- **The budget line** (connected, the person's own space active, outside the phone app): under the plan, the share used of the free or the AI
+  budget, or the added budget left in dollars (see « Percent, not dollars »), instead of « Usage limits »; a tap opens « My subscription ». A
+  server that does not publish the budgets keeps the old entry, and the page stays in Settings either way.
 - **A server that does not answer** (`status: 0`): `POST /kybernos-cloud/console/link` and the seam
   (`globalThis[Symbol.for('kybernos.cloud')].call`) answer with `server: { name, host, can_switch }`: the active server's label and host, and whether the
   registry names another one. The footer's notice and kybernos-mobile's panel then say « the server “X” (host) does not answer » and, when `can_switch`,
@@ -597,8 +597,8 @@ logged, never written and never handed to the page. Run against a fake server on
 Owner, 2026-11-29: a single person's subscription is managed inside the app; the server's web pages are for teams and the console.
 
 **Where.** The « My subscription » entry of the footer menu (`SubscriptionPage` in `client.js`, a full page). It is about the person's own space whatever
-the active one is, so it is not offered on a team's card, nor inside the phone app (store rules). It shows the plan and its price, the budget
-used per pot in billed dollars (no credits), the card and the latest invoice, and stops or resumes the subscription. A stop is asked first,
+the active one is, so it is not offered on a team's card, nor inside the phone app (store rules). It shows the plan and its price, the share
+used of each monthly budget (see « Percent, not dollars »), the card and the latest invoice, and stops or resumes the subscription. A stop is asked first,
 and « keep » has the focus. A plan bought in a store, or given, has no button of ours. A server without these routes answers `unsupported`
 and the page offers the web account page.
 
@@ -666,6 +666,22 @@ confirmation cannot be done on a change: another card is offered. Words: the `<c
 Texts: `pa*` keys (French and English). Tests: `test-billing-proxy.mjs` (host), `test-pay-screen.mjs` (screens);
 `scripts/check-pay-live.mjs` clicks through them on a sandbox against a stand-in server (`scripts/fake-billing.mjs`).
 
+## Percent, not dollars
+
+Owner, 2026-11-30: how much of the Kybernos plan is used is a **percentage**, never dollars or credits. Money a person pays or types stays in
+dollars: prices, added budget and its purchases, invoices, an extra budget's cap. The share is `shareSaid` (the `<share-said>` block):
+
+| Figure | Said as |
+|---|---|
+| a monthly budget (« My subscription », the menu line) | its share used; past the month's budget the words pass 100 %, the bar stops there |
+| the welcome budget (Free) | its share used, or « used up » (that only where no added money is left) |
+| added budget | the money left, in dollars: the server's `added_budget` counts the welcome budget too, so the app takes that out |
+| a team member's extra budget (account card) | the share of the cap used (and of each part); the cap and what is left in dollars |
+
+0 % is only « nothing used », 100 % only « all used ». Nothing to divide by is « — » (or no line), never an invented figure. The offers and the order
+summary say the budget a price **includes** in dollars: it is what is bought, not what is used. The server's answers are unchanged (they carry dollars).
+Live: `scripts/check-usage-percent-live.mjs`.
+
 ## The budget alert
 
 A card above the message box (slot `conversation.input.dock`), only when there is something to say, the person's own space is the active one,
@@ -674,7 +690,7 @@ the chat's model is a Kybernos one (an own key is not paid from these budgets) a
 
 | State | When | Offers |
 |---|---|---|
-| running low | Free, under a fifth of the welcome budget | See plans, Later (kept in this browser for that welcome budget) |
+| running low | Free, under a fifth of the welcome budget (the card says the share used) | See plans, Later (kept in this browser for that welcome budget) |
 | used up | Free, nothing left to spend | See plans, add budget, use an own key |
 | paused | a subscriber over a short window | add budget (only if the server says it helps), the next level, an own key |
 | AI budget used up | a subscriber's month | add budget, the next level; when it comes back and what still works |

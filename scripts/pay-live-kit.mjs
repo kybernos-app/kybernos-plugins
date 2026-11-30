@@ -18,6 +18,18 @@ import { openLivePage, waitFor } from './live-page.mjs'
 import { DEVICE_TOKEN, ME, PERSONAL as P, startFakeKybernos } from './fake-kybernos.mjs'
 import { createFakeBilling } from './fake-billing.mjs'
 
+// The sandbox keeps the last model picked, for its chats and for new ones: a run that picks a stand-in model starts on, and goes back to, a model of the
+// person's own (the sandbox's own files only).
+const OWN_MODEL = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' }
+export const ownModelFirst = () => {
+  const patchFile = join(process.env.DSH_HOME || '', 'profiles', 'web', 'cordis.patch.yml')
+  if (!patchFile.includes('.kybernos-sandbox') || !existsSync(patchFile)) return
+  for (const dir of [join('sessions'), join('storages', 'session_projcache')]) rmSync(join(process.env.DSH_HOME, dir), { recursive: true, force: true })
+  const before = readFileSync(patchFile, 'utf8')
+  const after = before.replace(/(- id: agent-default-model\n(?:  .*\n)*?    provider: ).*(\n    model: ).*/, '$1' + OWN_MODEL.provider + '$2' + OWN_MODEL.model)
+  if (after !== before) writeFileSync(patchFile, after)
+}
+
 export async function runPayLive(scenes, options = {}) {
   const here = dirname(fileURLToPath(import.meta.url))
   const host = process.env.KB_HOST || '127.0.0.1:3080'
@@ -145,6 +157,22 @@ export async function runPayLive(scenes, options = {}) {
       }
       return (await schemeNow()) === want
     }
+    // The model picker of the message box, as a person uses it.
+    const pickModel = async (name) => {
+      if ((await text('.kbmsl-trigger')) === name) return true
+      await press('.kbmsl-trigger')
+      await settle()
+      const mark = () => val(`(() => { const e = Array.from(document.querySelectorAll('button, [role="option"], [role="menuitem"], div')).filter((x) => { const r = x.getBoundingClientRect(); return r.width > 150 && r.height > 0 && r.height < 60 && (x.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(name)} })[0]; if (!e) return false; e.setAttribute('data-x-model', ${JSON.stringify(name)}); return true })()`)
+      if ((await until(mark, 4000)) !== true) {
+        await page.send('Input.insertText', { text: name })
+        await settle()
+        await until(mark, 4000)
+      }
+      await press('[data-x-model="' + name + '"]')
+      const picked = (await until(async () => (await text('.kbmsl-trigger')) === name, 6000)) === true
+      if (await exists('.kbmsl-menu')) await pressKey('Escape')
+      return picked
+    }
     // A spinner or a tick the shell's rounded-square corners would turn into a squircle.
     const corners = (sel) => val(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const s = getComputedStyle(e); return [s.borderTopLeftRadius, s.cornerTopLeftShape || 'round'] })()`)
     const checkRound = async (label, sel) => { const c = await corners(sel); check(label, Array.isArray(c) && c[0] === '50%' && (c[1] === 'round' || c[1] === 'superellipse(1)'), c) }
@@ -172,7 +200,7 @@ export async function runPayLive(scenes, options = {}) {
     }
 
     await scenes({ billing, fake, page, errors, check, section, openedByHost, writeState, val, pressKey, until, press, kb, exists, seen, gone, text, screen, onScreen, settle, shot, reload, forgetPayment,
-      size, scheme, language, openMenu, openFromPill, openBySeam, offersReady, closePage, askNow, lastSession, schemeNow, switchScheme, checkRound, layout, checkLayout, contrast, checkContrast, sleep })
+      size, scheme, language, openMenu, openFromPill, openBySeam, pickModel, offersReady, closePage, askNow, lastSession, schemeNow, switchScheme, checkRound, layout, checkLayout, contrast, checkContrast, sleep })
 
     section('No script error')
     check('no exception during the whole run', errors.length === 0, errors)

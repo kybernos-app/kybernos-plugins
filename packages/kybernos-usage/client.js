@@ -51,7 +51,10 @@ window.__ModuleLoader__.load({
         planLimits: ['Limites du plan {name}', '{name} plan limits'],
         planLimitsNoName: ['Limites de ton plan', 'Your plan limits'],
         rolling: ['Fenêtres glissantes : l’usage ancien en sort peu à peu.', 'Rolling windows: older use drops out gradually.'],
-        balance: ['Crédit restant', 'Credit left'],
+        balance: ['Budget ajouté', 'Added budget'],
+        gift: ['Budget offert', 'Free budget'],
+        giftUsed: ['{pct}\u00a0% utilisés', '{pct}% used'],
+        giftOver: ['fini', 'used up'],
         viaPlan: ['Cette session passe par ton plan : elle compte en pourcentage, pas en dollars.', 'This session runs on your plan: it counts as a percentage, not in dollars.'],
         sessionOwn: ['Cette session · {model}', 'This session · {model}'],
         cacheLine: ['{tokens} tokens, dont {pct} lus dans le cache (environ {saved} évités).', '{tokens} tokens, {pct} of them read from the cache (about {saved} saved).'],
@@ -98,12 +101,12 @@ window.__ModuleLoader__.load({
         ownPartial: ['Les modèles sans prix ne sont pas comptés.', 'Models without a price are not counted.'],
         details: ['Détails', 'Details'],
         noAllowance: ['aucun quota', 'no allowance'],
-        onCredit: ['crédit', 'credit'],
-        onCreditLine: ['Les appels sont payés sur ton crédit.', 'Calls are paid from your credit.'],
+        onCredit: ['budget', 'budget'],
+        onCreditLine: ['Les appels sont payés sur ton budget.', 'Calls are paid from your budget.'],
         limitNone: ['Ton plan n’a pas de quota propre.', 'Your plan has no allowance of its own.'],
         limitNoneCap: ['Un plafond fixé dans cette équipe ne te laisse aucun quota.', 'A cap set in this team gives you no allowance.'],
         planConnect: ['Connecte un compte Kybernos pour voir ton plan', 'Sign in to a Kybernos account to see your plan'],
-        planConnectLine: ['Les limites, les crédits et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, credits and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
+        planConnectLine: ['Les limites, les budgets et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, budgets and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
         planUnavailable: ['Le serveur ne répond pas. Les chiffres du plan reviendront avec lui.', 'The server is not answering. The plan’s figures will come back with it.'],
         ownSec: ['Tes clés et modèles locaux', 'Your keys and local models'],
         ownSecSub: ['calculé sur cette machine', 'worked out on this machine'],
@@ -396,11 +399,35 @@ window.__ModuleLoader__.load({
         await Promise.all(keys.map(async (k) => { out[k] = await loadPrice(k) }))
         return out
       }
+      // ── the welcome budget: not money the person paid, so it is told as a share used, never in dollars (owner, 2026-11-30) ──
+      /** How much of `whole` is `part`: null when there is nothing to divide by; 0 only for nothing, 100 only for all of it. The twin of kybernos-cloud's. */
+      const shareSaid = (part, whole) => {
+        const p = Number(part)
+        const w = Number(whole)
+        if (!Number.isFinite(p) || !(w > 0)) return null
+        if (p <= 0) return 0
+        const said = Math.round((p / w) * 100)
+        return p < w ? Math.min(99, Math.max(1, said)) : Math.max(100, said)
+      }
+      /** What is left beside the plan, as two things. `gift`, the welcome budget: `{ over: true }` once none of it can be spent, else `{ over: false, used }` (`used` null:
+       *  nothing to divide by); null when the account has none, or none left beside added money. `added`: the money the person added that is left (the server counts the
+       *  welcome budget in that balance too), or null. When the budgets tell nothing, the balance `usd` is all there is to say, as money. */
+      const besideOf = (answer, usd, now) => {
+        const budgets = isObj(answer) && answer.ok === true && answer.active === true && isObj(answer.budgets) ? answer.budgets : null
+        const w = budgets !== null && isObj(budgets.welcome) ? budgets.welcome : null
+        if (w === null) return { gift: null, added: usd }
+        const cents = (x) => Math.round(Number(x) * 100)
+        const left = w.expires_at === null || Date.parse(w.expires_at) > now ? cents(w.remaining) : 0
+        // Both figures from the same answer, so that they were true at the same moment.
+        const money = Math.max(0, cents(isObj(budgets.added) ? budgets.added.remaining : usd) - left)
+        const gift = left > 0 ? { over: false, used: shareSaid(cents(w.granted) - left, cents(w.granted)) } : (money === 0 ? { over: true } : null)
+        return { gift, added: money > 0 ? money / 100 : null }
+      }
       const planStore = { at: 0, value: undefined, inflight: null }
       const loadPlan = (force) => {
         if (force !== true && planStore.value !== undefined && Date.now() - planStore.at < 45000) return Promise.resolve(planStore.value)
         if (planStore.inflight !== null) return planStore.inflight
-        planStore.inflight = Promise.all([getJson('/kybernos-cloud/quota'), getJson('/kybernos-cloud/status')]).then(([quota, status]) => {
+        planStore.inflight = Promise.all([getJson('/kybernos-cloud/quota'), getJson('/kybernos-cloud/status')]).then(async ([quota, status]) => {
           let v = null
           if (isObj(quota) && quota.ok === true) {
             // The host answers { ok, connected, state: { …, space_plan } } (kybernos-cloud's statusRoute): the plan of the active space lives under `state`. Read at the top of the
@@ -423,6 +450,8 @@ window.__ModuleLoader__.load({
               spacePlan: sp,
               windows: (Array.isArray(quota.usage) ? quota.usage : []).map((w) => windowView(w, now)).filter((w) => w !== null),
             }
+            // The budgets are only read for the person's own space (the route's), and only where there is a balance to say.
+            v.beside = v.usd === null ? null : (v.personal ? besideOf(await getJson('/kybernos-cloud/budgets'), v.usd, Date.now()) : { gift: null, added: v.usd })
           } else if (isObj(quota) && quota.connected === false) v = { connected: false, windows: [] }
           planStore.value = v; planStore.at = Date.now(); planStore.inflight = null
           return v
@@ -615,8 +644,15 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
         w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
       const dollars = (n) => { try { return new Intl.NumberFormat(lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n) } catch (e) { return '$' + n.toFixed(2) } }
-      const BalanceRow = ({ usd }) => (usd === null ? null : h('div', { className: 'kbus-lim' },
-        h('div', { className: 'kbus-r' }, h('span', null, L('balance')), h('span', { className: 'kbus-v' }, h('b', null, dollars(usd))))))
+      /** What is left beside the plan (see `besideOf`): the welcome budget as a share used, and the added budget, which is money. */
+      const BalanceRow = ({ beside }) => {
+        if (!isObj(beside)) return null
+        const row = (key, name, value) => h('div', { className: 'kbus-lim', key }, h('div', { className: 'kbus-r' }, h('span', null, name), h('span', { className: 'kbus-v' }, h('b', null, value))))
+        const gift = beside.gift
+        return h(React.Fragment, null,
+          isObj(gift) ? row('gift', L('gift'), gift.over === true ? L('giftOver') : (gift.used === null ? '—' : L('giftUsed', { pct: gift.used }))) : null,
+          beside.added !== null ? row('added', L('balance'), dollars(beside.added)) : null)
+      }
 
       /** External workers rolling limits & live load card (shown only when kybernos-workers reports quotas). */
       function WorkersBlock ({ quotas, onRefresh, refreshing }) {
@@ -827,7 +863,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                 h('div', { className: 'kbus-hd' }, h('span', null, plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName'))),
                 h(LimitRows, { windows }),
                 h(RollingNote, { windows }),
-                plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { usd: plan.usd })) : null),
+                plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { beside: plan.beside })) : null),
           onPlan ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
           h('p', { className: 'kbus-line' }, L('detailHint')))
 
@@ -1096,7 +1132,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('div', { className: 'kbus-cards' }, planCards(), ownCard()),
           h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
             h('summary', null, L('details')),
-            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { usd: plan.usd }), h(RollingNote, { windows: plan.windows }))) : null,
+            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
             h('div', { className: 'kbus-sec' },
               h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),

@@ -133,8 +133,9 @@ window.__ModuleLoader__.load({
         planNone: 'Aucune formule',
         extra: 'Budget extra',
         extraNone: 'Aucun — demande à un propriétaire ou à un admin',
-        extraValue: '{used} utilisés sur {cap} · {left} restants',
-        extraHint: 'Ce que les recharges de l’équipe peuvent payer pour toi sur 30 jours, au-delà de ta part du plan. Modèles {models} · Cloud {cloud} · Connecteurs {connectors}',
+        extraShare: '{pct} utilisés sur {cap} · {left} restants',
+        extraShareHint: 'Ce que les recharges de l’équipe peuvent payer pour toi sur 30 jours, au-delà de ta part du plan. Utilisé : Modèles {models} · Cloud {cloud} · Connecteurs {connectors}',
+        pctSaid: '{pct}\u00a0%',
         runOnTitle: 'Où tourne le travail',
         runOnHere: 'Ce poste',
         runOnHereSub: 'Le travail tourne sur la machine locale.',
@@ -355,7 +356,7 @@ window.__ModuleLoader__.load({
         suPotModels: 'IA',
         suPotCloud: 'Ordinateur en ligne',
         suPotConnectors: 'Apps reliées',
-        suUsedOf: '{spent} utilisés sur {limit}',
+        suUsedPct: '{pct}\u00a0% utilisés',
         suPotOver: 'Fini pour le moment.',
         suPotOverBack: 'Fini. Il revient à partir du {date}.',
         suPotPaused: 'En pause un moment.',
@@ -364,7 +365,7 @@ window.__ModuleLoader__.load({
         suAdded: 'Budget ajouté',
         suNextExpiry: 'Prochaine échéance : {date}',
         suGift: 'Budget offert',
-        suGiftLeft: 'il reste {left} sur {of}',
+        suNoShare: '—',
         suGiftOver: 'fini',
         suUntil: 'Jusqu’au {date}',
         suDelete: 'Supprimer mon compte',
@@ -622,7 +623,7 @@ window.__ModuleLoader__.load({
         bgGiftOver: 'Ton budget offert est fini',
         bgNone: 'Ton budget est fini',
         bgOverText: 'Pour continuer, prends un abonnement ou ajoute du budget.',
-        bgLow: 'Il te reste {left} offerts.',
+        bgLowPct: 'Tu as utilisé {pct}\u00a0% de ton budget offert.',
         bgLowText: 'Pour continuer ensuite, choisis une offre ou ajoute du budget.',
         bgLater: 'Plus tard',
         bgPaused: 'Petite pause\u00a0: beaucoup d’usage en peu de temps',
@@ -635,9 +636,10 @@ window.__ModuleLoader__.load({
         bgRestBoth: 'Ton ordinateur en ligne et tes apps marchent encore.',
         bgRestCloud: 'Ton ordinateur en ligne marche encore.',
         bgRestApps: 'Tes apps marchent encore.',
-        bgLineGift: 'Budget offert\u00a0: il reste {left}',
-        bgLineAdded: 'Budget ajouté\u00a0: il reste {left}',
-        bgLineAi: 'Budget IA\u00a0: il reste {left}',
+        bgLineGiftPct: 'Budget offert\u00a0: {pct}\u00a0% utilisés',
+        bgLineGiftOver: 'Budget offert\u00a0: fini',
+        bgLineAdded: 'Budget ajouté\u00a0: {left}',
+        bgLineAiPct: 'Budget IA\u00a0: {pct}\u00a0% utilisés',
         bgAlert: 'Ton budget',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
@@ -865,8 +867,9 @@ window.__ModuleLoader__.load({
         planNone: 'No plan',
         extra: 'Extra budget',
         extraNone: 'None — ask an owner or an admin',
-        extraValue: '{used} used of {cap} · {left} left',
-        extraHint: 'What the team’s top-ups may pay for you over 30 days, beyond your plan share. Models {models} · Cloud {cloud} · Connectors {connectors}',
+        extraShare: '{pct} used of {cap} · {left} left',
+        extraShareHint: 'What the team’s top-ups may pay for you over 30 days, beyond your plan share. Used: Models {models} · Cloud {cloud} · Connectors {connectors}',
+        pctSaid: '{pct}%',
         runOnTitle: 'Where the work runs',
         runOnHere: 'This machine',
         runOnHereSub: 'The work runs on the local machine.',
@@ -1084,7 +1087,7 @@ window.__ModuleLoader__.load({
         suPotModels: 'AI',
         suPotCloud: 'Online computer',
         suPotConnectors: 'Linked apps',
-        suUsedOf: '{spent} used of {limit}',
+        suUsedPct: '{pct}% used',
         suPotOver: 'Used up for now.',
         suPotOverBack: 'Used up. It starts coming back on {date}.',
         suPotPaused: 'Paused for a while.',
@@ -1093,7 +1096,7 @@ window.__ModuleLoader__.load({
         suAdded: 'Added budget',
         suNextExpiry: 'Next expiry: {date}',
         suGift: 'Welcome budget',
-        suGiftLeft: '{left} left of {of}',
+        suNoShare: '—',
         suGiftOver: 'used up',
         suUntil: 'Until {date}',
         suDelete: 'Delete my account',
@@ -1351,7 +1354,7 @@ window.__ModuleLoader__.load({
         bgGiftOver: 'Your free budget is used up',
         bgNone: 'Your budget is used up',
         bgOverText: 'To go on, take a plan or add budget.',
-        bgLow: 'You have {left} of free budget left.',
+        bgLowPct: 'You have used {pct}% of your free budget.',
         bgLowText: 'To go on after that, choose a plan or add budget.',
         bgLater: 'Later',
         bgPaused: 'Short pause: a lot of use in a short time',
@@ -1364,9 +1367,10 @@ window.__ModuleLoader__.load({
         bgRestBoth: 'Your online computer and your apps still work.',
         bgRestCloud: 'Your online computer still works.',
         bgRestApps: 'Your apps still work.',
-        bgLineGift: 'Free budget: {left} left',
-        bgLineAdded: 'Added budget: {left} left',
-        bgLineAi: 'AI budget: {left} left',
+        bgLineGiftPct: 'Free budget: {pct}% used',
+        bgLineGiftOver: 'Free budget: used up',
+        bgLineAdded: 'Added budget: {left}',
+        bgLineAiPct: 'AI budget: {pct}% used',
         bgAlert: 'Your budget',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
@@ -2272,7 +2276,20 @@ ${PADLOCK_CSS}
       h('path', { key: 'b', d: 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5M12 17h.01', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
     ], props)
 
-    // <space-face:begin> how a workspace and its plan look, in ONE place (test-cloud-client.mjs plays this block on its own)
+    // <share-said>
+    /** How much of `whole` is `part`, as the app says it: the plan's use is a percentage, never dollars (owner, 2026-11-30). Null when there is nothing to divide by:
+     *  never an invented figure. 0 is only « nothing » and 100 only « all of it »: in between it stays 1 to 99, and past the whole it goes over 100. */
+    const shareSaid = (part, whole) => {
+      const p = Number(part)
+      const w = Number(whole)
+      if (!Number.isFinite(p) || !(w > 0)) return null
+      if (p <= 0) return 0
+      const said = Math.round((p / w) * 100)
+      return p < w ? Math.min(99, Math.max(1, said)) : Math.max(100, said)
+    }
+    // </share-said>
+
+    // <space-face:begin> how a workspace and its plan look, in ONE place (test-cloud-client.mjs plays this block on its own, with <share-said>)
     /** Initials for the avatar: two letters at most, never empty. */
     const initiales = (nom, email) => {
       const nomPropre = typeof nom === 'string' ? nom.trim() : ''
@@ -2327,16 +2344,17 @@ ${PADLOCK_CSS}
       const info = planDeEspace(state, user)
       return info.none === true ? t('planNone') : (info.label === null ? t('none') : (info.free === true ? t('paFree') : info.label))
     }
-    /** The member's own extra budget (kybernos-server ADR 0066) as the account card words it: the figure, and the hint with the part each pot took. Null where the plan carries none
-     *  (a personal space, an older server). A cap of 0 is a real answer, said as « none », since it is the default. */
+    /** The member's own extra budget (kybernos-server ADR 0066) as the account card words it: the share of the cap used (the cap and what is left are money), and the hint with the
+     *  share of the cap each pot took. Null where the plan carries none (a personal space, an older server). A cap of 0 is a real answer, said as « none », since it is the default. */
     const extraFaceOf = (extra, t) => {
       if (extra === undefined || extra === null || typeof extra !== 'object') return null
       const usd = (v) => '$' + v
       const pots = extra.used_by_pot !== undefined && extra.used_by_pot !== null && typeof extra.used_by_pot === 'object' ? extra.used_by_pot : {}
-      const part = (k) => usd(typeof pots[k] === 'string' ? pots[k] : '0.00')
+      const used = (v) => { const said = shareSaid(v, extra.cap_usd); return said === null ? '—' : t('pctSaid').replace('{pct}', String(said)) }
+      const part = (k) => used(typeof pots[k] === 'string' ? pots[k] : '0.00')
       return {
-        value: Number(extra.cap_usd) === 0 ? t('extraNone') : t('extraValue').replace('{used}', usd(extra.used_usd)).replace('{cap}', usd(extra.cap_usd)).replace('{left}', usd(extra.left_usd)),
-        hint: t('extraHint').replace('{models}', part('models')).replace('{cloud}', part('cloud')).replace('{connectors}', part('connectors')),
+        value: Number(extra.cap_usd) === 0 ? t('extraNone') : t('extraShare').replace('{pct}', used(extra.used_usd)).replace('{cap}', usd(extra.cap_usd)).replace('{left}', usd(extra.left_usd)),
+        hint: t('extraShareHint').replace('{models}', part('models')).replace('{cloud}', part('cloud')).replace('{connectors}', part('connectors')),
       }
     }
     // <space-face:end>
@@ -2462,7 +2480,6 @@ ${PADLOCK_CSS}
     const SUB_POTS = { models: 'suPotModels', cloud: 'suPotCloud', connectors: 'suPotConnectors' }
     const subAhead = (iso, now) => typeof iso === 'string' && Date.parse(iso) > now
     const subCents = (v) => Math.round(Number(v) * 100)
-    const subShare = (part, whole) => Math.max(0, Math.min(100, Math.round(Number(part) / Number(whole) * 100)))
     /** The usage card: null when this account has no budgets at all, `unread` when they could not be read. */
     const subUsage = (budgets, now) => {
       if (budgets === null || budgets === undefined) return { unread: true, monthly: false, lines: [] }
@@ -2470,28 +2487,36 @@ ${PADLOCK_CSS}
       const lines = []
       for (const pot of budgets.pots) {
         // A pot of nothing (the Free plan) has nothing to draw: what pays is the welcome budget or the added one, below.
-        if (pot.month === null || !(Number(pot.month.limit) > 0)) continue
+        const used = pot.month === null ? null : shareSaid(pot.month.spent, pot.month.limit)
+        if (used === null) continue
         const back = subAhead(pot.returns_at, now) ? pot.returns_at : null
         let note = null
         if (pot.state === 'exhausted') note = back !== null ? ['suPotOverBack', { date: { d: back } }] : ['suPotOver', {}]
         else if (pot.state === 'paused') note = back !== null ? ['suPotPausedUntil', { date: { t: back } }] : ['suPotPaused', {}]
         else if (pot.state === 'added') note = ['suPotAdded', {}]
         lines.push({
-          id: pot.key, name: [SUB_POTS[pot.key], {}], value: ['suUsedOf', { spent: { m: pot.month.spent, c: 'USD' }, limit: { m: pot.month.limit, c: 'USD' } }],
-          percent: pot.state === 'exhausted' ? 100 : subShare(pot.month.spent, pot.month.limit), level: pot.state === 'exhausted' ? 'full' : (pot.state === 'paused' ? 'wait' : 'ok'), note,
+          // The words may pass 100 % (more than the month's budget was spent); the bar stops there.
+          id: pot.key, name: [SUB_POTS[pot.key], {}], value: ['suUsedPct', { pct: { n: used } }],
+          percent: pot.state === 'exhausted' ? 100 : Math.min(100, used), level: pot.state === 'exhausted' ? 'full' : (pot.state === 'paused' ? 'wait' : 'ok'), note,
         })
       }
       const monthly = lines.length > 0
       const gift = budgets.welcome
       const left = gift !== null && (gift.expires_at === null || subAhead(gift.expires_at, now)) ? subCents(gift.remaining) : 0
-      const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
-      // `added` is everything that pays beyond the plan, the welcome budget included: it gets its own line only when it holds more than that.
-      if (extra > left) {
-        lines.push({ id: 'added', name: ['suAdded', {}], value: ['suAmount', { amount: { m: budgets.added.remaining, c: 'USD' } }], percent: null, level: 'ok', note: subAhead(budgets.added.next_expiry, now) ? ['suNextExpiry', { date: { d: budgets.added.next_expiry } }] : null })
-      } else if (gift !== null) {
+      // `added` is everything that pays beyond the plan, the welcome budget included: what it holds beyond that is money the person added.
+      const money = Math.max(0, (budgets.added !== null ? subCents(budgets.added.remaining) : 0) - left)
+      // The welcome budget is a share used; once none of it can be spent it is only said where there is no added money either.
+      if (gift !== null && (left > 0 || money === 0)) {
+        const used = shareSaid(subCents(gift.granted) - left, subCents(gift.granted))
         lines.push(left > 0
-          ? { id: 'welcome', name: ['suGift', {}], value: ['suGiftLeft', { left: { m: gift.remaining, c: 'USD' }, of: { m: gift.granted, c: 'USD' } }], percent: 100 - subShare(gift.remaining, gift.granted), level: 'ok', note: gift.expires_at !== null ? ['suUntil', { date: { d: gift.expires_at } }] : null }
+          ? { id: 'welcome', name: ['suGift', {}], value: used === null ? ['suNoShare', {}] : ['suUsedPct', { pct: { n: used } }], percent: used, level: 'ok', note: gift.expires_at !== null ? ['suUntil', { date: { d: gift.expires_at } }] : null }
           : { id: 'welcome', name: ['suGift', {}], value: ['suGiftOver', {}], percent: 100, level: 'full', note: null })
+      }
+      if (money > 0) {
+        const next = budgets.added.next_expiry
+        // A date that is the welcome budget's own is already said on its line.
+        const own = left > 0 && Date.parse(next) === Date.parse(gift.expires_at)
+        lines.push({ id: 'added', name: ['suAdded', {}], value: ['suAmount', { amount: { m: (money / 100).toFixed(2), c: 'USD' } }], percent: null, level: 'ok', note: !own && subAhead(next, now) ? ['suNextExpiry', { date: { d: next } }] : null })
       }
       return { unread: false, monthly, lines }
     }
@@ -2845,6 +2870,8 @@ ${PADLOCK_CSS}
     const budgetUsd = (cents) => ({ m: (cents / 100).toFixed(2), c: 'USD' })
     /** The welcome budget that can still be spent, in cents. */
     const budgetGift = (budgets, now) => (budgets.welcome !== null && (budgets.welcome.expires_at === null || subAhead(budgets.welcome.expires_at, now)) ? subCents(budgets.welcome.remaining) : 0)
+    /** The money the person added that is left, in cents: `added` counts the welcome budget too. */
+    const budgetMoney = (budgets, now) => Math.max(0, (budgets.added !== null ? subCents(budgets.added.remaining) : 0) - budgetGift(budgets, now))
     /**
      * The alert above the composer, or null. `view`: the host's answer (`budgets`, `level` the person's level key or null, `up` the next level's name or null,
      * `topup` the smallest top-up { price, currency } or null); `dismissed`: the welcome budget « Later » was answered for.
@@ -2866,12 +2893,11 @@ ${PADLOCK_CSS}
         }
         const left = budgetGift(budgets, now)
         const granted = budgets.welcome !== null ? subCents(budgets.welcome.granted) : 0
-        const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
         // Only the welcome budget is running low: a person who bought budget has more than it.
-        if (left > 0 && granted > 0 && left < granted * BUDGET_LOW_SHARE && extra <= left) {
+        if (left > 0 && granted > 0 && left < granted * BUDGET_LOW_SHARE && budgetMoney(budgets, now) === 0) {
           const id = String(budgets.welcome.expires_at)
           if (dismissed === id) return null
-          return { kind: 'low', tone: 'warn', title: ['bgLow', { left: budgetUsd(left) }], text: ['bgLowText', {}], actions: [{ id: 'plans', tone: 'main', label: ['menuPlanCta', {}] }, { id: 'later', tone: 'plain', label: ['bgLater', {}], dismiss: id }], link: null }
+          return { kind: 'low', tone: 'warn', title: ['bgLowPct', { pct: { n: shareSaid(granted - left, granted) } }], text: ['bgLowText', {}], actions: [{ id: 'plans', tone: 'main', label: ['menuPlanCta', {}] }, { id: 'later', tone: 'plain', label: ['bgLater', {}], dismiss: id }], link: null }
         }
         return null
       }
@@ -2907,20 +2933,27 @@ ${PADLOCK_CSS}
       }
       return { budgets, up, topup }
     }
-    /** The menu's line under the plan: what is left, in dollars. Null when the account has no budgets. */
+    /** The menu's line under the plan: the share used of the budget that pays, or the added money left, in dollars. Null when the account has no budgets, or there
+     *  is nothing to divide by. */
     const budgetLine = (view, now) => {
       const models = view !== null && view !== undefined ? budgetModels(view.budgets) : null
       if (models === null) return null
       const budgets = view.budgets
-      const extra = budgets.added !== null ? subCents(budgets.added.remaining) : 0
-      if (budgetFree(models)) {
-        const gift = budgetGift(budgets, now)
-        if (extra > gift) return ['bgLineAdded', { left: budgetUsd(extra) }]
-        return budgets.welcome !== null ? ['bgLineGift', { left: budgetUsd(gift) }] : ['bgLineAdded', { left: budgetUsd(extra) }]
+      const gift = budgetGift(budgets, now)
+      const money = budgetMoney(budgets, now)
+      const added = () => ['bgLineAdded', { left: budgetUsd(money) }]
+      // The welcome budget as a share of what was given; once nothing of it can be spent (used, or run out) it is only « used up ».
+      const welcome = () => {
+        if (gift <= 0) return ['bgLineGiftOver', {}]
+        const granted = subCents(budgets.welcome.granted)
+        const used = shareSaid(granted - gift, granted)
+        return used === null ? null : ['bgLineGiftPct', { pct: { n: used } }]
       }
-      if (models.state === 'added') return ['bgLineAdded', { left: budgetUsd(extra) }]
-      if (models.month === null) return null
-      return ['bgLineAi', { left: budgetUsd(Math.max(0, subCents(models.month.limit) - subCents(models.month.spent))) }]
+      if (budgetFree(models)) return money > 0 || budgets.welcome === null ? added() : welcome()
+      // A subscriber paying past the month: with added money, or with the welcome budget when there is nothing else.
+      if (models.state === 'added') return gift > 0 && money === 0 ? welcome() : added()
+      const used = models.month === null ? null : shareSaid(models.month.spent, models.month.limit)
+      return used === null ? null : ['bgLineAiPct', { pct: { n: used } }]
     }
     // </budget-words>
 

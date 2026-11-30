@@ -1087,6 +1087,17 @@ deletes the **sandbox's** chats and sets its default model back to a provider of
 the ways to sign in), and the menu then differs from what the check expects. Start the sandbox with `KYBERNOS_CLOUD_API` pointing at a
 `scripts/fake-kybernos.mjs` and a state file holding only that address.
 
+## Usage in percent: `scripts/check-usage-percent-live.mjs`
+
+```bash
+export KB_SANDBOX_PORT=<your port> && source scripts/sandbox/env.sh && node scripts/check-usage-percent-live.mjs [--shots <dir>] [--keep]
+```
+
+Same set-up (`scripts/pay-live-kit.mjs`). The stand-in is put in each state and every screen that tells how much of the plan is used is read: the account menu,
+« My subscription », the budget card, the usage chip, Settings › Usage and a team's account card. A percentage where the plan is used, dollars only where
+money is paid or typed; English, Arabic, a narrow window and a server that gives nothing to compute a share. It deletes the **sandbox's** chats, like the
+budget check. `--shots` after `source env.sh` needs an absolute path (`~` is the sandbox's home there).
+
 ## « Share this project » on a team: `scripts/check-share-team-live.mjs`
 
 ```bash
