@@ -13,8 +13,8 @@ that do the work: agent teams, skills, automations, the apps builder and the cus
 An optional **Kybernos Server**, shared or white-label, has two sides. The **admin side** is what a company's IT looks at: the team
 console (members and roles, usage and audit trail, shared skills, company sign-in) and the owner's admin page (audit and Journal,
 plans, the switches). The **user side** is the account page, the relay and the **cloud computers**: each one is a hosted Kybernos
-install, metered by the hour, that takes Kaby's tasks. Below them, one **task queue** that the doors feed: Kaby link (messengers),
-Kaby MCP (AI tools), the API (developers, a target) and two more targets, triggers (an event from an app starts a task) and the Kybernos
+install, metered by the hour, that takes Kaby's tasks. Below them, one **task queue** that the doors feed: Kaby Connect (messengers,
+and AI tools through MCP; Kaby Managed Agent is the Enterprise offer on top), the API (developers, a target) and two more targets, triggers (an event from an app starts a task) and the Kybernos
 model (a team that answers as a model), next to the services the engine reaches (the models and the connections). **Outside** are the
 providers, the apps, the messengers, the AI tools, the developers and model marketplaces, the customers of a business that runs Kybernos,
 the phone and e-mail provider and the app stores.
