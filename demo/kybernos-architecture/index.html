@@ -454,15 +454,13 @@ const RAW = {
       cross: ["Every finished turn is also written to your Kaby thread on the server.", "The last words said in a messenger come back into the prompt: one assistant, several bodies."],
       limits: ["The chat is created in workspace-write: it asks before acting.", "A whole chat cannot be sent to the cloud computer: the composer can hand it a mission."],
       planned: [
-        { id: "kabyEmail", t: "Assets: an e-mail address of its own", d: "Owned by the account (or the team space), used by Kaby; agents of its team act through Kaby. Managed in the account page, shown in Settings › Assets. Not built." },
-        { id: "kabyPhone", t: "Assets: a phone number of its own", d: "Same model as the e-mail address: the account owns it, Kaby answers and calls back under ask first. Not built." },
-        { id: "kabyWallet", t: "Assets: a Link wallet (Stripe)", d: "Lets agents pay without a person stepping in, with a ceiling per agent. Later; shown as coming soon." }
+        { id: "kabyEmail", t: "Assets: phone, e-mail, Link wallet", d: "Owned by the account (or team space), used by Kaby; agents act through Kaby. Managed in /account, shown in Settings › Assets. Not built." }
       ],
       where: "The Kaby menu · the computer strip", source: "packages/kybernos-kyber/README.md"
     },
     {
       id: "kabyLocal", frame: "engine", group: "link", x: 452, y: 282, w: 192, h: 48,
-      t: "Kaby Connect (local MCP)", s: "AI tools on this computer", st: "half", tone: "kaby", tag: "kaby",
+      t: "Connect (local)", s: "AI tools on this PC", st: "half", tone: "kaby", tag: "kaby",
       stNote: "In dev, off by default. No real task has run on a real model, and connecting an AI tool is still a command to run.",
       tip: "A door on this computer: an AI tool such as Claude Code gives Kaby a task, always under ask first.",
       role: "A plugin of every engine (kybernos-door). An AI tool on this computer, such as Claude Code, calls it with a token from your profile: the task becomes a new conversation of this Kybernos, put under ask first before anything is sent.",
@@ -755,7 +753,7 @@ const RAW = {
     },
     {
       id: "kabyLink", frame: "server", group: "doors", x: 296, y: 436, w: 108, h: 48,
-      t: "Kaby Connect", s: "Messengers", st: "half", tone: "kaby", tag: "kaby",
+      t: "Kaby Chat", s: "Connect", st: "half", tone: "kaby", tag: "kaby",
       stNote: "Telegram works. WhatsApp is a beta bridge linked on the dev server only, and Slack has no code. A message already goes through the same funnel as Kaby MCP, into the same queue; the doors still differ by their own owner switch, and only Kaby MCP has the entrance filter.",
       tip: "Kaby inside Telegram and WhatsApp. Telegram works, WhatsApp is beta, Slack is not built.",
       role: "Kaby Connect, messaging side (formerly Kaby link): Kaby as a bot inside a messenger: a message becomes a hosted turn for the person, and approvals arrive as buttons in the chat. A person with no account is offered one by the bot first.",
@@ -773,7 +771,7 @@ const RAW = {
     },
     {
       id: "kabyMcp", frame: "server", group: "doors", x: 416, y: 436, w: 108, h: 48,
-      t: "Kaby Connect", s: "AI tools (MCP)", st: "done", tone: "kaby", tag: "kaby",
+      t: "Kaby MCP", s: "Connect", st: "done", tone: "kaby", tag: "kaby",
       stNote: "In dev on both sides, seen live on the dev server. Production is not verified here. Off by default (owner switch).",
       tip: "The server's door for AI tools: Claude and others give Kaby a task through OAuth and read the result.",
       role: "Kaby Connect, AI-tools side (formerly Kaby MCP): an AI tool gives Kaby a task through the server's MCP endpoint, signed in by OAuth. The server puts it in the task queue, the cloud computer's runner claims it, it runs with the person's tools, skills and memory, and the answer comes back: done, pending or waiting for approval. The local door is the same idea for a tool on the same computer.",
