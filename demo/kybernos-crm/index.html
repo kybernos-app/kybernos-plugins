@@ -174,10 +174,36 @@ a:hover { text-decoration: underline; }
 .leg-dot { width: 8px; height: 8px; border-radius: 2px; }
 
 .stage-bars { display: flex; flex-direction: column; gap: 10px; }
-.stage-row { display: grid; grid-template-columns: 96px 1fr 90px; align-items: center; gap: 10px; font-size: 12.5px; }
+.stage-row {
+  display: grid; grid-template-columns: 112px 1fr 96px; align-items: center; gap: 10px;
+  font-size: 12.5px; padding: 5px 8px; margin: 0 -8px; border-radius: 8px;
+  cursor: pointer; transition: background .12s;
+}
+.stage-row:hover { background: var(--surface-hover); }
 .stage-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .stage-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
 .stage-amt { text-align: right; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.chart-hit { cursor: pointer; transition: opacity .12s, filter .12s; }
+.chart-hit:hover { filter: brightness(1.1); }
+.chart-tip {
+  position: fixed; z-index: 90; pointer-events: none;
+  padding: 7px 11px; border-radius: 8px;
+  background: var(--ink); color: var(--bg);
+  font-size: 12px; font-weight: 500; line-height: 1.35;
+  box-shadow: var(--shadow-lg); white-space: nowrap;
+  opacity: 0; transform: translateY(4px); transition: opacity .1s ease, transform .1s ease;
+}
+.chart-tip.open { opacity: 1; transform: translateY(0); }
+
+.inline-edit-form { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+.inline-edit-form .field { margin-bottom: 0; }
+.inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.sync-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ink-3); margin-right: 5px; vertical-align: middle;
+}
+.sync-dot.live { background: var(--ok); }
 
 /* Toolbar, Search, Chips */
 .toolbar {
@@ -359,7 +385,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       <div class="brand-mark">K</div>
       <div>
         <div class="brand-name">Kybernos CRM</div>
-        <div class="brand-sub">Workspace</div>
+        <div class="brand-sub" id="sync-status"><span class="sync-dot"></span>Local workspace</div>
       </div>
     </div>
     <nav class="nav" aria-label="Main navigation">
@@ -413,66 +439,158 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
+<!-- Floating Chart Tooltip -->
+<div class="chart-tip" id="chart-tooltip" role="tooltip"></div>
+
 <script>
 (() => {
-  const STORE_KEY = 'kybernos_crm_v1';
+  const STORE_KEY = 'kybernos_crm_v2';
   const THEME_KEY = 'kybernos_crm_theme';
+  const DAY_MS = 86400000;
+  const STAGES = ['Lead', 'Qualified', 'Proposal', 'Customer'];
 
-  const SEED = {
-    companies: [
-      { id: 'co_helios', name: 'Helios Design', domain: 'heliosdesign.io', industry: 'Product Studio', size: '45 people', location: 'London', arr: 48000 },
-      { id: 'co_apex', name: 'Apex Logistics', domain: 'apexlogistics.com', industry: 'Supply Chain', size: '210 people', location: 'Chicago', arr: 112000 },
-      { id: 'co_nordic', name: 'Nordic Cloud', domain: 'nordiccloud.net', industry: 'Infrastructure', size: '90 people', location: 'Stockholm', arr: 84000 },
-      { id: 'co_meridian', name: 'Meridian Labs', domain: 'meridianlabs.ai', industry: 'Biotech SaaS', size: '64 people', location: 'Boston', arr: 66000 }
-    ],
-    contacts: [
-      { id: 'ct_1', name: 'Claire Bennett', role: 'VP Operations', companyId: 'co_apex', email: 'claire@apexlogistics.com', phone: '+1 312-555-0148', stage: 'Proposal', dealValue: 64000, agent: 'Kaby Sales', needsAction: true, lastTouch: '12m ago' },
-      { id: 'ct_2', name: 'Marcus Lindholm', role: 'Head of Platform', companyId: 'co_nordic', email: 'marcus@nordiccloud.net', phone: '+46 8 555 0192', stage: 'Qualified', dealValue: 42000, agent: 'Kaby Sales', needsAction: true, lastTouch: '41m ago' },
-      { id: 'ct_3', name: 'Hannah Okafor', role: 'Design Director', companyId: 'co_helios', email: 'hannah@heliosdesign.io', phone: '+44 20 7946 0211', stage: 'Customer', dealValue: 48000, agent: 'Kaby Desk', needsAction: false, lastTouch: '3h ago' },
-      { id: 'ct_4', name: 'David Chen', role: 'CTO', companyId: 'co_meridian', email: 'david@meridianlabs.ai', phone: '+1 617-555-0183', stage: 'Proposal', dealValue: 55000, agent: 'Kaby Sales', needsAction: true, lastTouch: '5h ago' },
-      { id: 'ct_5', name: 'Sofia Alvarez', role: 'Procurement Lead', companyId: 'co_apex', email: 'sofia@apexlogistics.com', phone: '+1 312-555-0199', stage: 'Lead', dealValue: 28000, agent: 'Kaby Sales', needsAction: false, lastTouch: '1d ago' },
-      { id: 'ct_6', name: 'Liam Gallagher', role: 'Engineering Manager', companyId: 'co_nordic', email: 'liam@nordiccloud.net', phone: '+46 8 555 0134', stage: 'Customer', dealValue: 36000, agent: 'Kaby Desk', needsAction: false, lastTouch: '2d ago' }
-    ],
-    activities: [
-      { id: 'act_1', contactId: 'ct_1', companyId: 'co_apex', type: 'call', direction: 'Inbound', time: 'Today, 10:18', duration: '02:44', freq: 440, body: 'Asked about SOC 2 report and annual billing discount for 80 seats.', summary: 'Kaby summary: Ready to sign if security pack and 10% annual terms arrive by Friday.', unhandled: true },
-      { id: 'act_2', contactId: 'ct_2', companyId: 'co_nordic', type: 'sms', direction: 'Inbound', time: 'Today, 09:45', body: 'Can we move tomorrow\'s technical walkthrough to 14:00 CET?', summary: 'Kaby draft ready: Propose 14:00 CET and attach calendar invite.', unhandled: true },
-      { id: 'act_3', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Inbound', time: 'Today, 08:30', body: 'Subject: Sandbox API limits — Could you confirm webhook retry windows before we finalize?', summary: 'Kaby draft ready: Explain 5x exponential backoff over 24h.', unhandled: true },
-      { id: 'act_4', contactId: 'ct_3', companyId: 'co_helios', type: 'call', direction: 'Outbound', time: 'Yesterday, 16:10', duration: '04:12', freq: 523, body: 'Quarterly check-in on workspace seats and custom templates.', summary: 'Kaby summary: Team happy; interested in adding 12 contractor seats next quarter.', unhandled: false },
-      { id: 'act_5', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Outbound', time: 'Yesterday, 11:20', body: 'Sent updated enterprise order form with multi-region hosting addendum.', summary: '', unhandled: false },
-      { id: 'act_6', contactId: 'ct_5', companyId: 'co_apex', type: 'note', direction: 'Internal', time: '2 days ago', body: 'Procurement cycle closes on the 25th; align legal review with Claire.', summary: '', unhandled: false },
-      { id: 'act_7', contactId: 'ct_6', companyId: 'co_nordic', type: 'sms', direction: 'Outbound', time: '2 days ago', body: 'Confirmed SSO metadata XML was applied in staging.', summary: '', unhandled: false }
-    ],
-    daily7: [
-      { day: 'Mon', call: 6, sms: 9, email: 14 },
-      { day: 'Tue', call: 8, sms: 7, email: 16 },
-      { day: 'Wed', call: 5, sms: 11, email: 13 },
-      { day: 'Thu', call: 9, sms: 10, email: 18 },
-      { day: 'Fri', call: 7, sms: 8, email: 15 },
-      { day: 'Sat', call: 3, sms: 5, email: 6 },
-      { day: 'Sun', call: 4, sms: 6, email: 9 }
-    ]
-  };
+  function buildSeed() {
+    const now = Date.now();
+    const isoAgo = (daysAgo, hour, min) => {
+      const d = new Date(now - daysAgo * DAY_MS);
+      d.setHours(hour || 10, min || 0, 0, 0);
+      return d.toISOString();
+    };
+    return {
+      companies: [
+        { id: 'co_helios', name: 'Helios Design', domain: 'heliosdesign.io', industry: 'Product Studio', workspaceLine: '+44 20 7946 0200', size: '45 people', location: 'London', arr: 48000 },
+        { id: 'co_apex', name: 'Apex Logistics', domain: 'apexlogistics.com', industry: 'Supply Chain', workspaceLine: '+1 312-555-0100', size: '210 people', location: 'Chicago', arr: 112000 },
+        { id: 'co_nordic', name: 'Nordic Cloud', domain: 'nordiccloud.net', industry: 'Infrastructure', workspaceLine: '+46 8 555 0100', size: '90 people', location: 'Stockholm', arr: 84000 },
+        { id: 'co_meridian', name: 'Meridian Labs', domain: 'meridianlabs.ai', industry: 'Biotech SaaS', workspaceLine: '+1 617-555-0100', size: '64 people', location: 'Boston', arr: 66000 }
+      ],
+      contacts: [
+        { id: 'ct_1', name: 'Claire Bennett', role: 'VP Operations', companyId: 'co_apex', email: 'claire@apexlogistics.com', phone: '+1 312-555-0148', stage: 'Proposal', dealValue: 64000, agent: 'Kaby Sales', needsAction: true, lastTouch: '12m ago' },
+        { id: 'ct_2', name: 'Marcus Lindholm', role: 'Head of Platform', companyId: 'co_nordic', email: 'marcus@nordiccloud.net', phone: '+46 8 555 0192', stage: 'Qualified', dealValue: 42000, agent: 'Kaby Sales', needsAction: true, lastTouch: '41m ago' },
+        { id: 'ct_3', name: 'Hannah Okafor', role: 'Design Director', companyId: 'co_helios', email: 'hannah@heliosdesign.io', phone: '+44 20 7946 0211', stage: 'Customer', dealValue: 48000, agent: 'Kaby Desk', needsAction: false, lastTouch: '3h ago' },
+        { id: 'ct_4', name: 'David Chen', role: 'CTO', companyId: 'co_meridian', email: 'david@meridianlabs.ai', phone: '+1 617-555-0183', stage: 'Proposal', dealValue: 55000, agent: 'Kaby Sales', needsAction: true, lastTouch: '5h ago' },
+        { id: 'ct_5', name: 'Sofia Alvarez', role: 'Procurement Lead', companyId: 'co_apex', email: 'sofia@apexlogistics.com', phone: '+1 312-555-0199', stage: 'Lead', dealValue: 28000, agent: 'Kaby Sales', needsAction: false, lastTouch: '1d ago' },
+        { id: 'ct_6', name: 'Liam Gallagher', role: 'Engineering Manager', companyId: 'co_nordic', email: 'liam@nordiccloud.net', phone: '+46 8 555 0134', stage: 'Customer', dealValue: 36000, agent: 'Kaby Desk', needsAction: false, lastTouch: '2d ago' }
+      ],
+      activities: [
+        { id: 'act_1', contactId: 'ct_1', companyId: 'co_apex', type: 'call', direction: 'Inbound', time: 'Today, 10:18', createdAt: isoAgo(0, 10, 18), duration: '02:44', freq: 440, responseMinutes: 8, body: 'Asked about SOC 2 report and annual billing discount for 80 seats.', summary: 'Kaby summary: Ready to sign if security pack and 10% annual terms arrive by Friday.', unhandled: true },
+        { id: 'act_2', contactId: 'ct_2', companyId: 'co_nordic', type: 'sms', direction: 'Inbound', time: 'Today, 09:45', createdAt: isoAgo(0, 9, 45), responseMinutes: 11, body: 'Can we move tomorrow\'s technical walkthrough to 14:00 CET?', summary: 'Kaby draft ready: Propose 14:00 CET and attach calendar invite.', unhandled: true },
+        { id: 'act_3', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Inbound', time: 'Today, 08:30', createdAt: isoAgo(0, 8, 30), responseMinutes: 15, body: 'Subject: Sandbox API limits — Could you confirm webhook retry windows before we finalize?', summary: 'Kaby draft ready: Explain 5x exponential backoff over 24h.', unhandled: true },
+        { id: 'act_4', contactId: 'ct_3', companyId: 'co_helios', type: 'call', direction: 'Outbound', time: 'Yesterday, 16:10', createdAt: isoAgo(1, 16, 10), duration: '04:12', freq: 523, responseMinutes: 12, body: 'Quarterly check-in on workspace seats and custom templates.', summary: 'Kaby summary: Team happy; interested in adding 12 contractor seats next quarter.', unhandled: false },
+        { id: 'act_5', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Outbound', time: 'Yesterday, 11:20', createdAt: isoAgo(1, 11, 20), responseMinutes: 18, body: 'Sent updated enterprise order form with multi-region hosting addendum.', summary: 'Kaby draft approved: Order form sent with DPA annex.', unhandled: false },
+        { id: 'act_6', contactId: 'ct_5', companyId: 'co_apex', type: 'note', direction: 'Internal', time: '2 days ago', createdAt: isoAgo(2, 15, 0), body: 'Procurement cycle closes on the 25th; align legal review with Claire.', summary: '', unhandled: false },
+        { id: 'act_7', contactId: 'ct_6', companyId: 'co_nordic', type: 'sms', direction: 'Outbound', time: '2 days ago', createdAt: isoAgo(2, 11, 40), responseMinutes: 9, body: 'Confirmed SSO metadata XML was applied in staging.', summary: 'Kaby draft approved: Confirmed staging SAML assertion.', unhandled: false },
+        { id: 'act_8', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 14, 15), responseMinutes: 19, body: 'Shared HIPAA BAA checklist and EU data residency architecture sheet.', summary: 'Kaby draft approved: Sent security and residency pack.', unhandled: false },
+        { id: 'act_9', contactId: 'ct_2', companyId: 'co_nordic', type: 'call', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 10, 5), duration: '05:18', freq: 494, responseMinutes: 14, body: 'Architecture discovery call covering SSO, audit logs, and custom agents.', summary: 'Kaby summary: Needs Okta SAML and role-based workspace isolation.', unhandled: false },
+        { id: 'act_10', contactId: 'ct_3', companyId: 'co_helios', type: 'email', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 13, 22), responseMinutes: 16, body: 'Requested invoice copy for finance and seat usage breakdown.', summary: 'Kaby draft approved: Sent PDF invoice and seat export.', unhandled: false },
+        { id: 'act_11', contactId: 'ct_5', companyId: 'co_apex', type: 'sms', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 9, 50), responseMinutes: 10, body: 'Do you support PO-based invoicing on annual enterprise plans?', summary: 'Kaby draft approved: Confirmed Net-30 PO invoicing.', unhandled: false },
+        { id: 'act_12', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Inbound', time: '5 days ago', createdAt: isoAgo(5, 17, 5), responseMinutes: 21, body: 'Shared redlines on MSA section 8 (liability cap).', summary: 'Kaby summary: Flagged 2x annual fee cap request for legal review.', unhandled: false },
+        { id: 'act_13', contactId: 'ct_6', companyId: 'co_nordic', type: 'call', direction: 'Inbound', time: '6 days ago', createdAt: isoAgo(6, 11, 30), duration: '03:05', freq: 392, responseMinutes: 13, body: 'Verified staging webhook delivery and rate-limit headers.', summary: 'Kaby summary: Staging integration green; ready for production cutover.', unhandled: false }
+      ]
+    };
+  }
 
-  function loadState() {
+  function loadLocalState() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.contacts) && Array.isArray(parsed.companies)) return parsed;
+        if (parsed && Array.isArray(parsed.contacts) && Array.isArray(parsed.companies) && Array.isArray(parsed.activities)) {
+          return parsed;
+        }
       }
     } catch (e) {}
-    return JSON.parse(JSON.stringify(SEED));
+    return buildSeed();
   }
 
-  let db = loadState();
-  function saveState() {
+  let db = loadLocalState();
+  function saveLocalState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  // ── Live Kybernos postMessage Bridge ──────────────────────────────────────
+  let bridgeActive = false;
+  let bridgeSeq = 0;
+  const pendingReqs = new Map();
+
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object' || msg.type !== 'kb-crm-res') return;
+    const entry = pendingReqs.get(msg.reqId);
+    if (!entry) return;
+    pendingReqs.delete(msg.reqId);
+    clearTimeout(entry.timer);
+    if (msg.ok) entry.resolve(msg.data);
+    else entry.reject(new Error(msg.error || 'bridge_error'));
+  });
+
+  function bridgeCall(action, payload) {
+    return new Promise((resolve, reject) => {
+      if (!window.parent || window.parent === window) {
+        reject(new Error('standalone'));
+        return;
+      }
+      const reqId = 'crm_' + (++bridgeSeq) + '_' + Date.now();
+      const timer = setTimeout(() => {
+        pendingReqs.delete(reqId);
+        reject(new Error('timeout'));
+      }, 2500);
+      pendingReqs.set(reqId, { resolve, reject, timer });
+      try {
+        window.parent.postMessage({ type: 'kb-crm-req', reqId, action, payload: payload || {} }, '*');
+      } catch (e) {
+        clearTimeout(timer);
+        pendingReqs.delete(reqId);
+        reject(e);
+      }
+    });
+  }
+
+  function updateSyncBadge() {
+    const el = document.getElementById('sync-status');
+    if (!el) return;
+    el.innerHTML = bridgeActive
+      ? '<span class="sync-dot live"></span>Synced with Kaby'
+      : '<span class="sync-dot"></span>Local workspace';
+  }
+
+  async function initLiveSync() {
+    if (!window.parent || window.parent === window) return;
+    try {
+      const data = await bridgeCall('crm:load');
+      if (data && Array.isArray(data.contacts) && Array.isArray(data.companies) && Array.isArray(data.activities)) {
+        db = { contacts: data.contacts, companies: data.companies, activities: data.activities };
+        bridgeActive = true;
+        saveLocalState();
+        updateSyncBadge();
+        render();
+      }
+    } catch (e) {
+      bridgeActive = false;
+      updateSyncBadge();
+    }
+  }
+
+  async function syncMutation(action, payload) {
+    saveLocalState();
+    if (!bridgeActive) return;
+    try {
+      const res = await bridgeCall(action, payload);
+      if (res && res.data && Array.isArray(res.data.contacts) && Array.isArray(res.data.companies) && Array.isArray(res.data.activities)) {
+        db = { contacts: res.data.contacts, companies: res.data.companies, activities: res.data.activities };
+        saveLocalState();
+        render();
+      }
+    } catch (e) {
+      showToast('Saved locally (sync pending).');
+    }
   }
 
   const ui = {
     page: 'dashboard',
     recordType: null, // 'contact' | 'company' | null
     recordId: null,
+    editingContact: false,
+    editingCompany: false,
     contactSearch: '',
     contactFilter: 'All',
     companySearch: '',
@@ -509,6 +627,32 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     el.classList.add('open');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('open'), 3600);
+  }
+
+  // Dynamic 7-day buckets computed purely from db.activities
+  function computeDaily7() {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const buckets = [];
+    const byKey = new Map();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * DAY_MS);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const item = { key, day: dayNames[d.getDay()], call: 0, sms: 0, email: 0 };
+      buckets.push(item);
+      byKey.set(key, item);
+    }
+    for (const a of db.activities) {
+      if (a.type !== 'call' && a.type !== 'sms' && a.type !== 'email') continue;
+      let ts = a.createdAt ? Date.parse(a.createdAt) : NaN;
+      if (Number.isNaN(ts)) ts = Date.now();
+      const d = new Date(ts);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const b = byKey.get(key);
+      if (b) b[a.type] += 1;
+    }
+    return buckets;
   }
 
   // WebAudio call preview synthesizer
@@ -557,50 +701,73 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   // Renderers
   function renderDashboard() {
     const activeContacts = db.contacts.length;
-    const openPipeline = db.contacts.filter((c) => c.stage !== 'Customer').reduce((s, c) => s + Number(c.dealValue || 0), 0);
-    const totalCalls = db.daily7.reduce((s, d) => s + d.call, 0);
-    const totalSms = db.daily7.reduce((s, d) => s + d.sms, 0);
-    const totalEmail = db.daily7.reduce((s, d) => s + d.email, 0);
-    const totalAll = totalCalls + totalSms + totalEmail || 1;
+    const needsActionCount = db.contacts.filter((c) => c.needsAction).length;
+    const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
+    const openPipeline = openDeals.reduce((s, c) => s + Number(c.dealValue || 0), 0);
+    const wonValue = db.contacts.filter((c) => c.stage === 'Customer').reduce((s, c) => s + Number(c.dealValue || 0), 0);
 
-    // Stacked 7-day SVG bar chart
-    const maxDay = Math.max(...db.daily7.map((d) => d.call + d.sms + d.email), 1);
+    const timedActs = db.activities.filter((a) => typeof a.responseMinutes === 'number' && Number.isFinite(a.responseMinutes));
+    const avgResponse = timedActs.length
+      ? Math.round(timedActs.reduce((s, a) => s + a.responseMinutes, 0) / timedActs.length)
+      : null;
+
+    const commActs = db.activities.filter((a) => a.type === 'call' || a.type === 'sms' || a.type === 'email');
+    const draftedActs = commActs.filter((a) => a.summary && a.summary.trim() !== '');
+    const draftRate = commActs.length ? Math.round((draftedActs.length / commActs.length) * 100) : 0;
+
+    // 7-day activity computed dynamically from live activities
+    const daily7 = computeDaily7();
+    const totalCalls = commActs.filter((a) => a.type === 'call').length;
+    const totalSms = commActs.filter((a) => a.type === 'sms').length;
+    const totalEmail = commActs.filter((a) => a.type === 'email').length;
+    const totalAll = totalCalls + totalSms + totalEmail;
+    const denom = totalAll || 1;
+
+    const maxDay = Math.max(...daily7.map((d) => d.call + d.sms + d.email), 1);
     const chartH = 150;
     const barW = 28;
     const gap = 22;
-    const svgW = db.daily7.length * (barW + gap) + 20;
-    const barsSvg = db.daily7.map((d, i) => {
+    const svgW = daily7.length * (barW + gap) + 20;
+    const barsSvg = daily7.map((d, i) => {
       const x = 16 + i * (barW + gap);
+      const dayTotal = d.call + d.sms + d.email;
       const hCall = (d.call / maxDay) * chartH;
       const hSms = (d.sms / maxDay) * chartH;
       const hEmail = (d.email / maxDay) * chartH;
       const yEmail = chartH - hEmail;
       const ySms = yEmail - hSms;
       const yCall = ySms - hCall;
+      const tip = `${d.day} · Calls: ${d.call} · SMS: ${d.sms} · Email: ${d.email} · Total: ${dayTotal}`;
       return `
-        <g>
-          <rect x="${x}" y="${yEmail}" width="${barW}" height="${hEmail}" rx="3" fill="var(--email)" opacity="0.88"><title>${d.day} Email: ${d.email}</title></rect>
-          <rect x="${x}" y="${ySms}" width="${barW}" height="${hSms}" rx="3" fill="var(--sms)" opacity="0.9"><title>${d.day} SMS: ${d.sms}</title></rect>
-          <rect x="${x}" y="${yCall}" width="${barW}" height="${hCall}" rx="3" fill="var(--call)"><title>${d.day} Calls: ${d.call}</title></rect>
+        <g class="chart-hit" data-chart-tip="${esc(tip)}">
+          <rect x="${x - 6}" y="0" width="${barW + 12}" height="${chartH + 22}" fill="transparent"/>
+          ${hEmail > 0 ? `<rect x="${x}" y="${yEmail}" width="${barW}" height="${hEmail}" rx="3" fill="var(--email)" opacity="0.88"/>` : ''}
+          ${hSms > 0 ? `<rect x="${x}" y="${ySms}" width="${barW}" height="${hSms}" rx="3" fill="var(--sms)" opacity="0.9"/>` : ''}
+          ${hCall > 0 ? `<rect x="${x}" y="${yCall}" width="${barW}" height="${hCall}" rx="3" fill="var(--call)"/>` : ''}
           <text x="${x + barW / 2}" y="${chartH + 18}" text-anchor="middle" font-size="11" fill="var(--ink-3)">${d.day}</text>
         </g>`;
     }).join('');
 
-    // Donut SVG
+    // Donut SVG computed dynamically from live activities
     const r = 52;
     const circ = 2 * Math.PI * r;
-    const segCall = (totalCalls / totalAll) * circ;
-    const segSms = (totalSms / totalAll) * circ;
-    const segEmail = (totalEmail / totalAll) * circ;
-    const pct = (v) => Math.round((v / totalAll) * 100);
+    const segCall = (totalCalls / denom) * circ;
+    const segSms = (totalSms / denom) * circ;
+    const segEmail = (totalEmail / denom) * circ;
+    const pct = (v) => (totalAll ? Math.round((v / totalAll) * 100) : 0);
+    const tipEmail = `Email · ${pct(totalEmail)}% (${totalEmail} ${totalEmail === 1 ? 'event' : 'events'})`;
+    const tipSms = `SMS · ${pct(totalSms)}% (${totalSms} ${totalSms === 1 ? 'event' : 'events'})`;
+    const tipCall = `Calls · ${pct(totalCalls)}% (${totalCalls} ${totalCalls === 1 ? 'event' : 'events'})`;
 
-    // Pipeline by stage
-    const stages = ['Lead', 'Qualified', 'Proposal', 'Customer'];
-    const stageTotals = stages.map((st) => ({
-      stage: st,
-      amount: db.contacts.filter((c) => c.stage === st).reduce((s, c) => s + Number(c.dealValue || 0), 0),
-      count: db.contacts.filter((c) => c.stage === st).length
-    }));
+    // Pipeline by stage computed dynamically from live contacts
+    const stageTotals = STAGES.map((st) => {
+      const list = db.contacts.filter((c) => c.stage === st);
+      return {
+        stage: st,
+        amount: list.reduce((s, c) => s + Number(c.dealValue || 0), 0),
+        count: list.length
+      };
+    });
     const maxStage = Math.max(...stageTotals.map((s) => s.amount), 1);
 
     return `
@@ -608,22 +775,22 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
         <div class="card">
           <div class="kpi-label">Active contacts</div>
           <div class="kpi-val">${activeContacts}</div>
-          <div class="kpi-delta">+14% vs last 30d</div>
+          <div class="kpi-delta ${needsActionCount > 0 ? '' : 'muted'}">${needsActionCount} need action · ${db.companies.length} companies</div>
         </div>
         <div class="card">
           <div class="kpi-label">Open pipeline</div>
           <div class="kpi-val">${fmtMoney(openPipeline)}</div>
-          <div class="kpi-delta">+${fmtMoney(28000)} this week</div>
+          <div class="kpi-delta">${openDeals.length} open deals · ${fmtMoney(wonValue)} won</div>
         </div>
         <div class="card">
           <div class="kpi-label">Avg response</div>
-          <div class="kpi-val">14m</div>
-          <div class="kpi-delta">6m faster with Kaby</div>
+          <div class="kpi-val">${avgResponse !== null ? avgResponse + 'm' : '—'}</div>
+          <div class="kpi-delta muted">${timedActs.length} timed interactions</div>
         </div>
         <div class="card">
           <div class="kpi-label">Kaby draft rate</div>
-          <div class="kpi-val">86%</div>
-          <div class="kpi-delta muted">Approval-gated sends</div>
+          <div class="kpi-val">${draftRate}%</div>
+          <div class="kpi-delta muted">${draftedActs.length}/${commActs.length} drafted · approval-gated</div>
         </div>
       </section>
 
@@ -632,7 +799,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
           <div class="card-head">
             <div>
               <h2 class="card-title">7-day activity</h2>
-              <div class="card-sub">Calls, SMS, and emails across all accounts</div>
+              <div class="card-sub">Live calls, SMS, and emails logged over the past 7 days</div>
             </div>
             <div class="legend">
               <span class="leg-item"><span class="leg-dot" style="background:var(--call)"></span>Calls</span>
@@ -650,25 +817,22 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
           <div class="card-head">
             <div>
               <h2 class="card-title">Channel share</h2>
-              <div class="card-sub">${totalAll} touchpoints (7d)</div>
+              <div class="card-sub">${totalAll} touchpoints logged</div>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-around;gap:16px;padding-top:8px">
             <svg viewBox="0 0 140 140" width="144" height="144" role="img" aria-label="Channel share donut chart">
               <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="16"/>
-              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--email)" stroke-width="16"
-                stroke-dasharray="${segEmail} ${circ}" stroke-dashoffset="0" transform="rotate(-90 70 70)"/>
-              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--sms)" stroke-width="16"
-                stroke-dasharray="${segSms} ${circ}" stroke-dashoffset="${-segEmail}" transform="rotate(-90 70 70)"/>
-              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--call)" stroke-width="16"
-                stroke-dasharray="${segCall} ${circ}" stroke-dashoffset="${-(segEmail + segSms)}" transform="rotate(-90 70 70)"/>
+              ${totalEmail > 0 ? `<circle class="chart-hit" data-chart-tip="${esc(tipEmail)}" cx="70" cy="70" r="${r}" fill="none" stroke="var(--email)" stroke-width="16" stroke-dasharray="${segEmail} ${circ}" stroke-dashoffset="0" transform="rotate(-90 70 70)"/>` : ''}
+              ${totalSms > 0 ? `<circle class="chart-hit" data-chart-tip="${esc(tipSms)}" cx="70" cy="70" r="${r}" fill="none" stroke="var(--sms)" stroke-width="16" stroke-dasharray="${segSms} ${circ}" stroke-dashoffset="${-segEmail}" transform="rotate(-90 70 70)"/>` : ''}
+              ${totalCalls > 0 ? `<circle class="chart-hit" data-chart-tip="${esc(tipCall)}" cx="70" cy="70" r="${r}" fill="none" stroke="var(--call)" stroke-width="16" stroke-dasharray="${segCall} ${circ}" stroke-dashoffset="${-(segEmail + segSms)}" transform="rotate(-90 70 70)"/>` : ''}
               <text x="70" y="67" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">${totalAll}</text>
               <text x="70" y="83" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">events</text>
             </svg>
             <div style="display:flex;flex-direction:column;gap:9px;font-size:12.5px">
-              <div class="leg-item"><span class="leg-dot" style="background:var(--email)"></span>Email <strong>${pct(totalEmail)}%</strong></div>
-              <div class="leg-item"><span class="leg-dot" style="background:var(--sms)"></span>SMS <strong>${pct(totalSms)}%</strong></div>
-              <div class="leg-item"><span class="leg-dot" style="background:var(--call)"></span>Calls <strong>${pct(totalCalls)}%</strong></div>
+              <div class="leg-item chart-hit" data-chart-tip="${esc(tipEmail)}"><span class="leg-dot" style="background:var(--email)"></span>Email <strong>${pct(totalEmail)}%</strong> <span style="color:var(--ink-3)">(${totalEmail})</span></div>
+              <div class="leg-item chart-hit" data-chart-tip="${esc(tipSms)}"><span class="leg-dot" style="background:var(--sms)"></span>SMS <strong>${pct(totalSms)}%</strong> <span style="color:var(--ink-3)">(${totalSms})</span></div>
+              <div class="leg-item chart-hit" data-chart-tip="${esc(tipCall)}"><span class="leg-dot" style="background:var(--call)"></span>Calls <strong>${pct(totalCalls)}%</strong> <span style="color:var(--ink-3)">(${totalCalls})</span></div>
             </div>
           </div>
         </div>
@@ -678,17 +842,19 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
         <div class="card-head">
           <div>
             <h2 class="card-title">Pipeline by stage</h2>
-            <div class="card-sub">Weighted deal value across active lifecycle stages</div>
+            <div class="card-sub">Live deal value across active lifecycle stages</div>
           </div>
         </div>
         <div class="stage-bars">
-          ${stageTotals.map((s) => `
-            <div class="stage-row">
+          ${stageTotals.map((s) => {
+            const tip = `${s.stage} · ${s.count} ${s.count === 1 ? 'contact' : 'contacts'} · ${fmtMoney(s.amount)}`;
+            return `
+            <div class="stage-row" data-chart-tip="${esc(tip)}">
               <span>${esc(s.stage)} <span style="color:var(--ink-3)">(${s.count})</span></span>
               <div class="stage-track"><div class="stage-fill" style="width:${Math.round((s.amount / maxStage) * 100)}%"></div></div>
               <span class="stage-amt">${fmtMoney(s.amount)}</span>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </section>
     `;
@@ -815,39 +981,68 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       </div>
       <div class="record-grid">
         <section class="card">
-          <div class="cell-main">
-            <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(c.name))}</span>
-            <div>
-              <div style="font-weight:700;font-size:15px">${esc(c.name)}</div>
-              <div class="cell-sub">${esc(c.role || 'Contact')}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div class="cell-main">
+              <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(c.name))}</span>
+              <div>
+                <div style="font-weight:700;font-size:15px">${esc(c.name)}</div>
+                <div class="cell-sub">${esc(c.role || 'Contact')}</div>
+              </div>
             </div>
+            ${ui.editingContact ? '' : `<button type="button" class="btn btn-sm" id="edit-contact-btn">Edit</button>`}
           </div>
-          <div class="prop-list">
-            <div class="prop-item">
-              <span class="prop-label">Company</span>
-              <span class="prop-val">${co ? `<a href="#" data-open-company="${esc(co.id)}">${esc(co.name)}</a>` : '—'}</span>
+          ${ui.editingContact ? `
+            <form class="inline-edit-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
+              <div class="field"><label>Name</label><input name="name" required value="${esc(c.name)}"></div>
+              <div class="field"><label>Role</label><input name="role" value="${esc(c.role || '')}"></div>
+              <div class="field"><label>Company</label>
+                <select name="companyId">
+                  <option value="">— None —</option>
+                  ${db.companies.map((item) => `<option value="${esc(item.id)}" ${item.id === c.companyId ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field"><label>Email</label><input name="email" type="email" value="${esc(c.email || '')}"></div>
+              <div class="field"><label>Phone</label><input name="phone" value="${esc(c.phone || '')}"></div>
+              <div class="field"><label>Stage</label>
+                <select name="stage">
+                  ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field"><label>Deal value ($)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
+              <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || 'Kaby Sales')}"></div>
+              <div class="inline-edit-actions">
+                <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
+                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+              </div>
+            </form>
+          ` : `
+            <div class="prop-list">
+              <div class="prop-item">
+                <span class="prop-label">Company</span>
+                <span class="prop-val">${co ? `<a href="#" data-open-company="${esc(co.id)}">${esc(co.name)}</a>` : '—'}</span>
+              </div>
+              <div class="prop-item">
+                <span class="prop-label">Email</span>
+                <span class="prop-val">${esc(c.email || '—')}</span>
+              </div>
+              <div class="prop-item">
+                <span class="prop-label">Phone</span>
+                <span class="prop-val">${esc(c.phone || '—')}</span>
+              </div>
+              <div class="prop-item">
+                <span class="prop-label">Stage</span>
+                <span class="prop-val"><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></span>
+              </div>
+              <div class="prop-item">
+                <span class="prop-label">Deal value</span>
+                <span class="prop-val">${fmtMoney(c.dealValue)}</span>
+              </div>
+              <div class="prop-item">
+                <span class="prop-label">Assigned agent</span>
+                <span class="prop-val">${esc(c.agent || 'Kaby Sales')}</span>
+              </div>
             </div>
-            <div class="prop-item">
-              <span class="prop-label">Email</span>
-              <span class="prop-val">${esc(c.email)}</span>
-            </div>
-            <div class="prop-item">
-              <span class="prop-label">Phone</span>
-              <span class="prop-val">${esc(c.phone || '—')}</span>
-            </div>
-            <div class="prop-item">
-              <span class="prop-label">Stage</span>
-              <span class="prop-val"><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></span>
-            </div>
-            <div class="prop-item">
-              <span class="prop-label">Deal value</span>
-              <span class="prop-val">${fmtMoney(c.dealValue)}</span>
-            </div>
-            <div class="prop-item">
-              <span class="prop-label">Assigned agent</span>
-              <span class="prop-val">${esc(c.agent || 'Kaby Sales')}</span>
-            </div>
-          </div>
+          `}
         </section>
 
         <section class="card">
@@ -942,19 +1137,39 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       <div class="record-grid">
         <div style="display:flex;flex-direction:column;gap:14px">
           <section class="card">
-            <div class="cell-main">
-              <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(co.name))}</span>
-              <div>
-                <div style="font-weight:700;font-size:15px">${esc(co.name)}</div>
-                <div class="cell-sub">${esc(co.domain)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div class="cell-main">
+                <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(co.name))}</span>
+                <div>
+                  <div style="font-weight:700;font-size:15px">${esc(co.name)}</div>
+                  <div class="cell-sub">${esc(co.domain || '—')}</div>
+                </div>
               </div>
+              ${ui.editingCompany ? '' : `<button type="button" class="btn btn-sm" id="edit-company-btn">Edit</button>`}
             </div>
-            <div class="prop-list">
-              <div class="prop-item"><span class="prop-label">Industry</span><span class="prop-val">${esc(co.industry)}</span></div>
-              <div class="prop-item"><span class="prop-label">Size</span><span class="prop-val">${esc(co.size)}</span></div>
-              <div class="prop-item"><span class="prop-label">Location</span><span class="prop-val">${esc(co.location)}</span></div>
-              <div class="prop-item"><span class="prop-label">Annual value</span><span class="prop-val">${fmtMoney(co.arr)}</span></div>
-            </div>
+            ${ui.editingCompany ? `
+              <form class="inline-edit-form" id="edit-company-form" data-company-id="${esc(co.id)}">
+                <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
+                <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
+                <div class="field"><label>Domain</label><input name="domain" value="${esc(co.domain || '')}"></div>
+                <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
+                <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
+                <div class="field"><label>Annual value ($)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
+                <div class="inline-edit-actions">
+                  <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
+                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                </div>
+              </form>
+            ` : `
+              <div class="prop-list">
+                <div class="prop-item"><span class="prop-label">Industry</span><span class="prop-val">${esc(co.industry || '—')}</span></div>
+                <div class="prop-item"><span class="prop-label">Domain</span><span class="prop-val">${esc(co.domain || '—')}</span></div>
+                <div class="prop-item"><span class="prop-label">Workspace line</span><span class="prop-val">${esc(co.workspaceLine || '—')}</span></div>
+                <div class="prop-item"><span class="prop-label">Size</span><span class="prop-val">${esc(co.size || '—')}</span></div>
+                <div class="prop-item"><span class="prop-label">Location</span><span class="prop-val">${esc(co.location || '—')}</span></div>
+                <div class="prop-item"><span class="prop-label">Annual value</span><span class="prop-val">${fmtMoney(co.arr)}</span></div>
+              </div>
+            `}
           </section>
 
           <section class="card">
@@ -1037,6 +1252,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   }
 
   function render() {
+    hideChartTooltip();
     const unread = db.activities.filter((a) => a.unhandled).length;
     const badge = document.getElementById('inbox-badge');
     badge.textContent = String(unread);
@@ -1072,6 +1288,33 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       view.innerHTML = renderInbox();
     }
   }
+
+  // Floating Chart Tooltip
+  const chartTipEl = document.getElementById('chart-tooltip');
+  function showChartTooltip(text, clientX, clientY) {
+    if (!chartTipEl || !text) return;
+    chartTipEl.textContent = text;
+    chartTipEl.classList.add('open');
+    const pad = 12;
+    const w = chartTipEl.offsetWidth || 180;
+    const h = chartTipEl.offsetHeight || 30;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, clientX + pad));
+    const top = Math.max(8, clientY - h - 12);
+    chartTipEl.style.left = left + 'px';
+    chartTipEl.style.top = top + 'px';
+  }
+  function hideChartTooltip() {
+    if (chartTipEl) chartTipEl.classList.remove('open');
+  }
+  document.addEventListener('mousemove', (e) => {
+    const hit = e.target && e.target.closest ? e.target.closest('[data-chart-tip]') : null;
+    if (hit && hit.dataset.chartTip) {
+      showChartTooltip(hit.dataset.chartTip, e.clientX, e.clientY);
+    } else {
+      hideChartTooltip();
+    }
+  });
+  document.addEventListener('mouseleave', hideChartTooltip);
 
   // Modals
   function openNewContactModal() {
@@ -1118,6 +1361,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
         <div class="field"><label>Company name</label><input name="name" required placeholder="Orion Robotics"></div>
         <div class="field"><label>Domain</label><input name="domain" required placeholder="orionrobotics.io"></div>
         <div class="field"><label>Industry</label><input name="industry" required placeholder="Automation"></div>
+        <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 415-555-0100"></div>
         <div class="field"><label>Location</label><input name="location" placeholder="San Francisco"></div>
         <div class="field"><label>Annual value (USD)</label><input name="arr" type="number" min="0" value="40000"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
@@ -1140,7 +1384,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       e.stopPropagation();
       const rect = popBtn.getBoundingClientRect();
       if (popBtn.dataset.popover === 'cloud') {
-        pop.innerHTML = '<strong>Cloud Computer</strong>Your CRM runs privately on your Kybernos Cloud Computer with local browser persistence.';
+        pop.innerHTML = '<strong>Cloud Computer</strong>Your CRM runs privately on your Kybernos workspace and syncs live with Kaby.';
       } else {
         pop.innerHTML = '<strong>Approval-gated actions</strong>Kaby drafts calls, SMS, and emails for you — nothing is sent externally without your explicit approval.';
       }
@@ -1158,6 +1402,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       ui.page = navBtn.dataset.page;
       ui.recordType = null;
       ui.recordId = null;
+      ui.editingContact = false;
+      ui.editingCompany = false;
       document.getElementById('sidebar').classList.remove('open');
       render();
       return;
@@ -1189,9 +1435,16 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       stopAudio();
       ui.recordType = null;
       ui.recordId = null;
+      ui.editingContact = false;
+      ui.editingCompany = false;
       render();
       return;
     }
+
+    if (e.target.id === 'edit-contact-btn') { ui.editingContact = true; render(); return; }
+    if (e.target.id === 'cancel-edit-contact') { ui.editingContact = false; render(); return; }
+    if (e.target.id === 'edit-company-btn') { ui.editingCompany = true; render(); return; }
+    if (e.target.id === 'cancel-edit-company') { ui.editingCompany = false; render(); return; }
 
     const cfilter = e.target.closest('[data-cfilter]');
     if (cfilter) { ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
@@ -1230,9 +1483,14 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       const act = db.activities.find((a) => a.id === resolveBtn.dataset.resolveInbox);
       if (act) {
         act.unhandled = false;
-        saveState();
+        if (act.contactId) {
+          const stillUnhandled = db.activities.some((a) => a.contactId === act.contactId && a.unhandled);
+          const ct = contactById(act.contactId);
+          if (ct) ct.needsAction = stillUnhandled;
+        }
         showToast('Marked as handled.');
         render();
+        void syncMutation('crm:markActivity', { id: act.id, unhandled: false });
       }
       return;
     }
@@ -1244,6 +1502,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       ui.page = 'companies';
       ui.recordType = 'company';
       ui.recordId = openCo.dataset.openCompany;
+      ui.editingCompany = false;
       render();
       return;
     }
@@ -1255,6 +1514,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       ui.page = 'contacts';
       ui.recordType = 'contact';
       ui.recordId = openCt.dataset.openContact;
+      ui.editingContact = false;
       render();
       return;
     }
@@ -1284,12 +1544,36 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
         lastTouch: 'Just now'
       };
       db.contacts.unshift(item);
-      saveState();
       closeModal();
       ui.page = 'contacts';
       ui.recordType = null;
       showToast('Contact created: ' + item.name);
       render();
+      void syncMutation('crm:saveContact', { ...item, _isNew: true });
+      return;
+    }
+    if (e.target.id === 'edit-contact-form') {
+      e.preventDefault();
+      const id = e.target.dataset.contactId;
+      const ct = contactById(id);
+      if (!ct) return;
+      const fd = new FormData(e.target);
+      const patch = {
+        id,
+        name: String(fd.get('name') || ct.name).trim(),
+        role: String(fd.get('role') || '').trim(),
+        companyId: String(fd.get('companyId') || ''),
+        email: String(fd.get('email') || '').trim(),
+        phone: String(fd.get('phone') || '').trim(),
+        stage: String(fd.get('stage') || ct.stage),
+        dealValue: Math.max(0, Number(fd.get('dealValue') || 0)),
+        agent: String(fd.get('agent') || 'Kaby Sales').trim()
+      };
+      Object.assign(ct, patch);
+      ui.editingContact = false;
+      showToast('Contact updated: ' + ct.name);
+      render();
+      void syncMutation('crm:saveContact', patch);
       return;
     }
     if (e.target.id === 'new-company-form') {
@@ -1300,17 +1584,40 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
         name: String(fd.get('name') || '').trim(),
         domain: String(fd.get('domain') || '').trim(),
         industry: String(fd.get('industry') || 'Software').trim(),
+        workspaceLine: String(fd.get('workspaceLine') || '').trim(),
         size: '25 people',
         location: String(fd.get('location') || 'Remote').trim(),
         arr: Number(fd.get('arr') || 0)
       };
       db.companies.unshift(item);
-      saveState();
       closeModal();
       ui.page = 'companies';
       ui.recordType = null;
       showToast('Company created: ' + item.name);
       render();
+      void syncMutation('crm:saveCompany', { ...item, _isNew: true });
+      return;
+    }
+    if (e.target.id === 'edit-company-form') {
+      e.preventDefault();
+      const id = e.target.dataset.companyId;
+      const co = companyById(id);
+      if (!co) return;
+      const fd = new FormData(e.target);
+      const patch = {
+        id,
+        name: String(fd.get('name') || co.name).trim(),
+        industry: String(fd.get('industry') || '').trim(),
+        domain: String(fd.get('domain') || '').trim(),
+        workspaceLine: String(fd.get('workspaceLine') || '').trim(),
+        location: String(fd.get('location') || '').trim(),
+        arr: Math.max(0, Number(fd.get('arr') || 0))
+      };
+      Object.assign(co, patch);
+      ui.editingCompany = false;
+      showToast('Company updated: ' + co.name);
+      render();
+      void syncMutation('crm:saveCompany', patch);
       return;
     }
     if (e.target.id === 'add-note-form') {
@@ -1318,25 +1625,29 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       const ta = document.getElementById('note-text');
       const text = ta ? ta.value.trim() : '';
       if (!text) return;
-      db.activities.unshift({
+      const act = {
         id: 'act_' + Date.now(),
         contactId: e.target.dataset.contactId,
         companyId: e.target.dataset.companyId,
         type: 'note',
         direction: 'Internal',
         time: 'Just now',
+        createdAt: new Date().toISOString(),
         body: text,
         summary: '',
         unhandled: false
-      });
-      saveState();
+      };
+      db.activities.unshift(act);
       showToast('Note added to timeline.');
       render();
+      void syncMutation('crm:addActivity', act);
     }
   });
 
   initTheme();
+  updateSyncBadge();
   render();
+  void initLiveSync();
 })();
 </script>
 </body>

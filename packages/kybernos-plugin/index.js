@@ -45,6 +45,8 @@ import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acc
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
 import { handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
+import { handleCrmRequest, registerCrmTools } from './crm-store.mjs'
+import { registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
 // Three modules of other batches (the static gate, the trial and its proof, the initiative queue). NAMESPACE imports and
@@ -3072,6 +3074,17 @@ function boot(ctx) {
       return kbPinnedAppsFileSync()
     }
     try { registerPinnedAppsTools(ctx, kbPinnedAppsFileSync()) } catch (e) { /* never stop DSH from starting */ }
+    const kbCrmFileSync = () => {
+      if (typeof process !== 'undefined' && process.env !== undefined && typeof process.env.HOME === 'string' && process.env.HOME.length > 0) return joinPath(joinPath(process.env.HOME, '.dsh'), 'kybernos/crm-data.json')
+      return joinPath(pluginDir, '/../.dsh/kybernos/crm-data.json')
+    }
+    const kbCrmFileOf = async () => {
+      const home = await dshHome()
+      if (home !== null && home.length > 0) return joinPath(home, 'kybernos/crm-data.json')
+      return kbCrmFileSync()
+    }
+    try { registerCrmTools(ctx, kbCrmFileSync()) } catch (e) { /* never stop DSH from starting */ }
+    try { registerAssetsTools(ctx, { dshHome: dshHomeSync() }) } catch (e) { /* never stop DSH from starting */ }
     // The store logic (corrupt-file refusal, serialized writes, no-op skipping) lives in the
     // tested core block; this is only the file access it is given.
     const kbTasksStore = kbMakeTaskStore({
@@ -13253,6 +13266,34 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps/', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
+      // ── Shared CRM store: GET /kybernos/crm/data, POST/PATCH/DELETE contacts, companies, activities ──
+      const kbCrmHandler = async (req, res) => {
+        if (req.method !== 'GET') {
+          if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+          const refused = await kbTasksRefused(req)
+          if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+        }
+        let body = null
+        if (req.method === 'POST' || req.method === 'PATCH') {
+          try { body = await readJsonBody(req, 65536) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        }
+        try {
+          const filePath = await kbCrmFileOf()
+          const pathname = new URL(req.url || '/kybernos/crm/data', 'http://localhost').pathname
+          const answer = handleCrmRequest(filePath, req.method, pathname, body)
+          sendJson(res, answer.status, answer.body)
+        } catch (e) {
+          try { console.error('[kybers] crm route:', errText(e)) } catch (e2) { /* console unavailable */ }
+          sendJson(res, 500, { ok: false, error: 'internal error' })
+        }
+      }
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/data', handler: kbCrmHandler }), 'kybernos: route crm data')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/contacts', handler: kbCrmHandler }), 'kybernos: route crm contacts')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/contacts/', handler: kbCrmHandler }), 'kybernos: route crm contact item')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/companies', handler: kbCrmHandler }), 'kybernos: route crm companies')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/companies/', handler: kbCrmHandler }), 'kybernos: route crm company item')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/activities', handler: kbCrmHandler }), 'kybernos: route crm activities')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/activities/', handler: kbCrmHandler }), 'kybernos: route crm activity item')
       // ── An automation published to this computer from the person's laptop: POST /kybernos/tasks/apply ───────────────────────────────────
       // Only the computer's own reporter calls it, on the loopback, with the token it keeps in <dsh home>/kybernos/apply-token (0600, made by the reporter:
       // a laptop has no such file, so the route refuses everything there). The same origin rule as the other task routes; the signed browser session is not

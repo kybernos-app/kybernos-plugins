@@ -15862,6 +15862,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [reloadKey, setReloadKey] = React.useState(0)
         const [localHtml, setLocalHtml] = React.useState(null)
         const [loadErr, setLoadErr] = React.useState('')
+        const frameRef = React.useRef(null)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
         const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0
@@ -15875,10 +15876,73 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             .catch((e) => { if (alive) setLoadErr(String(e && e.message ? e.message : 'Failed to load')) })
           return () => { alive = false }
         }, [isLocalRaw, safeUrl, reloadKey])
+        React.useEffect(() => {
+          const onMsg = (ev) => {
+            try {
+              const win = frameRef.current && frameRef.current.contentWindow
+              if (!win || ev.source !== win) return
+              const msg = ev.data
+              if (!msg || typeof msg !== 'object' || msg.type !== 'kb-crm-req') return
+              const reqId = msg.reqId
+              const action = String(msg.action || '')
+              const payload = msg.payload && typeof msg.payload === 'object' ? msg.payload : {}
+              const reply = (ok, data, error) => {
+                try { win.postMessage({ type: 'kb-crm-res', reqId, ok, data, error }, '*') } catch (e2) { /* frame closed */ }
+              }
+              let url = ''
+              let method = 'GET'
+              let body = null
+              if (action === 'crm:load') {
+                url = '/kybernos/crm/data'; method = 'GET'
+              } else if (action === 'crm:saveContact') {
+                if (payload.id && payload._isNew !== true) {
+                  url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
+                } else {
+                  url = '/kybernos/crm/contacts'; method = 'POST'; body = payload
+                }
+              } else if (action === 'crm:deleteContact') {
+                url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id || '')); method = 'DELETE'
+              } else if (action === 'crm:saveCompany') {
+                if (payload.id && payload._isNew !== true) {
+                  url = '/kybernos/crm/companies/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
+                } else {
+                  url = '/kybernos/crm/companies'; method = 'POST'; body = payload
+                }
+              } else if (action === 'crm:addActivity') {
+                url = '/kybernos/crm/activities'; method = 'POST'; body = payload
+              } else if (action === 'crm:markActivity') {
+                url = '/kybernos/crm/activities/' + encodeURIComponent(String(payload.id || '')); method = 'PATCH'; body = payload
+              } else {
+                reply(false, null, 'unknown_action')
+                return
+              }
+              const init = { method, credentials: 'same-origin', headers: { accept: 'application/json' } }
+              if (body !== null) {
+                init.headers['content-type'] = 'application/json'
+                init.body = JSON.stringify(body)
+              }
+              fetch(url, init)
+                .then((r) => r.json().catch(() => ({ ok: false, error: 'bad_json' })).then((j) => ({ ok: r.ok && j && j.ok !== false, data: j, status: r.status })))
+                .then((out) => reply(out.ok, out.data, out.ok ? null : (out.data && out.data.error) || ('http_' + String(out.status))))
+                .catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
+            } catch (e) { /* never break host UI */ }
+          }
+          window.addEventListener('message', onMsg)
+          return () => window.removeEventListener('message', onMsg)
+        }, [])
         if (!app || !safeUrl) {
           return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, 'Pinned app not found.')
         }
         const domain = kbPinnedDomainOf(safeUrl)
+        const openLocalInNewTab = () => {
+          try {
+            if (localHtml === null) return
+            const blob = new Blob([localHtml], { type: 'text/html;charset=utf-8' })
+            const blobUrl = URL.createObjectURL(blob)
+            window.open(blobUrl, '_blank', 'noopener,noreferrer')
+            setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
+          } catch (e) { /* ignore popup errors */ }
+        }
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
@@ -15894,13 +15958,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 'aria-label': 'Reload',
                 onClick: () => setReloadKey((k) => k + 1)
               }, 'Reload'),
-              h('a', {
-                href: safeUrl,
-                target: '_blank',
-                rel: 'noopener noreferrer',
-                className: 'kb-pin-topbtn',
-                'data-kb': 'pinned-app-open'
-              }, 'Open in new tab ↗'),
+              isLocalRaw
+                ? h('button', {
+                  type: 'button',
+                  className: 'kb-pin-topbtn',
+                  'data-kb': 'pinned-app-open',
+                  disabled: localHtml === null,
+                  onClick: openLocalInNewTab
+                }, 'Open in new tab ↗')
+                : h('a', {
+                  href: safeUrl,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  className: 'kb-pin-topbtn',
+                  'data-kb': 'pinned-app-open'
+                }, 'Open in new tab ↗'),
               h('button', {
                 type: 'button',
                 className: 'kb-pin-topbtn',
@@ -15913,6 +15985,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               : localHtml === null
                 ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, 'Loading preview…')
                 : h('iframe', {
+                  ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
                   srcDoc: localHtml,
@@ -15920,6 +15993,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   sandbox: 'allow-scripts allow-forms allow-popups'
                 }))
             : h('iframe', {
+              ref: frameRef,
               key: app.id + ':' + String(reloadKey),
               className: 'kb-pin-frame',
               src: safeUrl,
