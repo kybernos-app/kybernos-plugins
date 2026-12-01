@@ -37,6 +37,7 @@ import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync,
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readDbTemplate } from './themes-shipped.mjs'
+import { validatePinnedApp } from './pinned-apps.mjs'
 
 export const CATALOGUE_KIND = 'kybernos-plugin-catalogue'
 export const CATALOGUE_SCHEMA = 1
@@ -695,7 +696,11 @@ export function handleThemes (store, request, ports) {
       // What the folder holds, so the page can show it before anything is installed (`null` when it is not shaped like one of ours)
       let preview = null
       try { preview = typeof p.preview === 'function' ? p.preview(folder) : null } catch (e) { preview = null }
-      return answer(200, { ok: true, stage: { id, version: text(manifest.version), name: plain(manifest.name) ? manifest.name : null, level, path: folder }, preview: plain(preview) ? preview : null })
+      const extras = parseThemeExtras(manifest)
+      const stage = { id, version: text(manifest.version), name: plain(manifest.name) ? manifest.name : null, level, path: folder }
+      if (extras.sidebarApps.length > 0) stage.sidebarApps = extras.sidebarApps
+      if (extras.initPrompt !== null) stage.initPrompt = extras.initPrompt
+      return answer(200, { ok: true, stage, preview: plain(preview) ? preview : null })
     }
     if (action === 'plan') {
       const id = text(body.id) ?? ''
@@ -864,6 +869,34 @@ export async function fetchCatalogueSources (sources, opts = {}) {
  * An archive the verified entry points at, under the import bound: `{ ok: true, bytes }` or `{ ok: false, error }` (`download`,
  * `size`). The URL is the one the signed catalogue carries, never one the page sent; `verifyArchive` still hashes these bytes.
  */
+/**
+ * Optionally parses `sidebarApps` and `initPrompt` from a theme manifest (plugin.json).
+ * Invalid entries are silently skipped so existing themes never break.
+ */
+export function parseThemeExtras (manifest) {
+  const sidebarApps = []
+  let initPrompt = null
+  if (!plain(manifest)) return { sidebarApps, initPrompt }
+  if (Array.isArray(manifest.sidebarApps)) {
+    for (const item of manifest.sidebarApps) {
+      const res = validatePinnedApp(item, { defaultPinnedBy: 'theme' })
+      if (res.ok === true) {
+        const clean = { title: res.app.title, url: res.app.url, source: res.app.source, pinnedBy: 'theme' }
+        if (res.app.icon !== undefined) clean.icon = res.app.icon
+        sidebarApps.push(clean)
+      }
+      if (sidebarApps.length >= 20) break
+    }
+  }
+  if (typeof manifest.initPrompt === 'string') {
+    const trimmed = manifest.initPrompt.trim()
+    if (trimmed !== '' && trimmed.length <= 4000) {
+      initPrompt = trimmed
+    }
+  }
+  return { sidebarApps, initPrompt }
+}
+
 export async function fetchArchiveBytes (url, opts = {}) {
   const fetchImpl = typeof opts.fetch === 'function' ? opts.fetch : fetch
   const timeout = Number.isInteger(opts.timeoutMs) ? opts.timeoutMs : ARCHIVE_TIMEOUT_MS

@@ -147,6 +147,7 @@ window.__ModuleLoader__.load({
         planChoose: 'Choisir une formule',
         profCompte: 'Compte',
         profParrain: 'Parrainage',
+        profAssets: 'Ressources',
         profApparence: 'Clair ou sombre',
         menuDisplay: 'Thème',
         menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
@@ -881,6 +882,7 @@ window.__ModuleLoader__.load({
         planChoose: 'Choose a plan',
         profCompte: 'Account',
         profParrain: 'Referral',
+        profAssets: 'Assets',
         profApparence: 'Light or dark',
         menuDisplay: 'Theme',
         menuThemeRefused: 'The theme did not change. Try again.',
@@ -5304,6 +5306,10 @@ ${PADLOCK_CSS}
               typeof props.onSubscription === 'function' && card.team !== true ? entree('subscription', h(CardIcon, { size: 18 }), t('suTitle'), props.onSubscription) : null,
               entree('account', h(UserIcon, { size: 18 }), t('profCompte'), props.onAccount),
               entree('referral', h(GiftMenuIcon, { size: 18 }), t('profParrain'), props.onReferral, { amber: true })),
+            typeof props.onAssets === 'function'
+              ? h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-assets' },
+                entree('assets', h(GlobeIcon, { size: 18 }), t('profAssets'), props.onAssets, { ext: true }))
+              : null,
             // What is the account's (Account, Referral) stops here; what is the app's (Appearance, Settings) starts below the rule.
             h('div', { className: 'kbfp-msep' }),
             // Appearance is a CONTROL, not a page of the account: it gets its own block, between the account and the console.
@@ -6052,6 +6058,14 @@ ${PADLOCK_CSS}
                   },
                   onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview'),
                   onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral'),
+                  onAssets: (() => {
+                    try {
+                      const srv = state !== null && typeof state === 'object' ? (state.server || state.serverUrl || state.webUrl || '') : ''
+                      if (typeof srv !== 'string' || srv.trim() === '') return undefined
+                      const href = srv.trim().replace(/\/+$/, '') + '/account#phone'
+                      return () => { try { setMenuOpen(false); openTab(href) } catch (e) { /* safe fallback */ } }
+                    } catch (e) { return undefined }
+                  })(),
                   onUsage: () => { setMenuOpen(false); ouvrirReglagesCompte('Usage', 'kybernos-usage') },
                   onUpgrade: () => { setMenuOpen(false); openOffers('offers') },
                   onSpace: ouvrirAppli('plan'),
