@@ -15594,15 +15594,22 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           '.kb-pin-act:hover{opacity:1;background:rgba(128,128,128,.18)}',
           '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
           '.kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}',
-          '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}',
-          '.kb-pin-modal{width:100%;max-width:440px;background:var(--kb-surface,#1c1c1e);color:var(--kb-ink,#f5f5f7);border:1px solid rgba(128,128,128,.24);border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.35)}',
+          '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.45));display:flex;align-items:center;justify-content:center;padding:16px}',
+          '.kb-pin-modal{width:100%;max-width:440px;background:var(--dsw-alias-bg-layer-1,var(--kb-surface,#fff));color:var(--dsw-alias-fg,var(--kb-ink,inherit));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.28)}',
           '.kb-pin-tabs{display:flex;gap:6px;margin:12px 0}',
-          '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.24);background:transparent;color:inherit;font-size:12.5px;cursor:pointer}',
-          '.kb-pin-tab.active{background:var(--kb-accent,#2563eb);color:#fff;border-color:transparent}',
-          '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font-size:13px}',
-          '.kb-pin-canvas{display:flex;flex-direction:column;height:100%;width:100%;min-height:0}',
-          '.kb-pin-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(128,128,128,.2);font-size:13px;flex-shrink:0}',
-          '.kb-pin-frame{flex:1;width:100%;height:100%;border:0;background:#fff}'
+          '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:12.5px;cursor:pointer;transition:background .15s ease}',
+          '.kb-pin-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}',
+          '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:#fff;border-color:transparent}',
+          '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px}',
+          '.kb-pin-canvas{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--dsw-alias-bg-base,transparent)}',
+          '.kb-pin-topbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px;box-sizing:border-box}',
+          '.kb-pin-topbar-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;overflow:hidden}',
+          '.kb-pin-topbar-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.kb-pin-pill{flex-shrink:0;padding:2px 8px;border-radius:999px;font-size:11.5px;line-height:1.4;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.12));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18));max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.kb-pin-topbar-right{flex-shrink:0;display:flex;align-items:center;gap:8px}',
+          '.kb-pin-topbtn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-fg,inherit);font:inherit;font-size:12px;line-height:1.3;text-decoration:none;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s ease}',
+          '.kb-pin-topbtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}',
+          '.kb-pin-frame{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;background:var(--dsw-alias-bg-base,#fff);display:block}'
         ].join('\n')
         document.head.appendChild(st)
       } catch (e) { /* headless or no document */ }
@@ -15719,26 +15726,43 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       try {
         kbPinnedEnsureCss()
         const apps = useKbPinnedApps()
+        const [reloadKey, setReloadKey] = React.useState(0)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
         if (!app || !safeUrl) {
           return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, 'Pinned app not found.')
         }
+        const domain = kbPinnedDomainOf(safeUrl)
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
-              h('strong', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, app.title),
-              h('span', { style: { opacity: 0.6, fontSize: '12px' } }, kbPinnedDomainOf(safeUrl))),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 } },
+            h('div', { className: 'kb-pin-topbar-left' },
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
+              domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
+            h('div', { className: 'kb-pin-topbar-right' },
+              h('button', {
+                type: 'button',
+                className: 'kb-pin-topbtn',
+                'data-kb': 'pinned-app-reload',
+                title: 'Reload',
+                'aria-label': 'Reload',
+                onClick: () => setReloadKey((k) => k + 1)
+              }, 'Reload'),
               h('a', {
-                href: safeUrl, target: '_blank', rel: 'noopener noreferrer',
-                style: { color: 'inherit', textDecoration: 'none', fontSize: '12.5px', opacity: 0.85 }
+                href: safeUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                className: 'kb-pin-topbtn',
+                'data-kb': 'pinned-app-open'
               }, 'Open in new tab ↗'),
               h('button', {
-                type: 'button', className: 'kb-pin-act', style: { opacity: 0.9 },
+                type: 'button',
+                className: 'kb-pin-topbtn',
+                'data-kb': 'pinned-app-unpin',
                 onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
               }, 'Unpin'))),
           h('iframe', {
+            key: app.id + ':' + String(reloadKey),
             className: 'kb-pin-frame',
             src: safeUrl,
             title: app.title,
