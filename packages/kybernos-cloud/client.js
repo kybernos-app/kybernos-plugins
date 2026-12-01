@@ -5305,8 +5305,11 @@ ${PADLOCK_CSS}
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-account' },
               typeof props.onSubscription === 'function' && card.team !== true ? entree('subscription', h(CardIcon, { size: 18 }), t('suTitle'), props.onSubscription) : null,
               entree('account', h(UserIcon, { size: 18 }), t('profCompte'), props.onAccount),
-              entree('referral', h(GiftMenuIcon, { size: 18 }), t('profParrain'), props.onReferral, { amber: true }),
-              typeof props.onAssets === 'function' ? entree('assets', h(GlobeIcon, { size: 18 }), t('profAssets'), props.onAssets, { ext: true }) : null),
+              entree('referral', h(GiftMenuIcon, { size: 18 }), t('profParrain'), props.onReferral, { amber: true })),
+            typeof props.onAssets === 'function'
+              ? h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-assets' },
+                entree('assets', h(GlobeIcon, { size: 18 }), t('profAssets'), props.onAssets, { ext: true }))
+              : null,
             // What is the account's (Account, Referral) stops here; what is the app's (Appearance, Settings) starts below the rule.
             h('div', { className: 'kbfp-msep' }),
             // Appearance is a CONTROL, not a page of the account: it gets its own block, between the account and the console.

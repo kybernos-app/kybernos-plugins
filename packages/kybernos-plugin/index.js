@@ -13232,7 +13232,10 @@ function boot(ctx) {
       } }), 'kybernos: route tasks')
       // ── Sidebar pinned apps: GET/POST /kybernos/pinned-apps, DELETE /kybernos/pinned-apps/:id ──────────
       const kbPinnedAppsHandler = async (req, res) => {
-        if (req.method !== 'GET' && sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (req.method !== 'GET') {
+          if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+          if (await kbTasksAuthorized(req) !== true) return sendJson(res, 401, { ok: false, error: 'sign-in required' })
+        }
         let body = null
         if (req.method === 'POST') {
           try { body = await readJsonBody(req, 32768) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
