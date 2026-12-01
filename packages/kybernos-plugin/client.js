@@ -15599,9 +15599,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           '.kb-pin-tabs{display:flex;gap:6px;margin:12px 0}',
           '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:12.5px;cursor:pointer;transition:background .15s ease}',
           '.kb-pin-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}',
-          '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:#fff;border-color:transparent}',
+          '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:var(--dsw-alias-label-primary-inverted,#111111);font-weight:600;border-color:transparent}',
           '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px}',
-          '.kb-pin-canvas{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--dsw-alias-bg-base,transparent)}',
+          '.kb-pin-canvas{display:flex;flex-direction:column;width:100%;height:100vh;min-height:0;box-sizing:border-box;background:var(--dsw-alias-bg-base,transparent)}',
           '.kb-pin-topbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px;box-sizing:border-box}',
           '.kb-pin-topbar-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;overflow:hidden}',
           '.kb-pin-topbar-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -15727,8 +15727,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbPinnedEnsureCss()
         const apps = useKbPinnedApps()
         const [reloadKey, setReloadKey] = React.useState(0)
+        const [localHtml, setLocalHtml] = React.useState(null)
+        const [loadErr, setLoadErr] = React.useState('')
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0
+        React.useEffect(() => {
+          if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
+          let alive = true
+          setLocalHtml(null); setLoadErr('')
+          fetch(safeUrl, { credentials: 'same-origin' })
+            .then((r) => { if (!r.ok) throw new Error('HTTP ' + String(r.status)); return r.text() })
+            .then((txt) => { if (alive) setLocalHtml(txt) })
+            .catch((e) => { if (alive) setLoadErr(String(e && e.message ? e.message : 'Failed to load')) })
+          return () => { alive = false }
+        }, [isLocalRaw, safeUrl, reloadKey])
         if (!app || !safeUrl) {
           return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, 'Pinned app not found.')
         }
@@ -15761,13 +15774,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 'data-kb': 'pinned-app-unpin',
                 onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
               }, 'Unpin'))),
-          h('iframe', {
-            key: app.id + ':' + String(reloadKey),
-            className: 'kb-pin-frame',
-            src: safeUrl,
-            title: app.title,
-            sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
-          }))
+          isLocalRaw
+            ? (loadErr
+              ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, 'Could not load creation preview: ' + loadErr)
+              : localHtml === null
+                ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, 'Loading preview…')
+                : h('iframe', {
+                  key: app.id + ':' + String(reloadKey),
+                  className: 'kb-pin-frame',
+                  srcDoc: localHtml,
+                  title: app.title,
+                  sandbox: 'allow-scripts allow-forms allow-popups'
+                }))
+            : h('iframe', {
+              key: app.id + ':' + String(reloadKey),
+              className: 'kb-pin-frame',
+              src: safeUrl,
+              title: app.title,
+              sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
+            }))
       } catch (e) { return null }
     }
     // ── colonne 1 : navigation Kybernos ───────────────────────────────────
