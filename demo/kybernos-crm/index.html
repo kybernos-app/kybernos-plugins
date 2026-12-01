@@ -484,7 +484,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
   // Theme
   function initTheme() {
-    const saved = localStorage.getItem(THEME_KEY);
+    let saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     applyTheme(saved || (prefersDark ? 'dark' : 'light'));
   }
