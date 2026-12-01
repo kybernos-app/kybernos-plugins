@@ -2,6 +2,7 @@
 //   · test_call_meta.py  — who a call is with, what is worth saying aloud, the speech poll. Standard library only.
 //   · test_call_voice.py — which voice a call asks the app's voice engine for, the request, the decoding (PyAV).
 //   · test_call_stt.py   — listening through the host (a model of the user's provider, or the app's dictation). Standard library only.
+//   · test_call_face.py  — which face a call starts, against stand-ins with the plugins' signatures. Standard library only.
 //   · test_call_agent.py — who answers (the session or the small model), the loop that speaks the session's
 //     replies, and the voice adapter against a fake engine. They need livekit-agents / PyAV, so those tests are
 //     skipped where that is not installed (CI); on a machine with the worker's venv they run for real:
@@ -20,7 +21,7 @@ if (python === undefined) { console.log('SKIPPED: the kybernos-call agent (pytho
 
 let ran = 0
 let skipped = 0
-for (const file of ['test_call_meta.py', 'test_call_voice.py', 'test_call_stt.py', 'test_call_agent.py']) {
+for (const file of ['test_call_meta.py', 'test_call_voice.py', 'test_call_stt.py', 'test_call_face.py', 'test_call_agent.py']) {
   const run = spawnSync(python, ['-B', file], { cwd: agentDir, encoding: 'utf8', env })
   if (run.status !== 0) {
     process.stdout.write(String(run.stdout))

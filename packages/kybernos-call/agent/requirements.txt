@@ -1,1 +1,1 @@
-livekit-agents[groq,silero,liveavatar]==1.8.3
+livekit-agents[groq,silero,liveavatar,anam]==1.8.3

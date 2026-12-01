@@ -112,11 +112,8 @@ export const PROVIDERS = Object.freeze([
       secret('LIVEAVATAR_API_KEY', 'Clé API', 'API key'),
       { kind: 'env', name: 'LIVEAVATAR_AVATAR_ID', label: t('Identifiant du visage', 'Avatar ID'), avatars: true, required: true },
       { kind: 'switch', name: 'LIVEAVATAR_SANDBOX', label: t('Mode test gratuit (sandbox) : un seul visage, sessions courtes', 'Free test mode (sandbox): one face, short sessions') }] },
-  { id: 'anam', cost: 16, slot: 'face', available: true, source: 'key', tags: ['online', 'photo'], customPhoto: true, perCallAvatarId: true, url: 'https://anam.ai',
-    name: t('Anam', 'Anam'), price: t('0,16 $ la minute', '$0.16 per minute'), note: t('Un visage à partir d’une photo. Gratuit : 30 minutes par mois et 1 avatar perso.', 'A face from a photo. Free: 30 minutes a month and 1 custom avatar.'),
-    fields: [
-      secret('ANAM_API_KEY', 'Clé API', 'API key'),
-      { kind: 'env', name: 'ANAM_AVATAR_ID', label: t('Identifiant du visage (par défaut)', 'Default avatar ID') }] },
+  { id: 'anam', cost: 16, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://anam.ai',
+    name: t('Anam', 'Anam'), price: t('0,16 $ la minute', '$0.16 per minute'), note: t('Un visage à partir d’une photo. Gratuit : 30 minutes par mois et 1 avatar perso.', 'A face from a photo. Free: 30 minutes a month and 1 custom avatar.'), fields: [] },
   { id: 'simli', cost: 5, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://app.simli.com',
     name: t('Simli', 'Simli'), price: t('Environ 0,05 $ la minute', 'About $0.05 per minute'), note: t('Visage à partir d’une photo, créé sur app.simli.com.', 'Face from a photo, created on app.simli.com.'), fields: [] },
 

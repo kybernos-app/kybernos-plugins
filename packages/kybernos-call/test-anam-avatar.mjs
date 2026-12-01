@@ -1,5 +1,6 @@
-// kybernos-call: unit tests for the Anam custom photo avatar adapter and host wiring.
-// All HTTP calls use an injected fake fetchImpl; no external API is ever contacted.
+// kybernos-call: unit tests for the Anam custom photo avatar adapter and the face a call asks for.
+// All HTTP calls use an injected fake fetchImpl that copies the public Anam documentation; no external API is ever contacted, so
+// these tests say nothing about how the real service answers.
 //
 //   node packages/kybernos-call/test-anam-avatar.mjs
 import assert from 'node:assert/strict'
@@ -12,12 +13,13 @@ import {
   MIN_PHOTO_DIMENSION,
   createPhotoAvatar,
   deletePhotoAvatar,
+  readImage,
   resolveCallAvatar,
   validateAvatarPhoto
 } from './anam-avatar.mjs'
 import { createCall } from './call-host.mjs'
 import { createStore } from './call-store.mjs'
-import { availableIds, isConfigured, providerById } from './providers.mjs'
+import { availableIds, providerById } from './providers.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -28,6 +30,14 @@ const jsonRes = (status, body) => ({
   text: async () => (body === undefined ? '' : JSON.stringify(body)),
   json: async () => body
 })
+
+const KEY = 'anam_secret_key_1234'
+const ID = '3f2b8c1e-9d4a-4f6b-8a2c-1e5d7b9a0c4f'
+const uint = (n, bytes) => { const b = Buffer.alloc(bytes); b.writeUIntBE(n, 0, bytes); return b }
+/** The first bytes of a PNG of that size: signature and IHDR. */
+const png = (width, height, extra = 0) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), uint(13, 4), Buffer.from('IHDR'), uint(width, 4), uint(height, 4), Buffer.alloc(9 + extra)])
+/** The first bytes of a JPEG of that size: SOI, an APP0 segment, then a progressive frame header. */
+const jpeg = (width, height) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x06, 1, 2, 3, 4, 0xff, 0xc2, 0x00, 0x11, 0x08]), uint(height, 2), uint(width, 2), Buffer.alloc(12), Buffer.from([0xff, 0xd9])])
 
 console.log('kybernos-call: Anam photo validation')
 {
@@ -64,196 +74,149 @@ console.log('kybernos-call: Anam photo validation')
   const emptyBytes = validateAvatarPhoto({ width: 1152, height: 1152, mimeType: 'image/png', bytes: 0, userConsentConfirmed: true })
   assert.equal(emptyBytes.ok, false)
 
+  assert.equal(MAX_PHOTO_BYTES, 4_500_000, 'the documented cap')
   const tooBig = validateAvatarPhoto({ width: 1152, height: 1152, mimeType: 'image/png', bytes: MAX_PHOTO_BYTES + 1, userConsentConfirmed: true })
   assert.equal(tooBig.ok, false)
-  ok('rejects unsupported MIME types, empty files, and oversized photos')
+  ok('rejects unsupported MIME types, empty files, and photos over 4.5 MB')
+
+  assert.deepEqual(readImage(png(1200, 1152)), { mimeType: 'image/png', width: 1200, height: 1152 })
+  assert.deepEqual(readImage(jpeg(1600, 1500)), { mimeType: 'image/jpeg', width: 1600, height: 1500 })
+  for (const junk of [Buffer.from('<html><script>x</script></html>'), Buffer.from([0xff, 0xd8, 0xff, 0xe0]), png(1200, 1200).subarray(0, 20), Buffer.alloc(0), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])]) {
+    assert.equal(readImage(junk), null)
+  }
+  ok('reads the type and size of a photo from its bytes')
 }
 
 console.log('kybernos-call: Anam createPhotoAvatar & deletePhotoAvatar')
 {
   let called = 0
-  const spyFetch = async () => { called += 1; return jsonRes(200, { id: 'should-not-run' }) }
+  const spyFetch = async () => { called += 1; return jsonRes(201, { id: ID }) }
+  const create = (over = {}) => createPhotoAvatar({ apiKey: KEY, name: 'Studio Host', photoBuffer: jpeg(1200, 1200), mimeType: 'image/jpeg', userConsentConfirmed: true, fetchImpl: spyFetch, ...over })
 
-  const refusedConsent = await createPhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    name: 'Host Portrait',
-    photoBuffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-    mimeType: 'image/jpeg',
-    userConsentConfirmed: false,
-    fetchImpl: spyFetch
-  })
-  assert.equal(refusedConsent.ok, false)
-  assert.equal(called, 0, 'never contacts API without userConsentConfirmed === true')
-
-  const missingKey = await createPhotoAvatar({
-    apiKey: '',
-    name: 'Host Portrait',
-    photoBuffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-    mimeType: 'image/jpeg',
-    userConsentConfirmed: true,
-    fetchImpl: spyFetch
-  })
-  assert.equal(missingKey.ok, false)
-  assert.equal(called, 0)
+  assert.equal((await create({ userConsentConfirmed: false })).ok, false)
+  assert.equal((await create({ apiKey: '' })).ok, false)
+  assert.equal(called, 0, 'never contacts the API without consent and a key')
   ok('refuses upload before network call when consent or API key is missing')
 
+  const refused = [
+    ['HTML declared as PNG', { photoBuffer: Buffer.from('<html>hello</html>'), mimeType: 'image/png' }],
+    ['JPEG declared as PNG', { mimeType: 'image/png' }],
+    ['too small, no size given', { photoBuffer: jpeg(800, 800) }],
+    ['not square, no size given', { photoBuffer: png(2400, 1152), mimeType: 'image/png' }],
+    ['a claimed size does not count', { photoBuffer: jpeg(100, 100), width: 2000, height: 2000 }],
+    ['over 4.5 MB', { photoBuffer: png(1200, 1200, MAX_PHOTO_BYTES), mimeType: 'image/png' }],
+    ['a name under 3 characters', { name: 'A' }],
+    ['a name over 50 characters', { name: 'x'.repeat(51) }]
+  ]
+  for (const [what, over] of refused) assert.equal((await create(over)).ok, false, what)
+  assert.equal(called, 0, 'nothing refused reaches the API')
+  ok('refuses what is not a large enough square photo, or a name Anam would refuse, before any upload')
+
   const seen = []
-  const created = await createPhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    name: 'Studio Host',
-    photoBuffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-    mimeType: 'image/jpeg',
-    width: 1200,
-    height: 1200,
-    userConsentConfirmed: true,
-    fetchImpl: async (url, init) => {
-      seen.push({ url, init })
-      return jsonRes(201, { id: 'anam-av-991' })
-    }
-  })
-  assert.equal(created.ok, true)
-  assert.equal(created.avatarId, 'anam-av-991')
-  assert.equal(created.provider, 'anam')
+  const created = await create({ fetchImpl: async (url, init) => { seen.push({ url, init }); return jsonRes(201, { id: ID }) } })
+  assert.deepEqual(created, { ok: true, avatarId: ID, provider: 'anam' })
   assert.equal(seen.length, 1)
   assert.equal(seen[0].url, ANAM_API_BASE + '/avatars')
   assert.equal(seen[0].init.method, 'POST')
-  assert.equal(seen[0].init.headers.authorization, 'Bearer anam_secret_key_1234')
-  ok('creates a custom photo avatar and returns { avatarId, provider: "anam" }')
+  assert.equal(seen[0].init.headers.authorization, 'Bearer ' + KEY)
+  assert.deepEqual([...seen[0].init.body.keys()].sort(), ['displayName', 'imageFile'])
+  assert.equal(seen[0].init.body.get('displayName'), 'Studio Host')
+  assert.equal(seen[0].init.body.get('imageFile').type, 'image/jpeg')
+  const unnamed = await create({ name: undefined, fetchImpl: async (url, init) => { seen.push({ url, init }); return jsonRes(201, { id: ID }) } })
+  assert.equal(unnamed.ok, true)
+  const defaultName = seen[1].init.body.get('displayName')
+  assert.ok(defaultName.length >= 3 && defaultName.length <= 50)
+  ok('sends displayName and imageFile, and returns { avatarId, provider: "anam" }')
 
-  const apiFail = await createPhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    name: 'Studio Host',
-    photoBuffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-    mimeType: 'image/jpeg',
-    userConsentConfirmed: true,
-    fetchImpl: async () => jsonRes(401, { message: 'invalid key' })
-  })
+  for (const body of [{}, { id: '..' }, { id: 'not-a-uuid' }, { avatarId: ID }]) assert.equal((await create({ fetchImpl: async () => jsonRes(201, body) })).ok, false, JSON.stringify(body))
+  const apiFail = await create({ fetchImpl: async () => jsonRes(401, { message: 'invalid key ' + KEY }) })
   assert.equal(apiFail.ok, false)
   assert.equal(apiFail.status, 401)
-  assert.equal(JSON.stringify(apiFail).includes('anam_secret_key_1234'), false, 'never leaks API key')
-
-  const netFail = await createPhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    name: 'Studio Host',
-    photoBuffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-    mimeType: 'image/jpeg',
-    userConsentConfirmed: true,
-    fetchImpl: async () => { throw new Error('network offline') }
-  })
+  assert.equal(JSON.stringify(apiFail).includes(KEY), false, 'never leaks API key')
+  const netFail = await create({ fetchImpl: async () => { throw new Error('network offline') } })
   assert.equal(netFail.ok, false)
   assert.match(netFail.error, /network offline/)
-  ok('handles API and network errors cleanly without leaking the API key')
+  ok('handles API and network errors cleanly, without a made-up id and without leaking the API key')
 
   const delSeen = []
-  const deleted = await deletePhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    avatarId: 'anam-av-991',
-    fetchImpl: async (url, init) => {
-      delSeen.push({ url, init })
-      return jsonRes(204)
-    }
-  })
-  assert.equal(deleted.ok, true)
-  assert.equal(deleted.deleted, true)
-  assert.equal(deleted.avatarId, 'anam-av-991')
-  assert.equal(deleted.provider, 'anam')
-  assert.equal(delSeen[0].url, ANAM_API_BASE + '/avatars/anam-av-991')
+  const record = async (url, init) => { delSeen.push({ url, init }); return jsonRes(200, { message: 'deleted' }) }
+  const deleted = await deletePhotoAvatar({ apiKey: KEY, avatarId: ID, fetchImpl: record })
+  assert.deepEqual(deleted, { ok: true, deleted: true, avatarId: ID, provider: 'anam' })
+  assert.equal(delSeen[0].url, `${ANAM_API_BASE}/avatars/${ID}?hard=true`, 'deleting a person’s photo purges it')
   assert.equal(delSeen[0].init.method, 'DELETE')
-  assert.equal(delSeen[0].init.headers.authorization, 'Bearer anam_secret_key_1234')
+  assert.equal(delSeen[0].init.headers.authorization, 'Bearer ' + KEY)
+  await deletePhotoAvatar({ apiKey: KEY, avatarId: ID, hard: false, fetchImpl: record })
+  assert.equal(delSeen[1].url, `${ANAM_API_BASE}/avatars/${ID}`)
 
-  const badId = await deletePhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    avatarId: '../other',
-    fetchImpl: spyFetch
-  })
-  assert.equal(badId.ok, false)
-  assert.equal(called, 0, 'rejects path traversal avatarId before calling fetch')
-
-  const notFound = await deletePhotoAvatar({
-    apiKey: 'anam_secret_key_1234',
-    avatarId: 'missing-id',
-    fetchImpl: async () => jsonRes(404, { message: 'not found' })
-  })
-  assert.equal(notFound.ok, false)
-  assert.equal(notFound.status, 404)
-  ok('deletes a custom photo avatar in one call and validates avatarId safely')
+  for (const avatarId of ['..', '.', '...', '../other', 'anam-av-991', '', null, ID + '/..']) {
+    assert.equal((await deletePhotoAvatar({ apiKey: KEY, avatarId, fetchImpl: spyFetch })).ok, false, String(avatarId))
+  }
+  assert.equal(called, 0, 'only a UUID ever reaches the URL')
+  const inUse = await deletePhotoAvatar({ apiKey: KEY, avatarId: ID, fetchImpl: async () => jsonRes(409, { message: 'avatar has active personas' }) })
+  assert.deepEqual([inUse.ok, inUse.status], [false, 409])
+  ok('hard-deletes by UUID only, and reports a refusal')
 }
 
 console.log('kybernos-call: resolveCallAvatar fallback logic')
 {
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'none', avatarId: 'anam-av-1', apiKey: 'key12345', budgetLow: false }),
-    { provider: 'none', avatarId: null, mode: 'voice', reason: 'voice-only' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'anam', avatarId: 'anam-av-1', apiKey: 'key12345', budgetLow: false }),
-    { provider: 'anam', avatarId: 'anam-av-1', mode: 'video', reason: 'configured' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'anam', avatarId: 'anam-av-1', apiKey: 'key12345', budgetLow: true }),
-    { provider: 'none', avatarId: null, mode: 'voice', reason: 'budget-low' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'anam', avatarId: '', apiKey: 'key12345', budgetLow: false }),
-    { provider: 'none', avatarId: null, mode: 'voice', reason: 'no-avatar' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'anam', avatarId: 'anam-av-1', apiKey: '', budgetLow: false }),
-    { provider: 'none', avatarId: null, mode: 'voice', reason: 'no-key' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'liveavatar', avatarId: 'wayne', apiKey: 'la_12345', budgetLow: true }),
-    { provider: 'none', avatarId: null, mode: 'voice', reason: 'budget-low' }
-  )
-  assert.deepEqual(
-    resolveCallAvatar({ preferredProvider: 'liveavatar', avatarId: 'wayne', apiKey: 'la_12345', budgetLow: false }),
-    { provider: 'liveavatar', avatarId: 'wayne', mode: 'video', reason: 'configured' }
-  )
-  ok('falls back cleanly to voice-only (none) when budgetLow, missing avatarId, or missing key')
+  const voice = (reason) => ({ provider: 'none', avatarId: null, mode: 'voice', reason })
+  const cases = [
+    [{ preferredProvider: 'none', avatarId: 'av-1', apiKey: 'key12345' }, voice('voice-only')],
+    [{ preferredProvider: 'anam', avatarId: 'av-1', apiKey: 'key12345' }, { provider: 'anam', avatarId: 'av-1', mode: 'video', reason: 'configured' }],
+    [{ preferredProvider: 'anam', avatarId: 'av-1', apiKey: 'key12345', budgetLow: true }, voice('budget-low')],
+    [{ preferredProvider: 'anam', avatarId: '', apiKey: 'key12345' }, voice('no-avatar')],
+    [{ preferredProvider: 'anam', avatarId: '..', apiKey: 'key12345' }, voice('no-avatar')],
+    [{ preferredProvider: 'anam', apiKey: 'key12345', env: { ANAM_AVATAR_ID: '.' } }, voice('no-avatar')],
+    [{ preferredProvider: 'anam', avatarId: 'av-1', apiKey: '' }, voice('no-key')],
+    [{ preferredProvider: 'liveavatar', avatarId: 'wayne', apiKey: 'la_12345', budgetLow: true }, voice('budget-low')],
+    [{ preferredProvider: 'liveavatar', avatarId: 'wayne', apiKey: 'la_12345' }, { provider: 'liveavatar', avatarId: 'wayne', mode: 'video', reason: 'configured' }]
+  ]
+  for (const [input, expected] of cases) assert.deepEqual(resolveCallAvatar(input), expected, JSON.stringify(input))
+  ok('falls back cleanly to voice-only (none) when budgetLow, missing or unusable avatarId, or missing key')
 }
 
-console.log('kybernos-call: providers catalog & call-host wiring')
+console.log('kybernos-call: Anam is not offered, and a call gets the face it may have')
 {
   const anam = providerById('anam')
-  assert.ok(anam !== null)
   assert.equal(anam.slot, 'face')
-  assert.equal(anam.available, true)
-  assert.equal(anam.customPhoto, true)
-  assert.equal(anam.perCallAvatarId, true)
-  assert.ok(availableIds('face').includes('anam'))
-  assert.ok(availableIds('face').includes('none'))
-  assert.ok(availableIds('face').includes('liveavatar'))
-  assert.equal(isConfigured(anam, {}), false)
-  assert.equal(isConfigured(anam, { ANAM_API_KEY: { set: true } }), true)
-  ok('providers.mjs exposes anam as available custom photo avatar provider with ANAM_API_KEY')
+  assert.equal(anam.available, false, 'never run against the real service: not offered')
+  assert.deepEqual(anam.fields, [])
+  assert.equal(availableIds('face').includes('anam'), false)
+  ok('Settings does not offer Anam')
 
   const home = mkdtempSync(join(tmpdir(), 'kybernos-call-anam-'))
   try {
     mkdirSync(join(home, 'kybernos'), { recursive: true })
-    writeFileSync(
-      join(home, 'kybernos', 'livekit.env'),
-      'LIVEKIT_URL=wss://lk.example.test\nLIVEKIT_API_KEY=APIkey\nLIVEKIT_API_SECRET=0123456789abcdefghij0123456789\nANAM_API_KEY=anam_test_secret_123\nANAM_AVATAR_ID=av-default\n'
-    )
+    const lines = 'LIVEKIT_URL=wss://lk.example.test\nLIVEKIT_API_KEY=APIkey\nLIVEKIT_API_SECRET=0123456789abcdefghij0123456789\n'
+    writeFileSync(join(home, 'kybernos', 'livekit.env'), lines + 'ANAM_API_KEY=anam_test_secret_123\nANAM_AVATAR_ID=av-default\nLIVEAVATAR_API_KEY=la_test_secret_123\nLIVEAVATAR_AVATAR_ID=wayne\n')
     const store = createStore({ dshHome: async () => home, env: {} })
-    await store.writeSettings({ use: { face: 'anam' } })
+    assert.equal((await store.writeSettings({ use: { face: 'anam' } })).ok, false)
     const call = createCall({ dshHome: async () => home, env: {}, store })
+    assert.equal((await call.status()).provider, 'liveavatar')
+    const face = async (host, body) => {
+      const out = await host.mint({ room: 'room-1', mode: 'video', agent: false, ...body })
+      assert.equal(out.ok, true)
+      return [out.meta.mode, out.meta.avatarProvider, out.meta.avatarId]
+    }
+    const silent = ['voice', 'none', undefined]
+    assert.deepEqual(await face(call, {}), ['video', undefined, undefined], 'nothing asked: the worker uses its own settings')
+    assert.deepEqual(await face(call, { avatarProvider: 'none' }), silent, 'no face asked: LiveAvatar must not run')
+    assert.deepEqual(await face(call, { avatarProvider: 'none', avatarId: 'per-call' }), silent)
+    assert.deepEqual(await face(call, { budgetLow: true }), silent)
+    assert.deepEqual(await face(call, { avatarId: 'per-call' }), ['video', 'liveavatar', 'per-call'])
+    assert.deepEqual(await face(call, { avatarProvider: 'liveavatar' }), ['video', 'liveavatar', 'wayne'])
+    assert.deepEqual(await face(call, { avatarProvider: 'anam', avatarId: ID }), silent, 'a provider that is not offered never starts, and no other one is billed in its place')
+    await store.writeSettings({ use: { face: 'none' } })
+    assert.deepEqual((await face(call, { avatarProvider: 'liveavatar' }))[0], 'voice', '"No face" is a choice')
+    await store.writeSettings({ use: { face: 'liveavatar' } })
+    ok('no face when none is asked or the budget is low, and never a provider that is not offered')
 
-    const st = await call.status()
-    assert.equal(st.provider, 'anam')
-    assert.equal(st.avatar, 'av-default')
-    assert.equal(st.sandbox, false)
-
-    const minted = await call.mint({ room: 'anam-room-1', mode: 'video', avatarId: 'av-custom-per-call', agent: false })
-    assert.equal(minted.ok, true)
-    assert.equal(minted.meta.mode, 'video')
-    assert.equal(minted.meta.avatarProvider, 'anam')
-    assert.equal(minted.meta.avatarId, 'av-custom-per-call')
-
-    const lowBudget = await call.mint({ room: 'anam-room-2', mode: 'video', avatarId: 'av-custom-per-call', budgetLow: true, agent: false })
-    assert.equal(lowBudget.ok, true)
-    assert.equal(lowBudget.meta.mode, 'voice')
-    assert.equal(lowBudget.meta.avatarProvider, 'none')
-    ok('call-host.mjs wires anam status, per-call avatarId dispatch metadata, and budgetLow voice-only fallback')
+    // What the host does once Anam is offered: the same checks, with the provider declared usable.
+    const offered = createCall({ dshHome: async () => home, env: {}, store, faceUsable: () => true })
+    assert.deepEqual(await face(offered, { avatarProvider: 'anam', avatarId: ID }), ['video', 'anam', ID])
+    assert.deepEqual(await face(offered, { avatarProvider: 'anam' }), ['video', 'anam', 'av-default'])
+    assert.deepEqual(await face(offered, { avatarProvider: 'anam', budgetLow: true }), silent)
+    ok('an offered provider gets the call’s own avatar id, and voice-only when the budget is low')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

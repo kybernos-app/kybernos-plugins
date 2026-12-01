@@ -105,7 +105,7 @@ class CallMeta:
 
 
 _MODEL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
-_AVATAR_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_AVATAR_ID_RE = re.compile(r"^(?!\.+\Z)[A-Za-z0-9._-]{1,128}\Z")  # never dots only: the id ends up in a URL path
 
 
 def _model(value: object) -> str:

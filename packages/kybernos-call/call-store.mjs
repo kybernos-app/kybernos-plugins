@@ -39,8 +39,6 @@ export const KEY_SPECS = Object.freeze({
   LIVEAVATAR_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' },
   LIVEAVATAR_AVATAR_ID: { re: /^[A-Za-z0-9._-]{1,128}$/, what: 'letters, digits, dots, dashes' },
   LIVEAVATAR_SANDBOX: { re: /^[01]$/, what: '0 or 1' },
-  ANAM_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' },
-  ANAM_AVATAR_ID: { re: /^[A-Za-z0-9._-]{1,128}$/, what: 'letters, digits, dots, dashes' },
   ELEVENLABS_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' }
 })
 
@@ -152,7 +150,6 @@ export function createStore (deps = {}) {
     if (status.LIVEKIT_URL.set) { try { status.LIVEKIT_URL.host = new URL(keys.LIVEKIT_URL.replace(/^ws/, 'http')).host } catch (e) { /* not a URL */ } }
     if (status.LIVEAVATAR_SANDBOX.set) status.LIVEAVATAR_SANDBOX.value = keys.LIVEAVATAR_SANDBOX
     if (status.LIVEAVATAR_AVATAR_ID.set) status.LIVEAVATAR_AVATAR_ID.value = keys.LIVEAVATAR_AVATAR_ID
-    if (status.ANAM_AVATAR_ID.set) status.ANAM_AVATAR_ID.value = keys.ANAM_AVATAR_ID
     if (status.LIVEKIT_URL.set) status.LIVEKIT_URL.value = keys.LIVEKIT_URL // an address, not a secret: shown so the user can check it
     return status
   }

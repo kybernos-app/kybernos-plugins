@@ -92,11 +92,8 @@ const store = createStore({ dshHome: async () => home, env: {} })
   r = await store.writeSettings({ use: { listen: 'models-asr' }, providers: { 'models-asr': { model: 'xiaomi-token-plan-ams:mimo-v2.5-asr' } } })
   assert.equal(r.ok, true)
   assert.equal(r.settings.use.listen, 'models-asr')
-  r = await store.writeSettings({ use: { face: 'anam' } })
-  assert.equal(r.ok, true)
-  assert.equal(r.settings.use.face, 'anam')
-  r = await store.writeSettings({ use: { listen: 'groq', face: 'none' } })
-  for (const patch of [{ use: { listen: 'deepgram' } }, { use: { speak: 'edge' } }, { use: { face: 'simli' } }, { use: 'groq' }, { providers: { groq: { model: 'x' } } }, { providers: [] }, { setupDone: 'yes' }]) {
+  r = await store.writeSettings({ use: { listen: 'groq' } })
+  for (const patch of [{ use: { listen: 'deepgram' } }, { use: { speak: 'edge' } }, { use: { face: 'anam' } }, { use: 'groq' }, { providers: { groq: { model: 'x' } } }, { providers: [] }, { setupDone: 'yes' }]) {
     const out = await store.writeSettings(patch)
     assert.equal(out.ok, false, JSON.stringify(patch))
   }
