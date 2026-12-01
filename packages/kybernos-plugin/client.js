@@ -15620,8 +15620,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const submit = async (override) => {
           setErr('')
           const payload = override || { title: title.trim(), url: url.trim(), source: tab }
-          if (!payload.title) { setErr(kbe('Please enter a title.')); return }
-          if (!kbPinnedSafeUrl(payload.url)) { setErr(kbe('Enter a valid http://, https://, or /... URL.')); return }
+          if (!payload.title) { setErr('Please enter a title.'); return }
+          if (!kbPinnedSafeUrl(payload.url)) { setErr('Enter a valid http://, https://, or /... URL.'); return }
           setBusy(true)
           const res = await kbPinnedAdd(payload)
           setBusy(false)
@@ -15629,18 +15629,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             if (typeof props.onPinned === 'function') props.onPinned(res.app)
             props.onClose()
           } else {
-            setErr(kbe('Could not pin app.'))
+            setErr('Could not pin app.')
           }
         }
         return h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
-          h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': kbe('Add app') },
+          h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-              h('strong', { style: { fontSize: '15px' } }, kbe('Pin an app to sidebar')),
-              h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': kbe('Close') }, '✕')),
+              h('strong', { style: { fontSize: '15px' } }, 'Pin an app to sidebar'),
+              h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
             h('div', { className: 'kb-pin-tabs' },
-              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, kbe('Creations')),
-              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, kbe('Cloud Computer')),
-              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, kbe('External URL'))),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, 'Creations'),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, 'Cloud Computer'),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, 'External URL')),
             tab === 'creation'
               ? (htmlArts.length > 0
                 ? h('div', { style: { maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' } },
@@ -15653,17 +15653,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                       onClick: () => { void submit({ title: name.replace(/\.html?$/i, ''), url: rawUrl, source: 'creation' }) }
                     }, h('span', { className: 'kb-pin-title' }, name))
                   }))
-                : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, kbe('No HTML creations found yet. Enter a relative /... URL or switch tabs.')))
+                : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, 'No HTML creations found yet. Enter a relative /... URL or switch tabs.'))
               : h('div', null,
-                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, kbe('Title')),
+                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
                 h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: tab === 'cloud' ? 'My Cloud App' : 'Linear, Notion, Dashboard…', onChange: (e) => setTitle(e.target.value) }),
-                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, tab === 'cloud' ? kbe('Cloud Computer URL') : kbe('URL (https://...)')),
+                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, tab === 'cloud' ? 'Cloud Computer URL' : 'URL (https://...)'),
                 h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: tab === 'cloud' ? 'https://my-app.kaby.app' : 'https://example.com', onChange: (e) => setUrl(e.target.value) })),
             err !== '' ? h('div', { style: { color: 'var(--kb-danger, currentColor)', fontSize: '12px', marginBottom: '8px' } }, err) : null,
             tab !== 'creation'
               ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
-                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, kbe('Cancel')),
-                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, kbe('Pin app')))
+                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
               : null))
       } catch (e) { return null }
     }
@@ -15691,21 +15691,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb-pin-title' }, app.title),
             h('span', { className: 'kb-pin-acts' },
               h('button', {
-                type: 'button', className: 'kb-pin-act', title: kbe('Open in new tab'), 'aria-label': kbe('Open in new tab'),
+                type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
                 onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
               }, '↗'),
               h('button', {
-                type: 'button', className: 'kb-pin-act', title: kbe('Unpin'), 'aria-label': kbe('Unpin'),
+                type: 'button', className: 'kb-pin-act', title: 'Unpin', 'aria-label': 'Unpin',
                 onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
               }, '×')))
           }),
           h('button', {
             type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
-            title: kbe('Add app'),
+            title: 'Add app',
             onClick: () => setModalOpen(true)
           },
           h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
-          h('span', null, kbe('Add app'))),
+          h('span', null, 'Add app')),
           modalOpen === true
             ? h(KbPinAppModal, {
               artifacts: props.artifacts,
@@ -15722,7 +15722,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
         if (!app || !safeUrl) {
-          return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, kbe('Pinned app not found.'))
+          return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, 'Pinned app not found.')
         }
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
@@ -15733,11 +15733,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('a', {
                 href: safeUrl, target: '_blank', rel: 'noopener noreferrer',
                 style: { color: 'inherit', textDecoration: 'none', fontSize: '12.5px', opacity: 0.85 }
-              }, kbe('Open in new tab ↗')),
+              }, 'Open in new tab ↗'),
               h('button', {
                 type: 'button', className: 'kb-pin-act', style: { opacity: 0.9 },
                 onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
-              }, kbe('Unpin')))),
+              }, 'Unpin'))),
           h('iframe', {
             className: 'kb-pin-frame',
             src: safeUrl,

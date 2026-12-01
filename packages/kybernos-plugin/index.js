@@ -13234,7 +13234,8 @@ function boot(ctx) {
       const kbPinnedAppsHandler = async (req, res) => {
         if (req.method !== 'GET') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-          if (await kbTasksAuthorized(req) !== true) return sendJson(res, 401, { ok: false, error: 'sign-in required' })
+          const refused = await kbTasksRefused(req)
+          if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
         }
         let body = null
         if (req.method === 'POST') {
