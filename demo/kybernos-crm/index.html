@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kybernos CRM</title>
+<style>
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --surface-hover: #eef1f5;
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --ink: #101828;
+  --ink-2: #475467;
+  --ink-3: #667085;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-ink: #ffffff;
+  --call: #2563eb;
+  --sms: #059669;
+  --email: #7c3aed;
+  --note: #d97706;
+  --warn: #dc2626;
+  --warn-soft: rgba(220, 38, 38, 0.1);
+  --ok: #16a34a;
+  --ok-soft: rgba(22, 163, 74, 0.12);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.16);
+  --radius: 10px;
+  --sidebar-w: 224px;
+}
+[data-theme="dark"] {
+  --bg: #0b0e14;
+  --surface: #121722;
+  --surface-2: #19202e;
+  --surface-hover: #1f2737;
+  --border: #252e40;
+  --border-strong: #334059;
+  --ink: #f2f4f7;
+  --ink-2: #b4bfd0;
+  --ink-3: #8291a8;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-ink: #ffffff;
+  --call: #60a5fa;
+  --sms: #34d399;
+  --email: #a78bfa;
+  --note: #fbbf24;
+  --warn: #f87171;
+  --warn-soft: rgba(248, 113, 113, 0.16);
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg); color: var(--ink);
+  font-size: 13.5px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.app { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 14px 12px; gap: 14px;
+  position: sticky; top: 0; height: 100vh;
+}
+.brand {
+  display: flex; align-items: center; gap: 9px; padding: 4px 6px;
+}
+.brand-mark {
+  width: 26px; height: 26px; border-radius: 7px;
+  background: var(--accent); color: #fff;
+  display: grid; place-items: center; font-weight: 700; font-size: 13px;
+}
+.brand-name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
+.brand-sub { font-size: 11px; color: var(--ink-3); }
+
+.nav { display: flex; flex-direction: column; gap: 3px; }
+.nav-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 8px; border: 0;
+  background: transparent; color: var(--ink-2); cursor: pointer;
+  text-align: left; font-weight: 500; transition: background .12s, color .12s;
+}
+.nav-btn:hover { background: var(--surface-hover); color: var(--ink); }
+.nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-left { display: flex; align-items: center; gap: 9px; }
+.nav-badge {
+  font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: var(--warn-soft); color: var(--warn);
+}
+.sidebar-foot {
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.pill-info {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 6px 9px; border-radius: 8px; background: var(--surface-2);
+  border: 1px solid var(--border); font-size: 11.5px; color: var(--ink-2);
+  cursor: pointer; position: relative;
+}
+.pill-info:hover { border-color: var(--border-strong); color: var(--ink); }
+.info-dot {
+  width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border-strong);
+  display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--ink-3);
+}
+
+/* Main */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  height: 54px; flex-shrink: 0; padding: 0 22px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; top: 0; z-index: 20;
+}
+.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.page-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  font-size: 12.5px; font-weight: 500; transition: background .12s, border-color .12s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.btn-primary {
+  background: var(--accent); color: var(--accent-ink); border-color: transparent;
+}
+.btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
+.btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+.btn-icon { padding: 6px 8px; }
+
+.content { padding: 22px; max-width: 1240px; width: 100%; margin: 0 auto; }
+
+/* KPI & Dashboard */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+  margin-bottom: 18px;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.kpi-label { font-size: 12px; color: var(--ink-3); font-weight: 500; }
+.kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 4px; }
+.kpi-delta { font-size: 11.5px; color: var(--ok); font-weight: 500; }
+.kpi-delta.muted { color: var(--ink-3); }
+
+.charts-grid {
+  display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; margin-bottom: 14px;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 12px;
+}
+.card-title { font-size: 13.5px; font-weight: 600; margin: 0; }
+.card-sub { font-size: 11.5px; color: var(--ink-3); }
+.legend { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: var(--ink-2); }
+.leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.leg-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+.stage-bars { display: flex; flex-direction: column; gap: 10px; }
+.stage-row { display: grid; grid-template-columns: 96px 1fr 90px; align-items: center; gap: 10px; font-size: 12.5px; }
+.stage-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.stage-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+.stage-amt { text-align: right; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Toolbar, Search, Chips */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 14px;
+}
+.search-wrap { position: relative; flex: 1; min-width: 220px; max-width: 360px; }
+.search-input {
+  width: 100%; padding: 8px 10px 8px 32px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  font-size: 13px; outline: none;
+}
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink-2); font-size: 12px; cursor: pointer;
+  transition: all .12s;
+}
+.chip:hover { border-color: var(--border-strong); color: var(--ink); }
+.chip.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 500; }
+
+/* Table */
+.table-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-3);
+  padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+td {
+  padding: 11px 14px; border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: pointer; transition: background .1s; }
+tbody tr:hover { background: var(--surface-hover); }
+.row-actions {
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  opacity: 0; transition: opacity .12s;
+}
+tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
+@media (hover: none) { .row-actions { opacity: 1; } }
+
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+  display: inline-grid; place-items: center; font-weight: 700; font-size: 11px;
+  flex-shrink: 0;
+}
+.cell-main { display: flex; align-items: center; gap: 10px; }
+.cell-title { font-weight: 600; color: var(--ink); }
+.cell-sub { font-size: 11.5px; color: var(--ink-3); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
+  background: var(--surface-2); color: var(--ink-2);
+}
+.badge.needs { background: var(--warn-soft); color: var(--warn); }
+.badge.customer { background: var(--ok-soft); color: var(--ok); }
+.badge.proposal { background: rgba(124, 58, 237, 0.12); color: var(--email); }
+.badge.qualified { background: var(--accent-soft); color: var(--accent); }
+.badge.call { background: rgba(37, 99, 235, 0.12); color: var(--call); }
+.badge.sms { background: rgba(5, 150, 105, 0.12); color: var(--sms); }
+.badge.email { background: rgba(124, 58, 237, 0.12); color: var(--email); }
+.badge.note { background: rgba(217, 119, 6, 0.14); color: var(--note); }
+
+/* Record Split Layout */
+.record-grid { display: grid; grid-template-columns: 310px 1fr; gap: 16px; align-items: start; }
+.prop-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.prop-item { display: flex; flex-direction: column; gap: 2px; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+.prop-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.prop-label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.03em; }
+.prop-val { font-size: 13px; font-weight: 500; }
+
+/* Timeline */
+.timeline { display: flex; flex-direction: column; gap: 12px; }
+.tl-item {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 13px 14px; background: var(--surface);
+}
+.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tl-time { font-size: 11.5px; color: var(--ink-3); }
+.tl-body { font-size: 13px; color: var(--ink-2); }
+.kaby-box {
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--surface-2); border-left: 3px solid var(--accent);
+  font-size: 12.5px; color: var(--ink);
+}
+.audio-bar {
+  margin-top: 9px; display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+}
+.waveform { display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; }
+.wf-bar { width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.45; transition: opacity .15s; }
+.wf-bar.on { opacity: 1; }
+
+.note-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.textarea {
+  width: 100%; min-height: 70px; padding: 9px 11px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface); resize: vertical; outline: none;
+}
+.textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Modal & Popover & Toast */
+.modal-bg {
+  position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.45);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  width: 100%; max-width: 440px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  box-shadow: var(--shadow-lg);
+}
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.field label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.field input, .field select {
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg); outline: none;
+}
+.field input:focus, .field select:focus { border-color: var(--accent); }
+
+.popover {
+  position: fixed; z-index: 70; max-width: 270px; padding: 10px 12px;
+  border-radius: 9px; background: var(--surface); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg); font-size: 12px; color: var(--ink-2); display: none;
+}
+.popover.open { display: block; }
+.popover strong { color: var(--ink); display: block; margin-bottom: 3px; }
+
+.toast {
+  position: fixed; bottom: 18px; right: 18px; z-index: 80;
+  max-width: 360px; padding: 11px 14px; border-radius: 10px;
+  background: var(--ink); color: var(--bg); box-shadow: var(--shadow-lg);
+  font-size: 12.5px; display: none; align-items: flex-start; gap: 10px;
+}
+.toast.open { display: flex; }
+
+/* Tooltip */
+[data-tip] { position: relative; }
+[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--bg);
+  font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 50;
+}
+
+.mobile-menu-btn { display: none; }
+.empty { padding: 32px; text-align: center; color: var(--ink-3); }
+
+@media (max-width: 920px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charts-grid { grid-template-columns: 1fr; }
+  .record-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .sidebar {
+    position: fixed; left: -240px; top: 0; bottom: 0; z-index: 50;
+    transition: left .18s ease; box-shadow: var(--shadow-lg);
+  }
+  .sidebar.open { left: 0; }
+  .mobile-menu-btn { display: inline-flex; }
+  .content { padding: 14px; }
+  .topbar { padding: 0 14px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">K</div>
+      <div>
+        <div class="brand-name">Kybernos CRM</div>
+        <div class="brand-sub">Workspace</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-page="dashboard">
+        <span class="nav-left"><span>▦</span><span>Dashboard</span></span>
+      </button>
+      <button type="button" class="nav-btn" data-page="contacts">
+        <span class="nav-left"><span>◎</span><span>Contacts</span></span>
+      </button>
+      <button type="button" class="nav-btn" data-page="companies">
+        <span class="nav-left"><span>◫</span><span>Companies</span></span>
+      </button>
+      <button type="button" class="nav-btn" data-page="inbox">
+        <span class="nav-left"><span>✉</span><span>Inbox</span></span>
+        <span class="nav-badge" id="inbox-badge">0</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="pill-info" data-popover="cloud" data-tip="Hosted on your Cloud Computer">
+        <span>Cloud Computer</span><span class="info-dot">i</span>
+      </button>
+      <button type="button" class="pill-info" data-popover="approval" data-tip="Outbound actions need your OK">
+        <span>Approval-gated</span><span class="info-dot">i</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="btn btn-icon mobile-menu-btn" id="menu-toggle" aria-label="Menu">☰</button>
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="btn btn-sm" id="theme-toggle" data-tip="Switch light / dark theme">Theme</button>
+        <button type="button" class="btn btn-primary btn-sm" id="primary-cta">+ New contact</button>
+      </div>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<!-- Info Popover -->
+<div class="popover" id="popover"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORE_KEY = 'kybernos_crm_v1';
+  const THEME_KEY = 'kybernos_crm_theme';
+
+  const SEED = {
+    companies: [
+      { id: 'co_helios', name: 'Helios Design', domain: 'heliosdesign.io', industry: 'Product Studio', size: '45 people', location: 'London', arr: 48000 },
+      { id: 'co_apex', name: 'Apex Logistics', domain: 'apexlogistics.com', industry: 'Supply Chain', size: '210 people', location: 'Chicago', arr: 112000 },
+      { id: 'co_nordic', name: 'Nordic Cloud', domain: 'nordiccloud.net', industry: 'Infrastructure', size: '90 people', location: 'Stockholm', arr: 84000 },
+      { id: 'co_meridian', name: 'Meridian Labs', domain: 'meridianlabs.ai', industry: 'Biotech SaaS', size: '64 people', location: 'Boston', arr: 66000 }
+    ],
+    contacts: [
+      { id: 'ct_1', name: 'Claire Bennett', role: 'VP Operations', companyId: 'co_apex', email: 'claire@apexlogistics.com', phone: '+1 312-555-0148', stage: 'Proposal', dealValue: 64000, agent: 'Kaby Sales', needsAction: true, lastTouch: '12m ago' },
+      { id: 'ct_2', name: 'Marcus Lindholm', role: 'Head of Platform', companyId: 'co_nordic', email: 'marcus@nordiccloud.net', phone: '+46 8 555 0192', stage: 'Qualified', dealValue: 42000, agent: 'Kaby Sales', needsAction: true, lastTouch: '41m ago' },
+      { id: 'ct_3', name: 'Hannah Okafor', role: 'Design Director', companyId: 'co_helios', email: 'hannah@heliosdesign.io', phone: '+44 20 7946 0211', stage: 'Customer', dealValue: 48000, agent: 'Kaby Desk', needsAction: false, lastTouch: '3h ago' },
+      { id: 'ct_4', name: 'David Chen', role: 'CTO', companyId: 'co_meridian', email: 'david@meridianlabs.ai', phone: '+1 617-555-0183', stage: 'Proposal', dealValue: 55000, agent: 'Kaby Sales', needsAction: true, lastTouch: '5h ago' },
+      { id: 'ct_5', name: 'Sofia Alvarez', role: 'Procurement Lead', companyId: 'co_apex', email: 'sofia@apexlogistics.com', phone: '+1 312-555-0199', stage: 'Lead', dealValue: 28000, agent: 'Kaby Sales', needsAction: false, lastTouch: '1d ago' },
+      { id: 'ct_6', name: 'Liam Gallagher', role: 'Engineering Manager', companyId: 'co_nordic', email: 'liam@nordiccloud.net', phone: '+46 8 555 0134', stage: 'Customer', dealValue: 36000, agent: 'Kaby Desk', needsAction: false, lastTouch: '2d ago' }
+    ],
+    activities: [
+      { id: 'act_1', contactId: 'ct_1', companyId: 'co_apex', type: 'call', direction: 'Inbound', time: 'Today, 10:18', duration: '02:44', freq: 440, body: 'Asked about SOC 2 report and annual billing discount for 80 seats.', summary: 'Kaby summary: Ready to sign if security pack and 10% annual terms arrive by Friday.', unhandled: true },
+      { id: 'act_2', contactId: 'ct_2', companyId: 'co_nordic', type: 'sms', direction: 'Inbound', time: 'Today, 09:45', body: 'Can we move tomorrow\'s technical walkthrough to 14:00 CET?', summary: 'Kaby draft ready: Propose 14:00 CET and attach calendar invite.', unhandled: true },
+      { id: 'act_3', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Inbound', time: 'Today, 08:30', body: 'Subject: Sandbox API limits — Could you confirm webhook retry windows before we finalize?', summary: 'Kaby draft ready: Explain 5x exponential backoff over 24h.', unhandled: true },
+      { id: 'act_4', contactId: 'ct_3', companyId: 'co_helios', type: 'call', direction: 'Outbound', time: 'Yesterday, 16:10', duration: '04:12', freq: 523, body: 'Quarterly check-in on workspace seats and custom templates.', summary: 'Kaby summary: Team happy; interested in adding 12 contractor seats next quarter.', unhandled: false },
+      { id: 'act_5', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Outbound', time: 'Yesterday, 11:20', body: 'Sent updated enterprise order form with multi-region hosting addendum.', summary: '', unhandled: false },
+      { id: 'act_6', contactId: 'ct_5', companyId: 'co_apex', type: 'note', direction: 'Internal', time: '2 days ago', body: 'Procurement cycle closes on the 25th; align legal review with Claire.', summary: '', unhandled: false },
+      { id: 'act_7', contactId: 'ct_6', companyId: 'co_nordic', type: 'sms', direction: 'Outbound', time: '2 days ago', body: 'Confirmed SSO metadata XML was applied in staging.', summary: '', unhandled: false }
+    ],
+    daily7: [
+      { day: 'Mon', call: 6, sms: 9, email: 14 },
+      { day: 'Tue', call: 8, sms: 7, email: 16 },
+      { day: 'Wed', call: 5, sms: 11, email: 13 },
+      { day: 'Thu', call: 9, sms: 10, email: 18 },
+      { day: 'Fri', call: 7, sms: 8, email: 15 },
+      { day: 'Sat', call: 3, sms: 5, email: 6 },
+      { day: 'Sun', call: 4, sms: 6, email: 9 }
+    ]
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.contacts) && Array.isArray(parsed.companies)) return parsed;
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(SEED));
+  }
+
+  let db = loadState();
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  const ui = {
+    page: 'dashboard',
+    recordType: null, // 'contact' | 'company' | null
+    recordId: null,
+    contactSearch: '',
+    contactFilter: 'All',
+    companySearch: '',
+    companyFilter: 'All',
+    inboxSearch: '',
+    inboxFilter: 'All',
+    playingId: null
+  };
+
+  // Theme
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+  }
+  function applyTheme(mode) {
+    document.documentElement.setAttribute('data-theme', mode);
+    const btn = document.getElementById('theme-toggle');
+    if (btn) btn.textContent = mode === 'dark' ? '☀ Light' : '☾ Dark';
+    try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+  }
+
+  // Helpers
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtMoney = (n) => '$' + Number(n || 0).toLocaleString('en-US');
+  const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+  const companyById = (id) => db.companies.find((c) => c.id === id);
+  const contactById = (id) => db.contacts.find((c) => c.id === id);
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.innerHTML = '<span>⚡</span><div>' + esc(msg) + '</div>';
+    el.classList.add('open');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('open'), 3600);
+  }
+
+  // WebAudio call preview synthesizer
+  let audioCtx = null;
+  let activeOsc = null;
+  function toggleCallAudio(actId, baseFreq) {
+    if (ui.playingId === actId) {
+      stopAudio();
+      render();
+      return;
+    }
+    stopAudio();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { showToast('WebAudio not supported in this browser.'); return; }
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq || 440, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime((baseFreq || 440) * 1.18, audioCtx.currentTime + 0.6);
+      osc.frequency.linearRampToValueAtTime((baseFreq || 440) * 0.92, audioCtx.currentTime + 1.4);
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.2);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 2.25);
+      activeOsc = osc;
+      ui.playingId = actId;
+      osc.onended = () => {
+        if (ui.playingId === actId) { ui.playingId = null; render(); }
+      };
+      render();
+    } catch (e) {
+      showToast('Could not start audio playback.');
+    }
+  }
+  function stopAudio() {
+    if (activeOsc) { try { activeOsc.stop(); } catch (e) {} activeOsc = null; }
+    ui.playingId = null;
+  }
+
+  // Renderers
+  function renderDashboard() {
+    const activeContacts = db.contacts.length;
+    const openPipeline = db.contacts.filter((c) => c.stage !== 'Customer').reduce((s, c) => s + Number(c.dealValue || 0), 0);
+    const totalCalls = db.daily7.reduce((s, d) => s + d.call, 0);
+    const totalSms = db.daily7.reduce((s, d) => s + d.sms, 0);
+    const totalEmail = db.daily7.reduce((s, d) => s + d.email, 0);
+    const totalAll = totalCalls + totalSms + totalEmail || 1;
+
+    // Stacked 7-day SVG bar chart
+    const maxDay = Math.max(...db.daily7.map((d) => d.call + d.sms + d.email), 1);
+    const chartH = 150;
+    const barW = 28;
+    const gap = 22;
+    const svgW = db.daily7.length * (barW + gap) + 20;
+    const barsSvg = db.daily7.map((d, i) => {
+      const x = 16 + i * (barW + gap);
+      const hCall = (d.call / maxDay) * chartH;
+      const hSms = (d.sms / maxDay) * chartH;
+      const hEmail = (d.email / maxDay) * chartH;
+      const yEmail = chartH - hEmail;
+      const ySms = yEmail - hSms;
+      const yCall = ySms - hCall;
+      return `
+        <g>
+          <rect x="${x}" y="${yEmail}" width="${barW}" height="${hEmail}" rx="3" fill="var(--email)" opacity="0.88"><title>${d.day} Email: ${d.email}</title></rect>
+          <rect x="${x}" y="${ySms}" width="${barW}" height="${hSms}" rx="3" fill="var(--sms)" opacity="0.9"><title>${d.day} SMS: ${d.sms}</title></rect>
+          <rect x="${x}" y="${yCall}" width="${barW}" height="${hCall}" rx="3" fill="var(--call)"><title>${d.day} Calls: ${d.call}</title></rect>
+          <text x="${x + barW / 2}" y="${chartH + 18}" text-anchor="middle" font-size="11" fill="var(--ink-3)">${d.day}</text>
+        </g>`;
+    }).join('');
+
+    // Donut SVG
+    const r = 52;
+    const circ = 2 * Math.PI * r;
+    const segCall = (totalCalls / totalAll) * circ;
+    const segSms = (totalSms / totalAll) * circ;
+    const segEmail = (totalEmail / totalAll) * circ;
+    const pct = (v) => Math.round((v / totalAll) * 100);
+
+    // Pipeline by stage
+    const stages = ['Lead', 'Qualified', 'Proposal', 'Customer'];
+    const stageTotals = stages.map((st) => ({
+      stage: st,
+      amount: db.contacts.filter((c) => c.stage === st).reduce((s, c) => s + Number(c.dealValue || 0), 0),
+      count: db.contacts.filter((c) => c.stage === st).length
+    }));
+    const maxStage = Math.max(...stageTotals.map((s) => s.amount), 1);
+
+    return `
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Active contacts</div>
+          <div class="kpi-val">${activeContacts}</div>
+          <div class="kpi-delta">+14% vs last 30d</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Open pipeline</div>
+          <div class="kpi-val">${fmtMoney(openPipeline)}</div>
+          <div class="kpi-delta">+${fmtMoney(28000)} this week</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Avg response</div>
+          <div class="kpi-val">14m</div>
+          <div class="kpi-delta">6m faster with Kaby</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Kaby draft rate</div>
+          <div class="kpi-val">86%</div>
+          <div class="kpi-delta muted">Approval-gated sends</div>
+        </div>
+      </section>
+
+      <section class="charts-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">7-day activity</h2>
+              <div class="card-sub">Calls, SMS, and emails across all accounts</div>
+            </div>
+            <div class="legend">
+              <span class="leg-item"><span class="leg-dot" style="background:var(--call)"></span>Calls</span>
+              <span class="leg-item"><span class="leg-dot" style="background:var(--sms)"></span>SMS</span>
+              <span class="leg-item"><span class="leg-dot" style="background:var(--email)"></span>Email</span>
+            </div>
+          </div>
+          <svg viewBox="0 0 ${svgW} ${chartH + 26}" width="100%" height="186" role="img" aria-label="7-day stacked activity chart">
+            <line x1="8" y1="${chartH}" x2="${svgW - 8}" y2="${chartH}" stroke="var(--border)" stroke-width="1"/>
+            ${barsSvg}
+          </svg>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Channel share</h2>
+              <div class="card-sub">${totalAll} touchpoints (7d)</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-around;gap:16px;padding-top:8px">
+            <svg viewBox="0 0 140 140" width="144" height="144" role="img" aria-label="Channel share donut chart">
+              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="16"/>
+              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--email)" stroke-width="16"
+                stroke-dasharray="${segEmail} ${circ}" stroke-dashoffset="0" transform="rotate(-90 70 70)"/>
+              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--sms)" stroke-width="16"
+                stroke-dasharray="${segSms} ${circ}" stroke-dashoffset="${-segEmail}" transform="rotate(-90 70 70)"/>
+              <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--call)" stroke-width="16"
+                stroke-dasharray="${segCall} ${circ}" stroke-dashoffset="${-(segEmail + segSms)}" transform="rotate(-90 70 70)"/>
+              <text x="70" y="67" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">${totalAll}</text>
+              <text x="70" y="83" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">events</text>
+            </svg>
+            <div style="display:flex;flex-direction:column;gap:9px;font-size:12.5px">
+              <div class="leg-item"><span class="leg-dot" style="background:var(--email)"></span>Email <strong>${pct(totalEmail)}%</strong></div>
+              <div class="leg-item"><span class="leg-dot" style="background:var(--sms)"></span>SMS <strong>${pct(totalSms)}%</strong></div>
+              <div class="leg-item"><span class="leg-dot" style="background:var(--call)"></span>Calls <strong>${pct(totalCalls)}%</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Pipeline by stage</h2>
+            <div class="card-sub">Weighted deal value across active lifecycle stages</div>
+          </div>
+        </div>
+        <div class="stage-bars">
+          ${stageTotals.map((s) => `
+            <div class="stage-row">
+              <span>${esc(s.stage)} <span style="color:var(--ink-3)">(${s.count})</span></span>
+              <div class="stage-track"><div class="stage-fill" style="width:${Math.round((s.amount / maxStage) * 100)}%"></div></div>
+              <span class="stage-amt">${fmtMoney(s.amount)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  function stageBadgeClass(stage) {
+    if (stage === 'Customer') return 'customer';
+    if (stage === 'Proposal') return 'proposal';
+    if (stage === 'Qualified') return 'qualified';
+    return '';
+  }
+
+  function renderContacts() {
+    const q = ui.contactSearch.trim().toLowerCase();
+    const chips = ['All', 'Needs action', 'Lead', 'Qualified', 'Proposal', 'Customer'];
+    const rows = db.contacts.filter((c) => {
+      if (ui.contactFilter === 'Needs action' && !c.needsAction) return false;
+      if (ui.contactFilter !== 'All' && ui.contactFilter !== 'Needs action' && c.stage !== ui.contactFilter) return false;
+      if (q) {
+        const co = companyById(c.companyId);
+        const hay = [c.name, c.email, c.role, co ? co.name : ''].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return `
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="search" class="search-input" id="contact-search" placeholder="Search contacts, companies, email..." value="${esc(ui.contactSearch)}">
+        </div>
+        <div class="chips">
+          ${chips.map((ch) => `<button type="button" class="chip ${ui.contactFilter === ch ? 'active' : ''}" data-cfilter="${esc(ch)}">${esc(ch)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Contact</th>
+              <th>Company</th>
+              <th>Stage</th>
+              <th>Deal value</th>
+              <th>Last touch</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.length ? rows.map((c) => {
+              const co = companyById(c.companyId);
+              return `
+                <tr data-open-contact="${esc(c.id)}">
+                  <td>
+                    <div class="cell-main">
+                      <span class="avatar">${esc(initials(c.name))}</span>
+                      <div>
+                        <div class="cell-title">${esc(c.name)} ${c.needsAction ? '<span class="badge needs" style="margin-left:4px">Needs action</span>' : ''}</div>
+                        <div class="cell-sub">${esc(c.email)}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${co ? esc(co.name) : '—'}</td>
+                  <td><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></td>
+                  <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmtMoney(c.dealValue)}</td>
+                  <td style="color:var(--ink-3)">${esc(c.lastTouch)}</td>
+                  <td>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-sm" data-kaby-call="${esc(c.id)}" data-tip="Approval-gated call">Call via Kaby</button>
+                      <button type="button" class="btn btn-sm" data-kaby-email="${esc(c.id)}" data-tip="Approval-gated email">Email via Kaby</button>
+                      <button type="button" class="btn btn-sm btn-primary" data-open-contact="${esc(c.id)}">Open</button>
+                    </div>
+                  </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="6" class="empty">No contacts match this filter.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderTimelineItems(items) {
+    if (!items.length) return '<div class="empty">No activity logged yet.</div>';
+    return '<div class="timeline">' + items.map((a) => {
+      const ct = contactById(a.contactId);
+      const bars = [9, 15, 20, 12, 18, 22, 14, 10, 19, 16, 11, 17, 21, 13, 8, 15, 19, 12];
+      const isPlaying = ui.playingId === a.id;
+      return `
+        <div class="tl-item">
+          <div class="tl-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="badge ${esc(a.type)}">${esc(a.type.toUpperCase())}</span>
+              <span style="font-weight:600">${esc(a.direction || '')}${ct ? ' · ' + esc(ct.name) : ''}</span>
+            </div>
+            <span class="tl-time">${esc(a.time)}</span>
+          </div>
+          <div class="tl-body">${esc(a.body)}</div>
+          ${a.type === 'call' ? `
+            <div class="audio-bar">
+              <button type="button" class="btn btn-sm" data-play-audio="${esc(a.id)}" data-freq="${a.freq || 440}">${isPlaying ? '■ Stop' : '▶ Play'}</button>
+              <div class="waveform" aria-hidden="true">
+                ${bars.map((h, idx) => `<span class="wf-bar ${isPlaying && idx % 2 === 0 ? 'on' : ''}" style="height:${h}px"></span>`).join('')}
+              </div>
+              <span style="font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums">${esc(a.duration || '01:30')}</span>
+            </div>` : ''}
+          ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
+        </div>`;
+    }).join('') + '</div>';
+  }
+
+  function renderContactRecord(id) {
+    const c = contactById(id);
+    if (!c) return '<div class="empty">Contact not found.</div>';
+    const co = companyById(c.companyId);
+    const acts = db.activities.filter((a) => a.contactId === c.id);
+    return `
+      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-sm" id="back-to-list">← Back to Contacts</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-sm" data-kaby-call="${esc(c.id)}">Ask Kaby to call back</button>
+          <button type="button" class="btn btn-sm btn-primary" data-kaby-email="${esc(c.id)}">Ask Kaby to reply</button>
+        </div>
+      </div>
+      <div class="record-grid">
+        <section class="card">
+          <div class="cell-main">
+            <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(c.name))}</span>
+            <div>
+              <div style="font-weight:700;font-size:15px">${esc(c.name)}</div>
+              <div class="cell-sub">${esc(c.role || 'Contact')}</div>
+            </div>
+          </div>
+          <div class="prop-list">
+            <div class="prop-item">
+              <span class="prop-label">Company</span>
+              <span class="prop-val">${co ? `<a href="#" data-open-company="${esc(co.id)}">${esc(co.name)}</a>` : '—'}</span>
+            </div>
+            <div class="prop-item">
+              <span class="prop-label">Email</span>
+              <span class="prop-val">${esc(c.email)}</span>
+            </div>
+            <div class="prop-item">
+              <span class="prop-label">Phone</span>
+              <span class="prop-val">${esc(c.phone || '—')}</span>
+            </div>
+            <div class="prop-item">
+              <span class="prop-label">Stage</span>
+              <span class="prop-val"><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></span>
+            </div>
+            <div class="prop-item">
+              <span class="prop-label">Deal value</span>
+              <span class="prop-val">${fmtMoney(c.dealValue)}</span>
+            </div>
+            <div class="prop-item">
+              <span class="prop-label">Assigned agent</span>
+              <span class="prop-val">${esc(c.agent || 'Kaby Sales')}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Unified Activity Timeline</h2>
+            <span class="card-sub">${acts.length} events</span>
+          </div>
+          <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
+            <textarea class="textarea" id="note-text" placeholder="Add an internal note or next step..."></textarea>
+            <div style="display:flex;justify-content:flex-end">
+              <button type="submit" class="btn btn-sm btn-primary">Save note</button>
+            </div>
+          </form>
+          ${renderTimelineItems(acts)}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderCompanies() {
+    const q = ui.companySearch.trim().toLowerCase();
+    const industries = ['All', ...Array.from(new Set(db.companies.map((c) => c.industry)))];
+    const rows = db.companies.filter((co) => {
+      if (ui.companyFilter !== 'All' && co.industry !== ui.companyFilter) return false;
+      if (q && ![co.name, co.domain, co.industry, co.location].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    return `
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="search" class="search-input" id="company-search" placeholder="Search companies, domain, industry..." value="${esc(ui.companySearch)}">
+        </div>
+        <div class="chips">
+          ${industries.map((ind) => `<button type="button" class="chip ${ui.companyFilter === ind ? 'active' : ''}" data-cofilter="${esc(ind)}">${esc(ind)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Industry</th>
+              <th>Location</th>
+              <th>Contacts</th>
+              <th>Annual value</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.length ? rows.map((co) => {
+              const count = db.contacts.filter((c) => c.companyId === co.id).length;
+              return `
+                <tr data-open-company="${esc(co.id)}">
+                  <td>
+                    <div class="cell-main">
+                      <span class="avatar">${esc(initials(co.name))}</span>
+                      <div>
+                        <div class="cell-title">${esc(co.name)}</div>
+                        <div class="cell-sub">${esc(co.domain)}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${esc(co.industry)}</td>
+                  <td>${esc(co.location)}</td>
+                  <td>${count}</td>
+                  <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmtMoney(co.arr)}</td>
+                  <td>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-sm btn-primary" data-open-company="${esc(co.id)}">Open</button>
+                    </div>
+                  </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="6" class="empty">No companies match this filter.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderCompanyRecord(id) {
+    const co = companyById(id);
+    if (!co) return '<div class="empty">Company not found.</div>';
+    const people = db.contacts.filter((c) => c.companyId === co.id);
+    const acts = db.activities.filter((a) => a.companyId === co.id);
+    return `
+      <div style="margin-bottom:14px">
+        <button type="button" class="btn btn-sm" id="back-to-list">← Back to Companies</button>
+      </div>
+      <div class="record-grid">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <section class="card">
+            <div class="cell-main">
+              <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(co.name))}</span>
+              <div>
+                <div style="font-weight:700;font-size:15px">${esc(co.name)}</div>
+                <div class="cell-sub">${esc(co.domain)}</div>
+              </div>
+            </div>
+            <div class="prop-list">
+              <div class="prop-item"><span class="prop-label">Industry</span><span class="prop-val">${esc(co.industry)}</span></div>
+              <div class="prop-item"><span class="prop-label">Size</span><span class="prop-val">${esc(co.size)}</span></div>
+              <div class="prop-item"><span class="prop-label">Location</span><span class="prop-val">${esc(co.location)}</span></div>
+              <div class="prop-item"><span class="prop-label">Annual value</span><span class="prop-val">${fmtMoney(co.arr)}</span></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">Associated Contacts</h2>
+              <span class="card-sub">${people.length}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${people.length ? people.map((p) => `
+                <a href="#" data-open-contact="${esc(p.id)}" style="display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:8px;background:var(--surface-2);color:var(--ink)">
+                  <span><strong>${esc(p.name)}</strong><br><span style="font-size:11.5px;color:var(--ink-3)">${esc(p.role)}</span></span>
+                  <span class="badge ${stageBadgeClass(p.stage)}">${esc(p.stage)}</span>
+                </a>
+              `).join('') : '<div class="cell-sub">No contacts linked yet.</div>'}
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Company Unified Timeline</h2>
+            <span class="card-sub">${acts.length} events</span>
+          </div>
+          ${renderTimelineItems(acts)}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderInbox() {
+    const q = ui.inboxSearch.trim().toLowerCase();
+    const channels = ['All', 'call', 'sms', 'email'];
+    const items = db.activities.filter((a) => {
+      if (!a.unhandled) return false;
+      if (ui.inboxFilter !== 'All' && a.type !== ui.inboxFilter) return false;
+      if (q) {
+        const ct = contactById(a.contactId);
+        const hay = [a.body, a.summary, ct ? ct.name : ''].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return `
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="search" class="search-input" id="inbox-search" placeholder="Search unhandled calls, SMS, emails..." value="${esc(ui.inboxSearch)}">
+        </div>
+        <div class="chips">
+          ${channels.map((ch) => `<button type="button" class="chip ${ui.inboxFilter === ch ? 'active' : ''}" data-ifilter="${esc(ch)}">${ch === 'All' ? 'All channels' : ch.toUpperCase()}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="timeline">
+        ${items.length ? items.map((a) => {
+          const ct = contactById(a.contactId);
+          const co = companyById(a.companyId);
+          return `
+            <div class="tl-item">
+              <div class="tl-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="badge ${esc(a.type)}">${esc(a.type.toUpperCase())}</span>
+                  <strong>${ct ? esc(ct.name) : 'Unknown'}</strong>
+                  <span style="color:var(--ink-3)">${co ? '· ' + esc(co.name) : ''}</span>
+                </div>
+                <span class="tl-time">${esc(a.time)}</span>
+              </div>
+              <div class="tl-body">${esc(a.body)}</div>
+              ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap">
+                ${ct ? `<button type="button" class="btn btn-sm" data-open-contact="${esc(ct.id)}">Open record</button>` : ''}
+                <button type="button" class="btn btn-sm" data-kaby-email="${esc(a.contactId)}">Draft reply via Kaby</button>
+                <button type="button" class="btn btn-sm btn-primary" data-resolve-inbox="${esc(a.id)}">Mark handled</button>
+              </div>
+            </div>`;
+        }).join('') : '<div class="card empty">Inbox zero — all calls, SMS, and emails are handled.</div>'}
+      </div>
+    `;
+  }
+
+  function render() {
+    const unread = db.activities.filter((a) => a.unhandled).length;
+    const badge = document.getElementById('inbox-badge');
+    badge.textContent = String(unread);
+    badge.style.display = unread > 0 ? 'inline-block' : 'none';
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.page === ui.page);
+    });
+
+    const titleEl = document.getElementById('page-title');
+    const ctaEl = document.getElementById('primary-cta');
+    const view = document.getElementById('view');
+
+    if (ui.page === 'dashboard') {
+      titleEl.textContent = 'Dashboard';
+      ctaEl.textContent = '+ New contact';
+      ctaEl.dataset.action = 'new-contact';
+      view.innerHTML = renderDashboard();
+    } else if (ui.page === 'contacts') {
+      titleEl.textContent = ui.recordType === 'contact' ? 'Contact Record' : 'Contacts';
+      ctaEl.textContent = '+ New contact';
+      ctaEl.dataset.action = 'new-contact';
+      view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : renderContacts();
+    } else if (ui.page === 'companies') {
+      titleEl.textContent = ui.recordType === 'company' ? 'Company Record' : 'Companies';
+      ctaEl.textContent = '+ New company';
+      ctaEl.dataset.action = 'new-company';
+      view.innerHTML = ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : renderCompanies();
+    } else if (ui.page === 'inbox') {
+      titleEl.textContent = 'Inbox';
+      ctaEl.textContent = '+ New contact';
+      ctaEl.dataset.action = 'new-contact';
+      view.innerHTML = renderInbox();
+    }
+  }
+
+  // Modals
+  function openNewContactModal() {
+    const bg = document.getElementById('modal-bg');
+    const body = document.getElementById('modal-body');
+    body.innerHTML = `
+      <div class="card-head">
+        <h2 class="card-title">New contact</h2>
+        <button type="button" class="btn btn-sm" id="close-modal">✕</button>
+      </div>
+      <form id="new-contact-form">
+        <div class="field"><label>Full name</label><input name="name" required placeholder="Alex Rivera"></div>
+        <div class="field"><label>Role</label><input name="role" placeholder="Head of Growth"></div>
+        <div class="field"><label>Email</label><input name="email" type="email" required placeholder="alex@company.com"></div>
+        <div class="field"><label>Phone</label><input name="phone" placeholder="+1 415-555-0120"></div>
+        <div class="field"><label>Company</label>
+          <select name="companyId">
+            ${db.companies.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Stage</label>
+          <select name="stage">
+            <option>Lead</option><option>Qualified</option><option>Proposal</option><option>Customer</option>
+          </select>
+        </div>
+        <div class="field"><label>Deal value (USD)</label><input name="dealValue" type="number" min="0" value="25000"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+          <button type="button" class="btn" id="cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create contact</button>
+        </div>
+      </form>`;
+    bg.classList.add('open');
+  }
+
+  function openNewCompanyModal() {
+    const bg = document.getElementById('modal-bg');
+    const body = document.getElementById('modal-body');
+    body.innerHTML = `
+      <div class="card-head">
+        <h2 class="card-title">New company</h2>
+        <button type="button" class="btn btn-sm" id="close-modal">✕</button>
+      </div>
+      <form id="new-company-form">
+        <div class="field"><label>Company name</label><input name="name" required placeholder="Orion Robotics"></div>
+        <div class="field"><label>Domain</label><input name="domain" required placeholder="orionrobotics.io"></div>
+        <div class="field"><label>Industry</label><input name="industry" required placeholder="Automation"></div>
+        <div class="field"><label>Location</label><input name="location" placeholder="San Francisco"></div>
+        <div class="field"><label>Annual value (USD)</label><input name="arr" type="number" min="0" value="40000"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+          <button type="button" class="btn" id="cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create company</button>
+        </div>
+      </form>`;
+    bg.classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-bg').classList.remove('open');
+  }
+
+  // Event delegation
+  document.addEventListener('click', (e) => {
+    const pop = document.getElementById('popover');
+    const popBtn = e.target.closest('[data-popover]');
+    if (popBtn) {
+      e.stopPropagation();
+      const rect = popBtn.getBoundingClientRect();
+      if (popBtn.dataset.popover === 'cloud') {
+        pop.innerHTML = '<strong>Cloud Computer</strong>Your CRM runs privately on your Kybernos Cloud Computer with local browser persistence.';
+      } else {
+        pop.innerHTML = '<strong>Approval-gated actions</strong>Kaby drafts calls, SMS, and emails for you — nothing is sent externally without your explicit approval.';
+      }
+      pop.style.left = Math.min(rect.left, window.innerWidth - 285) + 'px';
+      pop.style.top = Math.max(12, rect.top - 86) + 'px';
+      pop.classList.add('open');
+      return;
+    } else if (!e.target.closest('#popover')) {
+      pop.classList.remove('open');
+    }
+
+    const navBtn = e.target.closest('.nav-btn');
+    if (navBtn) {
+      stopAudio();
+      ui.page = navBtn.dataset.page;
+      ui.recordType = null;
+      ui.recordId = null;
+      document.getElementById('sidebar').classList.remove('open');
+      render();
+      return;
+    }
+
+    if (e.target.id === 'menu-toggle') {
+      document.getElementById('sidebar').classList.toggle('open');
+      return;
+    }
+
+    if (e.target.id === 'theme-toggle') {
+      const cur = document.documentElement.getAttribute('data-theme');
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+      return;
+    }
+
+    if (e.target.id === 'primary-cta') {
+      if (e.target.dataset.action === 'new-company') openNewCompanyModal();
+      else openNewContactModal();
+      return;
+    }
+
+    if (e.target.id === 'close-modal' || e.target.id === 'cancel-modal' || e.target.id === 'modal-bg') {
+      closeModal();
+      return;
+    }
+
+    if (e.target.id === 'back-to-list') {
+      stopAudio();
+      ui.recordType = null;
+      ui.recordId = null;
+      render();
+      return;
+    }
+
+    const cfilter = e.target.closest('[data-cfilter]');
+    if (cfilter) { ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
+
+    const cofilter = e.target.closest('[data-cofilter]');
+    if (cofilter) { ui.companyFilter = cofilter.dataset.cofilter; render(); return; }
+
+    const ifilter = e.target.closest('[data-ifilter]');
+    if (ifilter) { ui.inboxFilter = ifilter.dataset.ifilter; render(); return; }
+
+    const callBtn = e.target.closest('[data-kaby-call]');
+    if (callBtn) {
+      e.stopPropagation();
+      const ct = contactById(callBtn.dataset.kabyCall);
+      showToast('Approval-gated: Kaby prepared a callback brief for ' + (ct ? ct.name : 'contact') + '. Approve in Kybernos to dial.');
+      return;
+    }
+
+    const emailBtn = e.target.closest('[data-kaby-email]');
+    if (emailBtn) {
+      e.stopPropagation();
+      const ct = contactById(emailBtn.dataset.kabyEmail);
+      showToast('Approval-gated: Kaby drafted an email to ' + (ct ? ct.email : 'contact') + '. Review & approve before sending.');
+      return;
+    }
+
+    const playBtn = e.target.closest('[data-play-audio]');
+    if (playBtn) {
+      e.stopPropagation();
+      toggleCallAudio(playBtn.dataset.playAudio, Number(playBtn.dataset.freq || 440));
+      return;
+    }
+
+    const resolveBtn = e.target.closest('[data-resolve-inbox]');
+    if (resolveBtn) {
+      const act = db.activities.find((a) => a.id === resolveBtn.dataset.resolveInbox);
+      if (act) {
+        act.unhandled = false;
+        saveState();
+        showToast('Marked as handled.');
+        render();
+      }
+      return;
+    }
+
+    const openCo = e.target.closest('[data-open-company]');
+    if (openCo) {
+      e.preventDefault();
+      stopAudio();
+      ui.page = 'companies';
+      ui.recordType = 'company';
+      ui.recordId = openCo.dataset.openCompany;
+      render();
+      return;
+    }
+
+    const openCt = e.target.closest('[data-open-contact]');
+    if (openCt) {
+      e.preventDefault();
+      stopAudio();
+      ui.page = 'contacts';
+      ui.recordType = 'contact';
+      ui.recordId = openCt.dataset.openContact;
+      render();
+      return;
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'contact-search') { ui.contactSearch = e.target.value; render(); document.getElementById('contact-search').focus(); }
+    if (e.target.id === 'company-search') { ui.companySearch = e.target.value; render(); document.getElementById('company-search').focus(); }
+    if (e.target.id === 'inbox-search') { ui.inboxSearch = e.target.value; render(); document.getElementById('inbox-search').focus(); }
+  });
+
+  document.addEventListener('submit', (e) => {
+    if (e.target.id === 'new-contact-form') {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const item = {
+        id: 'ct_' + Date.now(),
+        name: String(fd.get('name') || '').trim(),
+        role: String(fd.get('role') || 'Contact').trim(),
+        email: String(fd.get('email') || '').trim(),
+        phone: String(fd.get('phone') || '').trim(),
+        companyId: String(fd.get('companyId') || ''),
+        stage: String(fd.get('stage') || 'Lead'),
+        dealValue: Number(fd.get('dealValue') || 0),
+        agent: 'Kaby Sales',
+        needsAction: false,
+        lastTouch: 'Just now'
+      };
+      db.contacts.unshift(item);
+      saveState();
+      closeModal();
+      ui.page = 'contacts';
+      ui.recordType = null;
+      showToast('Contact created: ' + item.name);
+      render();
+      return;
+    }
+    if (e.target.id === 'new-company-form') {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const item = {
+        id: 'co_' + Date.now(),
+        name: String(fd.get('name') || '').trim(),
+        domain: String(fd.get('domain') || '').trim(),
+        industry: String(fd.get('industry') || 'Software').trim(),
+        size: '25 people',
+        location: String(fd.get('location') || 'Remote').trim(),
+        arr: Number(fd.get('arr') || 0)
+      };
+      db.companies.unshift(item);
+      saveState();
+      closeModal();
+      ui.page = 'companies';
+      ui.recordType = null;
+      showToast('Company created: ' + item.name);
+      render();
+      return;
+    }
+    if (e.target.id === 'add-note-form') {
+      e.preventDefault();
+      const ta = document.getElementById('note-text');
+      const text = ta ? ta.value.trim() : '';
+      if (!text) return;
+      db.activities.unshift({
+        id: 'act_' + Date.now(),
+        contactId: e.target.dataset.contactId,
+        companyId: e.target.dataset.companyId,
+        type: 'note',
+        direction: 'Internal',
+        time: 'Just now',
+        body: text,
+        summary: '',
+        unhandled: false
+      });
+      saveState();
+      showToast('Note added to timeline.');
+      render();
+    }
+  });
+
+  initTheme();
+  render();
+})();
+</script>
+</body>
+</html>

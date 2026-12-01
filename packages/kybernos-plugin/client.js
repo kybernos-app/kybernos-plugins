@@ -15601,13 +15601,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           '.kb-pin-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}',
           '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:var(--dsw-alias-label-primary-inverted,#111111);font-weight:600;border-color:transparent}',
           '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px}',
-          '.kb-pin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:260px;overflow-y:auto;padding:2px 2px 4px}',
+          '.kb-pin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:320px;overflow-y:auto;padding:2px 2px 4px}',
           '.kb-pin-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font:inherit;cursor:pointer;overflow:hidden;transition:border-color .15s ease,transform .12s ease,background .15s ease}',
           '.kb-pin-card:hover:not(:disabled){border-color:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.08));transform:translateY(-1px)}',
           '.kb-pin-card:disabled{opacity:.6;cursor:wait}',
-          '.kb-pin-card-thumb{position:relative;height:56px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.1));border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));color:var(--dsw-alias-fg,inherit)}',
+          '.kb-pin-card-thumb{position:relative;height:106px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.1));border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));color:var(--dsw-alias-fg,inherit)}',
+          '.kb-pin-thumb-frame{position:absolute;top:0;left:0;width:1120px;height:630px;transform:scale(0.17);transform-origin:top left;pointer-events:none;border:0;background:var(--dsw-alias-bg-base,#fff)}',
           '.kb-pin-card-badge{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.7));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));color:var(--dsw-alias-fg,inherit)}',
-          '.kb-pin-card-status{position:absolute;top:6px;right:7px;display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;font-size:10px;line-height:1.4;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.18));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18))}',
+          '.kb-pin-card-status{position:absolute;top:6px;right:7px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;font-size:10px;line-height:1.4;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.18));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18))}',
           '.kb-pin-card-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary,#16a34a)}',
           '.kb-pin-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}',
           '.kb-pin-card-name{font-size:12.5px;font-weight:600;color:var(--dsw-alias-fg,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -15642,6 +15643,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           } catch (e) { return [] }
         })
         const [cloudLoading, setCloudLoading] = React.useState(false)
+        const [artPreviews, setArtPreviews] = React.useState({})
         React.useEffect(() => {
           if (tab !== 'cloud') return
           let alive = true
@@ -15665,6 +15667,34 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const htmlArts = Array.isArray(props.artifacts)
           ? props.artifacts.filter((a) => a && typeof a.path === 'string' && /\.html?$/i.test(a.path)).slice(0, 20)
           : []
+        React.useEffect(() => {
+          if (tab !== 'creation' || htmlArts.length === 0) return
+          let alive = true
+          htmlArts.forEach((a) => {
+            if (!a || !a.path) return
+            try {
+              fetch('/kybernos/art-raw?path=' + encodeURIComponent(a.path), { credentials: 'same-origin' })
+                .then((r) => (r.ok ? r.text() : ''))
+                .then((html) => {
+                  if (!alive || typeof html !== 'string' || html === '') return
+                  setArtPreviews((prev) => (prev[a.path] === html ? prev : Object.assign({}, prev, { [a.path]: html })))
+                })
+                .catch(() => {})
+            } catch (e) { /* ignore preview fetch errors */ }
+          })
+          return () => { alive = false }
+        }, [tab, htmlArts.map((a) => a.path).join('|')])
+        const artLabelOf = (a) => {
+          const rawPath = String((a && a.path) || '').replace(/\\/g, '/')
+          const parts = rawPath.split('/').filter(Boolean)
+          const file = (a && a.name) || parts[parts.length - 1] || 'Creation'
+          const stem = file.replace(/\.html?$/i, '') || file
+          const parent = parts.length >= 2 ? parts[parts.length - 2] : ''
+          if (/^index$/i.test(stem) && parent) {
+            return { title: parent, sub: parent + '/' + file }
+          }
+          return { title: stem, sub: parent ? parent + '/' + file : file }
+        }
         const submit = async (override) => {
           setErr('')
           const payload = override || { title: title.trim(), url: url.trim(), source: tab }
@@ -15695,20 +15725,29 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ? (htmlArts.length > 0
                 ? h('div', { className: 'kb-pin-grid' },
                   htmlArts.map((a) => {
-                    const name = a.name || a.path.split('/').pop() || 'Creation'
-                    const cleanTitle = name.replace(/\.html?$/i, '') || name
+                    const labelInfo = artLabelOf(a)
                     const rawUrl = '/kybernos/art-raw?path=' + encodeURIComponent(a.path)
+                    const previewHtml = artPreviews[a.path]
                     return h('button', {
                       key: a.path, type: 'button', className: 'kb-pin-card',
                       disabled: busy,
-                      title: name,
-                      onClick: () => { void submit({ title: cleanTitle, url: rawUrl, source: 'creation' }) }
+                      title: labelInfo.sub,
+                      onClick: () => { void submit({ title: labelInfo.title, url: rawUrl, source: 'creation' }) }
                     },
                     h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
-                      h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15))),
+                      typeof previewHtml === 'string' && previewHtml !== ''
+                        ? h('iframe', {
+                          className: 'kb-pin-thumb-frame',
+                          srcDoc: previewHtml,
+                          sandbox: 'allow-scripts',
+                          tabIndex: -1,
+                          loading: 'lazy',
+                          title: labelInfo.title
+                        })
+                        : h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15))),
                     h('div', { className: 'kb-pin-card-body' },
-                      h('span', { className: 'kb-pin-card-name' }, cleanTitle),
-                      h('span', { className: 'kb-pin-card-sub' }, name)))
+                      h('span', { className: 'kb-pin-card-name' }, labelInfo.title),
+                      h('span', { className: 'kb-pin-card-sub' }, labelInfo.sub)))
                   }))
                 : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, 'No HTML creations found yet. Enter a relative /... URL or switch tabs.'))
               : tab === 'cloud'
@@ -15726,7 +15765,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                           onClick: () => { void submit({ title: label, url: href, source: 'cloud' }) }
                         },
                         h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
-                          h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15)),
+                          href
+                            ? h('iframe', {
+                              className: 'kb-pin-thumb-frame',
+                              src: href,
+                              sandbox: 'allow-scripts allow-same-origin',
+                              tabIndex: -1,
+                              loading: 'lazy',
+                              title: label
+                            })
+                            : h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15)),
                           h('span', { className: 'kb-pin-card-status' },
                             h('span', { className: 'kb-pin-card-dot' }),
                             'Live')),
