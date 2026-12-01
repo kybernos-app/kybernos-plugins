@@ -15595,12 +15595,26 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
           '.kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}',
           '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.45));display:flex;align-items:center;justify-content:center;padding:16px}',
-          '.kb-pin-modal{width:100%;max-width:440px;background:var(--dsw-alias-bg-layer-1,var(--kb-surface,#fff));color:var(--dsw-alias-fg,var(--kb-ink,inherit));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.28)}',
+          '.kb-pin-modal{width:100%;max-width:480px;background:var(--dsw-alias-bg-layer-1,var(--kb-surface,#fff));color:var(--dsw-alias-fg,var(--kb-ink,inherit));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.28)}',
           '.kb-pin-tabs{display:flex;gap:6px;margin:12px 0}',
           '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:12.5px;cursor:pointer;transition:background .15s ease}',
           '.kb-pin-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}',
           '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:var(--dsw-alias-label-primary-inverted,#111111);font-weight:600;border-color:transparent}',
           '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px}',
+          '.kb-pin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:260px;overflow-y:auto;padding:2px 2px 4px}',
+          '.kb-pin-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font:inherit;cursor:pointer;overflow:hidden;transition:border-color .15s ease,transform .12s ease,background .15s ease}',
+          '.kb-pin-card:hover:not(:disabled){border-color:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.08));transform:translateY(-1px)}',
+          '.kb-pin-card:disabled{opacity:.6;cursor:wait}',
+          '.kb-pin-card-thumb{position:relative;height:56px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.1));border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));color:var(--dsw-alias-fg,inherit)}',
+          '.kb-pin-card-badge{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.7));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));color:var(--dsw-alias-fg,inherit)}',
+          '.kb-pin-card-status{position:absolute;top:6px;right:7px;display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;font-size:10px;line-height:1.4;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.18));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18))}',
+          '.kb-pin-card-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary,#16a34a)}',
+          '.kb-pin-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}',
+          '.kb-pin-card-name{font-size:12.5px;font-weight:600;color:var(--dsw-alias-fg,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.kb-pin-card-sub{font-size:11px;color:var(--dsw-alias-fg-muted,inherit);opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.kb-pin-manual{margin-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18));padding-top:8px}',
+          '.kb-pin-manual summary{font-size:12px;color:var(--dsw-alias-fg-muted,inherit);cursor:pointer;user-select:none}',
+          '.kb-pin-manual-body{margin-top:8px}',
           '.kb-pin-canvas{display:flex;flex-direction:column;width:100%;height:100vh;min-height:0;box-sizing:border-box;background:var(--dsw-alias-bg-base,transparent)}',
           '.kb-pin-topbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px;box-sizing:border-box}',
           '.kb-pin-topbar-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;overflow:hidden}',
@@ -15621,6 +15635,33 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [url, setUrl] = React.useState('')
         const [err, setErr] = React.useState('')
         const [busy, setBusy] = React.useState(false)
+        const [cloudSites, setCloudSites] = React.useState(() => {
+          try {
+            const cached = typeof kbSites === 'object' && kbSites !== null ? kbSites.state().sites : []
+            return Array.isArray(cached) ? cached.filter((s) => s && s.state !== 'taken_down' && typeof s.slug === 'string') : []
+          } catch (e) { return [] }
+        })
+        const [cloudLoading, setCloudLoading] = React.useState(false)
+        React.useEffect(() => {
+          if (tab !== 'cloud') return
+          let alive = true
+          setCloudLoading(true)
+          try {
+            fetch('/kybernos-cloud/sites', { credentials: 'same-origin' })
+              .then((r) => (r.ok ? r.json().catch(() => null) : null))
+              .then((j) => {
+                if (!alive) return
+                if (j && j.ok === true && Array.isArray(j.sites)) {
+                  setCloudSites(j.sites.filter((s) => s && s.state !== 'taken_down' && typeof s.slug === 'string'))
+                }
+                setCloudLoading(false)
+              })
+              .catch(() => { if (alive) setCloudLoading(false) })
+          } catch (e) {
+            if (alive) setCloudLoading(false)
+          }
+          return () => { alive = false }
+        }, [tab])
         const htmlArts = Array.isArray(props.artifacts)
           ? props.artifacts.filter((a) => a && typeof a.path === 'string' && /\.html?$/i.test(a.path)).slice(0, 20)
           : []
@@ -15639,6 +15680,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             setErr('Could not pin app.')
           }
         }
+        const siteUrlOf = (s) => (typeof s.url === 'string' && s.url !== '' ? s.url : (s.slug ? 'https://' + s.slug + '.kaby.app' : ''))
+        const hostOf = (u) => { try { return new URL(u).hostname } catch (e) { return u } }
         return h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
           h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
@@ -15650,24 +15693,66 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, 'External URL')),
             tab === 'creation'
               ? (htmlArts.length > 0
-                ? h('div', { style: { maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' } },
+                ? h('div', { className: 'kb-pin-grid' },
                   htmlArts.map((a) => {
                     const name = a.name || a.path.split('/').pop() || 'Creation'
+                    const cleanTitle = name.replace(/\.html?$/i, '') || name
                     const rawUrl = '/kybernos/art-raw?path=' + encodeURIComponent(a.path)
                     return h('button', {
-                      key: a.path, type: 'button', className: 'kb-pin-row',
+                      key: a.path, type: 'button', className: 'kb-pin-card',
                       disabled: busy,
-                      onClick: () => { void submit({ title: name.replace(/\.html?$/i, ''), url: rawUrl, source: 'creation' }) }
-                    }, h('span', { className: 'kb-pin-title' }, name))
+                      title: name,
+                      onClick: () => { void submit({ title: cleanTitle, url: rawUrl, source: 'creation' }) }
+                    },
+                    h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
+                      h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15))),
+                    h('div', { className: 'kb-pin-card-body' },
+                      h('span', { className: 'kb-pin-card-name' }, cleanTitle),
+                      h('span', { className: 'kb-pin-card-sub' }, name)))
                   }))
                 : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, 'No HTML creations found yet. Enter a relative /... URL or switch tabs.'))
-              : h('div', null,
-                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
-                h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: tab === 'cloud' ? 'My Cloud App' : 'Linear, Notion, Dashboard…', onChange: (e) => setTitle(e.target.value) }),
-                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, tab === 'cloud' ? 'Cloud Computer URL' : 'URL (https://...)'),
-                h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: tab === 'cloud' ? 'https://my-app.kaby.app' : 'https://example.com', onChange: (e) => setUrl(e.target.value) })),
+              : tab === 'cloud'
+                ? h('div', null,
+                  cloudSites.length > 0
+                    ? h('div', { className: 'kb-pin-grid' },
+                      cloudSites.map((s) => {
+                        const href = siteUrlOf(s)
+                        const host = hostOf(href)
+                        const label = (typeof s.title === 'string' && s.title.trim() !== '') ? s.title.trim() : s.slug
+                        return h('button', {
+                          key: s.slug, type: 'button', className: 'kb-pin-card',
+                          disabled: busy,
+                          title: label + ' — ' + href,
+                          onClick: () => { void submit({ title: label, url: href, source: 'cloud' }) }
+                        },
+                        h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
+                          h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15)),
+                          h('span', { className: 'kb-pin-card-status' },
+                            h('span', { className: 'kb-pin-card-dot' }),
+                            'Live')),
+                        h('div', { className: 'kb-pin-card-body' },
+                          h('span', { className: 'kb-pin-card-name' }, label),
+                          h('span', { className: 'kb-pin-card-sub' }, host)))
+                      }))
+                    : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } },
+                      cloudLoading ? 'Loading Cloud Computer apps…' : 'No published Cloud Computer apps found yet.'),
+                  h('details', { className: 'kb-pin-manual', open: cloudSites.length === 0 && !cloudLoading },
+                    h('summary', null, 'Or enter a URL manually'),
+                    h('div', { className: 'kb-pin-manual-body' },
+                      h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
+                      h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: 'My Cloud App', onChange: (e) => setTitle(e.target.value) }),
+                      h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Cloud Computer URL'),
+                      h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: 'https://my-app.kaby.app', onChange: (e) => setUrl(e.target.value) }),
+                      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' } },
+                        h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                        h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app')))))
+                : h('div', null,
+                  h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
+                  h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: 'Linear, Notion, Dashboard…', onChange: (e) => setTitle(e.target.value) }),
+                  h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'URL (https://...)'),
+                  h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: 'https://example.com', onChange: (e) => setUrl(e.target.value) })),
             err !== '' ? h('div', { style: { color: 'var(--kb-danger, currentColor)', fontSize: '12px', marginBottom: '8px' } }, err) : null,
-            tab !== 'creation'
+            tab === 'external'
               ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
                 h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
                 h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
