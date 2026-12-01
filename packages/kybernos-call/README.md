@@ -198,6 +198,14 @@ button is clicked.
 - What you say while the session is working is steered into the running turn. How the engine handles `steer` on a turn that has just
   ended was not measured; the worst case is that those words are queued.
 - The face is LiveAvatar only (a catalogue avatar). Using a member's portrait, or the MuseTalk worker on Modal, is not built.
+- **Anam (a face from a photo) is written and mocked, not offered.** `anam-avatar.mjs` (create and delete a photo avatar) follows Anam's public
+  documentation and `agent/call_face.py` follows `livekit-plugins-anam` 1.8.3; both are tested against stand-ins only, because no Anam key exists.
+  Settings lists it as « coming soon », and the host never starts it, whatever a call asks. Still unverified: the real API's answers (the avatar id,
+  the errors, the hard delete), the real plugin joining a room, and whether Anam accepts the photos allowed here. To offer it: do those three with
+  a real key, then give `anam` in `providers.mjs` `available: true` and its fields (`ANAM_API_KEY`, `ANAM_AVATAR_ID`, also in `KEY_SPECS`), and a
+  `face` check in `call-health.mjs`. Nothing creates or deletes a photo avatar from the app yet.
+- A call may ask for its own face (`avatarProvider`, `avatarId`, `budgetLow` on `mint`): `none` or a low budget means voice only; an id or a
+  provider that cannot be used also leaves a voice call.
 - macOS first (`say`, `pgrep`, `kill`). The engines other than `say` need their Python module (`piper`, `edge_tts`, `supertonic`); the core runs each with
   the first Python that can import it (`packages/kybernos-plugin/tts-python.mjs`: the PATH's `python3`, then `/usr/bin/python3` and the Homebrew ones). Before
   that, DSH started with Homebrew's `python3` reported Piper as ready and then failed, and Edge and Supertonic as absent although they were installed.
@@ -210,8 +218,9 @@ button is clicked.
 clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-routes`, `test-speech-feed`,
 `test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, the presets, LiveAvatar, the health check), `test-engine` (the one-click install, with a fake shell),
 `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
-process, Unix only), `test-agent-meta` (the worker's Python tests through `python3`: `call_meta`, `call_voice`, and the LiveKit-facing worker
-which are skipped without the worker's venv; run `<venv>/bin/python agent/test_call_agent.py` to run them). None needs DSH, a browser or the
+process, Unix only), `test-anam-avatar` (the Anam adapter against a fake API, and which face a call may get), `test-agent-meta` (the worker's Python
+tests through `python3`: `call_meta`, `call_voice`, `call_stt`, `call_face`, and the LiveKit-facing worker whose tests
+are skipped without the worker's venv; run `<venv>/bin/python agent/test_call_agent.py` to run them). None needs DSH, a browser or the
 network. In `@local/kybernos`, `test-call-seam.mjs` checks the member card's side.
 
 On a real DSH (a sandbox: `scripts/sandbox/setup.sh` then `start.sh`, then `source scripts/sandbox/env.sh`):

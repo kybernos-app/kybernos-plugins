@@ -77,6 +77,10 @@ const CATALOGUE = {
   },
 };
 
+// What a card raised outside a chat turn (a phone call) may run once the owner approves it. Anything else is theirs to do.
+const RUNS_ON_APPROVAL = ['leave_message', 'request_callback', 'book_appointment'];
+export const canRunOnApproval = (name, params) => RUNS_ON_APPROVAL.includes(name) && validate(CATALOGUE[name].params, params).ok;
+
 /** What the owner's capability sheet needs to know about each action, without the schemas. */
 export const ACTION_INFO = Object.freeze(Object.fromEntries(Object.entries(CATALOGUE).filter(([, d]) => !d.internal).map(([name, d]) => [name, { minLevel: d.minLevel, needs: d.needs || null }])));
 export const MEMORY_FIELDS = Object.freeze(Object.keys(FIELDS));
@@ -106,7 +110,7 @@ export function createActions({ store, guardrails, ports = {}, now = Date.now })
 
   /**
    * Everything the assistant holds about a visitor: their record, the notes waiting for their consent, their conversation and what hangs from it (messages, callbacks,
-   * the done list, unanswered questions, bookings, the calls parked for the owner's approval with their parameters), and the retry memory of those calls.
+   * the done list, unanswered questions, bookings, the calls parked for the owner's approval with their parameters, the records of their phone calls), and the retry memory of those calls.
    * The conversation id comes from the key, so a visitor erased in the very turn that created them (nothing written yet) is erased too.
    */
   function eraseKey(key) {
@@ -119,7 +123,7 @@ export function createActions({ store, guardrails, ports = {}, now = Date.now })
     for (const id of convIds) {
       store.deleteLog(`conv_${id.slice(2)}`);
       if (store.delDoc('conversations', id)) convs += 1;
-      for (const col of ['messages', 'callbacks', 'done', 'unanswered', 'approvals']) {
+      for (const col of ['messages', 'callbacks', 'done', 'unanswered', 'approvals', 'voice_calls']) {
         for (const m of store.listDocs(col)) {
           const at = col === 'approvals' ? (m.value.ctx && m.value.ctx.convId) : m.value.convId;
           if (at === id) store.delDoc(col, m.id);
@@ -188,8 +192,16 @@ export function createActions({ store, guardrails, ports = {}, now = Date.now })
     return result;
   }
 
+  // A card nothing here can carry out (a phone request outside the menu, or one whose business system is not connected) is the
+  // owner's to do: approving it records the decision.
+  function byHand(a) {
+    return a.manual === true || !a.ctx || !Object.prototype.hasOwnProperty.call(runners, a.name)
+      || (a.kind === 'voice' && !!CATALOGUE[a.name].needs && !portReady(CATALOGUE[a.name].needs));
+  }
+
   return {
     names: Object.keys(CATALOGUE),
+    byHand,
 
     /** The tool list shown to the model for this identity level, in OpenAI function format. */
     describe({ level }) {
@@ -227,11 +239,12 @@ export function createActions({ store, guardrails, ports = {}, now = Date.now })
       const a = store.getDoc('approvals', approvalId);
       if (!a) return { ok: false, error: 'not_found' };
       if (a.status !== 'pending') return { ok: false, error: 'already_decided' };
-      if (decision === 'reject') { a.status = 'rejected'; a.decidedAt = now(); store.putDoc('approvals', approvalId, a); audit({ convId: a.ctx.convId, name: a.name, status: 'rejected', approvalId }); return { ok: true, status: 'rejected' }; }
+      if (decision === 'reject') { a.status = 'rejected'; a.decidedAt = now(); store.putDoc('approvals', approvalId, a); audit({ convId: a.ctx && a.ctx.convId, name: a.name, status: 'rejected', approvalId }); return { ok: true, status: 'rejected' }; }
       if (decision !== 'approve') return { ok: false, error: 'bad_decision' };
       a.status = 'approved'; a.decidedAt = now();
       store.putDoc('approvals', approvalId, a); // marked first: a crash while running never runs it twice
-      try { a.result = run(a.name, a.params, a.ctx, a.idemKey); } catch (e) { a.status = 'failed'; }
+      if (byHand(a)) a.result = { manual: true };
+      else { try { a.result = run(a.name, a.params, a.ctx, a.idemKey); } catch (e) { a.status = 'failed'; } }
       store.putDoc('approvals', approvalId, a);
       return { ok: a.status === 'approved', status: a.status, result: a.result };
     },

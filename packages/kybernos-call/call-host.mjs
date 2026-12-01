@@ -11,7 +11,8 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } fr
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dshHomeSync } from './dsh-home.mjs'
-import { configOf } from './providers.mjs'
+import { resolveCallAvatar } from './anam-avatar.mjs'
+import { configOf, providerById } from './providers.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
 export const AGENT_NAME = 'kybernos-appel'
@@ -85,6 +86,7 @@ export function callMetadata (asked, { sessionBrain = false } = {}) {
  *   pluginDir  → this bundle's folder           feed       → speech-feed.mjs (the session's replies)
  *   store      → call-store.mjs (the settings, the clones); without it a call uses the built-in defaults
  *   workerToken → worker-token.mjs (the one-run secret the worker presents to the host); without it the host makes its own
+ *   faceUsable(id) → whether a face provider is offered (the catalogue, providers.mjs)
  */
 export function createCall (deps = {}) {
   const env = deps.env ?? process.env
@@ -95,6 +97,7 @@ export function createCall (deps = {}) {
   const pluginDir = deps.pluginDir ?? dirname(fileURLToPath(import.meta.url))
   const feed = deps.feed ?? null
   const store = deps.store ?? null
+  const faceUsable = deps.faceUsable ?? ((id) => providerById(id)?.available === true)
   // The worker's one-run secret (worker-token.mjs): given to a worker at its start, valid until that run ends. `workerPid` is the run it belongs to.
   const workerToken = deps.workerToken ?? createWorkerToken()
   let workerPid = null
@@ -340,6 +343,26 @@ export function createCall (deps = {}) {
     }
     if (settings !== null && settings.use.face === 'none') wanted.mode = 'voice' // "No face" is a choice: a camera click still gets a voice call
     const meta = callMetadata(wanted, { sessionBrain: feed !== null })
+    // The face of THIS call, when the surface asks for one thing or the other. Asked for none, or low on budget: no face runs.
+    // A provider that is not offered never starts, and no other one is billed in its place.
+    const askedFace = ['anam', 'liveavatar', 'none'].includes(str(asked.avatarProvider)) ? str(asked.avatarProvider) : null
+    const askedAvatarId = str(asked.avatarId)
+    if (askedFace === 'none' || asked.budgetLow === true) {
+      meta.mode = 'voice'
+      meta.avatarProvider = 'none'
+    } else if (askedFace !== null || askedAvatarId !== null) {
+      const face = askedFace ?? (settings !== null ? settings.use.face : 'liveavatar')
+      const resolved = meta.mode === 'video' && faceUsable(face)
+        ? resolveCallAvatar({ preferredProvider: face, avatarId: askedAvatarId, env: secrets })
+        : null
+      if (resolved !== null && resolved.provider !== 'none') {
+        meta.avatarProvider = resolved.provider
+        meta.avatarId = resolved.avatarId
+      } else {
+        meta.mode = 'voice'
+        meta.avatarProvider = 'none'
+      }
+    }
     if (settings !== null) {
       meta.limits = { silenceMs: settings.silenceMinutes * 60000, maxMs: settings.maxMinutes * 60000 }
       // The models chosen on the provider pages: only values the catalogue lists can get here (configOf).

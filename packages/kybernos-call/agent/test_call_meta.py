@@ -59,6 +59,14 @@ class ParseJobMetadata(unittest.TestCase):
         self.assertEqual(len(meta.name), 60)
         self.assertEqual(len(meta.kyber_id), 64)
 
+    def test_avatar_provider_and_id(self):
+        meta = parse_job_metadata(json.dumps({"mode": "video", "avatarProvider": "anam", "avatarId": "av-photo-42"}), {})
+        self.assertEqual((meta.avatar_provider, meta.avatar_id), ("anam", "av-photo-42"))
+        fallback = parse_job_metadata(json.dumps({"mode": "video", "avatarProvider": "anam"}), {"ANAM_AVATAR_ID": "av-env-1"})
+        self.assertEqual((fallback.avatar_provider, fallback.avatar_id), ("anam", "av-env-1"))
+        bad = parse_job_metadata(json.dumps({"avatarProvider": "bogus", "avatarId": "../etc/passwd"}), {})
+        self.assertEqual((bad.avatar_provider, bad.avatar_id), ("", ""))
+
 
 class SttOptions(unittest.TestCase):
     def test_auto_detects_the_language(self):

@@ -32,6 +32,7 @@ from livekit.agents import Agent, AgentServer, AgentSession, JobContext, StopRes
 from livekit.agents.voice.turn import InterruptionOptions, TurnHandlingOptions
 from livekit.plugins import groq, silero
 
+from call_face import start_face
 from call_meta import (CallMeta, CallState, fetch_speech, filler, host_headers, instructions as build_instructions, parse_job_metadata,
                        speakable, stt_options, utterance_payload)
 from call_voice import two_letters
@@ -332,21 +333,12 @@ async def kybernos_appel(ctx: JobContext) -> None:
         marks.append(entry)
         _dump()
 
-    avatar = None
-    # A face only on a video call, and only when a provider is set: a voice call costs no face minutes.
-    if os.getenv("LIVEAVATAR_API_KEY") and meta.mode == "video":
-        from livekit.plugins import liveavatar
-
-        t0 = time.time()
-        avatar = liveavatar.AvatarSession(
-            avatar_id=os.environ["LIVEAVATAR_AVATAR_ID"],
-            video_quality=os.getenv("LIVEAVATAR_QUALITY", "medium"),
-            # Sandbox: free, the Wayne avatar only, ~60 s per session.
-            is_sandbox=os.getenv("LIVEAVATAR_SANDBOX", "0") == "1",
-        )
-        await avatar.start(session, room=ctx.room)
-        marks.append({"t": round(time.time() - started, 3), "type": "avatar_join", "duration": round(time.time() - t0, 3)})
-        _say("face ready in", round(time.time() - t0, 3), "s")
+    t0 = time.time()
+    avatar = await start_face(meta, session, ctx.room, os.environ, _say)
+    if avatar is not None:
+        provider = "anam" if meta.avatar_provider == "anam" else "liveavatar"
+        marks.append({"t": round(time.time() - started, 3), "type": "avatar_join", "provider": provider, "duration": round(time.time() - t0, 3)})
+        _say(provider, "face ready in", round(time.time() - t0, 3), "s")
 
     # Without a face, the audio goes into the room; with one, it goes to the face.
     await session.start(

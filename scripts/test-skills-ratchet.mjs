@@ -1,4 +1,5 @@
-// A ratchet on the installed skills folder: what cannot be tested may only shrink, never grow.
+// A ratchet on the installed skills folder: what cannot be tested may only shrink, never grow. The skills kept in this repository
+// (skills/) are held to the rule itself, with no baseline, on every machine.
 //
 //   node scripts/test-skills-ratchet.mjs            # the checks
 //   node scripts/test-skills-ratchet.mjs --update   # rewrite scripts/skills-ratchet-baseline.json from the folder as it is
@@ -13,6 +14,8 @@
 //  - R2  a skill that names a tool only this harness provides (read_image, subagent, kybernos_dashboard, creer_slides,
 //        modeliser, creer_motion) is a plugin client written in prose: it cannot run on another harness, and no test of the
 //        498 in this repo sees it. The prop that skills are portable is measured here, and it is false for 13 of 91.
+//  - R3  a skill of the repository has its SKILL.md, a script, and a test of it that the gate runs (scripts/run-all-tests.mjs).
+//  - R4  a skill of the repository names no harness-only tool.
 // The baseline holds names, not a total: a rename shows up as one name in and one name out, which is what the reviewer reads.
 // A name that leaves the baseline is free and is reported, so the ceiling gets lowered instead of forgotten.
 import assert from 'node:assert/strict'
@@ -24,6 +27,8 @@ import { homedir } from 'node:os'
 // KB_SKILLS_ROOT points the scan at another folder (to prove a check fails on a tree that has the defect).
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILLS = process.env.KB_SKILLS_ROOT || join(homedir(), '.dsh', 'skills')
+// KB_REPO_SKILLS_ROOT does the same for the repository's own skills.
+const REPO_SKILLS = process.env.KB_REPO_SKILLS_ROOT || join(HERE, '..', 'skills')
 const BASELINE = join(HERE, 'skills-ratchet-baseline.json')
 const UPDATE = process.argv.includes('--update')
 
@@ -31,46 +36,70 @@ const UPDATE = process.argv.includes('--update')
 // The list is deliberately short and named: it is the coupling that was measured on 2026-11-01, not every DSH-adjacent word.
 const HARNESS_TOOLS = ['read_image', 'subagent', 'kybernos_dashboard', 'creer_slides', 'creer_motion', 'modeliser']
 
-// A skills folder may not exist at all (CI, a fresh machine): a skip, not a pass, and never a red file.
-if (!existsSync(SKILLS) || !statSync(SKILLS).isDirectory()) {
-  console.log('SKIPPED: no skills folder at ' + SKILLS)
-  process.exit(0)
+const dirsOf = (root) => {
+  try { return readdirSync(root).filter((n) => { try { return statSync(join(root, n)).isDirectory() } catch (e) { return false } }).sort() } catch (e) { return [] }
 }
 
-const dirs = readdirSync(SKILLS).filter((n) => { try { return statSync(join(SKILLS, n)).isDirectory() } catch (e) { return false } }).sort()
-
-/** True when the skill folder carries something runnable, two levels deep: a procedure, not a page of advice. */
-const hasExecutable = (name) => {
-  const walk = (dir, depth) => {
+/** The runnable files of a skill folder, two levels deep, by their path inside the folder. */
+const runnableOf = (root, name) => {
+  const walk = (dir, rel, depth) => {
     let entries
-    try { entries = readdirSync(dir) } catch (e) { return false }
-    for (const e of entries) {
+    try { entries = readdirSync(dir) } catch (e) { return [] }
+    return entries.flatMap((e) => {
       const full = join(dir, e)
       let st
-      try { st = statSync(full) } catch (err) { continue }
-      if (st.isDirectory()) { if (depth > 0 && walk(full, depth - 1)) return true; continue }
-      if (/\.(mjs|cjs|js|py|sh)$/.test(e)) return true
-    }
-    return false
+      try { st = statSync(full) } catch (err) { return [] }
+      if (st.isDirectory()) return depth > 0 ? walk(full, rel + e + '/', depth - 1) : []
+      return /\.(mjs|cjs|js|py|sh)$/.test(e) ? [rel + e] : []
+    })
   }
-  return walk(join(SKILLS, name), 1)
+  return walk(join(root, name), '', 1)
 }
 
-/** The text of the skill: its SKILL.md, else every markdown file of the folder. Undefined when it holds no text at all. */
-const textOf = (name) => {
-  const read = (f) => { try { return readFileSync(join(SKILLS, name, f), 'utf8') } catch (e) { return null } }
+/** The text of the skill: its SKILL.md, else every markdown file of the folder. Empty when it holds no text at all. */
+const textOf = (root, name) => {
+  const read = (f) => { try { return readFileSync(join(root, name, f), 'utf8') } catch (e) { return null } }
   const main = read('SKILL.md')
   if (main !== null) return main
-  const md = readdirSync(join(SKILLS, name)).filter((f) => /\.md$/i.test(f))
-  return md.length === 0 ? '' : md.map(read).filter((t) => t !== null).join('\n')
+  const md = readdirSync(join(root, name)).filter((f) => /\.md$/i.test(f))
+  return md.map(read).filter((t) => t !== null).join('\n')
 }
 
-const prose = dirs.filter((n) => !hasExecutable(n))
-const coupled = dirs.filter((n) => {
-  const text = textOf(n)
-  if (text === null || text === '') return false
-  return HARNESS_TOOLS.some((tool) => new RegExp('\\b' + tool + '\\b').test(text))
+const namesHarnessTool = (text) => HARNESS_TOOLS.some((tool) => new RegExp('\\b' + tool + '\\b').test(text))
+
+let count = 0
+const failed = []
+const ok = (label, fn) => {
+  try { fn(); count += 1; console.log('ok  ', label) } catch (e) { failed.push(label); console.log('FAIL', label, '-', String(e.message).split('\n')[0].slice(0, 200)) }
+}
+const finish = (scanned) => {
+  console.log('\n' + count + ' tests passed' + (failed.length > 0 ? ', ' + failed.length + ' failed' : '') + ' — ' + scanned)
+  process.exit(failed.length > 0 ? 1 : 0)
+}
+
+const own = dirsOf(REPO_SKILLS)
+ok('R3: each skill of the repository has its SKILL.md, a script and a test of it (skills/<name>/scripts/test*.mjs)', () => {
+  const bare = own.filter((n) => {
+    const files = runnableOf(REPO_SKILLS, n)
+    const test = (f) => /^scripts\/test[^/]*\.mjs$/.test(f)
+    return !existsSync(join(REPO_SKILLS, n, 'SKILL.md')) || !files.some(test) || !files.some((f) => !test(f))
+  })
+  assert.deepEqual(bare, [], 'incomplete: ' + bare.join(', '))
 })
+ok('R4: no skill of the repository names a harness-only tool', () => {
+  const tied = own.filter((n) => namesHarnessTool(textOf(REPO_SKILLS, n)))
+  assert.deepEqual(tied, [], 'named in: ' + tied.join(', '))
+})
+
+// An installed skills folder may not exist at all (CI, a fresh machine): a skip, not a pass, and never a red file.
+if (!existsSync(SKILLS) || !statSync(SKILLS).isDirectory()) {
+  console.log('SKIPPED: no skills folder at ' + SKILLS + ' — the installed skills were not checked')
+  finish(own.length + ' skills of the repository')
+}
+
+const dirs = dirsOf(SKILLS)
+const prose = dirs.filter((n) => runnableOf(SKILLS, n).length === 0)
+const coupled = dirs.filter((n) => namesHarnessTool(textOf(SKILLS, n)))
 
 if (UPDATE) {
   const body = {
@@ -89,12 +118,6 @@ if (!existsSync(BASELINE)) {
   process.exit(1)
 }
 const base = JSON.parse(readFileSync(BASELINE, 'utf8'))
-
-let count = 0
-const failed = []
-const ok = (label, fn) => {
-  try { fn(); count += 1; console.log('ok  ', label) } catch (e) { failed.push(label); console.log('FAIL', label, '-', String(e.message).split('\n')[0].slice(0, 200)) }
-}
 
 ok('R1: no skill is added without an executable (a notice of nothing is a document, not a skill)', () => {
   const fresh = prose.filter((n) => !(base.prose || []).includes(n))
@@ -116,5 +139,4 @@ ok('R2: no skill starts naming a tool only this harness provides (it would stop 
   if (shed.length > 0) console.log('note: the baseline holds what is gone (' + shed.join('; ') + '): node scripts/test-skills-ratchet.mjs --update lowers it')
 }
 
-console.log('\n' + count + ' tests passed' + (failed.length > 0 ? ', ' + failed.length + ' failed' : '') + ' — ' + dirs.length + ' skills scanned at ' + SKILLS)
-if (failed.length > 0) process.exit(1)
+finish(own.length + ' skills of the repository, ' + dirs.length + ' installed skills scanned at ' + SKILLS)
