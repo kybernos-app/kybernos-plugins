@@ -15486,6 +15486,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // 'kybers' is the name Search everywhere gives the Agent Teams page (kybernos-search/sources.mjs): without it here a team result opened the old read-only panel below.
         if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
         if (s.view === 'artifacts') return h(ArtifactsPage, props)
+        if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
         if (s.view === 'dashboards') return h(KbDashboardsView, props)
         if (s.view === 'kyber') return h(KbKyberView, props)
@@ -15501,6 +15502,255 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return h(KybersPanel, props)
       })()
       return h(KbBoundary, null, inner)
+    }
+    // ── Sidebar Pinned Apps (client store, + modal, embedded canvas) ──────
+    const kbPinnedAppsState = { apps: [], loaded: false, listeners: new Set() }
+    const kbPinnedNotify = () => { for (const fn of kbPinnedAppsState.listeners) { try { fn(kbPinnedAppsState.apps) } catch (e) { /* listener error */ } } }
+    const kbPinnedSafeUrl = (raw) => {
+      try {
+        if (typeof raw !== 'string') return ''
+        const t = raw.trim()
+        if (t === '' || /[\u0000-\u001f\u007f]/.test(t)) return ''
+        if (t.startsWith('/')) return (t.startsWith('//') || t.startsWith('/\\')) ? '' : t
+        const u = new URL(t)
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : ''
+      } catch (e) { return '' }
+    }
+    const kbPinnedDomainOf = (url) => {
+      try {
+        if (typeof url !== 'string' || url === '') return ''
+        if (url.startsWith('/')) return 'Creations'
+        return new URL(url).hostname
+      } catch (e) { return '' }
+    }
+    const kbPinnedFetch = async () => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps', { credentials: 'same-origin' })
+        if (!res.ok) return kbPinnedAppsState.apps
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+      } catch (e) { /* offline or route unavailable */ }
+      return kbPinnedAppsState.apps
+    }
+    const kbPinnedAdd = async (payload) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
+    const kbPinnedRemove = async (id) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps/' + encodeURIComponent(id), {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
+    const useKbPinnedApps = () => {
+      const [apps, setApps] = React.useState(() => kbPinnedAppsState.apps)
+      React.useEffect(() => {
+        const onUpdate = (next) => setApps(next.slice())
+        kbPinnedAppsState.listeners.add(onUpdate)
+        if (kbPinnedAppsState.loaded !== true) { void kbPinnedFetch() }
+        return () => { kbPinnedAppsState.listeners.delete(onUpdate) }
+      }, [])
+      return apps
+    }
+    const kbPinnedEnsureCss = () => {
+      try {
+        if (typeof document === 'undefined' || document.getElementById('kb-pinned-apps-css')) return
+        const st = document.createElement('style')
+        st.id = 'kb-pinned-apps-css'
+        st.textContent = [
+          '.kb-pin-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 0}',
+          '.kb-pin-row{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .15s ease}',
+          '.kb-pin-row:hover,.kb-pin-row.active{background:var(--kb-hover,rgba(128,128,128,.12))}',
+          '.kb-pin-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.kb-pin-acts{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .15s ease}',
+          '.kb-pin-row:hover .kb-pin-acts,.kb-pin-row:focus-within .kb-pin-acts{opacity:1}',
+          '@media (hover:none){.kb-pin-acts{opacity:1}}',
+          '.kb-pin-act{border:0;background:transparent;color:inherit;opacity:.7;padding:2px 5px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1}',
+          '.kb-pin-act:hover{opacity:1;background:rgba(128,128,128,.18)}',
+          '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
+          '.kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}',
+          '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}',
+          '.kb-pin-modal{width:100%;max-width:440px;background:var(--kb-surface,#1c1c1e);color:var(--kb-ink,#f5f5f7);border:1px solid rgba(128,128,128,.24);border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.35)}',
+          '.kb-pin-tabs{display:flex;gap:6px;margin:12px 0}',
+          '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.24);background:transparent;color:inherit;font-size:12.5px;cursor:pointer}',
+          '.kb-pin-tab.active{background:var(--kb-accent,#2563eb);color:#fff;border-color:transparent}',
+          '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font-size:13px}',
+          '.kb-pin-canvas{display:flex;flex-direction:column;height:100%;width:100%;min-height:0}',
+          '.kb-pin-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(128,128,128,.2);font-size:13px;flex-shrink:0}',
+          '.kb-pin-frame{flex:1;width:100%;height:100%;border:0;background:#fff}'
+        ].join('\n')
+        document.head.appendChild(st)
+      } catch (e) { /* headless or no document */ }
+    }
+    const KbPinAppModal = (props) => {
+      try {
+        const [tab, setTab] = React.useState('external')
+        const [title, setTitle] = React.useState('')
+        const [url, setUrl] = React.useState('')
+        const [err, setErr] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const fr = (() => { try { return kbLocaleRead() === 'fr' } catch (e) { return false } })()
+        const L = (en, frTxt) => (fr ? frTxt : en)
+        const htmlArts = Array.isArray(props.artifacts)
+          ? props.artifacts.filter((a) => a && typeof a.path === 'string' && /\.html?$/i.test(a.path)).slice(0, 20)
+          : []
+        const submit = async (override) => {
+          setErr('')
+          const payload = override || { title: title.trim(), url: url.trim(), source: tab }
+          if (!payload.title) { setErr(L('Please enter a title.', 'Veuillez saisir un titre.')); return }
+          if (!kbPinnedSafeUrl(payload.url)) { setErr(L('Enter a valid http://, https://, or /... URL.', 'Entrez une URL http://, https:// ou /... valide.')); return }
+          setBusy(true)
+          const res = await kbPinnedAdd(payload)
+          setBusy(false)
+          if (res && res.ok === true) {
+            if (typeof props.onPinned === 'function') props.onPinned(res.app)
+            props.onClose()
+          } else {
+            setErr(L('Could not pin app.', 'Impossible d’épingler l’application.'))
+          }
+        }
+        return h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
+          h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('Add app', 'Ajouter une app') },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+              h('strong', { style: { fontSize: '15px' } }, L('Pin an app to sidebar', 'Épingler une app dans la barre')),
+              h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': L('Close', 'Fermer') }, '✕')),
+            h('div', { className: 'kb-pin-tabs' },
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, L('Creations', 'Créations')),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, L('Cloud Computer', 'Ordinateur Cloud')),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, L('External URL', 'URL externe'))),
+            tab === 'creation'
+              ? (htmlArts.length > 0
+                ? h('div', { style: { maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  htmlArts.map((a) => {
+                    const name = a.name || a.path.split('/').pop() || 'Creation'
+                    const rawUrl = '/kybernos/art-raw?path=' + encodeURIComponent(a.path)
+                    return h('button', {
+                      key: a.path, type: 'button', className: 'kb-pin-row',
+                      disabled: busy,
+                      onClick: () => { void submit({ title: name.replace(/\.html?$/i, ''), url: rawUrl, source: 'creation' }) }
+                    }, h('span', { className: 'kb-pin-title' }, name))
+                  }))
+                : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, L('No HTML creations found yet. Enter a relative /... URL below or switch tabs.', 'Aucune création HTML trouvée. Utilisez URL externe ou créez une app.')))
+              : h('div', null,
+                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, L('Title', 'Titre')),
+                h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: tab === 'cloud' ? 'My Cloud App' : 'Linear, Notion, Dashboard…', onChange: (e) => setTitle(e.target.value) }),
+                h('label', { style: { fontSize: '12px', opacity: 0.8 } }, tab === 'cloud' ? L('Cloud Computer URL', 'URL de l’Ordinateur Cloud') : L('URL (https://...)', 'URL (https://...)')),
+                h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: tab === 'cloud' ? 'https://my-app.kaby.app' : 'https://example.com', onChange: (e) => setUrl(e.target.value) })),
+            err !== '' ? h('div', { style: { color: '#ef4444', fontSize: '12px', marginBottom: '8px' } }, err) : null,
+            tab !== 'creation'
+              ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
+                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, L('Cancel', 'Annuler')),
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, L('Pin app', 'Épingler')))
+              : null))
+      } catch (e) { return null }
+    }
+    const KbPinnedAppsBlock = (props) => {
+      try {
+        kbPinnedEnsureCss()
+        const apps = useKbPinnedApps()
+        const [modalOpen, setModalOpen] = React.useState(false)
+        const fr = (() => { try { return kbLocaleRead() === 'fr' } catch (e) { return false } })()
+        const L = (en, frTxt) => (fr ? frTxt : en)
+        return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
+          apps.map((app) => {
+            const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
+            const safeUrl = kbPinnedSafeUrl(app.url)
+            if (!safeUrl) return null
+            return h('div', {
+              key: app.id,
+              className: 'kb-pin-row' + (active ? ' active' : ''),
+              role: 'button',
+              tabIndex: 0,
+              'data-kb': 'pinned-app-row',
+              title: app.title + ' — ' + safeUrl,
+              onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
+              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
+            },
+            h('span', { 'aria-hidden': 'true', style: { fontSize: '13px', flexShrink: 0 } }, app.icon || Icon('globe', 14)),
+            h('span', { className: 'kb-pin-title' }, app.title),
+            h('span', { className: 'kb-pin-acts' },
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: L('Open in new tab', 'Ouvrir dans un nouvel onglet'), 'aria-label': L('Open in new tab', 'Ouvrir dans un nouvel onglet'),
+                onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
+              }, '↗'),
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: L('Unpin', 'Désépingler'), 'aria-label': L('Unpin', 'Désépingler'),
+                onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
+              }, '×')))
+          }),
+          h('button', {
+            type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
+            title: L('Add app', 'Ajouter une app'),
+            onClick: () => setModalOpen(true)
+          },
+          h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
+          h('span', null, L('Add app', 'Ajouter une app'))),
+          modalOpen === true
+            ? h(KbPinAppModal, {
+              artifacts: props.artifacts,
+              onClose: () => setModalOpen(false),
+              onPinned: (app) => { if (app && app.id) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) }
+            })
+            : null)
+      } catch (e) { return null }
+    }
+    const KbPinnedAppView = () => {
+      try {
+        kbPinnedEnsureCss()
+        const apps = useKbPinnedApps()
+        const fr = (() => { try { return kbLocaleRead() === 'fr' } catch (e) { return false } })()
+        const L = (en, frTxt) => (fr ? frTxt : en)
+        const app = apps.find((a) => a.id === state.pinnedAppId) || null
+        const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        if (!app || !safeUrl) {
+          return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, L('Pinned app not found.', 'Application épinglée introuvable.'))
+        }
+        return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
+          h('div', { className: 'kb-pin-topbar' },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
+              h('strong', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, app.title),
+              h('span', { style: { opacity: 0.6, fontSize: '12px' } }, kbPinnedDomainOf(safeUrl))),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 } },
+              h('a', {
+                href: safeUrl, target: '_blank', rel: 'noopener noreferrer',
+                style: { color: 'inherit', textDecoration: 'none', fontSize: '12.5px', opacity: 0.85 }
+              }, L('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')),
+              h('button', {
+                type: 'button', className: 'kb-pin-act', style: { opacity: 0.9 },
+                onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
+              }, L('Unpin', 'Désépingler')))),
+          h('iframe', {
+            className: 'kb-pin-frame',
+            src: safeUrl,
+            title: app.title,
+            sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
+          }))
+      } catch (e) { return null }
     }
     // ── colonne 1 : navigation Kybernos ───────────────────────────────────
     const navCounts = (data) => {
@@ -29653,7 +29903,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kb4-nct' }, kbt('menu.newchat'))),
           (KB_SHOW_NEWCHAT_SPLIT === true && pickOpen === true ? kbTeamPicker(teams, sel, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }), pickAnchor) : null)),
         // The rows, in the person's arrangement (kbMenuArrange): the default order and the rows this install draws come from kbMenuDefaultIds, the rows themselves from `built` above.
-        rowsShown.map((r) => r.node),
+        rowsShown.map((r) => r.id === 'deliverables'
+          ? h(React.Fragment, { key: 'deliverables-and-pins' }, r.node, h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }))
+          : r.node),
         // Runs n'est plus ici : c'est un onglet de conversation, à côté de
         // « Kybernos Crew » (cf. slot `conversation.view` id `runs`).
         // Le « Workspaces » du pied de barre ouvre cette page (demande du 28/10) : la rangée du haut a donc été retirée —

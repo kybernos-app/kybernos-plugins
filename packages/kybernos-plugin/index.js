@@ -44,6 +44,7 @@ import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, f
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
+import { handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
 // Three modules of other batches (the static gate, the trial and its proof, the initiative queue). NAMESPACE imports and
@@ -3061,6 +3062,16 @@ function boot(ctx) {
       if (typeof process !== 'undefined' && process.env !== undefined && typeof process.env.HOME === 'string' && process.env.HOME.length > 0) return joinPath(joinPath(process.env.HOME, '.dsh'), 'kybernos/tasks.json')
       return joinPath(pluginDir, '/../.dsh/kybernos/tasks.json')
     }
+    const kbPinnedAppsFileSync = () => {
+      if (typeof process !== 'undefined' && process.env !== undefined && typeof process.env.HOME === 'string' && process.env.HOME.length > 0) return joinPath(joinPath(process.env.HOME, '.dsh'), 'kybernos/pinned-apps.json')
+      return joinPath(pluginDir, '/../.dsh/kybernos/pinned-apps.json')
+    }
+    const kbPinnedAppsFileOf = async () => {
+      const home = await dshHome()
+      if (home !== null && home.length > 0) return joinPath(home, 'kybernos/pinned-apps.json')
+      return kbPinnedAppsFileSync()
+    }
+    try { registerPinnedAppsTools(ctx, kbPinnedAppsFileSync()) } catch (e) { /* never stop DSH from starting */ }
     // The store logic (corrupt-file refusal, serialized writes, no-op skipping) lives in the
     // tested core block; this is only the file access it is given.
     const kbTasksStore = kbMakeTaskStore({
@@ -13219,6 +13230,25 @@ function boot(ctx) {
           sendJson(res, 500, { ok: false, error: 'internal error' })
         }
       } }), 'kybernos: route tasks')
+      // ── Sidebar pinned apps: GET/POST /kybernos/pinned-apps, DELETE /kybernos/pinned-apps/:id ──────────
+      const kbPinnedAppsHandler = async (req, res) => {
+        if (req.method !== 'GET' && sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        let body = null
+        if (req.method === 'POST') {
+          try { body = await readJsonBody(req, 32768) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        }
+        try {
+          const filePath = await kbPinnedAppsFileOf()
+          const pathname = new URL(req.url || '/kybernos/pinned-apps', 'http://localhost').pathname
+          const answer = handlePinnedAppsRequest(filePath, req.method, pathname, body)
+          sendJson(res, answer.status, answer.body)
+        } catch (e) {
+          try { console.error('[kybers] pinned-apps route:', errText(e)) } catch (e2) { /* console unavailable */ }
+          sendJson(res, 500, { ok: false, error: 'internal error' })
+        }
+      }
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps/', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
       // ── An automation published to this computer from the person's laptop: POST /kybernos/tasks/apply ───────────────────────────────────
       // Only the computer's own reporter calls it, on the loopback, with the token it keeps in <dsh home>/kybernos/apply-token (0600, made by the reporter:
       // a laptop has no such file, so the route refuses everything there). The same origin rule as the other task routes; the signed browser session is not
