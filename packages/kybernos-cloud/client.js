@@ -3385,13 +3385,14 @@ ${PADLOCK_CSS}
         // bundle vocabulary never collides with kbt keys or another bundle's.
         const KB_PACK_PREFIX = 'cloud.'
         const t = (key) => {
-          // A « 1 » twin (« 1 hour ») exists for English and French only: another language keeps its plural row.
-          if (key.length > 1 && key.slice(-1) === '1' && DICT.en[key.slice(0, -1)] !== undefined && lang() !== 'en' && lang() !== 'fr') return key
           const pack = kbPackFor(lang())
           if (pack !== null) {
             const v = pack[KB_PACK_PREFIX + key]
-            if (typeof v === 'string' && v !== '') return v
+            // A row that follows another sentence starts with a space, which the translation job trims away.
+            if (typeof v === 'string' && v !== '') return /^\s/.test(DICT.en[key] || '') && !/^\s/.test(v) ? ' ' + v : v
           }
+          // A « 1 » twin (« 1 hour ») a translated language has no text for: the key comes back, so quotaCount keeps the plural row, never the English singular.
+          if (key.length > 1 && key.slice(-1) === '1' && DICT.en[key.slice(0, -1)] !== undefined && lang() !== 'en' && lang() !== 'fr') return key
           // French is served from its own dictionary first (it used to fall behind the English one: the French half was never shown).
           if (lang() === 'fr') {
             const fr = DICT.fr[key]
@@ -7117,14 +7118,14 @@ ${PADLOCK_CSS}
                 ? { kb: 'rfp-offer', state: 'capped', mark: gift(), name: t('rfpCapped'), text: t('rfpCapZero') }
                 : { kb: 'rfp-offer', state: 'none', mark: gift(), name: t('rfpOffTitle'), text: t('rfpCapped') })
             }
-            const valid = card.offer.valid_days === null ? t('rfpForever') : (card.offer.valid_days === 1 ? t('rfpValid1') : quotaFill(t('rfpValid'), { days: card.offer.valid_days }))
+            const valid = card.offer.valid_days === null ? t('rfpForever') : quotaCount(t, 'rfpValid', card.offer.valid_days, { days: card.offer.valid_days })
             const ends = accDay(card.offer.ends_at, true)
             const left = card.people_left
             return accCard({
               kb: 'rfp-offer', state: 'offer', mark: gift(),
               name: quotaFill(t('rfpOffer'), { amount: accMoney(card.offer.amount_usd) }),
               text: ends === null ? valid : valid + ' ' + quotaFill(t('rfpEnds'), { date: ends }),
-              tags: [accTag(t('rfpRunning'), true), left === null ? null : accTag(left === 1 ? t('rfpCap1') : quotaFill(t('rfpCap'), { n: left }), false, 'rfp-capacity')].filter((tag) => tag !== null),
+              tags: [accTag(t('rfpRunning'), true), left === null ? null : accTag(quotaCount(t, 'rfpCap', left), false, 'rfp-capacity')].filter((tag) => tag !== null),
             })
           }
           const hidden = card.redeemed - card.people.length
@@ -7141,7 +7142,7 @@ ${PADLOCK_CSS}
                   canShare ? accButton('rfp-share', t('rfpShare'), () => share(card.share_url), 'primary') : null))),
 
             accSection('rfp-brought', t('rfpBrought'),
-              card.redeemed === 0 ? t('rfpNobody') : quotaFill(card.redeemed === 1 ? t('rfpUsed1') : t('rfpUsed'), { n: card.redeemed, amount: accMoney(card.earned_usd) }),
+              card.redeemed === 0 ? t('rfpNobody') : quotaCount(t, 'rfpUsed', card.redeemed, { amount: accMoney(card.earned_usd) }),
               card.people.map((q, i) => accRow('rfp-person-' + i, q.who !== null ? q.who : t('rfpGone'),
                 accDay(q.at) !== null ? quotaFill(t('rfpUsedOn'), { date: accDay(q.at) }) : null,
                 h('span', { className: 'kbl-rowtitle' }, accMoney(q.reward_usd)), true)),

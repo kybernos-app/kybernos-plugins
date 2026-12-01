@@ -73,7 +73,13 @@ const INSTALL = Object.freeze({
 const MAISON = '@local/dsh-subagent-maison'
 const maison = (id) => ({ paquet: `${MAISON}/${id}`, dossier: MAISON, anciensNoms: Object.freeze([`dsh-subagent-${id}`]) })
 
-const tool = (id, provider) => Object.freeze({ id: 'kybernos-workers-' + id, provider, toolName: 'subagent_' + provider.replace(/-/g, '_') })
+// Claude Code and Codex ship as DSH bundles that mount two rows themselves: `subagent-<id>` (the provider) and `tool-subagent-<id>`
+// (the tool `subagent_<id>`). Our tool line carries that same id, because DSH's loader keeps the last row of an id: under any other
+// one both load, and DSH refuses the second at every start ('tool "subagent_claude_code" is already registered').
+const MOUNTED_BY_BUNDLE = Object.freeze(['claude-code', 'codex'])
+const tool = (id, provider) => Object.freeze({ id: (MOUNTED_BY_BUNDLE.includes(id) ? 'tool-subagent-' : 'kybernos-workers-') + id, provider, toolName: 'subagent_' + provider.replace(/-/g, '_') })
+/** Whether a tool line carries an id this module writes or wrote: `kybernos-workers-<id>` is rewritten on the next save. */
+const estIdANous = (id, worker) => id === worker.outil.id || id === 'kybernos-workers-' + worker.id
 
 /**
  * Frozen registry of the known workers, in display order.
@@ -416,7 +422,7 @@ export function etatProfil (texte, worker) {
     if (it !== undefined) {
       ligne = {
         id: it.id,
-        nous: it.id === worker.outil.id,
+        nous: estIdANous(it.id, worker),
         expose: it.champs.disabled !== 'true',
         arrierePlan: it.config.enableRunInBackground === 'true',
         profondeur: it.config.maxDepth ?? null,
@@ -479,10 +485,10 @@ export function calculerPolitique ({ worker, expose, arrierePlan, texte, horodat
   } else if (!etat.ligne.nous) {
     return { ok: false, error: 'ligne-existante', detail: etat.ligne }
   } else {
-    if (etat.ligne.expose === voulu.expose && etat.ligne.arrierePlan === voulu.arrierePlan && etat.ligne.profondeur === 'provider-managed') {
+    if (etat.ligne.id === worker.outil.id && etat.ligne.expose === voulu.expose && etat.ligne.arrierePlan === voulu.arrierePlan && etat.ligne.profondeur === 'provider-managed') {
       return { ok: true, action: 'inchange', apres: avant }
     }
-    const it = analyserPatch(avant).find((x) => x.id === worker.outil.id)
+    const it = analyserPatch(avant).find((x) => x.id === etat.ligne.id && estLigneOutil(x, worker))
     const inconnues = [...it.cles.filter((k) => !CLES_ITEM_CONNUES.includes(k)), ...it.clesConfig.filter((k) => !CLES_CONFIG_CONNUES.includes(k))]
     if (inconnues.length > 0) return { ok: false, error: 'ligne-modifiee-a-la-main', detail: inconnues }
     action = 'modification'

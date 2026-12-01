@@ -409,6 +409,59 @@ const PREMIERE_SANS_MODE = '0.2.2-alpha.2'
 const PREMIERE_EQUIPE_SOUS_AGENTS = '0.2.2-rc.2'
 const CLES_EQUIPE_REFUSEES = ['maxMembers', 'maxMessageBytes', 'disposalTimeoutMs', 'maxPendingMessagesPerMember']
 
+// Third case, seen on a real profile on 2026-11-30 (0.2.3-alpha.3): `@deepseek-ai/dsh-subagent-claude-code` and `-codex` are
+// bundles that mount their own rows (`subagent-<id>`, `tool-subagent-<id>`). Rows Kybernos wrote under its own ids load beside
+// them, and DSH refuses the second at every start ('tool "subagent_claude_code" is already registered'). Under the bundle's id
+// ours replaces the bundle's. Renamed only when the profile selects that bundle: without it nothing collides.
+const RANGEES_DE_BUNDLE = ['claude-code', 'codex'].flatMap((id) => {
+  const bundle = '@deepseek-ai/dsh-subagent-' + id
+  return [
+    { ancien: 'kybernos-workers-' + id, nouveau: 'tool-subagent-' + id, paquet: '@deepseek-ai/dsh-tool-subagent', bundle },
+    { ancien: id, nouveau: 'subagent-' + id, paquet: bundle, bundle }
+  ]
+})
+
+// The loader rows of a patch: the top-level `- id:` lines and the items of a top-level `- insert:` list, each with the `name:`
+// it loads. A `- id:` nested deeper is something else (a model in a provider's list, for instance).
+function rangeesDuPatch (lignes) {
+  const rangees = []
+  let retrait = null // indent of the items of the `- insert:` list being read: null outside one, -1 before its first item
+  lignes.forEach((l, i) => {
+    if (/^[^\s#]/.test(l)) retrait = /^- insert:\s*(#.*)?$/.test(l) ? -1 : null
+    const m = /^( *)- id:\s*(['"]?)([^'"\s#]+)\2\s*(?:#.*)?$/.exec(l)
+    if (m === null) return
+    const indent = m[1].length
+    if (retrait === -1 && indent > 0) retrait = indent
+    if (indent !== 0 && indent !== retrait) return
+    let nom = null
+    for (let k = i + 1; k < lignes.length && nom === null; k += 1) {
+      if (/^\s*(#|$)/.test(lignes[k])) continue
+      if (/^ */.exec(lignes[k])[0].length <= indent) break
+      const n = /^( *)name:\s*(['"]?)([^'"\s#]+)\2/.exec(lignes[k])
+      if (n !== null && n[1].length === indent + 2) nom = n[3]
+    }
+    rangees.push({ ligne: i, id: m[3], nom })
+  })
+  return rangees
+}
+
+// Renames in place, with every entry aimed at the old id (a `disabled: true` keeps its effect). When the file already names the
+// new id, renaming could undo that entry, so the row is left and named.
+function renommerRangeesDeBundle (lignes, bundles, rapport) {
+  for (const r of RANGEES_DE_BUNDLE) {
+    if (!bundles.includes(r.bundle)) continue
+    const rangees = rangeesDuPatch(lignes)
+    if (!rangees.some((x) => x.id === r.ancien && x.nom === r.paquet)) continue
+    if (rangees.some((x) => x.id === r.nouveau)) { rapport.gardes.push(r.ancien); continue }
+    for (const x of rangees) if (x.id === r.ancien) lignes[x.ligne] = lignes[x.ligne].replace(r.ancien, r.nouveau)
+    rapport.renommes.push({ ancien: r.ancien, nouveau: r.nouveau })
+  }
+}
+
+function bundlesDuProfil (fs, profilDir) {
+  try { return JSON.parse(fs.lire(join(profilDir, 'package.json'))).dsh.profile.bundles.filter((b) => typeof b === 'string') } catch { return [] }
+}
+
 // The row that starts at `lignes[i]`: this line and every following line indented under it.
 function finDeRangee (lignes, i) {
   let fin = i + 1
@@ -417,15 +470,17 @@ function finDeRangee (lignes, i) {
 }
 
 export function migrerProfil ({ fs, profilDir, cible }) {
-  const rapport = { retires: [], gardes: [], nettoyes: [] }
-  if (typeof cible !== 'string' || cible === '' || comparerVersions(cible, PREMIERE_SANS_MODE) < 0) return rapport
+  const rapport = { retires: [], gardes: [], nettoyes: [], renommes: [] }
+  if (typeof cible !== 'string' || cible === '') return rapport
   const chemin = join(profilDir, 'cordis.patch.yml')
   if (!fs.existe(chemin)) return rapport
+  const sansMode = comparerVersions(cible, PREMIERE_SANS_MODE) >= 0
   const equipe = comparerVersions(cible, PREMIERE_EQUIPE_SOUS_AGENTS) >= 0
   const lignes = fs.lire(chemin).split('\n')
+  renommerRangeesDeBundle(lignes, bundlesDuProfil(fs, profilDir), rapport)
   const sortie = []
   for (let i = 0; i < lignes.length; i += 1) {
-    if (/^- id: tools\s*$/.test(lignes[i])) {
+    if (sansMode && /^- id: tools\s*$/.test(lignes[i])) {
       const fin = finDeRangee(lignes, i)
       const corps = lignes.slice(i + 1, fin).filter((l) => l.trim() !== '')
       const soloMode = corps.length === 2 && /^ {2}config:\s*$/.test(corps[0]) && /^ {4}mode:/.test(corps[1])
@@ -457,7 +512,7 @@ export function migrerProfil ({ fs, profilDir, cible }) {
     }
     sortie.push(lignes[i])
   }
-  if (rapport.retires.length > 0 || rapport.nettoyes.length > 0) fs.ecrire(chemin, sortie.join('\n'))
+  if (rapport.retires.length > 0 || rapport.nettoyes.length > 0 || rapport.renommes.length > 0) fs.ecrire(chemin, sortie.join('\n'))
   return rapport
 }
 
