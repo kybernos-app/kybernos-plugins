@@ -298,7 +298,7 @@ const RAW = {
         { id: "owner", label: "Admin side: owner, the admin page" },
         { id: "user", label: "User side" },
         { id: "queue", label: "The task queue" },
-        { id: "doors", label: "Doors into the queue" },
+        { id: "doors", label: "Doors into the queue: Kaby Connect, the API, triggers" },
         { id: "services", label: "Services the engine reaches", y: 504 }
       ],
       bands: [{ x: 32, y: 44, w: 288, h: 290 }, { x: 328, y: 44, w: 320, h: 290 }],
@@ -454,13 +454,15 @@ const RAW = {
       cross: ["Every finished turn is also written to your Kaby thread on the server.", "The last words said in a messenger come back into the prompt: one assistant, several bodies."],
       limits: ["The chat is created in workspace-write: it asks before acting.", "A whole chat cannot be sent to the cloud computer: the composer can hand it a mission."],
       planned: [
-        { id: "kabyEmail", t: "An e-mail address of its own", d: "Whose mailbox it would be is not decided." }
+        { id: "kabyEmail", t: "Assets: an e-mail address of its own", d: "Owned by the account (or the team space), used by Kaby; agents of its team act through Kaby. Managed in the account page, shown in Settings › Assets. Not built." },
+        { id: "kabyPhone", t: "Assets: a phone number of its own", d: "Same model as the e-mail address: the account owns it, Kaby answers and calls back under ask first. Not built." },
+        { id: "kabyWallet", t: "Assets: a Link wallet (Stripe)", d: "Lets agents pay without a person stepping in, with a ceiling per agent. Later; shown as coming soon." }
       ],
       where: "The Kaby menu · the computer strip", source: "packages/kybernos-kyber/README.md"
     },
     {
       id: "kabyLocal", frame: "engine", group: "link", x: 452, y: 282, w: 192, h: 48,
-      t: "Kaby MCP (local)", s: "AI tools on this computer", st: "half", tone: "kaby", tag: "kaby",
+      t: "Kaby Connect (local MCP)", s: "AI tools on this computer", st: "half", tone: "kaby", tag: "kaby",
       stNote: "In dev, off by default. No real task has run on a real model, and connecting an AI tool is still a command to run.",
       tip: "A door on this computer: an AI tool such as Claude Code gives Kaby a task, always under ask first.",
       role: "A plugin of every engine (kybernos-door). An AI tool on this computer, such as Claude Code, calls it with a token from your profile: the task becomes a new conversation of this Kybernos, put under ask first before anything is sent.",
@@ -753,10 +755,10 @@ const RAW = {
     },
     {
       id: "kabyLink", frame: "server", group: "doors", x: 296, y: 436, w: 108, h: 48,
-      t: "Kaby link", s: "Messenger bot", st: "half", tone: "kaby", tag: "kaby",
+      t: "Kaby Connect", s: "Messengers", st: "half", tone: "kaby", tag: "kaby",
       stNote: "Telegram works. WhatsApp is a beta bridge linked on the dev server only, and Slack has no code. A message already goes through the same funnel as Kaby MCP, into the same queue; the doors still differ by their own owner switch, and only Kaby MCP has the entrance filter.",
       tip: "Kaby inside Telegram and WhatsApp. Telegram works, WhatsApp is beta, Slack is not built.",
-      role: "Kaby as a bot inside a messenger: a message becomes a hosted turn for the person, and approvals arrive as buttons in the chat. A person with no account is offered one by the bot first.",
+      role: "Kaby Connect, messaging side (formerly Kaby link): Kaby as a bot inside a messenger: a message becomes a hosted turn for the person, and approvals arrive as buttons in the chat. A person with no account is offered one by the bot first.",
       cross: ["The message and the answer.", "Approvals decided from the chat, as buttons."],
       limits: ["The turn on the computer sits behind an owner switch, 0 by default.", "The bot is the server's: no tunnel and no open port on your machine.", "Target: one entrance guard in front of the funnel for every door, with the same ceilings."],
       planned: [
@@ -771,10 +773,10 @@ const RAW = {
     },
     {
       id: "kabyMcp", frame: "server", group: "doors", x: 416, y: 436, w: 108, h: 48,
-      t: "Kaby MCP", s: "Server door", st: "done", tone: "kaby", tag: "kaby",
+      t: "Kaby Connect", s: "AI tools (MCP)", st: "done", tone: "kaby", tag: "kaby",
       stNote: "In dev on both sides, seen live on the dev server. Production is not verified here. Off by default (owner switch).",
       tip: "The server's door for AI tools: Claude and others give Kaby a task through OAuth and read the result.",
-      role: "An AI tool gives Kaby a task through the server's MCP endpoint, signed in by OAuth. The server puts it in the task queue, the cloud computer's runner claims it, it runs with the person's tools, skills and memory, and the answer comes back: done, pending or waiting for approval. The local door is the same idea for a tool on the same computer.",
+      role: "Kaby Connect, AI-tools side (formerly Kaby MCP): an AI tool gives Kaby a task through the server's MCP endpoint, signed in by OAuth. The server puts it in the task queue, the cloud computer's runner claims it, it runs with the person's tools, skills and memory, and the answer comes back: done, pending or waiting for approval. The local door is the same idea for a tool on the same computer.",
       cross: ["Tools such as kaby_do, plus listing the automations marked callable and their runs."],
       limits: ["The AI tool cannot approve, run a command or read the person's data.", "Telegram and WhatsApp reach the same funnel without passing through it.", "Two owner switches (channels and Kaby MCP), both 0 by default."],
       where: "Owner console · the account page, Assistants", source: "docs/dev/mcp-kaby-contract.md"
@@ -784,7 +786,7 @@ const RAW = {
       t: "API", s: "Keys, tasks", st: "todo", tag: "kaby",
       stNote: "Only personal keys (kyk_) exist, accepted on three OpenAI-shaped routes that call models. The routes to start a job, read it, read its events and cancel it exist, but for a signed-in session or a device only: a key is refused there.",
       tip: "A door for developers: a personal key on three model routes today; tasks and events through an API are the target.",
-      role: "The third door into Kaby, for code: a developer would start a task, follow its events and read the result with a personal key. What exists today is the key and three model routes.",
+      role: "The third door into Kaby, for code, and the one Kaby Managed Agent (Enterprise beta) is sold on: a developer would start a task, follow its events and read the result with a personal key. What exists today is the key and three model routes.",
       cross: ["Target: a task in, events and a result out, with a personal key."],
       limits: ["A personal key is refused on every other route, by design (server ADR 0023): the task routes would need their own scope.", "Not built: a key scope for tasks, a task route a key may call, and a real stop that reaches the engine."],
       where: "The account page, API keys", source: "Server ADR 0023 (personal keys) · docs/dev/task-contract.md · docs/dev/mcp-kaby-contract.md",
@@ -1014,8 +1016,8 @@ const RAW = {
       nodes: ["cloudComputers", "appsBuilder", "automations", "ownInstall", "relay"], links: ["publish"]
     },
     {
-      id: "kaby", title: "Kaby: one assistant, two doors today",
-      text: "Kaby is the assistant. Kaby link puts it inside Telegram and WhatsApp (Slack is only planned). Kaby MCP lets AI tools such as Claude give it tasks through the server, and a local door does the same for tools on your own computer.",
+      id: "kaby", title: "Kaby: one assistant, one product to reach it",
+      text: "Kaby is the assistant. Kaby Connect is how you reach it from elsewhere, with two sides: messengers (Telegram works, WhatsApp is beta, Slack and Teams are planned) and AI tools such as Claude through MCP, on the server or through a local door on your own computer. Kaby Managed Agent, an Enterprise beta offer, runs Kaby headless behind the API and MCP. Kaby's own assets (a phone number, an e-mail address, a Link wallet) belong to the account and are not built.",
       nodes: ["kaby", "kabyLocal", "kabyLink", "kabyMcp", "messengers", "aiTools"], links: ["kabyLinkOut", "kabyMcpOut"]
     },
     {
