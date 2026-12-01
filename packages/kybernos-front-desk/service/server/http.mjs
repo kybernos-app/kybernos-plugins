@@ -171,7 +171,7 @@ export function createHttpServer({ service, ownerToken = null, trustProxy = fals
     const method = req.method;
     if (rest === 'overview' && method === 'GET') {
       const convs = open('conversations').sort((a, b) => b.lastAt - a.lastAt).slice(0, 100).map(convMeta);
-      const approvals = open('approvals').filter((a) => a.status === 'pending').map((a) => ({ id: a.id, name: a.name, params: a.params, convId: a.ctx.convId, createdAt: a.createdAt }));
+      const approvals = open('approvals').filter((a) => a.status === 'pending').map((a) => ({ id: a.id, name: a.name, params: a.params, convId: (a.ctx && a.ctx.convId) || null, createdAt: a.createdAt, manual: actions.byHand(a) }));
       json(res, 200, {
         shop: { name: fiche.name, slug: fiche.slug }, budget: governor.snapshot(), conversations: convs, approvals,
         messages: recent('messages'), callbacks: recent('callbacks'), bookings: calendar.bookings ? calendar.bookings() : [],
@@ -199,7 +199,7 @@ export function createHttpServer({ service, ownerToken = null, trustProxy = fals
       }
       if (!sub && method === 'DELETE') { json(res, 200, { ok: true, erased: actions.eraseKey(meta.key) }); return; }
       if (sub === 'export' && method === 'GET') {
-        json(res, 200, { exportedAt: now(), meta: convMeta(meta), log: store.readLog(`conv_${id.slice(2)}`, 1000), remembered: fields, done: actions.doneFor(id), messages: mine('messages'), callbacks: mine('callbacks'), bookings: mine('bookings') }, { 'content-disposition': `attachment; filename="conversation-${id}.json"` });
+        json(res, 200, { exportedAt: now(), meta: convMeta(meta), log: store.readLog(`conv_${id.slice(2)}`, 1000), remembered: fields, done: actions.doneFor(id), messages: mine('messages'), callbacks: mine('callbacks'), bookings: mine('bookings'), calls: mine('voice_calls') }, { 'content-disposition': `attachment; filename="conversation-${id}.json"` });
         return;
       }
       if (sub === 'read' && method === 'POST') { answer(res, inbox.markRead(id)); return; }

@@ -20,7 +20,8 @@
     o.approvals.forEach(function (a) {
       var row = el('div', 'row');
       row.appendChild(F.pill(T.needsYou, 'warn'));
-      row.appendChild(el('span', null, tt('act.' + a.name) + ' ' + summary(a.params)));
+      row.appendChild(el('span', null, actionLabel(a.name) + ' ' + summary(a.params)));
+      if (a.manual) row.appendChild(el('small', 'muted', T.manualHint));
       var no = F.btn(T.reject, '', function () { decide(a.id, 'reject'); }, 'reject');
       var yes = F.btn(T.approve, 'primary', function () { decide(a.id, 'approve'); }, 'approve');
       no.className = 'push';
@@ -28,7 +29,14 @@
       ap.appendChild(row);
     });
   }
-  function summary(p) { return Object.keys(p || {}).map(function (k) { return p[k]; }).join(' · '); }
+  // An action nobody has a label for, and nested parameters, are still written in words: the owner never reads JSON.
+  function actionLabel(name) { var key = 'act.' + name, s = tt(key); return s === key ? tt('act.other') + ' ' + String(name).replace(/_/g, ' ') : s; }
+  function summary(p) { return Object.keys(p || {}).map(function (k) { return words(p[k]); }).join(' · '); }
+  function words(v) {
+    if (Array.isArray(v)) return v.map(words).join(', ');
+    if (v && typeof v === 'object') return Object.keys(v).map(function (k) { return k + ': ' + words(v[k]); }).join(', ');
+    return v === null || v === undefined ? '' : String(v);
+  }
   function decide(id, d) { api('approvals/' + id, 'POST', { decision: d }).then(function () { load(); if (S.cur) openConv(S.cur, true); }); }
 
   /** The page redraws itself every few seconds: what the owner scrolled must stay where it is. */

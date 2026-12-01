@@ -15,11 +15,18 @@ const ACT_EN = {
   'act.leave_message': 'left a message for the shop', 'act.request_callback': 'asked for a callback', 'act.note_visitor': 'remembered a detail (with consent)',
   'act.forget_visitor': 'erased the visitor', 'act.list_slots': 'listed free appointment slots', 'act.book_appointment': 'booked an appointment',
   'act.order_status': 'told the state of an order', 'act.report_unanswered': 'noted a question it could not answer',
+  // Asked for during a phone call, outside the menu.
+  'act.confirm_appointment': 'asked to confirm an appointment', 'act.send_quote': 'asked for a quote to be sent', 'act.send_invoice': 'asked for an invoice to be sent',
+  'act.grant_discount': 'asked for a discount', 'act.access_client_data': 'asked for customer records', 'act.modify_order': 'asked to change an order',
+  'act.issue_refund': 'asked for a refund', 'act.update_pricing': 'asked to change prices', 'act.delete_records': 'asked to delete records', 'act.other': 'asked for something else:',
 };
 const ACT_FR = {
   'act.leave_message': 'a laissé un message pour la boutique', 'act.request_callback': 'a demandé un rappel', 'act.note_visitor': 'a retenu un détail (avec accord)',
   'act.forget_visitor': 'a effacé le visiteur', 'act.list_slots': 'a listé les créneaux libres', 'act.book_appointment': 'a pris un rendez-vous',
   'act.order_status': 'a donné l’état d’une commande', 'act.report_unanswered': 'a noté une question sans réponse',
+  'act.confirm_appointment': 'a demandé la confirmation d’un rendez-vous', 'act.send_quote': 'a demandé l’envoi d’un devis', 'act.send_invoice': 'a demandé l’envoi d’une facture',
+  'act.grant_discount': 'a demandé une remise', 'act.access_client_data': 'a demandé des données de clients', 'act.modify_order': 'a demandé de modifier une commande',
+  'act.issue_refund': 'a demandé un remboursement', 'act.update_pricing': 'a demandé de changer les prix', 'act.delete_records': 'a demandé de supprimer des données', 'act.other': 'a demandé autre chose :',
 };
 
 const SHARED_EN = {
@@ -37,7 +44,7 @@ const SHARED_FR = {
 
 const BOITE_EN = {
   ...SHARED_EN, ...ACT_EN, title: 'Inbox', of: 'of', running: 'running now', stopped: 'The assistant is stopped.', stop: 'Stop the assistant', resume: 'Resume the assistant',
-  needsYou: 'Needs you', approve: 'Approve', reject: 'Reject', tabChats: 'Conversations', tabTodo: 'To do', noChats: 'No conversation yet.',
+  needsYou: 'Needs you', approve: 'Approve', reject: 'Reject', manualHint: 'Approving only records your decision: the action is still yours to do.', tabChats: 'Conversations', tabTodo: 'To do', noChats: 'No conversation yet.',
   messages: 'Messages left for the shop', callbacks: 'Callback requests', bookings: 'Appointments', unanswered: 'Questions without an answer',
   answerHere: 'Write the fact the assistant should know', addAnswer: 'Add to the draft', dismiss: 'Ignore', answerAdded: 'Added to the draft. Publish it in the Atelier.',
   modeHuman: 'You are answering', modeAgent: 'The assistant is answering', handBack: 'Hand back to the assistant', takeOver: 'Take over',
@@ -48,7 +55,7 @@ const BOITE_EN = {
 };
 const BOITE_FR = {
   ...SHARED_FR, ...ACT_FR, title: 'Boîte', of: 'sur', running: 'en cours', stopped: 'L’assistant est arrêté.', stop: 'Arrêter l’assistant', resume: 'Relancer l’assistant',
-  needsYou: 'À toi de décider', approve: 'Accepter', reject: 'Refuser', tabChats: 'Conversations', tabTodo: 'À faire', noChats: 'Aucune conversation pour l’instant.',
+  needsYou: 'À toi de décider', approve: 'Accepter', reject: 'Refuser', manualHint: 'Accepter note seulement ta décision : l’action reste à faire par toi.', tabChats: 'Conversations', tabTodo: 'À faire', noChats: 'Aucune conversation pour l’instant.',
   messages: 'Messages laissés pour la boutique', callbacks: 'Demandes de rappel', bookings: 'Rendez-vous', unanswered: 'Questions sans réponse',
   answerHere: 'Écris le fait que l’assistant doit connaître', addAnswer: 'Ajouter au brouillon', dismiss: 'Ignorer', answerAdded: 'Ajouté au brouillon. Publie-le dans l’Atelier.',
   modeHuman: 'Tu réponds', modeAgent: 'L’assistant répond', handBack: 'Rendre à l’assistant', takeOver: 'Prendre la main',

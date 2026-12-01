@@ -32,6 +32,9 @@ const EN = {
   'tg.unsupported': 'I can only read text messages for now.',
   'widget.open': 'Chat with us',
   'widget.close': 'Close the chat',
+  'voice.recorded': 'I am {ai}, the AI assistant for {business}. This call is recorded.',
+  'voice.not_recorded': 'I am {ai}, the AI assistant for {business}. This call is not recorded; I will simply take your message.',
+  'voice.business': 'this business',
 };
 
 const FR = {
@@ -65,6 +68,9 @@ const FR = {
   'tg.unsupported': 'Je ne sais lire que les messages texte pour l’instant.',
   'widget.open': 'Discuter avec nous',
   'widget.close': 'Fermer la discussion',
+  'voice.recorded': 'Je suis {ai}, l’assistant IA de {business}. Cet appel est enregistré.',
+  'voice.not_recorded': 'Je suis {ai}, l’assistant IA de {business}. Cet appel n’est pas enregistré ; je prends simplement le message.',
+  'voice.business': 'cette entreprise',
 };
 
 const DICT = { en: EN, fr: FR };
