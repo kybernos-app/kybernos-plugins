@@ -50,6 +50,16 @@ jobs:
         run: cd packages/front-desk && node --test test/*.test.mjs
       - name: gate tests (standalone sign-in gate)
         run: cd packages/kybernos-gate && node --test test/*.test.mjs
+      - name: Skill tests (every skills/*/scripts/test*.mjs)
+        run: |
+          red=""
+          for t in skills/*/scripts/test*.mjs; do
+            [ -e "$t" ] || continue
+            echo "== $t"
+            node "$t" 2>&1 | tee -a "$RUNNER_TEMP/test-output.log"
+            test "${PIPESTATUS[0]}" -eq 0 || red="$red $t"
+          done
+          if [ -n "$red" ]; then echo "RED:$red"; exit 1; fi
       - name: service tests (the cloud computer image, the skills relay)
         run: |
           for d in services/*/; do

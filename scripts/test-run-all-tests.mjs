@@ -29,6 +29,9 @@ console.log('what it runs is what CI runs')
   // T2-14 (2026-10-24): the six `services/computer-image/*.test.mjs` (42 tests) were in no gate, neither here nor in CI.
   check('the services\' own tests are run too (the cloud computer image has tests beside its code)', real.includes('services/computer-image/*.test.mjs'), real.filter((r) => r.startsWith('services/')))
   check('and CI runs them in a step of its own', /services\/\*\//.test(ci) && ci.includes('*.test.mjs'))
+  // A skill kept in the repository is the manual of a tested script (docs/dev/skills-vs-plugins.md): its test is in the gate.
+  check('the test of a skill kept in the repository is run too', real.includes('skills/business-desk/scripts/test-business-desk.mjs'), real.filter((r) => r.startsWith('skills/')))
+  check('and CI runs those', ci.includes('skills/*/scripts/test*.mjs'))
 }
 
 console.log('on a tree where one file is red, one flaky, one hangs, one says SKIPPED')
@@ -48,6 +51,8 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     put('packages/messaging/test/x.test.mjs', "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('x', () => assert.equal(1, 1))\n")
     put('services/svc/a.test.mjs', "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('a', () => assert.equal(1, 1))\n")
     put('services/svc/helper.mjs', "throw new Error('not a test: never run')\n")
+    put('skills/s/scripts/test-s.mjs', "console.log('ok')\n")
+    put('skills/s/scripts/s.mjs', "throw new Error('not a test: never run')\n")
     put('services/svc/b.test.mjs', "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('b', () => assert.equal(1, 2))\n")
     const listed = discover(root).map((j) => j.rel)
     check('it lists test files only (not a helper, not a file whose name does not start with test)', listed.includes('scripts/test-green.mjs') && listed.includes('packages/a/test-red.mjs') && !listed.some((r) => r.includes('helper') || r.includes('notatest')), listed)
@@ -56,6 +61,7 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     check('and the tests of a service as one job per service folder (not its helpers)', listed.includes('services/svc/*.test.mjs') && !listed.some((r) => r.includes('services/svc/helper')), listed)
     const seen = []
     const res = await runAll({ root, jobs: 3, timeoutMs: 1500, onDone: (job) => seen.push(job.rel) })
+    check('and the test of a skill, not the script it tests', listed.includes('skills/s/scripts/test-s.mjs') && !listed.includes('skills/s/scripts/s.mjs'), listed)
     check('every listed file was run', res.total === listed.length && seen.length === listed.length, [res.total, seen.length])
     check('a failing file is RED, with its last lines', res.red.some((r) => r.rel === 'packages/a/test-red.mjs' && r.tail.some((l) => l.includes('the thing is broken'))), res.red)
     check('a file that fails once and passes alone is flaky, not red', res.flaky.includes('packages/b/test-flaky.mjs') && !res.red.some((r) => r.rel.includes('flaky')), { flaky: res.flaky, red: res.red.map((r) => r.rel) })
