@@ -1,0 +1,322 @@
+// Unit tests for shared CRM store, Kaby CRM tools, Kaby Workspace Assets tools, and route guards.
+// Run: node --test packages/kybernos-plugin/test-crm-and-assets-tools.mjs
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  readCrmData,
+  createContact,
+  updateContact,
+  upsertContact,
+  deleteContact,
+  createCompany,
+  updateCompany,
+  addActivity,
+  updateActivity,
+  handleCrmRequest,
+  registerCrmTools,
+  CRM_CHUNK_NAME
+} from './crm-store.mjs'
+
+import {
+  resolveAssetsServerConfig,
+  assetsToolDefinitions,
+  registerAssetsTools,
+  ASSETS_CHUNK_NAME
+} from './assets-tools.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+function makeTempDir () {
+  return mkdtempSync(join(tmpdir(), 'kb-crm-assets-test-'))
+}
+
+test('CRM store seeds missing/corrupt files and supports full CRUD', () => {
+  const dir = makeTempDir()
+  try {
+    const file = join(dir, 'crm-data.json')
+
+    // Missing file -> seeds realistic data
+    const seeded = readCrmData(file)
+    assert.ok(seeded.contacts.length >= 6)
+    assert.ok(seeded.companies.length >= 4)
+    assert.ok(seeded.activities.length >= 10)
+
+    // Corrupt file -> recovers cleanly
+    writeFileSync(file, '{not valid json!!!', 'utf8')
+    const recovered = readCrmData(file)
+    assert.ok(recovered.contacts.length >= 6)
+
+    // Create + Update + Delete contact
+    const created = createContact(file, { name: 'Elena Vance', email: 'elena@vance.io', stage: 'Qualified', dealValue: 52000 })
+    assert.equal(created.ok, true)
+    assert.equal(created.contact.name, 'Elena Vance')
+
+    const updated = updateContact(file, created.contact.id, { stage: 'Proposal', dealValue: 75000 })
+    assert.equal(updated.ok, true)
+    assert.equal(updated.contact.stage, 'Proposal')
+    assert.equal(updated.contact.dealValue, 75000)
+
+    // Upsert matches by email
+    const upserted = upsertContact(file, { name: 'Elena Vance', email: 'elena@vance.io', stage: 'Customer', dealValue: 80000 })
+    assert.equal(upserted.ok, true)
+    assert.equal(upserted.created, false)
+    assert.equal(upserted.contact.id, created.contact.id)
+    assert.equal(upserted.contact.stage, 'Customer')
+
+    const deleted = deleteContact(file, created.contact.id)
+    assert.equal(deleted.ok, true)
+    assert.equal(readCrmData(file).contacts.some((c) => c.id === created.contact.id), false)
+
+    // Create + Update company
+    const coRes = createCompany(file, { name: 'Vance Systems', domain: 'vance.io', industry: 'Robotics', workspaceLine: '+1 415-555-0199', arr: 90000 })
+    assert.equal(coRes.ok, true)
+    const coUpd = updateCompany(file, coRes.company.id, { workspaceLine: '+1 415-555-0188', arr: 120000 })
+    assert.equal(coUpd.ok, true)
+    assert.equal(coUpd.company.workspaceLine, '+1 415-555-0188')
+    assert.equal(coUpd.company.arr, 120000)
+
+    // Add + Mark activity
+    const actRes = addActivity(file, { contactId: 'ct_5', type: 'email', direction: 'Inbound', body: 'Ready for quote', unhandled: true })
+    assert.equal(actRes.ok, true)
+    assert.equal(actRes.activity.companyId, 'co_apex')
+    assert.equal(readCrmData(file).contacts.find((c) => c.id === 'ct_5').needsAction, true)
+
+    const markRes = updateActivity(file, actRes.activity.id, { unhandled: false })
+    assert.equal(markRes.ok, true)
+    assert.equal(markRes.activity.unhandled, false)
+    assert.equal(readCrmData(file).contacts.find((c) => c.id === 'ct_5').needsAction, false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CRM HTTP handler covers all routes and status codes', () => {
+  const dir = makeTempDir()
+  try {
+    const file = join(dir, 'crm-data.json')
+
+    const getRes = handleCrmRequest(file, 'GET', '/kybernos/crm/data', null)
+    assert.equal(getRes.status, 200)
+    assert.equal(getRes.body.ok, true)
+    assert.ok(Array.isArray(getRes.body.contacts))
+
+    const postCt = handleCrmRequest(file, 'POST', '/kybernos/crm/contacts', { name: 'Samira Patel', email: 'samira@acme.io', stage: 'Lead', dealValue: 18000 })
+    assert.equal(postCt.status, 200)
+    const ctId = postCt.body.contact.id
+
+    const patchCt = handleCrmRequest(file, 'PATCH', '/kybernos/crm/contacts/' + ctId, { stage: 'Qualified', dealValue: 32000 })
+    assert.equal(patchCt.status, 200)
+    assert.equal(patchCt.body.contact.stage, 'Qualified')
+
+    const delCt = handleCrmRequest(file, 'DELETE', '/kybernos/crm/contacts/' + ctId, null)
+    assert.equal(delCt.status, 200)
+
+    const missing = handleCrmRequest(file, 'PATCH', '/kybernos/crm/contacts/does_not_exist', { stage: 'Lead' })
+    assert.equal(missing.status, 404)
+
+    const postCo = handleCrmRequest(file, 'POST', '/kybernos/crm/companies', { name: 'Acme Co', domain: 'acme.io', industry: 'SaaS' })
+    assert.equal(postCo.status, 200)
+    const patchCo = handleCrmRequest(file, 'PATCH', '/kybernos/crm/companies/' + postCo.body.company.id, { workspaceLine: '+1 212-555-0111' })
+    assert.equal(patchCo.status, 200)
+    assert.equal(patchCo.body.company.workspaceLine, '+1 212-555-0111')
+
+    const postAct = handleCrmRequest(file, 'POST', '/kybernos/crm/activities', { contactId: 'ct_1', type: 'note', body: 'Sent deck' })
+    assert.equal(postAct.status, 200)
+    const patchAct = handleCrmRequest(file, 'PATCH', '/kybernos/crm/activities/' + postAct.body.activity.id, { unhandled: false })
+    assert.equal(patchAct.status, 200)
+
+    const badMethod = handleCrmRequest(file, 'DELETE', '/kybernos/crm/data', null)
+    assert.equal(badMethod.status, 405)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Kaby CRM tools register and read/write the shared store', async () => {
+  const dir = makeTempDir()
+  try {
+    const file = join(dir, 'crm-data.json')
+    const registered = new Map()
+    const promptChunks = []
+    const ctx = {
+      inject: (deps, fn) => {
+        if (deps.includes('tools')) fn({ tools: { register: (def) => registered.set(def.name, def) } })
+        if (deps.includes('systemPrompt')) fn({ systemPrompt: { context: (chunk) => promptChunks.push(chunk) } })
+      }
+    }
+
+    registerCrmTools(ctx, file)
+    assert.deepEqual(
+      Array.from(registered.keys()).sort(),
+      ['crm_add_activity', 'crm_list_companies', 'crm_list_contacts', 'crm_upsert_contact']
+    )
+    assert.ok(promptChunks.some((c) => c.name === CRM_CHUNK_NAME && c.content().includes('crm_upsert_contact')))
+
+    const upRes = await registered.get('crm_upsert_contact').execute({
+      name: 'Nadia Kim',
+      email: 'nadia@kimlabs.io',
+      stage: 'Proposal',
+      dealValue: 95000
+    })
+    assert.equal(upRes.ok, true)
+    assert.equal(upRes.created, true)
+
+    const listRes = await registered.get('crm_list_contacts').execute({ query: 'nadia' })
+    assert.equal(listRes.ok, true)
+    assert.equal(listRes.contacts.length, 1)
+    assert.equal(listRes.contacts[0].dealValue, 95000)
+
+    const coList = await registered.get('crm_list_companies').execute({ query: 'apex' })
+    assert.equal(coList.ok, true)
+    assert.equal(coList.companies.length, 1)
+
+    const actRes = await registered.get('crm_add_activity').execute({
+      contactId: upRes.contact.id,
+      type: 'call',
+      direction: 'Outbound',
+      body: 'Discussed annual rollout.'
+    })
+    assert.equal(actRes.ok, true)
+    assert.equal(readCrmData(file).activities[0].id, actRes.activity.id)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Kaby Workspace Assets tools handle missing config cleanly and call kybernos-server', async () => {
+  const dir = makeTempDir()
+  const requests = []
+  const server = http.createServer((req, res) => {
+    let raw = ''
+    req.on('data', (chunk) => { raw += chunk })
+    req.on('end', () => {
+      let body = null
+      try { body = raw ? JSON.parse(raw) : null } catch (e) { body = null }
+      requests.push({ method: req.method, url: req.url, auth: req.headers.authorization, body })
+      res.setHeader('content-type', 'application/json')
+      if (req.url === '/v1/workspaces/ws_test/assets' && req.method === 'GET') {
+        res.end(JSON.stringify({ assets: [{ id: 'ast_mail_1', kind: 'email', address: 'sales@acme.kybernos.app', status: 'active' }] }))
+        return
+      }
+      if (req.url.startsWith('/v1/workspaces/ws_test/asset-events') && req.method === 'GET') {
+        res.end(JSON.stringify({ events: [{ id: 'ev_1', kind: 'email', direction: 'inbound', from: 'claire@apex.com', subject: 'SOC 2' }] }))
+        return
+      }
+      if (req.url === '/v1/workspaces/ws_test/assets/ast_mail_1/send-email' && req.method === 'POST') {
+        res.end(JSON.stringify({ ok: true, message_id: 'msg_123' }))
+        return
+      }
+      if (req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/call' && req.method === 'POST') {
+        res.end(JSON.stringify({ ok: true, call_id: 'call_456' }))
+        return
+      }
+      res.statusCode = 404
+      res.end(JSON.stringify({ error: 'not_found' }))
+    })
+  })
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    // 1. Missing token -> clean error, no crash
+    const noTokenTools = Object.fromEntries(
+      assetsToolDefinitions({ getConfig: () => ({ apiBase: baseUrl, token: '', workspaceId: 'ws_test' }) }).map((t) => [t.name, t])
+    )
+    const errRes = await noTokenTools.kaby_assets_list.execute({})
+    assert.equal(errRes.ok, false)
+    assert.equal(errRes.error, 'not_signed_in')
+
+    // 2. Config resolution from servers.json + kybernos-cloud-<id>.json
+    mkdirSync(join(dir, 'kybernos'), { recursive: true })
+    writeFileSync(join(dir, 'kybernos', 'servers.json'), JSON.stringify({
+      active: 'staging',
+      servers: [{ id: 'staging', name: 'Staging', api: baseUrl }]
+    }), 'utf8')
+    writeFileSync(join(dir, 'kybernos-cloud-staging.json'), JSON.stringify({
+      token: 'tok_secret_123',
+      active_workspace_id: 'ws_test'
+    }), 'utf8')
+    const cfg = resolveAssetsServerConfig({ dshHome: dir, env: {} })
+    assert.equal(cfg.apiBase, baseUrl)
+    assert.equal(cfg.token, 'tok_secret_123')
+    assert.equal(cfg.workspaceId, 'ws_test')
+
+    // 3. Registration & approval descriptions
+    const registered = new Map()
+    const promptChunks = []
+    const ctx = {
+      inject: (deps, fn) => {
+        if (deps.includes('tools')) fn({ tools: { register: (def) => registered.set(def.name, def) } })
+        if (deps.includes('systemPrompt')) fn({ systemPrompt: { context: (chunk) => promptChunks.push(chunk) } })
+      }
+    }
+    registerAssetsTools(ctx, { dshHome: dir, env: {} })
+    assert.deepEqual(
+      Array.from(registered.keys()).sort(),
+      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_send_email']
+    )
+    assert.match(registered.get('kaby_assets_send_email').description, /approval/i)
+    assert.match(registered.get('kaby_assets_call').description, /approval/i)
+    assert.ok(promptChunks.some((c) => c.name === ASSETS_CHUNK_NAME))
+
+    // 4. Live calls against mock server
+    const listRes = await registered.get('kaby_assets_list').execute({})
+    assert.equal(listRes.ok, true)
+    assert.equal(listRes.assets.length, 1)
+
+    const evRes = await registered.get('kaby_assets_list_events').execute({ limit: 5, kind: 'email' })
+    assert.equal(evRes.ok, true)
+    assert.equal(evRes.events.length, 1)
+
+    const mailRes = await registered.get('kaby_assets_send_email').execute({
+      asset_id: 'ast_mail_1',
+      to: 'claire@apexlogistics.com',
+      subject: 'SOC 2 Pack',
+      body: 'Attached is our SOC 2 report.'
+    })
+    assert.equal(mailRes.ok, true)
+
+    const callRes = await registered.get('kaby_assets_call').execute({
+      asset_id: 'ast_phone_1',
+      to: '+13125550148',
+      script: 'Follow up on enterprise quote.'
+    })
+    assert.equal(callRes.ok, true)
+
+    assert.equal(requests.length, 4)
+    assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))
+    assert.equal(requests[1].url, '/v1/workspaces/ws_test/asset-events?limit=5&kind=email')
+    assert.equal(requests[2].body.to, 'claire@apexlogistics.com')
+    assert.equal(requests[3].body.to, '+13125550148')
+  } finally {
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and client.js wires bridge + blob open', () => {
+  const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/data'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/contacts'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/companies'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/activities'/)
+  const crmHandlerIdx = indexSrc.indexOf('const kbCrmHandler = async (req, res) =>')
+  assert.ok(crmHandlerIdx > 0)
+  const crmHandlerSlice = indexSrc.slice(crmHandlerIdx, crmHandlerIdx + 600)
+  assert.match(crmHandlerSlice, /sameOriginStrict\(req\)/)
+  assert.match(crmHandlerSlice, /kbTasksRefused\(req\)/)
+
+  const clientSrc = readFileSync(join(here, 'client.js'), 'utf8')
+  assert.match(clientSrc, /kb-crm-req/)
+  assert.match(clientSrc, /kb-crm-res/)
+  assert.match(clientSrc, /URL\.createObjectURL\(blob\)/)
+})

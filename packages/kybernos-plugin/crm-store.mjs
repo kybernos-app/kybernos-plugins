@@ -1,0 +1,543 @@
+// Shared CRM store, HTTP request handler, and Kaby agent tools.
+// Stored at ~/.dsh/kybernos/crm-data.json (or any caller-supplied path for tests).
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { randomBytes } from 'node:crypto'
+
+export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Customer'])
+export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'note'])
+export const CRM_CHUNK_NAME = 'kybernos:crm'
+export const CRM_CHUNK_ORDER = 142
+export const CRM_PROMPT = [
+  'CRM tools (Kybernos): you share a live CRM database with the user\'s Kybernos CRM app.',
+  'Use crm_list_contacts and crm_list_companies to inspect contacts, stages, deal values, and accounts.',
+  'Use crm_upsert_contact to create or update a contact (name, email, phone, role, companyId, stage, dealValue, agent, needsAction).',
+  'Use crm_add_activity to log calls, SMS, emails, or internal notes on a contact or company timeline.'
+].join('\n')
+
+const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/
+const MAX_STR = 400
+const MAX_BODY = 4000
+const DAY_MS = 86400000
+
+const cleanStr = (v, max = MAX_STR) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const cleanNum = (v, fallback = 0) => {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback
+}
+const makeId = (prefix) => prefix + '_' + randomBytes(5).toString('hex')
+
+/**
+ * Builds realistic seeded CRM data with timestamps spread across the last 7 days
+ * so dashboard charts, KPIs, and timelines are populated and 100% live-computed.
+ */
+export function buildSeedCrmData (nowMs = Date.now()) {
+  const isoAgo = (daysAgo, hour = 10, min = 0) => {
+    const d = new Date(nowMs - daysAgo * DAY_MS)
+    d.setHours(hour, min, 0, 0)
+    return d.toISOString()
+  }
+  const companies = [
+    { id: 'co_helios', name: 'Helios Design', domain: 'heliosdesign.io', industry: 'Product Studio', workspaceLine: '+44 20 7946 0200', size: '45 people', location: 'London', arr: 48000 },
+    { id: 'co_apex', name: 'Apex Logistics', domain: 'apexlogistics.com', industry: 'Supply Chain', workspaceLine: '+1 312-555-0100', size: '210 people', location: 'Chicago', arr: 112000 },
+    { id: 'co_nordic', name: 'Nordic Cloud', domain: 'nordiccloud.net', industry: 'Infrastructure', workspaceLine: '+46 8 555 0100', size: '90 people', location: 'Stockholm', arr: 84000 },
+    { id: 'co_meridian', name: 'Meridian Labs', domain: 'meridianlabs.ai', industry: 'Biotech SaaS', workspaceLine: '+1 617-555-0100', size: '64 people', location: 'Boston', arr: 66000 }
+  ]
+  const contacts = [
+    { id: 'ct_1', name: 'Claire Bennett', role: 'VP Operations', companyId: 'co_apex', email: 'claire@apexlogistics.com', phone: '+1 312-555-0148', stage: 'Proposal', dealValue: 64000, agent: 'Kaby Sales', needsAction: true, lastTouch: '12m ago' },
+    { id: 'ct_2', name: 'Marcus Lindholm', role: 'Head of Platform', companyId: 'co_nordic', email: 'marcus@nordiccloud.net', phone: '+46 8 555 0192', stage: 'Qualified', dealValue: 42000, agent: 'Kaby Sales', needsAction: true, lastTouch: '41m ago' },
+    { id: 'ct_3', name: 'Hannah Okafor', role: 'Design Director', companyId: 'co_helios', email: 'hannah@heliosdesign.io', phone: '+44 20 7946 0211', stage: 'Customer', dealValue: 48000, agent: 'Kaby Desk', needsAction: false, lastTouch: '3h ago' },
+    { id: 'ct_4', name: 'David Chen', role: 'CTO', companyId: 'co_meridian', email: 'david@meridianlabs.ai', phone: '+1 617-555-0183', stage: 'Proposal', dealValue: 55000, agent: 'Kaby Sales', needsAction: true, lastTouch: '5h ago' },
+    { id: 'ct_5', name: 'Sofia Alvarez', role: 'Procurement Lead', companyId: 'co_apex', email: 'sofia@apexlogistics.com', phone: '+1 312-555-0199', stage: 'Lead', dealValue: 28000, agent: 'Kaby Sales', needsAction: false, lastTouch: '1d ago' },
+    { id: 'ct_6', name: 'Liam Gallagher', role: 'Engineering Manager', companyId: 'co_nordic', email: 'liam@nordiccloud.net', phone: '+46 8 555 0134', stage: 'Customer', dealValue: 36000, agent: 'Kaby Desk', needsAction: false, lastTouch: '2d ago' }
+  ]
+  const activities = [
+    { id: 'act_1', contactId: 'ct_1', companyId: 'co_apex', type: 'call', direction: 'Inbound', time: 'Today, 10:18', createdAt: isoAgo(0, 10, 18), duration: '02:44', freq: 440, responseMinutes: 8, body: 'Asked about SOC 2 report and annual billing discount for 80 seats.', summary: 'Kaby summary: Ready to sign if security pack and 10% annual terms arrive by Friday.', unhandled: true },
+    { id: 'act_2', contactId: 'ct_2', companyId: 'co_nordic', type: 'sms', direction: 'Inbound', time: 'Today, 09:45', createdAt: isoAgo(0, 9, 45), responseMinutes: 11, body: 'Can we move tomorrow\'s technical walkthrough to 14:00 CET?', summary: 'Kaby draft ready: Propose 14:00 CET and attach calendar invite.', unhandled: true },
+    { id: 'act_3', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Inbound', time: 'Today, 08:30', createdAt: isoAgo(0, 8, 30), responseMinutes: 15, body: 'Subject: Sandbox API limits — Could you confirm webhook retry windows before we finalize?', summary: 'Kaby draft ready: Explain 5x exponential backoff over 24h.', unhandled: true },
+    { id: 'act_4', contactId: 'ct_3', companyId: 'co_helios', type: 'call', direction: 'Outbound', time: 'Yesterday, 16:10', createdAt: isoAgo(1, 16, 10), duration: '04:12', freq: 523, responseMinutes: 12, body: 'Quarterly check-in on workspace seats and custom templates.', summary: 'Kaby summary: Team happy; interested in adding 12 contractor seats next quarter.', unhandled: false },
+    { id: 'act_5', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Outbound', time: 'Yesterday, 11:20', createdAt: isoAgo(1, 11, 20), responseMinutes: 18, body: 'Sent updated enterprise order form with multi-region hosting addendum.', summary: 'Kaby draft approved: Order form sent with DPA annex.', unhandled: false },
+    { id: 'act_6', contactId: 'ct_5', companyId: 'co_apex', type: 'note', direction: 'Internal', time: '2 days ago', createdAt: isoAgo(2, 15, 0), body: 'Procurement cycle closes on the 25th; align legal review with Claire.', summary: '', unhandled: false },
+    { id: 'act_7', contactId: 'ct_6', companyId: 'co_nordic', type: 'sms', direction: 'Outbound', time: '2 days ago', createdAt: isoAgo(2, 11, 40), responseMinutes: 9, body: 'Confirmed SSO metadata XML was applied in staging.', summary: 'Kaby draft approved: Confirmed staging SAML assertion.', unhandled: false },
+    { id: 'act_8', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 14, 15), responseMinutes: 19, body: 'Shared HIPAA BAA checklist and EU data residency architecture sheet.', summary: 'Kaby draft approved: Sent security and residency pack.', unhandled: false },
+    { id: 'act_9', contactId: 'ct_2', companyId: 'co_nordic', type: 'call', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 10, 5), duration: '05:18', freq: 494, responseMinutes: 14, body: 'Architecture discovery call covering SSO, audit logs, and custom agents.', summary: 'Kaby summary: Needs Okta SAML and role-based workspace isolation.', unhandled: false },
+    { id: 'act_10', contactId: 'ct_3', companyId: 'co_helios', type: 'email', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 13, 22), responseMinutes: 16, body: 'Requested invoice copy for finance and seat usage breakdown.', summary: 'Kaby draft approved: Sent PDF invoice and seat export.', unhandled: false },
+    { id: 'act_11', contactId: 'ct_5', companyId: 'co_apex', type: 'sms', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 9, 50), responseMinutes: 10, body: 'Do you support PO-based invoicing on annual enterprise plans?', summary: 'Kaby draft approved: Confirmed Net-30 PO invoicing.', unhandled: false },
+    { id: 'act_12', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Inbound', time: '5 days ago', createdAt: isoAgo(5, 17, 5), responseMinutes: 21, body: 'Shared redlines on MSA section 8 (liability cap).', summary: 'Kaby summary: Flagged 2x annual fee cap request for legal review.', unhandled: false },
+    { id: 'act_13', contactId: 'ct_6', companyId: 'co_nordic', type: 'call', direction: 'Inbound', time: '6 days ago', createdAt: isoAgo(6, 11, 30), duration: '03:05', freq: 392, responseMinutes: 13, body: 'Verified staging webhook delivery and rate-limit headers.', summary: 'Kaby summary: Staging integration green; ready for production cutover.', unhandled: false }
+  ]
+  return { version: 1, companies, contacts, activities }
+}
+
+function normalizeCompany (raw, fallbackId) {
+  if (raw === null || typeof raw !== 'object') return null
+  const name = cleanStr(raw.name, 120)
+  if (!name) return null
+  const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('co'))
+  return {
+    id,
+    name,
+    domain: cleanStr(raw.domain, 160),
+    industry: cleanStr(raw.industry, 120) || 'General',
+    workspaceLine: cleanStr(raw.workspaceLine, 80),
+    size: cleanStr(raw.size, 80),
+    location: cleanStr(raw.location, 120),
+    arr: cleanNum(raw.arr, 0)
+  }
+}
+
+function normalizeContact (raw, fallbackId) {
+  if (raw === null || typeof raw !== 'object') return null
+  const name = cleanStr(raw.name, 120)
+  if (!name) return null
+  const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('ct'))
+  const rawStage = cleanStr(raw.stage, 40)
+  const stage = CRM_STAGES.includes(rawStage) ? rawStage : 'Lead'
+  return {
+    id,
+    name,
+    role: cleanStr(raw.role, 120),
+    companyId: typeof raw.companyId === 'string' && ID_RE.test(raw.companyId.trim()) ? raw.companyId.trim() : '',
+    email: cleanStr(raw.email, 180),
+    phone: cleanStr(raw.phone, 60),
+    stage,
+    dealValue: cleanNum(raw.dealValue, 0),
+    agent: cleanStr(raw.agent, 80) || 'Kaby Sales',
+    needsAction: Boolean(raw.needsAction),
+    lastTouch: cleanStr(raw.lastTouch, 60) || 'Just now'
+  }
+}
+
+function normalizeActivity (raw, fallbackId) {
+  if (raw === null || typeof raw !== 'object') return null
+  const body = cleanStr(raw.body, MAX_BODY)
+  if (!body) return null
+  const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('act'))
+  const rawType = cleanStr(raw.type, 20).toLowerCase()
+  const type = CRM_ACTIVITY_TYPES.includes(rawType) ? rawType : 'note'
+  const createdAt = typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt))
+    ? raw.createdAt
+    : new Date().toISOString()
+  const act = {
+    id,
+    contactId: typeof raw.contactId === 'string' && ID_RE.test(raw.contactId.trim()) ? raw.contactId.trim() : '',
+    companyId: typeof raw.companyId === 'string' && ID_RE.test(raw.companyId.trim()) ? raw.companyId.trim() : '',
+    type,
+    direction: cleanStr(raw.direction, 40) || (type === 'note' ? 'Internal' : 'Outbound'),
+    time: cleanStr(raw.time, 60) || 'Just now',
+    createdAt,
+    body,
+    summary: cleanStr(raw.summary, 600),
+    unhandled: Boolean(raw.unhandled)
+  }
+  if (typeof raw.duration === 'string' && raw.duration.trim()) act.duration = raw.duration.trim().slice(0, 20)
+  if (typeof raw.freq === 'number' && Number.isFinite(raw.freq)) act.freq = raw.freq
+  if (typeof raw.responseMinutes === 'number' && Number.isFinite(raw.responseMinutes) && raw.responseMinutes >= 0) {
+    act.responseMinutes = Math.round(raw.responseMinutes)
+  }
+  return act
+}
+
+/**
+ * Atomic write to disk (temp file in same directory + rename).
+ */
+export function writeCrmData (filePath, data) {
+  const dir = dirname(filePath)
+  mkdirSync(dir, { recursive: true })
+  const payload = JSON.stringify({
+    version: 1,
+    companies: Array.isArray(data.companies) ? data.companies : [],
+    contacts: Array.isArray(data.contacts) ? data.contacts : [],
+    activities: Array.isArray(data.activities) ? data.activities : []
+  }, null, 2) + '\n'
+  const tmp = filePath + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex')
+  writeFileSync(tmp, payload, 'utf8')
+  renameSync(tmp, filePath)
+}
+
+/**
+ * Reads CRM data from disk. Seeds realistic data if the file is missing, empty, or corrupted.
+ * Never throws.
+ */
+export function readCrmData (filePath) {
+  if (typeof filePath !== 'string' || filePath === '') return buildSeedCrmData()
+  try {
+    const raw = readFileSync(filePath, 'utf8')
+    const parsed = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('corrupt_root')
+    }
+    const companies = Array.isArray(parsed.companies) ? parsed.companies.map((c) => normalizeCompany(c)).filter(Boolean) : []
+    const contacts = Array.isArray(parsed.contacts) ? parsed.contacts.map((c) => normalizeContact(c)).filter(Boolean) : []
+    const activities = Array.isArray(parsed.activities) ? parsed.activities.map((a) => normalizeActivity(a)).filter(Boolean) : []
+    if (companies.length === 0 && contacts.length === 0 && activities.length === 0) {
+      const seed = buildSeedCrmData()
+      try { writeCrmData(filePath, seed) } catch (e) { /* read-only fs */ }
+      return seed
+    }
+    return { version: 1, companies, contacts, activities }
+  } catch (e) {
+    const seed = buildSeedCrmData()
+    try { writeCrmData(filePath, seed) } catch (e2) { /* read-only fs */ }
+    return seed
+  }
+}
+
+// ── CRUD Operations ──────────────────────────────────────────────────────────
+
+export function createContact (filePath, input) {
+  const contact = normalizeContact(input)
+  if (!contact) return { ok: false, error: 'invalid_contact' }
+  const data = readCrmData(filePath)
+  const existing = data.contacts.findIndex((c) => c.id === contact.id)
+  if (existing >= 0) {
+    data.contacts[existing] = contact
+  } else {
+    data.contacts.unshift(contact)
+  }
+  writeCrmData(filePath, data)
+  return { ok: true, contact, data }
+}
+
+export function updateContact (filePath, id, patch) {
+  if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
+  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  const cleanId = id.trim()
+  const data = readCrmData(filePath)
+  const idx = data.contacts.findIndex((c) => c.id === cleanId)
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const merged = normalizeContact({ ...data.contacts[idx], ...patch, id: cleanId }, cleanId)
+  if (!merged) return { ok: false, error: 'invalid_contact' }
+  data.contacts[idx] = merged
+  writeCrmData(filePath, data)
+  return { ok: true, contact: merged, data }
+}
+
+export function upsertContact (filePath, input) {
+  if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
+  const data = readCrmData(filePath)
+  let idx = -1
+  if (typeof input.id === 'string' && ID_RE.test(input.id.trim())) {
+    idx = data.contacts.findIndex((c) => c.id === input.id.trim())
+  }
+  if (idx < 0 && typeof input.email === 'string' && input.email.trim() !== '') {
+    const targetEmail = input.email.trim().toLowerCase()
+    idx = data.contacts.findIndex((c) => c.email.toLowerCase() === targetEmail)
+  }
+  if (idx >= 0) {
+    const keptId = data.contacts[idx].id
+    const merged = normalizeContact({ ...data.contacts[idx], ...input, id: keptId }, keptId)
+    if (!merged) return { ok: false, error: 'invalid_contact' }
+    data.contacts[idx] = merged
+    writeCrmData(filePath, data)
+    return { ok: true, created: false, contact: merged, data }
+  }
+  const created = normalizeContact(input)
+  if (!created) return { ok: false, error: 'invalid_contact' }
+  data.contacts.unshift(created)
+  writeCrmData(filePath, data)
+  return { ok: true, created: true, contact: created, data }
+}
+
+export function deleteContact (filePath, id) {
+  if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
+  const cleanId = id.trim()
+  const data = readCrmData(filePath)
+  const idx = data.contacts.findIndex((c) => c.id === cleanId)
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const [removed] = data.contacts.splice(idx, 1)
+  writeCrmData(filePath, data)
+  return { ok: true, removed, data }
+}
+
+export function createCompany (filePath, input) {
+  const company = normalizeCompany(input)
+  if (!company) return { ok: false, error: 'invalid_company' }
+  const data = readCrmData(filePath)
+  const existing = data.companies.findIndex((c) => c.id === company.id)
+  if (existing >= 0) {
+    data.companies[existing] = company
+  } else {
+    data.companies.unshift(company)
+  }
+  writeCrmData(filePath, data)
+  return { ok: true, company, data }
+}
+
+export function updateCompany (filePath, id, patch) {
+  if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
+  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  const cleanId = id.trim()
+  const data = readCrmData(filePath)
+  const idx = data.companies.findIndex((c) => c.id === cleanId)
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const merged = normalizeCompany({ ...data.companies[idx], ...patch, id: cleanId }, cleanId)
+  if (!merged) return { ok: false, error: 'invalid_company' }
+  data.companies[idx] = merged
+  writeCrmData(filePath, data)
+  return { ok: true, company: merged, data }
+}
+
+export function addActivity (filePath, input) {
+  const activity = normalizeActivity(input)
+  if (!activity) return { ok: false, error: 'invalid_activity' }
+  const data = readCrmData(filePath)
+  if (!activity.companyId && activity.contactId) {
+    const ct = data.contacts.find((c) => c.id === activity.contactId)
+    if (ct && ct.companyId) activity.companyId = ct.companyId
+  }
+  data.activities.unshift(activity)
+  if (activity.contactId) {
+    const ct = data.contacts.find((c) => c.id === activity.contactId)
+    if (ct) {
+      ct.lastTouch = 'Just now'
+      if (activity.unhandled) ct.needsAction = true
+    }
+  }
+  writeCrmData(filePath, data)
+  return { ok: true, activity, data }
+}
+
+export function updateActivity (filePath, id, patch) {
+  if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
+  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  const cleanId = id.trim()
+  const data = readCrmData(filePath)
+  const idx = data.activities.findIndex((a) => a.id === cleanId)
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const merged = normalizeActivity({ ...data.activities[idx], ...patch, id: cleanId }, cleanId)
+  if (!merged) return { ok: false, error: 'invalid_activity' }
+  data.activities[idx] = merged
+  if (merged.contactId && patch.unhandled === false) {
+    const stillUnhandled = data.activities.some((a) => a.contactId === merged.contactId && a.unhandled)
+    const ct = data.contacts.find((c) => c.id === merged.contactId)
+    if (ct) ct.needsAction = stillUnhandled
+  }
+  writeCrmData(filePath, data)
+  return { ok: true, activity: merged, data }
+}
+
+// ── Pure HTTP Handler ────────────────────────────────────────────────────────
+
+/**
+ * Pure HTTP handler for:
+ *   GET    /kybernos/crm/data
+ *   POST   /kybernos/crm/contacts
+ *   PATCH  /kybernos/crm/contacts/:id
+ *   DELETE /kybernos/crm/contacts/:id
+ *   POST   /kybernos/crm/companies
+ *   PATCH  /kybernos/crm/companies/:id
+ *   POST   /kybernos/crm/activities
+ *   PATCH  /kybernos/crm/activities/:id
+ */
+export function handleCrmRequest (filePath, method, pathname, body) {
+  const m = String(method || 'GET').toUpperCase()
+  const path = String(pathname || '').replace(/\/+$/, '')
+
+  if (path === '/kybernos/crm/data') {
+    if (m !== 'GET') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    const data = readCrmData(filePath)
+    return { status: 200, body: { ok: true, contacts: data.contacts, companies: data.companies, activities: data.activities } }
+  }
+
+  if (path === '/kybernos/crm/contacts') {
+    if (m === 'POST') {
+      const res = createContact(filePath, body)
+      return res.ok ? { status: 200, body: res } : { status: 400, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path.startsWith('/kybernos/crm/contacts/')) {
+    const id = decodeURIComponent(path.slice('/kybernos/crm/contacts/'.length))
+    if (m === 'PATCH') {
+      const res = updateContact(filePath, id, body)
+      if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
+      return { status: 200, body: res }
+    }
+    if (m === 'DELETE') {
+      const res = deleteContact(filePath, id)
+      if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
+      return { status: 200, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path === '/kybernos/crm/companies') {
+    if (m === 'POST') {
+      const res = createCompany(filePath, body)
+      return res.ok ? { status: 200, body: res } : { status: 400, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path.startsWith('/kybernos/crm/companies/')) {
+    const id = decodeURIComponent(path.slice('/kybernos/crm/companies/'.length))
+    if (m === 'PATCH') {
+      const res = updateCompany(filePath, id, body)
+      if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
+      return { status: 200, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path === '/kybernos/crm/activities') {
+    if (m === 'POST') {
+      const res = addActivity(filePath, body)
+      return res.ok ? { status: 200, body: res } : { status: 400, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path.startsWith('/kybernos/crm/activities/')) {
+    const id = decodeURIComponent(path.slice('/kybernos/crm/activities/'.length))
+    if (m === 'PATCH') {
+      const res = updateActivity(filePath, id, body)
+      if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
+      return { status: 200, body: res }
+    }
+    return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  return { status: 404, body: { ok: false, error: 'not_found' } }
+}
+
+// ── Kaby Agent Tools ─────────────────────────────────────────────────────────
+
+const TEXT = (text) => [{ type: 'text', text }]
+
+export function crmToolDefinitions (filePath) {
+  return [
+    {
+      name: 'crm_list_contacts',
+      description: 'List CRM contacts from the shared Kybernos CRM store. Supports optional stage or search query filtering.',
+      parameters: {
+        type: 'object',
+        properties: {
+          stage: { type: 'string', enum: ['Lead', 'Qualified', 'Proposal', 'Customer'], description: 'Optional stage filter.' },
+          query: { type: 'string', description: 'Optional case-insensitive substring match against name, email, role, or company.' }
+        }
+      },
+      execute: async (args) => {
+        const data = readCrmData(filePath)
+        const stage = args && typeof args.stage === 'string' ? args.stage.trim() : ''
+        const q = args && typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+        const coMap = new Map(data.companies.map((c) => [c.id, c.name]))
+        const contacts = data.contacts.filter((c) => {
+          if (stage && c.stage !== stage) return false
+          if (q) {
+            const hay = [c.name, c.email, c.role, coMap.get(c.companyId) || ''].join(' ').toLowerCase()
+            if (!hay.includes(q)) return false
+          }
+          return true
+        })
+        if (contacts.length === 0) return { ok: true, contacts: [], text: 'No matching CRM contacts found.' }
+        const lines = contacts.map((c) => `• ${c.name} (${c.id}) — ${c.stage}, $${c.dealValue}, ${c.email || 'no email'}${coMap.get(c.companyId) ? ', ' + coMap.get(c.companyId) : ''}`)
+        return { ok: true, contacts, text: `CRM contacts (${contacts.length}):\n` + lines.join('\n') }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'crm_upsert_contact',
+      description: 'Create or update a contact in the shared Kybernos CRM store. Matches existing contacts by id or email.',
+      parameters: {
+        type: 'object',
+        required: ['name'],
+        properties: {
+          id: { type: 'string', description: 'Existing contact id to update.' },
+          name: { type: 'string', description: 'Contact full name.' },
+          role: { type: 'string', description: 'Job title or role.' },
+          companyId: { type: 'string', description: 'Linked company id (e.g. co_apex).' },
+          email: { type: 'string', description: 'Email address.' },
+          phone: { type: 'string', description: 'Phone number.' },
+          stage: { type: 'string', enum: ['Lead', 'Qualified', 'Proposal', 'Customer'], description: 'Pipeline stage.' },
+          dealValue: { type: 'number', description: 'Estimated deal value in USD.' },
+          agent: { type: 'string', description: 'Assigned Kaby agent name.' },
+          needsAction: { type: 'boolean', description: 'Whether the contact currently needs follow-up.' }
+        }
+      },
+      execute: async (args) => {
+        const res = upsertContact(filePath, args || {})
+        if (!res.ok) return { ok: false, error: res.error, text: 'Could not save CRM contact: ' + res.error }
+        const verb = res.created ? 'Created' : 'Updated'
+        return { ok: true, created: res.created, contact: res.contact, text: `${verb} CRM contact “${res.contact.name}” (id: ${res.contact.id}, stage: ${res.contact.stage}, deal: $${res.contact.dealValue}).` }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'crm_list_companies',
+      description: 'List companies from the shared Kybernos CRM store.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Optional case-insensitive filter on name, domain, or industry.' }
+        }
+      },
+      execute: async (args) => {
+        const data = readCrmData(filePath)
+        const q = args && typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+        const companies = data.companies.filter((co) => {
+          if (!q) return true
+          return [co.name, co.domain, co.industry, co.location].join(' ').toLowerCase().includes(q)
+        })
+        if (companies.length === 0) return { ok: true, companies: [], text: 'No matching CRM companies found.' }
+        const lines = companies.map((co) => `• ${co.name} (${co.id}) — ${co.industry}, ${co.domain || 'no domain'}, ARR $${co.arr}`)
+        return { ok: true, companies, text: `CRM companies (${companies.length}):\n` + lines.join('\n') }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'crm_add_activity',
+      description: 'Log a call, SMS, email, or internal note on a CRM contact or company timeline.',
+      parameters: {
+        type: 'object',
+        required: ['type', 'body'],
+        properties: {
+          contactId: { type: 'string', description: 'Contact id (e.g. ct_1).' },
+          companyId: { type: 'string', description: 'Company id (optional if contactId is given).' },
+          type: { type: 'string', enum: ['call', 'sms', 'email', 'note'], description: 'Activity channel/type.' },
+          direction: { type: 'string', description: 'Inbound, Outbound, or Internal.' },
+          body: { type: 'string', description: 'Activity details or message summary.' },
+          summary: { type: 'string', description: 'Optional Kaby summary or draft note.' },
+          unhandled: { type: 'boolean', description: 'Whether this activity requires user review in Inbox.' }
+        }
+      },
+      execute: async (args) => {
+        const res = addActivity(filePath, args || {})
+        if (!res.ok) return { ok: false, error: res.error, text: 'Could not log CRM activity: ' + res.error }
+        return { ok: true, activity: res.activity, text: `Logged ${res.activity.type} activity (${res.activity.id}) on the CRM timeline.` }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    }
+  ]
+}
+
+/**
+ * Registers CRM tools and systemPrompt.context chunk on the plugin context.
+ */
+export function registerCrmTools (ctx, filePath, guard) {
+  const run = typeof guard === 'function'
+    ? guard
+    : (_name, fn) => { try { fn() } catch (e) { /* never stop DSH from starting */ } }
+
+  run('crm-tools', () => {
+    ctx.inject(['tools'], (scope) => {
+      if (scope.tools === undefined || typeof scope.tools.register !== 'function') return
+      for (const def of crmToolDefinitions(filePath)) {
+        scope.tools.register(def)
+      }
+    })
+  })
+
+  run('crm-prompt', () => {
+    ctx.inject(['systemPrompt'], (scope) => {
+      if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return
+      scope.systemPrompt.context({
+        name: CRM_CHUNK_NAME,
+        order: CRM_CHUNK_ORDER,
+        content: () => CRM_PROMPT
+      })
+    })
+  })
+}
