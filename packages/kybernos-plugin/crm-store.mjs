@@ -95,7 +95,7 @@ function normalizeContact (raw, fallbackId) {
   const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('ct'))
   const rawStage = cleanStr(raw.stage, 40)
   const stage = CRM_STAGES.includes(rawStage) ? rawStage : 'Lead'
-  return {
+  const ct = {
     id,
     name,
     role: cleanStr(raw.role, 120),
@@ -108,6 +108,8 @@ function normalizeContact (raw, fallbackId) {
     needsAction: Boolean(raw.needsAction),
     lastTouch: cleanStr(raw.lastTouch, 60) || 'Just now'
   }
+  if (typeof raw.source === 'string' && raw.source.trim()) ct.source = cleanStr(raw.source, 60)
+  return ct
 }
 
 function normalizeActivity (raw, fallbackId) {
@@ -144,8 +146,9 @@ function normalizeActivity (raw, fallbackId) {
   if (remoteAddress) act.remoteAddress = remoteAddress
   if (subject) act.subject = subject
   if (typeof raw.status === 'string' && raw.status.trim()) act.status = cleanStr(raw.status, 40).toLowerCase()
-  if (typeof raw.recordingUrl === 'string' && /^https?:\/\//i.test(raw.recordingUrl.trim())) {
-    act.recordingUrl = raw.recordingUrl.trim().slice(0, 500)
+  const rawRecUrl = raw.recordingUrl || raw.recording_url
+  if (typeof rawRecUrl === 'string' && /^https?:\/\//i.test(rawRecUrl.trim())) {
+    act.recordingUrl = rawRecUrl.trim().slice(0, 500)
   }
   if (raw.unmatched === true) act.unmatched = true
   return act
@@ -336,6 +339,54 @@ function normalizePhoneDigits (value) {
   return String(value || '').replace(/\D+/g, '')
 }
 
+const UNKNOWN_CALLER_TOKENS = new Set([
+  'unknown', 'inconnu', 'inconnue', 'anonymous', 'anonyme',
+  'private', 'restricted', 'unavailable', 'withheld', 'blocked',
+  'caller', 'client', 'customer', 'contact', 'lead', 'prospect',
+  'appelant', 'numero masque', 'inbound', 'outbound',
+  'inbound call', 'outbound call', 'call', 'phone', 'phone call',
+  'voicemail', 'missed call'
+])
+
+function normalizeTokenKey (value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+}
+
+function isPhoneNumberAddress (value) {
+  const raw = cleanStr(value, 180).replace(/^tel:/i, '').trim()
+  if (!raw || raw.includes('@')) return false
+  if (UNKNOWN_CALLER_TOKENS.has(normalizeTokenKey(raw))) return false
+  if (!/^[+\d\s().-]+$/.test(raw)) return false
+  const digits = normalizePhoneDigits(raw)
+  return digits.length >= 6 && digits.length <= 15
+}
+
+function formatPhoneNumber (value) {
+  const raw = cleanStr(value, 60).replace(/^tel:/i, '').trim()
+  if (!raw) return ''
+  const compact = raw.replace(/[\s().-]+/g, '')
+  const frMatch = compact.match(/^\+33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/)
+  if (frMatch) return `+33 ${frMatch[1]} ${frMatch[2]} ${frMatch[3]} ${frMatch[4]} ${frMatch[5]}`
+  const naMatch = compact.match(/^\+1(\d{3})(\d{3})(\d{4})$/)
+  if (naMatch) return `+1 ${naMatch[1]}-${naMatch[2]}-${naMatch[3]}`
+  return raw
+}
+
+function extractContactNameFromSubject (subject, formattedPhone) {
+  const fallback = `Phone ${formattedPhone}`
+  const s = cleanStr(subject, 300)
+  if (!s) return fallback
+  const m = s.match(/^(?:(?:inbound|outbound|missed|voice|phone)\s+)?(?:call(?:\s+note)?|appel|note\s+d['’]appel|callback)\s*(?:[—–:-]|from|with|to|avec|de)\s*(.+)$/i)
+  if (!m) return fallback
+  const cand = m[1].trim().replace(/^["'«(\[]+|["'»)\]]+$/g, '').trim()
+  if (cand.length < 2 || cand.length > 60) return fallback
+  if (!/[a-zA-ZÀ-ÿ]/.test(cand)) return fallback
+  if (normalizePhoneDigits(cand).length >= 6) return fallback
+  if (UNKNOWN_CALLER_TOKENS.has(normalizeTokenKey(cand))) return fallback
+  if (/^(?:client|caller|contact|customer|phone|number|num[eé]ro|appelant)\s*[+\d\s().-]+$/i.test(cand)) return fallback
+  return cand
+}
+
 function phonesMatch (a, b) {
   const da = normalizePhoneDigits(a)
   const db = normalizePhoneDigits(b)
@@ -410,6 +461,7 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
   let updated = 0
   let matched = 0
   let unmatched = 0
+  let contactsCreated = 0
 
   for (const ev of list) {
     if (!ev || typeof ev !== 'object') continue
@@ -434,7 +486,25 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
       ? (ev.recording_url || ev.recordingUrl).trim().slice(0, 500)
       : ''
 
-    const ct = matchContactByRemoteAddress(data.contacts, remoteAddress)
+    let ct = matchContactByRemoteAddress(data.contacts, remoteAddress)
+    if (!ct && type === 'call' && isPhoneNumberAddress(remoteAddress)) {
+      const formattedPhone = formatPhoneNumber(remoteAddress)
+      const autoName = extractContactNameFromSubject(subject, formattedPhone)
+      const autoContact = normalizeContact({
+        name: autoName,
+        phone: formattedPhone,
+        stage: 'Lead',
+        source: 'Phone call',
+        agent: 'Kaby Sales',
+        needsAction: direction === 'Inbound' && status !== 'failed',
+        lastTouch: time
+      })
+      if (autoContact) {
+        data.contacts.unshift(autoContact)
+        ct = autoContact
+        contactsCreated += 1
+      }
+    }
     const contactId = ct ? ct.id : ''
     const companyId = ct && ct.companyId ? ct.companyId : ''
     const isUnmatched = !ct
@@ -500,7 +570,7 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
     }
   }
 
-  if (added > 0 || updated > 0) {
+  if (added > 0 || updated > 0 || contactsCreated > 0) {
     data.activities.sort((a, b) => {
       const ta = Date.parse(a.createdAt || '') || 0
       const tb = Date.parse(b.createdAt || '') || 0
@@ -509,7 +579,7 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
     writeCrmData(filePath, data)
   }
 
-  return { ok: true, synced: list.length, added, updated, matched, unmatched, data }
+  return { ok: true, synced: list.length, added, updated, matched, unmatched, contactsCreated, data }
 }
 
 /**
@@ -659,7 +729,7 @@ export function crmToolDefinitions (filePath) {
         const contacts = data.contacts.filter((c) => {
           if (stage && c.stage !== stage) return false
           if (q) {
-            const hay = [c.name, c.email, c.role, coMap.get(c.companyId) || ''].join(' ').toLowerCase()
+            const hay = [c.name, c.email, c.phone, c.role, coMap.get(c.companyId) || ''].join(' ').toLowerCase()
             if (!hay.includes(q)) return false
           }
           return true
