@@ -543,7 +543,7 @@ test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and clie
   const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/data'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/sync-assets'/)
-  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/recording\/'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/recording'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/contacts'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/companies'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/activities'/)
