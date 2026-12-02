@@ -15912,6 +15912,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 url = '/kybernos/crm/activities'; method = 'POST'; body = payload
               } else if (action === 'crm:markActivity') {
                 url = '/kybernos/crm/activities/' + encodeURIComponent(String(payload.id || '')); method = 'PATCH'; body = payload
+              } else if (action === 'crm:syncAssets') {
+                url = '/kybernos/crm/sync-assets'; method = 'POST'; body = payload
               } else {
                 reply(false, null, 'unknown_action')
                 return

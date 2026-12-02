@@ -131,6 +131,37 @@ async function callAssetsApi (config, path, { method = 'GET', body, fetchImpl, t
 const TEXT = (text) => [{ type: 'text', text }]
 
 /**
+ * Fetches recent Workspace Asset events (calls, emails, SMS, tasks) from kybernos-server.
+ * Never throws; returns { ok: false, error, text } cleanly when offline or unauthenticated.
+ */
+export async function fetchAssetEvents (options = {}) {
+  const cfg = typeof options.getConfig === 'function'
+    ? (options.getConfig() || {})
+    : resolveAssetsServerConfig(options)
+  const wsId = cleanStr(options.workspaceId) || cleanStr(cfg.workspaceId)
+  const resolved = { apiBase: cleanStr(cfg.apiBase), token: cleanStr(cfg.token), workspaceId: wsId }
+
+  const params = new URLSearchParams()
+  const limit = typeof options.limit === 'number' && Number.isFinite(options.limit)
+    ? Math.max(1, Math.min(100, Math.round(options.limit)))
+    : 50
+  params.set('limit', String(limit))
+  if (typeof options.kind === 'string' && options.kind.trim()) {
+    params.set('kind', options.kind.trim())
+  }
+  const qs = params.toString()
+  const path = `/v1/workspaces/${encodeURIComponent(resolved.workspaceId)}/asset-events` + (qs ? '?' + qs : '')
+  const res = await callAssetsApi(resolved, path, {
+    method: 'GET',
+    fetchImpl: options.fetchImpl,
+    timeoutMs: typeof options.timeoutMs === 'number' && options.timeoutMs > 0 ? options.timeoutMs : DEFAULT_TIMEOUT_MS
+  })
+  if (!res.ok) return res
+  const events = Array.isArray(res.data && res.data.events) ? res.data.events : (Array.isArray(res.data) ? res.data : [])
+  return { ok: true, events, workspaceId: resolved.workspaceId }
+}
+
+/**
  * Builds Kaby agent tool definitions for Workspace Assets.
  */
 export function assetsToolDefinitions (options = {}) {
