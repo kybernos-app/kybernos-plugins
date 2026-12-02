@@ -162,6 +162,65 @@ export async function fetchAssetEvents (options = {}) {
 }
 
 /**
+ * Fetches binary audio for a workspace asset_event recording from kybernos-server.
+ * Never throws; returns { ok: true, contentType, buffer } or { ok: false, status, error, text }.
+ */
+export async function fetchAssetEventRecording (eventId, options = {}) {
+  const safeId = cleanStr(eventId)
+  if (!safeId || safeId.length > 120 || !/^[a-zA-Z0-9._-]+$/.test(safeId)) {
+    return { ok: false, status: 400, error: 'invalid_event_id', text: 'Invalid asset event id.' }
+  }
+  const cfg = typeof options.getConfig === 'function'
+    ? (options.getConfig() || {})
+    : resolveAssetsServerConfig(options)
+  const wsId = cleanStr(options.workspaceId) || cleanStr(cfg.workspaceId)
+  const apiBase = cleanStr(cfg.apiBase)
+  const token = cleanStr(cfg.token)
+  if (!apiBase) return { ok: false, status: 503, error: 'server_not_configured', text: 'Kybernos server is not configured.' }
+  if (!token) return { ok: false, status: 401, error: 'not_signed_in', text: 'Not signed in to Kybernos Cloud.' }
+  if (!wsId) return { ok: false, status: 400, error: 'workspace_not_configured', text: 'No active Kybernos workspace found.' }
+  const doFetch = typeof options.fetchImpl === 'function' ? options.fetchImpl : (typeof fetch === 'function' ? fetch : null)
+  if (!doFetch) return { ok: false, status: 503, error: 'fetch_unavailable', text: 'HTTP client is unavailable.' }
+
+  const url = `${apiBase}/v1/workspaces/${encodeURIComponent(wsId)}/asset-events/${encodeURIComponent(safeId)}/recording`
+  const timeoutMs = typeof options.timeoutMs === 'number' && options.timeoutMs > 0 ? options.timeoutMs : 20000
+  const init = {
+    method: 'GET',
+    headers: {
+      authorization: 'Bearer ' + token,
+      accept: 'audio/mpeg, audio/*;q=0.9, */*;q=0.5'
+    }
+  }
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  let timer = null
+  if (ctrl) {
+    init.signal = ctrl.signal
+    timer = setTimeout(() => { try { ctrl.abort() } catch (e) { /* ignore */ } }, timeoutMs)
+  }
+
+  try {
+    const res = await doFetch(url, init)
+    if (!res.ok) {
+      let errCode = 'http_' + res.status
+      try {
+        const txt = await res.text()
+        const j = txt ? JSON.parse(txt) : null
+        if (j && typeof j.error === 'string' && j.error) errCode = j.error
+      } catch (e) { /* ignore non-json error body */ }
+      return { ok: false, status: res.status, error: errCode, text: `Recording unavailable (HTTP ${res.status}).` }
+    }
+    const contentType = (res.headers && typeof res.headers.get === 'function' && res.headers.get('content-type')) || 'audio/mpeg'
+    const ab = await res.arrayBuffer()
+    return { ok: true, status: 200, contentType: contentType.split(';')[0].trim() || 'audio/mpeg', buffer: Buffer.from(ab) }
+  } catch (e) {
+    const reason = e && e.name === 'AbortError' ? 'request timed out' : String(e && e.message ? e.message : e)
+    return { ok: false, status: 502, error: 'network_error', text: 'Could not fetch recording: ' + reason }
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/**
  * Builds Kaby agent tool definitions for Workspace Assets.
  */
 export function assetsToolDefinitions (options = {}) {

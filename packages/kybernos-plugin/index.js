@@ -46,7 +46,7 @@ import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as
 import { mountAutomationTools } from './automation-tools.mjs'
 import { handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
-import { registerAssetsTools } from './assets-tools.mjs'
+import { fetchAssetEventRecording, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
 // Three modules of other batches (the static gate, the trial and its proof, the initiative queue). NAMESPACE imports and
@@ -13283,6 +13283,27 @@ function boot(ctx) {
           const pathname = parsedUrl.pathname.replace(/\/+$/, '')
           const home = (await dshHome()) || dshHomeSync()
 
+          if (pathname.startsWith('/kybernos/crm/recording/')) {
+            if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' })
+            const eventId = decodeURIComponent(pathname.slice('/kybernos/crm/recording/'.length))
+            const rec = await fetchAssetEventRecording(eventId, { dshHome: home, timeoutMs: 20000 })
+            if (!rec.ok) return sendJson(res, rec.status || 404, { ok: false, error: rec.error || 'recording_unavailable', message: rec.text || 'Recording unavailable.' })
+            if (parsedUrl.searchParams.get('format') === 'json') {
+              return sendJson(res, 200, {
+                ok: true,
+                contentType: rec.contentType || 'audio/mpeg',
+                base64: rec.buffer.toString('base64')
+              })
+            }
+            res.statusCode = 200
+            res.setHeader('content-type', 'audio/mpeg')
+            res.setHeader('x-content-type-options', 'nosniff')
+            res.setHeader('content-length', String(rec.buffer.length))
+            res.setHeader('cache-control', 'private, max-age=300')
+            res.end(rec.buffer)
+            return
+          }
+
           if (pathname === '/kybernos/crm/sync-assets') {
             if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' })
             const limit = body && typeof body.limit === 'number' ? body.limit : 50
@@ -13333,6 +13354,7 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/data', handler: kbCrmHandler }), 'kybernos: route crm data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/sync-assets', handler: kbCrmHandler }), 'kybernos: route crm sync-assets')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/recording/', handler: kbCrmHandler }), 'kybernos: route crm recording')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/contacts', handler: kbCrmHandler }), 'kybernos: route crm contacts')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/contacts/', handler: kbCrmHandler }), 'kybernos: route crm contact item')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/companies', handler: kbCrmHandler }), 'kybernos: route crm companies')

@@ -147,7 +147,7 @@ function normalizeActivity (raw, fallbackId) {
   if (subject) act.subject = subject
   if (typeof raw.status === 'string' && raw.status.trim()) act.status = cleanStr(raw.status, 40).toLowerCase()
   const rawRecUrl = raw.recordingUrl || raw.recording_url
-  if (typeof rawRecUrl === 'string' && /^https?:\/\//i.test(rawRecUrl.trim())) {
+  if (typeof rawRecUrl === 'string' && (/^https?:\/\//i.test(rawRecUrl.trim()) || /^\/(?:kybernos\/crm\/recording\/|v1\/workspaces\/)/i.test(rawRecUrl.trim()))) {
     act.recordingUrl = rawRecUrl.trim().slice(0, 500)
   }
   if (raw.unmatched === true) act.unmatched = true
@@ -482,9 +482,15 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
       : new Date(nowMs).toISOString()
     const time = formatEventTimeLabel(createdAt, nowMs)
     const duration = formatDurationSeconds(ev.duration_seconds != null ? ev.duration_seconds : ev.durationSeconds)
-    const recordingUrl = typeof (ev.recording_url || ev.recordingUrl) === 'string' && /^https?:\/\//i.test((ev.recording_url || ev.recordingUrl).trim())
-      ? (ev.recording_url || ev.recordingUrl).trim().slice(0, 500)
-      : ''
+    const rawRec = typeof (ev.recording_url || ev.recordingUrl) === 'string' ? (ev.recording_url || ev.recordingUrl).trim() : ''
+    let recordingUrl = ''
+    if (rawRec) {
+      if (/\/v1\/workspaces\/[^/]+\/asset-events\/[^/]+\/recording(?:[?#].*)?$/i.test(rawRec)) {
+        recordingUrl = '/kybernos/crm/recording/' + encodeURIComponent(rawEventId)
+      } else if (/^https?:\/\//i.test(rawRec) || /^\/kybernos\/crm\/recording\//i.test(rawRec)) {
+        recordingUrl = rawRec.slice(0, 500)
+      }
+    }
 
     let ct = matchContactByRemoteAddress(data.contacts, remoteAddress)
     if (!ct && type === 'call' && isPhoneNumberAddress(remoteAddress)) {
