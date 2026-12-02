@@ -306,7 +306,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
   }
 })
 
-test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm match contacts, track unmatched events, and fall back cleanly when offline', async () => {
+test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm auto-create phone contacts idempotently, track unknown callers, and fall back cleanly when offline', async () => {
   const dir = makeTempDir()
   const server = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
@@ -322,7 +322,29 @@ test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm match contacts, track unm
             body_text: 'Requested electrical panel replacement quote.\nFollow-up: Send quote.',
             status: 'completed',
             duration_seconds: 125,
+            recording_url: 'https://cdn.kybernos.app/recordings/call-1.mp3',
             created_at: '2026-12-02T14:32:25.510Z'
+          },
+          {
+            id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234d',
+            kind: 'call',
+            direction: 'outbound',
+            remote_address: '+33612345678',
+            subject: 'Call note — Miled',
+            body_text: 'Caller: Hello\nAssistant: Hi Miled!',
+            status: 'completed',
+            duration_seconds: 48,
+            created_at: '2026-12-02T14:33:00.000Z'
+          },
+          {
+            id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234e',
+            kind: 'call',
+            direction: 'inbound',
+            remote_address: 'inconnu',
+            subject: 'Missed call',
+            body_text: 'Caller hung up before speaking.',
+            status: 'missed',
+            created_at: '2026-12-02T14:31:00.000Z'
           },
           {
             id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234b',
@@ -366,26 +388,55 @@ test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm match contacts, track unm
     assert.equal(offlineRes.offline, true)
     assert.equal(offlineRes.error, 'not_signed_in')
     assert.ok(offlineRes.data.contacts.length >= 6)
+    const initialContactCount = offlineRes.data.contacts.length
 
-    // 2. Live sync merges matched (email & phone) + unmatched events
+    // 2. Live sync auto-creates contacts for new phone numbers, matches existing ones, leaves unknown unmatched
     const liveRes = await syncAssetEventsToCrm(file, {
       getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' })
     })
     assert.equal(liveRes.ok, true)
     assert.equal(liveRes.offline, false)
-    assert.equal(liveRes.synced, 3)
-    assert.equal(liveRes.added, 3)
-    assert.equal(liveRes.matched, 2)
+    assert.equal(liveRes.synced, 5)
+    assert.equal(liveRes.added, 5)
+    assert.equal(liveRes.matched, 4)
     assert.equal(liveRes.unmatched, 1)
+    assert.equal(liveRes.contactsCreated, 2)
+    assert.equal(liveRes.data.contacts.length, initialContactCount + 2)
 
-    const unmatchedAct = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234a')
-    assert.ok(unmatchedAct)
-    assert.equal(unmatchedAct.unmatched, true)
-    assert.equal(unmatchedAct.remoteAddress, '+33644770765')
-    assert.equal(unmatchedAct.status, 'completed')
-    assert.equal(unmatchedAct.duration, '02:05')
-    assert.equal(unmatchedAct.direction, 'Inbound')
-    assert.equal(unmatchedAct.unhandled, true)
+    // Auto-created contact from generic subject -> "Phone +33 6 44 77 07 65"
+    const genericPhoneAct = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234a')
+    assert.ok(genericPhoneAct)
+    assert.equal(genericPhoneAct.unmatched, undefined)
+    assert.ok(genericPhoneAct.contactId)
+    assert.equal(genericPhoneAct.remoteAddress, '+33644770765')
+    assert.equal(genericPhoneAct.status, 'completed')
+    assert.equal(genericPhoneAct.duration, '02:05')
+    assert.equal(genericPhoneAct.recordingUrl, 'https://cdn.kybernos.app/recordings/call-1.mp3')
+    assert.equal(genericPhoneAct.direction, 'Inbound')
+    assert.equal(genericPhoneAct.unhandled, true)
+    const genericPhoneCt = liveRes.data.contacts.find((c) => c.id === genericPhoneAct.contactId)
+    assert.ok(genericPhoneCt)
+    assert.equal(genericPhoneCt.name, 'Phone +33 6 44 77 07 65')
+    assert.equal(genericPhoneCt.phone, '+33 6 44 77 07 65')
+    assert.equal(genericPhoneCt.stage, 'Lead')
+    assert.equal(genericPhoneCt.source, 'Phone call')
+
+    // Auto-created contact from non-generic subject "Call note — Miled" -> "Miled"
+    const namedPhoneAct = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234d')
+    assert.ok(namedPhoneAct)
+    assert.equal(namedPhoneAct.unmatched, undefined)
+    const namedPhoneCt = liveRes.data.contacts.find((c) => c.id === namedPhoneAct.contactId)
+    assert.ok(namedPhoneCt)
+    assert.equal(namedPhoneCt.name, 'Miled')
+    assert.equal(namedPhoneCt.phone, '+33 6 12 34 56 78')
+    assert.equal(namedPhoneCt.stage, 'Lead')
+    assert.equal(namedPhoneCt.source, 'Phone call')
+
+    // Unknown/inconnu caller must NOT create a contact and remains unmatched
+    const unknownAct = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234e')
+    assert.ok(unknownAct)
+    assert.equal(unknownAct.unmatched, true)
+    assert.equal(unknownAct.contactId, '')
 
     const emailMatched = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234b')
     assert.ok(emailMatched)
@@ -398,28 +449,93 @@ test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm match contacts, track unm
     assert.ok(phoneMatched)
     assert.equal(phoneMatched.contactId, 'ct_1')
 
-    // 3. Mark handled, then re-sync: must be idempotent and preserve unhandled=false
-    updateActivity(file, unmatchedAct.id, { unhandled: false })
+    // 3. Mark handled, then re-sync: must be idempotent, preserve unhandled=false, and NEVER duplicate contacts
+    updateActivity(file, genericPhoneAct.id, { unhandled: false })
     const resync = await syncAssetEventsToCrm(file, {
       getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' })
     })
     assert.equal(resync.added, 0)
-    const afterAct = resync.data.activities.find((a) => a.id === unmatchedAct.id)
+    assert.equal(resync.contactsCreated, 0)
+    assert.equal(resync.data.contacts.length, initialContactCount + 2)
+    const afterAct = resync.data.activities.find((a) => a.id === genericPhoneAct.id)
     assert.equal(afterAct.unhandled, false)
 
-    // 4. Direct merge helper and fetchAssetEvents sanity
+    // 4. Another call from the same phone number formatted differently (06 44 77 07 65) reuses existing contact
+    const repeatCall = mergeAssetEventsIntoCrm(file, [{
+      id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234f',
+      kind: 'call',
+      direction: 'inbound',
+      remote_address: '06 44 77 07 65',
+      subject: 'Call note — Follow-up',
+      body_text: 'Checking in on the quote.',
+      status: 'completed',
+      created_at: '2026-12-02T15:00:00.000Z'
+    }])
+    assert.equal(repeatCall.contactsCreated, 0)
+    assert.equal(repeatCall.data.contacts.length, initialContactCount + 2)
+    const repeatAct = repeatCall.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234f')
+    assert.equal(repeatAct.contactId, genericPhoneCt.id)
+
+    // 5. Direct fetchAssetEvents sanity
     const directFetch = await fetchAssetEvents({
       getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' }),
       limit: 10
     })
     assert.equal(directFetch.ok, true)
-    assert.equal(directFetch.events.length, 3)
+    assert.equal(directFetch.events.length, 5)
     const directMerge = mergeAssetEventsIntoCrm(file, directFetch.events)
     assert.equal(directMerge.added, 0)
+    assert.equal(directMerge.contactsCreated, 0)
   } finally {
     server.close()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('CRM UI parseCallTranscript merges consecutive speaker fragments and cleans punctuation spacing', () => {
+  const htmlPath = join(here, '..', '..', 'demo', 'kybernos-crm', 'index.html')
+  const html = readFileSync(htmlPath, 'utf8')
+  const start = html.indexOf('function parseCallTranscript(text)')
+  assert.ok(start > 0, 'parseCallTranscript must be defined in demo/kybernos-crm/index.html')
+  const end = html.indexOf('function renderActivityBody(a)', start)
+  assert.ok(end > start, 'renderActivityBody must follow parseCallTranscript')
+  const fnSrc = html.slice(start, end)
+  const parseCallTranscript = new Function(fnSrc + '; return parseCallTranscript;')()
+
+  const raw = [
+    'Caller: Oui ,',
+    'Caller: bonjour',
+    'Caller: !',
+    'Assistant: Bonjour',
+    'Assistant: , je suis',
+    'Assistant: l \' assistant',
+    'Assistant: Kybernos .',
+    'Caller: J \' ai besoin',
+    'Caller: d \' un devis',
+    'Caller: pour demain .'
+  ].join('\n')
+
+  const parsed = parseCallTranscript(raw)
+  assert.equal(parsed.isTranscript, true)
+  assert.equal(parsed.turns.length, 3)
+  assert.equal(parsed.turns[0].role, 'caller')
+  assert.equal(parsed.turns[0].text, 'Oui, bonjour!')
+  assert.equal(parsed.turns[1].role, 'assistant')
+  assert.equal(parsed.turns[1].speaker, 'Kaby')
+  assert.equal(parsed.turns[1].text, "Bonjour, je suis l'assistant Kybernos.")
+  assert.equal(parsed.turns[2].role, 'caller')
+  assert.equal(parsed.turns[2].text, "J'ai besoin d'un devis pour demain.")
+  assert.ok(parsed.preview.includes('Oui, bonjour!'))
+
+  // Plain non-transcript text stays non-transcript
+  const plain = parseCallTranscript('Requested electrical panel replacement quote.')
+  assert.equal(plain.isTranscript, false)
+  assert.equal(plain.turns.length, 0)
+
+  // Verify native <audio> player & chat bubble hooks exist in HTML
+  assert.match(html, /<audio class="call-audio" controls preload="none"/)
+  assert.match(html, /Show transcript \(/)
+  assert.match(html, /tr-bubbles/)
 })
 
 test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and client.js wires bridge + blob open', () => {

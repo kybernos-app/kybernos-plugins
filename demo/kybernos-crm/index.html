@@ -321,13 +321,65 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   background: var(--surface-2); border-left: 3px solid var(--accent);
   font-size: 12.5px; color: var(--ink);
 }
-.audio-bar {
-  margin-top: 9px; display: flex; align-items: center; gap: 10px;
-  padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+/* Transcript preview & chat bubbles */
+.tr-preview {
+  font-size: 13px; color: var(--ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; line-height: 1.45;
 }
-.waveform { display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; }
-.wf-bar { width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.45; transition: opacity .15s; }
-.wf-bar.on { opacity: 1; }
+.tr-toggle {
+  margin-top: 8px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--ink-2);
+  font-size: 12px; font-weight: 500; cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.tr-toggle:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--ink); }
+.tr-bubbles {
+  display: none; flex-direction: column; gap: 8px;
+  margin-top: 10px; padding: 12px; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--border);
+  max-height: 360px; overflow-y: auto;
+}
+.tr-bubbles.open { display: flex; }
+.tr-row { display: flex; flex-direction: column; max-width: 82%; }
+.tr-row.caller { align-self: flex-start; align-items: flex-start; }
+.tr-row.assistant { align-self: flex-end; align-items: flex-end; }
+.tr-speaker {
+  font-size: 10.5px; font-weight: 600; color: var(--ink-3);
+  margin: 0 4px 3px; text-transform: uppercase; letter-spacing: 0.03em;
+}
+.tr-bubble {
+  padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45;
+  word-wrap: break-word;
+}
+.tr-row.caller .tr-bubble {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow);
+}
+.tr-row.assistant .tr-bubble {
+  background: var(--accent-soft); color: var(--ink);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  border-bottom-right-radius: 4px;
+}
+[data-theme="dark"] .tr-row.assistant .tr-bubble {
+  border-color: rgba(59, 130, 246, 0.34);
+}
+.audio-player-wrap {
+  margin-top: 9px; display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.call-audio { flex: 1; height: 34px; min-width: 180px; }
+.audio-dur { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audio-none {
+  margin-top: 8px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-3);
+  font-size: 11.5px; font-weight: 500;
+}
 
 .note-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .textarea {
@@ -689,7 +741,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     activityFilter: 'All',
     inboxSearch: '',
     inboxFilter: 'All',
-    playingId: null
+    expandedTranscripts: new Set()
   };
 
   // Theme
@@ -747,47 +799,117 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     return buckets;
   }
 
-  // WebAudio call preview synthesizer
-  let audioCtx = null;
-  let activeOsc = null;
-  function toggleCallAudio(actId, baseFreq) {
-    if (ui.playingId === actId) {
-      stopAudio();
-      render();
-      return;
+  // Call transcript parser: merges consecutive same-speaker fragments and cleans punctuation spacing
+  function parseCallTranscript(text) {
+    const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if (!raw) return { isTranscript: false, preamble: '', turns: [], preview: '' };
+
+    const lines = raw.split('\n');
+    const speakerRe = /^\s*(caller|user|client|customer|human|appelant|assistant|kaby|agent|ai|bot)\s*:\s*(.*)$/i;
+    const callerRoles = new Set(['caller', 'user', 'client', 'customer', 'human', 'appelant']);
+    const preambleLines = [];
+    const turns = [];
+
+    const joinFragments = (parts) => {
+      let out = '';
+      for (const rawPart of parts) {
+        const part = String(rawPart || '').trim();
+        if (!part) continue;
+        if (!out) {
+          out = part;
+        } else if (/^[,.;:!?…)\]}»'’]/.test(part) || /['’(\[{«-]$/.test(out)) {
+          out += part;
+        } else {
+          out += ' ' + part;
+        }
+      }
+      return out
+        .replace(/\s+([,.;:!?…)\]}])/g, '$1')
+        .replace(/([a-zA-ZÀ-ÿ])\s+(['’])/g, '$1$2')
+        .replace(/(['’])\s+([a-zA-ZÀ-ÿ])/g, '$1$2')
+        .replace(/([(\[{])\s+/g, '$1')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const m = line.match(speakerRe);
+      if (m) {
+        const tag = m[1].toLowerCase();
+        const role = callerRoles.has(tag) ? 'caller' : 'assistant';
+        const speaker = role === 'caller' ? 'Caller' : 'Kaby';
+        const content = m[2].trim();
+        const last = turns[turns.length - 1];
+        if (last && last.role === role) {
+          if (content) last.parts.push(content);
+        } else {
+          turns.push({ role, speaker, parts: content ? [content] : [] });
+        }
+      } else if (turns.length === 0) {
+        preambleLines.push(trimmed);
+      } else {
+        turns[turns.length - 1].parts.push(trimmed);
+      }
     }
-    stopAudio();
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) { showToast('WebAudio not supported in this browser.'); return; }
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq || 440, audioCtx.currentTime);
-      osc.frequency.linearRampToValueAtTime((baseFreq || 440) * 1.18, audioCtx.currentTime + 0.6);
-      osc.frequency.linearRampToValueAtTime((baseFreq || 440) * 0.92, audioCtx.currentTime + 1.4);
-      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.2);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 2.25);
-      activeOsc = osc;
-      ui.playingId = actId;
-      osc.onended = () => {
-        if (ui.playingId === actId) { ui.playingId = null; render(); }
-      };
-      render();
-    } catch (e) {
-      showToast('Could not start audio playback.');
+
+    const cleanTurns = turns
+      .map((t) => ({ role: t.role, speaker: t.speaker, text: joinFragments(t.parts) }))
+      .filter((t) => t.text.length > 0);
+
+    if (cleanTurns.length === 0) {
+      return { isTranscript: false, preamble: raw, turns: [], preview: raw };
     }
+
+    const preamble = preambleLines.join(' ').trim();
+    let preview = preamble;
+    if (!preview) {
+      preview = cleanTurns
+        .slice(0, 2)
+        .map((t) => `${t.speaker}: ${t.text}`)
+        .join(' · ');
+    }
+    if (preview.length > 200) preview = preview.slice(0, 197).trimEnd() + '…';
+
+    return { isTranscript: true, preamble, turns: cleanTurns, preview };
   }
-  function stopAudio() {
-    if (activeOsc) { try { activeOsc.stop(); } catch (e) {} activeOsc = null; }
-    ui.playingId = null;
+
+  function renderActivityBody(a) {
+    const parsed = parseCallTranscript(a.body);
+    if (!parsed.isTranscript) {
+      return `<div class="tl-body">${esc(a.body)}</div>`;
+    }
+    const isOpen = ui.expandedTranscripts.has(a.id);
+    const turnCount = parsed.turns.length;
+    const turnLabel = `${turnCount} ${turnCount === 1 ? 'turn' : 'turns'}`;
+    return `
+      <div class="tr-preview">${esc(parsed.preview)}</div>
+      <button type="button" class="tr-toggle" data-toggle-transcript="${esc(a.id)}" data-turn-label="${esc(turnLabel)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+        ${isOpen ? `Hide transcript (${turnLabel}) ▴` : `Show transcript (${turnLabel}) ▾`}
+      </button>
+      <div class="tr-bubbles ${isOpen ? 'open' : ''}" data-transcript-box="${esc(a.id)}">
+        ${parsed.turns.map((t) => `
+          <div class="tr-row ${t.role}">
+            <span class="tr-speaker">${esc(t.speaker)}</span>
+            <div class="tr-bubble">${esc(t.text)}</div>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function renderActivityAudio(a) {
+    const recUrl = a.recordingUrl || a.recording_url || '';
+    if (recUrl) {
+      return `
+        <div class="audio-player-wrap">
+          <audio class="call-audio" controls preload="none" src="${esc(recUrl)}"></audio>
+          ${a.duration ? `<span class="audio-dur">${esc(a.duration)}</span>` : ''}
+        </div>`;
+    }
+    if (a.type === 'call') {
+      return `<div class="audio-none">No audio recording${a.duration ? ' · ' + esc(a.duration) : ''}</div>`;
+    }
+    return '';
   }
 
   // Renderers
@@ -988,7 +1110,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       if (ui.contactFilter !== 'All' && ui.contactFilter !== 'Needs action' && c.stage !== ui.contactFilter) return false;
       if (q) {
         const co = companyById(c.companyId);
-        const hay = [c.name, c.email, c.role, co ? co.name : ''].join(' ').toLowerCase();
+        const hay = [c.name, c.email, c.phone, c.role, co ? co.name : ''].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1027,7 +1149,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
                       <span class="avatar">${esc(initials(c.name))}</span>
                       <div>
                         <div class="cell-title">${esc(c.name)} ${c.needsAction ? '<span class="badge needs" style="margin-left:4px">Needs action</span>' : ''}</div>
-                        <div class="cell-sub">${esc(c.email)}</div>
+                        <div class="cell-sub">${esc(c.email || c.phone || '—')}</div>
                       </div>
                     </div>
                   </td>
@@ -1077,9 +1199,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       const dirClass = dir.toLowerCase() === 'inbound' ? 'dir-in' : 'dir-out';
       const isLive = a.source === 'asset_event';
       const isUnmatched = !ct && (a.unmatched || Boolean(a.remoteAddress));
-      const bars = [9, 15, 20, 12, 18, 22, 14, 10, 19, 16, 11, 17, 21, 13, 8, 15, 19, 12];
-      const isPlaying = ui.playingId === a.id;
-      const showAudio = a.type === 'call' && (a.duration || a.freq || a.recordingUrl);
       return `
         <div class="tl-item ${isLive ? 'is-live' : ''}">
           <div class="tl-head">
@@ -1095,17 +1214,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
             <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
           </div>
           ${a.subject ? `<div class="tl-subject">${esc(a.subject)}</div>` : ''}
-          <div class="tl-body">${esc(a.body)}</div>
-          ${showAudio ? `
-            <div class="audio-bar">
-              ${a.recordingUrl
-                ? `<a class="btn btn-sm" href="${esc(a.recordingUrl)}" target="_blank" rel="noopener noreferrer">▶ Recording</a>`
-                : `<button type="button" class="btn btn-sm" data-play-audio="${esc(a.id)}" data-freq="${a.freq || 440}">${isPlaying ? '■ Stop' : '▶ Play'}</button>`}
-              <div class="waveform" aria-hidden="true">
-                ${bars.map((h, idx) => `<span class="wf-bar ${isPlaying && idx % 2 === 0 ? 'on' : ''}" style="height:${h}px"></span>`).join('')}
-              </div>
-              <span style="font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums">${esc(a.duration || '01:30')}</span>
-            </div>` : ''}
+          ${renderActivityBody(a)}
+          ${renderActivityAudio(a)}
           ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
           ${showActions ? `
             <div class="tl-foot">
@@ -1244,6 +1354,11 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
                 <span class="prop-label">Assigned agent</span>
                 <span class="prop-val">${esc(c.agent || 'Kaby Sales')}</span>
               </div>
+              ${c.source ? `
+              <div class="prop-item">
+                <span class="prop-label">Source</span>
+                <span class="prop-val">${esc(c.source)}</span>
+              </div>` : ''}
             </div>
           `}
         </section>
@@ -1450,7 +1565,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
                 <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
               </div>
               ${a.subject ? `<div class="tl-subject">${esc(a.subject)}</div>` : ''}
-              <div class="tl-body">${esc(a.body)}</div>
+              ${renderActivityBody(a)}
+              ${renderActivityAudio(a)}
               ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
               <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap">
                 ${ct ? `<button type="button" class="btn btn-sm" data-open-contact="${esc(ct.id)}">Open record</button>` : ''}
@@ -1625,7 +1741,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
     const navBtn = e.target.closest('.nav-btn');
     if (navBtn) {
-      stopAudio();
       ui.page = navBtn.dataset.page;
       ui.recordType = null;
       ui.recordId = null;
@@ -1648,7 +1763,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
     const openActBtn = e.target.closest('[data-open-activities]');
     if (openActBtn) {
-      stopAudio();
       ui.page = 'activities';
       ui.recordType = null;
       ui.recordId = null;
@@ -1684,7 +1798,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     }
 
     if (e.target.id === 'back-to-list') {
-      stopAudio();
       ui.recordType = null;
       ui.recordId = null;
       ui.editingContact = false;
@@ -1726,10 +1839,20 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       return;
     }
 
-    const playBtn = e.target.closest('[data-play-audio]');
-    if (playBtn) {
+    const trToggle = e.target.closest('[data-toggle-transcript]');
+    if (trToggle) {
       e.stopPropagation();
-      toggleCallAudio(playBtn.dataset.playAudio, Number(playBtn.dataset.freq || 440));
+      const actId = trToggle.dataset.toggleTranscript;
+      const turnLabel = trToggle.dataset.turnLabel || '';
+      const opening = !ui.expandedTranscripts.has(actId);
+      if (opening) ui.expandedTranscripts.add(actId);
+      else ui.expandedTranscripts.delete(actId);
+      trToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      trToggle.textContent = opening
+        ? `Hide transcript (${turnLabel}) ▴`
+        : `Show transcript (${turnLabel}) ▾`;
+      const box = trToggle.parentElement && trToggle.parentElement.querySelector(`[data-transcript-box="${actId}"]`);
+      if (box) box.classList.toggle('open', opening);
       return;
     }
 
@@ -1753,7 +1876,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     const openCo = e.target.closest('[data-open-company]');
     if (openCo) {
       e.preventDefault();
-      stopAudio();
       ui.page = 'companies';
       ui.recordType = 'company';
       ui.recordId = openCo.dataset.openCompany;
@@ -1765,7 +1887,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     const openCt = e.target.closest('[data-open-contact]');
     if (openCt) {
       e.preventDefault();
-      stopAudio();
       ui.page = 'contacts';
       ui.recordType = 'contact';
       ui.recordId = openCt.dataset.openContact;
