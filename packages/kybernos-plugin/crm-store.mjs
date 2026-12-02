@@ -4,9 +4,10 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
+import { fetchAssetEvents } from './assets-tools.mjs'
 
 export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Customer'])
-export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'note'])
+export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'task', 'note'])
 export const CRM_CHUNK_NAME = 'kybernos:crm'
 export const CRM_CHUNK_ORDER = 142
 export const CRM_PROMPT = [
@@ -111,7 +112,9 @@ function normalizeContact (raw, fallbackId) {
 
 function normalizeActivity (raw, fallbackId) {
   if (raw === null || typeof raw !== 'object') return null
-  const body = cleanStr(raw.body, MAX_BODY)
+  const subject = cleanStr(raw.subject, 300)
+  const remoteAddress = cleanStr(raw.remoteAddress || raw.remote_address, 180)
+  const body = cleanStr(raw.body || raw.body_text, MAX_BODY) || subject || remoteAddress
   if (!body) return null
   const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('act'))
   const rawType = cleanStr(raw.type, 20).toLowerCase()
@@ -136,6 +139,15 @@ function normalizeActivity (raw, fallbackId) {
   if (typeof raw.responseMinutes === 'number' && Number.isFinite(raw.responseMinutes) && raw.responseMinutes >= 0) {
     act.responseMinutes = Math.round(raw.responseMinutes)
   }
+  if (typeof raw.source === 'string' && raw.source.trim()) act.source = cleanStr(raw.source, 40)
+  if (typeof raw.assetEventId === 'string' && raw.assetEventId.trim()) act.assetEventId = cleanStr(raw.assetEventId, 80)
+  if (remoteAddress) act.remoteAddress = remoteAddress
+  if (subject) act.subject = subject
+  if (typeof raw.status === 'string' && raw.status.trim()) act.status = cleanStr(raw.status, 40).toLowerCase()
+  if (typeof raw.recordingUrl === 'string' && /^https?:\/\//i.test(raw.recordingUrl.trim())) {
+    act.recordingUrl = raw.recordingUrl.trim().slice(0, 500)
+  }
+  if (raw.unmatched === true) act.unmatched = true
   return act
 }
 
@@ -316,6 +328,226 @@ export function updateActivity (filePath, id, patch) {
   }
   writeCrmData(filePath, data)
   return { ok: true, activity: merged, data }
+}
+
+// ── Live Workspace Asset Events Sync ─────────────────────────────────────────
+
+function normalizePhoneDigits (value) {
+  return String(value || '').replace(/\D+/g, '')
+}
+
+function phonesMatch (a, b) {
+  const da = normalizePhoneDigits(a)
+  const db = normalizePhoneDigits(b)
+  if (da.length < 6 || db.length < 6) return false
+  if (da === db) return true
+  if (da.length >= 9 && db.length >= 9 && da.slice(-9) === db.slice(-9)) return true
+  return false
+}
+
+function matchContactByRemoteAddress (contacts, remoteAddress) {
+  const addr = cleanStr(remoteAddress, 180)
+  if (!addr || !Array.isArray(contacts)) return null
+  if (addr.includes('@')) {
+    const target = addr.toLowerCase()
+    return contacts.find((c) => typeof c.email === 'string' && c.email.trim().toLowerCase() === target) || null
+  }
+  return contacts.find((c) => phonesMatch(c.phone, addr)) || null
+}
+
+function formatEventTimeLabel (isoStr, nowMs = Date.now()) {
+  const ts = Date.parse(isoStr)
+  if (Number.isNaN(ts)) return 'Just now'
+  const d = new Date(ts)
+  const now = new Date(nowMs)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  if (sameDay) return `Today, ${hh}:${mm}`
+  const yest = new Date(nowMs - DAY_MS)
+  const isYesterday = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()
+  if (isYesterday) return `Yesterday, ${hh}:${mm}`
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${months[d.getMonth()]} ${d.getDate()}, ${hh}:${mm}`
+}
+
+function formatDurationSeconds (seconds) {
+  const n = Number(seconds)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const total = Math.round(n)
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0')
+}
+
+function mapAssetEventType (rawKind) {
+  const k = cleanStr(rawKind, 30).toLowerCase()
+  if (k === 'call' || k === 'phone' || k === 'voice') return 'call'
+  if (k === 'email' || k === 'mail') return 'email'
+  if (k === 'sms' || k === 'text') return 'sms'
+  if (k === 'task' || k === 'todo') return 'task'
+  return 'note'
+}
+
+function mapAssetEventDirection (rawDir) {
+  const d = cleanStr(rawDir, 30).toLowerCase()
+  if (d === 'inbound' || d === 'incoming' || d === 'in') return 'Inbound'
+  if (d === 'outbound' || d === 'outgoing' || d === 'out') return 'Outbound'
+  return 'Inbound'
+}
+
+/**
+ * Merges kybernos-server asset_events into the local CRM store idempotently.
+ * Matches remote_address (phone or email) to existing CRM contacts; unmatched events
+ * are preserved with unmatched: true so they surface in the Unmatched / Inbound feed.
+ */
+export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
+  const list = Array.isArray(events) ? events : []
+  const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now()
+  const data = readCrmData(filePath)
+
+  let added = 0
+  let updated = 0
+  let matched = 0
+  let unmatched = 0
+
+  for (const ev of list) {
+    if (!ev || typeof ev !== 'object') continue
+    const rawEventId = cleanStr(ev.id, 80)
+    if (!rawEventId) continue
+
+    const safeEventId = rawEventId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 58)
+    const actId = 'ae_' + safeEventId
+    const type = mapAssetEventType(ev.kind || ev.type)
+    const direction = mapAssetEventDirection(ev.direction)
+    const remoteAddress = cleanStr(ev.remote_address || ev.remoteAddress || ev.from || ev.to, 180)
+    const subject = cleanStr(ev.subject, 300)
+    const bodyText = cleanStr(ev.body_text || ev.body || ev.summary, MAX_BODY)
+    const body = bodyText || subject || (remoteAddress ? `${direction} ${type} (${remoteAddress})` : `${direction} ${type} event`)
+    const status = cleanStr(ev.status, 40).toLowerCase() || 'completed'
+    const createdAt = typeof (ev.created_at || ev.createdAt) === 'string' && !Number.isNaN(Date.parse(ev.created_at || ev.createdAt))
+      ? (ev.created_at || ev.createdAt)
+      : new Date(nowMs).toISOString()
+    const time = formatEventTimeLabel(createdAt, nowMs)
+    const duration = formatDurationSeconds(ev.duration_seconds != null ? ev.duration_seconds : ev.durationSeconds)
+    const recordingUrl = typeof (ev.recording_url || ev.recordingUrl) === 'string' && /^https?:\/\//i.test((ev.recording_url || ev.recordingUrl).trim())
+      ? (ev.recording_url || ev.recordingUrl).trim().slice(0, 500)
+      : ''
+
+    const ct = matchContactByRemoteAddress(data.contacts, remoteAddress)
+    const contactId = ct ? ct.id : ''
+    const companyId = ct && ct.companyId ? ct.companyId : ''
+    const isUnmatched = !ct
+    if (ct) matched += 1
+    else unmatched += 1
+
+    const existingIdx = data.activities.findIndex((a) => a.assetEventId === rawEventId || a.id === actId)
+    if (existingIdx >= 0) {
+      const prev = data.activities[existingIdx]
+      const next = normalizeActivity({
+        ...prev,
+        id: prev.id,
+        contactId: contactId || prev.contactId,
+        companyId: companyId || prev.companyId,
+        type,
+        direction,
+        time,
+        createdAt,
+        body,
+        source: 'asset_event',
+        assetEventId: rawEventId,
+        remoteAddress,
+        subject,
+        status,
+        duration: duration || prev.duration,
+        recordingUrl: recordingUrl || prev.recordingUrl,
+        unmatched: !(contactId || prev.contactId),
+        unhandled: prev.unhandled
+      }, prev.id)
+      if (next && JSON.stringify(prev) !== JSON.stringify(next)) {
+        data.activities[existingIdx] = next
+        updated += 1
+      }
+    } else {
+      const created = normalizeActivity({
+        id: actId,
+        contactId,
+        companyId,
+        type,
+        direction,
+        time,
+        createdAt,
+        body,
+        summary: '',
+        source: 'asset_event',
+        assetEventId: rawEventId,
+        remoteAddress,
+        subject,
+        status,
+        duration,
+        recordingUrl,
+        unmatched: isUnmatched,
+        unhandled: direction === 'Inbound' && status !== 'failed'
+      }, actId)
+      if (created) {
+        data.activities.unshift(created)
+        added += 1
+        if (ct) {
+          ct.lastTouch = time
+          if (created.unhandled) ct.needsAction = true
+        }
+      }
+    }
+  }
+
+  if (added > 0 || updated > 0) {
+    data.activities.sort((a, b) => {
+      const ta = Date.parse(a.createdAt || '') || 0
+      const tb = Date.parse(b.createdAt || '') || 0
+      return tb - ta
+    })
+    writeCrmData(filePath, data)
+  }
+
+  return { ok: true, synced: list.length, added, updated, matched, unmatched, data }
+}
+
+/**
+ * Fetches live asset_events from kybernos-server and merges them into the CRM store.
+ * Falls back cleanly to local CRM data when offline or unauthenticated.
+ */
+export async function syncAssetEventsToCrm (filePath, options = {}) {
+  const res = await fetchAssetEvents({
+    dshHome: options.dshHome,
+    env: options.env,
+    getConfig: options.getConfig,
+    workspaceId: options.workspaceId,
+    fetchImpl: options.fetchImpl,
+    limit: typeof options.limit === 'number' ? options.limit : 50,
+    kind: options.kind,
+    timeoutMs: typeof options.timeoutMs === 'number' ? options.timeoutMs : 8000
+  })
+  if (!res.ok) {
+    const data = readCrmData(filePath)
+    return {
+      ok: false,
+      offline: true,
+      error: res.error || 'sync_unavailable',
+      message: res.text || 'Could not sync workspace asset events.',
+      synced: 0,
+      added: 0,
+      updated: 0,
+      matched: 0,
+      unmatched: 0,
+      data
+    }
+  }
+  const merged = mergeAssetEventsIntoCrm(filePath, res.events, options)
+  return {
+    ...merged,
+    offline: false,
+    workspaceId: res.workspaceId
+  }
 }
 
 // ── Pure HTTP Handler ────────────────────────────────────────────────────────

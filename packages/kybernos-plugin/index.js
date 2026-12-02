@@ -45,7 +45,7 @@ import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acc
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
 import { handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
-import { handleCrmRequest, registerCrmTools } from './crm-store.mjs'
+import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
@@ -13266,7 +13266,7 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps/', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
-      // ── Shared CRM store: GET /kybernos/crm/data, POST/PATCH/DELETE contacts, companies, activities ──
+      // ── Shared CRM store: GET /kybernos/crm/data, POST /kybernos/crm/sync-assets, POST/PATCH/DELETE contacts, companies, activities ──
       const kbCrmHandler = async (req, res) => {
         if (req.method !== 'GET') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -13279,7 +13279,51 @@ function boot(ctx) {
         }
         try {
           const filePath = await kbCrmFileOf()
-          const pathname = new URL(req.url || '/kybernos/crm/data', 'http://localhost').pathname
+          const parsedUrl = new URL(req.url || '/kybernos/crm/data', 'http://localhost')
+          const pathname = parsedUrl.pathname.replace(/\/+$/, '')
+          const home = (await dshHome()) || dshHomeSync()
+
+          if (pathname === '/kybernos/crm/sync-assets') {
+            if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' })
+            const limit = body && typeof body.limit === 'number' ? body.limit : 50
+            const syncRes = await syncAssetEventsToCrm(filePath, { dshHome: home, limit })
+            return sendJson(res, 200, {
+              ok: true,
+              offline: Boolean(syncRes.offline),
+              error: syncRes.offline ? syncRes.error : null,
+              message: syncRes.offline ? syncRes.message : null,
+              synced: syncRes.synced || 0,
+              added: syncRes.added || 0,
+              updated: syncRes.updated || 0,
+              matched: syncRes.matched || 0,
+              unmatched: syncRes.unmatched || 0,
+              contacts: syncRes.data.contacts,
+              companies: syncRes.data.companies,
+              activities: syncRes.data.activities,
+              data: syncRes.data
+            })
+          }
+
+          if (pathname === '/kybernos/crm/data' && req.method === 'GET') {
+            if (parsedUrl.searchParams.get('sync') !== '0') {
+              try {
+                const syncRes = await syncAssetEventsToCrm(filePath, { dshHome: home, limit: 50, timeoutMs: 4000 })
+                return sendJson(res, 200, {
+                  ok: true,
+                  contacts: syncRes.data.contacts,
+                  companies: syncRes.data.companies,
+                  activities: syncRes.data.activities,
+                  assetSync: {
+                    live: !syncRes.offline,
+                    synced: syncRes.synced || 0,
+                    added: syncRes.added || 0,
+                    error: syncRes.offline ? syncRes.error : null
+                  }
+                })
+              } catch (eSync) { /* fall back cleanly to local CRM store */ }
+            }
+          }
+
           const answer = handleCrmRequest(filePath, req.method, pathname, body)
           sendJson(res, answer.status, answer.body)
         } catch (e) {
@@ -13288,6 +13332,7 @@ function boot(ctx) {
         }
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/data', handler: kbCrmHandler }), 'kybernos: route crm data')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/sync-assets', handler: kbCrmHandler }), 'kybernos: route crm sync-assets')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/contacts', handler: kbCrmHandler }), 'kybernos: route crm contacts')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/contacts/', handler: kbCrmHandler }), 'kybernos: route crm contact item')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/companies', handler: kbCrmHandler }), 'kybernos: route crm companies')

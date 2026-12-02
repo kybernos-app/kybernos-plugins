@@ -19,6 +19,8 @@ import {
   updateCompany,
   addActivity,
   updateActivity,
+  mergeAssetEventsIntoCrm,
+  syncAssetEventsToCrm,
   handleCrmRequest,
   registerCrmTools,
   CRM_CHUNK_NAME
@@ -26,6 +28,7 @@ import {
 
 import {
   resolveAssetsServerConfig,
+  fetchAssetEvents,
   assetsToolDefinitions,
   registerAssetsTools,
   ASSETS_CHUNK_NAME
@@ -303,9 +306,126 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
   }
 })
 
+test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm match contacts, track unmatched events, and fall back cleanly when offline', async () => {
+  const dir = makeTempDir()
+  const server = http.createServer((req, res) => {
+    res.setHeader('content-type', 'application/json')
+    if (req.url.startsWith('/v1/workspaces/ws_crm/asset-events') && req.method === 'GET') {
+      res.end(JSON.stringify({
+        events: [
+          {
+            id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234a',
+            kind: 'call',
+            direction: 'inbound',
+            remote_address: '+33644770765',
+            subject: 'Call note — Client +33644770765',
+            body_text: 'Requested electrical panel replacement quote.\nFollow-up: Send quote.',
+            status: 'completed',
+            duration_seconds: 125,
+            created_at: '2026-12-02T14:32:25.510Z'
+          },
+          {
+            id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234b',
+            kind: 'email',
+            direction: 'outbound',
+            remote_address: 'CLAIRE@apexlogistics.com',
+            subject: 'Updated SOC 2 packet',
+            body_text: 'Sent the signed SOC 2 Type II report.',
+            status: 'sent',
+            created_at: '2026-12-02T14:30:00.000Z'
+          },
+          {
+            id: '01a2372b-c6a6-7ae5-9998-5c59f6f4234c',
+            kind: 'call',
+            direction: 'inbound',
+            remote_address: '+13125550148',
+            subject: 'Callback from Claire',
+            body_text: 'Confirmed Friday deadline.',
+            status: 'completed',
+            created_at: '2026-12-02T14:35:00.000Z'
+          }
+        ]
+      }))
+      return
+    }
+    res.statusCode = 404
+    res.end(JSON.stringify({ error: 'not_found' }))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const file = join(dir, 'crm-data.json')
+
+    // 1. Offline / unauthenticated fallback never throws and still returns local CRM data
+    const offlineRes = await syncAssetEventsToCrm(file, {
+      getConfig: () => ({ apiBase: baseUrl, token: '', workspaceId: 'ws_crm' })
+    })
+    assert.equal(offlineRes.ok, false)
+    assert.equal(offlineRes.offline, true)
+    assert.equal(offlineRes.error, 'not_signed_in')
+    assert.ok(offlineRes.data.contacts.length >= 6)
+
+    // 2. Live sync merges matched (email & phone) + unmatched events
+    const liveRes = await syncAssetEventsToCrm(file, {
+      getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' })
+    })
+    assert.equal(liveRes.ok, true)
+    assert.equal(liveRes.offline, false)
+    assert.equal(liveRes.synced, 3)
+    assert.equal(liveRes.added, 3)
+    assert.equal(liveRes.matched, 2)
+    assert.equal(liveRes.unmatched, 1)
+
+    const unmatchedAct = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234a')
+    assert.ok(unmatchedAct)
+    assert.equal(unmatchedAct.unmatched, true)
+    assert.equal(unmatchedAct.remoteAddress, '+33644770765')
+    assert.equal(unmatchedAct.status, 'completed')
+    assert.equal(unmatchedAct.duration, '02:05')
+    assert.equal(unmatchedAct.direction, 'Inbound')
+    assert.equal(unmatchedAct.unhandled, true)
+
+    const emailMatched = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234b')
+    assert.ok(emailMatched)
+    assert.equal(emailMatched.contactId, 'ct_1')
+    assert.equal(emailMatched.companyId, 'co_apex')
+    assert.equal(emailMatched.status, 'sent')
+    assert.equal(emailMatched.unmatched, undefined)
+
+    const phoneMatched = liveRes.data.activities.find((a) => a.assetEventId === '01a2372b-c6a6-7ae5-9998-5c59f6f4234c')
+    assert.ok(phoneMatched)
+    assert.equal(phoneMatched.contactId, 'ct_1')
+
+    // 3. Mark handled, then re-sync: must be idempotent and preserve unhandled=false
+    updateActivity(file, unmatchedAct.id, { unhandled: false })
+    const resync = await syncAssetEventsToCrm(file, {
+      getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' })
+    })
+    assert.equal(resync.added, 0)
+    const afterAct = resync.data.activities.find((a) => a.id === unmatchedAct.id)
+    assert.equal(afterAct.unhandled, false)
+
+    // 4. Direct merge helper and fetchAssetEvents sanity
+    const directFetch = await fetchAssetEvents({
+      getConfig: () => ({ apiBase: baseUrl, token: 'tok_live', workspaceId: 'ws_crm' }),
+      limit: 10
+    })
+    assert.equal(directFetch.ok, true)
+    assert.equal(directFetch.events.length, 3)
+    const directMerge = mergeAssetEventsIntoCrm(file, directFetch.events)
+    assert.equal(directMerge.added, 0)
+  } finally {
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and client.js wires bridge + blob open', () => {
   const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/data'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/sync-assets'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/contacts'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/companies'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/activities'/)
@@ -318,5 +438,6 @@ test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and clie
   const clientSrc = readFileSync(join(here, 'client.js'), 'utf8')
   assert.match(clientSrc, /kb-crm-req/)
   assert.match(clientSrc, /kb-crm-res/)
+  assert.match(clientSrc, /crm:syncAssets/)
   assert.match(clientSrc, /URL\.createObjectURL\(blob\)/)
 })
