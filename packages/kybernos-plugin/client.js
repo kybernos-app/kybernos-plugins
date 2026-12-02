@@ -15914,6 +15914,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 url = '/kybernos/crm/activities/' + encodeURIComponent(String(payload.id || '')); method = 'PATCH'; body = payload
               } else if (action === 'crm:syncAssets') {
                 url = '/kybernos/crm/sync-assets'; method = 'POST'; body = payload
+              } else if (action === 'crm:getRecording') {
+                url = '/kybernos/crm/recording/' + encodeURIComponent(String(payload.eventId || '')) + '?format=json'; method = 'GET'
               } else {
                 reply(false, null, 'unknown_action')
                 return

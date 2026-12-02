@@ -28,6 +28,7 @@ import {
 
 import {
   resolveAssetsServerConfig,
+  fetchAssetEventRecording,
   fetchAssetEvents,
   assetsToolDefinitions,
   registerAssetsTools,
@@ -542,6 +543,7 @@ test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and clie
   const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/data'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/sync-assets'/)
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/recording\/'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/contacts'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/companies'/)
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/activities'/)
@@ -555,5 +557,61 @@ test('index.js mounts CRM routes with sameOriginStrict + kbTasksRefused and clie
   assert.match(clientSrc, /kb-crm-req/)
   assert.match(clientSrc, /kb-crm-res/)
   assert.match(clientSrc, /crm:syncAssets/)
+  assert.match(clientSrc, /crm:getRecording/)
   assert.match(clientSrc, /URL\.createObjectURL\(blob\)/)
+})
+
+test('fetchAssetEventRecording proxies authenticated audio and mergeAssetEventsIntoCrm rewrites server recording_url', async () => {
+  const mp3Bytes = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00])
+  let seenUrl = ''
+  let seenAuth = ''
+  const mockFetch = async (url, init) => {
+    seenUrl = url
+    seenAuth = init.headers.authorization
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'audio/mpeg' : null) },
+      arrayBuffer: async () => mp3Bytes.buffer.slice(mp3Bytes.byteOffset, mp3Bytes.byteOffset + mp3Bytes.byteLength)
+    }
+  }
+  const rec = await fetchAssetEventRecording('ev-rec-1', {
+    getConfig: () => ({ apiBase: 'https://server.test', token: 'tok-abc', workspaceId: 'ws-1' }),
+    fetchImpl: mockFetch
+  })
+  assert.equal(rec.ok, true)
+  assert.equal(rec.contentType, 'audio/mpeg')
+  assert.equal(Buffer.compare(rec.buffer, mp3Bytes), 0)
+  assert.equal(seenUrl, 'https://server.test/v1/workspaces/ws-1/asset-events/ev-rec-1/recording')
+  assert.equal(seenAuth, 'Bearer tok-abc')
+
+  const bad = await fetchAssetEventRecording('../etc/passwd', {
+    getConfig: () => ({ apiBase: 'https://server.test', token: 'tok-abc', workspaceId: 'ws-1' })
+  })
+  assert.equal(bad.ok, false)
+  assert.equal(bad.status, 400)
+
+  const dir = mkdtempSync(join(tmpdir(), 'crm-rec-proxy-'))
+  try {
+    const filePath = join(dir, 'crm.json')
+    const merged = mergeAssetEventsIntoCrm(filePath, [
+      {
+        id: 'ev-rec-1',
+        kind: 'call',
+        direction: 'inbound',
+        remote_address: '+33611223344',
+        subject: 'Call note',
+        body_text: 'Caller: Bonjour',
+        status: 'completed',
+        duration_seconds: 42,
+        recording_url: '/v1/workspaces/ws-1/asset-events/ev-rec-1/recording',
+        created_at: new Date().toISOString()
+      }
+    ])
+    const act = merged.data.activities.find((a) => a.assetEventId === 'ev-rec-1')
+    assert.ok(act)
+    assert.equal(act.recordingUrl, '/kybernos/crm/recording/ev-rec-1')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

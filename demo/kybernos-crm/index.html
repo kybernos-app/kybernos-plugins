@@ -380,6 +380,14 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   background: var(--surface-2); color: var(--ink-3);
   font-size: 11.5px; font-weight: 500;
 }
+.audio-load-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--ink-1); font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.audio-load-btn:hover { border-color: var(--accent); background: var(--surface-2); }
+.audio-load-btn:disabled { opacity: 0.65; cursor: wait; }
 
 .note-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .textarea {
@@ -741,7 +749,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     activityFilter: 'All',
     inboxSearch: '',
     inboxFilter: 'All',
-    expandedTranscripts: new Set()
+    expandedTranscripts: new Set(),
+    recordingBlobs: new Map()
   };
 
   // Theme
@@ -900,6 +909,24 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   function renderActivityAudio(a) {
     const recUrl = a.recordingUrl || a.recording_url || '';
     if (recUrl) {
+      const proxyMatch = recUrl.match(/^\/kybernos\/crm\/recording\/([^/?#]+)/i);
+      if (proxyMatch) {
+        const eventId = decodeURIComponent(proxyMatch[1]);
+        const blobUrl = ui.recordingBlobs.get(eventId);
+        if (blobUrl) {
+          return `
+            <div class="audio-player-wrap" data-recording-wrap="${esc(eventId)}">
+              <audio class="call-audio" controls preload="metadata" src="${esc(blobUrl)}"></audio>
+              ${a.duration ? `<span class="audio-dur">${esc(a.duration)}</span>` : ''}
+            </div>`;
+        }
+        return `
+          <div class="audio-player-wrap" data-recording-wrap="${esc(eventId)}">
+            <button type="button" class="audio-load-btn" data-load-recording="${esc(eventId)}" data-duration="${esc(a.duration || '')}">
+              ▶ Play recording${a.duration ? ' · ' + esc(a.duration) : ''}
+            </button>
+          </div>`;
+      }
       return `
         <div class="audio-player-wrap">
           <audio class="call-audio" controls preload="none" src="${esc(recUrl)}"></audio>
@@ -1836,6 +1863,42 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       e.stopPropagation();
       const ct = contactById(emailBtn.dataset.kabyEmail);
       showToast('Approval-gated: Kaby drafted an email to ' + (ct ? ct.email : 'contact') + '. Review & approve before sending.');
+      return;
+    }
+
+    const recBtn = e.target.closest('[data-load-recording]');
+    if (recBtn) {
+      e.stopPropagation();
+      const eventId = recBtn.dataset.loadRecording;
+      const dur = recBtn.dataset.duration || '';
+      if (!eventId || recBtn.disabled) return;
+      recBtn.disabled = true;
+      recBtn.textContent = 'Loading audio…';
+      bridgeCall('crm:getRecording', { eventId }, 20000)
+        .then((res) => {
+          if (!res || typeof res.base64 !== 'string' || !res.base64) {
+            throw new Error('empty_recording');
+          }
+          const bin = atob(res.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: res.contentType || 'audio/mpeg' });
+          const blobUrl = URL.createObjectURL(blob);
+          ui.recordingBlobs.set(eventId, blobUrl);
+          const wrap = recBtn.closest('[data-recording-wrap]');
+          if (wrap) {
+            wrap.innerHTML = `<audio class="call-audio" controls autoplay src="${esc(blobUrl)}"></audio>${dur ? `<span class="audio-dur">${esc(dur)}</span>` : ''}`;
+            const audioEl = wrap.querySelector('audio');
+            if (audioEl && typeof audioEl.play === 'function') {
+              audioEl.play().catch(() => {});
+            }
+          }
+        })
+        .catch(() => {
+          recBtn.disabled = false;
+          recBtn.textContent = `▶ Play recording${dur ? ' · ' + dur : ''}`;
+          showToast('Recording is still processing or unavailable for this call.');
+        });
       return;
     }
 
