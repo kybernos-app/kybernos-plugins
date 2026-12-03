@@ -706,6 +706,23 @@ Codex, Claude Code and ZCode (`workers: true` in `KB_TOOLS_CATALOG`) have no car
 tools group carries one line that opens Settings › Workers. The same host route serves them there: the Workers page reads `tools/state` for their switch state and their add-time backup
 and calls `tools/apply` for the dry run (`install` with `dry`), *Turn on*, the switch (`disable` / `enable`) and *Remove* (`revert`). Code: `tools-patch.mjs` (pure), `test-tools-patch.mjs`, `kbToolsState` / `kbToolsApply` in `index.js`, `KbToolsPage` in `client.js`.
 
+## The CRM store: change journal and undo
+
+`crm-store.mjs` keeps the CRM in `<dsh home>/kybernos/crm-data.json`. Every write made through its functions (`createContact` … `updateActivity`, the routes of
+`handleCrmRequest`, the Kaby tools, the asset-event sync) also appends one entry to `crm-data.journal.jsonl` beside it: one JSON line with `id`, `at`, `author`,
+`op`, `kind` + `entityId`, `before` / `after` (the entity as stored, or `null`), `index` (its place in the list), `effects` (the same for what the write touched on the
+side, such as the contact an activity updates) and a short English `label`. It is exposed nowhere yet: no tool, no route, no page.
+
+- **Author**: `kaby`, `person`, `sync` or `unknown`, passed as `{ author }` last argument. Nothing, or anything else, is `unknown`, never `person`. The Kaby tools say `kaby`, the `/kybernos/crm/*` routes in `index.js` say `person`, a sync run says `sync`.
+- **What is written**: nothing for a write that changes nothing. A sync run writes ONE summary entry (counts, and the ids it created or updated, 200 at most per list), not one per event, and is not undoable (the next run would bring the events back).
+- **Cap**: the newest 1000 entries (`CRM_JOURNAL_MAX_ENTRIES`), no age limit. The append that passes the cap rewrites the file in one rename. An entry is about 1 KB, and since the store caps every text field one stays under ~60 KB even for hostile text (about 13 KB measured with 100 000-character fields), so the file is about 1 MB in practice.
+- **Crash safety**: the entry is appended after the new data is staged in its temp file and before the rename that publishes it, so a failed write leaves neither, and no change ever lands without its entry. A crash between the append and the rename can leave an entry whose change never landed: undo refuses it. A torn last line is skipped by readers and fenced off by the next append; a line that is not a valid entry is skipped and counted (`skipped`).
+- **Read**: `listJournal(file, { limit (≤ 200), offset, kind, entityId, author })`, newest first, with `total`, `hasMore` and, on each entry, `undoneBy` (the undo entry in force, or `null`). `entityId` also finds an entity touched as a side effect. Never throws.
+- **Undo**: `undoEntry(file, entryId, { author })` puts the entity back to its `before` (removes it if the entry created it, recreates it at its old place if the entry deleted it) and is itself journaled (`op: 'undo'`, `undoOf`), so it can be undone. It refuses, and changes nothing, with `changed_since` when the entity no longer equals the entry's `after`, never a silent overwrite. Other codes: `invalid_id`, `entry_not_found`, `not_undoable` (a sync entry), `already_undone`, `corrupt_entry`. A side effect on another entity is put back only if it still equals its own `after`; the others come back in `skipped`.
+- **Privacy**: the journal holds the same personal data as the data file, and the last state of a deleted contact stays in it until the entry rolls off the cap.
+
+Test: `node --test packages/kybernos-plugin/test-crm-journal.mjs` (the store on throw-away files only).
+
 ## Files, settings, env
 
 Under `$DSH_HOME` (else `~/.dsh`): `kybers/<id>/{kyber.yml,.kyber-ui.json,.kyber-avatars/,memory/,sessions/}`, `kybers/.active/`,
@@ -830,6 +847,7 @@ by `scripts/check-model-failures-live.mjs` (soft-takeoff W2-08).
 ```bash
 node scripts/test-onboarding.mjs                       # KB-OB-CORE block: texts in 4 languages, language choice, steps, theme probe, K artwork
 node packages/kybernos-plugin/test-onboarding-state.mjs  # the state file: version, answers, replay, older files
+node packages/kybernos-plugin/test-crm-journal.mjs        # the CRM change journal and undo: every write journaled and undone byte for byte, refusals, the cap, a torn or forged journal, a failed write
 node packages/kybernos-plugin/test-team-automations-client.mjs  # 234: the Team segment of Automations: rules, both languages, the lock of every word, the four sheets, every refusal (jsdom optional: KYBERNOS_JSDOM)
 source scripts/sandbox/env.sh && node scripts/check-automations-team-live.mjs   # the Team segment on the sandbox, relay and host faked (refuses :3080)
 node packages/kybernos-plugin/test-feedback-box.mjs    # 38: the feedback box: the file, masking, the technical context off by default, the routes and their strict write guard, and Send to the relay (fake relay)

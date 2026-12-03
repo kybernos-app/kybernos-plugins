@@ -1,7 +1,7 @@
 // Shared CRM store, HTTP request handler, and Kaby agent tools.
 // Stored at ~/.dsh/kybernos/crm-data.json (or any caller-supplied path for tests).
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fetchAssetEvents } from './assets-tools.mjs'
@@ -156,8 +156,10 @@ function normalizeActivity (raw, fallbackId) {
 
 /**
  * Atomic write to disk (temp file in same directory + rename).
+ * `beforeRename`, when given, runs once the new data is staged and before it is published: the change journal
+ * appends its entry there, so a failure leaves neither the entry nor the change.
  */
-export function writeCrmData (filePath, data) {
+export function writeCrmData (filePath, data, beforeRename) {
   const dir = dirname(filePath)
   mkdirSync(dir, { recursive: true })
   const payload = JSON.stringify({
@@ -168,6 +170,9 @@ export function writeCrmData (filePath, data) {
   }, null, 2) + '\n'
   const tmp = filePath + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex')
   writeFileSync(tmp, payload, 'utf8')
+  if (typeof beforeRename === 'function') {
+    try { beforeRename() } catch (e) { try { unlinkSync(tmp) } catch (e2) { /* already gone */ } throw e }
+  }
   renameSync(tmp, filePath)
 }
 
@@ -199,39 +204,249 @@ export function readCrmData (filePath) {
   }
 }
 
-// ── CRUD Operations ──────────────────────────────────────────────────────────
+// ── Change journal and undo ──────────────────────────────────────────────────
+// Every write made through this module appends ONE entry to a sibling file, `<data file without .json>.journal.jsonl`
+// (one JSON object per line, append-only, newest CRM_JOURNAL_MAX_ENTRIES kept). An entry holds who (author), what (op), the
+// entity before and after, and the side effects on other entities (the contact an activity touches). The entry is appended after
+// the new data is staged and before the rename that publishes it (writeCrmData): a failed write leaves neither; a crash between the two
+// can only leave an entry whose change never landed, which undo refuses because the entity does not equal the entry's `after`.
+// A torn last line is skipped by readers and fenced off by the next append. The journal holds the same personal data as the data file.
 
-export function createContact (filePath, input) {
+export const CRM_JOURNAL_MAX_ENTRIES = 1000
+export const CRM_AUTHORS = Object.freeze(['kaby', 'person', 'sync', 'unknown'])
+const KIND_KEYS = Object.freeze({ company: 'companies', contact: 'contacts', activity: 'activities' })
+const NORMALIZERS = Object.freeze({ company: normalizeCompany, contact: normalizeContact, activity: normalizeActivity })
+const SYNC_IDS_MAX = 200
+
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const stableJson = (v) => JSON.stringify(v, (k, val) => (isPlain(val) ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : val))
+const authorOf = (opts) => (isPlain(opts) && CRM_AUTHORS.includes(opts.author) ? opts.author : 'unknown')
+const snapshotCrm = (data) => structuredClone({ companies: data.companies, contacts: data.contacts, activities: data.activities })
+
+export function crmJournalPath (filePath) {
+  return String(filePath).replace(/\.json$/i, '') + '.journal.jsonl'
+}
+
+/** Entities that differ between two snapshots: `{ kind, entityId, before, after, index }` (index = position in the array before the change). */
+function diffCrm (before, after) {
+  const changes = []
+  for (const [kind, key] of Object.entries(KIND_KEYS)) {
+    const prev = new Map(before[key].map((e, i) => [e.id, { e, i }]))
+    const seen = new Set()
+    for (const e of after[key]) {
+      seen.add(e.id)
+      const p = prev.get(e.id)
+      if (!p) changes.push({ kind, entityId: e.id, before: null, after: e })
+      else if (stableJson(p.e) !== stableJson(e)) changes.push({ kind, entityId: e.id, before: p.e, after: e, index: p.i })
+    }
+    for (const [id, p] of prev) if (!seen.has(id)) changes.push({ kind, entityId: id, before: p.e, after: null, index: p.i })
+  }
+  return changes
+}
+
+function changeLabel (c) {
+  const e = c.after || c.before
+  const subject = typeof e.name === 'string' && e.name ? e.name : (typeof e.body === 'string' && e.body ? e.body.slice(0, 40) : c.entityId)
+  let label = `${!c.before ? 'Created' : !c.after ? 'Deleted' : 'Updated'} ${c.kind} “${subject}”`
+  if (c.before && c.after) {
+    const fields = Object.keys({ ...c.before, ...c.after }).filter((k) => stableJson(c.before[k]) !== stableJson(c.after[k]))
+    if (fields.length > 0) label += ': ' + fields.slice(0, 4).join(', ') + (fields.length > 4 ? ', …' : '')
+  }
+  return label.slice(0, 160)
+}
+
+const isChange = (c) => isPlain(c) && Object.hasOwn(KIND_KEYS, c.kind) && typeof c.entityId === 'string' && ID_RE.test(c.entityId) &&
+  (c.before === null || isPlain(c.before)) && (c.after === null || isPlain(c.after)) && (c.before !== null || c.after !== null)
+const isEntry = (e) => isPlain(e) && typeof e.id === 'string' && ID_RE.test(e.id) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)) &&
+  CRM_AUTHORS.includes(e.author) && typeof e.op === 'string' && typeof e.label === 'string' &&
+  (e.kind === 'sync' ? e.entityId === null : isChange(e)) &&
+  (e.effects === undefined || (Array.isArray(e.effects) && e.effects.every(isChange))) &&
+  (e.undoOf === undefined || (typeof e.undoOf === 'string' && ID_RE.test(e.undoOf)))
+
+/** Entries oldest first. Never throws: a missing file is an empty journal; a line that is not a valid entry is skipped and counted. */
+function readJournalFile (filePath) {
+  const entries = []
+  let skipped = 0
+  let text = ''
+  try { text = readFileSync(crmJournalPath(filePath), 'utf8') } catch (e) { return { entries, skipped } }
+  const ids = new Set()
+  for (const line of text.split('\n')) {
+    if (line === '') continue
+    let e = null
+    try { e = JSON.parse(line) } catch (err) { /* torn or foreign line */ }
+    if (isEntry(e) && !ids.has(e.id)) { ids.add(e.id); entries.push(e) } else skipped += 1
+  }
+  return { entries, skipped }
+}
+
+function appendJournal (filePath, entry) {
+  const path = crmJournalPath(filePath)
+  mkdirSync(dirname(path), { recursive: true })
+  let text = ''
+  try { text = readFileSync(path, 'utf8') } catch (e) { if (e.code !== 'ENOENT') throw e }
+  const lines = text.split('\n').filter((l) => l !== '')
+  const line = JSON.stringify(entry)
+  if (lines.length < CRM_JOURNAL_MAX_ENTRIES) {
+    // `\n` first when the last line was torn by a crash, so the new entry never fuses with the fragment.
+    appendFileSync(path, (text === '' || text.endsWith('\n') ? '' : '\n') + line + '\n', 'utf8')
+    return
+  }
+  // At the cap: keep the newest valid entries and swap the file in one rename.
+  const kept = lines.filter((l) => { try { return isEntry(JSON.parse(l)) } catch (e) { return false } }).slice(-(CRM_JOURNAL_MAX_ENTRIES - 1))
+  kept.push(line)
+  const tmp = path + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex')
+  writeFileSync(tmp, kept.join('\n') + '\n', 'utf8')
+  renameSync(tmp, path)
+}
+
+function syncSummary (changes, counts) {
+  const ids = (kind, wanted) => changes.filter((c) => c.kind === kind && wanted(c)).map((c) => c.entityId).slice(0, SYNC_IDS_MAX)
+  return {
+    ...counts,
+    activityIdsCreated: ids('activity', (c) => !c.before),
+    activityIdsUpdated: ids('activity', (c) => c.before),
+    contactIdsCreated: ids('contact', (c) => !c.before),
+    contactIdsUpdated: ids('contact', (c) => c.before)
+  }
+}
+
+/**
+ * Publishes `data` and journals what changed since `snap` (taken after the read, before the mutation). `meta` is
+ * `{ op, kind, id }` for the entity the operation is about (other changed entities become `effects`), plus `undoOf` / `label` for an
+ * undo, or `{ op, kind: 'sync', counts, label, author }` for the one summary entry of a sync run. Nothing changed: no entry.
+ */
+function commitCrm (filePath, snap, data, meta, opts) {
+  const changes = diffCrm(snap, data)
+  if (changes.length === 0) { writeCrmData(filePath, data); return null }
+  const entry = { id: makeId('chg'), at: new Date().toISOString(), author: meta.author || authorOf(opts), op: meta.op }
+  if (meta.kind === 'sync') {
+    Object.assign(entry, { kind: 'sync', entityId: null, before: null, after: null, summary: syncSummary(changes, meta.counts), label: meta.label })
+  } else {
+    const primary = changes.find((c) => c.kind === meta.kind && c.entityId === meta.id) || changes[0]
+    Object.assign(entry, primary, { label: meta.label || changeLabel(primary) })
+    const effects = changes.filter((c) => c !== primary)
+    if (effects.length > 0) entry.effects = effects
+    if (meta.undoOf) entry.undoOf = meta.undoOf
+  }
+  writeCrmData(filePath, data, () => appendJournal(filePath, entry))
+  return entry
+}
+
+/** Map entryId -> id of the undo entry currently in force on it (an undone undo puts the original back). Forward pass, so a forged cycle cannot loop. */
+function undoStates (entries) {
+  const by = new Map()
+  const seen = new Map()
+  for (const e of entries) {
+    if (e.undoOf && seen.has(e.undoOf)) {
+      by.set(e.undoOf, e.id)
+      const target = seen.get(e.undoOf)
+      if (target.undoOf && by.get(target.undoOf) === target.id) by.delete(target.undoOf)
+    }
+    seen.set(e.id, e)
+  }
+  return by
+}
+
+const clampInt = (v, min, max, fallback) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.trunc(Number(v)))) : fallback)
+
+/**
+ * Reads the journal, newest first, paged. Filters (all optional, equality): `kind` (contact | company | activity | sync), `entityId`, `author`.
+ * Each entry carries `undoneBy` (id of the undo entry in force, or null). Never throws.
+ * @returns {{ ok: true, entries: object[], total: number, offset: number, limit: number, hasMore: boolean, skipped: number }}
+ */
+export function listJournal (filePath, opts = {}) {
+  const o = isPlain(opts) ? opts : {}
+  const limit = clampInt(o.limit, 1, 200, 50)
+  const offset = clampInt(o.offset, 0, Number.MAX_SAFE_INTEGER, 0)
+  const { entries, skipped } = readJournalFile(filePath)
+  const by = undoStates(entries)
+  const matching = entries.filter((e) =>
+    (typeof o.kind !== 'string' || e.kind === o.kind) &&
+    (typeof o.entityId !== 'string' || e.entityId === o.entityId || (e.effects || []).some((x) => x.entityId === o.entityId)) &&
+    (typeof o.author !== 'string' || e.author === o.author)).reverse()
+  const page = matching.slice(offset, offset + limit).map((e) => ({ ...e, undoneBy: by.get(e.id) || null }))
+  return { ok: true, entries: page, total: matching.length, offset, limit, hasMore: offset + limit < matching.length, skipped }
+}
+
+const currentOf = (data, c) => data[KIND_KEYS[c.kind]].find((e) => e.id === c.entityId) || null
+const matchesAfter = (data, c) => stableJson(currentOf(data, c)) === stableJson(c.after)
+
+/** Puts `c.before` back (in place if the entity exists, at its old position if it was deleted, removed if the change created it). False if `before` is not a valid entity. */
+function restoreChange (data, c) {
+  const arr = data[KIND_KEYS[c.kind]]
+  const pos = arr.findIndex((e) => e.id === c.entityId)
+  if (c.before === null) { if (pos >= 0) arr.splice(pos, 1); return true }
+  const entity = NORMALIZERS[c.kind]({ ...c.before, id: c.entityId }, c.entityId)
+  if (!entity) return false
+  if (pos >= 0) arr[pos] = entity
+  else arr.splice(Math.min(Number.isInteger(c.index) ? Math.max(c.index, 0) : 0, arr.length), 0, entity)
+  return true
+}
+
+/**
+ * Undoes one journal entry: the entity goes back to its `before` (removed if the entry created it, recreated if the entry deleted it).
+ * Refuses, and changes nothing, when the entity is no longer equal to the entry's `after` (`changed_since`): never a silent overwrite.
+ * Side effects on other entities (the contact an activity touched) are restored only if they still equal their own `after`; the others are listed in `skipped`.
+ * The undo is itself journaled, so it can be undone. A sync entry is a summary, not undoable.
+ * Errors: invalid_id, entry_not_found, not_undoable, already_undone, changed_since, corrupt_entry.
+ */
+export function undoEntry (filePath, entryId, opts = {}) {
+  if (typeof entryId !== 'string' || !ID_RE.test(entryId.trim())) return { ok: false, error: 'invalid_id' }
+  const id = entryId.trim()
+  const { entries } = readJournalFile(filePath)
+  const entry = entries.find((e) => e.id === id)
+  if (!entry) return { ok: false, error: 'entry_not_found' }
+  if (entry.kind === 'sync') return { ok: false, error: 'not_undoable' }
+  if (undoStates(entries).has(id)) return { ok: false, error: 'already_undone' }
+  const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
+  if (!matchesAfter(data, entry)) return { ok: false, error: 'changed_since', kind: entry.kind, entityId: entry.entityId, current: currentOf(data, entry) }
+  if (!restoreChange(data, entry)) return { ok: false, error: 'corrupt_entry' }
+  const skipped = []
+  for (const eff of entry.effects || []) {
+    if (!(matchesAfter(data, eff) && restoreChange(data, eff))) skipped.push({ kind: eff.kind, entityId: eff.entityId })
+  }
+  const undo = commitCrm(filePath, snap, data, { op: 'undo', kind: entry.kind, id: entry.entityId, undoOf: entry.id, label: ('Undid: ' + entry.label).slice(0, 160) }, opts)
+  return { ok: true, undone: entry.id, changeId: undo ? undo.id : null, skipped, data }
+}
+
+// ── CRUD Operations ──────────────────────────────────────────────────────────
+// Every write takes `opts.author` ('kaby' | 'person' | 'sync'); without it the journal says 'unknown', never 'person'.
+
+export function createContact (filePath, input, opts) {
   const contact = normalizeContact(input)
   if (!contact) return { ok: false, error: 'invalid_contact' }
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const existing = data.contacts.findIndex((c) => c.id === contact.id)
   if (existing >= 0) {
     data.contacts[existing] = contact
   } else {
     data.contacts.unshift(contact)
   }
-  writeCrmData(filePath, data)
-  return { ok: true, contact, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'create_contact', kind: 'contact', id: contact.id }, opts)
+  return { ok: true, contact, data, changeId: entry ? entry.id : null }
 }
 
-export function updateContact (filePath, id, patch) {
+export function updateContact (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
   if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)
   if (idx < 0) return { ok: false, error: 'not_found' }
   const merged = normalizeContact({ ...data.contacts[idx], ...patch, id: cleanId }, cleanId)
   if (!merged) return { ok: false, error: 'invalid_contact' }
   data.contacts[idx] = merged
-  writeCrmData(filePath, data)
-  return { ok: true, contact: merged, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'update_contact', kind: 'contact', id: cleanId }, opts)
+  return { ok: true, contact: merged, data, changeId: entry ? entry.id : null }
 }
 
-export function upsertContact (filePath, input) {
+export function upsertContact (filePath, input, opts) {
   if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   let idx = -1
   if (typeof input.id === 'string' && ID_RE.test(input.id.trim())) {
     idx = data.contacts.findIndex((c) => c.id === input.id.trim())
@@ -245,59 +460,63 @@ export function upsertContact (filePath, input) {
     const merged = normalizeContact({ ...data.contacts[idx], ...input, id: keptId }, keptId)
     if (!merged) return { ok: false, error: 'invalid_contact' }
     data.contacts[idx] = merged
-    writeCrmData(filePath, data)
-    return { ok: true, created: false, contact: merged, data }
+    const entry = commitCrm(filePath, snap, data, { op: 'upsert_contact', kind: 'contact', id: keptId }, opts)
+    return { ok: true, created: false, contact: merged, data, changeId: entry ? entry.id : null }
   }
   const created = normalizeContact(input)
   if (!created) return { ok: false, error: 'invalid_contact' }
   data.contacts.unshift(created)
-  writeCrmData(filePath, data)
-  return { ok: true, created: true, contact: created, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'upsert_contact', kind: 'contact', id: created.id }, opts)
+  return { ok: true, created: true, contact: created, data, changeId: entry ? entry.id : null }
 }
 
-export function deleteContact (filePath, id) {
+export function deleteContact (filePath, id, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
   const cleanId = id.trim()
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)
   if (idx < 0) return { ok: false, error: 'not_found' }
   const [removed] = data.contacts.splice(idx, 1)
-  writeCrmData(filePath, data)
-  return { ok: true, removed, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'delete_contact', kind: 'contact', id: cleanId }, opts)
+  return { ok: true, removed, data, changeId: entry ? entry.id : null }
 }
 
-export function createCompany (filePath, input) {
+export function createCompany (filePath, input, opts) {
   const company = normalizeCompany(input)
   if (!company) return { ok: false, error: 'invalid_company' }
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const existing = data.companies.findIndex((c) => c.id === company.id)
   if (existing >= 0) {
     data.companies[existing] = company
   } else {
     data.companies.unshift(company)
   }
-  writeCrmData(filePath, data)
-  return { ok: true, company, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'create_company', kind: 'company', id: company.id }, opts)
+  return { ok: true, company, data, changeId: entry ? entry.id : null }
 }
 
-export function updateCompany (filePath, id, patch) {
+export function updateCompany (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
   if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const idx = data.companies.findIndex((c) => c.id === cleanId)
   if (idx < 0) return { ok: false, error: 'not_found' }
   const merged = normalizeCompany({ ...data.companies[idx], ...patch, id: cleanId }, cleanId)
   if (!merged) return { ok: false, error: 'invalid_company' }
   data.companies[idx] = merged
-  writeCrmData(filePath, data)
-  return { ok: true, company: merged, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'update_company', kind: 'company', id: cleanId }, opts)
+  return { ok: true, company: merged, data, changeId: entry ? entry.id : null }
 }
 
-export function addActivity (filePath, input) {
+export function addActivity (filePath, input, opts) {
   const activity = normalizeActivity(input)
   if (!activity) return { ok: false, error: 'invalid_activity' }
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   if (!activity.companyId && activity.contactId) {
     const ct = data.contacts.find((c) => c.id === activity.contactId)
     if (ct && ct.companyId) activity.companyId = ct.companyId
@@ -310,15 +529,16 @@ export function addActivity (filePath, input) {
       if (activity.unhandled) ct.needsAction = true
     }
   }
-  writeCrmData(filePath, data)
-  return { ok: true, activity, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'add_activity', kind: 'activity', id: activity.id }, opts)
+  return { ok: true, activity, data, changeId: entry ? entry.id : null }
 }
 
-export function updateActivity (filePath, id, patch) {
+export function updateActivity (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
   if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
   const idx = data.activities.findIndex((a) => a.id === cleanId)
   if (idx < 0) return { ok: false, error: 'not_found' }
   const merged = normalizeActivity({ ...data.activities[idx], ...patch, id: cleanId }, cleanId)
@@ -329,8 +549,8 @@ export function updateActivity (filePath, id, patch) {
     const ct = data.contacts.find((c) => c.id === merged.contactId)
     if (ct) ct.needsAction = stillUnhandled
   }
-  writeCrmData(filePath, data)
-  return { ok: true, activity: merged, data }
+  const entry = commitCrm(filePath, snap, data, { op: 'update_activity', kind: 'activity', id: cleanId }, opts)
+  return { ok: true, activity: merged, data, changeId: entry ? entry.id : null }
 }
 
 // ── Live Workspace Asset Events Sync ─────────────────────────────────────────
@@ -456,6 +676,7 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
   const list = Array.isArray(events) ? events : []
   const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now()
   const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
 
   let added = 0
   let updated = 0
@@ -582,7 +803,9 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
       const tb = Date.parse(b.createdAt || '') || 0
       return tb - ta
     })
-    writeCrmData(filePath, data)
+    // One summary entry for the whole run (ids created / updated), never one per event; a sync is not undoable (the next run would bring the events back).
+    const label = `Synced ${list.length} workspace event${list.length === 1 ? '' : 's'}: ${added} new, ${updated} updated` + (contactsCreated > 0 ? `, ${contactsCreated} contact${contactsCreated === 1 ? '' : 's'} created` : '')
+    commitCrm(filePath, snap, data, { op: 'sync_asset_events', kind: 'sync', author: 'sync', label, counts: { synced: list.length, added, updated, matched, unmatched, contactsCreated } })
   }
 
   return { ok: true, synced: list.length, added, updated, matched, unmatched, contactsCreated, data }
@@ -639,7 +862,7 @@ export async function syncAssetEventsToCrm (filePath, options = {}) {
  *   POST   /kybernos/crm/activities
  *   PATCH  /kybernos/crm/activities/:id
  */
-export function handleCrmRequest (filePath, method, pathname, body) {
+export function handleCrmRequest (filePath, method, pathname, body, opts) {
   const m = String(method || 'GET').toUpperCase()
   const path = String(pathname || '').replace(/\/+$/, '')
 
@@ -651,7 +874,7 @@ export function handleCrmRequest (filePath, method, pathname, body) {
 
   if (path === '/kybernos/crm/contacts') {
     if (m === 'POST') {
-      const res = createContact(filePath, body)
+      const res = createContact(filePath, body, opts)
       return res.ok ? { status: 200, body: res } : { status: 400, body: res }
     }
     return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
@@ -660,12 +883,12 @@ export function handleCrmRequest (filePath, method, pathname, body) {
   if (path.startsWith('/kybernos/crm/contacts/')) {
     const id = decodeURIComponent(path.slice('/kybernos/crm/contacts/'.length))
     if (m === 'PATCH') {
-      const res = updateContact(filePath, id, body)
+      const res = updateContact(filePath, id, body, opts)
       if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
       return { status: 200, body: res }
     }
     if (m === 'DELETE') {
-      const res = deleteContact(filePath, id)
+      const res = deleteContact(filePath, id, opts)
       if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
       return { status: 200, body: res }
     }
@@ -674,7 +897,7 @@ export function handleCrmRequest (filePath, method, pathname, body) {
 
   if (path === '/kybernos/crm/companies') {
     if (m === 'POST') {
-      const res = createCompany(filePath, body)
+      const res = createCompany(filePath, body, opts)
       return res.ok ? { status: 200, body: res } : { status: 400, body: res }
     }
     return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
@@ -683,7 +906,7 @@ export function handleCrmRequest (filePath, method, pathname, body) {
   if (path.startsWith('/kybernos/crm/companies/')) {
     const id = decodeURIComponent(path.slice('/kybernos/crm/companies/'.length))
     if (m === 'PATCH') {
-      const res = updateCompany(filePath, id, body)
+      const res = updateCompany(filePath, id, body, opts)
       if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
       return { status: 200, body: res }
     }
@@ -692,7 +915,7 @@ export function handleCrmRequest (filePath, method, pathname, body) {
 
   if (path === '/kybernos/crm/activities') {
     if (m === 'POST') {
-      const res = addActivity(filePath, body)
+      const res = addActivity(filePath, body, opts)
       return res.ok ? { status: 200, body: res } : { status: 400, body: res }
     }
     return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
@@ -701,7 +924,7 @@ export function handleCrmRequest (filePath, method, pathname, body) {
   if (path.startsWith('/kybernos/crm/activities/')) {
     const id = decodeURIComponent(path.slice('/kybernos/crm/activities/'.length))
     if (m === 'PATCH') {
-      const res = updateActivity(filePath, id, body)
+      const res = updateActivity(filePath, id, body, opts)
       if (!res.ok) return { status: res.error === 'not_found' ? 404 : 400, body: res }
       return { status: 200, body: res }
     }
@@ -751,10 +974,9 @@ export function crmToolDefinitions (filePath) {
       description: 'Create or update a contact in the shared Kybernos CRM store. Matches existing contacts by id or email.',
       parameters: {
         type: 'object',
-        required: ['name'],
         properties: {
           id: { type: 'string', description: 'Existing contact id to update.' },
-          name: { type: 'string', description: 'Contact full name.' },
+          name: { type: 'string', description: 'Contact full name (required to create a contact; leave out to change another field of an existing one).' },
           role: { type: 'string', description: 'Job title or role.' },
           companyId: { type: 'string', description: 'Linked company id (e.g. co_apex).' },
           email: { type: 'string', description: 'Email address.' },
@@ -766,7 +988,7 @@ export function crmToolDefinitions (filePath) {
         }
       },
       execute: async (args) => {
-        const res = upsertContact(filePath, args || {})
+        const res = upsertContact(filePath, args || {}, { author: 'kaby' })
         if (!res.ok) return { ok: false, error: res.error, text: 'Could not save CRM contact: ' + res.error }
         const verb = res.created ? 'Created' : 'Updated'
         return { ok: true, created: res.created, contact: res.contact, text: `${verb} CRM contact “${res.contact.name}” (id: ${res.contact.id}, stage: ${res.contact.stage}, deal: $${res.contact.dealValue}).` }
@@ -812,7 +1034,7 @@ export function crmToolDefinitions (filePath) {
         }
       },
       execute: async (args) => {
-        const res = addActivity(filePath, args || {})
+        const res = addActivity(filePath, args || {}, { author: 'kaby' })
         if (!res.ok) return { ok: false, error: res.error, text: 'Could not log CRM activity: ' + res.error }
         return { ok: true, activity: res.activity, text: `Logged ${res.activity.type} activity (${res.activity.id}) on the CRM timeline.` }
       },

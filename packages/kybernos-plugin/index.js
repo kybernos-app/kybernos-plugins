@@ -13355,7 +13355,7 @@ function boot(ctx) {
             }
           }
 
-          const answer = handleCrmRequest(filePath, req.method, pathname, body)
+          const answer = handleCrmRequest(filePath, req.method, pathname, body, { author: 'person' })
           sendJson(res, answer.status, answer.body)
         } catch (e) {
           try { console.error('[kybers] crm route:', errText(e)) } catch (e2) { /* console unavailable */ }
