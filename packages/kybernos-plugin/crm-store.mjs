@@ -1286,7 +1286,8 @@ export function registerCrmTools (ctx, filePath, guard) {
       scope.systemPrompt.context({
         name: CRM_CHUNK_NAME,
         order: CRM_CHUNK_ORDER,
-        content: () => CRM_PROMPT
+        interpolate: false,
+        text: () => CRM_PROMPT
       })
     })
   })

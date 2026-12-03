@@ -379,7 +379,8 @@ export function registerAssetsTools (ctx, options = {}, guard) {
       scope.systemPrompt.context({
         name: ASSETS_CHUNK_NAME,
         order: ASSETS_CHUNK_ORDER,
-        content: () => ASSETS_PROMPT
+        interpolate: false,
+        text: () => ASSETS_PROMPT
       })
     })
   })
