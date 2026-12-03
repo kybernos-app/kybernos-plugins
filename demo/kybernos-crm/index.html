@@ -301,6 +301,10 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   padding: 13px 14px; background: var(--surface);
 }
 .tl-item.is-live { border-left: 3px solid var(--accent); }
+.tl-item.is-undone { opacity: 0.6; }
+.tl-item.is-undone .tl-subject { text-decoration: line-through; }
+.chg-diff { font-size: 12px; color: var(--ink-2); display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.chg-diff s { color: var(--ink-3); }
 .tl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .tl-time { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
 .tl-subject { font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
@@ -487,6 +491,9 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       <button type="button" class="nav-btn" data-page="inbox">
         <span class="nav-left"><span>✉</span><span>Inbox</span></span>
         <span class="nav-badge" id="inbox-badge">0</span>
+      </button>
+      <button type="button" class="nav-btn" data-page="changes">
+        <span class="nav-left"><span>↶</span><span>Changes</span></span>
       </button>
     </nav>
     <div class="sidebar-foot">
@@ -752,6 +759,158 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     expandedTranscripts: new Set(),
     recordingBlobs: new Map()
   };
+
+  // ── Changes: the CRM's change journal, with Undo ─────────────────────────────
+  // Kybernos keeps one entry for every write to the CRM (Kaby's, yours, a sync's). This page lists them and puts one back with Undo.
+  // Inside Kybernos the page asks its host (postMessage bridge); opened on its own it asks the same server directly.
+  const CHANGES_PAGE = 50;
+  const AUTHOR_LABEL = { kaby: 'Kaby', person: 'You', sync: 'Sync', unknown: 'Other' };
+  const CHANGE_FILTERS = [
+    { id: 'All', label: 'All' },
+    { id: 'kaby', label: 'Kaby' },
+    { id: 'person', label: 'You' },
+    { id: 'sync', label: 'Sync' }
+  ];
+  const UNDO_ERRORS = {
+    changed_since: 'That record was changed after this change, so putting it back would overwrite the newer edit. Nothing was changed.',
+    already_undone: 'That change was already undone.',
+    not_undoable: 'A sync run cannot be undone: the next sync would bring its events back.',
+    entry_not_found: 'That change is no longer in the history.',
+    corrupt_entry: 'That history entry is damaged. Nothing was changed.'
+  };
+  ui.changes = { raw: [], total: 0, hasMore: false, loaded: false, loading: false, error: '', filter: 'All', busyId: '', seq: 0 };
+
+  async function journalRequest(action, payload, http) {
+    if (window.parent && window.parent !== window) return bridgeCall(action, payload, 12000);
+    const init = { method: http.method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+    if (http.method !== 'GET') { init.headers['content-type'] = 'application/json'; init.body = '{}'; }
+    const r = await fetch(http.url, init);
+    const j = await r.json().catch(() => ({ ok: false, error: 'bad_json' }));
+    if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ('http_' + r.status));
+    return j;
+  }
+
+  async function loadChanges(more) {
+    const st = ui.changes;
+    const seq = ++st.seq;
+    st.loading = true;
+    st.error = '';
+    if (!more) { st.raw = []; st.loaded = false; }
+    render();
+    const payload = { limit: CHANGES_PAGE, offset: more ? st.raw.length : 0 };
+    if (st.filter !== 'All') payload.author = st.filter;
+    const qs = Object.entries(payload).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    try {
+      const res = await journalRequest('crm:journal', payload, { method: 'GET', url: '/kybernos/crm/journal?' + qs });
+      if (seq !== st.seq) return;
+      if (!res || !Array.isArray(res.entries)) throw new Error('bad_json');
+      st.raw = more ? st.raw.concat(res.entries) : res.entries;
+      st.total = Number(res.total || 0);
+      st.hasMore = Boolean(res.hasMore);
+      st.loaded = true;
+    } catch (e) {
+      if (seq !== st.seq) return;
+      st.error = 'unavailable';
+    } finally {
+      if (seq === st.seq) { st.loading = false; render(); }
+    }
+  }
+
+  async function undoChange(id) {
+    const st = ui.changes;
+    if (!id || st.busyId) return;
+    st.busyId = id;
+    render();
+    try {
+      const res = await journalRequest('crm:undo', { id }, { method: 'POST', url: '/kybernos/crm/journal/' + encodeURIComponent(id) + '/undo' });
+      const d = res && res.data && Array.isArray(res.data.contacts) ? res.data : res;
+      if (d && Array.isArray(d.contacts) && Array.isArray(d.companies) && Array.isArray(d.activities)) {
+        db = { contacts: d.contacts, companies: d.companies, activities: d.activities };
+        saveLocalState();
+      }
+      const left = res && Array.isArray(res.skipped) ? res.skipped.length : 0;
+      showToast(left > 0 ? 'Done. ' + left + ' related record(s) were edited since and were left as they are.' : 'Done.');
+    } catch (e) {
+      showToast(UNDO_ERRORS[e && e.message] || 'Could not undo that change. Nothing was changed.');
+    } finally {
+      st.busyId = '';
+      void loadChanges(false);
+    }
+  }
+
+  const fmtWhen = (iso) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const fmtVal = (v) => {
+    if (v === '' || v === null || v === undefined) return '—';
+    const t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return t.length > 60 ? t.slice(0, 59) + '…' : t;
+  };
+  function changedFieldsOf(e) {
+    if (!e.before || !e.after) return [];
+    return Object.keys(Object.assign({}, e.before, e.after))
+      .filter((k) => JSON.stringify(e.before[k]) !== JSON.stringify(e.after[k]))
+      .slice(0, 6);
+  }
+
+  function renderChangeRow(e) {
+    const undone = Boolean(e.undoneBy);
+    const isSync = e.kind === 'sync';
+    const fields = changedFieldsOf(e);
+    const effects = Array.isArray(e.effects) ? e.effects.length : 0;
+    const authorCls = e.author === 'kaby' ? 'qualified' : e.author === 'sync' ? 'live-src' : 'dir-out';
+    const busy = ui.changes.busyId !== '';
+    const target = undone ? e.undoneBy : e.id;
+    const open = !isSync && e.after && (e.kind === 'contact' || e.kind === 'company')
+      ? `<button type="button" class="btn btn-sm" data-open-${e.kind}="${esc(e.entityId)}">Open record</button>` : '';
+    return `
+      <div class="tl-item ${undone ? 'is-undone' : ''}">
+        <div class="tl-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="badge ${authorCls}">${esc(AUTHOR_LABEL[e.author] || 'Other')}</span>
+            ${undone ? '<span class="badge status-queued">Undone</span>' : ''}
+          </div>
+          <span class="tl-time" title="${esc(e.at)}">${esc(fmtWhen(e.at))}</span>
+        </div>
+        <div class="tl-subject">${esc(e.label)}</div>
+        ${fields.length ? `<div class="chg-diff">${fields.map((k) => `<div><b>${esc(k)}</b>: <s>${esc(fmtVal(e.before[k]))}</s> → ${esc(fmtVal(e.after[k]))}</div>`).join('')}</div>` : ''}
+        ${effects ? `<div class="chg-diff">Also changed ${effects} related ${effects === 1 ? 'record' : 'records'}.</div>` : ''}
+        <div class="tl-foot">
+          ${open}
+          ${isSync ? '' : `<button type="button" class="btn btn-sm ${undone ? '' : 'btn-primary'}" data-undo-change="${esc(target)}" ${busy ? 'disabled' : ''}>${undone ? 'Restore' : 'Undo'}</button>`}
+        </div>
+      </div>`;
+  }
+
+  function renderChanges() {
+    const st = ui.changes;
+    // An undo is shown through the change it applies to (struck through, with Restore), never as a row of its own.
+    const rows = st.raw.filter((e) => e.op !== 'undo');
+    const head = `
+      <div class="toolbar">
+        <div class="chips">
+          ${CHANGE_FILTERS.map((f) => `<button type="button" class="chip ${st.filter === f.id ? 'active' : ''}" data-chfilter="${esc(f.id)}">${esc(f.label)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">What changed in your CRM</div>
+        <div class="card-sub">Every write by Kaby, by you or by a sync. Undo puts a record back to how it was; it is refused if the record was edited since, never forced.</div>
+      </div>`;
+    let body = '';
+    if (st.error) {
+      body = '<div class="card empty">The change history lives in your Kybernos workspace. Open this CRM from Kybernos to see it.</div>';
+    } else if (!st.loaded) {
+      body = '<div class="card empty">Loading changes…</div>';
+    } else if (rows.length === 0) {
+      body = '<div class="card empty"><b>Nothing yet</b><br>Changes made by Kaby, by you or by a sync show up here, one by one, each with an Undo button.</div>';
+    } else {
+      body = `<div class="timeline">${rows.map(renderChangeRow).join('')}</div>` +
+        (st.hasMore ? `<div style="display:flex;justify-content:center;margin-top:14px"><button type="button" class="btn" id="changes-more" ${st.loading ? 'disabled' : ''}>${st.loading ? 'Loading…' : 'Show older changes'}</button></div>` : '');
+    }
+    return head + body;
+  }
 
   // Theme
   function initTheme() {
@@ -1654,6 +1813,11 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       ctaEl.textContent = '+ New contact';
       ctaEl.dataset.action = 'new-contact';
       view.innerHTML = renderInbox();
+    } else if (ui.page === 'changes') {
+      titleEl.textContent = 'Changes';
+      ctaEl.textContent = '↻ Refresh';
+      ctaEl.dataset.action = 'refresh-changes';
+      view.innerHTML = renderChanges();
     }
   }
 
@@ -1775,6 +1939,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       ui.editingCompany = false;
       document.getElementById('sidebar').classList.remove('open');
       render();
+      if (ui.page === 'changes') void loadChanges(false);
       return;
     }
 
@@ -1814,7 +1979,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     }
 
     if (e.target.id === 'primary-cta') {
-      if (e.target.dataset.action === 'new-company') openNewCompanyModal();
+      if (e.target.dataset.action === 'refresh-changes') void loadChanges(false);
+      else if (e.target.dataset.action === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
     }
@@ -1849,6 +2015,14 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
     const afilter = e.target.closest('[data-afilter]');
     if (afilter) { ui.activityFilter = afilter.dataset.afilter; render(); return; }
+
+    const chfilter = e.target.closest('[data-chfilter]');
+    if (chfilter) { ui.changes.filter = chfilter.dataset.chfilter; void loadChanges(false); return; }
+
+    const undoBtn = e.target.closest('[data-undo-change]');
+    if (undoBtn) { void undoChange(undoBtn.dataset.undoChange); return; }
+
+    if (e.target.id === 'changes-more') { void loadChanges(true); return; }
 
     const callBtn = e.target.closest('[data-kaby-call]');
     if (callBtn) {

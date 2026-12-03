@@ -12,9 +12,10 @@ export const CRM_CHUNK_NAME = 'kybernos:crm'
 export const CRM_CHUNK_ORDER = 142
 export const CRM_PROMPT = [
   'CRM tools (Kybernos): you share a live CRM database with the user\'s Kybernos CRM app.',
-  'Use crm_list_contacts and crm_list_companies to inspect contacts, stages, deal values, and accounts.',
-  'Use crm_upsert_contact to create or update a contact (name, email, phone, role, companyId, stage, dealValue, agent, needsAction).',
-  'Use crm_add_activity to log calls, SMS, emails, or internal notes on a contact or company timeline.'
+  'Read with crm_list_contacts, crm_list_companies and crm_list_activities (the calls, SMS, emails and notes on the timeline).',
+  'Write with crm_upsert_contact and crm_upsert_company (name, email, phone, role, companyId, stage, dealValue, agent, needsAction for a contact; name, domain, industry, size, location, arr for a company). They update the record they match (by id, then e-mail for a contact, domain or name for a company) instead of creating a new one, and the answer says so: tell the user when you updated a record rather than created one.',
+  'Use crm_add_activity to log a call, SMS, email or note, and crm_delete_contact to delete a contact (ask first unless the user already said to).',
+  'Every write is journaled with its author. crm_list_changes shows what changed (by you, the user or a sync); crm_undo_change puts one change back, and is refused rather than forced when the record has changed since.'
 ].join('\n')
 
 const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/
@@ -244,12 +245,15 @@ function diffCrm (before, after) {
   return changes
 }
 
+/** Names of the fields whose value differs between two versions of an entity. */
+const changedFields = (before, after) => Object.keys({ ...before, ...after }).filter((k) => stableJson(before[k]) !== stableJson(after[k]))
+
 function changeLabel (c) {
   const e = c.after || c.before
   const subject = typeof e.name === 'string' && e.name ? e.name : (typeof e.body === 'string' && e.body ? e.body.slice(0, 40) : c.entityId)
   let label = `${!c.before ? 'Created' : !c.after ? 'Deleted' : 'Updated'} ${c.kind} “${subject}”`
   if (c.before && c.after) {
-    const fields = Object.keys({ ...c.before, ...c.after }).filter((k) => stableJson(c.before[k]) !== stableJson(c.after[k]))
+    const fields = changedFields(c.before, c.after)
     if (fields.length > 0) label += ': ' + fields.slice(0, 4).join(', ') + (fields.length > 4 ? ', …' : '')
   }
   return label.slice(0, 160)
@@ -425,7 +429,8 @@ export function createContact (filePath, input, opts) {
     data.contacts.unshift(contact)
   }
   const entry = commitCrm(filePath, snap, data, { op: 'create_contact', kind: 'contact', id: contact.id }, opts)
-  return { ok: true, contact, data, changeId: entry ? entry.id : null }
+  // `replaced`: the id already existed and the whole record was overwritten by the input (the journal holds the old one).
+  return { ok: true, contact, data, replaced: existing >= 0, changeId: entry ? entry.id : null }
 }
 
 export function updateContact (filePath, id, patch, opts) {
@@ -443,31 +448,40 @@ export function updateContact (filePath, id, patch, opts) {
   return { ok: true, contact: merged, data, changeId: entry ? entry.id : null }
 }
 
+/**
+ * Creates a contact, or updates the one it matches: by `id`, else by e-mail (case-insensitive). The answer says which, so a caller never merges silently:
+ * `created`, `matchedBy` ('id' | 'email' | null), `merged` (true when an e-mail, not an id, found the existing contact) and `changed` (the fields that differ).
+ */
 export function upsertContact (filePath, input, opts) {
   if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   let idx = -1
+  let matchedBy = null
   if (typeof input.id === 'string' && ID_RE.test(input.id.trim())) {
     idx = data.contacts.findIndex((c) => c.id === input.id.trim())
+    if (idx >= 0) matchedBy = 'id'
   }
   if (idx < 0 && typeof input.email === 'string' && input.email.trim() !== '') {
     const targetEmail = input.email.trim().toLowerCase()
     idx = data.contacts.findIndex((c) => c.email.toLowerCase() === targetEmail)
+    if (idx >= 0) matchedBy = 'email'
   }
   if (idx >= 0) {
     const keptId = data.contacts[idx].id
-    const merged = normalizeContact({ ...data.contacts[idx], ...input, id: keptId }, keptId)
+    const before = data.contacts[idx]
+    // Found by e-mail: the two addresses are equal ignoring case, so the stored spelling stays (the match key is never an edit).
+    const merged = normalizeContact({ ...before, ...input, ...(matchedBy === 'email' ? { email: before.email } : {}), id: keptId }, keptId)
     if (!merged) return { ok: false, error: 'invalid_contact' }
     data.contacts[idx] = merged
     const entry = commitCrm(filePath, snap, data, { op: 'upsert_contact', kind: 'contact', id: keptId }, opts)
-    return { ok: true, created: false, contact: merged, data, changeId: entry ? entry.id : null }
+    return { ok: true, created: false, matchedBy, merged: matchedBy === 'email', changed: changedFields(before, merged), contact: merged, data, changeId: entry ? entry.id : null }
   }
   const created = normalizeContact(input)
   if (!created) return { ok: false, error: 'invalid_contact' }
   data.contacts.unshift(created)
   const entry = commitCrm(filePath, snap, data, { op: 'upsert_contact', kind: 'contact', id: created.id }, opts)
-  return { ok: true, created: true, contact: created, data, changeId: entry ? entry.id : null }
+  return { ok: true, created: true, matchedBy: null, merged: false, changed: [], contact: created, data, changeId: entry ? entry.id : null }
 }
 
 export function deleteContact (filePath, id, opts) {
@@ -494,7 +508,7 @@ export function createCompany (filePath, input, opts) {
     data.companies.unshift(company)
   }
   const entry = commitCrm(filePath, snap, data, { op: 'create_company', kind: 'company', id: company.id }, opts)
-  return { ok: true, company, data, changeId: entry ? entry.id : null }
+  return { ok: true, company, data, replaced: existing >= 0, changeId: entry ? entry.id : null }
 }
 
 export function updateCompany (filePath, id, patch, opts) {
@@ -510,6 +524,48 @@ export function updateCompany (filePath, id, patch, opts) {
   data.companies[idx] = merged
   const entry = commitCrm(filePath, snap, data, { op: 'update_company', kind: 'company', id: cleanId }, opts)
   return { ok: true, company: merged, data, changeId: entry ? entry.id : null }
+}
+
+/**
+ * Creates a company, or updates the one it matches: by `id`, else by domain, else by name (both case-insensitive, blank never matches). The answer
+ * says which (`created`, `matchedBy`: 'id' | 'domain' | 'name' | null, `changed`), so a caller never merges silently.
+ */
+export function upsertCompany (filePath, input, opts) {
+  if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
+  const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
+  const same = (a, b) => a !== '' && a.toLowerCase() === b.toLowerCase()
+  let idx = -1
+  let matchedBy = null
+  if (typeof input.id === 'string' && ID_RE.test(input.id.trim())) {
+    idx = data.companies.findIndex((c) => c.id === input.id.trim())
+    if (idx >= 0) matchedBy = 'id'
+  }
+  const domain = cleanStr(input.domain, 160)
+  if (idx < 0 && domain !== '') {
+    idx = data.companies.findIndex((c) => same(c.domain, domain))
+    if (idx >= 0) matchedBy = 'domain'
+  }
+  const name = cleanStr(input.name, 120)
+  if (idx < 0 && name !== '') {
+    idx = data.companies.findIndex((c) => same(c.name, name))
+    if (idx >= 0) matchedBy = 'name'
+  }
+  if (idx >= 0) {
+    const keptId = data.companies[idx].id
+    const before = data.companies[idx]
+    // Found by domain or name: that key is equal ignoring case, so the stored spelling stays (the match key is never an edit).
+    const merged = normalizeCompany({ ...before, ...input, ...(matchedBy === 'domain' ? { domain: before.domain } : {}), ...(matchedBy === 'name' ? { name: before.name } : {}), id: keptId }, keptId)
+    if (!merged) return { ok: false, error: 'invalid_company' }
+    data.companies[idx] = merged
+    const entry = commitCrm(filePath, snap, data, { op: 'upsert_company', kind: 'company', id: keptId }, opts)
+    return { ok: true, created: false, matchedBy, changed: changedFields(before, merged), company: merged, data, changeId: entry ? entry.id : null }
+  }
+  const created = normalizeCompany(input)
+  if (!created) return { ok: false, error: 'invalid_company' }
+  data.companies.unshift(created)
+  const entry = commitCrm(filePath, snap, data, { op: 'upsert_company', kind: 'company', id: created.id }, opts)
+  return { ok: true, created: true, matchedBy: null, changed: [], company: created, data, changeId: entry ? entry.id : null }
 }
 
 export function addActivity (filePath, input, opts) {
@@ -851,6 +907,8 @@ export async function syncAssetEventsToCrm (filePath, options = {}) {
 
 // ── Pure HTTP Handler ────────────────────────────────────────────────────────
 
+const UNDO_STATUS = Object.freeze({ invalid_id: 400, entry_not_found: 404, not_undoable: 409, already_undone: 409, changed_since: 409, corrupt_entry: 409 })
+
 /**
  * Pure HTTP handler for:
  *   GET    /kybernos/crm/data
@@ -861,6 +919,8 @@ export async function syncAssetEventsToCrm (filePath, options = {}) {
  *   PATCH  /kybernos/crm/companies/:id
  *   POST   /kybernos/crm/activities
  *   PATCH  /kybernos/crm/activities/:id
+ *   GET    /kybernos/crm/journal           ?limit &offset &kind &entityId &author  (the change journal, newest first; `opts.query` carries them)
+ *   POST   /kybernos/crm/journal/:id/undo  (puts one change back; 404 unknown, 409 not undoable / already undone / changed since)
  */
 export function handleCrmRequest (filePath, method, pathname, body, opts) {
   const m = String(method || 'GET').toUpperCase()
@@ -931,12 +991,44 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
     return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
   }
 
+  if (path === '/kybernos/crm/journal') {
+    if (m !== 'GET') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    const q = isPlain(opts) && isPlain(opts.query) ? opts.query : {}
+    const pick = (k) => (typeof q[k] === 'string' && q[k] !== '' ? { [k]: q[k] } : {})
+    return { status: 200, body: listJournal(filePath, { ...pick('limit'), ...pick('offset'), ...pick('kind'), ...pick('entityId'), ...pick('author') }) }
+  }
+
+  const undoMatch = /^\/kybernos\/crm\/journal\/([^/]+)\/undo$/.exec(path)
+  if (undoMatch) {
+    if (m !== 'POST') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    let id = ''
+    try { id = decodeURIComponent(undoMatch[1]) } catch (e) { return { status: 400, body: { ok: false, error: 'invalid_id' } } }
+    const res = undoEntry(filePath, id, opts)
+    if (res.ok) return { status: 200, body: res }
+    return { status: UNDO_STATUS[res.error] || 400, body: res }
+  }
+
   return { status: 404, body: { ok: false, error: 'not_found' } }
 }
 
 // ── Kaby Agent Tools ─────────────────────────────────────────────────────────
 
 const TEXT = (text) => [{ type: 'text', text }]
+
+const RENDER = { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+
+const UNDO_WORDS = Object.freeze({
+  invalid_id: 'That is not a change id: take one from crm_list_changes.',
+  entry_not_found: 'No change has that id (the journal keeps the newest 1000).',
+  not_undoable: 'A sync run cannot be undone: the next sync would bring its events back.',
+  already_undone: 'That change was already undone. To put it back, undo the undo entry that crm_list_changes shows.',
+  changed_since: 'Not undone: the record was changed after this change, and undoing would overwrite that. Tell the user and ask what they want.',
+  corrupt_entry: 'Not undone: the journal entry is damaged.'
+})
+
+const undoHint = (changeId) => (changeId ? ` Undo with crm_undo_change ${changeId}.` : '')
+const whenOf = (iso) => String(iso || '').slice(0, 16).replace('T', ' ')
+const cut = (v, n) => { const t = String(v == null ? '' : v); return t.length > n ? t.slice(0, n - 1) + '…' : t }
 
 export function crmToolDefinitions (filePath) {
   return [
@@ -967,11 +1059,11 @@ export function crmToolDefinitions (filePath) {
         const lines = contacts.map((c) => `• ${c.name} (${c.id}) — ${c.stage}, $${c.dealValue}, ${c.email || 'no email'}${coMap.get(c.companyId) ? ', ' + coMap.get(c.companyId) : ''}`)
         return { ok: true, contacts, text: `CRM contacts (${contacts.length}):\n` + lines.join('\n') }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: RENDER
     },
     {
       name: 'crm_upsert_contact',
-      description: 'Create or update a contact in the shared Kybernos CRM store. Matches existing contacts by id or email.',
+      description: 'Create or update a contact in the shared Kybernos CRM store. It updates the existing contact it matches (by id, else by e-mail) instead of creating a duplicate, and the answer says which it did (created, or updated and matched by id or e-mail) and which fields changed: tell the user when you updated an existing contact. To change one field of a contact, give its id and only that field.',
       parameters: {
         type: 'object',
         properties: {
@@ -990,10 +1082,32 @@ export function crmToolDefinitions (filePath) {
       execute: async (args) => {
         const res = upsertContact(filePath, args || {}, { author: 'kaby' })
         if (!res.ok) return { ok: false, error: res.error, text: 'Could not save CRM contact: ' + res.error }
-        const verb = res.created ? 'Created' : 'Updated'
-        return { ok: true, created: res.created, contact: res.contact, text: `${verb} CRM contact “${res.contact.name}” (id: ${res.contact.id}, stage: ${res.contact.stage}, deal: $${res.contact.dealValue}).` }
+        const c = res.contact
+        if (res.created) {
+          return { ok: true, created: true, contact: c, changeId: res.changeId, text: `Created CRM contact “${c.name}” (id: ${c.id}, stage: ${c.stage}, deal: $${c.dealValue}).` + undoHint(res.changeId) }
+        }
+        const how = res.matchedBy === 'email' ? `an existing contact with the same e-mail (${c.email}), NOT a new one` : 'the existing contact with that id'
+        const what = res.changed.length > 0 ? `changed: ${res.changed.join(', ')}` : 'nothing changed'
+        return { ok: true, created: false, matchedBy: res.matchedBy, merged: res.merged, changed: res.changed, contact: c, changeId: res.changeId, text: `Updated ${how}: “${c.name}” (id: ${c.id}); ${what}.` + undoHint(res.changeId) }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: RENDER
+    },
+    {
+      name: 'crm_delete_contact',
+      description: 'Delete a contact from the CRM. Ask the user first unless they already said to delete it. The contact\'s calls, SMS, emails and notes stay on the timeline. It is journaled and can be undone with crm_undo_change.',
+      parameters: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'Contact id (e.g. ct_1), from crm_list_contacts.' }
+        }
+      },
+      execute: async (args) => {
+        const res = deleteContact(filePath, args && args.id, { author: 'kaby' })
+        if (!res.ok) return { ok: false, error: res.error, text: 'Could not delete CRM contact: ' + res.error }
+        return { ok: true, removed: res.removed, changeId: res.changeId, text: `Deleted CRM contact “${res.removed.name}” (id: ${res.removed.id}); its activities stay on the timeline.` + undoHint(res.changeId) }
+      },
+      output: RENDER
     },
     {
       name: 'crm_list_companies',
@@ -1015,7 +1129,68 @@ export function crmToolDefinitions (filePath) {
         const lines = companies.map((co) => `• ${co.name} (${co.id}) — ${co.industry}, ${co.domain || 'no domain'}, ARR $${co.arr}`)
         return { ok: true, companies, text: `CRM companies (${companies.length}):\n` + lines.join('\n') }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: RENDER
+    },
+    {
+      name: 'crm_upsert_company',
+      description: 'Create or update a company in the shared Kybernos CRM store. It updates the existing company it matches (by id, else by domain, else by name) instead of creating a duplicate, and the answer says which it did and which fields changed: tell the user when you updated an existing company. To change one field, give the id and only that field.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Existing company id to update.' },
+          name: { type: 'string', description: 'Company name (required to create a company).' },
+          domain: { type: 'string', description: 'Web domain, e.g. apexlogistics.com.' },
+          industry: { type: 'string', description: 'Industry or sector.' },
+          workspaceLine: { type: 'string', description: 'Main phone line of the company.' },
+          size: { type: 'string', description: 'Size, e.g. “45 people”.' },
+          location: { type: 'string', description: 'City or region.' },
+          arr: { type: 'number', description: 'Annual recurring revenue in USD.' }
+        }
+      },
+      execute: async (args) => {
+        const res = upsertCompany(filePath, args || {}, { author: 'kaby' })
+        if (!res.ok) return { ok: false, error: res.error, text: 'Could not save CRM company: ' + res.error }
+        const co = res.company
+        if (res.created) return { ok: true, created: true, company: co, changeId: res.changeId, text: `Created CRM company “${co.name}” (id: ${co.id}).` + undoHint(res.changeId) }
+        const what = res.changed.length > 0 ? `changed: ${res.changed.join(', ')}` : 'nothing changed'
+        return { ok: true, created: false, matchedBy: res.matchedBy, changed: res.changed, company: co, changeId: res.changeId, text: `Updated the existing company matched by ${res.matchedBy}, NOT a new one: “${co.name}” (id: ${co.id}); ${what}.` + undoHint(res.changeId) }
+      },
+      output: RENDER
+    },
+    {
+      name: 'crm_list_activities',
+      description: 'List the calls, SMS, emails, tasks and notes on the CRM timeline, newest first. Filter by contact, company, type, or only those that still need the user\'s review. Bodies are cut at 500 characters.',
+      parameters: {
+        type: 'object',
+        properties: {
+          contactId: { type: 'string', description: 'Only this contact\'s activities.' },
+          companyId: { type: 'string', description: 'Only this company\'s activities.' },
+          type: { type: 'string', enum: ['call', 'sms', 'email', 'task', 'note'], description: 'Only this type.' },
+          unhandled: { type: 'boolean', description: 'true: only what the user still has to review (the Inbox). false: only what is handled.' },
+          query: { type: 'string', description: 'Optional case-insensitive substring match against subject, body, summary or address.' },
+          limit: { type: 'number', description: 'How many to return (default 20, at most 100).' }
+        }
+      },
+      execute: async (args) => {
+        const a = isPlain(args) ? args : {}
+        const data = readCrmData(filePath)
+        const names = new Map(data.contacts.map((c) => [c.id, c.name]))
+        const q = typeof a.query === 'string' ? a.query.trim().toLowerCase() : ''
+        const limit = clampInt(a.limit, 1, 100, 20)
+        const time = (x) => Date.parse(x.createdAt) || 0
+        const all = data.activities.filter((x) =>
+          (typeof a.contactId !== 'string' || a.contactId === '' || x.contactId === a.contactId.trim()) &&
+          (typeof a.companyId !== 'string' || a.companyId === '' || x.companyId === a.companyId.trim()) &&
+          (typeof a.type !== 'string' || a.type === '' || x.type === a.type) &&
+          (typeof a.unhandled !== 'boolean' || x.unhandled === a.unhandled) &&
+          (!q || [x.subject, x.body, x.summary, x.remoteAddress].join(' ').toLowerCase().includes(q))
+        ).sort((x, y) => time(y) - time(x))
+        const activities = all.slice(0, limit).map((x) => ({ ...x, body: cut(x.body, 500) }))
+        if (activities.length === 0) return { ok: true, activities: [], total: 0, text: 'No matching CRM activities found.' }
+        const lines = activities.map((x) => `• ${x.id} · ${whenOf(x.createdAt)} · ${x.type} ${x.direction} · ${names.get(x.contactId) || (x.remoteAddress ? x.remoteAddress : 'no contact')} — ${cut(x.subject || x.body, 100)}${x.unhandled ? ' [needs review]' : ''}`)
+        return { ok: true, activities, total: all.length, text: `CRM activities (${activities.length} of ${all.length}):\n` + lines.join('\n') }
+      },
+      output: RENDER
     },
     {
       name: 'crm_add_activity',
@@ -1027,18 +1202,63 @@ export function crmToolDefinitions (filePath) {
           contactId: { type: 'string', description: 'Contact id (e.g. ct_1).' },
           companyId: { type: 'string', description: 'Company id (optional if contactId is given).' },
           type: { type: 'string', enum: ['call', 'sms', 'email', 'note'], description: 'Activity channel/type.' },
-          direction: { type: 'string', description: 'Inbound, Outbound, or Internal.' },
+          direction: { type: 'string', enum: ['Inbound', 'Outbound', 'Internal'], description: 'Inbound: the contact reached out to us. Outbound: we reached out to them. Internal: a note for the team. Defaults to Internal for a note, Outbound otherwise.' },
           body: { type: 'string', description: 'Activity details or message summary.' },
           summary: { type: 'string', description: 'Optional Kaby summary or draft note.' },
-          unhandled: { type: 'boolean', description: 'Whether this activity requires user review in Inbox.' }
+          unhandled: { type: 'boolean', description: 'true only for an inbound message the user still has to answer or review: it raises the contact\'s needs-action flag and shows in the Inbox. false (the default) for anything already dealt with, notes included.' }
         }
       },
       execute: async (args) => {
         const res = addActivity(filePath, args || {}, { author: 'kaby' })
         if (!res.ok) return { ok: false, error: res.error, text: 'Could not log CRM activity: ' + res.error }
-        return { ok: true, activity: res.activity, text: `Logged ${res.activity.type} activity (${res.activity.id}) on the CRM timeline.` }
+        return { ok: true, activity: res.activity, changeId: res.changeId, text: `Logged ${res.activity.type} activity (${res.activity.id}) on the CRM timeline.` + undoHint(res.changeId) }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: RENDER
+    },
+    {
+      name: 'crm_list_changes',
+      description: 'List the latest changes made to the CRM, newest first: by you (kaby), by the user (person) or by a sync. Each has an id that crm_undo_change takes. Use it to answer “what did you change?” and to find the change to undo.',
+      parameters: {
+        type: 'object',
+        properties: {
+          limit: { type: 'number', description: 'How many to return (default 10, at most 50).' },
+          kind: { type: 'string', enum: ['contact', 'company', 'activity', 'sync'], description: 'Only changes to this kind of record.' },
+          entityId: { type: 'string', description: 'Only changes that touched this record id (e.g. ct_1).' },
+          author: { type: 'string', enum: ['kaby', 'person', 'sync'], description: 'Only changes by this author.' },
+          includeValues: { type: 'boolean', description: 'Also return the record before and after each change (default false).' }
+        }
+      },
+      execute: async (args) => {
+        const a = isPlain(args) ? args : {}
+        const res = listJournal(filePath, { limit: clampInt(a.limit, 1, 50, 10), kind: a.kind, entityId: a.entityId, author: a.author })
+        const entries = res.entries.map((e) => {
+          const out = { id: e.id, at: e.at, author: e.author, op: e.op, kind: e.kind, entityId: e.entityId, label: e.label, undoneBy: e.undoneBy }
+          if (a.includeValues === true) { out.before = e.before; out.after = e.after }
+          return out
+        })
+        if (entries.length === 0) return { ok: true, entries: [], total: res.total, text: 'No changes recorded.' }
+        const lines = entries.map((e) => `• ${e.id} · ${whenOf(e.at)} · ${e.author} — ${e.label}${e.undoneBy ? ` (undone by ${e.undoneBy})` : ''}`)
+        return { ok: true, entries, total: res.total, text: `CRM changes (${entries.length} of ${res.total}, newest first):\n` + lines.join('\n') }
+      },
+      output: RENDER
+    },
+    {
+      name: 'crm_undo_change',
+      description: 'Undo one change to the CRM, by the change id from crm_list_changes or from the answer of a write. The record goes back to what it was before that change (a created record is removed, a deleted one comes back). It is refused, never forced, when the record has been changed since, or when the change was already undone; then tell the user. The undo is itself a change and can be undone.',
+      parameters: {
+        type: 'object',
+        required: ['changeId'],
+        properties: {
+          changeId: { type: 'string', description: 'The change id, e.g. chg_1a2b3c4d5e.' }
+        }
+      },
+      execute: async (args) => {
+        const res = undoEntry(filePath, args && args.changeId, { author: 'kaby' })
+        if (!res.ok) return { ok: false, error: res.error, text: UNDO_WORDS[res.error] || 'Could not undo that change: ' + res.error }
+        const skipped = res.skipped.length > 0 ? ` Left alone because they changed since: ${res.skipped.map((x) => `${x.kind} ${x.entityId}`).join(', ')}.` : ''
+        return { ok: true, undone: res.undone, changeId: res.changeId, skipped: res.skipped, text: `Undid change ${res.undone}.` + skipped + (res.changeId ? ` To put it back, undo ${res.changeId}.` : '') }
+      },
+      output: RENDER
     }
   ]
 }

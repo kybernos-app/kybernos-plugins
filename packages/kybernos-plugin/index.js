@@ -13276,7 +13276,7 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
-      // ── Shared CRM store: GET /kybernos/crm/data, POST /kybernos/crm/sync-assets, POST/PATCH/DELETE contacts, companies, activities ──
+      // ── Shared CRM store: GET /kybernos/crm/data, POST /kybernos/crm/sync-assets, POST/PATCH/DELETE contacts, companies, activities, GET /kybernos/crm/journal, POST /kybernos/crm/journal/:id/undo ──
       const kbCrmHandler = async (req, res) => {
         if (req.method !== 'GET') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -13355,7 +13355,7 @@ function boot(ctx) {
             }
           }
 
-          const answer = handleCrmRequest(filePath, req.method, pathname, body, { author: 'person' })
+          const answer = handleCrmRequest(filePath, req.method, pathname, body, { author: 'person', query: Object.fromEntries(parsedUrl.searchParams) })
           sendJson(res, answer.status, answer.body)
         } catch (e) {
           try { console.error('[kybers] crm route:', errText(e)) } catch (e2) { /* console unavailable */ }
@@ -13371,6 +13371,8 @@ function boot(ctx) {
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/companies', handler: kbCrmHandler }), 'kybernos: route crm company item')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/activities', handler: kbCrmHandler }), 'kybernos: route crm activities')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/activities', handler: kbCrmHandler }), 'kybernos: route crm activity item')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/journal', handler: kbCrmHandler }), 'kybernos: route crm journal')
+      ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/journal', handler: kbCrmHandler }), 'kybernos: route crm journal undo')
       // ── An automation published to this computer from the person's laptop: POST /kybernos/tasks/apply ───────────────────────────────────
       // Only the computer's own reporter calls it, on the loopback, with the token it keeps in <dsh home>/kybernos/apply-token (0600, made by the reporter:
       // a laptop has no such file, so the route refuses everything there). The same origin rule as the other task routes; the signed browser session is not

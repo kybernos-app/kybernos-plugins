@@ -23,6 +23,7 @@ import {
   updateActivity,
   updateCompany,
   updateContact,
+  upsertCompany,
   upsertContact
 } from './crm-store.mjs'
 
@@ -378,4 +379,313 @@ test('the journal sits beside the data file and its path follows the data file n
     createContact(file, { name: 'A B' }, { author: 'person' })
     assert.deepEqual(readdirSync(dir).sort(), ['crm.journal.jsonl', 'crm.json'])
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// ── Tools, routes and the merge report (the journal exposed) ──────────────────────────────────────────────────────
+
+const toolsOf = (file) => Object.fromEntries(crmToolDefinitions(file).map((d) => [d.name, d]))
+const contactOf = (file, id) => readCrmData(file).contacts.find((c) => c.id === id)
+
+test('an upsert says whether it created, which way it found the existing contact, and what changed: never a silent merge', () => {
+  const t = fresh()
+  try {
+    const byEmail = upsertContact(t.file, { name: 'Claire B', email: 'CLAIRE@apexlogistics.com', phone: '+1 000' }, { author: 'kaby' })
+    assert.deepEqual([byEmail.created, byEmail.matchedBy, byEmail.merged], [false, 'email', true])
+    assert.deepEqual(byEmail.changed.sort(), ['name', 'phone'], 'the e-mail that matched is not an edit: its stored spelling stays')
+    assert.equal(byEmail.contact.email, 'claire@apexlogistics.com')
+    assert.equal(byEmail.contact.id, 'ct_1')
+    assert.equal(readCrmData(t.file).contacts.filter((c) => c.email.toLowerCase() === 'claire@apexlogistics.com').length, 1, 'no duplicate')
+    assert.equal(last(t.file).id, byEmail.changeId, 'the journal holds what it overwrote')
+    assert.equal(last(t.file).before.name, 'Claire Bennett')
+
+    const byId = upsertContact(t.file, { id: 'ct_2', role: 'CTO' }, { author: 'kaby' })
+    assert.deepEqual([byId.created, byId.matchedBy, byId.merged, byId.changed], [false, 'id', false, ['role']])
+
+    // An id nobody has, an e-mail somebody has: found by e-mail, and said so.
+    const stray = upsertContact(t.file, { id: 'ct_nope', email: 'liam@nordiccloud.net', stage: 'Proposal' }, { author: 'kaby' })
+    assert.deepEqual([stray.matchedBy, stray.merged, stray.contact.id], ['email', true, 'ct_6'])
+
+    const noop = upsertContact(t.file, { id: 'ct_2', role: 'CTO' }, { author: 'kaby' })
+    assert.deepEqual([noop.created, noop.changed, noop.changeId], [false, [], null])
+
+    const created = upsertContact(t.file, { name: 'Elena Vance', email: 'elena@vance.io' }, { author: 'kaby' })
+    assert.deepEqual([created.created, created.matchedBy, created.merged, created.changed], [true, null, false, []])
+
+    // The plain create route overwrites a known id as before, and now says so.
+    assert.equal(createContact(t.file, { id: 'ct_2', name: 'Replaced' }, { author: 'person' }).replaced, true)
+    assert.equal(createContact(t.file, { name: 'Brand New' }, { author: 'person' }).replaced, false)
+    assert.equal(createCompany(t.file, { id: 'co_apex', name: 'Apex 2' }, { author: 'person' }).replaced, true)
+  } finally { t.done() }
+})
+
+test('upsertCompany matches by id, then domain, then name (blank never matches), says which, and is journaled and undone', () => {
+  const t = fresh()
+  try {
+    const bytes0 = t.bytes()
+    const byDomain = upsertCompany(t.file, { domain: 'ApexLogistics.COM', size: '300 people' }, { author: 'kaby' })
+    assert.deepEqual([byDomain.created, byDomain.matchedBy, byDomain.company.id, byDomain.changed], [false, 'domain', 'co_apex', ['size']])
+    assert.equal(byDomain.company.domain, 'apexlogistics.com', 'the domain that matched is not an edit')
+    const byName = upsertCompany(t.file, { name: '  nordic CLOUD ', industry: 'Cloud' }, { author: 'kaby' })
+    assert.deepEqual([byName.matchedBy, byName.company.id, byName.changed], ['name', 'co_nordic', ['industry']])
+    assert.equal(byName.company.name, 'Nordic Cloud', 'the name that matched is not an edit')
+    const byId = upsertCompany(t.file, { id: 'co_helios', arr: 1 }, { author: 'kaby' })
+    assert.deepEqual([byId.matchedBy, byId.changed], ['id', ['arr']])
+    assert.equal(last(t.file).author, 'kaby')
+    assert.equal(last(t.file).op, 'upsert_company')
+
+    // A blank domain does not match a company that has none; a company with no name cannot be created.
+    createCompany(t.file, { name: 'No Domain Inc' }, { author: 'person' })
+    const blank = upsertCompany(t.file, { name: 'Another One', domain: '' }, { author: 'kaby' })
+    assert.deepEqual([blank.created, blank.matchedBy], [true, null])
+    assert.equal(upsertCompany(t.file, { domain: 'orphan.io' }, { author: 'kaby' }).error, 'invalid_company')
+    assert.equal(upsertCompany(t.file, null, { author: 'kaby' }).error, 'invalid_payload')
+    assert.equal(upsertCompany(t.file, 'x', { author: 'kaby' }).error, 'invalid_payload')
+
+    // Every change of this test undone, newest first (the unwinding order): the data file is back byte for byte.
+    const journaled = listJournal(t.file, { limit: 200 }).entries.filter((e) => e.op !== 'undo')
+    assert.equal(journaled.length, 5)
+    for (const e of journaled) assert.equal(undoEntry(t.file, e.id).ok, true, e.op)
+    assert.equal(t.bytes(), bytes0)
+  } finally { t.done() }
+})
+
+test('the Kaby tool set: delete, company upsert, activities, changes and undo, through the real tools on a throw-away file', async () => {
+  const t = fresh()
+  try {
+    const tools = toolsOf(t.file)
+    assert.deepEqual(Object.keys(tools).sort(), [
+      'crm_add_activity', 'crm_delete_contact', 'crm_list_activities', 'crm_list_changes', 'crm_list_companies',
+      'crm_list_contacts', 'crm_undo_change', 'crm_upsert_company', 'crm_upsert_contact'
+    ])
+    for (const d of Object.values(tools)) {
+      assert.ok(d.description.length > 20 && d.parameters.type === 'object' && typeof d.execute === 'function' && typeof d.output.render === 'function', d.name)
+    }
+    assert.deepEqual(tools.crm_delete_contact.parameters.required, ['id'])
+    assert.deepEqual(tools.crm_undo_change.parameters.required, ['changeId'])
+    assert.match(tools.crm_add_activity.parameters.properties.direction.description, /Inbound.*Outbound.*Internal/)
+    assert.match(tools.crm_add_activity.parameters.properties.unhandled.description, /Inbox/)
+
+    // Delete: journaled as kaby, the timeline stays, undo brings the contact back byte for byte.
+    const bytes0 = t.bytes()
+    const activitiesBefore = readCrmData(t.file).activities.length
+    const del = await tools.crm_delete_contact.execute({ id: 'ct_3' })
+    assert.equal(del.ok, true)
+    assert.equal(contactOf(t.file, 'ct_3'), undefined)
+    assert.equal(readCrmData(t.file).activities.length, activitiesBefore)
+    assert.match(del.text, new RegExp('crm_undo_change ' + del.changeId))
+    assert.equal(last(t.file).author, 'kaby')
+    assert.equal(last(t.file).op, 'delete_contact')
+    assert.equal((await tools.crm_delete_contact.execute({ id: 'ct_3' })).error, 'not_found')
+    assert.equal((await tools.crm_delete_contact.execute({})).error, 'invalid_id')
+    assert.equal((await tools.crm_delete_contact.execute(null)).error, 'invalid_id')
+    assert.equal((await tools.crm_delete_contact.execute({ id: '../etc' })).error, 'invalid_id')
+
+    const undone = await tools.crm_undo_change.execute({ changeId: del.changeId })
+    assert.equal(undone.ok, true)
+    assert.equal(t.bytes(), bytes0)
+    assert.equal(last(t.file).author, 'kaby')
+    assert.equal(last(t.file).op, 'undo')
+    const again = await tools.crm_undo_change.execute({ changeId: del.changeId })
+    assert.deepEqual([again.ok, again.error], [false, 'already_undone'])
+    assert.match(again.text, /already undone/)
+
+    // Refusals say a plain sentence and change nothing.
+    const bytes1 = t.bytes()
+    assert.match((await tools.crm_undo_change.execute({ changeId: 'chg_nope' })).text, /No change has that id/)
+    assert.match((await tools.crm_undo_change.execute({ changeId: '../x' })).text, /not a change id/)
+    assert.match((await tools.crm_undo_change.execute({})).text, /not a change id/)
+    assert.match((await tools.crm_undo_change.execute(undefined)).text, /not a change id/)
+    const first = await tools.crm_upsert_contact.execute({ id: 'ct_2', stage: 'Proposal' })
+    await tools.crm_upsert_contact.execute({ id: 'ct_2', stage: 'Customer' })
+    const stale = await tools.crm_undo_change.execute({ changeId: first.changeId })
+    assert.deepEqual([stale.ok, stale.error], [false, 'changed_since'])
+    assert.match(stale.text, /Tell the user/)
+    assert.equal(contactOf(t.file, 'ct_2').stage, 'Customer')
+    assert.notEqual(t.bytes(), bytes1) // (the two upserts above did change it)
+
+    // The upsert answers say what happened.
+    const viaMail = await tools.crm_upsert_contact.execute({ name: 'Sofia A.', email: 'SOFIA@apexlogistics.com' })
+    assert.equal(viaMail.created, false)
+    assert.equal(viaMail.merged, true)
+    assert.match(viaMail.text, /NOT a new one/)
+    assert.match(viaMail.text, /changed: name/)
+    const fresh1 = await tools.crm_upsert_contact.execute({ name: 'Elena Vance', email: 'elena@vance.io' })
+    assert.equal(fresh1.created, true)
+    assert.match(fresh1.text, /^Created CRM contact/)
+    const nothing = await tools.crm_upsert_contact.execute({ id: 'ct_2', stage: 'Customer' })
+    assert.match(nothing.text, /nothing changed/)
+    assert.equal(nothing.changeId, null)
+    assert.doesNotMatch(nothing.text, /Undo with/)
+
+    // Companies.
+    const co = await tools.crm_upsert_company.execute({ name: 'Vance Systems', industry: 'Robotics' })
+    assert.equal(co.created, true)
+    const co2 = await tools.crm_upsert_company.execute({ name: 'vance systems', size: '10 people' })
+    assert.equal(co2.created, false)
+    assert.equal(co2.matchedBy, 'name')
+    assert.match(co2.text, /NOT a new one/)
+    assert.equal(readCrmData(t.file).companies.filter((c) => c.name === 'Vance Systems').length, 1)
+    assert.equal((await tools.crm_upsert_company.execute({})).error, 'invalid_company')
+    assert.equal((await tools.crm_upsert_company.execute(null)).error, 'invalid_company')
+    assert.equal(last(t.file).author, 'kaby')
+  } finally { t.done() }
+})
+
+test('crm_list_activities filters, orders newest first, caps and cuts, and never throws on hostile arguments', async () => {
+  const t = fresh()
+  try {
+    const tools = toolsOf(t.file)
+    const all = await tools.crm_list_activities.execute({})
+    assert.equal(all.ok, true)
+    assert.equal(all.total, 13)
+    assert.equal(all.activities.length, 13)
+    const times = all.activities.map((a) => Date.parse(a.createdAt))
+    assert.deepEqual([...times].sort((a, b) => b - a), times, 'newest first')
+
+    const mine = await tools.crm_list_activities.execute({ contactId: 'ct_1' })
+    assert.ok(mine.activities.length >= 3 && mine.activities.every((a) => a.contactId === 'ct_1'))
+    const calls = await tools.crm_list_activities.execute({ type: 'call' })
+    assert.ok(calls.activities.every((a) => a.type === 'call'))
+    const inbox = await tools.crm_list_activities.execute({ unhandled: true })
+    assert.deepEqual(inbox.activities.map((a) => a.id).sort(), ['act_1', 'act_2', 'act_3'])
+    assert.match(inbox.text, /\[needs review\]/)
+    const handled = await tools.crm_list_activities.execute({ unhandled: false })
+    assert.equal(handled.total, 10)
+    assert.equal((await tools.crm_list_activities.execute({ companyId: 'co_nordic' })).activities.every((a) => a.companyId === 'co_nordic'), true)
+    assert.equal((await tools.crm_list_activities.execute({ query: 'SOC 2' })).activities[0].id, 'act_1')
+    assert.equal((await tools.crm_list_activities.execute({ limit: 2 })).activities.length, 2)
+    assert.equal((await tools.crm_list_activities.execute({ limit: 2 })).total, 13)
+    assert.equal((await tools.crm_list_activities.execute({ contactId: 'nobody' })).text, 'No matching CRM activities found.')
+
+    // Hostile arguments: wrong types and out-of-range numbers are ignored or clamped, never an exception.
+    for (const args of [null, undefined, 'x', 5, [], { limit: -5 }, { limit: 1e9 }, { limit: 'many' }, { type: 5 }, { unhandled: 'yes' }, { contactId: { $ne: 1 } }, { query: 7 }]) {
+      const r = await tools.crm_list_activities.execute(args)
+      assert.equal(r.ok, true, JSON.stringify(args))
+    }
+    assert.equal((await tools.crm_list_activities.execute({ limit: 1e9 })).activities.length, 13)
+
+    // A long body is cut in the answer, never in the store.
+    const long = 'x'.repeat(3900)
+    const added = await tools.crm_add_activity.execute({ contactId: 'ct_4', type: 'note', body: long })
+    assert.equal(added.ok, true)
+    const listed = await tools.crm_list_activities.execute({ contactId: 'ct_4', type: 'note' })
+    assert.equal(listed.activities[0].body.length, 500)
+    assert.equal(readCrmData(t.file).activities.find((a) => a.id === added.activity.id).body.length, 3900)
+    assert.match(added.text, /Undo with crm_undo_change chg_/)
+  } finally { t.done() }
+})
+
+test('crm_list_changes pages, filters, shows what was undone, and gives values only when asked', async () => {
+  const t = fresh()
+  try {
+    const tools = toolsOf(t.file)
+    const a = await tools.crm_upsert_contact.execute({ id: 'ct_2', role: 'CTO' })
+    updateContact(t.file, 'ct_4', { role: 'CEO' }, { author: 'person' })
+    await tools.crm_undo_change.execute({ changeId: a.changeId })
+    for (let i = 0; i < 5; i++) await tools.crm_upsert_contact.execute({ id: 'ct_5', dealValue: 100 + i })
+
+    const top = await tools.crm_list_changes.execute({})
+    assert.equal(top.ok, true)
+    assert.equal(top.entries.length, 8)
+    assert.equal(top.total, 8)
+    assert.deepEqual(Object.keys(top.entries[0]).sort(), ['author', 'at', 'entityId', 'id', 'kind', 'label', 'op', 'undoneBy'].sort())
+    assert.ok(!('before' in top.entries[0]))
+    assert.match(top.text, /newest first/)
+
+    const small = await tools.crm_list_changes.execute({ limit: 2 })
+    assert.equal(small.entries.length, 2)
+    assert.equal((await tools.crm_list_changes.execute({ limit: 9999 })).entries.length, Math.min(50, top.total))
+
+    const people = await tools.crm_list_changes.execute({ author: 'person' })
+    assert.ok(people.entries.length >= 1 && people.entries.every((e) => e.author === 'person'))
+    const ct2 = await tools.crm_list_changes.execute({ entityId: 'ct_2', limit: 50 })
+    assert.ok(ct2.entries.every((e) => e.entityId === 'ct_2'))
+    const undoneRow = ct2.entries.find((e) => e.id === a.changeId)
+    assert.ok(undoneRow.undoneBy)
+    assert.match(ct2.text, /undone by chg_/)
+    assert.equal((await tools.crm_list_changes.execute({ kind: 'company' })).text, 'No changes recorded.')
+
+    const withValues = await tools.crm_list_changes.execute({ entityId: 'ct_4', includeValues: true })
+    assert.equal(withValues.entries[0].before.role, 'CTO')
+    assert.equal(withValues.entries[0].after.role, 'CEO')
+    assert.ok(!('before' in (await tools.crm_list_changes.execute({ entityId: 'ct_4', includeValues: 'true' })).entries[0]))
+
+    for (const args of [null, undefined, 'x', 5, [], { limit: 'a' }, { kind: 5 }, { author: {} }, { entityId: ['x'] }, { includeValues: 1 }]) {
+      assert.equal((await tools.crm_list_changes.execute(args)).ok, true, JSON.stringify(args))
+    }
+  } finally { t.done() }
+})
+
+test('the journal routes: list with a query, undo with the right status for each refusal, and the author is the person', () => {
+  const t = fresh()
+  try {
+    const a = updateContact(t.file, 'ct_2', { stage: 'Proposal' }, { author: 'kaby' })
+    const b = deleteContact(t.file, 'ct_6', { author: 'kaby' })
+    const get = (query) => handleCrmRequest(t.file, 'GET', '/kybernos/crm/journal', null, { query })
+
+    const list = get({ limit: '2' })
+    assert.equal(list.status, 200)
+    assert.equal(list.body.ok, true)
+    assert.equal(list.body.entries.length, 2)
+    assert.equal(list.body.entries[0].id, b.changeId)
+    assert.equal(get({ author: 'kaby', kind: 'contact', entityId: 'ct_6' }).body.entries.length, 1)
+    assert.equal(get({ offset: '1', limit: '1' }).body.entries[0].id, a.changeId)
+    for (const q of [undefined, null, 'x', [], { limit: 'abc' }, { limit: ['1'] }, { kind: {} }, { author: '' }, { offset: '-9' }, { limit: '1e99' }]) {
+      assert.equal(get(q).status, 200, JSON.stringify(q))
+    }
+    assert.equal(handleCrmRequest(t.file, 'GET', '/kybernos/crm/journal/', null).status, 200, 'a trailing slash is the list')
+    assert.equal(handleCrmRequest(t.file, 'POST', '/kybernos/crm/journal', {}, {}).status, 405)
+    assert.equal(handleCrmRequest(t.file, 'DELETE', '/kybernos/crm/journal', null, {}).status, 405)
+
+    const undoUrl = (id) => '/kybernos/crm/journal/' + encodeURIComponent(id) + '/undo'
+    assert.equal(handleCrmRequest(t.file, 'GET', undoUrl(b.changeId), null, {}).status, 405)
+    assert.equal(handleCrmRequest(t.file, 'PATCH', undoUrl(b.changeId), {}, {}).status, 405)
+
+    const ok = handleCrmRequest(t.file, 'POST', undoUrl(b.changeId), {}, { author: 'person' })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.ok, true)
+    assert.equal(ok.body.undone, b.changeId)
+    assert.ok(Array.isArray(ok.body.data.contacts) && ok.body.data.contacts.some((c) => c.id === 'ct_6'))
+    assert.equal(last(t.file).author, 'person')
+    assert.equal(last(t.file).undoOf, b.changeId)
+
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl(b.changeId), {}, {}).status, 409, 'already undone')
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl('chg_missing'), {}, {}).status, 404)
+    assert.equal(handleCrmRequest(t.file, 'POST', '/kybernos/crm/journal/%E0%A4%A/undo', {}, {}).status, 400, 'a malformed escape is a 400, not a throw')
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl('../../x'), {}, {}).status, 400)
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl('a b'), {}, {}).status, 400)
+    assert.equal(handleCrmRequest(t.file, 'POST', '/kybernos/crm/journal/undo', {}, {}).status, 404)
+    assert.equal(handleCrmRequest(t.file, 'POST', '/kybernos/crm/journal//undo', {}, {}).status, 404)
+
+    updateContact(t.file, 'ct_2', { stage: 'Customer' }, { author: 'person' })
+    const bytes = t.bytes()
+    const stale = handleCrmRequest(t.file, 'POST', undoUrl(a.changeId), {}, { author: 'person' })
+    assert.equal(stale.status, 409)
+    assert.equal(stale.body.error, 'changed_since')
+    assert.equal(stale.body.current.stage, 'Customer')
+    assert.equal(t.bytes(), bytes)
+
+    // A sync entry is listed but not undoable (409), never a 500.
+    mergeAssetEventsIntoCrm(t.file, [{ id: 'ev-z', kind: 'call', direction: 'inbound', remote_address: '+33699999999', subject: 'Call note', status: 'completed', created_at: '2026-12-02T14:32:25.510Z' }])
+    const sync = get({ kind: 'sync' }).body.entries[0]
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl(sync.id), {}, {}).status, 409)
+    assert.equal(handleCrmRequest(t.file, 'POST', undoUrl(sync.id), {}, {}).body.error, 'not_undoable')
+  } finally { t.done() }
+})
+
+test('the wiring: index.js serves the journal routes with the query, the host bridge forwards both actions, the CRM page has a Changes tab', () => {
+  const here = new URL('.', import.meta.url).pathname
+  const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
+  assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/journal'/)
+  assert.equal((indexSrc.match(/path:\s*'\/kybernos\/crm\/journal'/g) || []).length, 2, 'exact and prefix (for /journal/:id/undo)')
+  assert.match(indexSrc, /handleCrmRequest\(filePath, req\.method, pathname, body, \{ author: 'person', query: Object\.fromEntries\(parsedUrl\.searchParams\) \}\)/)
+  const clientSrc = readFileSync(join(here, 'client.js'), 'utf8')
+  assert.match(clientSrc, /action === 'crm:journal'/)
+  assert.match(clientSrc, /action === 'crm:undo'/)
+  assert.match(clientSrc, /\/kybernos\/crm\/journal\/' \+ encodeURIComponent\(String\(payload\.id \|\| ''\)\) \+ '\/undo'/)
+  const page = readFileSync(join(here, '../../demo/kybernos-crm/index.html'), 'utf8')
+  assert.match(page, /data-page="changes"/)
+  assert.match(page, /bridgeCall\('crm:journal'|journalRequest\('crm:journal'/)
+  assert.match(page, /journalRequest\('crm:undo'/)
+  assert.match(page, /ui\.page === 'changes'/)
 })

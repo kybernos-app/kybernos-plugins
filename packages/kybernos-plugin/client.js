@@ -15916,6 +15916,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 url = '/kybernos/crm/activities/' + encodeURIComponent(String(payload.id || '')); method = 'PATCH'; body = payload
               } else if (action === 'crm:syncAssets') {
                 url = '/kybernos/crm/sync-assets'; method = 'POST'; body = payload
+              } else if (action === 'crm:journal') {
+                const qs = new URLSearchParams()
+                for (const k of ['limit', 'offset', 'kind', 'entityId', 'author']) {
+                  if (typeof payload[k] === 'string' || typeof payload[k] === 'number') qs.set(k, String(payload[k]))
+                }
+                url = '/kybernos/crm/journal' + (qs.toString() ? '?' + qs.toString() : ''); method = 'GET'
+              } else if (action === 'crm:undo') {
+                url = '/kybernos/crm/journal/' + encodeURIComponent(String(payload.id || '')) + '/undo'; method = 'POST'; body = {}
               } else if (action === 'crm:getRecording') {
                 url = '/kybernos/crm/recording/' + encodeURIComponent(String(payload.eventId || '')) + '?format=json'; method = 'GET'
               } else {
