@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { hashPassword, verifyPassword, parseVerifier } from '../core/password.mjs'
-import { signSession, verifySession, serializeCookie, readCookie, stripCookie, clearCookie, SESSION_COOKIE } from '../core/session.mjs'
+import { signSession, verifySession, serializeCookie, readCookie, stripCookie, clearCookie, SESSION_COOKIE, HOST_SESSION_COOKIE, GATE_COOKIES, sessionCookieName } from '../core/session.mjs'
 import { createLimiter } from '../core/limiter.mjs'
 import { readDshSecret, mintDshCookie, dshAuthority, dshCookieName } from '../core/dsh-session.mjs'
 import { loadConfig, ConfigError } from '../core/config.mjs'
@@ -65,6 +65,12 @@ test('session: cookie header helpers', () => {
   assert.equal(readCookie('x=1', SESSION_COOKIE), undefined)
   assert.equal(stripCookie('x=1; kybernos_gate=abc; y=2', SESSION_COOKIE), 'x=1; y=2')
   assert.equal(stripCookie('kybernos_gate=abc', SESSION_COOKIE), undefined)
+  assert.equal(stripCookie('x=1; __Host-kybernos_gate=a; kybernos_gate=b; y=2', GATE_COOKIES), 'x=1; y=2', 'both names of the gate cookie are stripped')
+  assert.equal(sessionCookieName(true), '__Host-kybernos_gate')
+  assert.equal(sessionCookieName(false), 'kybernos_gate')
+  assert.match(serializeCookie(HOST_SESSION_COOKIE, 'v', { maxAgeSeconds: 10, secure: true }), /^__Host-kybernos_gate=v; Max-Age=10; Path=\/; HttpOnly; SameSite=Strict; Secure$/)
+  assert.doesNotMatch(serializeCookie(HOST_SESSION_COOKIE, 'v', { maxAgeSeconds: 10, secure: true }), /Domain/i, '__Host- never carries a Domain')
+  assert.throws(() => serializeCookie(HOST_SESSION_COOKIE, 'v', { maxAgeSeconds: 1, secure: false }), /must be Secure/)
 })
 
 // ── limiter ──

@@ -1,18 +1,18 @@
 // Reverse proxy to DSH: plain HTTP (streamed, so server-sent events work) and WebSocket upgrades.
 // The gate's own cookie is removed before a request is forwarded: DSH must never see it.
 import http from 'node:http'
-import { SESSION_COOKIE, stripCookie } from './session.mjs'
+import { GATE_COOKIES, stripCookie } from './session.mjs'
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'])
 
-/** Request headers to send upstream: no hop-by-hop headers, no gate cookie. `Host` is kept as the browser sent it. */
+/** Request headers to send upstream: no hop-by-hop headers, no gate cookie (under either name). `Host` is kept as the browser sent it. */
 export function forwardHeaders (incoming, { websocket = false } = {}) {
   const out = {}
   for (const [name, value] of Object.entries(incoming)) {
     const key = name.toLowerCase()
     if (HOP_BY_HOP.has(key)) continue
     if (key === 'cookie') {
-      const kept = stripCookie(Array.isArray(value) ? value.join('; ') : value, SESSION_COOKIE)
+      const kept = stripCookie(Array.isArray(value) ? value.join('; ') : value, GATE_COOKIES)
       if (kept !== undefined) out.cookie = kept
       continue
     }
