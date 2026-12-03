@@ -342,10 +342,20 @@ const run = async (opts = {}) => {
   eq('on another server the code stays', [other.navigations.length, starts(other)], [0, 1])
 }
 
-/* ── 9. One « Skip » a screen ── */
+/* ── 9. One « Not now » a screen, at the foot, with Back once there is a question to go back to; « Who is it for? » ── */
 {
   const r = await run({ ready: 'cloud' })
-  eq('the question about the field draws one « Skip », the header\'s', r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('skip')).map((b) => b.className), ['kb-ob-top-btn'])
+  eq('the question about the field draws one « Not now », at the foot, and no Back', [r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('foot.later')).map((b) => b.getAttribute('data-ob-foot')), r.$('[data-ob-foot="back"]'), r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('skip')).length], [['later'], null, 0])
+  eq('the dots say where the person is', r.$('.kb-ob-progress').getAttribute('aria-label'), r.T('dots', { n: '1', all: '3' }))
+  await r.field('edu')
+  eq('on the goal, the dots move on', [r.$$('.kb-ob-progress i.kb-ob-done').length, r.$$('.kb-ob-progress i.kb-ob-now').length], [1, 1])
+  await r.click(r.$('[data-ob-who="team"]'))
+  eq('« For my team » is a tap that says how a team works, and asks nothing more', [r.S.audience, r.$('[data-ob-who="team"]').getAttribute('aria-pressed'), r.text().includes(r.T('who.team.s')), r.S.history[r.S.history.length - 1]], ['team', 'true', true, 'goal'])
+  await r.click(r.$('[data-ob-foot="back"]'))
+  eq('Back goes to the previous question', [r.S.history[r.S.history.length - 1], r.$('.kb-ob-fields') !== null], ['field', true])
+  await r.field('edu'); await r.goal(); await r.first(); await settle(); await settle()
+  const saved = r.posted.find((p) => p.action === 'complete')
+  eq('the answer is saved with the run, and the field\'s memory says it', [saved.audience, r.calls.filter((c) => c.path === '/kybernos-cloud/memory/add').some((c) => JSON.stringify(c.body).includes(r.T('mem.team')))], ['team', true])
 }
 
 /* ── 10. The starter kit asked for one field by name (the Theme page): the kit is installed, the look and the saved field stay ── */
@@ -394,7 +404,7 @@ const run = async (opts = {}) => {
         use: async (id) => { used.push([id, posted.filter((p) => p.action === 'complete').length]); return { ok: over.refused !== true } },
       }),
     })
-    if (field === null) await r.click(r.byText(r.T('skip')))
+    if (field === null) await r.click(r.$('[data-ob-foot="later"]'))
     else { await r.field(field); await r.goal(); await r.first() }
     await settle(); await settle()
     const saved = r.posted.filter((p) => p.action === 'complete')

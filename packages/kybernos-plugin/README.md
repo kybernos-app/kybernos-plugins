@@ -785,6 +785,12 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   packs' keywords may offer one. A model that is too slow or unreadable leaves the general kit and the person's words: no answer
   is ever made up.
 - **Confidential fields** (`KB_OB_SENSITIVE`: law, health) on free models are warned right after the field, before any goal or task.
+- **The welcome, the dots, the foot, « Who is it for? »** (owner, 2026-12-03): a new person without a model first meets four
+  promises (does things, works while you're away, runs where you want, leaves you in charge) and « Start »; it no longer leaves by
+  itself. Where the rail of steps is not drawn (under 1100 px, the phone) the header shows the steps as dots. « Skip » moved from
+  the header to the foot as « Not now », beside « Back » once there is a question to go back to. The goal question starts with an
+  optional « For me / For my team » (`audience`, saved with the run and told in the field's memory; a team gets one line on how
+  colleagues are invited, nothing more).
 - **Kaby looks you up** (owner, 2026-12-03): with a model and a work address (the account's, or the one typed at the sign-in),
   the field question first asks `POST /kybernos/onboarding/lookup` (`onboarding-lookup.mjs`): the domain's home page read by the
   module's own bounded reader (https, one redirect inside the domain, 5 s, 400 KB; never `ctx.web.fetch`) and two searches through

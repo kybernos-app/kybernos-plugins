@@ -209,7 +209,7 @@ const firstRun = async (more, opts = {}) => {
   await clearStore()
   if (!(await reload())) { check('the first run opens', false, 'no .kb-ob after reload'); return false }
   if (opts.splash !== 'keep') {
-    await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+    await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-turn .kb-ob-choices') !== null`, 8000)
     await sleep(350)
   }
@@ -235,11 +235,12 @@ try {
   if (wanted('first')) {
     console.log('\n# the opening picture and the sign-in turn (1280 x 800, dark)')
     await firstRun({}, { splash: 'keep' })
-    check('a new person without a model sees the opening picture', (await ob(`return !!r.querySelector('.kb-ob-splash')`)) === true)
-    await shot('01-splash-dark-1280')
+    check('a new person without a model sees the welcome: four promises and one button', (await ob(`return !!r.querySelector('.kb-ob-splash') && r.querySelectorAll('.kb-ob-promise').length === 4`)) === true)
+    await shot('01-welcome-dark-1280')
+    await sleep(2000)
+    check('it waits for the person', (await ob(`return r.querySelector('.kb-ob-splash') !== null`)) === true)
+    await press('.kb-ob-splash [data-ob-first="start"]')
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-splash') === null`, 4000)
-    const lasted = await q('window.__kbSplash && window.__kbSplash.off ? Math.round(window.__kbSplash.off - window.__kbSplash.on) : null')
-    check('it leaves by itself, after about 1.2 s', typeof lasted === 'number' && lasted <= 1500, String(lasted))
     await onTurn('signin')
     await waitFor(page, `(() => { const h = document.querySelector('.kb-ob h1'); return !!h })()`, 5000)
     check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('h1').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
@@ -408,7 +409,7 @@ try {
     check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="send"]') === null`)) === true)
     await shot('60-no-model-kit-dark-1280')
     await size(406, 880, true); innerPhoneWidth = true; await fits('no model 406'); await shot('60-no-model-kit-dark-406'); await size(1280, 800); innerPhoneWidth = false
-    await say('Skip')
+    await press('[data-ob-foot="later"]')
     check('« Skip » ends the first run, and the host records it', (await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)) !== null && savedState().completed === true, JSON.stringify(savedState()))
   }
 
@@ -419,7 +420,7 @@ try {
       await writeSettings(theme)
       await firstRun({}, { splash: 'keep' })
       await size(406, 880, true); await shot('70-splash-' + theme + '-406'); await size(1280, 800)
-      await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+      await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
       await onTurn('signin')
       const isDark = await ob(`return r.classList.contains('kb-ob-dark')`)
       check(theme + ': the first run follows the theme', isDark === (theme === 'dark'), String(isDark))
@@ -468,7 +469,7 @@ try {
     const loops = () => ob(`return [...r.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.animationName !== 'none' && s.animationIterationCount.split(',').some((c) => c.trim() === 'infinite') }).map((e) => String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className)).slice(0, 5)`)
     check('reduced motion: nothing loops on the opening picture', ((await loops()) || ['?']).length === 0, JSON.stringify(await loops()))
     await shot('90-splash-reduced-motion')
-    await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+    await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
     await onTurn('signin')
     check('reduced motion: nothing loops in the conversation', ((await loops()) || ['?']).length === 0, JSON.stringify(await loops()))
     await say('Other ways to start'); await say('Skip for now')

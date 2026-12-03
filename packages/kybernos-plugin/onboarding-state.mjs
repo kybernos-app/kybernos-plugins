@@ -131,6 +131,9 @@ export const setAbout = (state, body) => {
   return { ...state, about: aboutOf(input.about) }
 }
 
+/** « Who is it for? »: `me`, `team` or null. */
+export const audienceOf = (value) => (value === 'me' || value === 'team' ? value : null)
+
 /** A model choice from MODEL_CHOICES, or null. */
 const modelChoice = (value) => (typeof value === 'string' && MODEL_CHOICES.indexOf(value) >= 0 ? value : null)
 
@@ -142,6 +145,7 @@ export const defaultState = (now = new Date()) => ({
   completedAt: null,
   profil: null,
   uiMode: null,
+  audience: null,
   model: null,
   lang: null,
   memoryId: null,
@@ -185,6 +189,8 @@ export const complete = (state, body, now = new Date()) => {
     customField: input.customField !== undefined ? customFieldOf(input.customField) : customFieldOf(state.customField),
     profil: text(input.profil),
     uiMode: text(input.uiMode),
+    // « Who is it for? » (owner, 2026-12-03): `me`, `team`, or null when the person did not say; a client that sends nothing keeps the saved answer.
+    audience: input.audience !== undefined ? audienceOf(input.audience) : audienceOf(state.audience),
     model: modelChoice(input.model),
     lang: lang(input.lang),
     // The memory the wizard wrote about the profession: kept across replays so a replay updates it instead of adding another.

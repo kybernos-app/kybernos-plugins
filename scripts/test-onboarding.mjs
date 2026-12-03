@@ -388,6 +388,8 @@ eq('the old wizard is gone: its classes, texts and screens', [/'ob\.(bienvenue|m
   const keys = [...core[1].slice(core[1].indexOf('const KB_OB_T'), core[1].indexOf('const KB_OB_T') + 200000).matchAll(/^\s{6}'([a-z0-9.]+)': \[/gm)].map((m) => m[1])
   eq('every sentence of the first run has one key, written once', [keys.length > 50, keys.filter((k, i) => keys.indexOf(k) !== i)], [true, []])
 }
+// The welcome waits for the person: four promises and one button, no timer that takes it away (owner, 2026-12-03).
+eq('the welcome: four promises, one button, no timer', [(ui[1].match(/'wel\.p[1-4]'/g) || []).length + (ui[1].match(/T\('wel\.p' \+ n\)/g) || []).length, /data-ob-first', 'start'/.test(ui[1]), /later\('splash'/.test(ui[1])], [1, true, false])
 eq('Arabic is a right-to-left base of the app too', /KB_RTL_BASES = \[[^\]]*'ar'/.test(src), true)
 eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'(\/(?:kybernos-cloud|kybernos-models|kybernos|modeles-locaux|free-llms)[^']*)'/g)].map((m) => m[1]).filter((p, i, a) => a.indexOf(p) === i).sort(),
   ['/kybernos-cloud/disconnect', '/kybernos-cloud/legal', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
