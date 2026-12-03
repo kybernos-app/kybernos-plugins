@@ -1053,7 +1053,10 @@ window.__ModuleLoader__.load({
                     const vis = groupModelsForView(inst.driverId, inst.models).filter((m) => m.visible !== false).length
                     const q = rtQuotas[inst.id] || null
                     const qNote = q !== null
-                      ? (q.authRequired === true ? kt('Connexion requise', 'Sign in required')
+                      // `authRequired` comes from `quota-collectors.mjs`: it is `!hasKey`. A worker blocked on a missing
+                      // key was labelled "Sign in required", which sends the reader looking for a session that does not
+                      // exist (measured 2026-12-02, UX-10). The precise remedy is already in `authMessage`.
+                      ? (q.authRequired === true ? kt('Clé manquante', 'Key missing')
                         : (q.coolingDown === true ? kt('Pause 429', '429 cooldown')
                           : (typeof q.headroomPct === 'number' ? q.headroomPct + '% ' + kt('libre', 'left')
                             : (q.activeRuns > 0 ? q.activeRuns + ' ' + kt('actif', 'active') : ''))))
@@ -1186,7 +1189,7 @@ window.__ModuleLoader__.load({
                     (q != null && (q.authRequired === true || qWins.length > 0)) ? h('div', { className: 'kbwk-t3sec' },
                       h('div', { className: 'kbwk-t3st' }, h('span', null, kt('Statut & Limites', 'Status & Limits'))),
                       q.authRequired === true
-                        ? h('p', { className: 'kbwk-msg bad', role: 'status' }, q.authMessage || kt('Connexion requise pour lire les limites.', 'Sign in required to read limits.'))
+                        ? h('p', { className: 'kbwk-msg bad', role: 'status' }, q.authMessage || kt('Clé manquante : impossible de lire les limites sans elle.', 'Key missing: the limits cannot be read without it.'))
                         : h('div', { className: 'kbwk-qstrip' }, qWins.map((qw) => h('div', { key: qw.key, className: 'kbwk-qbox' },
                           h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: 12 } },
                             h('span', { className: 'kbwk-note' }, qw.label || qw.key),

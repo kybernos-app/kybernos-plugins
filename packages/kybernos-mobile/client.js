@@ -1808,7 +1808,16 @@ window.__ModuleLoader__.load({
               h('div', { className: 'kbmr-row kbmr-start' }, h(Chip, { kind: '', face, kb: 'mobile-chip' }, chip)),
               h('div', { className: 'kbmr-sub' }, sentence)))
           if (s.available === false) return said('unavailable', kt('Indisponible', 'Unavailable'), kt('Cette version de Kybernos ne permet pas la connexion mobile.', 'This Kybernos version cannot do the phone link.'), 'mobile-unavailable')
-          if (s.configured === false) return said('not-offered', kt('Pas encore proposé', 'Not offered yet'), kt('Ce serveur Kybernos ne propose pas encore le mobile. Rien ne peut être relié pour l’instant : ça marchera ici dès que ce sera le cas.', 'This Kybernos server does not offer the phone link yet. Nothing can be linked for now: it will work here as soon as it does.'), 'mobile-not-offered')
+          if (s.configured === false) {
+            // A phone linked while the server still offered the link keeps working, and the list below shows it. Saying
+            // "nothing can be linked" above that list was the contradiction the owner hit (measured 2026-12-02, UX-01 /
+            // UX-07): the page answered "no" while the switch was on and a device was listed.
+            const held = Array.isArray(s.devices) ? s.devices : []
+            if (held.length === 0) return said('not-offered', kt('Pas encore proposé', 'Not offered yet'), kt('Ce serveur Kybernos ne propose pas encore le mobile. Rien ne peut être relié pour l’instant : ça marchera ici dès que ce sera le cas.', 'This Kybernos server does not offer the phone link yet. Nothing can be linked for now: it will work here as soon as it does.'), 'mobile-not-offered')
+            return h('div', null,
+              said('not-offered', kt('Relié · serveur en pause', 'Linked · server paused'), kt('Ce serveur ne propose plus le lien mobile : aucun nouveau téléphone ne peut être relié. Ceux qui le sont déjà restent ci-dessous.', 'This server no longer offers the phone link: no new phone can be linked. The ones already linked stay below.'), 'mobile-not-offered'),
+              h(Devices, { devices: held, onRevoke: (id) => run('devices/revoke', { id }) }))
+          }
           if (s.connected === false) return said('signin', kt('Connexion requise', 'Sign in needed'), kt('Connecte-toi à ton compte Kybernos pour utiliser le mobile.', 'Sign in to your Kybernos account to use the phone link.'), 'mobile-signin')
           const devices = Array.isArray(s.devices) ? s.devices : []
           if (s.entitled === false) return h('div', null, h(Paywall, { web: props.web }), devices.length > 0 ? h(Devices, { devices, onRevoke: (id) => run('devices/revoke', { id }) }) : null)
