@@ -284,15 +284,21 @@ try {
     assert.equal(r.headers['x-content-type-options'], 'nosniff')
     assert.equal(r.headers['cache-control'], 'no-store')
   })
-  await row('built-in app: only GET, only from this origin, and no other id is served', async () => {
+  await row('built-in app: only GET, and no other id is served', async () => {
     assert.equal((await request('POST', '/kybernos/apps/crm', {})).status, 405)
     assert.equal((await request('GET', '/kybernos/apps/other', undefined)).status, 404)
-    const foreign = await new Promise((resolve) => {
-      const req = http.request({ host: '127.0.0.1', port, path: '/kybernos/apps/crm', method: 'GET', headers: { host: own, origin: 'http://evil.example' } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) })
-      req.on('error', () => resolve(0))
-      req.end()
-    })
-    assert.equal(foreign, 403, 'a foreign origin must be refused')
+  })
+  await row('built-in app: the page is the same wherever the app is opened from (a phone, a LAN name, a tunnel), it holds no data', async () => {
+    for (const from of ['http://192.168.1.20:3080', 'http://my-mac.local:3080', 'https://tunnel.example']) {
+      const got = await new Promise((resolve) => {
+        const chunks = []
+        const req = http.request({ host: '127.0.0.1', port, path: '/kybernos/apps/crm', method: 'GET', headers: { host: own, origin: from, referer: from + '/' } }, (res) => { res.on('data', (c) => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks) })) })
+        req.on('error', () => resolve({ status: 0, body: Buffer.alloc(0) }))
+        req.end()
+      })
+      assert.equal(got.status, 200, from + ' got ' + got.status)
+      assert.ok(got.body.equals(crmFile), from + ' got other bytes')
+    }
   })
 
   assert.equal(failures.length, 0, failures.length + ' row(s) failed')

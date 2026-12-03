@@ -13283,7 +13283,9 @@ function boot(ctx) {
       for (const builtin of BUILTIN_APPS) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/apps/' + builtin.id, handler: async (req, res) => {
           if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
-          if (sameOriginLax(req) === false) { res.writeHead(403); res.end(''); return }
+          // No origin check: this is the package's own page, the same bytes for everybody (no data of the person in it), and the sign-in still
+          // applies. A check by the address the app is opened from (127.0.0.1 only) refused it on a phone, a LAN name or a tunnel (« HTTP 403 »).
+          // The CRM's data goes through the bridge and its own routes, which keep their checks (the writes are strict about the origin).
           try {
             const bytes = readFileSync(nodePathJoin(pluginDir, 'apps', builtin.id, 'index.html'))
             res.writeHead(200, {
