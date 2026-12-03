@@ -340,6 +340,106 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   ok('the engine fix keeps its own route and the same restart')
 }
 
+// ── the owner's own copy: a PROMOTED install gets its button too ─────────────────────────────────────────────────
+// A promoted copy is a git working tree under ~/.kybernos-stable/versions/: the Suite's signed archive refuses it (on purpose) and its dialog used to list `git pull`. What it needs is
+// `stable.mjs promote`, which the host starts from the page (stable-update.mjs). The announcement is then about dev, not about a published release it can never install.
+{
+  const hote = { ok: true, checkedAt: 'T', pack: { installee: '0.1.2', latest: '0.1.3', disponible: true, joignable: true, depot: 'https://github.com/kybernos-app/kybernos-plugins', git: true }, moteur: { installee: '0.2.3-alpha.3', latest: '0.2.3-alpha.3' },
+    pending: { kind: 'kybernos', cible: '0.1.3', installee: '0.1.2', requis: false, note: '' } }
+  const stable = { ok: true, promoted: true, courant: 'abc123abc123', dev: 'def456def456', retard: 7, nouveautes: ['fix(usage): a balance of zero draws no row', 'feat(maintenance): one button', 'c', 'd', 'e'], run: null }
+  const promue = T.fusionnerPromue(hote, stable)
+
+  assert.equal(T.fusionnerPromue(hote, null), hote, 'no answer: the host\'s own is untouched')
+  assert.equal(T.fusionnerPromue(hote, { ok: true, promoted: false }), hote, 'not a promoted copy: untouched')
+  assert.equal(T.fusionnerPromue(null, stable), null)
+  assert.deepEqual(promue.pending, { kind: 'promue', cible: 'def456d', installee: 'abc123a', requis: false, note: '', retard: 7 }, 'announced against dev, short commits')
+  assert.equal(promue.stable, stable); assert.equal(promue.pack, hote.pack, 'the rest is kept')
+  assert.equal(T.fusionnerPromue(hote, { ...stable, retard: 0 }).pending, null, 'on the newest dev: the release the copy can never install is not announced either')
+  const moteur = { ...hote, pending: { kind: 'moteur', cible: '0.2.4', installee: '0.2.3', requis: false, note: '' } }
+  assert.equal(T.fusionnerPromue(moteur, stable).pending.kind, 'moteur', 'an engine fix is kept: it has its own button')
+  assert.equal(T.modeMiseAJour(promue), 'promu')
+  ok('on a promoted copy the notice is about dev (N changes waiting), not the published release; an engine fix is kept; nothing newer: nothing announced')
+
+  for (const [l, go, note, nouveau, plus] of [['en', 'Update and restart', /saves your data and settings/, /What.s new/, /and 2 more/], ['fr', 'Mettre à jour et redémarrer', /enregistre tes données et tes réglages/, /Les nouveautés/, /et 2 autres/]]) {
+    lang = l
+    const d = dialogue(promue)
+    const txt = textOf(d)
+    assert.equal(mainButton(d).textContent, go); assert.equal(mainButton(d).attrs['data-kb'], 'upd-go')
+    assert.equal(d.querySelectorAll('.kbmu-steps').length, 0, 'no numbered steps')
+    assert.ok(!/git pull|dsh-lifecycle/.test(txt.replace(textOf(d.querySelector('details.kbmu-dev')), '')), 'no developer vocabulary on show')
+    assert.match(txt, note); assert.match(txt, nouveau); assert.match(txt, plus, 'seven waiting, five shown')
+    assert.match(txt, /abc123a\s+→\s+def456d/, 'where this copy is, and where dev is'); assert.match(txt, /7 (changes|changements)/)
+    assert.equal(d.querySelector('.kbmu-new').querySelectorAll('li').length, 5); assert.match(textOf(d.querySelector('.kbmu-new')), /a balance of zero draws no row/)
+    const bar = d.querySelector('.kbmu-bar'); assert.ok(bar !== null && bar.tag === 'progress' && 'hidden' in bar.attrs)
+    assert.equal(d.querySelector('details.kbmu-dev').querySelectorAll('.kbmu-cmd').length, 1, 'the developer\'s command stays, folded')
+    assert.match(textOf(d.querySelector('details.kbmu-dev')), /stable\.mjs promote --apply/)
+    assert.equal(d.querySelector('a'), null, 'no download page for a clone')
+  }
+  ok('a promoted copy\'s dialog: one button, what this copy is on and what dev holds, what is new, the command folded — in both languages')
+
+  T.updPublish(promue); assert.equal(win.__kbUpdate.mode, 'promu'); assert.equal(win.__kbUpdate.version, 'def456d')
+  T.updPublish(T.fusionnerPromue(hote, { ...stable, retard: 0 })); assert.equal(win.__kbUpdate, null)
+  ok('the signal for the menu says « promu », and goes away once the copy is on the newest dev')
+
+  // the click: start, follow through the restart, reload once the run says done
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body })
+  const mk = () => new El('p')
+  const monde = (suite, posts) => {
+    const appels = []
+    return { appels, appel: async (url, o) => {
+      appels.push([url, (o && o.method) || 'GET', o && o.body ? JSON.parse(o.body) : null])
+      if ((o && o.method) === 'POST') { const a = posts.shift(); if (a instanceof Error) throw a; return a }
+      const a = suite.shift(); if (a instanceof Error) throw a; return reply(200, a)
+    } }
+  }
+  let horloge = 0
+  const vue = []
+  const dep = (m, barre) => ({ appel: m.appel, barre, pause: async (ms) => { horloge += ms; if (barre !== null && barre !== undefined && vue.length < 99 && dep.suivre === true) vue.push(!('value' in barre.attrs) && !('hidden' in barre.attrs)) }, maintenant: () => horloge, recharger: () => { dep.rechargee = (dep.rechargee || 0) + 1 } })
+  lang = 'en'
+  const run = (state, extra) => ({ ok: true, promoted: true, retard: 7, run: { state, startedAt: 100, ...extra } })
+
+  let m = monde([{ ok: true, promoted: true, retard: 7, run: { state: 'done', startedAt: 50 } }, run('running'), new Error('down'), new Error('down'), run('done', { why: null })], [reply(202, { ok: true, startedAt: 100 })])
+  let btn = mk(); let st = mk(); let b = new El('progress'); let fini = 0; dep.rechargee = 0; horloge = 0; dep.suivre = true
+  assert.equal(await T.updPromuRun(btn, st, () => { fini += 1 }, dep(m, b)), true)
+  dep.suivre = false
+  assert.deepEqual(m.appels[0], ['/kybernos-maintenance/stable', 'POST', { confirm: true }], 'the explicit confirmation goes with the click')
+  assert.equal(dep.rechargee, 1, 'the page reloads once, when the run says done'); assert.equal(fini, 1)
+  assert.ok(vue.length > 1 && vue.slice(0, -1).every(Boolean), 'the bar shows, with no value, all along the run: the steps of a promote are not known')
+  assert.ok('hidden' in b.attrs, 'and goes away when the run is done, so no bar is left under the words')
+  assert.match(st.textContent, /^✓/)
+  ok('the click starts the run, ignores an older run\'s « done », waits through the restart, and reloads once the new run is done')
+
+  // failures are words, the button comes back, nothing reloads
+  for (const [corps, re] of [[run('failed', { why: 'busy' }), /Some chats are running/], [run('failed', { why: 'failed' }), /did not complete and your app is as it was/], [run('failed', { why: 'interrupted' }), /did not complete/]]) {
+    m = monde([corps], [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0; btn.textContent = 'Update and restart'
+    assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
+    assert.match(st.textContent, re); assert.equal(btn.disabled, false); assert.equal(btn.textContent, 'Update and restart', 'with its own words'); assert.equal(dep.rechargee, 0)
+    assert.ok(!/busy|failed|interrupted|undefined/.test(st.textContent.replace(/did not complete|Some chats are running/g, '')), 'a code is never shown')
+  }
+  m = monde([run('done', { why: 'restart-needed' })], [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0
+  assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
+  assert.match(st.textContent, /Restart the app to finish/); assert.equal(dep.rechargee, 0, 'installed but not restarted: nothing to reload'); assert.ok('hidden' in b.attrs)
+  ok('a refusal because chats run, a failed or interrupted run, and a copy installed but not restarted, are each said in words; nothing reloads')
+
+  // refusals at the start
+  for (const [reponse, re] of [[reply(409, { ok: false, error: 'already-running' }), /already running/], [reply(409, { ok: false, error: 'up-to-date' }), /already up to date/], [reply(409, { ok: false, error: 'not-promoted' }), /cannot be updated from here/], [reply(500, { ok: false, error: 'launch-failed' }), /could not start/], [new Error('network'), /could not start/]]) {
+    m = monde([], [reponse]); btn = mk(); st = mk(); b = new El('progress'); btn.textContent = 'Update and restart'
+    assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
+    assert.match(st.textContent, re); assert.equal(btn.disabled, false); assert.equal(btn.textContent, 'Update and restart'); assert.equal(m.appels.length, 1, 'nothing is polled after a refusal')
+  }
+  // the app never comes back
+  horloge = 0
+  m = monde(Array.from({ length: 400 }, () => new Error('down')), [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0
+  assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
+  assert.match(st.textContent, /did not come back/); assert.equal(btn.disabled, false); assert.equal(dep.rechargee, 0)
+  ok('a refusal at the start is said in plain words and polls nothing; an app that never comes back is told after ten minutes')
+
+  // the dialog's button is wired to it, and the check asks for it
+  assert.ok(/fusionnerPromue\(fusionnerOrdinateur\(info, await ordinateurFetch\(\)\), await stableFetch\(\)\)/.test(SOURCE), 'every check asks the host about a promoted copy')
+  assert.ok(/\['suite', 'moteur', 'ordinateur', 'promu'\]\.indexOf\(modeMiseAJour\(info\)\) !== -1 \? kt\('Mettre à jour', 'Update'\)/.test(SOURCE), 'the launch card says « Update » for it too')
+  ok('the check asks the host about a promoted copy, and the launch card says « Update »')
+}
+
 // ── the wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
 {
   assert.ok(/fusionnerOrdinateur\(info, await ordinateurFetch\(\)\)/.test(SOURCE), 'every check asks the cloud plugin')
@@ -347,7 +447,7 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   assert.ok(!/kybernos-hub\/engine/.test(SOURCE.slice(SOURCE.indexOf('const updOrdinateurRun'), SOURCE.indexOf('/** The dialog: versions'))), 'the cloud computer\'s button never goes through the engine route')
   ok('the check asks the cloud plugin and the click goes through it')
   // The card at launch says « Update » wherever one click does the whole update, and « See how » only where the person has steps to follow.
-  assert.ok(/\['suite', 'moteur', 'ordinateur'\]\.indexOf\(modeMiseAJour\(info\)\) !== -1 \? kt\('Mettre à jour', 'Update'\) : kt\('Voir comment', 'See how'\)/.test(SOURCE), 'the launch card names the one-click action')
+  assert.ok(/\['suite', 'moteur', 'ordinateur', 'promu'\]\.indexOf\(modeMiseAJour\(info\)\) !== -1 \? kt\('Mettre à jour', 'Update'\) : kt\('Voir comment', 'See how'\)/.test(SOURCE), 'the launch card names the one-click action')
   ok('the launch card says « Update » when one click does it, « See how » when there are steps')
 }
 

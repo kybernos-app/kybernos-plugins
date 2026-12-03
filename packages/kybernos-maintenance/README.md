@@ -75,8 +75,16 @@ The account menu, the card at launch and the *Update available* dialog share `wi
   progress bar), the dialog restarts the app through `/kybernos-hub/relaunch`, waits for it to answer again and reloads the page. A restart
   that never shows (a minute and a half), or an app that never comes back (five minutes), is told in words, and the page is never
   reloaded in a loop. The account menu line carries a matching *Update* button wherever one click can do all this (`window.__kbUpdate.mode`
-  is `suite`, `moteur` or `ordinateur`); it opens this dialog.
-- **A development checkout** (a git working tree, such as a promoted copy of the repository): no button can update it from here, it is
+  is `suite`, `moteur`, `ordinateur` or `promu`); it opens this dialog.
+- **A promoted copy** (`~/.kybernos-stable/versions/<sha>`, the app the owner uses, see `docs/dev/stable-and-dev.md`): `mode` is `promu`,
+  ONE button *Update and restart*. `GET /kybernos-maintenance/stable` reads the copy against the source tree it was cloned from
+  (`stable-update.mjs`: how far behind, the latest subjects) and `POST` starts `stable-promote-run.mjs`, DETACHED so that it outlives the
+  restart it causes: `stable.mjs promote --apply --no-gate` (the tests ran when the version was merged into `dev`, and take minutes: not under
+  a click), never `--force`. A chat that is running makes the promote refuse; the page says so (*busy*) and nothing is cut. The answer is left
+  in `<root>/app-promote.json` (output in `app-promote.log`, both 0600) and read again once the app is back. The POST needs the right `Origin`,
+  DSH's signed session (`session-guard.mjs`, the terminal's rule: a local program that only sends an Origin is refused, `test-write-guard.mjs`) and `confirm: true`;
+  on any tree that is not a promoted copy it starts nothing (`not-promoted`).
+- **A development checkout** (a git working tree that is not a promoted copy): no button can update it from here, it is
   updated with git. The dialog says so in one sentence; `git pull` and the lifecycle command are kept folded under *For developers*,
   and the only button is *Close*.
 - **The engine is outside the zone this plugin was tested with** (an `moteur` item with a target): *Fix automatically* →
@@ -90,7 +98,7 @@ The account menu, the card at launch and the *Update available* dialog share `wi
 - Any other hosted instance (server, container) is rebuilt, never patched: it keeps the instructions (redeploy it), never a terminal
   command, no button.
 
-Tests: `test-engine-dialog.mjs` (the words and the wiring), `test-computer-update.mjs` (the dialog rendered on a tiny DOM, the click, the
+Tests: `test-engine-dialog.mjs` (the words and the wiring), `test-stable-update.mjs` (the host half of the promoted copy), `scripts/test-stable.mjs` (the runner against a real promote on throw-away folders), `test-computer-update.mjs` (the dialog rendered on a tiny DOM, the click, the
 progress bar, the restart and the wait for the app to come back), `packages/kybernos-cloud/test-footer-update.mjs` (the menu button), and `packages/kybernos-hub/test-engine-route.mjs` (the route). The cloud half is `packages/kybernos-cloud/computer-update.mjs`.
 
 ## Memory and lesson janitor (`janitor.mjs`)

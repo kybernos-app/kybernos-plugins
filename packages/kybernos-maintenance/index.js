@@ -5,6 +5,7 @@
 //
 // Routes exposed (webServer):
 //   GET  /kybernos-maintenance/state
+//   GET/POST /kybernos-maintenance/stable   the one-click update of a promoted copy (stable-update.mjs)
 //   GET  /kybernos-maintenance/update   (?auto=1 = the scheduled check: it asks nothing while the switch below is off)
 //   GET|POST /kybernos-maintenance/settings   the switch « Check for updates automatically »: { autoCheck }, nothing else
 //
@@ -24,6 +25,8 @@ import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { auditerSurfaces } from './surfaces.mjs'
+import { writeGuard } from './session-guard.mjs'
+import { stableRoot, traiterStable } from './stable-update.mjs'
 import { lireVersion } from './version.mjs'
 import { manifesteDuCatalogue, manquants, nomsVoulus } from './voulus.mjs'
 import { createJanitor } from './janitor.mjs'
@@ -483,7 +486,26 @@ export function apply (ctx) {
         envoyer(res, 200, { ok: true, ...ecrireReglage(demande.autoCheck) })
       } catch (e) { envoyer(res, 500, { ok: false, erreur: String(e && e.message ? e.message : e) }) }
     } })
-    console.log('[kybernos-maintenance] webServer routes /kybernos-maintenance/state, /update and /settings registered')
+    // The one-click update of a PROMOTED copy (the owner's own app): GET says what this copy is, POST starts `stable.mjs promote` detached (see stable-update.mjs).
+    webServer.register({ kind: 'exact', path: '/kybernos-maintenance/stable', handler: async (req, res) => {
+      if (!origineOK(req)) { res.writeHead(403); res.end(); return }
+      // The POST replaces the code the app runs and restarts it: the right Origin is not enough (any local program can send one), it also needs DSH's signed session (session-guard.mjs, the terminal's rule).
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const refus = writeGuard(req)
+        if (refus !== null) { envoyer(res, refus.status, { ok: false, error: refus.error }); return }
+      }
+      try {
+        let corps = null
+        if (req.method === 'POST') {
+          let texte = ''
+          for await (const morceau of req) { texte += morceau; if (texte.length > 2000) { envoyer(res, 413, { ok: false, error: 'too large' }); return } }
+          try { corps = JSON.parse(texte) } catch (e) { corps = null }
+        }
+        const r = await traiterStable({ method: req.method, origin: String(req.headers.origin || ''), corps, root: stableRoot(), racine: REPO, port: req.socket && typeof req.socket.localPort === 'number' ? req.socket.localPort : 3080 })
+        envoyer(res, r.status, r.body)
+      } catch (e) { envoyer(res, 500, { ok: false, error: String(e && e.message ? e.message : e) }) }
+    } })
+    console.log('[kybernos-maintenance] webServer routes /kybernos-maintenance/state, /update, /settings and /stable registered')
   }
   if (ctx.get('webServer') !== undefined) demarrer(ctx)
   else ctx.inject(['webServer'], demarrer)

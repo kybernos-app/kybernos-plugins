@@ -40,7 +40,7 @@ const unClic = /const majUnClic = (\(m\) => [^\n]+)\n/.exec(source)
 check('a pure rule says when the line carries a button', unClic !== null)
 if (unClic !== null) {
   const f = new Function('return ' + unClic[1])()
-  check('suite, moteur and ordinateur: a button', ['suite', 'moteur', 'ordinateur'].every((mode) => f({ mode }) === true))
+  check('suite, moteur, ordinateur and promu (a promoted copy): a button', ['suite', 'moteur', 'ordinateur', 'promu'].every((mode) => f({ mode }) === true))
   check('git, archive, heberge, nothing, an old signal without a mode: no button', ['git', 'archive', 'heberge', null, undefined, 'other'].every((mode) => f({ mode }) === false) && f(null) === false && f(undefined) === false && f({}) === false)
 }
 const ligne = bloc("entree('update', h(UpdateIcon", "h('div', { className: 'kbfp-msep' })")

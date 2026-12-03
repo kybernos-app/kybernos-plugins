@@ -4157,8 +4157,8 @@ ${PADLOCK_CSS}
           } catch (e) { return null }
         }
         // Does the update line carry a button? Only where ONE click can do the whole update: the maintenance bundle says how this install is updated (`mode`). A development
-        // checkout or an unpacked archive has no such button, so its line stays the version, and the dialog explains.
-        const majUnClic = (m) => m !== null && m !== undefined && (m.mode === 'suite' || m.mode === 'moteur' || m.mode === 'ordinateur')
+        // checkout or an unpacked archive has no such button, so its line stays the version, and the dialog explains. A PROMOTED copy (the owner's own app) has one: the host promotes the newest dev.
+        const majUnClic = (m) => m !== null && m !== undefined && (m.mode === 'suite' || m.mode === 'moteur' || m.mode === 'ordinateur' || m.mode === 'promu')
         // The product's public pages, from the menus (a tab of the system browser). The help is localised: its folder is the language DSH
         // shows, among those the help is written in, else English.
         const WEBSITE_URL = 'https://kybernos.app'
