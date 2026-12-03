@@ -3,7 +3,8 @@
 How much your work uses, in two separate columns because the data comes from two separate places:
 
 - **Your Kybernos plan.** The server counts it, as a percentage of rolling windows (for example 5 hours and 30 days). Its use is never shown in dollars. Beside it:
-  the welcome budget as a share used, and the added money left, in dollars (what the person paid; the balance counts the welcome budget, so it is taken out, from
+  the welcome budget as a share used, and the added money left, in dollars (it is prepaid money, not a rolling quota, so a balance of zero draws no row, unless the
+  payment is blocked: then « $0.00 » is the reason the person is stopped). What the person paid; the balance counts the welcome budget, so it is taken out, from
   `/kybernos-cloud/budgets`). The windows come as they are from `/kybernos-cloud/quota` and `/kybernos-cloud/status`. The per-model, per-day and per-member detail
   of the plan stays in the console (`/v1/workspaces/:id/llm/usage`), it is not redone here.
 - **Your own keys and local models.** They never pass through the server, so only this computer can count them. Tokens come
