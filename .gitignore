@@ -28,3 +28,7 @@ packages/kybernos-pulse/helper/build/
 
 # Private roadmap overlay of the platform map (horizons, vendor names, commercial detail): never public
 demo/kybernos-architecture/roadmap.private.js
+
+# UX review captures and probes: the HTML reports are tracked, the screenshots are not (rule 4).
+artifacts/*/captures/
+verifications/*.png

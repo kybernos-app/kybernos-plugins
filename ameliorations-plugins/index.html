@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Améliorations plugins — impact Web &amp; Mobile</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#16181d; --muted:#68707d; --line:#e3e6ec;
+    --accent:#3b5bfd; --accent-soft:#eef1ff;
+    --haute:#d92d20; --haute-bg:#fef3f2;
+    --moyenne:#b54708; --moyenne-bg:#fffaeb;
+    --basse:#067647; --basse-bg:#ecfdf3;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1014; --card:#16191f; --ink:#e9ecf2; --muted:#98a1b0; --line:#262b34;
+      --accent:#7c93ff; --accent-soft:#1b2130;
+      --haute:#ff8a80; --haute-bg:#2a1614;
+      --moyenne:#ffc46b; --moyenne-bg:#2a2110;
+      --basse:#7ee2a8; --basse-bg:#10251a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px;
+    background:var(--bg); color:var(--ink);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-bottom:8px}
+  h1{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.02em}
+  h1 small{display:block;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:6px}
+  .spacer{flex:1}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--muted)
+  }
+  .badge b{color:var(--ink);font-size:15px}
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    margin:20px 0 14px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)
+  }
+  input[type=search]{
+    flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;
+    background:var(--bg);color:var(--ink);font-size:14px;outline:none
+  }
+  input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .chip{
+    border:1px solid var(--line);background:transparent;color:var(--muted);
+    padding:7px 12px;border-radius:999px;font-size:13px;cursor:pointer;transition:.15s
+  }
+  .chip:hover{color:var(--ink);border-color:var(--muted)}
+  .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  table{width:100%;border-collapse:collapse}
+  th{
+    text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--muted);font-weight:600;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap
+  }
+  td{padding:14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(127,127,127,.05)}
+  .num{width:34px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .plugin{
+    display:inline-block;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:var(--accent-soft);color:var(--accent);padding:5px 8px;border-radius:7px;white-space:nowrap
+  }
+  .what{font-weight:600;min-width:230px}
+  .what span{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:5px}
+  .impact{min-width:180px;font-size:13.5px}
+  .impact em{color:var(--muted);font-style:normal}
+  .tag{
+    display:inline-block;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap
+  }
+  .tag.web{background:var(--accent-soft);color:var(--accent)}
+  .tag.mob{background:var(--basse-bg);color:var(--basse)}
+  .prio{display:inline-block;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .prio.haute{background:var(--haute-bg);color:var(--haute)}
+  .prio.moyenne{background:var(--moyenne-bg);color:var(--moyenne)}
+  .prio.basse{background:var(--basse-bg);color:var(--basse)}
+  .empty{padding:52px 24px;text-align:center;color:var(--muted)}
+  .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+  footer{margin-top:18px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media (max-width:760px){
+    th:nth-child(3),td:nth-child(3){display:none}
+    body{padding:20px 12px 48px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Améliorations plugins
+      <small>Liste vivante — chaque point porte son impact sur l'app Web et sur l'app Mobile</small>
+    </h1>
+    <div class="spacer"></div>
+    <div class="badge"><b id="count">0</b> amélioration(s)</div>
+  </header>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Filtrer (plugin, mot-clé, impact…)">
+    <button class="chip" data-filter="all" aria-pressed="true">Tout</button>
+    <button class="chip" data-filter="web" aria-pressed="false">Impact Web</button>
+    <button class="chip" data-filter="mobile" aria-pressed="false">Impact Mobile</button>
+    <button class="chip" data-filter="haute" aria-pressed="false">Priorité haute</button>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Plugin</th>
+          <th>Amélioration</th>
+          <th>Impact Web</th>
+          <th>Impact Mobile</th>
+          <th>Priorité</th>
+        </tr>
+      </thead>
+      <tbody id="items">
+        <!-- ITEMS -->
+        <tr data-web="1" data-mobile="1" data-prio="haute">
+          <td class="num"></td>
+          <td><span class="plugin">kybernos-maintenance</span></td>
+          <td class="what">Mise à jour en un clic : un seul bouton « Mettre à jour »
+            <span>Aujourd'hui le dialogue « Mise à jour disponible » donne trois étapes de développeur
+            (<code>git pull</code>, <code>node scripts/dsh-lifecycle.mjs upgrade</code>, redémarrer) avec un bouton
+            <em>Copy</em> : inutilisable pour un non-dev. Demande : un bouton primaire qui exécute tout le cycle
+            (récupération, mise à jour, instantané, relance), affiche une progression réelle, revient tout seul
+            en arrière si ça casse, et termine sur « à jour » — sans terminal, sans copier-coller.</span>
+          </td>
+          <td class="impact"><span class="tag web">Web</span><br>
+            Le dialogue <code>maintenance/client.js</code> remplace les étapes numérotées par un bouton
+            « Mettre à jour maintenant » + barre de progression ; la page se reconnecte seule après la relance.
+            <em>« Plus tard » et « Ignorer cette version » conservés.</em>
+          </td>
+          <td class="impact"><span class="tag mob">Mobile</span><br>
+            Même état et même bouton dans l'app mobile : l'upgrade s'exécute côté hôte (route maintenance),
+            le mobile suit l'avancement puis se reconnecte. <em>À cadrer : la relance du moteur coupe la session mobile.</em>
+          </td>
+          <td><span class="prio haute">haute</span></td>
+        </tr>
+        <tr data-web="1" data-mobile="0" data-prio="moyenne">
+          <td class="num"></td>
+          <td><span class="plugin">kybernos-theme</span></td>
+          <td class="what">Réglages → Interface → Thème : garder le menu de gauche, et un slider dans l'aperçu
+            <span>La page Thème s'ouvre en plein écran (<code>.kbth-hub{position:fixed;inset:0;z-index:60}</code>,
+            client.js l. 3437) : elle recouvre le menu de gauche, contrairement à toutes les autres pages de Réglages.
+            Attendu : la page s'inscrit dans la zone de contenu habituelle, menu visible, et le volet d'aperçu
+            de droite reçoit un slider.</span>
+          </td>
+          <td class="impact"><span class="tag web">Web</span><br>
+            Remplacer l'overlay <code>fixed;inset:0</code> par une mise en page contenue dans la section Réglages
+            (menu de gauche visible, fil d'Ariane et en-tête de page identiques aux autres onglets) ; ajouter dans
+            le <em>stage</em> de droite un slider de prévisualisation (à confirmer : zoom/échelle du rendu, ou
+            intensité d'un réglage du thème).
+          </td>
+          <td class="impact"><span class="tag mob">Mobile</span><br>
+            <em>Aucun impact direct — le plein écran est le bon comportement sur mobile.</em> Vérifier seulement
+            que le slider reste utilisable au doigt si l'aperçu existe aussi dans l'app.
+          </td>
+          <td><span class="prio moyenne">moyenne</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="empty" id="empty">
+      <b>En attente de la liste</b>
+      Dicte les améliorations, une par une : chacune s'ajoute ici avec son impact Web, son impact Mobile et sa priorité.
+    </div>
+  </div>
+
+  <footer>Ajouté au fil de la conversation · filtre et recherche actifs sans réseau</footer>
+</div>
+
+<script>
+  const tbody = document.getElementById('items');
+  const empty = document.getElementById('empty');
+  const countEl = document.getElementById('count');
+  const q = document.getElementById('q');
+  let filter = 'all';
+
+  function rows(){ return [...tbody.querySelectorAll('tr')]; }
+
+  function renumber(){
+    let n = 0;
+    rows().forEach(tr => { tr.querySelector('.num').textContent = ++n; });
+  }
+
+  function matches(tr){
+    const text = tr.textContent.toLowerCase();
+    const needle = q.value.trim().toLowerCase();
+    if (needle && !text.includes(needle)) return false;
+    if (filter === 'web' && tr.dataset.web !== '1') return false;
+    if (filter === 'mobile' && tr.dataset.mobile !== '1') return false;
+    if (filter === 'haute' && tr.dataset.prio !== 'haute') return false;
+    return true;
+  }
+
+  function refresh(){
+    const all = rows();
+    countEl.textContent = all.length;
+    empty.style.display = all.length ? 'none' : 'block';
+    all.forEach(tr => { tr.style.display = matches(tr) ? '' : 'none'; });
+    renumber();
+  }
+
+  q.addEventListener('input', refresh);
+  document.querySelectorAll('.chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      filter = btn.dataset.filter;
+      document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      refresh();
+    });
+  });
+
+  refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH — Journal de bugs · 30 novembre 2026</title>
+<style>
+  :root{
+    --bg:#0b0b0f; --panel:#12121a; --panel-2:#171722; --line:#242434; --line-soft:#1c1c28;
+    --ink:#f2f2f7; --ink-2:#a9a9bd; --ink-3:#71718a;
+    --ok:#43d17c; --ok-bg:rgba(67,209,124,.12);
+    --warn:#f5b544; --warn-bg:rgba(245,181,68,.12);
+    --bad:#ff6b6b; --bad-bg:rgba(255,107,107,.12);
+    --accent:#7c8cff; --accent-bg:rgba(124,140,255,.14);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f6f6f9; --panel:#ffffff; --panel-2:#f2f2f7; --line:#e3e3ec; --line-soft:#ececf3;
+      --ink:#14141b; --ink-2:#55556b; --ink-3:#8a8aa0;
+      --ok:#128a4a; --ok-bg:rgba(18,138,74,.10);
+      --warn:#a86b00; --warn-bg:rgba(168,107,0,.10);
+      --bad:#c62f2f; --bad-bg:rgba(198,47,47,.10);
+      --accent:#4a56d6; --accent-bg:rgba(74,86,214,.10);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); font:400 15px/1.6 var(--sans);
+    -webkit-font-smoothing:antialiased; padding:32px 22px 64px;
+  }
+  .wrap{max-width:940px;margin:0 auto}
+  header{margin-bottom:26px}
+  .kicker{
+    display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--sans);
+    letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  h1{font:600 30px/1.2 var(--sans);letter-spacing:-.02em;margin:0 0 8px}
+  .sub{color:var(--ink-2);font-size:14.5px;margin:0;max-width:64ch}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;
+    font:600 12px/1.4 var(--sans);border:1px solid var(--line);background:var(--panel);color:var(--ink-2)
+  }
+  .chip b{color:var(--ink);font-weight:650}
+  .chip.ok{color:var(--ok);border-color:rgba(67,209,124,.35);background:var(--ok-bg)}
+  .chip.warn{color:var(--warn);border-color:rgba(245,181,68,.35);background:var(--warn-bg)}
+  .list{display:flex;flex-direction:column;gap:14px;margin-top:26px}
+  article{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px 22px;position:relative;overflow:hidden
+  }
+  article::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line)
+  }
+  article.done::before{background:var(--ok)}
+  article.open::before{background:var(--warn)}
+  .head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}
+  .id{font:600 11.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.04em;margin-bottom:7px}
+  h2{font:600 17.5px/1.35 var(--sans);letter-spacing:-.01em;margin:0;flex:1 1 320px}
+  .state{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+    font:650 11.5px/1.4 var(--sans);white-space:nowrap
+  }
+  .state.ok{color:var(--ok);background:var(--ok-bg)}
+  .state.open{color:var(--warn);background:var(--warn-bg)}
+  .state.demande{color:var(--accent);background:var(--accent-bg)}
+  article.want::before{background:var(--accent)}
+  .sect{
+    font:600 13px/1.4 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);
+    margin:34px 0 0;padding-top:18px;border-top:1px solid var(--line-soft)
+  }
+  .rows{margin-top:14px;display:grid;grid-template-columns:88px 1fr;gap:9px 14px}
+  .rows dt{font:600 11.5px/1.7 var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:0}
+  .rows dd{margin:0;color:var(--ink-2);font-size:14.5px}
+  .rows dd strong{color:var(--ink);font-weight:600}
+  code,.mono{
+    font:500 12.5px/1.5 var(--mono);background:var(--panel-2);border:1px solid var(--line-soft);
+    padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap
+  }
+  .proof{
+    margin-top:14px;padding:11px 13px;border-radius:10px;background:var(--panel-2);
+    border:1px solid var(--line-soft);font-size:13.5px;color:var(--ink-2)
+  }
+  .proof b{color:var(--ink);font-weight:600}
+  .refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .ref{
+    font:500 11.5px/1.6 var(--mono);color:var(--ink-3);background:var(--panel-2);
+    border:1px solid var(--line-soft);padding:2px 8px;border-radius:6px
+  }
+  footer{
+    margin-top:34px;padding-top:18px;border-top:1px solid var(--line-soft);
+    color:var(--ink-3);font-size:13px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center
+  }
+  kbd{
+    font:600 11.5px/1 var(--mono);background:var(--panel-2);border:1px solid var(--line);
+    border-bottom-width:2px;border-radius:6px;padding:3px 7px;color:var(--ink-2)
+  }
+  .summary{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    margin-top:26px;overflow:hidden
+  }
+  .summary .st-head{
+    display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+    padding:14px 18px;border-bottom:1px solid var(--line-soft)
+  }
+  .summary .st-head b{font:600 13.5px/1.4 var(--sans)}
+  .summary .st-head span{font-size:12.5px;color:var(--ink-3)}
+  .summary table{width:100%;border-collapse:collapse}
+  .summary th{
+    text-align:left;font:600 10.5px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+    color:var(--ink-3);padding:9px 18px;border-bottom:1px solid var(--line-soft);white-space:nowrap
+  }
+  .summary td{
+    padding:9px 18px;border-bottom:1px solid var(--line-soft);font-size:13.5px;color:var(--ink-2);
+    vertical-align:middle
+  }
+  .summary tbody tr:last-child td{border-bottom:none}
+  .summary tbody tr:hover td{background:var(--panel-2)}
+  .summary a{color:var(--ink);text-decoration:none;font-weight:550}
+  .summary a:hover{text-decoration:underline}
+  .summary .sid{font:600 11.5px/1.4 var(--mono);color:var(--ink-3);white-space:nowrap}
+  .summary .ssurf{font:500 12px/1.4 var(--mono);color:var(--ink-3);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+  /* — la revue e2e : une section à part, avec ses captures — */
+  .review{display:flex;flex-direction:column;gap:14px;margin-top:20px}
+  .rev{
+    background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--bad);
+    border-radius:var(--radius);padding:18px 20px
+  }
+  .rev.minor{border-left-color:var(--warn)}
+  .rev .id{font:600 11.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.04em;margin-bottom:7px}
+  .rev h3{font:600 17px/1.35 var(--sans);letter-spacing:-.01em;margin:0 0 6px}
+  .rev p{margin:0;color:var(--ink-2);font-size:14.5px}
+  .rev p + p{margin-top:8px}
+  .rev .why{margin-top:10px;font-size:13.5px;color:var(--ink-2);padding:10px 12px;background:var(--panel-2);border:1px solid var(--line-soft);border-radius:10px}
+  .rev .why b{color:var(--ink)}
+  .sev{
+    display:inline-flex;align-items:center;gap:6px;font:650 11px/1.4 var(--sans);
+    padding:3px 9px;border-radius:999px;margin-bottom:10px
+  }
+  .sev.bloquant{color:var(--bad);background:var(--bad-bg)}
+  .sev.flagrant{color:var(--warn);background:var(--warn-bg)}
+  figure{margin:14px 0 0;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--panel-2)}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:8px 12px;font-size:12.5px;color:var(--ink-3);border-top:1px solid var(--line-soft)}
+  .method{margin-top:8px;font-size:13.5px;color:var(--ink-2)}
+  .method code{font-size:12px}
+  @media (max-width:620px){
+    .summary .ssurf{display:none}
+    .summary th:nth-child(2){display:none}
+    .summary td,.summary th{padding:8px 12px}
+  }
+  @media (max-width:620px){
+    body{padding:22px 14px 48px}
+    h1{font-size:24px}
+    .rows{grid-template-columns:1fr;gap:2px}
+    .rows dt{margin-top:8px}
+  }
+  @media print{
+    body{background:#fff;color:#000;padding:0}
+    article{break-inside:avoid;border-color:#ccc}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker"><span class="dot"></span>DSH · Kybernos · journal de bugs</div>
+    <h1>Huit défauts, quatre refermés — et neuf améliorations, dont une maquettée</h1>
+    <p class="sub">
+      Relevé du 30 novembre 2026 sur la plateforme locale (<span class="mono">127.0.0.1:3080</span>, moteur
+      <span class="mono">0.2.3-alpha.3</span>). Chaque entrée porte sa cause mesurée, son correctif et la preuve qui l'accompagne.
+      Ce qui reste ouvert est dit ouvert.
+    </p>
+    <div class="bar">
+      <span class="chip ok"><b>4</b> corrigés</span>
+      <span class="chip"><b>1</b> contourné</span>
+      <span class="chip warn"><b>3</b> ouverts</span>
+      <span class="chip"><b>17</b> améliorations demandées</span>
+      <span class="chip">branche <b>dev</b></span>
+      <span class="chip">dernière passe <b>01/12</b></span>
+    </div>
+  </header>
+
+  <div class="summary" id="sommaire">
+    <div class="st-head"><b>La liste, d'un coup d'œil</b><span>cliquer une ligne pour aller au détail</span></div>
+    <noscript><p style="padding:14px 18px;color:var(--ink-3)">Active JavaScript pour voir la liste condensée ; le détail des entrées reste lisible plus bas.</p></noscript>
+  </div>
+
+  <div class="list">
+
+    <article class="done">
+      <div class="head">
+        <div>
+          <div class="id">DSH-01 · éditeurs de documents</div>
+          <h2>Le crayon ouvrait un panneau blanc bloqué sur « Opening… »</h2>
+        </div>
+        <span class="state ok">corrigé</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Depuis la version 0.2.3, un <strong>.md</strong>, <strong>.docx</strong>, <strong>.xlsx</strong> ou <strong>.pdf</strong> s'affichait très bien en lecture, mais le bouton d'édition ne rendait qu'une page vide.</dd>
+        <dt>Cause</dt>
+        <dd>L'éditeur tourne dans un cadre isolé, sans <span class="mono">allow-same-origin</span>. Le moteur refuse alors tout ce que ce cadre demande comme venant d'un autre site (<span class="mono">Sec-Fetch-Site: cross-site</span>) : la page d'entrée passait en 200, la feuille de style et le script en <strong>403</strong>. Aucune déclaration de route ne pouvait l'ouvrir, le refus tombe avant.</dd>
+        <dt>Correctif</dt>
+        <dd>Les fichiers de l'éditeur sont servis par le point d'entrée <span class="mono">webserver/request</span>, qui passe <em>avant</em> l'autorisation. Le jeton de 128 bits reste la seule clé, la politique de sécurité du cadre ne bouge pas, et le bac à sable garde son isolation — pas de <span class="mono">allow-same-origin</span>.</dd>
+      </dl>
+      <div class="proof"><b>Preuve :</b> <span class="mono">app.css</span> et <span class="mono">app.js</span> passaient en 403, ils répondent 200 ; l'éditeur affiche le document, sa barre de mise en forme et « No changes ». 14 vérifications dans <span class="mono">test-view-route.mjs</span>.</div>
+      <div class="refs"><span class="ref">63a134d1</span><span class="ref">kybernos-office</span><span class="ref">docs/dev/route-origin-rule.md</span></div>
+    </article>
+
+    <article class="done">
+      <div class="head">
+        <div>
+          <div class="id">DSH-02 · éditeur de maquettes</div>
+          <h2>Le même défaut, sur l'éditeur de maquettes</h2>
+        </div>
+        <span class="state ok">corrigé</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Le cadre de <span class="mono">/kybernos-maquettes/v/…</span> restait sans ses fichiers, exactement comme l'éditeur de documents.</dd>
+        <dt>Cause</dt>
+        <dd>Identique : un cadre isolé compte comme un autre site, et le moteur refuse ces requêtes avant la route.</dd>
+        <dt>Correctif</dt>
+        <dd>Même point d'entrée, même forme de code, appliqué au paquet des maquettes. La route enregistrée reste en repli pour les moteurs anciens, qui n'ont ni ce point d'entrée ni ce refus.</dd>
+      </dl>
+      <div class="proof"><b>Preuve :</b> les deux journaux portent <span class="mono">view seam mounted</span> ; 16 vérifications dans son <span class="mono">test-view-route.mjs</span> (jeton, hôte étranger, méthode, script d'édition du cadre).</div>
+      <div class="refs"><span class="ref">55a90feb</span><span class="ref">kybernos-maquettes</span></div>
+    </article>
+
+    <article class="done">
+      <div class="head">
+        <div>
+          <div class="id">DSH-03 · modèles locaux</div>
+          <h2>Un modèle local déclaré n'était jamais confronté au serveur</h2>
+        </div>
+        <span class="state ok">corrigé</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Un modèle inscrit dans le profil mais absent du serveur local était accepté à la sélection ; chaque tour échouait ensuite en « model not found », sans rien au démarrage.</dd>
+        <dt>Cause</dt>
+        <dd>Le moteur lit la liste du profil et la croit. La sonde existait déjà dans le panneau des modèles, mais c'était un bouton : rien ne la reliait au démarrage ni à la sélection.</dd>
+        <dt>Correctif</dt>
+        <dd>Une comparaison <em>déclaré / réellement listé</em>, par route, plus un scan différé au démarrage limité aux adresses locales et privées (aucun appel externe, aucun jeton dépensé). L'écart s'affiche dans Réglages › AI provider and models, avec les noms et un bouton « Vérifier à nouveau ».</dd>
+      </dl>
+      <div class="proof"><b>Preuve :</b> interrogée sur un modèle absent, la route répond <span class="mono">missing: ["ghost-27b:q4"]</span> en gardant le vrai modèle <span class="mono">installed: true</span> ; au démarrage, le scan a trouvé <span class="mono">ollama-local</span> joignable, 1 déclaré, 1 installé, 0 manquant.</div>
+      <div class="proof"><b>Le piège évité :</b> serveur éteint n'est pas modèle absent. Serveur muet ou clé refusée donnent <span class="mono">reachable: false</span> — rien n'est peint en rouge, et le panneau le dit à part.</div>
+      <div class="refs"><span class="ref">c7d0cd53</span><span class="ref">2c2b12f4</span><span class="ref">kybernos-models</span></div>
+    </article>
+
+    <article class="done">
+      <div class="head">
+        <div>
+          <div class="id">DSH-04 · aperçu des fichiers</div>
+          <h2>Aucun moyen de rafraîchir une page qu'on venait de réécrire</h2>
+        </div>
+        <span class="state ok">corrigé</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>L'icône circulaire du bandeau ressemblait à un rechargement, mais cherchait le chat d'origine. Après réécriture d'un fichier, l'aperçu gardait l'ancienne version.</dd>
+        <dt>Cause</dt>
+        <dd>Le rechargement n'existait pas : l'aperçu ne relisait le disque qu'à l'ouverture du panneau.</dd>
+        <dt>Correctif</dt>
+        <dd>Un vrai bouton ↻ qui relit le fichier, avec anti-cache pour les images, l'audio, la vidéo et les PDF, et remontage de l'éditeur intégré. Il demande d'abord confirmation si un éditeur tient des modifications non enregistrées.</dd>
+      </dl>
+      <div class="proof"><b>Preuve :</b> fichier à l'état A, clic ↻, le panneau affiche l'état B — sans fermer ni rouvrir.</div>
+      <div class="refs"><span class="ref">63a134d1</span><span class="ref">kybernos-plugin/client.js</span></div>
+    </article>
+
+    <article class="open">
+      <div class="head">
+        <div>
+      <div class="id">DSH-05 · console</div>
+          <h2>Un 404 en boucle sur <span class="mono">/plugins/events</span></h2>
+        </div>
+        <span class="state demande">corrigé en <span class="mono">dev</span> · pas encore publié</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>La console de la page recharge un point d'écoute absent à chaque visite. Rien ne casse visiblement, mais le bruit masque les vraies erreurs.</dd>
+        <dt>État</dt>
+        <dd><strong>Attribué.</strong> <span class="mono">kybernos-relance/client.js:48</span> ouvre un <span class="mono">EventSource</span> sur cette adresse ; rien ne la sert. Le canal est mort en silence : le rechargement automatique de la page quand le graphe des sessions change ne se déclenche jamais. Aucune erreur visible, juste un 404 à chaque visite.</dd>
+        <dt>Correctif</dt>
+        <dd>Deux voies : monter la route qui émet le graphe, ou retirer le canal et son rechargement. La première rend le service attendu ; la seconde supprime du code mort. À trancher ensemble.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-relance</span><span class="ref">test-client.mjs:68</span></div>
+      <div class="proof"><b>Tranché le 02/12 :</b> le canal est <strong>déjà supprimé dans <span class="mono">dev</span></strong> —
+      <span class="mono">kybernos-relance/client.js</span> est devenu un no-op dont l'en-tête cite DSH-05 et explique que
+      <span class="mono">/plugins/events</span> n'existe plus en DSH 0.2.x (remplacé par le flux
+      <span class="mono">pluginEvents/follow</span>). Le 404 observé en live vient de l'application <strong>0.1.2</strong>
+      (commit <span class="mono">119b4eb4</span>, 30/11), dont la copie n'a pas encore la correction. Ce n'est donc pas
+      du code à écrire : c'est une <strong>release à publier</strong>.</div>
+    </article>
+
+    <article class="open">
+      <div class="head">
+        <div>
+          <div class="id">DSH-06 · composer</div>
+          <h2>L'ordre de délégation survivait au changement de modèle</h2>
+        </div>
+        <span class="state open">contourné</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Le composer affichait <strong>DeepSeek V4.1 Flash</strong>, mais chaque message portait encore l'ordre « délègue à Claude Code, même pour un oui ». Résultat : 2 à 10 minutes ajoutées à chaque échange, pour des sous-agents qui n'avaient le plus souvent pas le droit d'écrire.</dd>
+        <dt>Cause</dt>
+        <dd>Un enregistrement sur disque, <span class="mono">~/.dsh/kybernos-workers/active-worker.json</span> (écrit à 11:13, réécrit à 12:29), est relu à <em>chaque</em> tour par <span class="mono">workers-host.mjs</span> et transformé en consigne système. Rien ne le compare au modèle réellement choisi, rien ne l'expire, et aucun client ne le remet à zéro : la préférence avait un écrivain, pas de propriétaire.</dd>
+        <dt>Contournement</dt>
+        <dd>Effacement par la route prévue, <span class="mono">POST /kybernos-workers/active-worker</span> avec <span class="mono">{active: null}</span> : le fichier a disparu, la consigne aussi (vérifié au tour suivant).</dd>
+        <dt>À corriger</dt>
+        <dd>Le composer doit effacer cet enregistrement quand on repasse à un modèle normal, et la consigne ne devrait s'appliquer que si le worker est <em>encore</em> celui de la session. Tant que ce n'est pas fait, le défaut revient au prochain choix de worker.</dd>
+      </dl>
+      <div class="proof"><b>Preuve :</b> fichier présent avec <span class="mono">claude-code / claude-sonnet-4-6</span> alors que le composer montrait DeepSeek ; après effacement, <span class="mono">GET /kybernos-workers/active-worker</span> répond <span class="mono">null</span> et le tour suivant n'a plus la consigne.</div>
+      <div class="refs"><span class="ref">kybernos-workers</span><span class="ref">index.js:298</span><span class="ref">workers-host.mjs:829</span></div>
+    </article>
+
+    <article class="open">
+      <div class="head">
+        <div>
+          <div class="id">DSH-07 · ordinateur cloud</div>
+          <h2>Installer un projet open source dans un ordinateur cloud ne va pas au bout</h2>
+        </div>
+        <span class="state open">ouvert · à qualifier</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Sur un ordinateur cloud Kybernos, l'installation d'un projet open source (récupération du dépôt puis
+        installation des dépendances) ne fonctionne pas. Le geste échoue avant d'arriver à un projet utilisable.</dd>
+        <dt>État</dt>
+        <dd><strong>Non qualifié.</strong> Le journal ne porte encore ni le projet, ni l'étape, ni le message exact —
+        trois informations sans lesquelles un correctif serait une supposition. Ce qui est sûr : le modèle des
+        ordinateurs cloud (<span class="mono">kybernos-cloud</span>, <span class="mono">computers.md</span>) prévoit
+        bien un agent qui exécute, donc le besoin est légitime ; c'est la chaîne d'installation qu'il faut instruire.</dd>
+        <dt>Ce qu'il faut pour conclure</dt>
+        <dd>Le <strong>projet</strong> visé et son adresse, l'<strong>étape</strong> où ça s'arrête (clone, résolution
+        des dépendances, build, démarrage), et le <strong>message d'erreur</strong> tel qu'il s'affiche. Avec ces trois
+        éléments, la cause se lit dans les journaux de l'ordinateur et la demande devient un correctif.</dd>
+        <dt>Pistes à vérifier, dans cet ordre</dt>
+        <dd>Réseau sortant fermé ou limité sur la machine ; chaîne de compilation absente (Node, Python, gcc) ;
+        espace disque ou mémoire insuffisants ; et le cas le plus vicieux : un projet installé dans un dossier
+        <em>éphémère</em>, qui disparaît au redémarrage de la machine.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-cloud</span><span class="ref">docs/dev/computers.md</span></div>
+    </article>
+
+    <article class="open">
+      <div class="head">
+        <div>
+          <div class="id">DSH-08 · création · vidéo</div>
+          <h2>Les modèles vidéo du serveur ne sont utilisables par personne</h2>
+        </div>
+        <span class="state open">ouvert · mesuré</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Deux modèles vidéo sont activés sur le serveur et facturés à la seconde, et aucun agent ne peut s'en
+        servir : demandé une vidéo, il ne peut que refuser — ou dessiner une image à la place.</dd>
+        <dt>Mesure</dt>
+        <dd>Catalogue du serveur de dev, lu le <strong>29/11 à 01:34</strong> (<span class="mono">creation</span> du
+        cache <span class="mono">kybernos-cloud-kybernos-dev-fly.json</span>) : <span class="mono">flux-klein</span>
+        (<em>image</em>, 0,02 $/image), <span class="mono">video-lite</span> (<em>video</em>, 0,04 $/s),
+        <span class="mono">video-standard</span> (<em>video</em>, 0,20 $/s). Côté agent : <strong>aucun outil
+        <span class="mono">create_video</span> ni <span class="mono">create_speech</span></strong> n'existe dans le
+        dépôt ; <span class="mono">kybernos-models/client.js:3937</span> ne fait que <em>nommer</em> ces modèles
+        (<span class="mono">videoGen</span>, <span class="mono">tts</span>) pour la page Models.</dd>
+        <dt>Ce qui marche, vérifié en direct</dt>
+        <dd><span class="mono">create_image</span> a été joué pour de vrai le 01/12 : <strong>1 image faite</strong>
+        avec <span class="mono">flux-3-image</span>, <strong>0,048 USD</strong>, fichier écrit dans le dossier de
+        travail. La voie image fonctionne donc de bout en bout — serveur, prix, budget, écriture.</dd>
+        <dt>Pourquoi ils n'apparaissent pas dans le chat</dt>
+        <dd><strong>Par construction, et c'est correct.</strong> <span class="mono">kybernos-cloud/index.js</span>
+        (≈ l. 1427-1431) garde les modèles de création <em>à part</em> de la route de chat : le sélecteur de DSH
+        liste tous les modèles d'une route, et un modèle d'image n'est pas un modèle de chat. Ils sont donc lisibles
+        sur la page <strong>Models</strong> (lecture seule, prix affiché) et jamais dans le composer. Le sentiment
+        qu'ils « n'existent pas » vient de là.</dd>
+        <dt>À faire</dt>
+        <dd>Un outil <span class="mono">create_video</span> sur le modèle de <span class="mono">create_image</span> :
+        durée bornée, taille, <strong>prix annoncé avant l'appel</strong> (0,04 ou 0,20 $/s change tout), budget tenu
+        par le serveur, écriture dans le dossier de travail. Et <span class="mono">create_speech</span> le jour où un
+        modèle <em>speech</em> est activé.</dd>
+        <dt>À trancher</dt>
+        <dd>La durée maximale d'un plan, et faut-il une confirmation avant une dépense qui se compte en dizaines de
+        centimes par seconde.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kyby-image.mjs</span><span class="ref">kybernos-cloud/index.js:1427</span><span class="ref">catalogue dev du 29/11</span></div>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Demandes à cadrer</h2>
+  <div class="list">
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">DEM-01 · Réglages › Serveurs</div>
+          <h2>Une clé secrète pour ajouter le serveur de test</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd><strong>Ajouter</strong> le serveur de <strong>test</strong> doit exiger une clé secrète : sans elle, personne n'entre. La clé se saisit une fois, au moment où l'on déclare le serveur, et c'est <span class="mono">kybernos-server</span> qui la contrôle — pas le client, qui ne fait que la présenter.</dd>
+        <dt>Ce qui existe</dt>
+        <dd>Le registre <span class="mono">~/.dsh/kybernos/servers.json</span> déclare trois serveurs — production (<span class="mono">server.kybernos.app</span>), local (<span class="mono">localhost:8791</span>) et dev Fly (<span class="mono">kybernos-dev-server.fly.dev</span>, actif) — avec leur <span class="mono">api</span>, leur console et leurs services. <strong>Aucun champ de clé n'y figure.</strong> Côté serveur, il existe un enrôlement d'appareil (<span class="mono">POST /v1/device/enroll</span>), mais il arrive <em>après</em> une connexion réussie : il ne garde donc pas l'entrée.</dd>
+        <dt>À trancher</dt>
+        <dd>La clé remplace-t-elle la connexion pour un serveur de test, ou s'y ajoute-t-elle ? Une clé par serveur (dans le registre local) ou une clé globale côté serveur (variable d'environnement) ? Comment on la fait tourner sans casser les machines déjà enrôlées ? Et que voit-on quand elle est fausse — un refus net au moment de l'ajout, jamais un serveur qui paraît simplement éteint.</dd>
+        <dt>Garde-fou</dt>
+        <dd>La clé ne doit atterrir ni dans le dépôt, ni dans un journal, ni dans une capture : elle se garde hors du texte, et se compare à temps constant. Une clé fausse ne dit pas si le serveur existe.</dd>
+      </dl>
+      <div class="refs"><span class="ref">servers.json</span><span class="ref">kybernos-server</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">DEM-02 · serveur de dev</div>
+          <h2>Changer l'adresse e-mail de l'administrateur du serveur de dev</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>L'administrateur du serveur de dev doit changer d'adresse. Le compte administrateur vit côté serveur, pas dans cette machine : l'opération se fait sur <span class="mono">kybernos-dev-server.fly.dev</span>, et l'adresse de destination n'a pas encore été donnée.</dd>
+        <dt>À trancher</dt>
+        <dd>L'adresse actuelle et la nouvelle. Faut-il une vérification par e-mail sur la nouvelle adresse avant de basculer, et que devient l'ancienne : conservée en secours, ou détachée du compte ?</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-dev-server.fly.dev</span></div>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Améliorations demandées · impact web &amp; mobile</h2>
+  <p class="sub" style="margin-top:10px">
+    Demandes du 1<sup>er</sup> décembre 2026, dictées à la suite. Chacune porte la surface visée, ce que le code
+    fait aujourd'hui, l'impact attendu sur l'app web et sur l'app mobile. Les quatre dernières sont des
+    <strong>propositions à valider</strong> : la surface n'est pas encore nommée dans le produit, seul le besoin est posé.
+  </p>
+  <div class="list">
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-01 · <span class="mono">kybernos-maintenance</span></div>
+          <h2>Une mise à jour en un clic, sans terminal ni copier-coller</h2>
+        </div>
+        <span class="state demande">priorité haute</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Le dialogue « Mise à jour disponible » affiche aujourd'hui trois étapes de développeur —
+        <span class="mono">git pull</span>, <span class="mono">node scripts/dsh-lifecycle.mjs upgrade</span>,
+        puis redémarrer — chacune avec un bouton <em>Copy</em>. C'est infaisable pour quelqu'un qui ne développe pas.
+        Un seul bouton <strong>« Mettre à jour »</strong> doit faire tout le cycle.</dd>
+        <dt>Aujourd'hui dans le code</dt>
+        <dd><span class="mono">packages/kybernos-maintenance/client.js</span> (≈ l. 746-1200) : titre
+        <span class="mono">kt('Mise à jour disponible', 'Update available')</span>, versions Kybernos et moteur côte à côte,
+        les trois étapes numérotées, puis <em>« Plus tard »</em>, <em>« Ignorer cette version »</em>,
+        <em>« Check again »</em> et <em>« Open the download page »</em>.</dd>
+        <dt>Impact web</dt>
+        <dd>Le bouton primaire remplace les étapes : progression réelle (récupération, mise à jour, instantané),
+        retour arrière automatique en cas d'échec, retour de la page sur « à jour » après la relance. « Plus tard »
+        et « Ignorer cette version » sont conservés. Electron rend le même bundle client : une seule correction
+        couvre les deux, à confirmer.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Même état, même bouton : la mise à jour s'exécute côté hôte (route maintenance), le mobile suit
+        l'avancement puis se reconnecte. <strong>Point dur :</strong> la relance du moteur coupe la session mobile —
+        il faut une reprise automatique, sinon le geste paraît cassé sur téléphone.</dd>
+        <dt>À trancher</dt>
+        <dd>La mise à jour s'applique-t-elle d'office, ou demande-t-elle une confirmation après l'instantané ?
+        Et que voit-on si le dépôt est sale — un refus net, jamais un échec silencieux.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-maintenance/client.js:746</span><span class="ref">test-suite-update.mjs</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-02 · <span class="mono">kybernos-theme</span></div>
+          <h2>Réglages › Interface › Thème : garder le menu de gauche, et un slider dans l'aperçu</h2>
+        </div>
+        <span class="state demande">priorité moyenne</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>La page Thème prend toute la fenêtre et recouvre le menu de gauche, contrairement à toutes les autres
+        pages de Réglages. Elle doit s'inscrire dans la zone de contenu habituelle. Et le volet d'aperçu de droite
+        doit recevoir un <strong>slider</strong>.</dd>
+        <dt>Aujourd'hui dans le code</dt>
+        <dd>Ce n'est pas un défaut de style, c'est structurel :
+        <span class="mono">.kbth-hub{position:fixed;inset:0;z-index:60;grid-template-columns:372px minmax(0,1fr)}</span>
+        (<span class="mono">kybernos-theme/client.js</span>, l. 3437) — un overlay qui se pose au-dessus de tout,
+        avec la liste à gauche et le <em>stage</em> d'aperçu à droite.</dd>
+        <dt>Impact web</dt>
+        <dd>Remplacer l'overlay <span class="mono">fixed;inset:0</span> par une mise en page contenue dans la section
+        Réglages : menu de gauche visible, en-tête et fil d'Ariane identiques aux autres onglets. Puis ajouter dans le
+        <em>stage</em> un slider de prévisualisation.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Aucun impact direct : le plein écran est le bon comportement sur mobile. Vérifier seulement que le slider
+        reste utilisable au doigt si l'aperçu existe aussi dans l'app.</dd>
+        <dt>À trancher</dt>
+        <dd>Le slider règle quoi : l'échelle du rendu (zoom de l'aperçu), ou l'intensité d'un réglage du thème
+        (accent, rayon, contraste) ? La seconde est plus utile, la première plus simple.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-theme/client.js:3437</span><span class="ref">slot settings.section</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-03 · <span class="mono">kybernos-kyber</span></div>
+          <h2>Kaby Connect : un seul écran qui répond à trois questions</h2>
+        </div>
+        <span class="state demande">proposition à valider</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Reprendre la page <strong>Réglages › Kaby Connect</strong> pour qu'elle tienne en un écran et trois
+        réponses : <strong>où</strong> Kaby travaille, <strong>depuis quelles messageries</strong> elle répond,
+        et <strong>est-ce que ça marche</strong> — un bouton d'essai qui envoie un vrai message et affiche la réponse.</dd>
+        <dt>Aujourd'hui dans le code</dt>
+        <dd>La page est dessinée par <span class="mono">kybernos-kyber/client.js</span> (blocs <span class="mono">{NAME}</span>,
+        les messageries depuis lesquelles elle répond), et le choix « où Kaby travaille » est partagé avec
+        <span class="mono">kybernos-kaby-customisation</span> : les deux écrans changent le même réglage, ce qui est
+        la bonne décision mais se voit mal dans l'interface.</dd>
+        <dt>Impact web</dt>
+        <dd>Trois blocs, un état par bloc, un bouton d'essai. Le lien entre les deux écrans devient une phrase
+        (« c'est le même réglage qu'ici ») au lieu d'un doublon apparent.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Le même trio, en colonne : où elle travaille, quelles messageries, le test. Le test est ce qui manque le
+        plus sur mobile — c'est là qu'on vérifie qu'un canal répond.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-kyber/client.js:115</span><span class="ref">kybernos-kaby-customisation/client.js:502</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-04 · agents gérés</div>
+          <h2>Voir, arrêter et reprendre ses agents sans passer par un terminal</h2>
+        </div>
+        <span class="state demande">proposition à valider</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Une page unique qui liste les agents en cours — où ils tournent (cette machine, un ordinateur cloud),
+        ce qu'ils font, depuis quand, ce que ça coûte — avec deux gestes : <strong>arrêter</strong> et
+        <strong>reprendre</strong>. Aucun nom de commande à taper.</dd>
+        <dt>Ce qui existe</dt>
+        <dd>« Managed agents » n'est encore nommé nulle part dans le produit. Les briques sont là : les ordinateurs
+        cloud (<span class="mono">kybernos-cloud</span>, qui porte déjà sa propre mise à jour en un bouton) et les
+        workers (<span class="mono">kybernos-workers</span>, qui tiennent la préférence de délégation sur disque).
+        Le journal de cette page en garde justement la trace : DSH-06, un ordre de délégation qui survivait au
+        changement de modèle.</dd>
+        <dt>Impact web</dt>
+        <dd>Une liste, un état par ligne, deux boutons. C'est aussi l'endroit naturel pour le défaut DSH-06 : voir
+        qu'un worker est encore actif, et le retirer depuis la page au lieu d'effacer un fichier.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Fort : sur téléphone, c'est le seul moyen crédible de constater qu'un agent tourne encore et de l'arrêter.
+        Une notification quand un agent se termine ou échoue serait le complément utile.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-cloud</span><span class="ref">kybernos-workers</span><span class="ref">DSH-06</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-05 · <span class="mono">messaging</span></div>
+          <h2>Numéros de téléphone : brancher un numéro en trois étapes</h2>
+        </div>
+        <span class="state demande">proposition à valider</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Ajouter un numéro (SMS, WhatsApp) doit tenir en trois étapes visibles : <strong>choisir le pays</strong>,
+        <strong>réserver le numéro</strong>, <strong>envoyer un message de test</strong>. Avec, sur chaque numéro,
+        son état clair : actif, en attente de vérification, expiré.</dd>
+        <dt>Ce qui existe</dt>
+        <dd><span class="mono">packages/messaging/</span> porte un contrat de canal (<span class="mono">CONTRACT.md</span>)
+        et un seul canal livré, Telegram (<span class="mono">channels/telegram.mjs</span>). Aucun canal téléphonique
+        n'existe encore : la demande porte donc sur le parcours <em>et</em> sur le premier canal.</dd>
+        <dt>Impact web</dt>
+        <dd>Une liste de numéros avec leur état, et le parcours d'ajout en trois écrans — jamais un formulaire de
+        sept champs. Le test d'envoi est ce qui évite le « ça ne marche pas » sans preuve.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Le même parcours en plein écran, plus l'usage quotidien : voir le numéro qui reçoit, couper un canal
+        en un geste. Sur mobile, le test d'envoi est le geste de confiance.</dd>
+        <dt>À trancher</dt>
+        <dd>Les numéros sont-ils pris chez un fournisseur choisi par l'utilisateur (et alors lequel par défaut),
+        ou fournis par Kybernos ? La réponse décide de tout le reste.</dd>
+      </dl>
+      <div class="refs"><span class="ref">messaging/CONTRACT.md</span><span class="ref">messaging/channels/telegram.mjs</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-06 · compte &amp; canaux</div>
+          <h2>E-mails : une seule adresse, un seul endroit, une vérification visible</h2>
+        </div>
+        <span class="state demande">proposition à valider</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>L'adresse e-mail qui identifie le compte, celle qui reçoit les notifications et celle depuis laquelle
+        Kaby écrit doivent être <strong>la même ligne, au même endroit</strong> — avec son état de vérification
+        et un bouton pour en changer. Aujourd'hui cette information est dispersée entre le compte, les canaux
+        et les réglages.</dd>
+        <dt>Ce qui existe</dt>
+        <dd>Le changement d'adresse de l'administrateur d'un serveur est déjà une demande ouverte sur cette page
+        (DEM-02) et vit côté serveur, pas sur cette machine : c'est exactement le symptôme d'un réglage éclaté.
+        Côté canaux, <span class="mono">messaging</span> n'a pas encore de canal e-mail.</dd>
+        <dt>Impact web</dt>
+        <dd>Une carte « Adresse e-mail » dans Réglages › Compte : l'adresse, la pastille vérifiée / à vérifier,
+        « Modifier » et « Renvoyer le lien ». La même adresse apparaît en lecture dans les canaux, avec un renvoi
+        vers cette carte plutôt qu'un second champ.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Même carte, un seul champ. Sur mobile, la vérification doit rester faisable : un lien qui ouvre l'app
+        directement sur la bonne page, sinon le parcours se perd dans le navigateur.</dd>
+        <dt>À trancher</dt>
+        <dd>La nouvelle adresse est-elle vérifiée <em>avant</em> de remplacer l'ancienne (plus sûr, deux étapes),
+        ou après, avec l'ancienne en secours pendant 24 h ?</dd>
+      </dl>
+      <div class="refs"><span class="ref">DEM-02</span><span class="ref">messaging</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-07 · <span class="mono">kybernos-cloud</span> · page HTML</div>
+          <h2>Publier la page qu'on vient d'écrire, en un bouton — sans ordinateur cloud</h2>
+        </div>
+        <span class="state demande">priorité haute</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Devant un fichier <span class="mono">.html</span> (aperçu du panneau de droite, ou Créations), un bouton
+        <strong>« Publier en ligne »</strong> : on choisit le nom, on confirme, la page est sur internet à
+        <span class="mono">&lt;nom&gt;.kaby.app</span>. Ni dépôt, ni serveur, ni cloud computer.</dd>
+        <dt>Bonne nouvelle : la mécanique existe déjà</dt>
+        <dd><span class="mono">packages/kybernos-cloud/site-publish.mjs</span> fait exactement cela, et le serveur
+        héberge lui-même (contrat : <span class="mono">docs/dev/site-publish-contract.md</span>). Un paquet de
+        <strong>50 fichiers</strong> au plus, <strong>2 Mo</strong> par fichier, <strong>4 Mo</strong> au total,
+        types autorisés html/css/js/images/polices/json/texte ; noms réservés refusés (<span class="mono">api</span>,
+        <span class="mono">app</span>, <span class="mono">admin</span>…), nom en <span class="mono">[a-z0-9-]</span>
+        de 3 à 32 caractères. Publier le même nom remplace la page.</dd>
+        <dt>Ce qui manque</dt>
+        <dd>Le geste. Aujourd'hui c'est un outil d'agent (<span class="mono">site_publish</span>) : il faut le
+        demander à Kaby, et la confirmation passe par une carte. Il n'y a <strong>aucun bouton dans l'interface</strong>,
+        donc un non-développeur ne découvre jamais que c'est possible.</dd>
+        <dt>Impact web</dt>
+        <dd>Bouton dans le bandeau de l'aperçu, à côté de ↻ : « Publier en ligne ». Le dialogue montre le nom proposé
+        (modifiable), l'adresse finale, et prévient que la page est <strong>publique</strong>. Une fois publiée :
+        l'adresse reste affichée, avec « Copier », « Republier » et « Retirer ».</dd>
+        <dt>Impact mobile</dt>
+        <dd>Le même bouton, et l'adresse partageable par le partage natif du téléphone — c'est l'usage réel :
+        envoyer le lien à quelqu'un. Le retrait doit rester possible depuis le mobile, sinon une page publiée
+        par erreur ne se retire que sur l'ordinateur.</dd>
+        <dt>Garde-fou</dt>
+        <dd>Une page statique est publique par nature : le dire avant, pas après. Rien de personnel ne part sans
+        que ce soit écrit noir sur blanc dans le dialogue.</dd>
+      </dl>
+      <div class="refs"><span class="ref">site-publish.mjs</span><span class="ref">docs/dev/site-publish-contract.md</span><span class="ref">site_publish / site_remove</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-08 · mini-app, base et API</div>
+          <h2>Publier une mini-app avec sa base — derrière l'authentification Kybernos</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Même bouton, mais pour ce qui <strong>ne tient pas dans des fichiers</strong> : une mini-app avec sa base
+        (Tables, SQLite) ou une API. La page publiée demande alors de se connecter avec son <strong>compte Kybernos</strong>,
+        et seules les personnes autorisées voient les données.</dd>
+        <dt>Ce qui existe</dt>
+        <dd>L'hébergement actuel est <strong>strictement statique</strong> : le serveur sert des fichiers, il n'exécute
+        rien (<span class="mono">site-publish.mjs</span> n'envoie que des fichiers, et son commentaire d'en-tête le dit).
+        Un ordinateur cloud, lui, a un hôte public — mais qui n'ouvre que la porte DSH, pas une API tierce.
+        Donc aujourd'hui : une mini-app avec base ne se publie pas.</dd>
+        <dt>Les trois voies</dt>
+        <dd><strong>1.</strong> Publier la coquille statique et garder les données sur la machine, l'app appelant
+        l'hôte par un canal authentifié (le plus proche de ce qui existe). <strong>2.</strong> Un vrai hébergement
+        d'exécution côté serveur, avec un conteneur par publication (le plus propre, le plus lourd).
+        <strong>3.</strong> Le cloud computer comme hôte, avec une adresse signée et une porte qui contrôle le compte
+        (réutilise l'existant, mais la machine doit rester allumée).</dd>
+        <dt>Impact web</dt>
+        <dd>Trois états à montrer clairement, parce que c'est là que tout se joue : <em>statique</em> (public),
+        <em>privé</em> (connexion requise), <em>hors ligne</em> (l'hôte n'est pas joignable — une phrase, pas une page
+        blanche). Et un écran « qui a accès » : invités, comptes autorisés, révocation.</dd>
+        <dt>Impact mobile</dt>
+        <dd>Le compte Kybernos est le seul justificatif acceptable sur mobile : pas de clé à coller. La connexion se
+        fait une fois, reste, et une session expirée doit se renouveler sans perdre la page.</dd>
+        <dt>À trancher</dt>
+        <dd>Une publication privée est-elle nominative (une liste de comptes) ou par lien secret ? Et la base reste-t-elle
+        sur la machine de l'auteur, ou monte-t-elle chez le serveur ? C'est la seule décision qui engage la suite.</dd>
+      </dl>
+      <div class="refs"><span class="ref">site-publish.mjs</span><span class="ref">kybernos-cloud</span><span class="ref">comptes Kybernos</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-09 · composer · panneau</div>
+          <h2>Les métriques au bas de la saisie, et une section Composer après Environment</h2>
+        </div>
+        <span class="state demande">maquette prête</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Sortir les widgets de leur dispersion et les poser <strong>au bas de la zone de saisie</strong>, dans le
+        même cadre qu'elle ; puis gagner dans le panneau de droite une <strong>section « Composer », juste après
+        <em>Environment</em></strong>, qui commande ce qui s'affiche là. Référence citée : le panneau de Claude Code
+        (débit, cache, fichiers à enregistrer, mémoire, coût, contexte).</dd>
+        <dt>Maquette</dt>
+        <dd><a href="../../docs/handoff/composer-widgets/maquette-v1/index.html">docs/handoff/composer-widgets/maquette-v1/index.html</a>
+        — page autonome, jetons réels du moteur, thème clair et sombre, et six interrupteurs qui allument ou éteignent
+        réellement un widget de la barre. Le clic sur les fichiers en attente ouvre la liste et peut la vider.</dd>
+        <dt>Impact web</dt>
+        <dd>Une ligne d'état discrète sous la saisie (11,5 px, jeton tertiaire), un filet pour la séparer du champ,
+        et un point ambre — jamais rouge — pour les fichiers non enregistrés : ce n'est pas une erreur, c'est du travail
+        en cours. Le pourcentage de contexte vit à droite de la barre, à l'endroit où le regard cherche déjà l'anneau.</dd>
+        <dt>Impact mobile</dt>
+        <dd>La barre se replie sur deux lignes plutôt que de rétrécir les libellés ; deux métriques au plus par ligne.
+        À trancher sur téléphone : tout garder, ou n'afficher que le contexte et les fichiers — le reste est du bruit
+        quand l'écran est petit.</dd>
+        <dt>Questions ouvertes</dt>
+        <dd>La fraîcheur (une valeur qui bouge chaque seconde attire l'œil pour rien) et le clic de chaque métrique :
+        un panneau de détail, ou rien du tout. Et la place de la configuration : une section du panneau, ou un menu
+        dans la barre elle-même.</dd>
+      </dl>
+      <div class="refs"><span class="ref">maquette-v1</span><span class="ref">dsh-client-ui-theme · design-platform.css</span><span class="ref">Claude Code · captures du 01/12</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-10 · app mobile · démarrage</div>
+          <h2>Le démarrage de l'app mobile est bloquant : cinq attentes en série avant le premier écran</h2>
+        </div>
+        <span class="state demande">chantier cadré</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Le chargement initial prend trop de temps et il est bloquant. L'idée du propriétaire : que le
+        téléphone serve de <strong>device</strong> au lieu de dépendre d'un ordinateur cloud. À défaut, le temps
+        doit tomber, parce que rien ne peut commencer avant.</dd>
+        <dt>Mesure</dt>
+        <dd>Aucun jalon de temps n'existe dans le chemin de démarrage : « lent » n'a pas encore de chiffre.
+        Le premier lot de ce chantier existe pour le produire — dix lancements à froid, avec les marques
+        <span class="mono">splash · themeRead · engineReady · accountHeld · pageLoad · pageReady</span>.</dd>
+        <dt>La chaîne, lue dans le code</dt>
+        <dd>Cinq attentes <strong>séquentielles</strong> dans <span class="mono">app/App.tsx</span> :
+        le splash retenu (l. 66) ; la lecture du thème qui rend un <span class="mono">View</span> vide tant qu'elle
+        n'a pas répondu, plafond 2,5 s (l. 144) ; le consentement ; le moteur qui ne démarre qu'<em>après</em> ce
+        premier rendu ; puis une <strong>seconde</strong> attente réseau, <span class="mono">waitForEngineAccount</span>
+        (l. 425+), qui retient volontairement la page ; enfin le chargement de la page du moteur et son propre démarrage.</dd>
+        <dt>Les cinq gestes</dt>
+        <dd><strong>1.</strong> Ne jamais conditionner le premier pixel à une lecture de stockage.
+        <strong>2.</strong> Démarrer le moteur au chargement du module, pas dans un effet qui attend le thème.
+        <strong>3.</strong> Remettre le compte au moteur <em>avant</em> son démarrage (la boîte aux lettres porte
+        déjà le serveur) : la seconde attente disparaît au lieu d'être courue. <strong>4.</strong> Lire la route
+        (téléphone ou cloud) dans l'état stocké, ne jamais sonder le cloud au démarrage — sa propre idée, généralisée :
+        <em>le téléphone est le device</em>, le cloud est une capacité, pas une condition. <strong>5.</strong> Un
+        squelette plutôt qu'un splash : entre « moteur en cours » et « moteur prêt », montrer la coquille du chat.</dd>
+        <dt>Critère de fin</dt>
+        <dd>Dix lancements à froid instrumentés : <strong>p50 ≤ 2,5 s</strong> jusqu'au chat visible et
+        <strong>p95 ≤ 4,0 s</strong>, avec le « avant » enregistré de la même façon.</dd>
+        <dt>Impact mobile</dt>
+        <dd>C'est un sujet exclusivement mobile — le web n'a pas de splash natif ni de seconde attente de compte.
+        Rien à porter côté web, mais le jour où le mode « device » existe, la même règle vaut pour l'app web servie
+        par le téléphone.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-mobile/app/App.tsx:144</span><span class="ref">chantier/mobile-cold-start</span><span class="ref">skeleton-screens.md</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-11 · app mobile · distribution</div>
+          <h2>Un APK hors store assumé : build « outside », auto-mise à jour, page de téléchargement</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Pouvoir livrer l'app mobile <strong>sans passer par les stores</strong>, pour qu'elle dispose des accès que
+        Play refuse. C'est le seul chemin pour les pouvoirs Android.</dd>
+        <dt>Ce qui existe</dt>
+        <dd>Trois APK sur la machine : <span class="mono">kybernos-builds/rc5zb-test/slice1-server.apk</span>
+        (<strong>256 Mo, 28/11</strong>, moteur embarqué — celui installé par le propriétaire, buildé sur le commit
+        <span class="mono">e91d5a38</span>), <span class="mono">kybernos-mobile/app/…/app-release.apk</span>
+        (164 Mo, 26/10, app seule), et une ébauche de 15 Mo du 28/09. Le code connaît déjà
+        <span class="mono">isOutsideStores()</span> (LLM local, libellé de l'écran Plans). La chaîne
+        <span class="mono">payload → stage → apk</span> a pris <strong>45 secondes</strong> le 28/11.</dd>
+        <dt>À faire</dt>
+        <dd>Un flavor explicite <span class="mono">outside</span> (jamais le défaut) ; permissions demandées à l'usage,
+        pas au démarrage ; auto-mise à jour intégrée (pas de Play) ; page de téléchargement qui dit ce que cette version
+        fait de plus ; conservation de la clé de signature. <em>Attention :</em> <span class="mono">site_publish</span>
+        n'accepte pas les <span class="mono">.apk</span> — héberger ailleurs.</dd>
+        <dt>À trancher</dt>
+        <dd>iOS n'a pas d'équivalent simple (TestFlight 90 jours, Ad Hoc 100 appareils) : on l'annonce comme
+        « Android d'abord » ou on attend ?</dd>
+      </dl>
+      <div class="refs"><span class="ref">slice1-server.apk · 28/11</span><span class="ref">isOutsideStores()</span><span class="ref">kybernos-builds/build-chain-native.sh</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-12 · app mobile · pouvoirs Android</div>
+          <h2>SMS, notifications, contacts, agenda : ce qui est possible, et ce qui ne le sera jamais</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Mesure</dt>
+        <dd><span class="mono">app.json</span> ne déclare <strong>aucune permission Android</strong> ; les seuls modules
+        natifs sont <span class="mono">kybernos-host</span>, <span class="mono">kybernos-purchases</span>,
+        <span class="mono">kybernos-signin</span>. Aucune trace de SMS, contacts, agenda ni WhatsApp dans le code.</dd>
+        <dt>Ce que les OS permettent</dt>
+        <dd><strong>Contacts + calendrier</strong> : lecture et écriture sur les deux OS, permissions douces.
+        <strong>SMS</strong> : lecture seulement avec <span class="mono">READ_SMS</span> sur Android (et Play la réserve
+        aux apps dont le métier est le SMS — d'où l'APK hors store), envoi seulement par composeur prérempli ou en étant
+        l'app SMS par défaut ; <strong>iOS : aucune API</strong>. <strong>WhatsApp</strong> : aucune API officielle ;
+        partage prérempli sur les deux OS, et réponse par notification (<span class="mono">RemoteInput</span>, Android 10+)
+        uniquement sur Android, hors store. <strong>iOS</strong> : rien.</dd>
+        <dt>Ordre proposé</dt>
+        <dd><strong>A.</strong> Contacts + calendrier (les deux OS, sans risque) ; <strong>B.</strong> envoi SMS et
+        WhatsApp par composeur prérempli (l'utilisateur garde le dernier geste) ; <strong>C.</strong> Android hors store :
+        écoute des notifications et réponse intégrée ; <strong>D.</strong> côté serveur, le canal WhatsApp Business Cloud
+        API dans <span class="mono">messaging</span> (aujourd'hui : Telegram seulement) — la voie professionnelle, qui ne
+        dépend d'aucun téléphone.</dd>
+        <dt>À trancher</dt>
+        <dd>Quel niveau de pouvoir on assume dans le build grand public, et lequel reste réservé à l'APK direct.
+        Lire les SMS est une donnée personnelle : il faut le consentement explicite, pas une case cochée par défaut.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-mobile/app/app.json</span><span class="ref">messaging/CONTRACT.md</span><span class="ref">kybernos-theme · cowork</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-13 · Réglages · Remote control</div>
+          <h2>La page dit « pas encore proposé » alors qu'un téléphone est lié et fonctionne</h2>
+        </div>
+        <span class="state demande">priorité haute</span>
+      </div>
+      <dl class="rows">
+        <dt>Symptôme</dt>
+        <dd>Trois défauts sur le même écran. <strong>1.</strong> La pastille et la phrase annoncent
+        « Not offered yet — rien ne peut être relié pour l'instant », juste au-dessus d'une liste
+        <strong>« Linked phones (1) · Android · Chrome · Offline 29 h ago »</strong> : la page se contredit, et le
+        propriétaire confirme que ça marche. <strong>2.</strong> Le « ? » est décalé par rapport au titre — il faudrait
+        un <strong>(i)</strong> discret, aligné sur la ligne de texte. <strong>3.</strong> La carte d'aide s'ouvre
+        <strong>tronquée</strong> : le texte est coupé à gauche dans le panneau.</dd>
+        <dt>Cause, lue dans le code</dt>
+        <dd><span class="mono">kybernos-mobile/client.js:1811</span> : <span class="mono">if (s.configured === false)</span>
+        → état <span class="mono">not-offered</span> et la phrase « rien ne peut être relié ». Or
+        <span class="mono">client.js:1852</span> documente l'inverse : l'interrupteur est <em>celui de l'ordinateur</em>,
+        il marche dès que la moitié hôte répond, même quand le serveur ne propose pas encore le lien mobile. Et
+        <span class="mono">test-remote-ui.mjs:311</span> <strong>fige</strong> ce comportement. La page confond donc
+        trois faits distincts : le serveur propose le lien, l'interrupteur de l'ordinateur est allumé, des téléphones
+        sont déjà liés.</dd>
+        <dt>Le « ? » n'est pas à la page</dt>
+        <dd>Il vient de la <strong>carte d'aide de la Suite</strong> (<span class="mono">window.__KB_HELP__.Help</span>,
+        <span class="mono">kybernos-hub</span>) : le décalage <em>et</em> la troncature se corrigent une seule fois,
+        pour toutes les pages qui l'affichent — pas dans le paquet mobile.</dd>
+        <dt>À faire</dt>
+        <dd>Trois états séparés à l'écran : ce que le serveur propose, ce que l'interrupteur de cet ordinateur fait,
+        et les téléphones déjà liés. Une phrase ne doit <strong>jamais</strong> dire « rien ne peut être relié » quand
+        la liste juste en dessous n'est pas vide. Puis un <strong>(i)</strong> discret aligné sur le titre, et une carte
+        d'aide à largeur bornée, texte jamais coupé.</dd>
+        <dt>À vérifier</dt>
+        <dd>Pourquoi <span class="mono">configured</span> vaut <span class="mono">false</span> alors qu'un téléphone a été
+        lié : le serveur ne le propose plus, la lecture du drapeau est périmée, ou le lien a été fait sur un autre
+        serveur. Trois causes, trois correctifs différents.</dd>
+        <dt>Mesuré le 01/12 — la question est tranchée</dt>
+        <dd><span class="mono">GET /v1/remote/devices</span> sur le serveur de dev renvoie <strong>HTTP 200</strong> :
+        <span class="mono">configured: true</span>, <span class="mono">entitled: true</span>,
+        <span class="mono">max_devices: 3</span>, avec <strong>un appareil</strong> —
+        <span class="mono">Android · Chrome</span>, créé le <strong>30/11 à 13:37 UTC</strong>, ordinateur
+        <span class="mono">miled.home</span>. C'est exactement le téléphone de la capture. Le même appel sur
+        <span class="mono">api.kybernos.app</span> répond <strong>401</strong> (jeton du disque périmé). Donc :
+        <em>le lien mobile fonctionne</em>, et la page parle d'<strong>un autre serveur</strong> que celui qui détient
+        l'appairage — sans jamais le nommer.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-mobile/client.js:1811</span><span class="ref">client.js:1852</span><span class="ref">test-remote-ui.mjs:311</span><span class="ref">kybernos-hub · help</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-14 · voix · deux pages, une décision</div>
+          <h2>La voix se choisit à deux endroits : frontière à tracer, pas pages à fusionner</h2>
+        </div>
+        <span class="state demande">à trancher</span>
+      </div>
+      <dl class="rows">
+        <dt>Question posée</dt>
+        <dd>« Je me demande si on ne déplace pas ce paramétrage vers Kaby (on merge). » Deux écrans portent aujourd'hui la
+        voix : <strong>Réglages › Voice &amp; calls › Voice</strong> (micro du composer, flotte de moteurs — Apple say,
+        Piper, Supertonic-3, edge-tts, modèles payants — langue, vitesse, moteur de repli, texte d'essai) et
+        <strong>Kaby › Voice</strong> (voix de Kaby, « Your voice » enregistrée ou importée).</dd>
+        <dt>Ce que la lecture du code change</dt>
+        <dd>Les deux pages lisent <strong>déjà la même source</strong> (<span class="mono">/kybernos/tts/voices</span>) :
+        <span class="mono">kybernos-kaby-customisation/client.js:102-130</span> classe les moteurs
+        (<span class="mono">ENGINE_RANK</span>), met la langue de la personne devant et range les voix de démonstration du
+        Mac (Bells, Bubbles…) dans « More voices ». La donnée est donc unique — la <em>décision</em>, non. Fusionner serait
+        facile techniquement : c'est précisément le piège.</dd>
+        <dt>Recommandation</dt>
+        <dd><strong>Ne pas fusionner ; tracer la frontière.</strong> Les moteurs, la langue, la vitesse et le repli
+        restent dans Réglages : ce sont des réglages <em>d'application</em>, qui servent aussi les appels, les lectures et
+        les autres agents. Kaby › Voice garde ce qui est <em>d'elle</em> : la voix qu'elle prend, et la voix clonée.
+        Supprimer la duplication de <strong>choix</strong>, pas la liste : une ligne de résumé sur chaque page
+        (« Kaby parle avec Natasha · moteur edge-tts — Changer »), et l'autre renvoie. Un fait, un endroit.</dd>
+        <dt>Pourquoi pas le merge</dt>
+        <dd>L'onglet Kaby porte déjà Identity, Voice, Video calls, Work, Permissions : y verser cinq cartes de moteurs,
+        une vitesse et un repli en ferait la page la plus longue des réglages — pour des réglages qui ne sont pas ceux de
+        Kaby. Le merge serait juste le jour où les moteurs n'existeraient que pour elle : ce n'est pas le cas.</dd>
+        <dt>Ce qui rend la cohabitation visible</dt>
+        <dd>Ni l'un ni l'autre des écrans ne dit aujourd'hui <em>qui gagne</em> : une voix choisie dans Kaby, un moteur
+        choisi dans Réglages, et rien n'explique le rapport entre les deux. C'est la seule chose à corriger absolument.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-kaby-customisation/client.js:102</span><span class="ref">kybernos-plugin · tts voices</span><span class="ref">Réglages › Voice &amp; calls</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-15 · Réglages · Serveurs · Entreprise</div>
+          <h2>« Mon entreprise a déjà un serveur » devrait mener à une page de contact du site</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Dans le bloc <strong>Entreprise</strong> de Réglages › Serveurs, le bouton doit <strong>rediriger vers une
+        page de contact sur le site</strong> — c'est une demande commerciale, pas une manipulation technique.</dd>
+        <dt>Ce que le bouton fait aujourd'hui</dt>
+        <dd><span class="mono">kybernos-servers/client.js:216</span> : le bouton
+        <span class="mono">servers-enterprise-add</span> reçoit <span class="mono">onAdd</span>, câblé sur
+        <span class="mono">act.openAdd</span> (l. 339) — c'est-à-dire <strong>exactement le même geste que
+        « + Add a server »</strong> en haut de la page. Le bouton Entreprise n'ajoute donc rien : il ouvre le dialogue
+        d'ajout d'un serveur, alors que la personne vient de dire qu'elle en a déjà un.</dd>
+        <dt>Ce qui existe déjà pour le recevoir</dt>
+        <dd>Le site a sa page Entreprise : <span class="mono">kybernos-website/app/enterprise.tsx</span>. La destination
+        existe donc ; il manque le lien, et une page de contact qui recueille la demande (société, serveur, volume) au
+        lieu d'ouvrir un formulaire d'adresse.</dd>
+        <dt>À faire</dt>
+        <dd>Le bouton ouvre la page Entreprise du site (puis son formulaire de contact), préremplie avec
+        l'intention « j'ai déjà un serveur » ; <span class="mono">+ Add a server</span> reste le chemin technique pour
+        quelqu'un qui a déjà une adresse et une clé. Deux boutons, deux intentions — aujourd'hui les deux font la même
+        chose.</dd>
+        <dt>À trancher</dt>
+        <dd>Le départ vers le navigateur ou une page interne : si le site n'est pas joignable (hors ligne, réseau bloqué),
+        le bouton doit dire pourquoi au lieu de ne rien faire.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-servers/client.js:216</span><span class="ref">client.js:339</span><span class="ref">kybernos-website/app/enterprise.tsx</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-16 · Réglages · Kaby MCP → Kaby Connect</div>
+          <h2>La page « Kaby MCP » doit rentrer dans « Kaby Connect », qui la double déjà</h2>
+        </div>
+        <span class="state demande">à cadrer</span>
+      </div>
+      <dl class="rows">
+        <dt>Demande</dt>
+        <dd>Kaby MCP et Kaby Connect ont fusionné : la page <strong>Kaby MCP</strong> (recoller un message dans un
+        assistant pour qu'il se connecte) devrait être <strong>dans Kaby Connect</strong>, pas dans une entrée de
+        Réglages à part.</dd>
+        <dt>Ce que le code montre</dt>
+        <dd>Deux paquets, deux pages. <strong>Kaby MCP</strong> est déclarée par
+        <span class="mono">kybernos-plugin/client.js</span> (page <span class="mono">kaby-mcp</span>, groupe
+        <span class="mono">tools</span>, l. 29290) et se décrit l. 875 comme « la page Kaby MCP (kybernos-door) ».
+        <strong>Kaby Connect</strong> est déclarée par <span class="mono">kybernos-kyber/client.js</span> — et elle
+        <em>porte déjà</em> les portes : l. 658 parle « d'une rangée de porte sur la page Kaby Connect », avec son code à
+        scanner et la question avant de déconnecter. La fusion est donc à moitié faite : le même objet, deux endroits.</dd>
+        <dt>Pourquoi ça coûte</dt>
+        <dd>Deux pages pour un sujet obligent à deviner où l'on branche un assistant ; et la page Kaby Connect, qui est
+        celle qu'on ouvre quand on parle de « qui peut me joindre », ne dit pas qu'un assistant local peut s'y connecter.
+        Le propriétaire ne l'aurait pas remarqué si l'interface n'était pas déjà juste à côté.</dd>
+        <dt>À faire</dt>
+        <dd>Un bloc <strong>Portes</strong> dans Kaby Connect : une rangée par assistant joignable (Claude Code, claude.ai,
+        un assistant du réseau), son état (« connecté, dernier appel il y a 4 h »), et la recette à recoller —
+        <em>repliée</em>, ouverte au clic. La page <span class="mono">kaby-mcp</span> disparaît de la barre latérale ;
+        son contrat et ses tests suivent le contenu, pas le nom du paquet.</dd>
+        <dt>À trancher</dt>
+        <dd>La page reste-t-elle accessible par un lien direct (favori, aide en ligne déjà écrite) après sa disparition
+        du menu — et qui, du paquet <span class="mono">kybernos-plugin</span> ou de
+        <span class="mono">kybernos-kyber</span>, dessine le bloc : le premier possède la porte, le second la page.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-plugin/client.js:875</span><span class="ref">client.js:29290</span><span class="ref">kybernos-kyber/client.js:658</span></div>
+    </article>
+
+    <article class="want">
+      <div class="head">
+        <div>
+          <div class="id">AME-17 · Réglages · Usage ↔ console du serveur</div>
+          <h2>Deux pages « Usage » : ce n'est pas un doublon de calcul, c'est un doublon de rôle</h2>
+        </div>
+        <span class="state demande">à trancher</span>
+      </div>
+      <dl class="rows">
+        <dt>Question posée</dt>
+        <dd>« Je pense que la page actuelle Usage fait déjà le travail de usage dans kybernos-server. » La page locale
+        montre quatre fenêtres (5 h 10 %, 24 h 7 %, 7 jours 55 %, 30 jours 14 %), un bouton <em>See plans</em> et
+        « Your own keys · 0,75 $ aujourd'hui ». Le serveur, lui, a sa page console
+        (<span class="mono">console-usage-tabs</span>, <span class="mono">console-usage-percent</span>,
+        <span class="mono">admin-usage-states</span>, ADR 0032).</dd>
+        <dt>Ce que la mesure dit</dt>
+        <dd>La page locale <strong>ne calcule rien</strong> : elle affiche ce que le serveur lui donne —
+        <span class="mono">used_percent</span>, <span class="mono">window_seconds</span>,
+        <span class="mono">resets_at</span> (<span class="mono">kybernos-usage/client.js:279</span>, et son propre test
+        dit « plan windows as the server gives them »). Ce n'est donc pas un second calcul qui divergera : c'est un
+        <strong>miroir</strong>. Le doublon est de <em>rôle</em>, pas de travail.</dd>
+        <dt>Ce qui justifie les deux</dt>
+        <dd>La page locale répond « combien il me reste, maintenant, ici » ; la console répond « tous mes appareils, mon
+        équipe, ma facture, l'état admin ». Supprimer la première oblige à quitter le produit pour savoir si l'on peut
+        encore travailler — mauvaise idée.</dd>
+        <dt>Ce qui est à corriger dans la page locale</dt>
+        <dd><strong>1.</strong> La fenêtre qui contraint est la 7 jours (55 %) : elle devrait passer en tête et être la
+        seule mise en avant — aujourd'hui les quatre barres ont le même poids. <strong>2.</strong> Le moment de remise à
+        zéro n'apparaît que quand c'est déjà épuisé : sans lui, « 55 % sur 7 jours » ne dit pas quand ça se libère.
+        <strong>3.</strong> <em>See plans</em> est un bouton noir pleine largeur — une publicité au milieu d'une page de
+        surveillance ; un lien suffit. <strong>4.</strong> « Your own keys · 0,75 $ aujourd'hui » est un autre sujet
+        (dépense hors plan) coupé en bas de page : il mérite sa propre ligne, ou sa propre section.</dd>
+        <dt>La règle à tenir</dt>
+        <dd>Si la page locale reste : elle <strong>lit</strong>, elle ne calcule jamais. Le jour où elle recompute un
+        pourcentage à partir des journaux locaux, les deux pages finiront par se contredire — et c'est l'utilisateur qui
+        arbitre entre deux vérités. Un lien « Voir le détail sur kybernos.app » vers la console ferme la boucle.</dd>
+      </dl>
+      <div class="refs"><span class="ref">kybernos-usage/client.js:279</span><span class="ref">test-client.mjs:119</span><span class="ref">kybernos-server · ADR 0032</span></div>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Revue e2e — incohérences bloquantes (1<sup>re</sup> passe)</h2>
+  <p class="method">
+    Navigateur piloté pour de vrai (Playwright + Chromium, session web authentifiée), écran <strong>1280 × 900</strong>,
+    thème sombre, application locale <span class="mono">127.0.0.1:3080</span>, le <strong>1<sup>er</sup> décembre 2026</strong>.
+    Chaque constat s'appuie sur une capture prise par cette passe, pas sur une impression.
+    <strong>Couverture :</strong> 14 pages ont été capturées en 2<sup>e</sup> passe (Theme, Servers, Usage, Voice,
+    Kaby MCP, Workers, Connectors, Kaby, Automations, Skills, Commands, Memory, Web Search, Activity log) ;
+    <strong>13 ont été lues une par une</strong> — toutes, sauf <span class="mono">37-kaby</span>, qui est un doublon de
+    Kaby MCP. Le pilote passe par la <em>recherche</em> des réglages puis Entrée : le clic sur
+    l'accordéon ne franchissait pas le parent (mesure de la 1<sup>re</sup> passe).<br>
+    <strong>Contrôle fonctionnel (et sa limite) :</strong> 15 pages ouvertes une à une, à l'écoute des erreurs JavaScript
+    et des requêtes en échec — <strong>0 erreur, 0 requête ≥ 400</strong>. Mais <strong>aucune interaction n'a été
+    jouée</strong> : aucun interrupteur basculé, aucun formulaire soumis, aucune persistance vérifiée. Ceci est une
+    <em>revue visuelle pilotée</em>, pas une campagne end-to-end.
+  </p>
+  <div class="review">
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-01 · Réglages › Remote control</div>
+      <h3>Trois états contradictoires sur la même carte</h3>
+      <p>L'interrupteur « Phone link » est <strong>allumé en vert</strong>, son sous-titre dit
+      <strong>« Not ready yet »</strong>, la pastille juste en dessous dit <strong>« Not offered yet »</strong>, et la
+      phrase qui suit annonce que <strong>« rien ne peut être relié »</strong>. Quatre messages, trois verdicts, aucune
+      hiérarchie : le lecteur ne peut pas savoir lequel croire.</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> c'est le seul écran qui répond à « puis-je utiliser mon téléphone
+      avec cet ordinateur ? ». Répondre « non » trois fois pendant que l'interrupteur reste vert rend la fonction
+      introuvable — mesuré par ailleurs : le serveur de dev répond <span class="mono">configured: true</span> avec un
+      appareil lié (voir AME-13).</div>
+      <figure><img src="captures/10-remote-control.png" alt="Remote control : interrupteur vert, Not ready yet, pastille Not offered yet">
+      <figcaption>Capture de cette passe — 1280 × 900, thème sombre. Les trois états se contredisent dans le même écran.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-02 · Réglages › Remote control</div>
+      <h3>Le tutoriel demande de cliquer un bouton qui n'existe pas</h3>
+      <p>L'aide ouverte d'office dit : « Sur l'ordinateur, ouvrez Réglages → Remote control et cliquez
+      <strong>« Add a phone »</strong> : un QR code apparaît. » Cette page ne contient <strong>aucun</strong> bouton
+      « Add a phone ». La marche 1 du tutoriel envoie donc chercher un contrôle absent, et les marches 2 et 3 décrivent
+      la suite d'un parcours qu'on ne peut pas commencer.</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> le tutoriel est le seul mode d'emploi ; il perd l'utilisateur à
+      la première phrase. Un tutoriel qui nomme un contrôle disparu vaut moins que pas de tutoriel.</div>
+      <figure><img src="captures/10-remote-control.png" alt="Le panneau d'aide en trois étapes, à droite">
+      <figcaption>Le panneau « Link a phone in three steps » recouvre le volet de démonstration et désigne un bouton absent.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-03 · Réglages › Remote control</div>
+      <h3>Le volet de démonstration est un rectangle noir avec un bouton lecture</h3>
+      <p>La zone « Remote control · Example » affiche un cadre noir vide, une pastille « This computer » et un triangle
+      de lecture. Rien ne s'y joue. On ne sait pas si c'est une démonstration qui n'a pas chargé, une vidéo en attente,
+      ou simplement un décor.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> un cadre vide et interactif occupe 300 × 230 px sur une page qui
+      doit expliquer un geste — et il occupe la place où cette explication manque.</div>
+      <figure><img src="captures/10-remote-control.png" alt="Volet de démonstration noir et vide">
+      <figcaption>Le volet de gauche occupe un tiers de la largeur utile sans montrer quoi que ce soit.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-04 · toutes les pages de Réglages · carte de mise à jour</div>
+      <h3>La carte de mise à jour recouvre l'entrée « System » du menu</h3>
+      <p>La carte flottante annonce « <strong>Update available — Kybernos 0.1.3 — you have 0.1.2</strong> », ce qui est
+      <em>juste</em> : une version plus récente existe, la 0.1.2 est installée. Le défaut n'est pas son texte, c'est sa
+      place : posée en bas à gauche, elle <strong>recouvre le dernier item de la colonne</strong>. La comparaison est
+      dans les deux captures de cette page — sans la carte, « System » est visible en bas du menu ; avec elle, il
+      disparaît dessous.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> une carte publicitaire qui masque une entrée de navigation ne
+      casse rien visiblement — elle rend simplement une page introuvable pour qui ne sait pas qu'elle existe. Et c'est
+      le seul défaut que cette revue a d'abord <em>mal lu</em> : au premier passage j'ai cru à une rétrogradation
+      (0.1.3 → 0.1.2) alors que la carte est correcte. Corrigé ici, avec les deux captures pour trancher.</div>
+      <figure><img src="captures/14-interface.png" alt="Carte Update available posée sur le bas de la colonne des réglages">
+      <figcaption>Avec la carte : le menu s'arrête à « Devices &amp; cloud », l'entrée « System » est dessous.
+      À comparer avec <span class="mono">captures/11-kaby-connect.png</span>, prise avant l'apparition de la carte, où
+      « System » est le dernier item visible.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-05 · Réglages › Kaby Connect</div>
+      <h3>Quatre messageries, aucune utilisable, et un seul bouton qui ne dit pas pourquoi</h3>
+      <p>Telegram : « not switched on yet on this server » + un bouton <strong>« Switch server »</strong>. WhatsApp :
+      « Beta · Not available on this server yet ». WeChat : « Soon ». iMessage : « Soon · Mac only ». Les quatre
+      interrupteurs sont grisés. La page ne dit ni <em>quel</em> serveur changer, ni ce qu'on gagne à en changer, ni si
+      l'un des quatre peut marcher un jour ici.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> une page de réglages dont les quatre lignes sont inactives doit
+      dire ce qu'il faut faire pour en activer une. Ici, le seul geste proposé (« Switch server ») est aussi le plus
+      risqué du produit — il change le compte, les modèles et l'équipe.</div>
+      <figure><img src="captures/11-kaby-connect.png" alt="Kaby Connect : quatre messageries toutes indisponibles">
+      <figcaption>Telegram, WhatsApp, WeChat, iMessage : quatre lignes, zéro action possible, et le même gris pour quatre causes différentes.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-06 · Réglages › Kaby Connect › Kaby's computer</div>
+      <h3>La seconde destination n'a aucun état</h3>
+      <p>Deux choix : « This computer » avec <strong>« Ready »</strong> et une pastille cochée, puis
+      <strong>« Home (cloud) »</strong> — sans état, sans explication, sans même le nom du serveur. Rien ne dit si ce
+      cloud est joignable, s'il tourne, ni ce qui se passe quand on le choisit alors que l'ordinateur est éteint.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> deux options de même poids dont une seule est renseignée : le
+      lecteur en déduit que la seconde est cassée — ou ne l'essaie jamais.</div>
+      <figure><img src="captures/11-kaby-connect.png" alt="Kaby's computer : This computer Ready, Home (cloud) sans état">
+      <figcaption>Une ligne renseignée, une ligne muette : le même contrôle, deux niveaux d'information.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-07 · Servers ↔ Remote control (deux pages, deux réponses)</div>
+      <h3>Le serveur marqué « Active » n'est pas celui qui tient le téléphone</h3>
+      <p>La page Serveurs déclare <strong>« Kybernos Cloud · Active · Signed in »</strong> en tête, et laisse
+      « Kybernos (local) » et « Kybernos (dev, Fly) » avec un bouton <em>Switch to this server</em>. La page Remote
+      control, elle, interroge ce serveur actif et répond « pas encore proposé ». Or l'appel direct montre que
+      l'appairage vit sur <strong>dev-Fly</strong> (<span class="mono">configured: true</span>, un appareil
+      « Android · Chrome » créé le 30/11). Deux pages regardent donc deux serveurs différents sans le dire.</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> c'est la cause racine du constat UX-01. Tant que la page
+      Remote control ne nomme pas le serveur qu'elle interroge, l'utilisateur conclut que la fonction n'existe pas alors
+      qu'elle marche ailleurs.</div>
+      <figure><img src="captures/31-servers.png" alt="Serveurs : Kybernos Cloud marqué Active, dev-Fly inactif">
+      <figcaption>« Kybernos Cloud » Active, « Kybernos (dev, Fly) » inactif — alors que le téléphone est appairé sur dev.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-08 · Usage</div>
+      <h3>« Credit left $0.00 » à côté de 0,59 $ dépensés et 55 % du quota</h3>
+      <p>Le même écran affiche <strong>« Credit left · $0.00 »</strong>, <strong>« Your own keys · $0.59 today ·
+      $2.26 in the last 7 days »</strong>, et une fenêtre 7 jours à <strong>55 % consommés</strong>. Trois nombres qui
+      ne racontent pas la même histoire : reste-t-il de l'argent ou non ?</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> c'est la page qui répond à « puis-je continuer à travailler ? ».
+      Un crédit à zéro qui cohabite avec une consommation active fait douter du compteur entier — et si le crédit est
+      vraiment à zéro, rien n'explique pourquoi l'application fonctionne encore.</div>
+      <figure><img src="captures/32-usage.png" alt="Usage : Credit left 0,00 $, 0,59 $ aujourd'hui, 55 % du quota 7 jours">
+      <figcaption>Capture de cette passe : les trois chiffres sont dans le même cadre, sans un mot pour les réconcilier.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-09 · Usage</div>
+      <h3>Le bouton le plus lumineux de la page vend un abonnement</h3>
+      <p>Sur une page de surveillance, le seul contrôle visuellement dominant est <strong>« See plans »</strong> : bouton
+      pleine largeur, blanc pur sur fond sombre. Les quatre jauges — l'information utile — passent au second plan.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> la hiérarchie visuelle dit « achète » là où le lecteur vient lire
+      « il me reste combien ». Un lien suffirait, et c'est exactement ce que la version claire de la même page fait
+      déjà mieux (bouton noir, moins aveuglant).</div>
+      <figure><img src="captures/32-usage.png" alt="See plans, bouton blanc pleine largeur au milieu des jauges">
+      <figcaption>Le contraste : les jauges sont en gris, la vente en blanc.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-10 · Workers</div>
+      <h3>Quatre workers sur huit demandent une connexion que la page ne propose pas</h3>
+      <p>« 3 ready · 5 to check ». Quatre lignes portent <strong>« Sign in required »</strong> (Gemini CLI, Qwen Code,
+      OpenCode, Hermes) et une cinquième « Not turned on ». Le panneau de droite, lui, n'offre que
+      <em>Check</em>, <em>Sync models</em>, <em>Limits</em> et <em>Remove</em> : <strong>aucun bouton de connexion</strong>
+      nulle part sur l'écran.</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> la page nomme cinq blocages et ne donne le remède d'aucun. Un
+      utilisateur qui voit « Sign in required » cherche un bouton, ne le trouve pas, et en conclut que c'est cassé.</div>
+      <div class="why"><b>Vérifié au geste (02/12) :</b> Gemini CLI sélectionné, le panneau n'offre toujours que
+      <em>Check all · + Add worker · Check · Sync models · Limits · Remove · Save instance</em> — aucune connexion. Et
+      cliquer <em>Check</em> laisse le même mot, sans détail : <strong>« Sign in required »</strong>, rien de plus.
+      <em>Nuance apportée par le test :</em> un remède existe, mais ailleurs et pour autre chose — la page Usage dit
+      « Configure GEMINI_API_KEY <strong>to track</strong> Gemini CLI usage », ce qui concerne le suivi de consommation,
+      pas l'autorisation du worker.</div>
+      <figure><img src="captures/51-test-workers.png" alt="Workers après sélection de Gemini CLI : mêmes actions, Check sans effet">
+      <figcaption>Après sélection de Gemini CLI puis clic sur « Check » : le message reste « Sign in required ».</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-11 · Workers</div>
+      <h3>Des champs de développeur sans une ligne d'explication</h3>
+      <p><strong>« Binary path · agy »</strong>, <strong>« Launch arguments · acp »</strong>, une étiquette
+      <strong>« Single instance »</strong> sans définition, et un en-tête
+      « ★ favorite · ↕ order · show/hide » en symboles. Rien ne dit ce que ces champs font, ni ce qui se passe si on les
+      vide.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> ce sont les seuls champs libres de la page, donc ceux qu'on est
+      tenté de toucher sans comprendre — et « agy » n'évoque rien à personne hors du dépôt.</div>
+      <figure><img src="captures/35-workers.png" alt="Champs Binary path et Launch arguments, étiquette Single instance">
+      <figcaption>Deux champs techniques, une étiquette opaque, une légende en symboles.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-12 · Theme</div>
+      <h3>La page Thème prend toute la fenêtre et propose deux sorties différentes</h3>
+      <p>Ouverte depuis la colonne des réglages, elle <strong>remplace tout l'écran</strong> : plus de menu latéral, plus
+      de fil, juste « ‹ Settings » en haut à gauche, un rail de douze thèmes et un aperçu vivant (Computer / Phone). En
+      bas, une seconde barre propose « <strong>New chat</strong> » et « <strong>Chat</strong> » — deux entrées, sans dire
+      ce qui les distingue de « ‹ Settings ».</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> c'est exactement le constat AME-02 du propriétaire, confirmé par
+      ma propre capture — la seule page de Réglages qui n'appartient pas au même cadre que les autres. Et trois sorties de
+      nature différente dans une même vue font perdre le fil de ce qu'on change.</div>
+      <figure><img src="captures/30-theme.png" alt="Page Theme en pleine fenêtre, avec « Settings » en haut et New chat / Chat en bas">
+      <figcaption>Aucune trace du menu des réglages : la page est un studio, pas une section.</figcaption></figure>
+    </article>
+
+    <article class="rev">
+      <span class="sev bloquant">bloquant</span>
+      <div class="id">UX-13 · Skills</div>
+      <h3>« 0 skills installed » alors que les dossiers en contiennent des dizaines</h3>
+      <p>Le bloc « Profile at a glance » affiche <strong>0 skills installed · 0 active · 0 disabled · 2 featured</strong>.
+      Juste au-dessus, les deux dossiers d'accueil sont marqués <span class="mono">present</span> et
+      <span class="mono">write</span> : <span class="mono">~/.dsh/skills</span> et
+      <span class="mono">~/.agents/skills</span>. Or le premier contient plusieurs dizaines de dossiers, et la session en
+      charge une partie.</p>
+      <div class="why"><b>Pourquoi c'est bloquant :</b> le seul chiffre de synthèse de la page est faux au sens où le
+      lecteur l'entend. Soit il compte autre chose — les installations venues du catalogue — et il faut le dire, soit la
+      lecture est cassée.</div>
+      <figure><img src="captures/40-skills.png" alt="Skills : profil à 0 skill installé, dossiers pourtant présents et inscriptibles">
+      <figcaption>Les dossiers sont « present / write », le compteur dit 0.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">rétracté</span>
+      <div class="id">UX-14 · Web Search</div>
+      <h3>Rétracté : les moteurs sont allumés, c'est la vignette que j'ai mal lue</h3>
+      <p>J'avais écrit « l'engin marqué Default a son interrupteur à l'arrêt ». <strong>Faux.</strong> Mesure au DOM le
+      02/12 : les quatre premiers moteurs sont <span class="mono">aria-checked="true"</span> (pastille claire, bouton
+      sombre à droite), seul Wikipedia est éteint, et la phrase « Default engine: Brave Search » est donc
+      <strong>juste</strong> — Brave est bien le premier moteur allumé et configuré.</p>
+      <div class="why"><b>Ce qui a produit l'erreur :</b> en thème sombre, un interrupteur allumé est un pavé
+      <em>clair</em> avec un bouton sombre ; sur une vignette réduite, je l'ai lu comme éteint. Troisième erreur de ce
+      type dans cette revue — après la carte de mise à jour et une théorie de « blanc sur blanc », toutes deux démenties
+      par la mesure. <b>Règle qui en sort :</b> l'état d'un contrôle se lit dans le DOM
+      (<span class="mono">aria-checked</span>, <span class="mono">getComputedStyle</span>), jamais sur une image. Aucun
+      code n'a été modifié sur cette base : le changement CSS préparé a été annulé tel quel.</div>
+      <figure><img src="captures/44-websearch.png" alt="Web Search : pastilles claires, moteurs allumés">
+      <figcaption>La vignette qui m'a trompé : ces pastilles claires sont des interrupteurs <em>allumés</em>.</figcaption></figure>
+      <figcaption>« Default » sur une ligne éteinte, « Ready » à côté de « No key ».</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">systématique</span>
+      <div class="id">UX-15 · Commands (et Remote control)</div>
+      <h3>Le volet « Example » est vide sur au moins deux pages</h3>
+      <p>Sur Commands, le panneau « Commands · Example » montre un champ « /translate » et un triangle de lecture dans un
+      cadre noir — rien ne s'y joue. C'est le <strong>même composant</strong> que sur Remote control (constat UX-03). Ce
+      n'est donc pas un accident d'une page : c'est un volet de démonstration qui ne démontre rien.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> l'aide en trois étapes occupe la moitié droite pour expliquer un
+      geste, et la moitié gauche — prévue pour le montrer — reste noire. Le lecteur préfère croire qu'il a mal chargé.</div>
+      <figure><img src="captures/41-commands.png" alt="Commands : volet Example vide à gauche, aide en trois étapes à droite">
+      <figcaption>Le même cadre noir que Remote control, sur une autre page.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">flagrant</span>
+      <div class="id">UX-16 · Connectors</div>
+      <h3>La même colonne affiche un e-mail pour Gmail et « PRIVATE » pour les autres</h3>
+      <p>Cinq connexions alignées. Gmail porte une <strong>adresse e-mail</strong> en vert ; Google Calendar, Drive,
+      Sheets et Outlook portent le mot <strong>« PRIVATE »</strong>, au même endroit, de la même couleur. Deux natures de
+      valeur dans une colonne qui n'a pas de titre.</p>
+      <div class="why"><b>Pourquoi c'est flagrant :</b> on ne sait pas si « PRIVATE » est un niveau de confidentialité,
+      un état de connexion ou un compte masqué — et les cinq lignes ne se comparent plus.</div>
+      <figure><img src="captures/36-connectors.png" alt="Connectors : Gmail avec une adresse, les autres avec PRIVATE">
+      <figcaption>Une adresse, puis quatre fois le même mot : la colonne mélange identité et confidentialité.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">signal</span>
+      <div class="id">UX-17 · Activity log</div>
+      <h3>333 échecs aujourd'hui, et 258 quand on filtre sur « Errors only »</h3>
+      <p>Le tableau de bord annonce <strong>« 333 Failures today »</strong> avec un histogramme rouge, et le filtre
+      au-dessus de la liste affiche <strong>« Errors only · 258 »</strong>. Deux comptes d'échecs à un écran d'intervalle,
+      sans un mot pour les réconcilier. À noter : le <strong>404 de <span class="mono">/plugins/events</span></strong>
+      (DSH-05, test T-02) alimente probablement ce compteur.</p>
+      <div class="why"><b>Pourquoi c'est un signal :</b> 333 échecs sur une journée d'usage n'est pas un détail — et c'est
+      la page qui pourrait expliquer pourquoi, si elle distinguait les familles d'échec.</div>
+      <figure><img src="captures/45-activity.png" alt="Activity log : 333 Failures today, filtre Errors only 258">
+      <figcaption>333 en haut, 258 dans le filtre : deux vérités pour la même journée.</figcaption></figure>
+    </article>
+
+  </div>
+
+  <h3 class="sect" style="font-size:15px">Tests fonctionnels — ce que le geste a confirmé (02/12)</h3>
+  <p class="method">
+    Quatre gestes joués au navigateur, sur la même session : basculer puis recharger, sélectionner une ligne, cliquer une
+    action, et écouter les requêtes en échec. L'état modifié a été restauré, et sa restauration vérifiée.
+  </p>
+  <div class="review">
+
+    <article class="rev">
+      <span class="sev bloquant">confirmé</span>
+      <div class="id">T-01 · Remote control · bascule + rechargement</div>
+      <h3>ON + « pas proposé » cohabitent ; la bascule persiste et revient</h3>
+      <p>État initial : interrupteur <strong>allumé</strong>, et la page affiche en même temps « Not ready yet »,
+      « Not offered yet » et « rien ne peut être relié ». Un clic : l'interrupteur passe à l'arrêt et la page devient
+      cohérente — « <strong>Off.</strong> », et la phrase « not offered » disparaît. Rechargement : l'arrêt
+      <strong>persiste</strong>. Second clic pour restaurer : l'interrupteur revient allumé, et la contradiction
+      <strong>revient avec lui</strong>.</p>
+      <div class="why"><b>Ce que ça prouve :</b> la mécanique fonctionne et persiste ; c'est le <strong>texte</strong> qui
+      ment quand l'interrupteur est allumé. Le bloc « not offered » n'est affiché que dans l'état allumé — donc c'est bien
+      la lecture du serveur (prod) qui contredit l'état local. UX-01 et UX-07 sont les deux faces du même défaut, et il
+      est reproductible à volonté.</div>
+      <figure><img src="captures/50-test-remote-off.png" alt="Remote control après bascule : Off, cohérent">
+      <figcaption>Après la bascule : l'écran redevient cohérent (« Off »). État restauré ensuite, vérifié après rechargement.</figcaption></figure>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">enfin mesuré</span>
+      <div class="id">T-02 · toutes les pages · le 404 de DSH-05 est toujours là</div>
+      <h3><span class="mono">/plugins/events</span> répond 404 en 2026-12-02</h3>
+      <p>Pendant la visite des Réglages, une requête échoue : <strong><span class="mono">GET http://127.0.0.1:3080/plugins/events → 404</span></strong>.
+      C'est exactement le défaut <strong>DSH-05</strong>, ouvert dans ce journal depuis le 30/11, attribué à
+      <span class="mono">kybernos-relance/client.js:48</span> : un <span class="mono">EventSource</span> ouvert sur une
+      adresse que rien ne sert.</p>
+      <div class="why"><b>Ce que ça change :</b> le constat n'est plus une lecture de code, c'est une observation datée.
+      Le canal est mort en silence : le rechargement automatique de la page quand le graphe des sessions change ne se
+      déclenche jamais.</div>
+    </article>
+
+    <article class="rev minor">
+      <span class="sev flagrant">confirmé</span>
+      <div class="id">T-03 · Kaby Connect · état réel des interrupteurs</div>
+      <h3>Sur cinq contrôles, quatre sont réellement désactivés</h3>
+      <p>Relevé dans le DOM : <span class="mono">[{on:false, disabled:false}, {disabled:true} ×4]</span>. Les quatre
+      messageries sont donc bien inertes, et un seul bouton « Switch server » existe sur la page.</p>
+      <div class="why"><b>Ce que ça confirme :</b> UX-05 n'est pas une impression de capture — les contrôles portent
+      l'attribut. Le seul geste offert reste le changement de serveur, le plus lourd du produit.</div>
+    </article>
+
+  </div>
+
+  <footer>
+    <span>Page autonome, sans ressource externe — les captures de la revue e2e vivent dans <span class="mono">captures/</span>, à côté de ce fichier.</span>
+    <span>Pour voir une mise à jour : <kbd>↻</kbd> dans le bandeau du panneau.</span>
+    <span>Généré par Kaby · 30 novembre 2026 · amendé le 1<sup>er</sup> décembre 2026</span>
+  </footer>
+</div>
+<script>
+  // The compact list at the top is built from the entries themselves, so it can never drift from them.
+  (function () {
+    var host = document.getElementById('sommaire')
+    if (!host) return
+    var arts = [].slice.call(document.querySelectorAll('.list article'))
+    var tally = { ok: 0, open: 0, want: 0 }
+    var rows = arts.map(function (a, i) {
+      var idEl = a.querySelector('.id')
+      var parts = (idEl ? idEl.textContent : '').split('·').map(function (s) { return s.trim() }).filter(Boolean)
+      var code = parts[0] || 'E' + (i + 1)
+      var surface = parts.slice(1).join(' · ')
+      var anchor = code.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      a.id = anchor
+      var h2 = a.querySelector('h2')
+      var title = h2 ? h2.textContent.replace(/\s+/g, ' ').trim() : ''
+      var st = a.querySelector('.state')
+      var cls = st ? [].slice.call(st.classList).filter(function (c) { return c !== 'state' }).join(' ') : ''
+      var label = st ? st.textContent.trim() : ''
+      if (a.classList.contains('done')) tally.ok++
+      else if (a.classList.contains('open')) tally.open++
+      else if (a.classList.contains('want')) tally.want++
+      return '<tr><td class="sid">' + code + '</td><td class="ssurf">' + surface + '</td>' +
+        '<td><a href="#' + anchor + '">' + title + '</a></td>' +
+        '<td><span class="state ' + cls + '">' + label + '</span></td></tr>'
+    }).join('')
+    var head = host.querySelector('.st-head')
+    var note = document.createElement('span')
+    note.textContent = arts.length + ' entrées · ' + tally.ok + ' corrigées · ' + tally.open +
+      ' ouvertes · ' + tally.want + ' demandes'
+    head.appendChild(note)
+    host.insertAdjacentHTML('beforeend',
+      '<table><thead><tr><th>Id</th><th>Surface</th><th>Sujet</th><th>État</th></tr></thead><tbody>' +
+      rows + '</tbody></table>')
+  })()
+</script>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan d'action — constats et correctifs (2 décembre 2026)</title>
+<style>
+  :root{
+    --bg:#0b0b0f; --panel:#12121a; --panel-2:#171722; --line:#242434; --line-soft:#1c1c28;
+    --ink:#f2f2f7; --ink-2:#a9a9bd; --ink-3:#71718a;
+    --ok:#43d17c; --ok-bg:rgba(67,209,124,.12);
+    --warn:#f5b544; --warn-bg:rgba(245,181,68,.12);
+    --bad:#ff6b6b; --bad-bg:rgba(255,107,107,.12);
+    --accent:#7c8cff; --accent-bg:rgba(124,140,255,.14);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f6f6f9; --panel:#fff; --panel-2:#f2f2f7; --line:#e3e3ec; --line-soft:#ececf3;
+      --ink:#14141b; --ink-2:#55556b; --ink-3:#8a8aa0;
+      --ok:#128a4a; --ok-bg:rgba(18,138,74,.10);
+      --warn:#a86b00; --warn-bg:rgba(168,107,0,.10);
+      --bad:#c62f2f; --bad-bg:rgba(198,47,47,.10);
+      --accent:#4a56d6; --accent-bg:rgba(74,86,214,.10);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:400 15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;padding:32px 22px 64px}
+  .wrap{max-width:1000px;margin:0 auto}
+  header{margin-bottom:22px}
+  .kicker{font:600 11.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px}
+  h1{font:600 29px/1.2 var(--sans);letter-spacing:-.02em;margin:0 0 8px}
+  .sub{color:var(--ink-2);font-size:14.5px;margin:0;max-width:70ch}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font:600 12px/1.4 var(--sans);border:1px solid var(--line);background:var(--panel);color:var(--ink-2)}
+  .chip.ok{color:var(--ok);border-color:rgba(67,209,124,.35);background:var(--ok-bg)}
+  .chip.warn{color:var(--warn);border-color:rgba(245,181,68,.35);background:var(--warn-bg)}
+  .chip.acc{color:var(--accent);border-color:rgba(124,140,255,.35);background:var(--accent-bg)}
+  table.summary{width:100%;border-collapse:collapse;margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  table.summary th{text-align:left;font:600 10.5px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:11px 14px;border-bottom:1px solid var(--line-soft)}
+  table.summary td{padding:10px 14px;border-bottom:1px solid var(--line-soft);font-size:13.5px;color:var(--ink-2);vertical-align:top}
+  table.summary tr:last-child td{border-bottom:none}
+  table.summary .id{font:600 11.5px/1.5 var(--mono);color:var(--ink-3);white-space:nowrap}
+  .sect{font:600 13px/1.4 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);margin:34px 0 0;padding-top:18px;border-top:1px solid var(--line-soft)}
+  .list{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+  article{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;position:relative}
+  article::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:var(--radius) 0 0 var(--radius)}
+  article.bad::before{background:var(--bad)}
+  article.warn::before{background:var(--warn)}
+  .head{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;flex-wrap:wrap}
+  .id{font:600 11.5px/1.5 var(--mono);color:var(--ink-3);letter-spacing:.04em}
+  h2{font:600 16.5px/1.35 var(--sans);letter-spacing:-.01em;margin:4px 0 10px;flex:1 1 320px}
+  .rows{display:grid;grid-template-columns:104px 1fr;gap:8px 14px;margin:0}
+  .rows dt{font:600 10.5px/1.8 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .rows dd{margin:0;color:var(--ink-2);font-size:14px}
+  .rows dd strong{color:var(--ink);font-weight:600}
+  code{font:500 12.5px/1.5 var(--mono);background:var(--panel-2);border:1px solid var(--line-soft);padding:1px 6px;border-radius:6px;white-space:nowrap}
+  .mk{
+    display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;
+    font:650 11px/1.4 var(--sans);white-space:nowrap
+  }
+  .mk.yes{color:var(--ok);background:var(--ok-bg)}
+  .mk.no{color:var(--ink-3);background:var(--panel-2);border:1px solid var(--line-soft)}
+  .mk.opt{color:var(--warn);background:var(--warn-bg)}
+  .effort{font:600 11px/1.4 var(--mono);color:var(--ink-3);border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
+  figure{margin:12px 0 0;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--panel-2)}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:7px 11px;font-size:12px;color:var(--ink-3);border-top:1px solid var(--line-soft)}
+  footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line-soft);color:var(--ink-3);font-size:13px}
+  @media (max-width:640px){
+    body{padding:20px 12px 44px}
+    h1{font-size:23px}
+    .rows{grid-template-columns:1fr;gap:2px}
+    .rows dt{margin-top:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Kybernos · plan d'action · 2 décembre 2026</div>
+    <h1>Ce qui a été constaté, et ce qu'il faut faire</h1>
+    <p class="sub">
+      Dix-sept constats issus de la revue au navigateur (13 pages de Réglages lues, 4 gestes joués).
+      Pour chacun : le constat initial, le correctif proposé avec l'endroit du code quand il est connu, et
+      <strong>la réponse à une seule question : faut-il une maquette pour valider ?</strong>
+      Le journal complet, avec toutes les captures, reste dans <code>index.html</code>.
+    </p>
+    <div class="bar">
+      <span class="chip acc"><b>17</b> constats</span>
+      <span class="chip warn"><b>8</b> bloquants</span>
+      <span class="chip ok"><b>2</b> maquettes requises</span>
+      <span class="chip"><b>4</b> maquettes optionnelles</span>
+      <span class="chip">règle : une maquette dès que la <b>structure</b> bouge, jamais pour de la copie</span>
+    </div>
+  </header>
+
+  <table class="summary">
+    <thead><tr><th>Id</th><th>Constat</th><th>Correctif</th><th>Maquette</th></tr></thead>
+    <tbody>
+      <tr><td class="id">UX-01 · 02 · 03</td><td>Remote control : trois états contradictoires, un tutoriel qui nomme un bouton absent, un volet de démo vide</td><td>Un état par phrase, nommer le serveur, masquer ou remplir la démo</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-04</td><td>La carte « Update available » recouvre le menu des réglages, sur toutes les pages</td><td>La sortir de la colonne (coin bas-droit de la zone de contenu)</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-05 · 06</td><td>Kaby Connect : 4 messageries inertes, « Home (cloud) » sans état</td><td>Une action par ligne bloquée, un état pour la destination cloud</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-07</td><td>« Kybernos Cloud » actif, mais le téléphone est appairé sur dev-Fly</td><td>Nommer le serveur dans les deux pages, lire la capability sur celui de l'appairage</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-08 · 09</td><td>Usage : « Credit left $0.00 » à côté de 0,59 $ dépensés ; « See plans » domine la page</td><td>Réconcilier les trois chiffres ; rétrograder la vente en lien</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-10 · 11</td><td>Workers : 4 « Sign in required » sans bouton de connexion ; champs de développeur nus</td><td>Bouton « Se connecter » par ligne ; libellés et aide sous les champs</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-12</td><td>Theme prend toute la fenêtre, avec deux sorties différentes</td><td>Rentrer dans le cadre des réglages : menu visible, rail + aperçu dans la zone de contenu</td><td><span class="mk yes">OUI</span></td></tr>
+      <tr><td class="id">UX-13</td><td>Skills : « 0 skills installed » alors que les dossiers sont pleins</td><td>Corriger le comptage ou le nommer (« installées depuis le catalogue »)</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">UX-14</td><td>Web Search : l'engin « Default » a son interrupteur éteint, « Ready » + « No key »</td><td>Un seul vocabulaire d'état ; cohérence Default / allumé</td><td><span class="mk opt">optionnelle</span></td></tr>
+      <tr><td class="id">UX-15</td><td>Le volet « Example » est vide sur Commands et Remote control</td><td>Le remplir (une vraie démo) ou le retirer</td><td><span class="mk opt">optionnelle</span></td></tr>
+      <tr><td class="id">UX-16</td><td>Connectors : la colonne affiche un e-mail pour Gmail, « PRIVATE » pour les autres</td><td>Deux colonnes (identité / confidentialité) ou un libellé commun</td><td><span class="mk opt">optionnelle</span></td></tr>
+      <tr><td class="id">UX-17</td><td>Activity log : 333 échecs annoncés, 258 filtrés</td><td>Un seul compte, ou dire ce que chacun mesure</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">DSH-05</td><td>404 en boucle sur <code>/plugins/events</code> (confirmé le 02/12)</td><td>Monter la route ou retirer le canal mort</td><td><span class="mk no">non</span></td></tr>
+      <tr><td class="id">AME-16</td><td>Kaby MCP et Kaby Connect traitent la même chose sur deux pages</td><td>Un bloc « Portes » dans Kaby Connect, page <code>kaby-mcp</code> retirée du menu</td><td><span class="mk yes">OUI</span></td></tr>
+      <tr><td class="id">AME-14</td><td>La voix se choisit à deux endroits (Réglages et Kaby)</td><td>Résumé + renvoi sur chaque page, jamais deux contrôles</td><td><span class="mk opt">optionnelle</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="sect">Lot 1 — Réglages : cohérence d'état (aucune maquette)</h2>
+  <div class="list">
+
+    <article class="bad">
+      <div class="head"><div><div class="id">UX-01 · UX-02 · UX-03 · UX-07 · UX-15 · Remote control</div>
+        <h2>Un écran qui affiche quatre verdicts pour une seule question</h2></div><span class="effort">M · ½ journée</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Interrupteur <strong>vert</strong>, sous-titre « Not ready yet », pastille « Not offered yet », phrase « rien ne peut
+        être relié ». Le tutoriel demande de cliquer « <strong>Add a phone</strong> », un bouton qui n'existe pas. Le volet
+        « Example » est un rectangle noir. Et la preuve : le serveur de dev répond <code>configured: true</code> avec un
+        appareil « Android · Chrome » lié le 30/11, alors que la page interroge le serveur marqué actif (prod).</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd><strong>1.</strong> Nommer le serveur dans la page (« proposé par <em>kybernos-dev-server.fly.dev</em> ») et lire la
+        capability sur celui qui détient l'appairage — <code>kybernos-mobile/remote-host.mjs:193</code> garde
+        <code>serverConfigured</code>, <code>client.js:1811</code> en déduit « not offered » sans dire lequel.
+        <strong>2.</strong> Trois lignes distinctes au lieu d'un empilement : serveur propose / interrupteur de cet ordinateur /
+        téléphones liés. <strong>3.</strong> Le tutoriel nomme le bouton réel, ou le bouton est créé.
+        <strong>4.</strong> Le volet de démonstration est rempli ou retiré (voir UX-15).</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — c'est de la copie et de l'ordre, pas de la structure : trois phrases et un nom de
+        serveur suffisent. Une maquette n'apporterait rien à valider. <em>Si</em> l'on choisit de regrouper en trois blocs
+        visuels, alors oui — mais ce n'est pas nécessaire pour corriger le mensonge.</dd>
+        <dt>Preuve attendue</dt>
+        <dd>Interrupteur allumé + « proposé par &lt;serveur&gt; » + « 1 téléphone lié, hors ligne depuis 29 h ». Plus aucune
+        phrase disant « rien ne peut être relié ».</dd>
+      </dl>
+      <figure><img src="captures/10-remote-control.png" alt="Remote control : trois verdicts sur la même carte">
+      <figcaption>L'état initial, chez moi, ce jour-là.</figcaption></figure>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-04 · toutes les pages de Réglages</div>
+        <h2>La carte de mise à jour se pose sur le menu</h2></div><span class="effort">S · 1 h</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Sur <strong>chaque</strong> page capturée, la carte « Update available — Kybernos 0.1.3 — you have 0.1.2 » flotte en
+        bas à gauche et recouvre le dernier item de la colonne (le plus souvent « System »). Le texte de la carte est juste ;
+        c'est son placement qui gêne.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>La sortir de la colonne : coin bas-droit de la zone de contenu, ou bandeau en haut de page. Une règle CSS de
+        position, pas de refonte.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — un déplacement. À vérifier en capture après coup, pas en maquette avant.</dd>
+      </dl>
+      <figure><img src="captures/14-interface.png" alt="La carte Update available recouvrant le bas du menu">
+      <figcaption>Le menu s'arrête à « Devices &amp; cloud » ; « System » est dessous.</figcaption></figure>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-05 · UX-06 · Kaby Connect</div>
+        <h2>Quatre messageries inertes, et une destination sans état</h2></div><span class="effort">S · 2 h</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Relevé DOM : quatre interrupteurs réellement <code>disabled</code>. Telegram « not switched on yet » + un bouton
+        « Switch server » sans dire lequel ; WhatsApp « Beta · Not available on this server yet » ; WeChat et iMessage
+        « Soon ». Et « Home (cloud) » n'a <strong>aucun état</strong> à côté d'un « This computer · Ready ».</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Une action par ligne bloquée (« se connecter », « demander l'activation », « prévenir quand ce sera prêt ») ;
+        pour « Switch server », nommer le serveur visé et ce qui change ; ajouter l'état de « Home (cloud) » (joignable,
+        endormi, absent).</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — les lignes existent déjà ; on ajoute une action et un état dans le même gabarit.</dd>
+      </dl>
+      <figure><img src="captures/11-kaby-connect.png" alt="Kaby Connect : quatre lignes bloquées, Home (cloud) sans état">
+      <figcaption>Quatre causes différentes, le même gris, aucune action.</figcaption></figure>
+    </article>
+
+    <article class="bad">
+      <div class="head"><div><div class="id">UX-08 · UX-09 · Usage</div>
+        <h2>Trois chiffres qui ne se réconcilient pas, et une vente en pleine lumière</h2></div><span class="effort">M · ½ journée</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>« Credit left · <strong>$0.00</strong> », « Your own keys · <strong>$0.59 today</strong> · $2.26 in the last 7 days »,
+        et une fenêtre 7 jours à <strong>55 %</strong>. Le bouton le plus lumineux de la page est « See plans ».</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Nommer chaque nombre : crédit prépayé, dépense hors plan, quota du plan. Si le crédit est réellement à zéro,
+        dire pourquoi l'app fonctionne encore. Mettre en avant la fenêtre qui contraint (7 jours) et afficher sa date de
+        remise à zéro. « See plans » devient un lien.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — deux phrases et un lien. <em>Option</em> : une maquette si l'on réordonne les
+        jauges pour mettre la fenêtre contraignante en tête.</dd>
+      </dl>
+      <figure><img src="captures/32-usage.png" alt="Usage : crédit 0,00 $, dépense du jour, quota 7 jours">
+      <figcaption>Le même cadre, trois vérités.</figcaption></figure>
+    </article>
+
+    <article class="bad">
+      <div class="head"><div><div class="id">UX-10 · UX-11 · Workers</div>
+        <h2>Cinq blocages nommés, aucun remède sur la page</h2></div><span class="effort">M · ½ journée</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>« 3 ready · 5 to check », quatre lignes « Sign in required ». Panneau de détail :
+        <em>Check all · + Add worker · Check · Sync models · Limits · Remove · Save instance</em> — <strong>aucune
+        connexion</strong>, et <em>Check</em> laisse le même mot. À côté, des champs nus : « Binary path · agy »,
+        « Launch arguments · acp », « Single instance ».</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Un bouton de connexion par worker qui en exige une (la commande existe forcément : c'est elle qui a produit
+        l'état). Sous chaque champ technique, une ligne d'aide et un exemple. Et un renvoi explicite vers la page Usage
+        pour ce qui concerne le suivi de consommation — c'est un autre sujet que l'autorisation.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — un bouton dans une ligne existante et deux lignes d'aide.</dd>
+      </dl>
+      <figure><img src="captures/51-test-workers.png" alt="Workers après sélection et Check : Sign in required inchangé">
+      <figcaption>Le geste joué : le message ne bouge pas d'un mot.</figcaption></figure>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Lot 2 — Les deux vrais changements visuels (maquette requise)</h2>
+  <div class="list">
+
+    <article class="bad">
+      <div class="head"><div><div class="id">UX-12 · AME-02 · Theme</div>
+        <h2>Faire rentrer la page Thème dans le cadre des réglages</h2></div><span class="effort">L · 1 à 2 jours</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>La page remplace tout l'écran : plus de menu, juste « ‹ Settings », un rail de douze thèmes et un aperçu vivant
+        (Computer / Phone). En bas, une seconde barre propose « New chat » et « Chat ». C'est la seule page de Réglages qui
+        n'appartient pas au même cadre — le constat AME-02 du propriétaire, confirmé par ma capture.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Garder le menu de gauche, et faire tenir rail + aperçu dans la zone de contenu. Décider ce que devient le
+        bouton « Customize » quand l'aperçu rétrécit, et supprimer une des deux sorties du bas.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk yes">OUI</span> — trois partis possibles et aucun ne s'impose : (a) rail à gauche + aperçu à
+        droite dans la colonne existante ; (b) rail en haut en bande, aperçu plein dessous ; (c) le studio reste plein écran
+        mais s'ouvre par un bouton « Personnaliser » depuis la page Thème. Le propriétaire doit trancher à l'œil : c'est
+        typiquement le cas où une maquette coûte 2 h et évite une semaine de retouche.</dd>
+        <dt>Preuve attendue</dt>
+        <dd>Menu visible sur la page Thème, correspondance avec les autres pages (même largeur de contenu, même en-tête),
+        et un seul chemin de sortie.</dd>
+      </dl>
+      <figure><img src="captures/30-theme.png" alt="Page Theme en pleine fenêtre">
+      <figcaption>État actuel : le studio prend la fenêtre entière.</figcaption></figure>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">AME-16 · Kaby MCP → Kaby Connect</div>
+        <h2>Une seule page pour « qui peut me joindre »</h2></div><span class="effort">M · 1 jour</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Kaby Connect porte déjà des rangées de porte (<code>kybernos-kyber/client.js:658</code>) ; Kaby MCP est une page
+        séparée (<code>kybernos-plugin/client.js</code>, page <code>kaby-mcp</code>, l. 29290) qui décrit le même objet.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Un bloc « Portes » dans Kaby Connect : une rangée par assistant joignable, son état, et la recette à recoller
+        <em>repliée</em>. La page <code>kaby-mcp</code> sort du menu ; son contrat et ses tests suivent le contenu.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk yes">OUI</span> — c'est une fusion de pages : la disposition du bloc « Portes » à côté des
+        messageries et de « Kaby's computer » ne se devine pas, et la recette à recoller est longue. Une maquette de cet
+        écran vaut mieux qu'un aller-retour.</dd>
+      </dl>
+      <figure><img src="captures/34-kaby-mcp.png" alt="Kaby MCP : la recette à recoller">
+      <figcaption>Le contenu à faire entrer dans Kaby Connect : une recette à recoller, longue et technique.</figcaption></figure>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Lot 3 — Bugs de comptage et de données (aucune maquette)</h2>
+  <div class="list">
+
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-13 · Skills</div>
+        <h2>« 0 skills installed » sur un dossier plein</h2></div><span class="effort">S · 2 h</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>« Profile at a glance : 0 skills installed · 0 active · 0 disabled · 2 featured », alors que
+        <code>~/.dsh/skills</code> et <code>~/.agents/skills</code> sont marqués <code>present</code> et <code>write</code>
+        et contiennent des dizaines de dossiers.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Trancher ce que « installed » compte : les skills présentes sur le disque, ou seulement celles installées depuis
+        le catalogue. Puis corriger le compteur — ou le renommer.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — un chiffre et son libellé.</dd>
+      </dl>
+      <figure><img src="captures/40-skills.png" alt="Skills : 0 installed, dossiers présents">
+      <figcaption>Le seul chiffre de synthèse de la page est faux au sens où on le lit.</figcaption></figure>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-14 · Web Search</div>
+        <h2>L'engin par défaut est éteint</h2></div><span class="effort">S · 2 h</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>« Default engine: Brave Search — agents try it first », et la ligne Brave porte « Default », « Ready », « No key »
+        avec un interrupteur <strong>éteint</strong>. Wikipedia, lui, affiche « Switched off » en texte — deux vocabulaires
+        pour le même état.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Un seul vocabulaire d'état, et une règle : « Default » implique allumé, ou dit pourquoi il ne l'est pas.
+        Clarifier « Ready » + « No key ».</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk opt">optionnelle</span> — si l'on se contente de corriger les mots, non. Si l'on veut un état
+        unique dessiné (une pastille, un mot, rien d'autre), une planche de deux lignes suffit.</dd>
+      </dl>
+      <figure><img src="captures/44-websearch.png" alt="Web Search : Default sur une ligne éteinte">
+      <figcaption>« Default » sur une ligne éteinte.</figcaption></figure>
+    </article>
+
+    <article class="bad">
+      <div class="head"><div><div class="id">DSH-05 · kybernos-relance</div>
+        <h2>Le 404 de <code>/plugins/events</code>, confirmé le 2 décembre</h2></div><span class="effort">M · ½ journée</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Observé en live pendant la visite des réglages : <code>GET /plugins/events → 404</code>. Attribué à
+        <code>kybernos-relance/client.js:48</code>, un <code>EventSource</code> sur une adresse que rien ne sert.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Deux voies, à trancher : monter la route qui émet le graphe des sessions, ou retirer le canal et son
+        rechargement. La première rend le service attendu, la seconde supprime du code mort. Et ce 404 alimente
+        probablement les 333 échecs d'Activity log (UX-17).</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — du code serveur ou client.</dd>
+      </dl>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-17 · Activity log</div>
+        <h2>333 échecs annoncés, 258 filtrés</h2></div><span class="effort">S · 1 h</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>« 333 Failures today » en tête, « Errors only · 258 » dans le filtre, à un écran d'intervalle.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Un seul compte, ou une phrase qui dit ce que chacun mesure (fenêtre, exclusions). Et regrouper les échecs par
+        famille — le 404 en boucle y apparaîtra pour ce qu'il est.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk no">non</span> — un compteur et une phrase.</dd>
+      </dl>
+      <figure><img src="captures/45-activity.png" alt="Activity log : 333 et 258">
+      <figcaption>Deux comptes pour la même journée.</figcaption></figure>
+    </article>
+
+  </div>
+
+  <h2 class="sect">Hors lot — décisions à prendre avant de coder</h2>
+  <div class="list">
+    <article class="warn">
+      <div class="head"><div><div class="id">UX-15 · le volet « Example »</div>
+        <h2>Le remplir ou le retirer ?</h2></div><span class="effort">? · décision</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Le même composant vide sur Commands et Remote control : un cadre noir, un triangle de lecture, rien.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Le retirer coûte une heure et supprime un mensonge. Le remplir suppose des captures animées de chaque page —
+        c'est un petit chantier par page.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk opt">optionnelle</span> — seulement dans l'hypothèse « le remplir » : il faut alors dessiner ce
+        qu'on montre (capture guidée, GIF, ou démo jouable).</dd>
+      </dl>
+    </article>
+
+    <article class="warn">
+      <div class="head"><div><div class="id">AME-14 · la voix</div>
+        <h2>Deux pages pour une même décision</h2></div><span class="effort">M · 1 jour</span></div>
+      <dl class="rows">
+        <dt>Constat initial</dt>
+        <dd>Réglages › Voice porte les moteurs, la langue, la vitesse, le repli ; Kaby › Voice porte la voix de Kaby. Les
+        deux lisent <code>/kybernos/tts/voices</code> : la donnée est unique, la décision ne l'est pas.</dd>
+        <dt>Ce qu'il faut faire</dt>
+        <dd>Ne pas fusionner : garder les moteurs dans Réglages (ils servent les appels, les lectures, les autres agents) et
+        laisser à Kaby le choix de sa voix et de sa voix clonée. Une ligne de résumé sur chaque page, avec un renvoi.</dd>
+        <dt>Maquette</dt>
+        <dd><span class="mk opt">optionnelle</span> — la ligne de résumé se dessine en une esquisse ; une maquette complète
+        ne vaut que si l'on décide de déplacer des blocs.</dd>
+      </dl>
+      <figure><img src="captures/33-voice.png" alt="Réglages › Voice : moteurs, langue, vitesse, repli">
+      <figcaption>Les moteurs, qui ne sont pas ceux de Kaby.</figcaption></figure>
+    </article>
+  </div>
+
+  <footer>
+    Constats issus de la revue du 2 décembre 2026 (13 pages lues, 4 gestes joués, 0 erreur JavaScript). Captures dans
+    <code>captures/</code>, à côté de ce fichier. Règle appliquée à la colonne « Maquette » : une maquette dès que la
+    <strong>structure</strong> ou la hiérarchie bouge ; jamais pour de la copie, un compteur ou un bug de données.
+  </footer>
+</div>
+</body>
+</html>

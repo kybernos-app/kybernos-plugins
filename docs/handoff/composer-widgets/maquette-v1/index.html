@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — barre d'état du composer (DSH)</title>
+<style>
+/* ------------------------------------------------------------------
+   Maquette DSH — barre d'état du composer.
+   Jetons repris du moteur installé :
+   @deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css
+   (light : body, dark : body[data-ds-dark-theme]). Aucune couleur
+   n'est écrite hors de ce bloc de jetons.
+   ------------------------------------------------------------------ */
+body{
+  /* palette statique (fallbacks des jetons DSH) */
+  --dsw-static-neutral-bluish-00:rgb(255,255,255);
+  --dsw-static-neutral-bluish-50:rgb(249,250,251);
+  --dsw-static-neutral-bluish-100:rgb(235,238,242);
+  --dsw-static-neutral-bluish-150:rgb(233,236,242);
+  --dsw-static-neutral-bluish-200:rgb(225,229,238);
+  --dsw-static-neutral-bluish-300:rgb(207,211,214);
+  --dsw-static-neutral-bluish-400:rgb(173,178,184);
+  --dsw-static-neutral-bluish-500:rgb(151,157,166);
+  --dsw-static-neutral-bluish-600:rgb(129,133,140);
+  --dsw-static-neutral-bluish-700:rgb(97,102,107);
+  --dsw-static-neutral-bluish-750:rgb(67,69,74);
+  --dsw-static-neutral-bluish-800:rgb(53,54,56);
+  --dsw-static-neutral-bluish-850:rgb(44,44,46);
+  --dsw-static-neutral-bluish-875:rgb(35,35,36);
+  --dsw-static-neutral-bluish-900:rgb(27,27,28);
+  --dsw-static-neutral-bluish-950:rgb(21,21,23);
+  --dsw-static-neutral-bluish-1000:rgb(15,17,21);
+  --dsw-static-blue-450:rgb(77,147,248);
+  --dsw-static-violet-400:rgb(167,139,250);
+  --dsw-static-deepseek-450:rgb(86,134,254);
+  --dsw-static-green-500:rgb(34,197,94);
+  --dsw-static-red-400:rgb(242,90,90);
+
+  /* alias (thème clair) */
+  --dsw-alias-bg-base:var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-3:var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-overlay:var(--dsw-static-neutral-bluish-150);
+  --dsw-alias-bg-mask-1:rgba(0,0,0,.04);
+  --dsw-alias-border-l1:rgba(0,0,0,.04);
+  --dsw-alias-border-l2:rgba(0,0,0,.10);
+  --dsw-alias-border-l3:rgba(0,0,0,.12);
+  --dsw-alias-label-primary:var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-label-secondary:var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-label-tertiary:var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-brand-primary:var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-chart-messages:var(--dsw-static-blue-450);
+  --dsw-alias-chart-system:var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-chart-tools:var(--dsw-static-violet-400);
+  --dsw-alias-state-success-primary:var(--dsw-static-green-500);
+  --dsw-alias-state-error-primary:var(--dsw-static-red-400);
+  --dsw-alias-button-primary-fill:var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-button-primary-fill-fg:var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-interactive-bg-hover:rgba(0,0,0,.05);
+
+  --mk-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  --mk-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+body[data-ds-dark-theme]{
+  --dsw-alias-bg-base:var(--dsw-static-neutral-bluish-950);
+  --dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-875);
+  --dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-bg-layer-3:var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-bg-overlay:var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-bg-mask-1:rgba(255,255,255,.04);
+  --dsw-alias-border-l1:rgba(255,255,255,.06);
+  --dsw-alias-border-l2:rgba(255,255,255,.12);
+  --dsw-alias-border-l3:rgba(255,255,255,.16);
+  --dsw-alias-label-primary:var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-label-secondary:var(--dsw-static-neutral-bluish-300);
+  --dsw-alias-label-tertiary:var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-brand-primary:var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-button-primary-fill:var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-button-primary-fill-fg:var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-interactive-bg-hover:rgba(255,255,255,.06);
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{
+  background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary);
+  font:400 14px/1.55 var(--mk-sans);
+  -webkit-font-smoothing:antialiased;
+  padding:20px 20px 40px;
+}
+.mk-page{max-width:1100px;margin:0 auto}
+
+/* ── cadre de présentation ───────────────────────────────────────── */
+.mk-head{margin-bottom:18px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mk-head h1{font:600 22px/1.25 var(--mk-sans);letter-spacing:-.015em;margin:0 0 6px}
+.mk-explication{margin:0;color:var(--dsw-alias-label-secondary);font-size:13.5px;max-width:62ch}
+.mk-tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+.kb-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:30px;padding:0 12px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);
+  color:var(--dsw-alias-label-primary);font:500 12.5px/1 var(--mk-sans)
+}
+.kb-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.kb-btn-primary{
+  background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-button-primary-fill-fg);
+  border-color:transparent
+}
+.kb-btn-primary:hover{background:var(--dsw-alias-button-primary-fill);opacity:.9}
+.kb-btn-icon{width:16px;height:16px;display:inline-flex;flex:none}
+.kb-btn-icon svg{width:16px;height:16px;display:block}
+
+/* ── l'écran : chat + panneau ────────────────────────────────────── */
+.mk-app{
+  display:grid;grid-template-columns:minmax(0,1fr) 306px;
+  border:1px solid var(--dsw-alias-border-l2);border-radius:16px;overflow:hidden;
+  background:var(--dsw-alias-bg-base);min-height:588px
+}
+.mk-chat{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--dsw-alias-border-l1)}
+.mk-stream{flex:1;padding:18px 24px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;overflow:hidden}
+.mk-msg{max-width:56ch;font-size:14px;color:var(--dsw-alias-label-primary)}
+.mk-msg-user{
+  align-self:flex-end;background:var(--dsw-alias-bg-layer-2);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:14px;padding:9px 13px;
+  font-size:13.5px;color:var(--dsw-alias-label-primary)
+}
+.mk-msg-note{color:var(--dsw-alias-label-secondary);font-size:13.5px}
+.mk-msg-note b{color:var(--dsw-alias-label-primary);font-weight:600}
+.mk-tool{
+  display:inline-flex;align-items:center;gap:7px;align-self:flex-start;
+  font:500 11.5px/1 var(--mk-mono);color:var(--dsw-alias-label-tertiary);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 9px;margin:0
+}
+.mk-tool-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
+
+/* ── composer ────────────────────────────────────────────────────── */
+.mk-dock{padding:10px 18px 14px}
+.mk-composer{
+  border:1px solid var(--dsw-alias-border-l2);border-radius:15px;
+  background:var(--dsw-alias-bg-layer-1);overflow:hidden;
+  box-shadow:0 1px 2px var(--dsw-alias-border-l1)
+}
+.mk-input{
+  display:block;width:100%;border:0;outline:none;resize:none;background:transparent;
+  color:var(--dsw-alias-label-primary);font:400 14px/1.5 var(--mk-sans);
+  padding:13px 14px 4px;min-height:64px
+}
+.mk-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.mk-composer-bar{
+  display:flex;align-items:center;gap:6px;padding:6px 8px 8px;flex-wrap:wrap
+}
+.mk-chip{
+  display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:8px;
+  border:1px solid var(--dsw-alias-border-l1);background:transparent;
+  color:var(--dsw-alias-label-secondary);font:500 12px/1 var(--mk-sans);cursor:pointer;white-space:nowrap
+}
+.mk-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.mk-spacer{flex:1}
+.mk-send{
+  width:28px;height:28px;border-radius:8px;border:0;cursor:pointer;
+  background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-button-primary-fill-fg);
+  display:inline-flex;align-items:center;justify-content:center
+}
+.mk-send svg{width:14px;height:14px}
+
+/* ── LA BARRE D'ÉTAT (objet de la maquette) ──────────────────────── */
+.mk-status{
+  display:flex;align-items:center;gap:2px;flex-wrap:wrap;
+  border-top:1px solid var(--dsw-alias-border-l1);
+  padding:4px 6px;background:var(--dsw-alias-bg-mask-1);
+  position:relative
+}
+.mk-metric{
+  display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 7px;border-radius:7px;
+  border:0;background:transparent;color:var(--dsw-alias-label-tertiary);
+  font:500 11.5px/1 var(--mk-sans);white-space:nowrap;cursor:default
+}
+button.mk-metric{cursor:pointer}
+button.mk-metric:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.mk-metric svg{width:13px;height:13px;flex:none;opacity:.85}
+.mk-metric b{font-weight:600;color:var(--dsw-alias-label-secondary)}
+.mk-metric[data-tone="attention"]{color:var(--dsw-alias-label-secondary)}
+.mk-metric[data-tone="attention"] b{color:var(--dsw-alias-label-primary)}
+.mk-metric[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.mk-status-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-label-tertiary);opacity:.5;flex:none}
+.mk-metric[data-tone="attention"] .mk-status-dot{background:#f5b544;opacity:1}
+.mk-status .mk-spacer{flex:1}
+.mk-ring{gap:6px}
+.mk-ring svg{width:15px;height:15px;transform:rotate(-90deg)}
+
+/* ── popover des fichiers ────────────────────────────────────────── */
+.mk-pop{
+  position:absolute;right:8px;bottom:32px;width:296px;z-index:5;
+  background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);
+  border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);overflow:hidden
+}
+.mk-pop h3{
+  margin:0;padding:10px 12px 8px;font:600 12px/1.3 var(--mk-sans);
+  color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1)
+}
+.mk-pop ul{list-style:none;margin:0;padding:6px 4px}
+.mk-pop li{
+  display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;
+  font:500 12px/1.4 var(--mk-mono);color:var(--dsw-alias-label-primary);
+  overflow:hidden
+}
+.mk-pop li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-pop li em{
+  margin-left:auto;font:500 10.5px/1 var(--mk-sans);font-style:normal;
+  color:var(--dsw-alias-label-tertiary);flex:none
+}
+.mk-pop-foot{display:flex;gap:6px;padding:8px;border-top:1px solid var(--dsw-alias-border-l1)}
+.mk-pop-foot .kb-btn{flex:1;height:28px;font-size:12px}
+
+/* ── panneau de droite ───────────────────────────────────────────── */
+.mk-panel{background:var(--dsw-alias-bg-base);padding:12px 14px 14px;overflow:auto}
+.mk-sec + .mk-sec{margin-top:11px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1)}
+.mk-sec h2{
+  font:600 12px/1.3 var(--mk-sans);letter-spacing:-.005em;margin:0 0 8px;
+  color:var(--dsw-alias-label-primary)
+}
+.mk-sec-new h2{display:flex;align-items:center;gap:6px}
+.mk-tagnew{
+  font:600 9.5px/1 var(--mk-sans);letter-spacing:.04em;text-transform:uppercase;
+  color:var(--dsw-static-deepseek-450);border:1px solid var(--dsw-static-deepseek-450);
+  border-radius:999px;padding:2px 6px
+}
+.mk-context-top{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}
+.mk-context-top b{font:600 13px/1 var(--mk-sans)}
+.mk-context-top span{margin-left:auto;font:500 12px/1 var(--mk-mono);color:var(--dsw-alias-label-tertiary)}
+.mk-bar{display:flex;gap:2px;height:7px;border-radius:4px;overflow:hidden;margin-bottom:10px}
+.mk-bar i{display:block;height:100%}
+.mk-rows{display:grid;grid-template-columns:1fr auto auto;gap:2px 8px;font-size:11.5px;align-items:center}
+.mk-rows .k{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary);min-width:0}
+.mk-rows .k i{width:8px;height:8px;border-radius:2px;flex:none;opacity:.9}
+.mk-rows .v,.mk-rows .p{font:500 11.5px/1.4 var(--mk-mono);color:var(--dsw-alias-label-tertiary);text-align:right}
+.mk-rows .p{min-width:40px}
+.mk-rows .k span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-rows.muted .k{color:var(--dsw-alias-label-tertiary)}
+.mk-until{display:flex;align-items:center;gap:8px;margin-top:10px}
+.mk-until p{margin:0;font-size:11.5px;color:var(--dsw-alias-label-tertiary);flex:1;min-width:0}
+
+.mk-env{display:flex;flex-direction:column;gap:4px}
+.mk-env-row{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}
+.mk-env-row svg{width:13px;height:13px;flex:none;opacity:.8}
+.mk-env-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mk-mono);font-size:11.5px}
+.mk-env-row em{
+  margin-left:auto;font:500 10px/1 var(--mk-sans);font-style:normal;color:var(--dsw-alias-label-tertiary);
+  border:1px solid var(--dsw-alias-border-l2);border-radius:5px;padding:2px 5px;flex:none
+}
+
+/* la section nouvelle : interrupteurs des widgets */
+.mk-note{margin:0 0 6px;font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary)}
+.mk-toggles{display:flex;flex-direction:column;gap:2px}
+.mk-toggle{
+  display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:7px;
+  font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer
+}
+.mk-toggle:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.mk-toggle input{
+  appearance:none;-webkit-appearance:none;margin:0;width:26px;height:15px;border-radius:999px;
+  background:var(--dsw-alias-border-l2);position:relative;cursor:pointer;flex:none;transition:background .15s
+}
+.mk-toggle input::after{
+  content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;
+  background:var(--dsw-alias-bg-base);transition:transform .15s
+}
+.mk-toggle input:checked{background:var(--dsw-static-deepseek-450)}
+.mk-toggle input:checked::after{transform:translateX(11px)}
+.mk-toggle:focus-within{outline:2px solid var(--dsw-static-deepseek-450);outline-offset:1px}
+.mk-toggle b{color:var(--dsw-alias-label-primary);font-weight:500}
+.mk-toggle em{
+  margin-left:auto;font:500 10.5px/1 var(--mk-mono);font-style:normal;
+  color:var(--dsw-alias-label-tertiary)
+}
+
+/* ── responsive ──────────────────────────────────────────────────── */
+@media (max-width:880px){
+  .mk-app{grid-template-columns:minmax(0,1fr)}
+  .mk-chat{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l1)}
+  .mk-panel{border-top:1px solid var(--dsw-alias-border-l1)}
+}
+@media (max-width:560px){
+  body{padding:16px 10px 40px}
+  .mk-head h1{font-size:18px}
+  .mk-tools{margin-left:0}
+  .mk-dock{padding:8px 10px 12px}
+  .mk-stream{padding:16px 14px 4px}
+  .mk-status{gap:0;padding:3px 4px}
+  .mk-metric{font-size:11px;padding:0 5px;height:22px}
+  .mk-status .mk-spacer{display:none}
+  .mk-pop{width:calc(100vw - 48px);right:4px}
+  .mk-rows{font-size:11.5px}
+  .mk-rows .p{min-width:36px}
+}
+</style>
+</head>
+<body>
+<div class="mk-page">
+
+  <div class="mk-head">
+    <div>
+      <h1>Barre d'état du composer</h1>
+      <p class="mk-explication">
+        Les métriques vivent <strong>au bas de la zone de saisie</strong>, dans le même cadre, séparées par un filet.
+        La section <strong>Composer</strong>, après <em>Environment</em>, allume et éteint chaque widget — la barre suit.
+      </p>
+    </div>
+    <div class="mk-tools">
+      <button class="kb-btn" id="dark" type="button" aria-pressed="false" title="Basculer le thème sombre">
+        <span class="kb-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></span>
+        <span id="darkLabel">Thème sombre</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mk-app">
+
+    <!-- ══════════ le chat ══════════ -->
+    <section class="mk-chat" aria-label="Conversation">
+      <div class="mk-stream">
+        <p class="mk-msg-user">Regarde l'état du dépôt et le journal de bugs, puis propose la suite.</p>
+        <p class="mk-tool"><span class="mk-tool-dot"></span>Lu 6 fichiers · journal de bugs · 2,1 s</p>
+        <p class="mk-msg-user">Mets les widgets en bas du composer.</p>
+        <div class="mk-msg">
+          <p class="mk-msg-note"><b>La barre est posée.</b> Six métriques, une seule ligne, au bas du cadre de saisie — et
+          les interrupteurs qui vont avec, dans le panneau, après <em>Environment</em>.</p>
+        </div>
+        <div class="mk-msg"><p class="mk-msg-note">Ce qui reste à trancher : la fraîcheur (une valeur qui bouge toutes les
+          secondes attire l'œil pour rien) et le clic sur chaque métrique.</p></div>
+      </div>
+
+      <div class="mk-dock">
+        <div class="mk-composer">
+          <textarea class="mk-input" rows="2" aria-label="Message" placeholder="Écrire à Kaby…">Fais-moi un état des lieux du dépôt, et propose la suite.</textarea>
+
+          <div class="mk-composer-bar">
+            <button class="mk-chip" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M3 12h18"/></svg>
+              Joindre
+            </button>
+            <button class="mk-chip" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg>
+              DeepSeek V4.1 Flash
+            </button>
+            <span class="mk-spacer"></span>
+            <button class="mk-send" type="button" aria-label="Envoyer" title="Envoyer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- ══════════ la barre d'état : l'objet de la maquette ══════════ -->
+          <div class="mk-status" role="status" aria-label="État du composer">
+
+            <span class="mk-metric" data-w="speed" title="Débit de génération">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17 16 11"/></svg>
+              <b>87</b> tok/s
+            </span>
+
+            <span class="mk-metric" data-w="cache" title="Part du contexte servie par le cache">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
+              Cache <b>96 %</b>
+            </span>
+
+            <button class="mk-metric" type="button" data-w="files" id="saveChip"
+                    data-tone="attention" aria-expanded="false" aria-controls="savePop"
+                    title="Fichiers modifiés et non enregistrés">
+              <span class="mk-status-dot"></span>
+              <b>8</b> fichiers à enregistrer
+            </button>
+
+            <span class="mk-metric" data-w="memory" title="Mémoire longue et note de session">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8V15a3 3 0 0 0 4 2.8V4Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8V15a3 3 0 0 1-4 2.8V4Z"/></svg>
+              Mémoire <b>30</b> · <b>0</b>
+            </span>
+
+            <span class="mk-metric" data-w="cost" title="Coût de la session">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.7 10.2h4.6M9.7 13.8h4.6"/></svg>
+              <b>0,04 $</b>
+            </span>
+
+            <span class="mk-spacer"></span>
+
+            <button class="mk-metric mk-ring" type="button" data-w="context" id="ringBtn"
+                    title="Contexte utilisé — ouvre le détail du panneau" aria-expanded="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--dsw-alias-border-l2)" stroke-width="2"/>
+                <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--dsw-static-deepseek-450)"
+                        stroke-width="2" stroke-linecap="round"
+                        stroke-dasharray="47.1" stroke-dashoffset="42.4"/>
+              </svg>
+              <b>10 %</b>
+            </button>
+
+            <!-- popover : les fichiers en attente -->
+            <div class="mk-pop" id="savePop" role="dialog" aria-label="Fichiers à enregistrer" hidden>
+              <h3>8 fichiers modifiés, non enregistrés</h3>
+              <ul>
+                <li><span>packages/kybernos-theme/client.js</span><em>+412</em></li>
+                <li><span>packages/kybernos-maintenance/client.js</span><em>+86</em></li>
+                <li><span>docs/dev/site-publish-contract.md</span><em>+31</em></li>
+                <li><span>scripts/run-all-tests.mjs</span><em>+12</em></li>
+                <li><span>packages/kybernos-cloud/site-publish.mjs</span><em>+9</em></li>
+                <li><span>artifacts/bugs-dsh-2026-11-30/index.html</span><em>+204</em></li>
+                <li><span>docs/handoff/composer-widgets/README.md</span><em>+64</em></li>
+                <li><span>package.json</span><em>+1</em></li>
+              </ul>
+              <div class="mk-pop-foot">
+                <button class="kb-btn" type="button" id="popLater">Plus tard</button>
+                <button class="kb-btn kb-btn-primary" type="button" id="popSave">Tout enregistrer</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ le panneau de droite ══════════ -->
+    <aside class="mk-panel" aria-label="Panneau de contexte">
+
+      <section class="mk-sec" id="contextSec">
+        <h2>Context</h2>
+        <div class="mk-context-top"><b>73 %</b><span>291,7K / 400K</span></div>
+        <div class="mk-bar" aria-hidden="true">
+          <i style="width:55.2%;background:var(--dsw-alias-chart-messages)"></i>
+          <i style="width:6.4%;background:var(--dsw-alias-chart-system)"></i>
+          <i style="width:4.1%;background:var(--dsw-alias-chart-tools)"></i>
+          <i style="width:2.5%;background:var(--dsw-static-deepseek-450)"></i>
+          <i style="width:2.2%;background:var(--dsw-static-neutral-bluish-300)"></i>
+          <i style="width:1.9%;background:var(--dsw-static-neutral-bluish-500)"></i>
+          <i style="width:0.6%;background:var(--dsw-static-neutral-bluish-600)"></i>
+        </div>
+        <div class="mk-rows">
+          <div class="k"><i style="background:var(--dsw-alias-chart-messages)"></i><span>Messages</span></div><div class="v">220,9K</div><div class="p">55,2 %</div>
+          <div class="k"><i style="background:var(--dsw-alias-chart-system)"></i><span>System tools</span></div><div class="v">25,7K</div><div class="p">6,4 %</div>
+          <div class="k"><i style="background:var(--dsw-alias-chart-tools)"></i><span>MCP tools</span></div><div class="v">16,4K</div><div class="p">4,1 %</div>
+          <div class="k"><i style="background:var(--dsw-static-deepseek-450)"></i><span>System prompt</span></div><div class="v">10,2K</div><div class="p">2,5 %</div>
+          <div class="k"><i style="background:var(--dsw-static-neutral-bluish-300)"></i><span>Skills</span></div><div class="v">8,7K</div><div class="p">2,2 %</div>
+          <div class="k"><i style="background:var(--dsw-static-neutral-bluish-500)"></i><span>Memory files</span></div><div class="v">7,7K</div><div class="p">1,9 %</div>
+          <div class="k"><i style="background:var(--dsw-static-neutral-bluish-600)"></i><span>MCP server instructions</span></div><div class="v">2,4K</div><div class="p">0,6 %</div>
+          <div class="k"><i style="background:var(--dsw-alias-border-l3)"></i><span>Custom agents</span></div><div class="v">89</div><div class="p">0,0 %</div>
+        </div>
+        <div class="mk-rows muted" style="margin-top:10px">
+          <div class="k"><i style="background:var(--dsw-alias-border-l2)"></i><span>Autocompact buffer</span></div><div class="v">33K</div><div class="p">8,3 %</div>
+          <div class="k"><i style="background:var(--dsw-alias-border-l1)"></i><span>Free space</span></div><div class="v">75K</div><div class="p">18,7 %</div>
+        </div>
+        <div class="mk-until">
+          <p>75K avant l'auto-compactage</p>
+          <button class="kb-btn" type="button" style="height:26px;font-size:11.5px">Compacter</button>
+        </div>
+      </section>
+
+      <section class="mk-sec">
+        <h2>Environment</h2>
+        <div class="mk-env">
+          <div class="mk-env-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+            <span>kybernos-plugins</span>
+          </div>
+          <div class="mk-env-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            <span>kybernos-plugins · ~</span>
+          </div>
+          <div class="mk-env-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M8 6h4a2 2 0 0 1 2 2v2M8 18h4a2 2 0 0 0 2-2v-2"/></svg>
+            <span>claude/audit-…sis-215dff</span>
+            <em>Worktree</em>
+          </div>
+          <div class="mk-env-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+            <span>kybernos-app/kybernos-server</span>
+          </div>
+          <div class="mk-env-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+            <span>Remote Control</span>
+            <em style="border-style:solid">off</em>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ LA NOUVELLE SECTION, APRÈS ENVIRONMENT ══════════ -->
+      <section class="mk-sec mk-sec-new" id="composerSec">
+        <h2>Composer <span class="mk-tagnew">nouveau</span></h2>
+        <p class="mk-note">Un interrupteur éteint retire le widget de la barre.</p>
+        <div class="mk-toggles">
+          <label class="mk-toggle"><input type="checkbox" data-t="speed" checked><span><b>Débit</b> · tokens par seconde</span><em>87</em></label>
+          <label class="mk-toggle"><input type="checkbox" data-t="cache" checked><span><b>Cache</b> · part servie par le cache</span><em>96 %</em></label>
+          <label class="mk-toggle"><input type="checkbox" data-t="files" checked><span><b>Fichiers</b> · modifiés, non enregistrés</span><em>8</em></label>
+          <label class="mk-toggle"><input type="checkbox" data-t="memory" checked><span><b>Mémoire</b> · faits et note</span><em>30 · 0</em></label>
+          <label class="mk-toggle"><input type="checkbox" data-t="cost" checked><span><b>Coût</b> · session en cours</span><em>0,04 $</em></label>
+          <label class="mk-toggle"><input type="checkbox" data-t="context" checked><span><b>Contexte</b> · anneau + pourcentage</span><em>10 %</em></label>
+        </div>
+      </section>
+
+    </aside>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var body = document.body
+    var darkBtn = document.getElementById('dark')
+    var darkLabel = document.getElementById('darkLabel')
+
+    function setTheme(dark) {
+      if (dark) body.setAttribute('data-ds-dark-theme', '')
+      else body.removeAttribute('data-ds-dark-theme')
+      darkBtn.setAttribute('aria-pressed', dark ? 'true' : 'false')
+      darkLabel.textContent = dark ? 'Thème clair' : 'Thème sombre'
+    }
+    setTheme(body.hasAttribute('data-ds-dark-theme'))
+    darkBtn.addEventListener('click', function () {
+      setTheme(!body.hasAttribute('data-ds-dark-theme'))
+    })
+
+    /* ── interrupteurs du panneau : ils agissent vraiment sur la barre ── */
+    var status = document.querySelector('.mk-status')
+    function applyToggle(key, on) {
+      var w = status.querySelector('[data-w="' + key + '"]')
+      if (!w) return
+      if (on) w.removeAttribute('hidden')
+      else {
+        w.setAttribute('hidden', '')
+        if (key === 'files') closePop()
+      }
+    }
+    document.querySelectorAll('.mk-toggle input').forEach(function (input) {
+      input.addEventListener('change', function () {
+        applyToggle(input.dataset.t, input.checked)
+      })
+    })
+
+    /* ── popover des fichiers ── */
+    var chip = document.getElementById('saveChip')
+    var pop = document.getElementById('savePop')
+    function closePop() {
+      pop.setAttribute('hidden', '')
+      chip.setAttribute('aria-expanded', 'false')
+    }
+    chip.addEventListener('click', function (e) {
+      e.stopPropagation()
+      var open = pop.hasAttribute('hidden')
+      if (open) {
+        pop.removeAttribute('hidden')
+        chip.setAttribute('aria-expanded', 'true')
+      } else closePop()
+    })
+    document.getElementById('popLater').addEventListener('click', closePop)
+    document.getElementById('popSave').addEventListener('click', function () {
+      chip.innerHTML = '<span class="mk-status-dot" style="background:var(--dsw-alias-state-success-primary);opacity:1"></span><b>0</b> fichier à enregistrer'
+      chip.removeAttribute('data-tone')
+      var sw = document.querySelector('.mk-toggle input[data-t="files"]').closest('.mk-toggle').querySelector('em')
+      if (sw) sw.textContent = '0'
+      closePop()
+    })
+    document.addEventListener('click', function (e) {
+      if (!pop.hasAttribute('hidden') && !pop.contains(e.target) && e.target !== chip) closePop()
+    })
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closePop()
+    })
+
+    /* ── l'anneau de contexte met la section en évidence ── */
+    var ring = document.getElementById('ringBtn')
+    var ctx = document.getElementById('contextSec')
+    ring.addEventListener('click', function () {
+      var lit = ring.getAttribute('aria-expanded') === 'true'
+      ring.setAttribute('aria-expanded', lit ? 'false' : 'true')
+      ctx.style.outline = lit ? '' : '2px solid var(--dsw-static-deepseek-450)'
+      ctx.style.outlineOffset = lit ? '' : '4px'
+      ctx.style.borderRadius = lit ? '' : '8px'
+    })
+  })()
+</script>
+</body>
+</html>
