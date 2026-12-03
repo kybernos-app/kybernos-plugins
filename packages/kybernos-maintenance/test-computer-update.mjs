@@ -3,6 +3,9 @@
 // not a developer »). On a cloud computer the software is the image: the registry's engine and suite say nothing there, a terminal command has no place, and the update is ONE button that
 // asks the platform to move the machine onto the newest version. Also the same notice on any hosted instance: it never hands over a terminal command.
 //
+// The same file pins the dialog of a laptop for someone who is not a developer (owner, 2026-12-03, on the dialog that showed « git pull »): ONE button
+// « Update and restart », a progress bar, the page that comes back by itself; and the developer's commands folded away.
+//
 // The REAL client.js runs against a tiny DOM and a tiny React stand-in; the dialog is rendered and read.   node test-computer-update.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -184,12 +187,168 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   ok('a missing cloud plugin or an unusable answer leaves the notice as the host made it')
 }
 
+// ── one button, for a person who is not a developer ──────────────────────────────────────────────────────────────
+// Owner, 2026-12-03, on the dialog that listed « git pull » and « node scripts/dsh-lifecycle.mjs upgrade »: « make it simple for a non-developer: one button, like Restart ».
+// The Suite already installs and restarts from here when it can (mode « suite »); this pins what the person sees and does, and that a developer's checkout no longer
+// puts its commands first.
+{
+  const hote = { ok: true, checkedAt: 'T', pack: { installee: '0.1.2', latest: '0.1.2', disponible: false, joignable: true, depot: 'https://github.com/kybernos-app/kybernos-plugins', git: false }, moteur: { installee: '0.2.3-alpha.3', latest: '0.2.3-alpha.3' }, pending: null }
+  const signee = (o) => ({ cle: true, evaluation: 'ok', suite: '0.1.3', plusRecent: true, miseAJour: { possible: true, raison: null }, hebergement: { heberge: false, raison: null }, ...o })
+  const suite = T.fusionnerSigne(hote, signee({}))
+  const git = T.fusionnerSigne({ ...hote, pack: { ...hote.pack, git: true } }, signee({ miseAJour: { possible: false, raison: 'development-checkout' } }))
+  const archive = { ...suite, pack: { ...suite.pack, applicable: false } }
+  assert.equal(T.modeMiseAJour(suite), 'suite'); assert.equal(T.modeMiseAJour(git), 'git'); assert.equal(T.modeMiseAJour(archive), 'archive')
+
+  for (const [l, go, plain] of [['en', 'Update and restart', /restarts by itself/], ['fr', 'Mettre à jour et redémarrer', /redémarre toute seule/]]) {
+    lang = l
+    const d = dialogue(suite)
+    const txt = textOf(d)
+    assert.equal(mainButton(d).textContent, go, 'the one button says what it does (' + l + ')')
+    assert.equal(mainButton(d).attrs['data-kb'], 'upd-go')
+    assert.equal(d.querySelectorAll('.kbmu-steps').length, 0, 'no numbered steps')
+    assert.equal(d.querySelectorAll('.kbmu-cmd').length, 0, 'no command to copy')
+    assert.ok(!/terminal|node scripts|dsh-lifecycle|git pull/.test(txt), 'no developer vocabulary: ' + txt)
+    assert.match(txt, plain)
+    const bar = d.querySelector('.kbmu-bar')
+    assert.ok(bar !== null && bar.tag === 'progress', 'a progress bar (the native element: its role and value come with it)')
+    assert.equal(bar.attrs.value, '0'); assert.equal(bar.attrs.max, '100'); assert.ok('hidden' in bar.attrs, 'hidden until the click')
+  }
+  ok('a laptop the Suite can update: one button « Update and restart », a progress bar, nothing to type — in both languages')
+
+  // The button itself, clicked: it reaches the hub with the explicit confirmation (a live page caught `barreMaj` out of scope here: the render was fine, the click threw).
+  {
+    const vus = []
+    const avant = globalThis.fetch
+    globalThis.fetch = async (u, o) => { vus.push([String(u), (o && o.method) || 'GET', o && o.body ? JSON.parse(o.body) : null]); return { status: 409, ok: false, json: async () => ({ ok: false, error: 'busy' }) } }
+    try {
+      lang = 'en'
+      const d = dialogue(suite)
+      const go = mainButton(d)
+      go.click()
+      await new Promise((r) => setTimeout(r, 20))
+      assert.deepEqual(vus[0], ['/kybernos-hub/update', 'POST', { confirm: true }])
+      assert.match(textOf(d.querySelector('[data-kb="upd-status"]')), /could not start \(busy\)/)
+      assert.equal(go.disabled, false, 'given back')
+      assert.equal(go.textContent, 'Update and restart', 'with its own words')
+    } finally { globalThis.fetch = avant }
+    ok('the button of the dialog, clicked, reaches the hub with the explicit confirmation and says when it could not start')
+  }
+
+  // A developer's checkout is updated with git: its commands stay, folded, and the page no longer sends it to a download page.
+  for (const [l, plain, dev] of [['en', /development checkout/i, 'For developers'], ['fr', /développement/i, 'Pour les développeurs']]) {
+    lang = l
+    const d = dialogue(git)
+    const folded = d.querySelector('details.kbmu-dev')
+    assert.ok(folded !== null, 'the commands are folded')
+    assert.match(textOf(folded), new RegExp(dev))
+    assert.equal(d.querySelectorAll('.kbmu-steps').length, 0, 'no numbered steps')
+    assert.equal(folded.querySelectorAll('.kbmu-cmd').length, 2, 'git pull and the robot, both kept')
+    assert.equal(d.querySelectorAll('.kbmu-cmd').length, 2, 'and nowhere else')
+    const visible = textOf(d).replace(textOf(folded), '')
+    assert.ok(!/git pull|dsh-lifecycle/.test(visible), 'nothing to type on show: ' + visible)
+    assert.match(visible, plain)
+    assert.equal(d.querySelector('a'), null, 'no download link for a checkout')
+    assert.equal(mainButton(d).textContent, l === 'en' ? 'Close' : 'Fermer')
+  }
+  ok('a development checkout: one sentence on how it is updated, its commands folded under « For developers », only « Close »')
+
+  lang = 'en'
+  const da = dialogue(archive)
+  assert.equal(da.querySelectorAll('.kbmu-steps').length, 1); assert.match(textOf(da), /\.\/kybernos-update/)
+  ok('an unpacked archive the Suite cannot update from here keeps its steps (unchanged)')
+
+  // the signal the menu reads: the way this install is updated
+  T.updPublish(suite); assert.equal(win.__kbUpdate.mode, 'suite'); assert.equal(win.__kbUpdate.version, '0.1.3')
+  T.updPublish(git); assert.equal(win.__kbUpdate.mode, 'git')
+  T.updPublish(T.fusionnerOrdinateur(hosted(), ORD)); assert.equal(win.__kbUpdate.mode, 'ordinateur')
+  T.updPublish(hote); assert.equal(win.__kbUpdate, null, 'nothing pending: no signal')
+  ok('the signal for the menu says how this install is updated (suite, git, ordinateur…), and is null when there is nothing to do')
+
+  // the bar
+  assert.deepEqual(['telechargement', 'extraction', 'installation', 'relance', 'termine', 'echec', 'idle'].map((e) => T.progressMaj({ etat: e })), [20, 45, 70, 100, 100, 0, 0])
+  assert.equal(T.progressMaj(null), 0); assert.equal(T.progressMaj({ etat: 'unknown' }), 0)
+  ok('the bar fills with the real steps (download, extract, install, restart) and never invents one')
+}
+
+// ── the click, step by step: ask, follow, restart, come back ─────────────────────────────────────────────────────
+{
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body })
+  const mk = () => { const e = new El('p'); return e }
+  const bar = () => new El('progress')
+  // `status` is a queue (an Error = the app is down); the other routes answer by name.
+  const world = (status, others = {}) => {
+    const calls = []
+    return {
+      calls,
+      appel: async (url, o) => {
+        calls.push([url, (o && o.method) || 'GET', o && o.body ? JSON.parse(o.body) : null])
+        if (url === '/kybernos-hub/update/status') { const a = status.shift(); if (a instanceof Error) throw a; return reply(200, a) }
+        const r = others[url]
+        if (r instanceof Error) throw r
+        return r || reply(404, {})
+      }
+    }
+  }
+  let clock = 0
+  const seen = []
+  const dep = (w, barre) => ({ appel: w.appel, barre, pause: async (ms) => { clock += ms; seen.push(barre.attrs.value) }, maintenant: () => clock, recharger: () => { dep.reloaded = (dep.reloaded || 0) + 1 } })
+  lang = 'en'
+
+  // happy path: started, three steps, installed, restart accepted, the app goes away, comes back with a fresh answer, the page reloads
+  let w = world([{ ok: true, etat: 'telechargement' }, { ok: true, etat: 'extraction' }, { ok: true, etat: 'installation' }, { ok: true, etat: 'termine', version: '0.1.3', relanceRequise: true }, new Error('down'), { ok: true, etat: 'idle' }],
+    { '/kybernos-hub/update': reply(202, { ok: true, etat: 'telechargement' }), '/kybernos-hub/relaunch': reply(200, { ok: true }) })
+  let btn = mk(); let st = mk(); let fini = 0; let b = bar(); clock = 0; dep.reloaded = 0; seen.length = 0
+  assert.equal(await T.updRun(btn, st, () => { fini += 1 }, undefined, dep(w, b)), true)
+  assert.deepEqual(w.calls[0], ['/kybernos-hub/update', 'POST', { confirm: true }], 'the explicit confirmation goes with the click')
+  assert.deepEqual(w.calls.filter((c) => c[0] === '/kybernos-hub/relaunch').map((c) => c[2]), [{ confirm: true }], 'one restart, confirmed')
+  assert.ok(['20', '45', '70', '100'].every((v) => seen.includes(v)), 'the bar showed every step: ' + seen.join(','))
+  assert.equal(fini, 1); assert.equal(dep.reloaded, 1, 'the page comes back by itself')
+  assert.match(st.textContent, /restarting/i)
+  ok('the click asks, follows the real steps on the bar, restarts, and reloads the page once the app is back')
+
+  // the installer says no: words, the button is given back, nothing restarts, the bar empties
+  w = world([{ ok: true, etat: 'extraction' }, { ok: true, etat: 'echec', erreur: 'checksum-mismatch' }], { '/kybernos-hub/update': reply(202, { ok: true }) })
+  btn = mk(); st = mk(); b = bar(); dep.reloaded = 0
+  assert.equal(await T.updRun(btn, st, () => {}, undefined, dep(w, b)), false)
+  assert.match(st.textContent, /failed and nothing changed/); assert.equal(btn.disabled, false); assert.equal(b.attrs.value, '0')
+  assert.equal(w.calls.filter((c) => c[0] === '/kybernos-hub/relaunch').length, 0); assert.equal(dep.reloaded, 0)
+  // refused at the start
+  w = world([], { '/kybernos-hub/update': reply(409, { ok: false, error: 'development-checkout' }) })
+  btn = mk(); st = mk(); b = bar()
+  assert.equal(await T.updRun(btn, st, () => {}, undefined, dep(w, b)), false)
+  assert.match(st.textContent, /could not start/); assert.equal(btn.disabled, false)
+  ok('a failed or refused update says so, gives the button back, and restarts nothing')
+
+  // no relaunch tool on this machine: the dialog says what is left to do, and the page is not reloaded
+  w = world([{ ok: true, etat: 'termine', version: '0.1.3' }], { '/kybernos-hub/update': reply(202, { ok: true }), '/kybernos-hub/relaunch': reply(500, { ok: false, error: 'relaunch-tool-missing' }) })
+  btn = mk(); st = mk(); b = bar(); dep.reloaded = 0
+  assert.equal(await T.updRun(btn, st, () => {}, undefined, dep(w, b)), false)
+  assert.match(st.textContent, /Restart the app to finish/); assert.equal(dep.reloaded, 0)
+  // restart accepted but the app never went down and still says « done »: after a minute and a half the person is told, the page is not reloaded in a loop
+  clock = 0
+  w = world(Array.from({ length: 80 }, () => ({ ok: true, etat: 'termine', version: '0.1.3' })), { '/kybernos-hub/update': reply(202, { ok: true }), '/kybernos-hub/relaunch': reply(200, { ok: true }) })
+  btn = mk(); st = mk(); b = bar(); dep.reloaded = 0
+  assert.equal(await T.updRun(btn, st, () => {}, undefined, dep(w, b)), false)
+  assert.match(st.textContent, /Restart the app to finish/); assert.equal(dep.reloaded, 0)
+  ok('no restart tool, or a restart that never happens: the dialog says what is left, and the page is never reloaded for nothing')
+
+  // the engine fix goes through its own route, with the version, and restarts the same way
+  w = world([{ ok: true, etat: 'termine', version: '0.2.2', moteur: true }, { ok: true, etat: 'idle' }], { '/kybernos-hub/engine': reply(202, { ok: true }), '/kybernos-hub/relaunch': reply(200, { ok: true }) })
+  btn = mk(); st = mk(); b = bar(); dep.reloaded = 0
+  assert.equal(await T.updRun(btn, st, () => {}, '0.2.2', dep(w, b)), true)
+  assert.deepEqual(w.calls[0], ['/kybernos-hub/engine', 'POST', { confirm: true, version: '0.2.2' }])
+  ok('the engine fix keeps its own route and the same restart')
+}
+
 // ── the wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
 {
   assert.ok(/fusionnerOrdinateur\(info, await ordinateurFetch\(\)\)/.test(SOURCE), 'every check asks the cloud plugin')
   assert.ok(/'\/kybernos-cloud\/computer\/update\/start', \{ method: 'POST'/.test(SOURCE), 'the click posts to the cloud plugin, which asks the platform as the person')
   assert.ok(!/kybernos-hub\/engine/.test(SOURCE.slice(SOURCE.indexOf('const updOrdinateurRun'), SOURCE.indexOf('/** The dialog: versions'))), 'the cloud computer\'s button never goes through the engine route')
   ok('the check asks the cloud plugin and the click goes through it')
+  // The card at launch says « Update » wherever one click does the whole update, and « See how » only where the person has steps to follow.
+  assert.ok(/\['suite', 'moteur', 'ordinateur'\]\.indexOf\(modeMiseAJour\(info\)\) !== -1 \? kt\('Mettre à jour', 'Update'\) : kt\('Voir comment', 'See how'\)/.test(SOURCE), 'the launch card names the one-click action')
+  ok('the launch card says « Update » when one click does it, « See how » when there are steps')
 }
 
 console.log('\n' + pass + ' checks passed')

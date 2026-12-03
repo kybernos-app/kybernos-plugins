@@ -1229,6 +1229,7 @@
     "cloud.menuSignup": "Crear una cuenta",
     "cloud.menuTeamsSettings": "Ajustes de equipo",
     "cloud.menuUpdate": "Actualización disponible",
+    "cloud.menuUpdateGo": "Actualizar",
     "cloud.menuWebsite": "Sitio web",
     "cloud.mfaBlockedLong": "{name} exige un segundo factor a sus miembros y usted no tiene uno: actívelo en su cuenta Kybernos (Seguridad) y luego recargue.",
     "cloud.mfaBlockedShort": "Segundo factor requerido",

@@ -33,5 +33,22 @@ const css = source.split('\n').filter((l) => l.startsWith('.kbf-maj') || /^\[cla
 check('the styles exist, with a collapsed-rail variant', css.length >= 6 && css.some((l) => /collapsed/.test(l)), String(css.length))
 check('no colour but the amber the update dot already uses (#f5a524), and design tokens for the rest', css.every((l) => (l.match(/#[0-9a-fA-F]{3,8}\b/g) || []).every((c) => c.toLowerCase() === '#f5a524')) && !css.some((l) => /rgba?\(/.test(l)))
 
+console.log('the menu line carries the button (owner, 2026-12-03: « one button next to Update available »)')
+// Only where one click can do the whole update (the maintenance bundle says so with `mode`): a laptop the Suite updates, the engine fix, a cloud computer. On a development
+// checkout or an unpacked archive no button can, so the line stays as it was (the version) and the dialog explains.
+const unClic = /const majUnClic = (\(m\) => [^\n]+)\n/.exec(source)
+check('a pure rule says when the line carries a button', unClic !== null)
+if (unClic !== null) {
+  const f = new Function('return ' + unClic[1])()
+  check('suite, moteur and ordinateur: a button', ['suite', 'moteur', 'ordinateur'].every((mode) => f({ mode }) === true))
+  check('git, archive, heberge, nothing, an old signal without a mode: no button', ['git', 'archive', 'heberge', null, undefined, 'other'].every((mode) => f({ mode }) === false) && f(null) === false && f(undefined) === false && f({}) === false)
+}
+const ligne = bloc("entree('update', h(UpdateIcon", "h('div', { className: 'kbfp-msep' })")
+check('the menu line passes the button label, and drops the version it replaces', /pill: majUnClic\(maj\) \? t\('menuUpdateGo'\) : undefined/.test(ligne) && /tail: majUnClic\(maj\) \? undefined : /.test(ligne), ligne.slice(0, 200))
+check('the pill is a span inside the line (a button never holds a button) and the line still opens the dialog', /opts\.pill === 'string' \? h\('span', \{ className: 'kbfp-mpill' \}, opts\.pill\)/.test(source) && /\(\) => envoyer\('update'\)/.test(ligne))
+check('the label exists in French and in English', source.split("menuUpdateGo: '").length === 3)
+const pille = source.split('\n').filter((l) => l.startsWith('.kbfp-mpill'))
+check('the pill is styled with tokens and the update amber only', pille.length >= 1 && pille.every((l) => (l.match(/#[0-9a-fA-F]{3,8}\b/g) || []).every((c) => c.toLowerCase() === '#f5a524')) && !pille.some((l) => /rgba?\(/.test(l)), String(pille.length))
+
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
 process.exit(failed === 0 ? 0 : 1)

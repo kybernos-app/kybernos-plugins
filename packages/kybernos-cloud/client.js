@@ -196,6 +196,7 @@ window.__ModuleLoader__.load({
         menuWebsite: 'Site web',
         menuHelp: 'Aide',
         menuUpdate: 'Mise à jour disponible',
+        menuUpdateGo: 'Installer',
         menuFeedback: 'Envoyer un retour',
         menuSettingsApp: 'Réglages',
         menuTeamsSettings: 'Réglages d\'équipe',
@@ -930,6 +931,7 @@ window.__ModuleLoader__.load({
         menuWebsite: 'Website',
         menuHelp: 'Help',
         menuUpdate: 'Update available',
+        menuUpdateGo: 'Update',
         menuFeedback: 'Send feedback',
         menuSettingsApp: 'Settings',
         menuTeamsSettings: 'Team settings',
@@ -1981,6 +1983,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbfp-tile{position:relative}
 .kbfp-tile[data-update=true]::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#f5a524;border:2px solid var(--dsw-alias-bg-layer-1)}
 .kbfp-mtail{flex:none;margin-inline-start:auto;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.kbfp-mpill{flex:none;margin-inline-start:auto;height:22px;padding:0 10px;border-radius:99px;display:inline-flex;align-items:center;background:#f5a524;color:color-mix(in srgb,#f5a524 10%,black);font-size:12px;font-weight:650;white-space:nowrap}
+.kbfp-mitem:hover .kbfp-mpill,.kbfp-mitem:focus-visible .kbfp-mpill{filter:brightness(1.06)}
 .kbfp-mplan{margin:3px 0;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--dsw-alias-interactive-bg-hover)}
 .kbfp-mplanline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
 .kbfp-mplanname{font-size:14px;font-weight:600;text-transform:capitalize}
@@ -4152,6 +4156,9 @@ ${PADLOCK_CSS}
             return m !== null && m !== undefined && typeof m === 'object' && typeof m.cible === 'string' && m.cible !== '' ? m : null
           } catch (e) { return null }
         }
+        // Does the update line carry a button? Only where ONE click can do the whole update: the maintenance bundle says how this install is updated (`mode`). A development
+        // checkout or an unpacked archive has no such button, so its line stays the version, and the dialog explains.
+        const majUnClic = (m) => m !== null && m !== undefined && (m.mode === 'suite' || m.mode === 'moteur' || m.mode === 'ordinateur')
         // The product's public pages, from the menus (a tab of the system browser). The help is localised: its folder is the language DSH
         // shows, among those the help is written in, else English.
         const WEBSITE_URL = 'https://kybernos.app'
@@ -4243,6 +4250,8 @@ ${PADLOCK_CSS}
           },
         }, icone, h('span', { className: 'kbfp-mlab' }, label),
           opts !== undefined && typeof opts.tail === 'string' ? h('span', { className: 'kbfp-mtail' }, opts.tail) : null,
+          // A button-looking label at the end of the line (a span: the line itself is the button, and opens the same dialog).
+          opts !== undefined && typeof opts.pill === 'string' ? h('span', { className: 'kbfp-mpill' }, opts.pill) : null,
           opts !== undefined && opts.ext === true ? h('span', { className: 'kbfp-mext', 'aria-hidden': 'true' }, h(ExtIcon, { size: 16 })) : null)
         // The light/dark segment of the menus. It follows the scheme the core plugin publishes (attribute + window event) and a
         // choice applies at once, the menu staying open.
@@ -5275,7 +5284,7 @@ ${PADLOCK_CSS}
           },
             maj !== null
               ? h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-update' },
-                  entree('update', h(UpdateIcon, { size: 18 }), t('menuUpdate'), () => envoyer('update'), { amber: true, tail: (maj.kind === 'moteur' ? 'Kybernos ' : '') + (typeof maj.version === 'string' ? maj.version : maj.cible) }),
+                  entree('update', h(UpdateIcon, { size: 18 }), t('menuUpdate'), () => envoyer('update'), { amber: true, pill: majUnClic(maj) ? t('menuUpdateGo') : undefined, tail: majUnClic(maj) ? undefined : (maj.kind === 'moteur' ? 'Kybernos ' : '') + (typeof maj.version === 'string' ? maj.version : maj.cible) }),
                   h('div', { className: 'kbfp-msep' }))
               : null,
             h('div', { className: 'kbfp-mitems', 'data-kb': 'menu-block-teams', 'data-mode': mode },
