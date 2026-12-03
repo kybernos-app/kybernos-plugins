@@ -282,6 +282,16 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   const member = text(draw({ ...plan, personal: false, role: 'member' }))
   ok('a member of a team is told who to ask and offered no plan', /Ask an admin of your team/.test(member) && !/See plans/.test(member))
   ok('the rest of the page stays, under « Details »', all.some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === true && /Details/.test(text(n)) && walk(n).some((m) => m.props && m.props['data-kb'] === 'kybernos-usage-budget')))
+  // UX-08: the details card holds the balance rows and the rolling note. With the balance hidden (zero) and every window empty (nothing rolls), it would hold nothing at all: it is not drawn.
+  {
+    const emptyWin = win(2592000, 100, { exhausted: true, empty: true })
+    const zero = { ...plan, usd: 0, beside: { gift: null, added: 0 } }
+    const balanceCards = (p) => { const d = walk(draw(p)).find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-details'); return walk(d).filter((n) => n.props && n.props.className === 'kbus-card' && walk(n).some((m) => m.type === T.BalanceRow)) }
+    ok('a balance of zero and only windows of nothing: no empty card under « Details »', balanceCards({ ...zero, windows: [emptyWin] }).length === 0)
+    ok('…a window that fills keeps the card, for its rolling note', balanceCards({ ...zero, windows: [win(18000, 40)] }).length === 1)
+    ok('…so does a blocked payment, for its « $0.00 »', balanceCards({ ...zero, blocked: true, windows: [emptyWin] }).length === 1)
+    ok('…and money left', balanceCards({ ...plan, usd: 5, beside: { gift: null, added: 5 }, windows: [emptyWin] }).length === 1)
+  }
   {
     const gone = []; const dialog = []
     const prevDoc = globalThis.document.documentElement

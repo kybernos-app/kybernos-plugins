@@ -20,7 +20,7 @@ let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 // ── The host and its fake server ────────────────────────────────────────────────────────────────────────────────────────────
-const fake = { balance: 3680, usd: '10.00', welcome: null }
+const fake = { balance: 3680, usd: '10.00', welcome: null, blocked: false }
 const json = (res, status, payload) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(payload)) }
 const server = createServer((req, res) => {
   req.resume()
@@ -31,6 +31,7 @@ const server = createServer((req, res) => {
       const body = { source: 'subscription', status: 'active', plan: { key: 'solo', name: 'Solo', kind: 'individual' }, level: 'Studio', seats: 1 }
       if (fake.balance !== null) body.credit_balance_credits = fake.balance
       if (fake.usd !== null) body.credit_balance_usd = fake.usd
+      if (fake.blocked) body.payment_blocked = true
       return json(res, 200, body)
     }
     if (/^\/v1\/workspaces\/[^/]+\/llm\/budget$/.test(req.url)) {
@@ -133,16 +134,53 @@ try {
     fake.usd = '10.00'
   }
 
-  // A balance of zero IS a number: the row says « $0.00 ».
+  // UX-08. The added budget is prepaid money, not a rolling quota: next to a window at 55 % a line « $0.00 » reads as « you are out », which is not what it says. Zero has
+  // nothing to tell, so it draws no row (and no empty strip around it) — unless the payment is blocked, when « $0.00 » is the reason the person is stopped.
   {
     fake.usd = '0.00'
     status = await realStatus()
     quota = await realQuota()
-    const plan = await T.loadPlan(true)
-    assert.equal(plan.usd, 0)
-    assert.match(textOf(T.BalanceRow(plan)), /\$0\.00/)
-    ok('a balance of zero is drawn as $0.00')
+    budgets = null // the budgets route tells nothing: the path that falls back on the bare balance and used to draw « $0.00 »
+    let plan = await T.loadPlan(true)
+    assert.equal(plan.usd, 0, 'a zero balance is still a number, the page knows it')
+    assert.equal(plan.blocked, false)
+    assert.equal(textOf(T.BalanceRow(plan)), '', 'no row for a balance of zero')
+    assert.equal(T.balanceShown(plan), false, 'and nothing for the strip around it to hold')
+    ok('a balance of zero draws no row')
+
+    // Money is counted in whole cents: less than half a cent is « $0.00 » on screen, so it is zero here too (it passed `added > 0` and drew a row that said « $0.00 »).
+    fake.usd = '0.004'
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.equal(plan.usd, 0.004)
+    assert.equal(textOf(T.BalanceRow(plan)), '', 'less than half a cent draws no row')
+    assert.equal(T.balanceShown(plan), false)
+    fake.usd = '0.006'
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.match(textOf(T.BalanceRow(plan)), /Added budget.*\$0\.01/, 'a cent and more is money, drawn')
+    ok('a balance under half a cent is zero: no row; a cent and more is drawn')
+    fake.usd = '0.00'
+
+    fake.blocked = true
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.equal(plan.blocked, true, 'the host passes the server\'s `payment_blocked` on')
+    assert.match(textOf(T.BalanceRow(plan)), /Added budget.*\$0\.00/)
+    assert.equal(T.balanceShown(plan), true)
+    ok('a balance of zero with the payment blocked is drawn: « Added budget $0.00 »')
+    fake.blocked = false
+
     fake.usd = '10.00'
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.match(textOf(T.BalanceRow(plan)), /Added budget.*\$10\.00/)
+    assert.equal(T.balanceShown(plan), true)
+    ok('a positive balance is drawn')
   }
 
   // The welcome budget is not money the person added: while the balance is nothing but it, it is told as a share used, never in dollars.

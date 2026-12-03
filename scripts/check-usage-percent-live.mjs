@@ -15,7 +15,7 @@ ownModelFirst()
 process.on('exit', ownModelFirst)
 
 /** The balance the plan route says for the personal space (dollars as text), or null: the other stand-in answers. */
-const stand = { balance: null }
+const stand = { balance: null, blocked: false }
 const TEAM_PLAN = {
   source: 'subscription', status: 'active', plan: { key: 'team', name: 'Team', kind: 'team' }, level: '1-5 seats', seats: 5, credit_balance_usd: '40.00', credit_balance_credits: 4000,
   extra: { cap_usd: '20.00', used_usd: '7.50', left_usd: '12.50', source: 'member', used_by_pot: { models: '6.00', cloud: '1.50', connectors: '0.00' } },
@@ -33,7 +33,7 @@ const planRoutes = (call, sent, reply, req, res) => {
   if (call.method !== 'GET') return false
   if (call.path === '/v1/workspaces/' + ACME.id + '/plan') { reply(200, TEAM_PLAN); return true }
   if (call.path === '/v1/workspaces/' + P.id + '/plan' && stand.balance !== null) {
-    reply(200, { source: 'none', status: 'active', plan: { key: 'free', name: 'Free', kind: 'free' }, level: null, seats: 1, credit_balance_usd: stand.balance, credit_balance_credits: 0 })
+    reply(200, { source: 'none', status: 'active', plan: { key: 'free', name: 'Free', kind: 'free' }, level: null, seats: 1, credit_balance_usd: stand.balance, credit_balance_credits: 0, ...(stand.blocked ? { payment_blocked: true } : {}) })
     return true
   }
   return false
@@ -51,10 +51,11 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
     await val(`fetch('/kybernos-cloud/budgets?fresh=1').then((r) => { localStorage.removeItem('kybernos-cloud.budgetLater'); return r.status })`)
     await reload()
   }
-  const state = async ({ plan = null, gift = '0.32', added = '0.00', pots = null, balance = null }) => {
+  const state = async ({ plan = null, gift = '0.32', added = '0.00', pots = null, balance = null, blocked = false }) => {
     if (plan === null) billing.unsubscribe(); else billing.subscribe(plan, 'month')
     Object.assign(billing, { gift, added, pots })
     stand.balance = balance
+    stand.blocked = blocked
     await fresh()
   }
   const dollars = /\$/
@@ -145,6 +146,9 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
   check('menu: the added balance in dollars', /Budget ajouté : 5 \$/.test(line), line)
 
   section('The usage chip of the chat and Settings › Usage')
+  // The balance rows as the DOM has them (never read off a picture): each row's words or null, and how many separators the strip holds.
+  const rowsOf = (scope) => val(`(() => { const s = document.querySelector('${scope}'); if (!s) return null; const r = (k) => { const e = s.querySelector('[data-kb="kybernos-usage-' + k + '"]'); return e === null ? null : e.innerText.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim() }; return { added: r('added'), gift: r('gift'), seps: s.querySelectorAll('.kbus-sep').length } })()`)
+  const last = { page: null }
   const popup = async (name) => {
     check('the chat takes a Kybernos model from the picker', await pickModel(MODEL), await text('.kbmsl-trigger'))
     if (!(await exists(kb('kybernos-usage-pill')))) {
@@ -172,6 +176,7 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
     await val(`(() => { const d = document.querySelector('[data-kb="kybernos-usage-details"]'); if (d) d.scrollIntoView({ block: 'start' }) })()`)
     await settle()
     const t = await text(kb('kybernos-usage-details'))
+    last.page = await rowsOf(kb('kybernos-usage-details'))
     await shot(name)
     await reload()
     return t
@@ -186,6 +191,20 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
   await state({ gift: '0.10', added: '5.10', balance: '5.20' })
   words = await popup('16-usage-chip-added')
   check('chip: the welcome budget in percent and the added money in dollars, no credit', /Budget offert/.test(words) && /80 %/.test(words) && /Budget ajouté/.test(words) && /5,10/.test(words) && !/rédit/.test(words), words)
+
+  // UX-08: the added budget is prepaid money, not a rolling quota. A balance of zero draws no row (and no empty strip around it), a positive one does, and a blocked payment
+  // keeps the row at zero, because « $0.00 » is then the reason the person is stopped. (The chip of the chat is not read here: it does not mount in the sandbox, with or without this change.)
+  section('UX-08: the added budget at zero, positive, and with the payment blocked (Settings › Usage, read in the DOM)')
+  await state({ plan: 'solo', gift: null, balance: '0.00' })
+  words = await usagePage('24-usage-page-zero')
+  check('page, balance zero: no added-budget row', last.page !== null && last.page.added === null, last.page)
+  check('page, balance zero: the words do not say « Budget ajouté »', !/Budget ajouté/.test(words), words)
+  await state({ plan: 'solo', gift: null, balance: '0.00', blocked: true })
+  words = await usagePage('25-usage-page-zero-blocked')
+  check('page, balance zero, payment blocked: the row stays, « $0.00 »', last.page !== null && /Budget ajouté.*0,00/.test(String(last.page.added)), last.page)
+  await state({ plan: 'solo', gift: null, balance: '12.00' })
+  words = await usagePage('26-usage-page-positive')
+  check('page, balance positive: the row is there', last.page !== null && /Budget ajouté.*12,00/.test(String(last.page.added)), last.page)
 
   await size(1280, 713)
   section('A team space: the extra budget as a share of its cap')

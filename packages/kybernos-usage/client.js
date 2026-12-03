@@ -639,19 +639,34 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         }, [])
       }
       /** « Older use drops out » is true of a window that fills: with windows of nothing only, nothing ever comes back. */
-      const RollingNote = ({ windows }) => (windows.length > 0 && windows.every((w) => w.empty === true) ? null : h('p', { className: 'kbus-line' }, L('rolling')))
+      const rollingShown = (windows) => !(windows.length > 0 && windows.every((w) => w.empty === true))
+      const RollingNote = ({ windows }) => (rollingShown(windows) ? h('p', { className: 'kbus-line' }, L('rolling')) : null)
       const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => h('div', { key: i },
         h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
         w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
       const dollars = (n) => { try { return new Intl.NumberFormat(lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n) } catch (e) { return '$' + n.toFixed(2) } }
-      /** What is left beside the plan (see `besideOf`): the welcome budget as a share used, and the added budget, which is money. */
-      const BalanceRow = ({ beside }) => {
+      /** The added budget the page draws, in dollars, or null for no row. It is prepaid money, not a rolling quota: beside a window at 55 % a line « $0.00 » reads as « you are out »,
+       *  which it does not say, so a balance of zero draws nothing, unless the payment is blocked (`payment_blocked`): then « $0.00 » is the reason the person is stopped (UX-08). */
+      const addedShown = (beside, blocked) => {
         if (!isObj(beside)) return null
-        const row = (key, name, value) => h('div', { className: 'kbus-lim', key }, h('div', { className: 'kbus-r' }, h('span', null, name), h('span', { className: 'kbus-v' }, h('b', null, value))))
+        const added = typeof beside.added === 'number' && Number.isFinite(beside.added) ? beside.added : 0
+        // Money is counted in whole cents, as the dollars drawn are: under half a cent the row would say « $0.00 », which is zero.
+        return Math.round(added * 100) > 0 ? added : (blocked === true ? 0 : null)
+      }
+      /** Is there anything for `BalanceRow` to draw? The strips that wrap it (a separator, a card) ask, so that none is left empty. */
+      const balanceShown = (plan) => isObj(plan) && isObj(plan.beside) && (isObj(plan.beside.gift) || addedShown(plan.beside, plan.blocked) !== null)
+      /** The details card of the page holds the balance rows and the rolling note: it is drawn only when one of the two has something to say. */
+      const balanceCardShown = (plan) => isObj(plan) && plan.connected === true && plan.usd !== null && (balanceShown(plan) || rollingShown(plan.windows))
+      /** What is left beside the plan (see `besideOf`): the welcome budget as a share used, and the added budget, which is money. */
+      const BalanceRow = ({ beside, blocked }) => {
+        if (!isObj(beside)) return null
+        // `data-kb` names each row (« kybernos-usage-gift », « kybernos-usage-added »): a live check reads the DOM for them, never a picture.
+        const row = (key, name, value) => h('div', { className: 'kbus-lim', key, 'data-kb': 'kybernos-usage-' + key }, h('div', { className: 'kbus-r' }, h('span', null, name), h('span', { className: 'kbus-v' }, h('b', null, value))))
         const gift = beside.gift
+        const added = addedShown(beside, blocked)
         return h(React.Fragment, null,
           isObj(gift) ? row('gift', L('gift'), gift.over === true ? L('giftOver') : (gift.used === null ? '—' : L('giftUsed', { pct: gift.used }))) : null,
-          beside.added !== null ? row('added', L('balance'), dollars(beside.added)) : null)
+          added !== null ? row('added', L('balance'), dollars(added)) : null)
       }
 
       /** External workers rolling limits & live load card (shown only when kybernos-workers reports quotas). */
@@ -893,7 +908,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                 h('div', { className: 'kbus-hd' }, h('span', null, plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName'))),
                 h(LimitRows, { windows }),
                 h(RollingNote, { windows }),
-                plan.usd !== null ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { beside: plan.beside })) : null),
+                balanceShown(plan) ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { beside: plan.beside, blocked: plan.blocked })) : null),
           onPlan ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
           h('p', { className: 'kbus-line' }, L('detailHint')))
 
@@ -1162,7 +1177,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('div', { className: 'kbus-cards' }, planCards(), ownCard()),
           h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
             h('summary', null, L('details')),
-            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside }), h(RollingNote, { windows: plan.windows }))) : null,
+            balanceCardShown(plan) ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
             h('div', { className: 'kbus-sec' },
               h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
@@ -1260,7 +1275,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.
