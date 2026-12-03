@@ -6,14 +6,23 @@ import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 export const PINNED_APPS_MAX = 50
-export const PINNED_SOURCES = Object.freeze(['creation', 'cloud', 'external'])
-export const PINNED_BY = Object.freeze(['user', 'kaby', 'theme'])
+export const PINNED_SOURCES = Object.freeze(['creation', 'cloud', 'external', 'builtin'])
+export const PINNED_BY = Object.freeze(['user', 'kaby', 'theme', 'system'])
+
+// Apps that ship with Kybernos and are pinned by default. The page of each is served by the plugin itself (`/kybernos/apps/<id>`, from
+// apps/<id>/index.html), so it travels with the package and works on a fresh install. They are offered ONCE: the store remembers the ids it
+// has offered (`seeded`), so an app the person unpinned stays unpinned, and a new built-in app added by a later version is offered on its own.
+// To get one back, pin its address again (« Add app » → External URL, or Kaby's pin_sidebar_app).
+export const BUILTIN_APPS = Object.freeze([
+  Object.freeze({ id: 'crm', title: 'CRM', source: 'builtin', url: '/kybernos/apps/crm', icon: 'globe', pinnedBy: 'system' })
+])
 export const PINNED_APPS_CHUNK_NAME = 'kybernos:sidebar-apps'
 export const PINNED_APPS_CHUNK_ORDER = 141
 export const PINNED_APPS_PROMPT = [
   'Sidebar apps (Kybernos): when you create an app in Creations or publish one on the Cloud Computer that the person will reuse, you can pin it to their sidebar with pin_sidebar_app (title, url, source, icon?).',
   'Use unpin_sidebar_app (id) to remove a pinned app when asked, and list_sidebar_apps to see what is currently pinned.',
-  'Only http://, https://, or safe relative /... URLs are accepted.'
+  'Only http://, https://, or safe relative /... URLs are accepted.',
+  'The CRM app ships with Kybernos and is pinned by default. If the person unpinned it and asks for it back, pin_sidebar_app with title "CRM", url "/kybernos/apps/crm" and source "builtin".'
 ].join('\n')
 
 const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/
@@ -76,6 +85,8 @@ export function validatePinnedApp (input, opts = {}) {
   const rawSource = typeof input.source === 'string' ? input.source.trim().toLowerCase() : 'external'
   const source = PINNED_SOURCES.includes(rawSource) ? rawSource : null
   if (source === null) return { ok: false, error: 'invalid_source' }
+  // A built-in app is one the plugin serves itself: nothing else may carry that label.
+  if (source === 'builtin' && !urlRes.url.startsWith('/kybernos/apps/')) return { ok: false, error: 'invalid_source' }
 
   const defaultPinnedBy = typeof opts.defaultPinnedBy === 'string' && PINNED_BY.includes(opts.defaultPinnedBy)
     ? opts.defaultPinnedBy
@@ -109,12 +120,18 @@ export function validatePinnedApp (input, opts = {}) {
 }
 
 /**
- * Reads pinned apps from disk. Always returns a validated array (never throws).
+ * Reads the store and says what it found: `missing` (no file yet: safe to create it), `ok`, or `unreadable` (a file that is there but cannot be
+ * read or parsed: nothing automatic may overwrite it). `seeded` is the list of built-in app ids already offered to this person.
  */
-export function readPinnedApps (filePath) {
-  if (typeof filePath !== 'string' || filePath === '') return []
+function readStore (filePath) {
+  if (typeof filePath !== 'string' || filePath === '') return { state: 'unreadable', apps: [], seeded: [] }
+  let raw = ''
   try {
-    const raw = readFileSync(filePath, 'utf8')
+    raw = readFileSync(filePath, 'utf8')
+  } catch (e) {
+    return { state: e && e.code === 'ENOENT' ? 'missing' : 'unreadable', apps: [], seeded: [] }
+  }
+  try {
     const parsed = JSON.parse(raw)
     const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.apps) ? parsed.apps : [])
     const valid = []
@@ -123,19 +140,32 @@ export function readPinnedApps (filePath) {
       if (res.ok === true) valid.push(res.app)
       if (valid.length >= PINNED_APPS_MAX) break
     }
-    return valid
+    const seeded = parsed && !Array.isArray(parsed) && Array.isArray(parsed.seeded)
+      ? parsed.seeded.filter((id) => typeof id === 'string' && ID_RE.test(id)).slice(0, 64)
+      : []
+    return { state: 'ok', apps: valid, seeded }
   } catch (e) {
-    return []
+    return { state: 'unreadable', apps: [], seeded: [] }
   }
 }
 
 /**
- * Writes pinned apps atomically to disk.
+ * Reads pinned apps from disk. Always returns a validated array (never throws).
  */
-export function writePinnedApps (filePath, apps) {
+export function readPinnedApps (filePath) {
+  return readStore(filePath).apps
+}
+
+/**
+ * Writes pinned apps atomically to disk. The list of built-in apps already offered (`seeded`) is kept as it is unless the caller passes one.
+ */
+export function writePinnedApps (filePath, apps, seeded) {
   const dir = dirname(filePath)
   mkdirSync(dir, { recursive: true })
-  const payload = JSON.stringify({ version: 1, apps: Array.isArray(apps) ? apps : [] }, null, 2) + '\n'
+  const keep = Array.isArray(seeded) ? seeded : readStore(filePath).seeded
+  const body = { version: 1, apps: Array.isArray(apps) ? apps : [] }
+  if (keep.length > 0) body.seeded = keep
+  const payload = JSON.stringify(body, null, 2) + '\n'
   const tmp = filePath + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex')
   writeFileSync(tmp, payload, 'utf8')
   renameSync(tmp, filePath)
@@ -162,6 +192,39 @@ export function addPinnedApp (filePath, input, opts = {}) {
   apps.push(res.app)
   writePinnedApps(filePath, apps)
   return { ok: true, app: res.app, apps }
+}
+
+/**
+ * Pins the built-in apps this person has not been offered yet (today: the CRM), once each. Safe to call as often as you like (on start and on
+ * every read of the list): an id already offered is never offered again, an app the person pinned by hand is not duplicated, and a file that is
+ * there but cannot be read is left alone (never overwritten by an automatic step). Never throws.
+ * Returns { ok, added: [ids] }.
+ */
+export function ensureBuiltinApps (filePath) {
+  try {
+    const store = readStore(filePath)
+    if (store.state === 'unreadable') return { ok: false, added: [] }
+    const apps = store.apps.slice()
+    const seeded = store.seeded.slice()
+    const added = []
+    for (const builtin of BUILTIN_APPS) {
+      if (seeded.includes(builtin.id)) continue
+      if (apps.some((a) => a.id === builtin.id || a.url === builtin.url)) {
+        seeded.push(builtin.id)
+        continue
+      }
+      if (apps.length >= PINNED_APPS_MAX) continue
+      const res = validatePinnedApp({ ...builtin })
+      if (res.ok !== true) continue
+      apps.push(res.app)
+      seeded.push(builtin.id)
+      added.push(builtin.id)
+    }
+    if (added.length > 0 || seeded.length !== store.seeded.length) writePinnedApps(filePath, apps, seeded)
+    return { ok: true, added }
+  } catch (e) {
+    return { ok: false, added: [] }
+  }
 }
 
 /**
@@ -192,6 +255,7 @@ export function handlePinnedAppsRequest (filePath, method, pathname, body) {
 
   if (path === '/kybernos/pinned-apps' || path === '/kybernos/pinned-apps/') {
     if (m === 'GET') {
+      ensureBuiltinApps(filePath)
       return { status: 200, body: { ok: true, apps: readPinnedApps(filePath) } }
     }
     if (m === 'POST') {
@@ -233,7 +297,7 @@ export function pinnedAppsToolDefinitions (filePath) {
         properties: {
           title: { type: 'string', description: 'Short display name for the sidebar item (max 80 chars).' },
           url: { type: 'string', description: 'App URL (http://, https://, or safe relative /... path).' },
-          source: { type: 'string', enum: ['creation', 'cloud', 'external'], description: 'Origin of the app.' },
+          source: { type: 'string', enum: ['creation', 'cloud', 'external', 'builtin'], description: 'Origin of the app (builtin: an app the plugin ships, at /kybernos/apps/...).' },
           icon: { type: 'string', description: 'Optional short icon name or emoji.' }
         }
       },
@@ -301,6 +365,9 @@ export function registerPinnedAppsTools (ctx, filePath, guard) {
   const run = typeof guard === 'function'
     ? guard
     : (_name, fn) => { try { fn() } catch (e) { /* never stop DSH from starting */ } }
+
+  // The built-in apps (the CRM) are NOT written here: this path is the tools' (`<HOME>/.dsh`), which is not the person's store when $DSH_HOME is
+  // set (test-dsh-home: nothing may touch `<HOME>/.dsh` then). The list route resolves the right store and offers them there (handlePinnedAppsRequest).
 
   run('pinned-apps-tools', () => {
     ctx.inject(['tools'], (scope) => {

@@ -269,6 +269,32 @@ try {
   assert.equal((await request('GET', '/kybernos/voice-sample-audio?' + q({ rootId: 'workspace', voiceId: 'nobody' }), undefined)).status, 404)
   ok('an avatar or a sample that does not exist is still a 404')
 
+  // ── 3. BUILT-IN APPS: the CRM page is sent by the plugin itself, as text for the sidebar frame, never as a page that runs on this origin ──
+  const crmFile = readFileSync(join(here, 'apps', 'crm', 'index.html'))
+  await row('built-in app: GET /kybernos/apps/crm sends the CRM page from the package, byte for byte', async () => {
+    const r = await request('GET', '/kybernos/apps/crm', undefined)
+    assert.equal(r.status, 200)
+    assert.ok(String(r.headers['content-type']).startsWith('text/html'), 'content-type ' + r.headers['content-type'])
+    assert.ok(r.body.equals(crmFile), 'the bytes are not the package\'s page')
+  })
+  await row('built-in app: the page is sent with a closed policy (no script, no network) and is never cached', async () => {
+    const r = await request('GET', '/kybernos/apps/crm', undefined)
+    assert.match(String(r.headers['content-security-policy']), /default-src 'none'/)
+    assert.doesNotMatch(String(r.headers['content-security-policy']), /script-src|connect-src/)
+    assert.equal(r.headers['x-content-type-options'], 'nosniff')
+    assert.equal(r.headers['cache-control'], 'no-store')
+  })
+  await row('built-in app: only GET, only from this origin, and no other id is served', async () => {
+    assert.equal((await request('POST', '/kybernos/apps/crm', {})).status, 405)
+    assert.equal((await request('GET', '/kybernos/apps/other', undefined)).status, 404)
+    const foreign = await new Promise((resolve) => {
+      const req = http.request({ host: '127.0.0.1', port, path: '/kybernos/apps/crm', method: 'GET', headers: { host: own, origin: 'http://evil.example' } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) })
+      req.on('error', () => resolve(0))
+      req.end()
+    })
+    assert.equal(foreign, 403, 'a foreign origin must be refused')
+  })
+
   assert.equal(failures.length, 0, failures.length + ' row(s) failed')
   console.log('\nPLUGIN FILE SERVING — ' + pass + ' check(s), 0 échec')
 } catch (e) {

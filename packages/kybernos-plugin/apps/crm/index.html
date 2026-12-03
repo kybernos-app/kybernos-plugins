@@ -119,15 +119,6 @@ a:hover { text-decoration: underline; }
 
 /* Main */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar {
-  height: 54px; flex-shrink: 0; padding: 0 22px;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  position: sticky; top: 0; z-index: 20;
-}
-.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.page-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
-.topbar-right { display: flex; align-items: center; gap: 8px; }
 
 .btn {
   display: inline-flex; align-items: center; gap: 6px;
@@ -444,56 +435,242 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 50;
 }
 
-.mobile-menu-btn { display: none; }
 .empty { padding: 32px; text-align: center; color: var(--ink-3); }
+
+/* ═══ Phone-first layout ═══════════════════════════════════════════════════════
+   Ported from the mockup « menu et CRM · v1 » (audits/maquette-crm-agentic-v1.html, embed mode):
+   one header (back, title, search icon, sync, add), a dashboard of tiles, lists as rows, a record as a few round actions
+   and rows. Under 860px wide there is no sidebar: the tiles are the navigation. From 860px the sidebar comes back and the
+   same views sit beside it. Tokens below the first block are the app's own (DSH) when this page runs inside Kybernos. */
+html.embed {
+  --bg: #f9fafb; --surface: #fff; --surface-2: #f1f3f5; --surface-hover: #ebeef2; --border: #e1e5ee; --border-strong: #cfd3d6;
+  --ink: #1b1b1c; --ink-2: #43454a; --ink-3: #61666b; --accent: #4176e6; --accent-soft: rgba(65, 118, 230, 0.1);
+  --warn: #ec1313; --ok: #1f9d61; --note: #dd8629;
+}
+html.embed[data-theme="dark"] {
+  --bg: #1b1b1c; --surface: #232324; --surface-2: #2c2c2e; --surface-hover: #353638; --border: #353638; --border-strong: #43454a;
+  --ink: #f1f3f5; --ink-2: #cfd3d6; --ink-3: #cfd3d6; --accent: #7aaaff; --accent-soft: rgba(122, 170, 255, 0.16);
+  --warn: #f25a5a; --ok: #4ed17e; --note: #dd8629;
+}
+html, body { height: 100%; }
+body { font-size: 15px; overflow: hidden; }
+.ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.ic.sm { width: 16px; height: 16px; }
+.ic.lg { width: 24px; height: 24px; }
+.app { height: 100%; min-height: 0; }
+.sidebar { display: none; }
+.main { height: 100%; min-height: 0; }
+.scroll { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.content { padding: 4px 14px 22px; max-width: 760px; }
+.wide-only { display: none; }
+
+.lhead { flex-shrink: 0; height: 52px; padding: 0 6px 0 4px; display: flex; align-items: center; gap: 2px; background: var(--bg); position: relative; z-index: 5; }
+.lhead h1 { flex: 1; min-width: 0; margin: 0 0 0 2px; padding-right: 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lgap { width: 8px; flex-shrink: 0; }
+.iconbtn { width: 48px; height: 48px; border-radius: 14px; border: 0; background: transparent; color: var(--ink); display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background-color .14s ease-out; }
+.iconbtn .ic { width: 26px; height: 26px; stroke-width: 2.1; }
+.iconbtn:active { background: var(--surface-hover); }
+.iconbtn[hidden] { display: none; }
+.iconbtn .lbl { display: none; }
+.iconbtn.syncing .ic { animation: crm-spin .8s linear infinite; }
+@keyframes crm-spin { to { transform: rotate(360deg); } }
+.lsearch { display: none; flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.lsearch:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lsearch::placeholder { color: var(--ink-3); }
+.lhead:not(.has-search) #search-btn { display: none; }
+@media (max-width: 859px) {
+  .lhead.searching { gap: 6px; padding-right: 12px; }
+  .lhead.searching h1, .lhead.searching #search-btn, .lhead.searching #sync-assets-btn, .lhead.searching #primary-cta { display: none; }
+  .lhead.searching .lsearch { display: block; }
+  .lhead.on-record #primary-cta { display: none; }
+}
+.lhead.no-sync #sync-assets-btn { display: none; }
+
+/* Dashboard: one kind of display, the tile. The number says the state, the icon the subject, the label names it. */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 10px; min-height: 92px; padding: 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; transition: transform .14s ease-out; -webkit-tap-highlight-color: transparent; }
+.tile:active { transform: scale(.97); }
+.tile .ti { width: 34px; height: 34px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.tile .tn { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile .tl { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--ink-2); line-height: 1.15; }
+.tile .tp { position: absolute; top: 12px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.tile .tp.warn { background: var(--warn); }
+.tile .tp.note { background: var(--note); }
+.tile.hot { background: var(--ink); border-color: transparent; color: var(--bg); }
+.tile.hot .ti { background: var(--ink-2); color: var(--bg); }
+.tile.hot .tl { color: var(--bg); }
+.tile.hero { grid-column: 1 / -1; flex-direction: row; align-items: stretch; justify-content: space-between; gap: 12px; min-height: 108px; padding: 14px 14px 12px 16px; }
+.tile.hero.slim { min-height: 76px; padding: 10px 14px 10px 16px; gap: 8px; }
+.hcol { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; min-width: 0; gap: 10px; }
+.hl { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.hn { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.hs { font-size: 12.5px; color: var(--ink-2); }
+.tile.hero .spark { align-self: flex-end; flex-shrink: 0; }
+.lfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 0 4px; font-size: 13px; color: var(--ink-3); }
+.lfoot .theme-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-2); cursor: pointer; font-size: 13px; }
+.lnow { margin-bottom: 10px; }
+
+/* Lists: one block, rows, state by a dot or an icon, never a badge. */
+.lgroup { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; }
+.lrow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; width: 100%; border: 0; background: transparent; text-align: left; color: var(--ink); transition: background-color .14s ease-out; }
+.lrow + .lrow { border-top: 1px solid var(--border); }
+.lrow.tap { cursor: pointer; }
+.lrow.tap:active { background: var(--surface-hover); }
+.lb { flex: 1; min-width: 0; }
+.lb > span { display: block; }
+.lt { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls { font-size: 13px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; font-size: 12px; color: var(--ink-3); }
+.lr .ic { width: 16px; height: 16px; }
+.lr .amt, .lrow > .amt { font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lav { position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); display: grid; place-items: center; font-weight: 600; font-size: 13px; flex-shrink: 0; }
+.lav.soft { background: var(--accent-soft); color: var(--accent); border-radius: 12px; }
+.pd { position: absolute; top: -1px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.pd.warn { background: var(--warn); }
+.pd.note { background: var(--note); }
+.rb { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-2); display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: transform .14s ease-out; }
+.rb:active { transform: scale(.94); }
+.rb.go { background: var(--ink); color: var(--bg); border-color: transparent; }
+.rb.call { color: var(--accent); }
+.rb.big { width: 52px; height: 52px; }
+.rb.big .ic { width: 22px; height: 22px; }
+.lacts { display: flex; justify-content: center; gap: 22px; margin: 2px 0 14px; }
+.ract { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.lempty { padding: 48px 16px; text-align: center; color: var(--ink-2); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.lbig { width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; color: var(--ink-3); }
+.lempty b { color: var(--ink); font-size: 15px; font-weight: 600; }
+.sect-h { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .03em; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 15px; }
+.kv:first-child { border-top: 0; }
+.kv > span:first-child { color: var(--ink-2); flex-shrink: 0; }
+.kv > b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+/* Filters and forms under a finger */
+.toolbar { display: block; margin-bottom: 4px; }
+.chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { padding: 8px 13px; min-height: 38px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+.btn { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+.btn-sm { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.field input, .field select, .field textarea, .textarea { min-height: 44px; font-size: 16px; }
+.tl-item { border-radius: 14px; box-shadow: none; }
+.card { border-radius: 18px; box-shadow: none; }
+.kpi-grid .card { border-radius: 14px; }
+.modal-bg { align-items: flex-end; padding: 0; }
+.modal { max-width: none; border-radius: 18px 18px 0 0; border-width: 1px 0 0; max-height: 92%; overflow: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.toast { left: 12px; right: 12px; bottom: 14px; max-width: none; }
+
+/* Larger text: when a tile label no longer fits, two columns and a stacked hero, nothing overflows */
+.bt .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bt .tile.hero { flex-direction: column; }
+.bt .hn { font-size: 26px; }
+.bt .tile { padding-left: 10px; padding-right: 10px; }
+.bt .tile .tl { overflow-wrap: anywhere; hyphens: auto; }
+.bt .tile.hero .spark { align-self: flex-end; }
+.bt .lrow { flex-wrap: wrap; row-gap: 4px; }
+.bt .lrow > .lb { flex: 1 1 9ch; min-width: 9ch; }
+.bt .lrow > .lr, .bt .lrow > .rb { margin-left: auto; }
+.bt .lt, .bt .ls { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .tile, .rb, .lrow, .iconbtn { transition: none; } .tile:active, .rb:active { transform: none; } .iconbtn.syncing .ic { animation: none; } }
 
 @media (max-width: 920px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .charts-grid { grid-template-columns: 1fr; }
   .record-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 720px) {
-  .sidebar {
-    position: fixed; left: -240px; top: 0; bottom: 0; z-index: 50;
-    transition: left .18s ease; box-shadow: var(--shadow-lg);
-  }
-  .sidebar.open { left: 0; }
-  .mobile-menu-btn { display: inline-flex; }
-  .content { padding: 14px; }
-  .topbar { padding: 0 14px; }
+
+/* Wide screens: the sidebar comes back, the same views sit beside it */
+@media (min-width: 860px) {
+  body { font-size: 13.5px; }
+  .app { flex-direction: row; }
+  .sidebar { display: flex; position: static; height: auto; overflow: auto; }
+  .nav-btn .ic { width: 17px; height: 17px; }
+  .lhead { height: 54px; padding: 0 22px 0 14px; background: var(--surface); border-bottom: 1px solid var(--border); gap: 8px; }
+  .lhead h1 { font-size: 15.5px; font-weight: 700; margin-left: 0; }
+  .lhead #back-btn:not([data-level="record"]) { display: none; }
+  .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: auto; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); gap: 6px; font-size: 12.5px; font-weight: 500; }
+  .iconbtn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+  .iconbtn .ic { width: 16px; height: 16px; stroke-width: 1.9; }
+  .iconbtn .lbl { display: inline; }
+  .lhead #back-btn { width: 34px; padding: 0; }
+  .lhead #primary-cta { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .lhead #primary-cta:hover { filter: brightness(1.06); background: var(--accent); }
+  .lhead.has-search #search-btn { display: none; }
+  .lhead.has-search .lsearch { display: block; flex: 0 1 300px; height: 34px; font-size: 13px; padding: 0 14px; }
+  .scroll { padding-top: 0; }
+  .content { padding: 22px; max-width: 1240px; }
+  .content.col { max-width: 880px; }
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wide-only { display: block; }
+  .chips { flex-wrap: wrap; overflow: visible; }
+  .chip { padding: 5px 10px; min-height: 0; font-size: 12px; }
+  .btn { min-height: 0; padding: 7px 12px; font-size: 12.5px; }
+  .btn-sm { min-height: 0; padding: 4px 8px; font-size: 12px; }
+  .field input, .field select, .field textarea, .textarea { min-height: 0; font-size: 13px; }
+  .tl-item { border-radius: 10px; }
+  .card { border-radius: 10px; box-shadow: var(--shadow); }
+  .modal-bg { align-items: center; padding: 16px; }
+  .modal { max-width: 440px; border-radius: 12px; border-width: 1px; padding: 18px; }
+  .toast { left: auto; right: 18px; bottom: 18px; max-width: 360px; }
+  .lrow { min-height: 56px; }
+  .lt { font-size: 14px; }
+  .lacts { justify-content: flex-start; }
 }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+    <symbol id="i-sms" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  </defs>
+</svg>
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-mark">K</div>
       <div>
         <div class="brand-name">Kybernos CRM</div>
-        <div class="brand-sub" id="sync-status"><span class="sync-dot"></span>Local workspace</div>
+        <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Local workspace</div>
       </div>
     </div>
     <nav class="nav" aria-label="Main navigation">
       <button type="button" class="nav-btn active" data-page="dashboard">
-        <span class="nav-left"><span>▦</span><span>Dashboard</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Dashboard</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="contacts">
-        <span class="nav-left"><span>◎</span><span>Contacts</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Contacts</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="companies">
-        <span class="nav-left"><span>◫</span><span>Companies</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg><span>Companies</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="activities">
-        <span class="nav-left"><span>⚡</span><span>Activities</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Activities</span></span>
         <span class="nav-badge live" id="activities-badge" style="display:none">0</span>
       </button>
       <button type="button" class="nav-btn" data-page="inbox">
-        <span class="nav-left"><span>✉</span><span>Inbox</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Inbox</span></span>
         <span class="nav-badge" id="inbox-badge">0</span>
       </button>
       <button type="button" class="nav-btn" data-page="changes">
-        <span class="nav-left"><span>↶</span><span>Changes</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span>Changes</span></span>
       </button>
     </nav>
     <div class="sidebar-foot">
@@ -503,22 +680,22 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       <button type="button" class="pill-info" data-popover="approval" data-tip="Outbound actions need your OK">
         <span>Approval-gated</span><span class="info-dot">i</span>
       </button>
+      <button type="button" class="pill-info theme-toggle" data-tip="Switch light / dark theme"><span>Theme</span></button>
     </div>
   </aside>
 
   <div class="main">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="btn btn-icon mobile-menu-btn" id="menu-toggle" aria-label="Menu">☰</button>
-        <h1 class="page-title" id="page-title">Dashboard</h1>
-      </div>
-      <div class="topbar-right">
-        <button type="button" class="btn btn-sm" id="sync-assets-btn" data-tip="Sync live calls and emails from your Kybernos workspace">↻ Sync Calls &amp; Emails</button>
-        <button type="button" class="btn btn-sm" id="theme-toggle" data-tip="Switch light / dark theme">Theme</button>
-        <button type="button" class="btn btn-primary btn-sm" id="primary-cta">+ New contact</button>
-      </div>
+    <header class="lhead" id="lhead">
+      <button type="button" class="iconbtn" id="back-btn" aria-label="Back" hidden><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h1 id="page-title">CRM</h1>
+      <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
+      <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Sync live calls and emails from your Kybernos workspace"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
+      <button type="button" class="iconbtn" id="primary-cta" aria-label="New contact" title="New contact"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl">New contact</span></button>
     </header>
-    <main class="content" id="view"></main>
+    <div class="scroll" id="scroll">
+      <main class="content" id="view"></main>
+    </div>
   </div>
 </div>
 
@@ -641,20 +818,13 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   }
 
   function updateSyncBadge() {
-    const el = document.getElementById('sync-status');
-    if (el) {
-      if (bridgeActive && assetSync.live) {
-        el.innerHTML = '<span class="sync-dot live"></span>Live calls &amp; Kaby';
-      } else if (bridgeActive) {
-        el.innerHTML = '<span class="sync-dot live"></span>Synced with Kaby';
-      } else {
-        el.innerHTML = '<span class="sync-dot"></span>Local workspace';
-      }
-    }
+    document.querySelectorAll('.js-sync-status').forEach((el) => { el.innerHTML = syncLineHtml(); });
     const btn = document.getElementById('sync-assets-btn');
     if (btn) {
       btn.classList.toggle('syncing', Boolean(assetSync.syncing));
-      btn.textContent = assetSync.syncing ? '↻ Syncing…' : '↻ Sync Calls & Emails';
+      btn.setAttribute('aria-label', assetSync.syncing ? 'Syncing calls and emails' : 'Sync calls and emails');
+      const lbl = btn.querySelector('.lbl');
+      if (lbl) lbl.textContent = assetSync.syncing ? 'Syncing…' : 'Sync Calls & Emails';
     }
   }
 
@@ -757,7 +927,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     inboxSearch: '',
     inboxFilter: 'All',
     expandedTranscripts: new Set(),
-    recordingBlobs: new Map()
+    recordingBlobs: new Map(),
+    searchOpen: false
   };
 
   // ── Changes: the CRM's change journal, with Undo ─────────────────────────────
@@ -778,7 +949,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     entry_not_found: 'That change is no longer in the history.',
     corrupt_entry: 'That history entry is damaged. Nothing was changed.'
   };
-  ui.changes = { raw: [], total: 0, hasMore: false, loaded: false, loading: false, error: '', filter: 'All', busyId: '', seq: 0 };
+  ui.changes = { raw: [], total: 0, hasMore: false, loaded: false, loading: false, error: '', filter: 'All', busyId: '', seq: 0, kabyTotal: null };
 
   async function journalRequest(action, payload, http) {
     if (window.parent && window.parent !== window) return bridgeCall(action, payload, 12000);
@@ -816,6 +987,17 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     }
   }
 
+  // The dashboard tile's number: how many changes Kaby made, asked once and again after an undo.
+  async function loadKabyChangeCount() {
+    try {
+      const res = await journalRequest('crm:journal', { limit: 1, offset: 0, author: 'kaby' }, { method: 'GET', url: '/kybernos/crm/journal?limit=1&offset=0&author=kaby' });
+      if (res && typeof res.total === 'number') {
+        ui.changes.kabyTotal = res.total;
+        if (ui.page === 'dashboard') renderBody();
+      }
+    } catch (e) { /* the tile keeps its dash */ }
+  }
+
   async function undoChange(id) {
     const st = ui.changes;
     if (!id || st.busyId) return;
@@ -835,6 +1017,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     } finally {
       st.busyId = '';
       void loadChanges(false);
+      void loadKabyChangeCount();
     }
   }
 
@@ -920,8 +1103,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
-    const btn = document.getElementById('theme-toggle');
-    if (btn) btn.textContent = mode === 'dark' ? '☀ Light' : '☾ Dark';
+    paintThemeToggles();
     try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
   }
 
@@ -931,6 +1113,34 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
   const companyById = (id) => db.companies.find((c) => c.id === id);
   const contactById = (id) => db.contacts.find((c) => c.id === id);
+
+  // Phone-first building blocks (the mockup's rows, tiles and round actions)
+  const ic = (name, cls) => '<svg class="ic ' + (cls || '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
+  const TYPE_ICON = { call: 'phone', sms: 'sms', email: 'mail', task: 'check', note: 'edit' };
+  const lav = (txt, dot, soft) => '<span class="lav ' + (soft ? 'soft' : '') + '">' + esc(txt) + (dot ? '<i class="pd ' + (dot === true ? '' : dot) + '"></i>' : '') + '</span>';
+  const lavIc = (name, dot) => '<span class="lav soft">' + ic(name) + (dot ? '<i class="pd ' + (dot === true ? '' : dot) + '"></i>' : '') + '</span>';
+  // A row. A row that opens something is a div with role=button (a real button cannot hold the round action beside it).
+  function lrow(o) {
+    const tag = o.tag || 'div';
+    return '<' + tag + ' class="lrow ' + (o.cls || '') + '" ' + (o.attrs || '') + '>' + (o.lead || '') +
+      '<span class="lb"><span class="lt">' + o.t + '</span>' + (o.s ? '<span class="ls">' + o.s + '</span>' : '') + '</span>' +
+      (o.right ? '<span class="lr">' + o.right + '</span>' : '') + (o.after || '') + '</' + tag + '>';
+  }
+  const tapRow = (attrs, o) => lrow(Object.assign({ cls: 'tap', attrs: 'role="button" tabindex="0" ' + attrs }, o));
+  const lgroup = (rows) => '<div class="lgroup">' + rows.join('') + '</div>';
+  const lempty = (icon, title, sub) => '<div class="lempty"><span class="lbig">' + ic(icon, 'lg') + '</span><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>';
+  const roundAction = (attrs, icon, label, caption) =>
+    '<span class="ract"><button type="button" class="rb big" ' + attrs + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic(icon) + '</button><span>' + esc(caption) + '</span></span>';
+
+  // The sync line and the theme switch live in more than one place (sidebar, dashboard foot): one function writes them all.
+  function syncLineText() {
+    if (bridgeActive && assetSync.live) return 'Live calls & Kaby';
+    if (bridgeActive) return 'Synced with Kaby';
+    return 'Local workspace';
+  }
+  function syncLineHtml() {
+    return '<span class="sync-dot ' + (bridgeActive ? 'live' : '') + '"></span>' + esc(syncLineText());
+  }
 
   let toastTimer = null;
   function showToast(msg) {
@@ -1099,13 +1309,81 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
   }
 
   // Renderers
+  function stageSvg(stageTotals) {
+    const barW = 18, gap = 8, h = 44;
+    const w = stageTotals.length * (barW + gap) - gap;
+    const max = Math.max(...stageTotals.map((s) => s.amount), 1);
+    const bars = stageTotals.map((s, i) => {
+      const bh = Math.max(4, Math.round((s.amount / max) * (h - 4)));
+      return `<rect x="${i * (barW + gap)}" y="${h - bh}" width="${barW}" height="${bh}" rx="4" fill="var(--accent)" opacity="${(0.35 + i * 0.2).toFixed(2)}"/>`;
+    }).join('');
+    const label = stageTotals.map((s) => s.stage + ' ' + fmtMoney(s.amount)).join(', ');
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Deal value by stage: ${esc(label)}">${bars}</svg>`;
+  }
+
+  function tile(page, icon, num, label, o) {
+    const opt = o || {};
+    const say = opt.say != null ? opt.say : String(num);
+    return `<button type="button" class="tile ${opt.hot ? 'hot' : ''}" data-go="${esc(page)}" ${opt.filter ? `data-filter="${esc(opt.filter)}"` : ''} aria-label="${esc(label + ': ' + say)}" title="${esc(label)}">
+      <span class="ti">${ic(icon)}</span>${opt.dot ? `<i class="tp ${opt.dot === true ? '' : opt.dot}"></i>` : ''}
+      <span><span class="tn">${esc(num)}</span><span class="tl">${esc(label)}</span></span>
+    </button>`;
+  }
+
   function renderDashboard() {
-    const activeContacts = db.contacts.length;
+    const unread = db.activities.filter((a) => a.unhandled);
     const needsActionCount = db.contacts.filter((c) => c.needsAction).length;
     const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
     const openPipeline = openDeals.reduce((s, c) => s + Number(c.dealValue || 0), 0);
-    const wonValue = db.contacts.filter((c) => c.stage === 'Customer').reduce((s, c) => s + Number(c.dealValue || 0), 0);
+    const customers = db.contacts.filter((c) => c.stage === 'Customer');
+    const wonValue = customers.reduce((s, c) => s + Number(c.dealValue || 0), 0);
+    const stageTotals = STAGES.map((st) => {
+      const list = db.contacts.filter((c) => c.stage === st);
+      return { stage: st, amount: list.reduce((s, c) => s + Number(c.dealValue || 0), 0), count: list.length };
+    });
 
+    // What waits for the person, with the gesture one tap away: the newest unhandled call, text or email.
+    let now = '';
+    const first = unread[0];
+    if (first) {
+      const ct = contactById(first.contactId);
+      const title = ct ? ct.name : (first.remoteAddress || 'Unknown sender');
+      const text = String(first.summary || first.body || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      const done = `<button type="button" class="rb go" data-resolve-inbox="${esc(first.id)}" aria-label="Mark handled" title="Mark handled">${ic('check', 'sm')}</button>`;
+      now = '<div class="lgroup lnow">' + tapRow(ct ? `data-open-contact="${esc(ct.id)}"` : 'data-go="inbox"', {
+        lead: lavIc(TYPE_ICON[first.type] || 'edit', 'warn'), t: esc(title), s: esc(text), after: done
+      }) + '</div>';
+    }
+
+    const hero = `<button type="button" class="tile hero ${first ? 'slim' : ''}" data-go="contacts" data-filter="All" aria-label="${esc('Open pipeline: ' + fmtMoney(openPipeline) + ', ' + openDeals.length + ' open deals')}" title="Contacts">
+      <span class="hcol"><span class="hl">Open pipeline</span><span class="hn">${fmtMoney(openPipeline)}</span><span class="hs">${openDeals.length} open ${openDeals.length === 1 ? 'deal' : 'deals'} · ${fmtMoney(wonValue)} won</span></span>
+      ${stageSvg(stageTotals)}
+    </button>`;
+
+    const kaby = ui.changes.kabyTotal;
+    const tiles = [
+      tile('inbox', 'mail', unread.length, 'Inbox', { hot: unread.length > 0, say: unread.length + ' to handle' }),
+      tile('contacts', 'users', db.contacts.length, 'Contacts', { filter: 'All', dot: needsActionCount > 0 ? 'warn' : false, say: db.contacts.length + ' contacts, ' + needsActionCount + ' need action' }),
+      tile('companies', 'building', db.companies.length, 'Companies', { say: db.companies.length + ' companies' }),
+      tile('contacts', 'check', customers.length, 'Customers', { filter: 'Customer', say: customers.length + ' customers' }),
+      tile('activities', 'activity', db.activities.length, 'Activities', { filter: 'All', say: db.activities.length + ' events' }),
+      tile('changes', 'undo', kaby == null ? '—' : kaby, 'Changes', { say: kaby == null ? 'Kaby\'s change history' : kaby + ' changes by Kaby' })
+    ];
+
+    return `
+      ${now}
+      <div class="tiles">${hero}${tiles.join('')}</div>
+      <div class="lfoot">
+        <span class="js-sync-status">${syncLineHtml()}</span>
+        <button type="button" class="theme-toggle" title="Switch light / dark theme"></button>
+      </div>
+      <div class="wide-only">${renderDashboardDetails(stageTotals)}</div>
+    `;
+  }
+
+  // The charts of the former dashboard, kept for wide screens only (a phone has the tiles).
+  function renderDashboardDetails(stageTotals) {
+    const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
     const timedActs = db.activities.filter((a) => typeof a.responseMinutes === 'number' && Number.isFinite(a.responseMinutes));
     const avgResponse = timedActs.length
       ? Math.round(timedActs.reduce((s, a) => s + a.responseMinutes, 0) / timedActs.length)
@@ -1159,28 +1437,14 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     const tipSms = `SMS · ${pct(totalSms)}% (${totalSms} ${totalSms === 1 ? 'event' : 'events'})`;
     const tipCall = `Calls · ${pct(totalCalls)}% (${totalCalls} ${totalCalls === 1 ? 'event' : 'events'})`;
 
-    // Pipeline by stage computed dynamically from live contacts
-    const stageTotals = STAGES.map((st) => {
-      const list = db.contacts.filter((c) => c.stage === st);
-      return {
-        stage: st,
-        amount: list.reduce((s, c) => s + Number(c.dealValue || 0), 0),
-        count: list.length
-      };
-    });
     const maxStage = Math.max(...stageTotals.map((s) => s.amount), 1);
 
     return `
-      <section class="kpi-grid">
+      <section class="kpi-grid" style="margin-top:18px">
         <div class="card">
-          <div class="kpi-label">Active contacts</div>
-          <div class="kpi-val">${activeContacts}</div>
-          <div class="kpi-delta ${needsActionCount > 0 ? '' : 'muted'}">${needsActionCount} need action · ${db.companies.length} companies</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">Open pipeline</div>
-          <div class="kpi-val">${fmtMoney(openPipeline)}</div>
-          <div class="kpi-delta">${openDeals.length} open deals · ${fmtMoney(wonValue)} won</div>
+          <div class="kpi-label">Open deals</div>
+          <div class="kpi-val">${openDeals.length}</div>
+          <div class="kpi-delta muted">${db.companies.length} companies</div>
         </div>
         <div class="card">
           <div class="kpi-label">Avg response</div>
@@ -1191,6 +1455,11 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
           <div class="kpi-label">Kaby draft rate</div>
           <div class="kpi-val">${draftRate}%</div>
           <div class="kpi-delta muted">${draftedActs.length}/${commActs.length} drafted · approval-gated</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Touchpoints</div>
+          <div class="kpi-val">${totalAll}</div>
+          <div class="kpi-delta muted">calls, SMS and emails logged</div>
         </div>
       </section>
 
@@ -1257,27 +1526,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
           }).join('')}
         </div>
       </section>
-
-      ${renderDashboardLiveFeed()}
-    `;
-  }
-
-  function renderDashboardLiveFeed() {
-    const liveOrUnmatched = db.activities.filter((a) => a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId));
-    const shown = liveOrUnmatched.slice(0, 5);
-    return `
-      <section class="card" style="margin-top:14px">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Unmatched / Inbound Calls &amp; Emails</h2>
-            <div class="card-sub">${liveOrUnmatched.length} live workspace ${liveOrUnmatched.length === 1 ? 'event' : 'events'} synced from Kybernos</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button type="button" class="btn btn-sm" data-open-activities="unmatched">Open Activities →</button>
-          </div>
-        </div>
-        ${shown.length ? renderTimelineItems(shown, { showActions: true }) : '<div class="empty" style="padding:20px">No live calls or emails synced yet. Click <strong>Sync Calls &amp; Emails</strong> in the header to fetch recent workspace events.</div>'}
-      </section>
     `;
   }
 
@@ -1302,59 +1550,29 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       return true;
     });
 
+    const list = rows.length
+      ? lgroup(rows.map((c) => {
+        const co = companyById(c.companyId);
+        const call = c.needsAction
+          ? `<button type="button" class="rb call" data-kaby-call="${esc(c.id)}" aria-label="Ask Kaby to call back ${esc(c.name)}" title="Ask Kaby to call back">${ic('phone', 'sm')}</button>`
+          : '';
+        return tapRow(`data-open-contact="${esc(c.id)}"`, {
+          lead: lav(initials(c.name), c.needsAction),
+          t: esc(c.name),
+          s: esc([co ? co.name : '', c.stage].filter(Boolean).join(' · ')),
+          right: `<span class="amt">${fmtMoney(c.dealValue)}</span>`,
+          after: call
+        });
+      }))
+      : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter, or add one with the + button.');
+
     return `
       <div class="toolbar">
-        <div class="search-wrap">
-          <span class="search-icon">⌕</span>
-          <input type="search" class="search-input" id="contact-search" placeholder="Search contacts, companies, email..." value="${esc(ui.contactSearch)}">
-        </div>
         <div class="chips">
           ${chips.map((ch) => `<button type="button" class="chip ${ui.contactFilter === ch ? 'active' : ''}" data-cfilter="${esc(ch)}">${esc(ch)}</button>`).join('')}
         </div>
       </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Contact</th>
-              <th>Company</th>
-              <th>Stage</th>
-              <th>Deal value</th>
-              <th>Last touch</th>
-              <th style="text-align:right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.length ? rows.map((c) => {
-              const co = companyById(c.companyId);
-              return `
-                <tr data-open-contact="${esc(c.id)}">
-                  <td>
-                    <div class="cell-main">
-                      <span class="avatar">${esc(initials(c.name))}</span>
-                      <div>
-                        <div class="cell-title">${esc(c.name)} ${c.needsAction ? '<span class="badge needs" style="margin-left:4px">Needs action</span>' : ''}</div>
-                        <div class="cell-sub">${esc(c.email || c.phone || '—')}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>${co ? esc(co.name) : '—'}</td>
-                  <td><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></td>
-                  <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmtMoney(c.dealValue)}</td>
-                  <td style="color:var(--ink-3)">${esc(c.lastTouch)}</td>
-                  <td>
-                    <div class="row-actions">
-                      <button type="button" class="btn btn-sm" data-kaby-call="${esc(c.id)}" data-tip="Approval-gated call">Call via Kaby</button>
-                      <button type="button" class="btn btn-sm" data-kaby-email="${esc(c.id)}" data-tip="Approval-gated email">Email via Kaby</button>
-                      <button type="button" class="btn btn-sm btn-primary" data-open-contact="${esc(c.id)}">Open</button>
-                    </div>
-                  </td>
-                </tr>`;
-            }).join('') : `<tr><td colspan="6" class="empty">No contacts match this filter.</td></tr>`}
-          </tbody>
-        </table>
-      </div>
+      ${list}
     `;
   }
 
@@ -1376,6 +1594,9 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
   function renderTimelineItems(items, opts) {
     const showActions = Boolean(opts && opts.showActions);
+    // On a contact's own record the person and the company are already the page: they are not repeated on every event.
+    const hideContact = Boolean(opts && opts.hideContact);
+    const hideCompany = Boolean(opts && opts.hideCompany);
     if (!items.length) return '<div class="empty">No activity logged yet.</div>';
     return '<div class="timeline">' + items.map((a) => {
       const ct = contactById(a.contactId);
@@ -1393,8 +1614,8 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
               ${dir ? `<span class="badge ${dirClass}">${esc(dir)}</span>` : ''}
               ${a.status ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
               ${a.remoteAddress ? `<span class="tl-addr">${esc(a.remoteAddress)}</span>` : ''}
-              ${ct ? `<a href="#" data-open-contact="${esc(ct.id)}" style="font-weight:600">${esc(ct.name)}</a>` : ''}
-              ${co ? `<span style="color:var(--ink-3);font-size:12px">· ${esc(co.name)}</span>` : ''}
+              ${ct && !hideContact ? `<a href="#" data-open-contact="${esc(ct.id)}" style="font-weight:600">${esc(ct.name)}</a>` : ''}
+              ${co && !hideCompany ? `<span style="color:var(--ink-3);font-size:12px">· ${esc(co.name)}</span>` : ''}
               ${isUnmatched ? '<span class="badge unmatched">Unmatched</span>' : ''}
             </div>
             <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
@@ -1444,262 +1665,149 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
     return `
       <div class="toolbar">
-        <div class="search-wrap">
-          <span class="search-icon">⌕</span>
-          <input type="search" class="search-input" id="activity-search" placeholder="Search calls, emails, phone numbers, transcripts..." value="${esc(ui.activitySearch)}">
-        </div>
         <div class="chips">
           ${filters.map((f) => `<button type="button" class="chip ${ui.activityFilter === f.id ? 'active' : ''}" data-afilter="${esc(f.id)}">${f.label}${f.id === 'unmatched' && unmatchedCount > 0 ? ' (' + unmatchedCount + ')' : ''}</button>`).join('')}
         </div>
       </div>
-
-      <div class="card" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <div class="card-title">${ui.activityFilter === 'unmatched' ? 'Unmatched / Inbound Calls &amp; Emails' : 'Activities &amp; Live Timeline'}</div>
-          <div class="card-sub">${liveCount} synced workspace ${liveCount === 1 ? 'event' : 'events'} · ${items.length} shown</div>
-        </div>
-        <button type="button" class="btn btn-sm" id="sync-assets-inline-btn">↻ Sync Calls &amp; Emails</button>
-      </div>
-
+      <div class="sect-h">${ui.activityFilter === 'unmatched' ? 'Unmatched / inbound calls &amp; emails' : 'Timeline'} <span style="font-weight:500">${items.length} shown · ${liveCount} synced</span></div>
       ${renderTimelineItems(items, { showActions: true })}
     `;
   }
 
   function renderContactRecord(id) {
     const c = contactById(id);
-    if (!c) return '<div class="empty">Contact not found.</div>';
+    if (!c) return lempty('users', 'Contact not found');
     const co = companyById(c.companyId);
     const acts = db.activities.filter((a) => a.contactId === c.id);
-    return `
-      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-sm" id="back-to-list">← Back to Contacts</button>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="btn btn-sm" data-kaby-call="${esc(c.id)}">Ask Kaby to call back</button>
-          <button type="button" class="btn btn-sm btn-primary" data-kaby-email="${esc(c.id)}">Ask Kaby to reply</button>
-        </div>
-      </div>
-      <div class="record-grid">
-        <section class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <div class="cell-main">
-              <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(c.name))}</span>
-              <div>
-                <div style="font-weight:700;font-size:15px">${esc(c.name)}</div>
-                <div class="cell-sub">${esc(c.role || 'Contact')}</div>
-              </div>
-            </div>
-            ${ui.editingContact ? '' : `<button type="button" class="btn btn-sm" id="edit-contact-btn">Edit</button>`}
-          </div>
-          ${ui.editingContact ? `
-            <form class="inline-edit-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
-              <div class="field"><label>Name</label><input name="name" required value="${esc(c.name)}"></div>
-              <div class="field"><label>Role</label><input name="role" value="${esc(c.role || '')}"></div>
-              <div class="field"><label>Company</label>
-                <select name="companyId">
-                  <option value="">— None —</option>
-                  ${db.companies.map((item) => `<option value="${esc(item.id)}" ${item.id === c.companyId ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field"><label>Email</label><input name="email" type="email" value="${esc(c.email || '')}"></div>
-              <div class="field"><label>Phone</label><input name="phone" value="${esc(c.phone || '')}"></div>
-              <div class="field"><label>Stage</label>
-                <select name="stage">
-                  ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field"><label>Deal value ($)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
-              <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || 'Kaby Sales')}"></div>
-              <div class="inline-edit-actions">
-                <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
-                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-              </div>
-            </form>
-          ` : `
-            <div class="prop-list">
-              <div class="prop-item">
-                <span class="prop-label">Company</span>
-                <span class="prop-val">${co ? `<a href="#" data-open-company="${esc(co.id)}">${esc(co.name)}</a>` : '—'}</span>
-              </div>
-              <div class="prop-item">
-                <span class="prop-label">Email</span>
-                <span class="prop-val">${esc(c.email || '—')}</span>
-              </div>
-              <div class="prop-item">
-                <span class="prop-label">Phone</span>
-                <span class="prop-val">${esc(c.phone || '—')}</span>
-              </div>
-              <div class="prop-item">
-                <span class="prop-label">Stage</span>
-                <span class="prop-val"><span class="badge ${stageBadgeClass(c.stage)}">${esc(c.stage)}</span></span>
-              </div>
-              <div class="prop-item">
-                <span class="prop-label">Deal value</span>
-                <span class="prop-val">${fmtMoney(c.dealValue)}</span>
-              </div>
-              <div class="prop-item">
-                <span class="prop-label">Assigned agent</span>
-                <span class="prop-val">${esc(c.agent || 'Kaby Sales')}</span>
-              </div>
-              ${c.source ? `
-              <div class="prop-item">
-                <span class="prop-label">Source</span>
-                <span class="prop-val">${esc(c.source)}</span>
-              </div>` : ''}
-            </div>
-          `}
-        </section>
+    const actions = `<div class="lacts">
+      ${roundAction(`data-kaby-call="${esc(c.id)}"`, 'phone', 'Ask Kaby to call back', 'Call back')}
+      ${roundAction(`data-kaby-email="${esc(c.id)}"`, 'mail', 'Ask Kaby to reply', 'Reply')}
+      ${ui.editingContact ? '' : roundAction('id="edit-contact-btn"', 'edit', 'Edit this contact', 'Edit')}
+    </div>`;
 
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Unified Activity Timeline</h2>
-            <span class="card-sub">${acts.length} events</span>
+    const info = ui.editingContact ? `
+      <section class="card">
+        <form class="inline-edit-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
+          <div class="field"><label>Name</label><input name="name" required value="${esc(c.name)}"></div>
+          <div class="field"><label>Role</label><input name="role" value="${esc(c.role || '')}"></div>
+          <div class="field"><label>Company</label>
+            <select name="companyId">
+              <option value="">— None —</option>
+              ${db.companies.map((item) => `<option value="${esc(item.id)}" ${item.id === c.companyId ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
+            </select>
           </div>
-          <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
-            <textarea class="textarea" id="note-text" placeholder="Add an internal note or next step..."></textarea>
-            <div style="display:flex;justify-content:flex-end">
-              <button type="submit" class="btn btn-sm btn-primary">Save note</button>
-            </div>
-          </form>
-          ${renderTimelineItems(acts)}
-        </section>
-      </div>
+          <div class="field"><label>Email</label><input name="email" type="email" value="${esc(c.email || '')}"></div>
+          <div class="field"><label>Phone</label><input name="phone" value="${esc(c.phone || '')}"></div>
+          <div class="field"><label>Stage</label>
+            <select name="stage">
+              ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Deal value ($)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
+          <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || 'Kaby Sales')}"></div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+          </div>
+        </form>
+      </section>` : lgroup([
+        lrow({
+          cls: 'static', lead: lav(initials(c.name), c.needsAction), t: esc(c.name),
+          s: esc([c.role || 'Contact', co ? co.name : '', c.stage].filter(Boolean).join(' · ')),
+          right: `<span class="amt">${fmtMoney(c.dealValue)}</span>`
+        }),
+        co ? tapRow(`data-open-company="${esc(co.id)}"`, { lead: lavIc('building'), t: esc(co.name), s: 'Company', right: ic('chev') }) : '',
+        lrow({ cls: 'static', lead: lavIc('mail'), t: esc(c.email || '—'), s: 'Email' }),
+        lrow({ cls: 'static', lead: lavIc('phone'), t: esc(c.phone || '—'), s: 'Phone' }),
+        lrow({ cls: 'static', lead: lavIc('users'), t: esc(c.agent || 'Kaby Sales'), s: 'Assigned agent' }),
+        c.source ? lrow({ cls: 'static', lead: lavIc('activity'), t: esc(c.source), s: 'Source' }) : ''
+      ].filter(Boolean));
+
+    return `
+      ${actions}
+      ${info}
+      <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
+      <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
+        <textarea class="textarea" id="note-text" placeholder="Add an internal note or next step..."></textarea>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="submit" class="btn btn-sm btn-primary">Save note</button>
+        </div>
+      </form>
+      ${renderTimelineItems(acts, { hideContact: true, hideCompany: true })}
     `;
   }
 
   function renderCompanies() {
     const q = ui.companySearch.trim().toLowerCase();
-    const industries = ['All', ...Array.from(new Set(db.companies.map((c) => c.industry)))];
+    const industries = ['All', ...Array.from(new Set(db.companies.map((c) => c.industry).filter(Boolean)))];
     const rows = db.companies.filter((co) => {
       if (ui.companyFilter !== 'All' && co.industry !== ui.companyFilter) return false;
       if (q && ![co.name, co.domain, co.industry, co.location].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
 
+    const list = rows.length
+      ? lgroup(rows.map((co) => {
+        const count = db.contacts.filter((c) => c.companyId === co.id).length;
+        return tapRow(`data-open-company="${esc(co.id)}"`, {
+          lead: lav(initials(co.name), false, true),
+          t: esc(co.name),
+          s: esc([co.industry, co.location].filter(Boolean).join(' · ')),
+          right: `<span class="amt">${fmtMoney(co.arr)}</span><span>${count} ${count === 1 ? 'contact' : 'contacts'}</span>`
+        });
+      }))
+      : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter, or add one with the + button.');
+
     return `
       <div class="toolbar">
-        <div class="search-wrap">
-          <span class="search-icon">⌕</span>
-          <input type="search" class="search-input" id="company-search" placeholder="Search companies, domain, industry..." value="${esc(ui.companySearch)}">
-        </div>
         <div class="chips">
           ${industries.map((ind) => `<button type="button" class="chip ${ui.companyFilter === ind ? 'active' : ''}" data-cofilter="${esc(ind)}">${esc(ind)}</button>`).join('')}
         </div>
       </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Company</th>
-              <th>Industry</th>
-              <th>Location</th>
-              <th>Contacts</th>
-              <th>Annual value</th>
-              <th style="text-align:right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.length ? rows.map((co) => {
-              const count = db.contacts.filter((c) => c.companyId === co.id).length;
-              return `
-                <tr data-open-company="${esc(co.id)}">
-                  <td>
-                    <div class="cell-main">
-                      <span class="avatar">${esc(initials(co.name))}</span>
-                      <div>
-                        <div class="cell-title">${esc(co.name)}</div>
-                        <div class="cell-sub">${esc(co.domain)}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>${esc(co.industry)}</td>
-                  <td>${esc(co.location)}</td>
-                  <td>${count}</td>
-                  <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmtMoney(co.arr)}</td>
-                  <td>
-                    <div class="row-actions">
-                      <button type="button" class="btn btn-sm btn-primary" data-open-company="${esc(co.id)}">Open</button>
-                    </div>
-                  </td>
-                </tr>`;
-            }).join('') : `<tr><td colspan="6" class="empty">No companies match this filter.</td></tr>`}
-          </tbody>
-        </table>
-      </div>
+      ${list}
     `;
   }
 
   function renderCompanyRecord(id) {
     const co = companyById(id);
-    if (!co) return '<div class="empty">Company not found.</div>';
+    if (!co) return lempty('building', 'Company not found');
     const people = db.contacts.filter((c) => c.companyId === co.id);
     const acts = db.activities.filter((a) => a.companyId === co.id);
-    return `
-      <div style="margin-bottom:14px">
-        <button type="button" class="btn btn-sm" id="back-to-list">← Back to Companies</button>
-      </div>
-      <div class="record-grid">
-        <div style="display:flex;flex-direction:column;gap:14px">
-          <section class="card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <div class="cell-main">
-                <span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(co.name))}</span>
-                <div>
-                  <div style="font-weight:700;font-size:15px">${esc(co.name)}</div>
-                  <div class="cell-sub">${esc(co.domain || '—')}</div>
-                </div>
-              </div>
-              ${ui.editingCompany ? '' : `<button type="button" class="btn btn-sm" id="edit-company-btn">Edit</button>`}
-            </div>
-            ${ui.editingCompany ? `
-              <form class="inline-edit-form" id="edit-company-form" data-company-id="${esc(co.id)}">
-                <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
-                <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
-                <div class="field"><label>Domain</label><input name="domain" value="${esc(co.domain || '')}"></div>
-                <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
-                <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
-                <div class="field"><label>Annual value ($)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
-                <div class="inline-edit-actions">
-                  <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
-                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                </div>
-              </form>
-            ` : `
-              <div class="prop-list">
-                <div class="prop-item"><span class="prop-label">Industry</span><span class="prop-val">${esc(co.industry || '—')}</span></div>
-                <div class="prop-item"><span class="prop-label">Domain</span><span class="prop-val">${esc(co.domain || '—')}</span></div>
-                <div class="prop-item"><span class="prop-label">Workspace line</span><span class="prop-val">${esc(co.workspaceLine || '—')}</span></div>
-                <div class="prop-item"><span class="prop-label">Size</span><span class="prop-val">${esc(co.size || '—')}</span></div>
-                <div class="prop-item"><span class="prop-label">Location</span><span class="prop-val">${esc(co.location || '—')}</span></div>
-                <div class="prop-item"><span class="prop-label">Annual value</span><span class="prop-val">${fmtMoney(co.arr)}</span></div>
-              </div>
-            `}
-          </section>
+    const actions = ui.editingCompany ? '' : `<div class="lacts">${roundAction('id="edit-company-btn"', 'edit', 'Edit this company', 'Edit')}</div>`;
 
-          <section class="card">
-            <div class="card-head">
-              <h2 class="card-title">Associated Contacts</h2>
-              <span class="card-sub">${people.length}</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              ${people.length ? people.map((p) => `
-                <a href="#" data-open-contact="${esc(p.id)}" style="display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:8px;background:var(--surface-2);color:var(--ink)">
-                  <span><strong>${esc(p.name)}</strong><br><span style="font-size:11.5px;color:var(--ink-3)">${esc(p.role)}</span></span>
-                  <span class="badge ${stageBadgeClass(p.stage)}">${esc(p.stage)}</span>
-                </a>
-              `).join('') : '<div class="cell-sub">No contacts linked yet.</div>'}
-            </div>
-          </section>
-        </div>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Company Unified Timeline</h2>
-            <span class="card-sub">${acts.length} events</span>
+    const info = ui.editingCompany ? `
+      <section class="card">
+        <form class="inline-edit-form" id="edit-company-form" data-company-id="${esc(co.id)}">
+          <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
+          <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
+          <div class="field"><label>Domain</label><input name="domain" value="${esc(co.domain || '')}"></div>
+          <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
+          <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
+          <div class="field"><label>Annual value ($)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </div>
-          ${renderTimelineItems(acts)}
-        </section>
-      </div>
+        </form>
+      </section>` : `<div class="lgroup">
+        ${lrow({ cls: 'static', lead: lav(initials(co.name), false, true), t: esc(co.name), s: esc(co.domain || '—'), right: `<span class="amt">${fmtMoney(co.arr)}</span>` })}
+        ${[['Industry', co.industry], ['Workspace line', co.workspaceLine], ['Size', co.size], ['Location', co.location]]
+          .map(([label, val]) => `<div class="kv"><span>${esc(label)}</span><b>${esc(val || '—')}</b></div>`).join('')}
+      </div>`;
+
+    const peopleRows = people.length
+      ? lgroup(people.map((p) => tapRow(`data-open-contact="${esc(p.id)}"`, {
+        lead: lav(initials(p.name), p.needsAction), t: esc(p.name), s: esc(p.role || 'Contact'), right: `<span>${esc(p.stage)}</span>`
+      })))
+      : '<div class="lgroup"><div class="lrow"><span class="lb"><span class="ls">No contacts linked yet.</span></span></div></div>';
+
+    return `
+      ${actions}
+      ${info}
+      <div class="sect-h">Contacts <span style="font-weight:500">${people.length}</span></div>
+      ${peopleRows}
+      <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
+      ${renderTimelineItems(acts, { hideCompany: true })}
     `;
   }
 
@@ -1719,10 +1827,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 
     return `
       <div class="toolbar">
-        <div class="search-wrap">
-          <span class="search-icon">⌕</span>
-          <input type="search" class="search-input" id="inbox-search" placeholder="Search unhandled calls, SMS, emails..." value="${esc(ui.inboxSearch)}">
-        </div>
         <div class="chips">
           ${channels.map((ch) => `<button type="button" class="chip ${ui.inboxFilter === ch ? 'active' : ''}" data-ifilter="${esc(ch)}">${ch === 'All' ? 'All channels' : ch.toUpperCase()}</button>`).join('')}
         </div>
@@ -1745,7 +1849,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
                   ${a.status ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
                   ${a.remoteAddress ? `<span class="tl-addr">${esc(a.remoteAddress)}</span>` : ''}
                   <strong>${ct ? esc(ct.name) : (a.remoteAddress ? '' : 'Unknown')}</strong>
-                  <span style="color:var(--ink-3)">${co ? '· ' + esc(co.name) : ''}</span>
+                  <span style="color:var(--ink-3);font-size:12.5px">${co ? esc(co.name) : ''}</span>
                   ${isUnmatched ? '<span class="badge unmatched">Unmatched</span>' : ''}
                 </div>
                 <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
@@ -1766,6 +1870,91 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     `;
   }
 
+  // The pages that have a search, and what it searches. The field lives in the header; the views keep only their filters.
+  const SEARCH = {
+    contacts: { key: 'contactSearch', hint: 'Search contacts, companies, email' },
+    companies: { key: 'companySearch', hint: 'Search companies, domain, industry' },
+    activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
+    inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
+  };
+  const PAGE_TITLE = { dashboard: 'CRM', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
+
+  function paintThemeToggles() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.querySelectorAll('.theme-toggle').forEach((btn) => {
+      btn.innerHTML = ic(dark ? 'sun' : 'moon', 'sm') + '<span>' + (dark ? 'Light' : 'Dark') + '</span>';
+    });
+  }
+
+  function renderHead() {
+    const head = document.getElementById('lhead');
+    const back = document.getElementById('back-btn');
+    const q = document.getElementById('q-input');
+    const title = document.getElementById('page-title');
+    const cta = document.getElementById('primary-cta');
+    const onRecord = Boolean(ui.recordType);
+    const sk = !onRecord ? SEARCH[ui.page] : null;
+    const searching = Boolean(sk && ui.searchOpen);
+    const level = searching ? 'search' : onRecord ? 'record' : ui.page === 'dashboard' ? 'root' : 'page';
+
+    head.classList.toggle('has-search', Boolean(sk));
+    head.classList.toggle('on-record', onRecord);
+    head.classList.toggle('no-sync', onRecord || ui.page === 'changes');
+    head.classList.toggle('searching', searching);
+    back.hidden = level === 'root';
+    back.dataset.level = level;
+    back.setAttribute('aria-label', level === 'search' ? 'Close search' : level === 'record' ? 'Back to the list' : 'Back to the dashboard');
+    title.textContent = onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
+
+    if (sk) {
+      if (q.dataset.q !== sk.key) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
+      q.placeholder = sk.hint;
+      q.setAttribute('aria-label', sk.hint);
+    }
+
+    // The one main action of the page
+    let action = 'new-contact', label = 'New contact', icon = 'plus';
+    if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
+    if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
+    cta.dataset.action = action;
+    cta.setAttribute('aria-label', label);
+    cta.title = label;
+    cta.innerHTML = ic(icon) + '<span class="lbl">' + esc(label) + '</span>';
+  }
+
+  function renderBody() {
+    const view = document.getElementById('view');
+    // The dashboard uses the whole width of a wide screen; lists and records keep a readable column.
+    view.classList.toggle('col', ui.page !== 'dashboard');
+    if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
+    else if (ui.page === 'contacts') view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : renderContacts();
+    else if (ui.page === 'companies') view.innerHTML = ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : renderCompanies();
+    else if (ui.page === 'activities') view.innerHTML = renderActivities();
+    else if (ui.page === 'inbox') view.innerHTML = renderInbox();
+    else if (ui.page === 'changes') view.innerHTML = renderChanges();
+    paintThemeToggles();
+    fitTiles();
+  }
+
+  // Larger text: when a tile label no longer fits, switch the dashboard to two columns (nothing is cut, nothing overflows).
+  function fitTiles() {
+    if (!document.querySelector('.tile')) return;
+    const root = document.documentElement;
+    root.classList.remove('bt');
+    // A word that cannot wrap (a label), or a figure wider than the tile it sits in, means the text is large: go to two columns.
+    for (const tileEl of document.querySelectorAll('.tile')) {
+      const edge = tileEl.getBoundingClientRect().right - 6;
+      const parts = tileEl.querySelectorAll('.tl, .tn, .hn');
+      let tight = false;
+      for (const el of parts) {
+        if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) tight = true;
+        if (el.getBoundingClientRect().right > edge) tight = true;
+      }
+      if (tight) { root.classList.add('bt'); break; }
+    }
+  }
+  window.addEventListener('resize', fitTiles);
+
   function render() {
     hideChartTooltip();
     const unread = db.activities.filter((a) => a.unhandled).length;
@@ -1784,41 +1973,40 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       btn.classList.toggle('active', btn.dataset.page === ui.page);
     });
 
-    const titleEl = document.getElementById('page-title');
-    const ctaEl = document.getElementById('primary-cta');
-    const view = document.getElementById('view');
+    renderHead();
+    renderBody();
+  }
 
-    if (ui.page === 'dashboard') {
-      titleEl.textContent = 'Dashboard';
-      ctaEl.textContent = '+ New contact';
-      ctaEl.dataset.action = 'new-contact';
-      view.innerHTML = renderDashboard();
-    } else if (ui.page === 'contacts') {
-      titleEl.textContent = ui.recordType === 'contact' ? 'Contact Record' : 'Contacts';
-      ctaEl.textContent = '+ New contact';
-      ctaEl.dataset.action = 'new-contact';
-      view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : renderContacts();
-    } else if (ui.page === 'companies') {
-      titleEl.textContent = ui.recordType === 'company' ? 'Company Record' : 'Companies';
-      ctaEl.textContent = '+ New company';
-      ctaEl.dataset.action = 'new-company';
-      view.innerHTML = ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : renderCompanies();
-    } else if (ui.page === 'activities') {
-      titleEl.textContent = 'Activities & Timeline';
-      ctaEl.textContent = '+ New contact';
-      ctaEl.dataset.action = 'new-contact';
-      view.innerHTML = renderActivities();
-    } else if (ui.page === 'inbox') {
-      titleEl.textContent = 'Inbox';
-      ctaEl.textContent = '+ New contact';
-      ctaEl.dataset.action = 'new-contact';
-      view.innerHTML = renderInbox();
-    } else if (ui.page === 'changes') {
-      titleEl.textContent = 'Changes';
-      ctaEl.textContent = '↻ Refresh';
-      ctaEl.dataset.action = 'refresh-changes';
-      view.innerHTML = renderChanges();
+  // Move to a page (the sidebar, a tile, the back arrow). A filter is only changed when the caller names one.
+  function goPage(page, opts) {
+    const o = opts || {};
+    ui.page = page;
+    ui.recordType = null;
+    ui.recordId = null;
+    ui.editingContact = false;
+    ui.editingCompany = false;
+    ui.searchOpen = false;
+    const sk = SEARCH[page];
+    if (sk) ui[sk.key] = '';
+    if (o.filter != null) {
+      if (page === 'contacts') ui.contactFilter = o.filter;
+      else if (page === 'activities') ui.activityFilter = o.filter;
     }
+    render();
+    const sc = document.getElementById('scroll');
+    if (sc) sc.scrollTop = 0;
+    if (page === 'changes') void loadChanges(false);
+  }
+
+  function openRecord(type, id) {
+    ui.page = type === 'company' ? 'companies' : 'contacts';
+    ui.recordType = type;
+    ui.recordId = id;
+    ui.editingContact = false;
+    ui.editingCompany = false;
+    render();
+    const sc = document.getElementById('scroll');
+    if (sc) sc.scrollTop = 0;
   }
 
   // Floating Chart Tooltip
@@ -1930,25 +2118,12 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       pop.classList.remove('open');
     }
 
+    // Buttons that hold an icon are hit through their svg: always ask for the closest element with the id
+    const byId = (id) => e.target.closest('#' + id);
     const navBtn = e.target.closest('.nav-btn');
-    if (navBtn) {
-      ui.page = navBtn.dataset.page;
-      ui.recordType = null;
-      ui.recordId = null;
-      ui.editingContact = false;
-      ui.editingCompany = false;
-      document.getElementById('sidebar').classList.remove('open');
-      render();
-      if (ui.page === 'changes') void loadChanges(false);
-      return;
-    }
+    if (navBtn) { goPage(navBtn.dataset.page); return; }
 
-    if (e.target.id === 'menu-toggle') {
-      document.getElementById('sidebar').classList.toggle('open');
-      return;
-    }
-
-    if (e.target.id === 'sync-assets-btn' || e.target.id === 'sync-assets-inline-btn') {
+    if (byId('sync-assets-btn') || byId('sync-assets-inline-btn')) {
       void triggerAssetsSync({ silent: false });
       return;
     }
@@ -1972,37 +2147,61 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
       return;
     }
 
-    if (e.target.id === 'theme-toggle') {
+    if (e.target.closest('.theme-toggle')) {
       const cur = document.documentElement.getAttribute('data-theme');
       applyTheme(cur === 'dark' ? 'light' : 'dark');
       return;
     }
 
-    if (e.target.id === 'primary-cta') {
-      if (e.target.dataset.action === 'refresh-changes') void loadChanges(false);
-      else if (e.target.dataset.action === 'new-company') openNewCompanyModal();
+    const ctaBtn = byId('primary-cta');
+    if (ctaBtn) {
+      const act = ctaBtn.dataset.action;
+      if (act === 'refresh-changes') void loadChanges(false);
+      else if (act === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
     }
 
-    if (e.target.id === 'close-modal' || e.target.id === 'cancel-modal' || e.target.id === 'modal-bg') {
+    if (byId('close-modal') || byId('cancel-modal') || e.target.id === 'modal-bg') {
       closeModal();
       return;
     }
 
-    if (e.target.id === 'back-to-list') {
-      ui.recordType = null;
-      ui.recordId = null;
-      ui.editingContact = false;
-      ui.editingCompany = false;
-      render();
+    // The one back arrow: closes the search, leaves a record for its list, or leaves a page for the dashboard
+    const backBtn = byId('back-btn');
+    if (backBtn) {
+      const level = backBtn.dataset.level;
+      if (level === 'search') {
+        ui.searchOpen = false;
+        const sk = SEARCH[ui.page];
+        if (sk) ui[sk.key] = '';
+        const qi = document.getElementById('q-input');
+        if (qi) qi.value = '';
+        render();
+      } else if (level === 'record') {
+        ui.recordType = null;
+        ui.recordId = null;
+        ui.editingContact = false;
+        ui.editingCompany = false;
+        render();
+      } else {
+        goPage('dashboard');
+      }
       return;
     }
 
-    if (e.target.id === 'edit-contact-btn') { ui.editingContact = true; render(); return; }
-    if (e.target.id === 'cancel-edit-contact') { ui.editingContact = false; render(); return; }
-    if (e.target.id === 'edit-company-btn') { ui.editingCompany = true; render(); return; }
-    if (e.target.id === 'cancel-edit-company') { ui.editingCompany = false; render(); return; }
+    if (byId('search-btn')) {
+      ui.searchOpen = true;
+      render();
+      const qi = document.getElementById('q-input');
+      if (qi) qi.focus();
+      return;
+    }
+
+    if (byId('edit-contact-btn')) { ui.editingContact = true; render(); return; }
+    if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
+    if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
+    if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
 
     const cfilter = e.target.closest('[data-cfilter]');
     if (cfilter) { ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
@@ -2022,7 +2221,7 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     const undoBtn = e.target.closest('[data-undo-change]');
     if (undoBtn) { void undoChange(undoBtn.dataset.undoChange); return; }
 
-    if (e.target.id === 'changes-more') { void loadChanges(true); return; }
+    if (byId('changes-more')) { void loadChanges(true); return; }
 
     const callBtn = e.target.closest('[data-kaby-call]');
     if (callBtn) {
@@ -2113,31 +2312,33 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     const openCo = e.target.closest('[data-open-company]');
     if (openCo) {
       e.preventDefault();
-      ui.page = 'companies';
-      ui.recordType = 'company';
-      ui.recordId = openCo.dataset.openCompany;
-      ui.editingCompany = false;
-      render();
+      openRecord('company', openCo.dataset.openCompany);
       return;
     }
 
     const openCt = e.target.closest('[data-open-contact]');
     if (openCt) {
       e.preventDefault();
-      ui.page = 'contacts';
-      ui.recordType = 'contact';
-      ui.recordId = openCt.dataset.openContact;
-      ui.editingContact = false;
-      render();
+      openRecord('contact', openCt.dataset.openContact);
       return;
     }
+
+    // A tile, or a row that leads to a page
+    const goBtn = e.target.closest('[data-go]');
+    if (goBtn) { goPage(goBtn.dataset.go, { filter: goBtn.dataset.filter }); return; }
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'contact-search') { ui.contactSearch = e.target.value; render(); document.getElementById('contact-search').focus(); }
-    if (e.target.id === 'company-search') { ui.companySearch = e.target.value; render(); document.getElementById('company-search').focus(); }
-    if (e.target.id === 'activity-search') { ui.activitySearch = e.target.value; render(); document.getElementById('activity-search').focus(); }
-    if (e.target.id === 'inbox-search') { ui.inboxSearch = e.target.value; render(); document.getElementById('inbox-search').focus(); }
+    if (e.target.id === 'q-input') {
+      const key = e.target.dataset.q;
+      if (key && Object.prototype.hasOwnProperty.call(ui, key)) { ui[key] = e.target.value; renderBody(); }
+    }
+  });
+
+  // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tap')) { e.preventDefault(); t.click(); }
   });
 
   document.addEventListener('submit', (e) => {
@@ -2258,10 +2459,12 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
     }
   });
 
+  if (window.parent && window.parent !== window) document.documentElement.classList.add('embed');
   initTheme();
   updateSyncBadge();
   render();
   void initLiveSync();
+  void loadKabyChangeCount();
 })();
 </script>
 </body>

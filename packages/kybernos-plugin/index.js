@@ -44,7 +44,7 @@ import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, f
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
-import { handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
+import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
@@ -13276,6 +13276,27 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
+      // ── Built-in apps (the CRM): GET /kybernos/apps/<id> sends apps/<id>/index.html from this package, for the sidebar's pinned-app frame ──
+      // The page reaches the frame as TEXT (the client fetches it and hands it to a sandboxed iframe with no origin of its own: its data goes through the
+      // host's bridge, never through the person's cookie). Opened as a document on this origin it would run with that cookie, so it is sent with the closed
+      // policy of art-raw (no script, no network): the only way it runs is inside that frame. The ids are the ones BUILTIN_APPS names, nothing else.
+      for (const builtin of BUILTIN_APPS) {
+        ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/apps/' + builtin.id, handler: async (req, res) => {
+          if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+          if (sameOriginLax(req) === false) { res.writeHead(403); res.end(''); return }
+          try {
+            const bytes = readFileSync(nodePathJoin(pluginDir, 'apps', builtin.id, 'index.html'))
+            res.writeHead(200, {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'no-store',
+              'content-length': String(bytes.length),
+              'x-content-type-options': 'nosniff',
+              'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+            })
+            res.end(bytes)
+          } catch (e) { sendJson(res, 404, { ok: false, error: 'app missing' }) }
+        } }), 'kybernos: route built-in app ' + builtin.id)
+      }
       // ── Shared CRM store: GET /kybernos/crm/data, POST /kybernos/crm/sync-assets, POST/PATCH/DELETE contacts, companies, activities, GET /kybernos/crm/journal, POST /kybernos/crm/journal/:id/undo ──
       const kbCrmHandler = async (req, res) => {
         if (req.method !== 'GET') {

@@ -494,10 +494,10 @@ test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm auto-create phone contact
 })
 
 test('CRM UI parseCallTranscript merges consecutive speaker fragments and cleans punctuation spacing', () => {
-  const htmlPath = join(here, '..', '..', 'demo', 'kybernos-crm', 'index.html')
+  const htmlPath = join(here, 'apps', 'crm', 'index.html')
   const html = readFileSync(htmlPath, 'utf8')
   const start = html.indexOf('function parseCallTranscript(text)')
-  assert.ok(start > 0, 'parseCallTranscript must be defined in demo/kybernos-crm/index.html')
+  assert.ok(start > 0, 'parseCallTranscript must be defined in apps/crm/index.html')
   const end = html.indexOf('function renderActivityBody(a)', start)
   assert.ok(end > start, 'renderActivityBody must follow parseCallTranscript')
   const fnSrc = html.slice(start, end)

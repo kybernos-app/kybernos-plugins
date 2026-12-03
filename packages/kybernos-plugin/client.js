@@ -15519,6 +15519,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbPinnedDomainOf = (url) => {
       try {
         if (typeof url !== 'string' || url === '') return ''
+        if (url.startsWith('/kybernos/apps/')) return 'Kybernos'
         if (url.startsWith('/')) return 'Creations'
         return new URL(url).hostname
       } catch (e) { return '' }
@@ -15867,7 +15868,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const frameRef = React.useRef(null)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
-        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0
+        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
           let alive = true

@@ -1,7 +1,7 @@
 // Unit tests for sidebar app pinning, URL sanitization, HTTP routes, Kaby tools, and theme extras.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,6 +14,8 @@ import {
   handlePinnedAppsRequest,
   pinnedAppsToolDefinitions,
   registerPinnedAppsTools,
+  ensureBuiltinApps,
+  BUILTIN_APPS,
   PINNED_APPS_CHUNK_NAME
 } from './pinned-apps.mjs'
 import { parseThemeExtras } from './theme-installer.mjs'
@@ -86,9 +88,10 @@ test('store persistence: add, read, dedupe, remove, and corrupt JSON recovery', 
 test('HTTP route handler: GET, POST, DELETE and error codes', () => {
   const { dir, file } = makeTempFile()
   try {
+    // The first read pins the built-in CRM (the only app a fresh install has); nothing else.
     const r1 = handlePinnedAppsRequest(file, 'GET', '/kybernos/pinned-apps', null)
     assert.equal(r1.status, 200)
-    assert.deepEqual(r1.body.apps, [])
+    assert.deepEqual(r1.body.apps.map((a) => a.id), ['crm'])
 
     const rBad = handlePinnedAppsRequest(file, 'POST', '/kybernos/pinned-apps', { title: 'XSS', url: 'javascript:alert(1)' })
     assert.equal(rBad.status, 400)
@@ -101,11 +104,11 @@ test('HTTP route handler: GET, POST, DELETE and error codes', () => {
 
     const rGet = handlePinnedAppsRequest(file, 'GET', '/kybernos/pinned-apps', null)
     assert.equal(rGet.status, 200)
-    assert.equal(rGet.body.apps.length, 1)
+    assert.equal(rGet.body.apps.length, 2)
 
     const rDel = handlePinnedAppsRequest(file, 'DELETE', '/kybernos/pinned-apps/' + id, null)
     assert.equal(rDel.status, 200)
-    assert.equal(rDel.body.apps.length, 0)
+    assert.deepEqual(rDel.body.apps.map((a) => a.id), ['crm'])
 
     const rDelMissing = handlePinnedAppsRequest(file, 'DELETE', '/kybernos/pinned-apps/' + id, null)
     assert.equal(rDelMissing.status, 404)
@@ -114,6 +117,85 @@ test('HTTP route handler: GET, POST, DELETE and error codes', () => {
     assert.equal(rMethod.status, 405)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('built-in apps: the CRM is pinned by default, once, and stays unpinned when the person removes it', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    assert.equal(existsSync(file), false)
+    const first = ensureBuiltinApps(file)
+    assert.deepEqual(first, { ok: true, added: ['crm'] })
+    const apps = readPinnedApps(file)
+    assert.equal(apps.length, 1)
+    assert.equal(apps[0].id, 'crm')
+    assert.equal(apps[0].title, 'CRM')
+    assert.equal(apps[0].source, 'builtin')
+    assert.equal(apps[0].url, '/kybernos/apps/crm')
+    assert.equal(apps[0].pinnedBy, 'system')
+    assert.equal(apps[0].url, BUILTIN_APPS[0].url)
+
+    // Asking again changes nothing (no duplicate, no rewrite).
+    const before = readFileSync(file, 'utf8')
+    assert.deepEqual(ensureBuiltinApps(file), { ok: true, added: [] })
+    assert.equal(readFileSync(file, 'utf8'), before)
+
+    // The person removes it: it is not offered again, on a later read or after other changes to the list.
+    assert.equal(handlePinnedAppsRequest(file, 'DELETE', '/kybernos/pinned-apps/crm', null).status, 200)
+    assert.deepEqual(ensureBuiltinApps(file), { ok: true, added: [] })
+    handlePinnedAppsRequest(file, 'POST', '/kybernos/pinned-apps', { title: 'Dash', url: '/kybernos/art-raw?path=dash.html', source: 'creation' })
+    assert.deepEqual(handlePinnedAppsRequest(file, 'GET', '/kybernos/pinned-apps', null).body.apps.map((a) => a.title), ['Dash'])
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).seeded, ['crm'])
+
+    // To get it back: pin its address again (what « Add app » and Kaby's pin_sidebar_app do).
+    const back = handlePinnedAppsRequest(file, 'POST', '/kybernos/pinned-apps', { title: 'CRM', url: '/kybernos/apps/crm', source: 'builtin', icon: 'globe' })
+    assert.equal(back.status, 200)
+    assert.equal(readPinnedApps(file).some((a) => a.url === '/kybernos/apps/crm'), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('built-in apps: an existing list keeps its order, a hand-pinned CRM is not doubled, an unreadable file is never overwritten', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    // A person who already has pins (an update of Kybernos): the CRM comes after them.
+    addPinnedApp(file, { title: 'Mine', url: 'https://mine.kaby.app', source: 'cloud' })
+    assert.deepEqual(ensureBuiltinApps(file).added, ['crm'])
+    assert.deepEqual(readPinnedApps(file).map((a) => a.title), ['Mine', 'CRM'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const other = makeTempFile()
+  try {
+    // The CRM pinned by hand before this version existed (same address): recognised, not doubled, and counted as offered.
+    addPinnedApp(other.file, { title: 'My CRM', url: '/kybernos/apps/crm', source: 'builtin' })
+    assert.deepEqual(ensureBuiltinApps(other.file), { ok: true, added: [] })
+    assert.equal(readPinnedApps(other.file).length, 1)
+    assert.equal(readPinnedApps(other.file)[0].title, 'My CRM')
+    assert.deepEqual(JSON.parse(readFileSync(other.file, 'utf8')).seeded, ['crm'])
+  } finally {
+    rmSync(other.dir, { recursive: true, force: true })
+  }
+  const broken = makeTempFile()
+  try {
+    // A file that is there but cannot be parsed is a file a person may still want: an automatic step leaves it alone.
+    writeFileSync(broken.file, '{not valid json', 'utf8')
+    assert.deepEqual(ensureBuiltinApps(broken.file), { ok: false, added: [] })
+    assert.equal(readFileSync(broken.file, 'utf8'), '{not valid json')
+    // An empty path never throws.
+    assert.deepEqual(ensureBuiltinApps(''), { ok: false, added: [] })
+  } finally {
+    rmSync(broken.dir, { recursive: true, force: true })
+  }
+})
+
+test('built-in apps: the « builtin » label is for the plugin\'s own pages only', () => {
+  assert.equal(validatePinnedApp({ title: 'X', url: '/kybernos/apps/crm', source: 'builtin' }).ok, true)
+  for (const url of ['https://evil.example.com/app', '/kybernos/art-raw?path=x.html', '/other/apps/crm']) {
+    const res = validatePinnedApp({ title: 'X', url, source: 'builtin' })
+    assert.equal(res.ok, false)
+    assert.equal(res.error, 'invalid_source')
   }
 })
 
