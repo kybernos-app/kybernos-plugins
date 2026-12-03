@@ -148,6 +148,22 @@ try {
     assert.equal(T.balanceShown(plan), false, 'and nothing for the strip around it to hold')
     ok('a balance of zero draws no row')
 
+    // Money is counted in whole cents: less than half a cent is « $0.00 » on screen, so it is zero here too (it passed `added > 0` and drew a row that said « $0.00 »).
+    fake.usd = '0.004'
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.equal(plan.usd, 0.004)
+    assert.equal(textOf(T.BalanceRow(plan)), '', 'less than half a cent draws no row')
+    assert.equal(T.balanceShown(plan), false)
+    fake.usd = '0.006'
+    status = await realStatus()
+    quota = await realQuota()
+    plan = await T.loadPlan(true)
+    assert.match(textOf(T.BalanceRow(plan)), /Added budget.*\$0\.01/, 'a cent and more is money, drawn')
+    ok('a balance under half a cent is zero: no row; a cent and more is drawn')
+    fake.usd = '0.00'
+
     fake.blocked = true
     status = await realStatus()
     quota = await realQuota()

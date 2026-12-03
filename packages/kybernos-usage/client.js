@@ -639,7 +639,8 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         }, [])
       }
       /** « Older use drops out » is true of a window that fills: with windows of nothing only, nothing ever comes back. */
-      const RollingNote = ({ windows }) => (windows.length > 0 && windows.every((w) => w.empty === true) ? null : h('p', { className: 'kbus-line' }, L('rolling')))
+      const rollingShown = (windows) => !(windows.length > 0 && windows.every((w) => w.empty === true))
+      const RollingNote = ({ windows }) => (rollingShown(windows) ? h('p', { className: 'kbus-line' }, L('rolling')) : null)
       const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => h('div', { key: i },
         h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
         w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
@@ -649,10 +650,13 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       const addedShown = (beside, blocked) => {
         if (!isObj(beside)) return null
         const added = typeof beside.added === 'number' && Number.isFinite(beside.added) ? beside.added : 0
-        return added > 0 ? added : (blocked === true ? 0 : null)
+        // Money is counted in whole cents, as the dollars drawn are: under half a cent the row would say « $0.00 », which is zero.
+        return Math.round(added * 100) > 0 ? added : (blocked === true ? 0 : null)
       }
       /** Is there anything for `BalanceRow` to draw? The strips that wrap it (a separator, a card) ask, so that none is left empty. */
       const balanceShown = (plan) => isObj(plan) && isObj(plan.beside) && (isObj(plan.beside.gift) || addedShown(plan.beside, plan.blocked) !== null)
+      /** The details card of the page holds the balance rows and the rolling note: it is drawn only when one of the two has something to say. */
+      const balanceCardShown = (plan) => isObj(plan) && plan.connected === true && plan.usd !== null && (balanceShown(plan) || rollingShown(plan.windows))
       /** What is left beside the plan (see `besideOf`): the welcome budget as a share used, and the added budget, which is money. */
       const BalanceRow = ({ beside, blocked }) => {
         if (!isObj(beside)) return null
@@ -1173,7 +1177,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('div', { className: 'kbus-cards' }, planCards(), ownCard()),
           h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
             h('summary', null, L('details')),
-            isObj(plan) && plan.connected === true && plan.usd !== null ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked }), h(RollingNote, { windows: plan.windows }))) : null,
+            balanceCardShown(plan) ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
             h('div', { className: 'kbus-sec' },
               h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
