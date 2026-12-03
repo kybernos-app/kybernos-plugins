@@ -197,5 +197,18 @@ export function createRunGuard (deps) {
     } catch (e) { return { ok: false, error: 'error' } }
   }
 
-  return { begin, stop, watching: (sid) => watchesOf(sid).length > 0 }
+  /**
+   * Does the engine say a turn is going in session `sid` now? What the page's spinner and Stop button read (the sessions list), asked here to the same engine: a run this host's
+   * load gauge forgot (two hours, a restart, no sign of a start) is still going for the person, and Stop must reach it. False when in doubt (no controller, no answer).
+   */
+  const running = async (sid) => {
+    try {
+      const sc = controller()
+      if (sc === null || typeof sid !== 'string' || sid === '') return false
+      const st = await readState(sc, sid)
+      return st !== null && st.running === true
+    } catch (e) { return false }
+  }
+
+  return { begin, stop, running, watching: (sid) => watchesOf(sid).length > 0 }
 }

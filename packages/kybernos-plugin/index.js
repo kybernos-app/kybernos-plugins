@@ -4342,6 +4342,16 @@ function boot(ctx) {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
         const going = kbLoadInflight.ids().filter((sid) => { const info = kbRunInfo.get(sid); return info !== undefined && info.taskId === id })
+        // The page shows « Stop » (and the menu row turns) from the ENGINE's list of sessions: the latest run of the automation is working. The gauge above is this host's load count,
+        // which forgets a run by design (no sign of a start in two minutes, two hours, a restart of the host): for such a run Stop said « not running » while the person saw it go.
+        // So the session the page reads (the latest of the automation's history) is stopped too, when the engine says a turn is going in it.
+        if (going.length === 0) {
+          const task = (await kbTasksRead()).find((x) => x !== null && typeof x === 'object' && x.id === id)
+          const hist = task !== undefined && Array.isArray(task.history) === true ? task.history : []
+          const last = hist.length > 0 ? hist[hist.length - 1] : null
+          const latest = last !== null && typeof last === 'object' ? str(last.sessionId) : null
+          if (latest !== null && await kbRunGuard.running(latest) === true) going.push(latest)
+        }
         if (going.length === 0) return { ok: false, error: 'not running' }
         let stopped = 0
         for (const sid of going) {

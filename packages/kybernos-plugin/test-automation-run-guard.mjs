@@ -98,6 +98,18 @@ const REQ = RUN_REQUEST_PREFIX + 't1-abc'
   assert.deepEqual(onlyRun.updates, [{ id: 'a', kind: 'steer' }], 'no message of the person: the next run is started, the rest follow it')
   ok('Stop cancels a watched run (stopped) and an unwatched one, keeping the person\'s messages')
 }
+// 6b. `running`: what the engine says of a session, asked for the Stop of a run the host no longer counts (false when in doubt)
+{
+  const going = makeEngine({ running: true })
+  const idle = makeEngine({ running: false })
+  assert.equal(await fast(going).running('s1'), true)
+  assert.equal(await fast(idle).running('s1'), false)
+  assert.equal(await fast(going).running(''), false)
+  assert.equal(await fast(going).running(undefined), false)
+  assert.equal(await createRunGuard({ controller: () => undefined }).running('s1'), false, 'no controller: false')
+  assert.equal(await createRunGuard({ controller: () => ({ state: async () => { throw new Error('boom') }, wait: async () => ({}), cancel: async () => ({}) }) }).running('s1'), false, 'an engine that fails to answer: false')
+  ok('running tells whether the engine has a turn going in a session, and is false when in doubt')
+}
 // 7. the run's message waits behind a turn of the person's: the clock starts when it leaves the queue
 {
   const e = makeEngine({ running: true, queue: [{ id: 'mine', rpcId: REQ }] })

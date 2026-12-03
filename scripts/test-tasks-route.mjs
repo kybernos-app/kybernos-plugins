@@ -46,7 +46,7 @@ const eq = (label, got, want) => { const ok = got === want; if (!ok) { fails++; 
 process.env.KYBERNOS_AUTOMATION_LOAD_GUARD = 'off' // the box running this test must not decide what the tick does
 const mod = await import(root + 'packages/kybernos-plugin/index.js')
 const routes = {}
-const sessions = { created: 0, prompts: [], cancels: [], failCreate: false, holdOpen: false }
+const sessions = { created: 0, prompts: [], cancels: [], failCreate: false, holdOpen: false, ended: new Set() }
 const listeners = {}
 // The two engine services the fire path uses to make "Ask me first" real. `log` is the order of events
 // across the session service and the permission service, to prove the preset lands BEFORE the prompt.
@@ -74,9 +74,9 @@ const services = {
     },
     async selectModel() { return { ok: true } },
     // What the person's rules over a run (automation-run-guard.mjs) read and do: the turn runs while `holdOpen` is on, `cancel` ends it, nothing ever answers `wait` by itself.
-    async state() { return { ok: true, value: { running: sessions.holdOpen === true, queue: [], pendingInput: [] } } },
+    async state(a) { return { ok: true, value: { running: sessions.holdOpen === true && sessions.ended.has(a.sessionId) !== true, queue: [], pendingInput: [] } } },
     wait(o, signal) { return new Promise((resolve, reject) => { if (signal !== undefined) signal.addEventListener('abort', () => reject(new Error('aborted'))) }) },
-    async cancel(a) { sessions.cancels.push(a.sessionId); for (const fn of listeners['agent/status'] || []) fn({ agent: { session: { id: a.sessionId } }, status: 'idle' }); return { ok: true } },
+    async cancel(a) { sessions.cancels.push(a.sessionId); sessions.ended.add(a.sessionId); for (const fn of listeners['agent/status'] || []) fn({ agent: { session: { id: a.sessionId } }, status: 'idle' }); return { ok: true } },
   },
 }
 const quiet = []
