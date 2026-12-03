@@ -15712,7 +15712,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const siteUrlOf = (s) => (typeof s.url === 'string' && s.url !== '' ? s.url : (s.slug ? 'https://' + s.slug + '.kaby.app' : ''))
         const hostOf = (u) => { try { return new URL(u).hostname } catch (e) { return u } }
-        return h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
+        // Drawn in the body of the page (kbPortalDe): the button sits in the sidebar, and in a narrow window that column carries a CSS transform, which would make it the
+        // containing block of this `position: fixed` veil and squeeze the dialog into the 56 px rail.
+        return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
           h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
               h('strong', { style: { fontSize: '15px' } }, 'Pin an app to sidebar'),
@@ -15804,7 +15806,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
                 h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
                 h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
-              : null))
+              : null)))
       } catch (e) { return null }
     }
     const KbPinnedAppsBlock = (props) => {
