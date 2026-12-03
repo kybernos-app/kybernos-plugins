@@ -161,7 +161,7 @@ test('Kaby CRM tools register and read/write the shared store', async () => {
       Array.from(registered.keys()).sort(),
       ['crm_add_activity', 'crm_delete_contact', 'crm_list_activities', 'crm_list_changes', 'crm_list_companies', 'crm_list_contacts', 'crm_undo_change', 'crm_upsert_company', 'crm_upsert_contact']
     )
-    assert.ok(promptChunks.some((c) => c.name === CRM_CHUNK_NAME && c.content().includes('crm_upsert_contact')))
+    assert.ok(promptChunks.some((c) => c.name === CRM_CHUNK_NAME && c.text().includes('crm_upsert_contact')))
 
     const upRes = await registered.get('crm_upsert_contact').execute({
       name: 'Nadia Kim',

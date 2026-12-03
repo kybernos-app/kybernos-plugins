@@ -384,7 +384,8 @@ export function registerPinnedAppsTools (ctx, filePath, guard) {
       scope.systemPrompt.context({
         name: PINNED_APPS_CHUNK_NAME,
         order: PINNED_APPS_CHUNK_ORDER,
-        content: () => PINNED_APPS_PROMPT
+        interpolate: false,
+        text: () => PINNED_APPS_PROMPT
       })
     })
   })
