@@ -866,7 +866,9 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const st = document.createElement('style')
       st.dataset.kybernos = 'kbmu-css'
       st.textContent = [
-        '.kbmu-card{position:fixed;left:12px;bottom:84px;z-index:2147482000;box-sizing:border-box;width:256px;padding:14px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,#26262a);color:var(--dsw-alias-label-primary);box-shadow:0 16px 40px rgba(0,0,0,.45);font-size:13px;line-height:1.45;animation:kbmu-in .18s ease-out}',
+        // Bottom-right, never over the left column: on a Settings page the column holds the navigation, and a card pinned
+        // to the bottom-left hid its last entry ("System") on every page (measured 2026-12-02, UX-04).
+        '.kbmu-card{position:fixed;right:16px;bottom:16px;z-index:2147482000;box-sizing:border-box;width:256px;padding:14px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,#26262a);color:var(--dsw-alias-label-primary);box-shadow:0 16px 40px rgba(0,0,0,.45);font-size:13px;line-height:1.45;animation:kbmu-in .18s ease-out}',
         '@keyframes kbmu-in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.kbmu-card{animation:none}}',
         '.kbmu-head{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px}',
         '.kbmu-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#f5a524}',
