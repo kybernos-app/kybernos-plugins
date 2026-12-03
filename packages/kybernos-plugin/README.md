@@ -785,6 +785,15 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   packs' keywords may offer one. A model that is too slow or unreadable leaves the general kit and the person's words: no answer
   is ever made up.
 - **Confidential fields** (`KB_OB_SENSITIVE`: law, health) on free models are warned right after the field, before any goal or task.
+- **Kaby looks you up** (owner, 2026-12-03): with a model and a work address (the account's, or the one typed at the sign-in),
+  the field question first asks `POST /kybernos/onboarding/lookup` (`onboarding-lookup.mjs`): the domain's home page read by the
+  module's own bounded reader (https, one redirect inside the domain, 5 s, 400 KB; never `ctx.web.fetch`) and two searches through
+  the person's search engines, then one model call whose answer is checked against the packs. The screen shows name, role,
+  company and field with their sources; « Confirm » keeps it as « about you » and picks the field, « Correct it » puts it in the
+  description box, « That's not me » keeps nothing. A personal mailbox (`FREE_MAIL`) is not looked up: Kaby asks instead.
+- **« Write my answer »** with a model is a description of a few sentences (`about`, 600 characters): `suggest` also answers a
+  one-line summary and a short field name, shown for the person to confirm (« Yes, that's it » / « Not quite »). Without a model
+  it stays the few words the packs' keywords may match.
 - **The first request** (owner, 2026-12-03): no kit on screen. After the goal Kaby asks « What should I do for you first? » with a
   free field and up to three ideas (`kbObTaskIdeas`: the person's own words, then the starters of their goals, then of the field's
   other goals); an idea only fills the field. **Nothing is installed before the send** (or « Continue »). At the send the field's

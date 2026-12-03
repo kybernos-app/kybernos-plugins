@@ -57,6 +57,7 @@ const run = async (opts = {}) => {
     '/kybernos/domain/skill': (b) => ({ ok: !failing.has(b.name) }),
     '/kybernos/model/auto': () => ({ ok: true, switched: true, provider: 'x', model: 'm', scope: 'new' }),
     '/kybernos/onboarding/suggest': () => (opts.suggest !== undefined ? opts.suggest : { ok: false, error: 'timeout' }),
+    '/kybernos/onboarding/lookup': () => (opts.lookup !== undefined ? opts.lookup : { ok: false, error: 'no-model' }),
     '/kybernos-cloud/memory/add': () => ({ ok: true, memory: { id: 5 } }),
     '/kybernos-cloud/status': () => ({ ok: true, connected: opts.ready === 'cloud', state: { models: { count: 3, cheapest: 'small' } } }),
     ...(opts.server !== undefined ? { '/kybernos-cloud/server': () => opts.server } : {}),
@@ -87,7 +88,7 @@ const run = async (opts = {}) => {
   if (opts.themes !== undefined) win.__KB_THEMES__ = opts.themes(posted)
   const api = build(host, '0 0 10 10', '<circle r="1"/>', TEAMS)
   const wizard = api.kbObMount(env)
-  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, ...(opts.emailCode === true ? { emailCode: true, legal: opts.legal !== undefined ? opts.legal : null } : {}), appAccount: opts.appAccount === true, packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
+  wizard.open({ lang: opts.lang || 'en', dark: false, phone: false, ready: opts.ready !== undefined ? opts.ready : null, hasCloud: true, hasLocal: false, machine: null, social: { google: false, apple: false }, ...(opts.emailCode === true ? { emailCode: true, legal: opts.legal !== undefined ? opts.legal : null } : {}), appAccount: opts.appAccount === true, ...(opts.accountEmail !== undefined ? { accountEmail: opts.accountEmail } : {}), packs: PACKS, saved: { firstRun: true, ...(opts.saved || {}) }, standalone: opts.standalone === true, kitOnly: opts.kitOnly === true, ...(opts.kitDomain !== undefined ? { kitDomain: opts.kitDomain } : {}) })
   const S = wizard.state
   const $ = (sel) => win.document.querySelector(sel)
   const $$ = (sel) => Array.from(win.document.querySelectorAll(sel))
@@ -102,7 +103,14 @@ const run = async (opts = {}) => {
   const goal = async () => { await click($('button.kb-ob-goal')) }
   // The first request: the first idea put in the free field, then sent.
   const first = async () => { await click($('[data-ob-idea]')); await click($('[data-ob-first="send"]')) }
-  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, first, looks, close: () => wizard.close() }
+  // « Write my answer » with a model: a few sentences in the description box, then sent.
+  const describe = async (words) => {
+    const box = $('textarea[data-ob-first="aboutDraft"]')
+    box.value = words
+    box.dispatchEvent(new win.Event('input', { bubbles: true }))
+    await click($('[data-ob-first="about-send"]')); await settle()
+  }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, first, describe, looks, close: () => wizard.close() }
 }
 
 /* ── 1. A first run signed in: no kit on screen, a free first request, the skills and team added at the send, never an automation ── */
@@ -242,20 +250,62 @@ const run = async (opts = {}) => {
   eq('without a model nothing asks the suggestion route; the packs\' keywords only offer a field', [none.calls.filter((c) => c.path === '/kybernos/onboarding/suggest').length, none.S.fieldAnswered, none.S.offer], [0, false, 'sante'])
   const slow = await run({ ready: 'cloud', suggest: { ok: false, error: 'timeout' } })
   await slow.click(slow.byText(slow.T('field.own')))
-  const input = slow.$('input[data-ob-first="fieldDraft"]')
-  input.value = 'Beekeeping'
-  input.dispatchEvent(new slow.win.Event('input', { bubbles: true }))
-  input.form.dispatchEvent(new slow.win.Event('submit', { bubbles: true, cancelable: true }))
-  await settle(); await settle()
+  eq('with a model, « Write my answer » asks for a description, not a few words', [slow.$('input[data-ob-first="fieldDraft"]'), slow.$('textarea[data-ob-first="aboutDraft"]') !== null, slow.text().includes(slow.T('desc.ask'))], [null, true, true])
+  await slow.describe('Beekeeping')
   eq('model too slow: the general kit, and the person\'s words stay the label', [slow.S.field, slow.S.customField, slow.S.history[slow.S.history.length - 1]], ['general', 'Beekeeping', 'goal'])
   const yes = await run({ ready: 'cloud', suggest: { ok: true, field: 'edu', goals: [], task: null } })
   await yes.click(yes.byText(yes.T('field.own')))
-  const i2 = yes.$('input[data-ob-first="fieldDraft"]')
-  i2.value = 'Tutoring'
-  i2.dispatchEvent(new yes.win.Event('input', { bubbles: true }))
-  i2.form.dispatchEvent(new yes.win.Event('submit', { bubbles: true, cancelable: true }))
-  await settle(); await settle()
+  await yes.describe('Tutoring')
   eq('a suggested field is only offered: the person taps to accept it', [yes.S.fieldAnswered, yes.S.offer], [false, 'edu'])
+}
+
+/* ── 6b. « Something else »: Kaby says back what it understood, and the person confirms or corrects ── */
+{
+  const words = 'I make solid wood furniture to order in Lyon and sell it on Etsy.'
+  const r = await run({ ready: 'cloud', suggest: { ok: true, field: 'general', goals: [], task: 'Write a quote', summary: 'You make made-to-order wooden furniture and sell it online.', label: 'Furniture workshop' } })
+  await r.click(r.byText(r.T('field.own')))
+  await r.describe(words)
+  eq('the description is sent once, as the person wrote it', r.calls.filter((c) => c.path === '/kybernos/onboarding/suggest').map((c) => c.body.about), [words])
+  eq('Kaby says back what it understood and asks, nothing picked yet', [r.text().includes('You make made-to-order wooden furniture'), r.text().includes(r.T('desc.right')), r.S.fieldAnswered], [true, true, false])
+  await r.click(r.$('[data-ob-first="about-no"]'))
+  eq('« Not quite » opens the description again, the words kept', [r.$('textarea[data-ob-first="aboutDraft"]').value, r.S.fieldAnswered], [words, false])
+  await r.describe(words)
+  await r.click(r.$('[data-ob-first="about-yes"]'))
+  eq('« Yes, that’s it » picks the field with the short name Kaby gave it', [r.S.field, r.S.customField, r.S.history[r.S.history.length - 1]], ['general', 'Furniture workshop', 'goal'])
+  const back = await run({ ready: 'cloud' })
+  await back.click(back.byText(back.T('field.own')))
+  await back.click(back.byText(back.T('desc.list')))
+  eq('« I’d rather pick from a list » brings the fields back', back.$$('.kb-ob-fields [data-pack]').length, 10)
+}
+
+/* ── 6c. A work address: Kaby reads what is public, fills it in, and keeps nothing until the person confirms ── */
+{
+  const found = { ok: true, org: 'Tesla', what: 'Electric cars and energy', name: 'Elon Musk', role: 'CEO', field: 'edu', goals: [], label: 'Automotive', task: 'Summarise the week', sources: ['https://tesla.com/', 'https://news.example/1'] }
+  const r = await run({ ready: 'cloud', accountEmail: 'elon@tesla.com', lookup: found })
+  await settle(); await settle()
+  eq('the account\'s address is looked up once, on its own, with the language', r.calls.filter((c) => c.path === '/kybernos/onboarding/lookup').map((c) => c.body), [{ email: 'elon@tesla.com', lang: 'en' }])
+  eq('what was found is shown with its sources and nothing is kept yet', [r.text().includes('Elon Musk'), r.text().includes('CEO'), r.text().includes('tesla.com, news.example'), r.posted.length, r.S.fieldAnswered], [true, true, true, 0, false])
+  await r.click(r.$('[data-ob-first="lookup-ok"]'))
+  eq('« Confirm » keeps it as what the person told about themselves, and picks the field', [r.posted.map((p) => p.action), r.posted[0].about.site, r.S.field, r.S.history[r.S.history.length - 1]], [['about'], 'tesla.com', 'edu', 'goal'])
+  const no = await run({ ready: 'cloud', accountEmail: 'elon@tesla.com', lookup: found })
+  await settle(); await settle()
+  await no.click(no.$('[data-ob-first="lookup-no"]'))
+  eq('« That’s not me » keeps nothing and asks for a description', [no.posted.length, no.$('textarea[data-ob-first="aboutDraft"]').value], [0, ''])
+  const fix = await run({ ready: 'cloud', accountEmail: 'elon@tesla.com', lookup: found })
+  await settle(); await settle()
+  await fix.click(fix.$('[data-ob-first="lookup-fix"]'))
+  eq('« Correct it » puts what was found in the description box, to edit', [fix.posted.length, fix.$('textarea[data-ob-first="aboutDraft"]').value.includes('Tesla')], [0, true])
+  const perso = await run({ ready: 'cloud', accountEmail: 'me@gmail.com', lookup: { ok: false, error: 'personal' } })
+  await settle(); await settle()
+  eq('a personal mailbox: Kaby asks what the person does', [perso.$('textarea[data-ob-first="aboutDraft"]') !== null, perso.text().includes(perso.T('desc.ask'))], [true, true])
+  const none = await run({ ready: 'cloud', accountEmail: 'jane@acme.io', lookup: { ok: false, error: 'nothing-found' } })
+  await settle(); await settle()
+  eq('nothing found: Kaby says so and asks', none.text().includes(none.T('look.none', { domain: 'acme.io' })), true)
+  const off = await run({ ready: 'cloud', accountEmail: 'elon@tesla.com' })
+  await settle(); await settle()
+  eq('no model to read it: the fields, as before', off.$$('.kb-ob-fields [data-pack]').length, 10)
+  const mute = await run({ accountEmail: 'elon@tesla.com' })
+  eq('nothing is looked up before there is a model', mute.calls.filter((c) => c.path === '/kybernos/onboarding/lookup').length, 0)
 }
 
 /* ── 7. Arabic is right to left; Google and Apple are always drawn, and say when they are not offered ── */

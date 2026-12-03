@@ -42101,6 +42101,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'offer.t': ['That sounds close to {name}.', 'Ça ressemble à {name}.', 'Se parece a {name}.', 'يبدو هذا قريبًا من {name}.'],
       'offer.use': ['Use {name}', 'Prendre {name}', 'Usar {name}', 'استخدم {name}'],
       'offer.keep': ['Keep it general', 'Rester général', 'Mantenerlo general', 'أبقِه عامًا'],
+      'look.wait': ['I’m looking at what is public about {domain}…', 'Je regarde ce qui est public sur {domain}…', 'Miro lo que es público sobre {domain}…', 'أبحث عمّا هو منشور عن {domain}…'],
+      'look.found': ['Here is what I found. Is that you?', 'Voilà ce que j’ai trouvé. C’est bien toi ?', 'Esto es lo que encontré. ¿Eres tú?', 'هذا ما وجدته. هل هذا أنت؟'],
+      'look.none': ['I found nothing clear about {domain}. Tell me what you do, in your own words.', 'Je n’ai rien trouvé de clair sur {domain}. Dis-moi ce que tu fais, avec tes mots.', 'No encontré nada claro sobre {domain}. Cuéntame a qué te dedicas, con tus palabras.', 'لم أجد شيئًا واضحًا عن {domain}. أخبرني بما تعمل، بكلماتك.'],
+      'look.name': ['Name', 'Nom', 'Nombre', 'الاسم'],
+      'look.role': ['Role', 'Poste', 'Puesto', 'المنصب'],
+      'look.org': ['Company', 'Entreprise', 'Empresa', 'الشركة'],
+      'look.field': ['Field', 'Métier', 'Sector', 'المجال'],
+      'look.src': ['Sources: {list}. Nothing is kept until you confirm.', 'Sources : {list}. Rien n’est gardé tant que tu n’as pas validé.', 'Fuentes: {list}. No se guarda nada hasta que lo confirmes.', 'المصادر: {list}. لا يُحفظ شيء حتى تؤكّد.'],
+      'look.ok': ['Confirm', 'Valider', 'Confirmar', 'تأكيد'],
+      'look.fix': ['Correct it', 'Corriger', 'Corregir', 'تصحيح'],
+      'look.no': ['That’s not me', 'Ce n’est pas moi', 'No soy yo', 'ليس أنا'],
+      'desc.ask': ['Tell me about your work: what you do, for whom, and what takes you the most time.', 'Explique-moi ton activité : ce que tu fais, pour qui, et ce qui te prend le plus de temps.', 'Cuéntame tu actividad: qué haces, para quién y qué te lleva más tiempo.', 'حدّثني عن عملك: ماذا تفعل، ولمن، وما الذي يأخذ أكثر وقتك.'],
+      'desc.ph': ['For example: I run a bakery in Nantes with six staff', 'Par exemple : je tiens une boulangerie à Nantes, 6 salariés', 'Por ejemplo: tengo una panadería en Valencia con seis empleados', 'مثلًا: أدير مخبزًا في الدار البيضاء مع ستة موظفين'],
+      'desc.list': ['I’d rather pick from a list', 'Je préfère choisir dans une liste', 'Prefiero elegir de una lista', 'أفضّل الاختيار من قائمة'],
+      'desc.right': ['Is that right?', 'C’est bien ça ?', '¿Es así?', 'هل هذا صحيح؟'],
+      'desc.yes': ['Yes, that’s it', 'Oui, c’est ça', 'Sí, eso es', 'نعم، هذا صحيح'],
+      'desc.no': ['Not quite', 'Pas tout à fait', 'No del todo', 'ليس تمامًا'],
       'goal.t': ['What would you like to start with?', 'Par quoi veux-tu commencer ?', '¿Por dónde quieres empezar?', 'بماذا تودّ أن تبدأ؟'],
       'goal.own': ['Your own goal', 'Ton propre objectif', 'Tu propio objetivo', 'هدفك الخاص'],
       'goal.own.ph': ['Write your goal', 'Écris ton objectif', 'Escribe tu objetivo', 'اكتب هدفك'],
@@ -42765,6 +42782,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
+        lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
         mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
@@ -42822,7 +42840,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return add(f, input, go)
       }
       /** A multi-line field and its button: the first request, written as the person would say it. Enter sends, Shift+Enter makes a new line. */
-      const composer = (prop, label, placeholder, submitLabel, onSubmit, max) => {
+      const composer = (prop, label, placeholder, submitLabel, onSubmit, max, opts) => {
+        const ready = opts !== undefined && typeof opts.ready === 'function' ? opts.ready : () => S.installed !== null
         const f = h('form', 'kb-ob-composer')
         const input = h('textarea', 'kb-ob-input kb-ob-area')
         input.rows = 3
@@ -42834,11 +42853,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const go = h('button', 'kb-ob-btn kb-ob-primary')
         go.type = 'submit'
         go.appendChild(h('span', '', submitLabel))
-        go.setAttribute('data-ob-first', 'send')
-        go.disabled = S[prop].trim() === '' || S.installed === null
-        input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || S.installed === null })
+        go.setAttribute('data-ob-first', opts !== undefined && typeof opts.id === 'string' ? opts.id : 'send')
+        go.disabled = S[prop].trim() === '' || !ready()
+        input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || !ready() })
         input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!go.disabled) f.requestSubmit ? f.requestSubmit() : go.click() } })
-        f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && S.installed !== null) onSubmit(v) })
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && ready()) onSubmit(v) })
         return add(f, input, add(h('div', 'kb-ob-send'), go))
       }
       const checkbox = (label, checked, onChange) => {
@@ -43120,6 +43139,47 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         } else id = kbObDomainFromText(S.packs, words)
         if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.ownField = false; render(true) } else pickField('general', words)
       }
+      // « Something else », with a model: the person describes their work in a few sentences; Kaby says back what it understood and the
+      // closest field, and the person confirms (owner, 2026-12-03). Without a summary it falls back to the offer of a field.
+      const describe = async (words) => {
+        S.customField = Array.from(words).slice(0, 60).join('')
+        const at = S.history.length
+        const r = await think({ about: words })
+        if (root === null || S.history.length !== at || current() !== 'field') return
+        if (r !== null && typeof r.summary === 'string' && r.summary !== '') { S.suggestion = r; S.understood = { field: r.field, summary: r.summary, label: typeof r.label === 'string' && r.label !== '' ? r.label : S.customField }; S.describe = false; render(true); return }
+        if (r !== null) S.suggestion = r
+        const id = r !== null ? r.field : null
+        if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.describe = false; render(true) } else pickField('general', S.customField)
+      }
+      const understoodYes = () => { const u = S.understood; S.understood = null; pickField(kbObPackOf(S.packs, u.field) !== null ? u.field : 'general', u.label) }
+      const understoodNo = () => { S.understood = null; S.describe = true; render(true) }
+      // A work address (the account's, or the one typed at the sign-in): Kaby reads what is public about it and fills the next steps in; the
+      // person confirms, corrects or turns it down. A personal mailbox, or nothing found, asks the person instead.
+      const lookAddress = () => (typeof S.accountEmail === 'string' && S.accountEmail.indexOf('@') > 0 ? S.accountEmail : (S.mailDraft.indexOf('@') > 0 ? S.mailDraft.trim() : ''))
+      const lookUp = async () => {
+        const email = lookAddress()
+        S.lookDomain = email.split('@').pop().toLowerCase()
+        const at = S.history.length
+        const r = await call('/kybernos/onboarding/lookup', 'POST', { email: email, lang: S.lang })
+        if (root === null || S.history.length !== at || current() !== 'field' || S.lookup !== 'wait') return
+        if (r !== null && r.ok === true && typeof r.org === 'string' && r.org !== '') { S.lookup = r; render(true); return }
+        S.lookup = 'done'
+        const code = r !== null && typeof r.error === 'string' ? r.error : ''
+        if (code === 'personal' || code === 'nothing-found') { S.describe = true; S.lookMiss = code === 'nothing-found' }
+        render(true)
+      }
+      const lookSentence = (r) => [[r.name, r.role].filter((x) => typeof x === 'string' && x !== '').join(', '), r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const lookYes = () => {
+        const r = S.lookup
+        S.lookup = 'done'
+        // What the person confirmed is kept as « about you » (the same answer as « Tell Kaby about you »), nothing more.
+        Promise.resolve(env.post({ action: 'about', about: { site: S.lookDomain, words: lookSentence(r) } })).catch(() => null)
+        S.suggestion = { field: r.field, goals: Array.isArray(r.goals) ? r.goals : [], task: typeof r.task === 'string' ? r.task : null }
+        const id = typeof r.field === 'string' && kbObPackOf(S.packs, r.field) !== null ? r.field : 'general'
+        pickField(id, typeof r.label === 'string' && r.label !== '' ? r.label : r.org)
+      }
+      const lookFix = () => { const r = S.lookup; S.lookup = 'done'; S.aboutDraft = lookSentence(r); S.describe = true; render(true) }
+      const lookNo = () => { S.lookup = 'done'; S.aboutDraft = ''; S.describe = true; render(true) }
       const pickGoal = (id) => {
         S.goals = [id]; S.customGoal = ''; S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
         S.task = kbObStarterOf(S.lang, pack(), S.goals, '')
@@ -43523,6 +43583,35 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
+        if (S.lookup === null && S.fieldAnswered !== true && canAnswer() && lookAddress() !== '') { S.lookup = 'wait'; Promise.resolve().then(lookUp) }
+        if (S.lookup === 'wait') return add(box, waiting(T('look.wait', { domain: S.lookDomain || lookAddress().split('@').pop() })))
+        if (S.lookup !== null && typeof S.lookup === 'object') {
+          const r = S.lookup
+          const card = h('section', 'kb-ob-found')
+          const row = (k, v) => (typeof v === 'string' && v !== '' ? add(h('div', 'kb-ob-found-row'), h('span', '', T(k)), h('b', '', v)) : null)
+          add(card, row('look.name', r.name), row('look.role', r.role), row('look.org', [r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(', ')), row('look.field', r.label))
+          const hosts = (Array.isArray(r.sources) ? r.sources : []).map((u) => { try { return new URL(u).hostname } catch (e) { return '' } }).filter((x, i, a) => x !== '' && a.indexOf(x) === i)
+          if (hosts.length > 0) add(card, note(T('look.src', { list: hosts.join(', ') })))
+          const yes = primary(T('look.ok'), lookYes)
+          yes.setAttribute('data-ob-first', 'lookup-ok')
+          const fix = second(T('look.fix'), lookFix)
+          fix.setAttribute('data-ob-first', 'lookup-fix')
+          const no = button('kb-ob-link', T('look.no'), lookNo)
+          no.setAttribute('data-ob-first', 'lookup-no')
+          return add(box, card, add(h('div', 'kb-ob-chips'), yes, fix, no))
+        }
+        if (S.understood !== null) {
+          add(box, h('p', 'kb-ob-lead', S.understood.summary))
+          const yes = primary(T('desc.yes'), understoodYes)
+          yes.setAttribute('data-ob-first', 'about-yes')
+          const no = second(T('desc.no'), understoodNo)
+          no.setAttribute('data-ob-first', 'about-no')
+          return add(box, add(h('div', 'kb-ob-chips'), yes, no))
+        }
+        if (S.describe === true && canAnswer()) {
+          add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send' }))
+          return add(box, button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.lookMiss = false; render(true) }))
+        }
         if (S.offer !== null && S.offer !== undefined) {
           const p = kbObPackOf(S.packs, S.offer)
           add(box, h('p', 'kb-ob-lead', T('offer.t', { name: P(p.name) })))
@@ -43535,7 +43624,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         for (const p of S.packs) add(grid, fieldCard(p))
         add(box, grid)
         // one « Skip » a screen: the header's (below), the same place on every question
-        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) })))
+        // « Write my answer »: with a model, a description Kaby says back (above); without one, a few words the packs' keywords may match.
+        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { if (canAnswer()) S.describe = true; else S.ownField = !S.ownField; render(true) })))
         if (S.ownField) add(box, inline('fieldDraft', T('field.own'), T('field.own.ph'), T('cont'), ownField, 60))
         return box
       }
@@ -43658,7 +43748,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const turnOf = (id) => {
         if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
-        if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
+        if (id === 'field') {
+          const dom = S.lookDomain || lookAddress().split('@').pop()
+          const line = S.fieldAnswered ? T('field.s')
+            : S.lookup === 'wait' ? T('look.wait', { domain: dom })
+              : S.lookup !== null && typeof S.lookup === 'object' ? T('look.found')
+                : S.understood !== null ? T('desc.right')
+                  : S.describe === true && canAnswer() ? (S.lookMiss ? T('look.none', { domain: dom }) : T('desc.ask'))
+                    : T('field.s')
+          return { say: [T('field.t'), line], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
+        }
         if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
         return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices }
       }
@@ -44142,7 +44241,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob .kb-ob-back{position:absolute;inset-block-start:max(12px,var(--kb-sat,env(safe-area-inset-top,0px)));inset-inline-start:12px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:22px}.kb-ob .kb-ob-back:hover{background:var(--ob-card)}.kb-ob[dir="rtl"] .kb-ob-back{transform:scaleX(-1)}',
       '.kb-ob-suggested{border-color:var(--ob-ink)}.kb-ob-chip small{font-size:13px;color:var(--ob-ink)}',
       '.kb-ob-inline{display:flex;flex-wrap:wrap;gap:8px}.kb-ob-inline .kb-ob-input{flex:1;min-width:200px}',
-      '.kb-ob-composer{display:flex;flex-direction:column;gap:8px}.kb-ob-composer .kb-ob-send{display:flex;justify-content:flex-end}.kb-ob-area{min-height:96px;padding-block:14px;resize:vertical;font:inherit;line-height:1.45}',
+      '.kb-ob-composer{display:flex;flex-direction:column;gap:8px}.kb-ob-composer .kb-ob-send{display:flex;justify-content:flex-end}.kb-ob-found{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--ob-line);border-radius:14px}.kb-ob-found-row{display:flex;gap:12px;align-items:baseline}.kb-ob-found-row span{min-width:92px;color:var(--ob-sec);font-size:13px}.kb-ob-area{min-height:96px;padding-block:14px;resize:vertical;font:inherit;line-height:1.45}',
       '.kb-ob-input{width:100%;min-height:52px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);font-size:16px}',
       '.kb-ob-check{display:flex;align-items:center;gap:10px;min-height:44px}.kb-ob-check input{width:20px;height:20px;accent-color:var(--ob-solid)}',
       '.kb-ob-lead{font-weight:600}.kb-ob-note{font-size:15px;color:var(--ob-sec)}.kb-ob .kb-ob-bad{color:var(--ob-bad)}.kb-ob .kb-ob-good{color:var(--ob-good)}',

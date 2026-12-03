@@ -383,10 +383,15 @@ eq('on a phone the card\'s buttons (sign in, add a model, save the key) are 44 p
 /* ── 8. Reading the client file ──────────────────────────────────────────── */
 eq('the UI block holds no personal path', /\/Users\//.test(core[1] + ui[1]), false)
 eq('the old wizard is gone: its classes, texts and screens', [/'ob\.(bienvenue|metier|slogan|suivant)/.test(src), /kb-ob-tiles|kb-ob-pv-|kbObPlan\(|kbObPreviewOf|KB_OB_ROWS/.test(src)], [false, false])
+// A key written twice in the table silently takes the second sentence (« Not quite » once showed « Not now »).
+{
+  const keys = [...core[1].slice(core[1].indexOf('const KB_OB_T'), core[1].indexOf('const KB_OB_T') + 200000).matchAll(/^\s{6}'([a-z0-9.]+)': \[/gm)].map((m) => m[1])
+  eq('every sentence of the first run has one key, written once', [keys.length > 50, keys.filter((k, i) => keys.indexOf(k) !== i)], [true, []])
+}
 eq('Arabic is a right-to-left base of the app too', /KB_RTL_BASES = \[[^\]]*'ar'/.test(src), true)
 eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'(\/(?:kybernos-cloud|kybernos-models|kybernos|modeles-locaux|free-llms)[^']*)'/g)].map((m) => m[1]).filter((p, i, a) => a.indexOf(p) === i).sort(),
   ['/kybernos-cloud/disconnect', '/kybernos-cloud/legal', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
-    '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
+    '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/lookup', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
 // The pages it hands over to are named by the id the Settings nav gives them (language-proof), and must be ids that nav knows.
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]
 const known = new Set([...navKeys.matchAll(/(?:'([a-z0-9-]+)'|\b([a-z]+)):\s*'/g)].map((m) => m[1] || m[2]))

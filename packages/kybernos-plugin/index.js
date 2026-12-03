@@ -41,6 +41,7 @@ import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
+import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
@@ -12541,6 +12542,26 @@ function boot(ctx) {
         try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
         sendJson(res, 200, await onboardingSuggest({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input }))
       } }), 'kybernos: route onboarding suggest')
+      // The person typed a work address: Kaby reads what is public about its domain (the home page, two searches through the person's
+      // own search engines) and asks the model once to fill the next steps in (onboarding-lookup.mjs). The screen shows it for the person
+      // to confirm; nothing is saved here. A personal mailbox answers `personal` without reading anything.
+      const onboardingReadPage = onboardingPageReader()
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/lookup', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // It reads the web and spends the person's model quota, so the signed session is needed too.
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const input = onboardingLookupInput(body)
+        if (input === null) return sendJson(res, 400, { ok: false, error: 'address expected' })
+        let selection = null
+        try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+        let web = null
+        try { web = ctx.get('web') } catch (e) { web = null }
+        const search = web !== null && web !== undefined && typeof web.search === 'function' ? (q) => web.search(q) : null
+        sendJson(res, 200, await onboardingLookup({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input, readPage: onboardingReadPage, search }))
+      } }), 'kybernos: route onboarding lookup')
       // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
       const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
       ctx.inject(['systemPrompt'], (scope) => {
