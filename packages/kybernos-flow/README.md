@@ -1,7 +1,8 @@
 # `@local/kybernos-flow`
 
 Two conversation-flow features that used to be engine patches and are now plugin code: an automatic
-"continue" when a turn is cut by the output-token limit, and drag-to-reorder for queued messages.
+"continue" when a turn is cut by the output-token limit, and drag-to-reorder for queued messages. It also
+holds a safety net, the turn-storm breaker (below).
 
 ## What the user sees
 
@@ -12,6 +13,14 @@ Two conversation-flow features that used to be engine patches and are now plugin
   waiting, each row gets a six-dot handle on hover or focus. Drag it, or press Alt+Up / Alt+Down on it. A
   status line ("Reordering unavailable." or "Could not reorder this message.") shows for 3 s on failure.
   No handle is drawn unless the host reports the move as supported.
+
+- **Turn-storm breaker**: no screen. When one session ends 6 turns in a row with an error inside 30 seconds,
+  the plugin clears that session's waiting messages and logs a `[kybernos-flow] turn storm cut` line. Why: the
+  engine's loop gives a failed turn's message back to the queue when the turn dies before its first step and
+  starts the next turn at once, so a failure that never changes is retried without end. On 2026-12-03 three old
+  chats woken by a 30-minute schedule ran 6,791 turns in 17 minutes and the app died of an out-of-memory error.
+  The schedule's next tick wakes the chat again and costs six turns, not thousands. Other sessions and the
+  transcript are not touched. A turn that ends any other way resets the count.
 
 ## Host route
 
@@ -28,7 +37,8 @@ Two conversation-flow features that used to be engine patches and are now plugin
 ## Files, settings, environment
 
 No file read or written, no setting; per-session counters live in memory. Env: `KYBERNOS_AUTO_CONTINUE_MAX`,
-read at each turn end (default 3; `0`, a negative or a non-numeric value disables it). The client reads
+read at each turn end (default 3; `0`, a negative or a non-numeric value disables it), and
+`KYBERNOS_TURN_STORM_MAX` (default 6; same rule for « off »). The client reads
 `localStorage['dsh.sessions.current']` as a fallback to find the current session id.
 
 ## DSH seams and network
@@ -37,6 +47,10 @@ read at each turn end (default 3; `0`, a negative or a non-numeric value disable
   service `agents` (read lazily with `ctx.get`), then `agent.followup(message)`. Nothing is injected if
   `agent.inbox.hasPending` is true, and the counter resets on any other turn end or user message. The message
   is built by hand in the shape of `createUserMessage`; no `@deepseek-ai/*` import.
+- Turn-storm breaker: `session/event` (`turn/end` with `reason.kind: 'error'`), `agent/disposed`, service `agents`
+  (lazily), then `agent.inbox.clear()`, which the engine documents as « durably cancel all pending input » and
+  which stops a failed turn from handing its claim back. Tested against the real `ReactLoopInbox`:
+  `node packages/kybernos-flow/test-turn-storm.mjs --engine <…/dsh-agent-loop/lib/index.js>`.
 - Queue move: `webServer` and `agent.inbox.mutate(target, start, deleteCount, inserted, false)`. That method
   is internal to the engine and not part of the public inbox contract: a runtime canary (method present,
   arity 5, `nextTurn` and `nextStep` arrays) turns the route into 501 if the engine changes it. The comments
