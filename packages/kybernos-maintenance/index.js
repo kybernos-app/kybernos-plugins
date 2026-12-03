@@ -25,6 +25,7 @@ import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { auditerSurfaces } from './surfaces.mjs'
+import { writeGuard } from './session-guard.mjs'
 import { stableRoot, traiterStable } from './stable-update.mjs'
 import { lireVersion } from './version.mjs'
 import { manifesteDuCatalogue, manquants, nomsVoulus } from './voulus.mjs'
@@ -488,6 +489,11 @@ export function apply (ctx) {
     // The one-click update of a PROMOTED copy (the owner's own app): GET says what this copy is, POST starts `stable.mjs promote` detached (see stable-update.mjs).
     webServer.register({ kind: 'exact', path: '/kybernos-maintenance/stable', handler: async (req, res) => {
       if (!origineOK(req)) { res.writeHead(403); res.end(); return }
+      // The POST replaces the code the app runs and restarts it: the right Origin is not enough (any local program can send one), it also needs DSH's signed session (session-guard.mjs, the terminal's rule).
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const refus = writeGuard(req)
+        if (refus !== null) { envoyer(res, refus.status, { ok: false, error: refus.error }); return }
+      }
       try {
         let corps = null
         if (req.method === 'POST') {

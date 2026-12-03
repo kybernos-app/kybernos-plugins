@@ -81,8 +81,9 @@ The account menu, the card at launch and the *Update available* dialog share `wi
   (`stable-update.mjs`: how far behind, the latest subjects) and `POST` starts `stable-promote-run.mjs`, DETACHED so that it outlives the
   restart it causes: `stable.mjs promote --apply --no-gate` (the tests ran when the version was merged into `dev`, and take minutes: not under
   a click), never `--force`. A chat that is running makes the promote refuse; the page says so (*busy*) and nothing is cut. The answer is left
-  in `<root>/app-promote.json` (output in `app-promote.log`, both 0600) and read again once the app is back. Same-origin only, writes need
-  `Origin` and `confirm: true`, and the route is a no-op on any tree that is not a promoted copy.
+  in `<root>/app-promote.json` (output in `app-promote.log`, both 0600) and read again once the app is back. The POST needs the right `Origin`,
+  DSH's signed session (`session-guard.mjs`, the terminal's rule: a local program that only sends an Origin is refused, `test-write-guard.mjs`) and `confirm: true`;
+  on any tree that is not a promoted copy it starts nothing (`not-promoted`).
 - **A development checkout** (a git working tree that is not a promoted copy): no button can update it from here, it is
   updated with git. The dialog says so in one sentence; `git pull` and the lifecycle command are kept folded under *For developers*,
   and the only button is *Close*.
