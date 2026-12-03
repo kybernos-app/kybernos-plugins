@@ -1,0 +1,110 @@
+// The update of a PROMOTED copy: the host half of the « Update and restart » button on the owner's own app.
+//
+// The app a developer uses does not load the checkout they edit: it runs `~/.kybernos-stable/versions/<commit>`, a clone of the repository, put there by
+// `scripts/stable.mjs promote` (take the newest `dev`, save the data, switch the profile, restart, go back if the app does not answer). A clone is a git working tree, so the
+// Suite's signed-archive update refuses it on purpose; what it needs is that same promote. This module says whether THIS install is such a copy, what is new in `dev`,
+// and starts the promote from the page: detached (the restart kills the app that started it), with a result file the page reads again once the app is back.
+//
+// Never `--force`: a chat that is running is never cut by a click. Never a shell: the runner and the arguments are fixed. Every read answers null, never throws.
+import { execFile, spawn } from 'node:child_process'
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const RESULTAT = 'app-promote.json'
+const RUNNER = fileURLToPath(new URL('./stable-promote-run.mjs', import.meta.url))
+
+/** The root stable.mjs uses: `KB_STABLE_ROOT`, else `~/.kybernos-stable`. */
+export const stableRoot = (env = process.env, home = homedir()) => (typeof env.KB_STABLE_ROOT === 'string' && env.KB_STABLE_ROOT !== '' ? resolve(env.KB_STABLE_ROOT) : join(home, '.kybernos-stable'))
+
+const defauts = {
+  lire: (chemin) => readFileSync(chemin, 'utf8'),
+  vrai: (chemin) => realpathSync(chemin),
+  git: (dir, args) => new Promise((resolu, rejete) => { execFile('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 10000, maxBuffer: 1 << 20 }, (e, sortie) => (e ? rejete(e) : resolu(sortie))) }),
+  vivant: (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e !== null && e.code === 'EPERM' } },
+  maintenant: () => Date.now(),
+  lancer: (cmd, args, opts) => { spawn(cmd, args, opts).unref() }
+}
+const avec = (d) => ({ ...defauts, ...(d || {}) })
+
+/**
+ * Is this install a promoted copy, and where does it stand? `racine` = the folder this plugin runs from. Null when it is not a promoted copy or anything cannot be read.
+ * @returns {Promise<null | { promoted: true, courant: string, dev: string, retard: number, nouveautes: string[] }>}
+ */
+export async function lireCopiePromue ({ root, racine }, dep) {
+  const d = avec(dep)
+  try {
+    const vrai = d.vrai(racine)
+    if (!vrai.startsWith(d.vrai(root) + sep + 'versions' + sep)) return null
+    const etat = JSON.parse(d.lire(join(root, 'state.json')))
+    if (etat === null || typeof etat !== 'object' || typeof etat.current !== 'string' || etat.current === '') return null
+    const courant = basename(vrai)
+    // The clone points back to the tree it was made from through `origin`: that is where `dev` moves.
+    const source = (await d.git(vrai, ['config', 'remote.origin.url'])).trim()
+    const dev = (await d.git(source, ['rev-parse', '--short=12', 'dev'])).trim()
+    const retard = Number.parseInt((await d.git(source, ['rev-list', '--count', courant + '..dev'])).trim(), 10)
+    if (dev === '' || !Number.isInteger(retard) || retard < 0) return null
+    const sujets = retard === 0 ? '' : await d.git(source, ['log', '--no-merges', '--format=%s', courant + '..dev'])
+    return { promoted: true, courant, dev, retard, nouveautes: sujets.split('\n').filter(Boolean).slice(0, 5).map((s) => s.slice(0, 90)) }
+  } catch (e) { return null }
+}
+
+/** The last run, from its file. A « running » whose process is gone did not finish: it is told as interrupted. */
+export function dernierRun (root, dep) {
+  const d = avec(dep)
+  let j = null
+  try { j = JSON.parse(d.lire(join(root, RESULTAT))) } catch (e) { return null }
+  if (j === null || typeof j !== 'object' || typeof j.state !== 'string') return null
+  if (j.state === 'running' && Number.isInteger(j.pid) && d.vivant(j.pid) !== true) return { ...j, state: 'failed', why: 'interrupted' }
+  return j
+}
+
+const ecrireRun = (root, objet) => {
+  mkdirSync(root, { recursive: true })
+  const fichier = join(root, RESULTAT)
+  const tmp = fichier + '.tmp-' + process.pid
+  writeFileSync(tmp, JSON.stringify(objet) + '\n', { mode: 0o600 })
+  renameSync(tmp, fichier)
+}
+
+/**
+ * Starts the promote. The « running » file is written first (the page's first look already sees it), then the runner is launched detached with fixed arguments:
+ * this plugin's runner, the root, THIS version's `stable.mjs`, the port of the page.
+ * @returns {Promise<{ ok: true, startedAt: number, from: string, to: string } | { ok: false, error: 'not-promoted' | 'up-to-date' | 'already-running' | 'launch-failed' }>}
+ */
+export async function demarrerMiseAJour ({ root, racine, port }, dep) {
+  const d = avec(dep)
+  const copie = await lireCopiePromue({ root, racine }, dep)
+  if (copie === null) return { ok: false, error: 'not-promoted' }
+  const avant = dernierRun(root, dep)
+  if (avant !== null && avant.state === 'running') return { ok: false, error: 'already-running' }
+  if (copie.retard < 1) return { ok: false, error: 'up-to-date' }
+  const startedAt = d.maintenant()
+  try {
+    ecrireRun(root, { state: 'running', pid: null, startedAt, from: copie.courant, to: copie.dev })
+    d.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), String(port)], { detached: true, stdio: 'ignore', env: process.env })
+  } catch (e) {
+    try { rmSync(join(root, RESULTAT), { force: true }) } catch (x) { /* nothing to take back */ }
+    return { ok: false, error: 'launch-failed' }
+  }
+  return { ok: true, startedAt, from: copie.courant, to: copie.dev }
+}
+
+/**
+ * The route, without the HTTP: `{ method, origin, corps, root, racine, port }` → `{ status, body }`. The caller has already checked the Origin is local (origineOK);
+ * a write also needs one to be present at all, and the boolean `confirm: true`.
+ */
+export async function traiterStable ({ method, origin, corps, root, racine, port }, dep) {
+  if (method === 'GET') {
+    const copie = await lireCopiePromue({ root, racine }, dep)
+    return copie === null ? { status: 200, body: { ok: true, promoted: false } } : { status: 200, body: { ok: true, ...copie, run: dernierRun(root, dep) } }
+  }
+  if (method !== 'POST') return { status: 405, body: { ok: false, error: 'method-not-allowed' } }
+  if (typeof origin !== 'string' || origin === '') return { status: 403, body: { ok: false, error: 'origin required' } }
+  if (corps === null || typeof corps !== 'object' || corps.confirm !== true) return { status: 400, body: { ok: false, error: 'confirmation-required' } }
+  const r = await demarrerMiseAJour({ root, racine, port }, dep)
+  if (r.ok === true) return { status: 202, body: { ok: true, startedAt: r.startedAt, from: r.from, to: r.to } }
+  return { status: r.error === 'launch-failed' ? 500 : 409, body: { ok: false, error: r.error } }
+}
+

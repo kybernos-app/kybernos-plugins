@@ -768,7 +768,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     const lsSet = (k, v) => { try { window.localStorage.setItem(k, v) } catch (e) { /* storage blocked: the card will come back */ } }
     const upd = { info: null, last: 0, busy: false, cardUp: false }
 
-    const updLabel = (p) => (p.kind === 'ordinateur' ? kt('Ton ordinateur cloud', 'Your cloud computer') : (p.kind === 'kybernos' ? 'Kybernos ' : kt('Moteur ', 'Engine ')) + p.cible)
+    const updLabel = (p) => (p.kind === 'ordinateur' ? kt('Ton ordinateur cloud', 'Your cloud computer') : p.kind === 'promue' ? kt('Ta copie de Kybernos', 'Your copy of Kybernos') : (p.kind === 'kybernos' ? 'Kybernos ' : kt('Moteur ', 'Engine ')) + p.cible)
     // The signal for the menu and the dot on the card: a SKIPPED version disappears (unless
     // it is required); a postponed version ("Later") stays flagged —
     // this is the reminder that never goes away.
@@ -811,13 +811,35 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         ordinateur: { available: pret, updating: ord.updating === true, supported: ord.supported === true, error: typeof ord.error === 'string' ? ord.error : null }
       }
     }
+    /** Pure. On a PROMOTED copy (the app a developer uses: a clone under ~/.kybernos-stable/versions/, put there by `stable.mjs promote`) the Suite's signed release can never be installed
+     *  (a git working tree is updated with git), so announcing it would be a reminder that never goes away. What the copy lacks is whatever `dev` holds beyond it: that is announced instead,
+     *  and the host starts the promote (stable-update.mjs). An engine fix is kept: it has its own button. `st` = the answer of GET /kybernos-maintenance/stable; anything that is not a
+     *  promoted copy's answer leaves the host's own answer untouched. */
+    const fusionnerPromue = (info, st) => {
+      if (info === null || typeof info !== 'object' || st === null || typeof st !== 'object' || st.ok !== true || st.promoted !== true) return info
+      const p = info.pending !== null && info.pending !== undefined ? info.pending : null
+      if (p !== null && p.kind !== 'kybernos') return { ...info, stable: st }
+      const retard = Number.isInteger(st.retard) ? st.retard : 0
+      return { ...info, stable: st, pending: retard > 0 ? { kind: 'promue', cible: String(st.dev).slice(0, 7), installee: String(st.courant).slice(0, 7), requis: false, note: '', retard } : null }
+    }
+    /** The host's answer for THIS install (`promoted: false` when it is not a promoted copy). Null when it says nothing usable. `appel` is fetch (a seam for the tests). */
+    const stableFetch = async (appel) => {
+      try {
+        const r = await (appel || fetch)('/kybernos-maintenance/stable', { cache: 'no-store' })
+        if (r.ok !== true) return null
+        const o = await r.json()
+        return o !== null && typeof o === 'object' && o.ok === true ? o : null
+      } catch (e) { return null }
+    }
     /** Which way this install is updated. Pure.
      *  'suite' the Suite downloads, installs and restarts from here (one click) · 'heberge' a server or container: rebuild the instance ·
-     *  'archive' an unpacked archive: ./kybernos-update · 'git' a development checkout · 'moteur' the DSH engine · 'ordinateur' a cloud computer (the platform moves it, one button) · null nothing pending. */
+     *  'archive' an unpacked archive: ./kybernos-update · 'git' a development checkout · 'promu' a promoted copy of it (the host promotes the newest dev, one button) · 'moteur' the DSH engine ·
+     *  'ordinateur' a cloud computer (the platform moves it, one button) · null nothing pending. */
     const modeMiseAJour = (info) => {
       const p = info !== null && typeof info === 'object' && info.pending !== null && info.pending !== undefined ? info.pending : null
       if (p === null) return null
       if (p.kind === 'ordinateur') return 'ordinateur'
+      if (p.kind === 'promue') return 'promu'
       const pk = info.pack || {}
       // A server or container is rebuilt whatever is stale in it, the engine included: a terminal command has no place there.
       if (pk.heberge === true) return 'heberge'
@@ -840,7 +862,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (s.ok === true) { const sj = await s.json(); info = fusionnerSigne(j, sj !== null && typeof sj === 'object' ? sj.distant : null) }
       } catch (e) { /* the hub is optional here */ }
       // On a cloud computer the platform's own answer replaces both (see fusionnerOrdinateur): the cloud plugin says whether this is one.
-      return fusionnerOrdinateur(info, await ordinateurFetch())
+      return fusionnerPromue(fusionnerOrdinateur(info, await ordinateurFetch()), await stableFetch())
     }
     /** The cloud plugin's answer for THIS machine (`applicable: false` off a cloud computer). Null when the plugin is not there or says nothing usable. `appel` is fetch (a seam for the tests). */
     const ordinateurFetch = async (appel) => {
@@ -890,6 +912,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-row span:first-child{color:var(--dsw-alias-label-secondary)}',
         '.kbmu-row b{font-variant-numeric:tabular-nums;font-weight:600;text-align:end}',
         '.kbmu-note{margin:12px 0 0;color:var(--dsw-alias-label-secondary)}',
+        '.kbmu-new{margin:6px 0 0;padding:0 0 0 18px;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-new li{margin:0 0 3px}.kbmu-more{margin:4px 0 0;padding-inline-start:18px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
         // The progress bar: native element, amber like the update dot; hidden until the click.
         '.kbmu-bar{display:block;appearance:none;-webkit-appearance:none;width:100%;height:6px;margin:14px 0 0;border:none;border-radius:99px;overflow:hidden;background:var(--dsw-alias-interactive-bg-hover);color:#f5a524}',
         '.kbmu-bar[hidden]{display:none}.kbmu-bar::-webkit-progress-bar{background:var(--dsw-alias-interactive-bg-hover)}',
@@ -1026,6 +1049,81 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       }
     }
 
+    /** The words of a promoted copy's update, in plain language: what is happening, never a code. */
+    const motPromu = (cas, code) => {
+      if (cas === 'encours') return kt('Mise à jour en cours : l’appli redémarre toute seule, ça prend une ou deux minutes. Cette page se recharge ensuite toute seule.', 'Updating: the app restarts by itself, which takes a minute or two. This page then reloads by itself.')
+      if (cas === 'fini') return '✓ ' + kt('Ta copie est à jour. L’appli a redémarré : la page se recharge toute seule.', 'Your copy is up to date. The app restarted: the page reloads by itself.')
+      if (cas === 'manuel') return '✓ ' + kt('La nouvelle version est en place. Redémarre l’appli pour la charger.', 'The new version is in place. Restart the app to finish.')
+      if (cas === 'occupe') return kt('Des conversations sont en cours. Attends qu’elles se terminent, puis réessaie.', 'Some chats are running. Wait for them to finish, then try again.')
+      if (cas === 'echec') return kt('La mise à jour n’a pas abouti, et ton appli est comme avant. Réessaie dans un instant.', 'The update did not complete and your app is as it was. Try again in a moment.')
+      if (cas === 'perdu') return kt('L’appli n’est pas revenue. Recharge la page ; si elle ne répond pas, relance Kybernos.', 'The app did not come back. Reload the page; if it does not answer, restart Kybernos.')
+      if (code === 'already-running') return kt('Une mise à jour est déjà en cours : patiente une minute ou deux.', 'An update is already running: give it a minute or two.')
+      if (code === 'up-to-date') return kt('Cette copie est déjà à jour.', 'This copy is already up to date.')
+      if (code === 'not-promoted') return kt('Cette copie ne peut pas se mettre à jour d’ici.', 'This copy cannot be updated from here.')
+      return kt('La mise à jour n’a pas pu démarrer. Réessaie dans un instant.', 'The update could not start. Try again in a moment.')
+    }
+    /** The click of « Update and restart » on a PROMOTED copy: asks the host to promote the newest dev, then follows its result file through the restart and reloads the page once the
+     *  run is done. The app goes away while it restarts: an unanswered poll is expected, not an error (ten minutes, then the person is told). The host never cuts a running chat: it
+     *  refuses, and the dialog says so. `d` = the seams of the tests (fetch, the pause, the clock, the reload) and `barre`. Resolves true when the page was reloaded. */
+    const updPromuRun = async (btn, statut, fin, d) => {
+      const dep = Object.assign({
+        appel: (...a) => fetch(...a),
+        pause: (ms) => new Promise((r) => setTimeout(r, ms)),
+        maintenant: () => Date.now(),
+        recharger: () => { try { window.location.reload() } catch (e) { /* no window */ } },
+        barre: null
+      }, d || {})
+      const libelle = btn.textContent
+      const barre = (visible) => {
+        const b = dep.barre
+        if (b === null || b === undefined) return
+        b.removeAttribute('value')
+        if (visible === true) b.removeAttribute('hidden'); else b.setAttribute('hidden', '')
+      }
+      const rendre = () => { btn.disabled = false; btn.textContent = libelle; barre(false) }
+      btn.disabled = true
+      btn.textContent = kt('Mise à jour…', 'Updating…')
+      statut.textContent = kt('Démarrage…', 'Starting…')
+      let r = null
+      try {
+        const x = await dep.appel('/kybernos-maintenance/stable', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
+        r = await x.json().catch(() => null)
+      } catch (e) { r = null }
+      if (r === null || typeof r !== 'object' || r.ok !== true) {
+        statut.textContent = motPromu('refus', r !== null && typeof r === 'object' && typeof r.error === 'string' ? r.error : '')
+        rendre()
+        return false
+      }
+      barre(true)
+      statut.textContent = motPromu('encours')
+      const debut = dep.maintenant()
+      for (;;) {
+        await dep.pause(3000)
+        let o = null
+        try { const x = await dep.appel('/kybernos-maintenance/stable', { cache: 'no-store' }); o = x.ok === true ? await x.json() : null } catch (e) { o = null }
+        if (o === null || typeof o !== 'object' || o.ok !== true) {
+          if (dep.maintenant() - debut > 600000) { statut.textContent = motPromu('perdu'); rendre(); return false }
+          continue
+        }
+        // The file of an EARLIER run is still there until this one writes its own: only a run that started with this click counts.
+        const run = o.run
+        if (run === null || run === undefined || typeof run.startedAt !== 'number' || run.startedAt < r.startedAt || run.state === 'running') continue
+        if (run.state === 'done') {
+          fin()
+          barre(false)
+          try { window.__kbUpdate = null; window.dispatchEvent(new Event('kybernos:update')) } catch (e) { /* no window */ }
+          if (run.why === 'restart-needed') { statut.textContent = motPromu('manuel'); return false }
+          statut.textContent = motPromu('fini')
+          await dep.pause(1500)
+          dep.recharger()
+          return true
+        }
+        statut.textContent = motPromu(run.why === 'busy' ? 'occupe' : 'echec')
+        rendre()
+        return false
+      }
+    }
+
     /** The words of the cloud computer's update, in plain language: what is happening, never a code. `refus` = the closed code the cloud plugin answered. */
     const motOrdinateur = (etat, code) => {
       if (etat === 'demarrage') return kt('Démarrage…', 'Starting…')
@@ -1120,8 +1218,11 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           : (o.updating === true ? kt('mise à jour en cours…', 'updating…') : (o.error !== null ? kt('vérification impossible pour l’instant', 'cannot check right now') : kt('à jour', 'up to date'))))
       } else if (info !== null) {
         const pk = info.pack || {}
-        row('Kybernos', pk.installee === null || pk.installee === undefined ? kt('inconnue', 'unknown')
-          : (pk.disponible === true ? pk.installee + '  →  ' + pk.latest : pk.installee + (pk.joignable === true ? ' · ' + kt('à jour', 'up to date') : ' · ' + kt('dépôt injoignable', 'repository unreachable'))))
+        if (p !== null && p.kind === 'promue') row(kt('Cette copie', 'This copy'), p.installee + '  →  ' + p.cible + ' · ' + p.retard + ' ' + (p.retard === 1 ? kt('changement', 'change') : kt('changements', 'changes')))
+        else {
+          row('Kybernos', pk.installee === null || pk.installee === undefined ? kt('inconnue', 'unknown')
+            : (pk.disponible === true ? pk.installee + '  →  ' + pk.latest : pk.installee + (pk.joignable === true ? ' · ' + kt('à jour', 'up to date') : ' · ' + kt('dépôt injoignable', 'repository unreachable'))))
+        }
         const m = info.moteur || {}
         const mv = m.installee === null || m.installee === undefined || m.installee === 'unknown' ? kt('inconnu', 'unknown')
           : (m.cible ? m.installee + '  →  ' + m.cible : m.installee + (m.latest && m.latest !== m.installee ? ' · ' + kt('plus récente publiée : ', 'latest published: ') + m.latest : ' · ' + kt('à jour', 'up to date')))
@@ -1133,6 +1234,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       let viaMoteur = false
       let viaOrdinateur = false
       let viaGit = false
+      let viaPromu = false
       let statutMaj = null
       let barreMaj = null
       if (p !== null) {
@@ -1165,6 +1267,27 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
             'Your cloud computer restarts on the new version. Your chats, files and settings are kept. It takes about a minute, then this page reloads by itself.')))
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
+        } else if (mode === 'promu') {
+          // The owner's own app: a promoted clone. One button promotes the newest dev (the host runs stable.mjs, detached: it saves the data, switches, restarts, goes back if the app
+          // does not answer). Who is waiting is said; the command stays folded for a developer.
+          viaPromu = true
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Ta copie de Kybernos tourne sur une version enregistrée du code. Kybernos prend la dernière, enregistre tes données et tes réglages, bascule puis redémarre toute seule. Si quelque chose échoue, tout revient à l’état d’avant. Les conversations en cours doivent être terminées.',
+            'Your copy of Kybernos runs a saved version of the code. Kybernos takes the latest, saves your data and settings, switches over and restarts by itself. If anything fails, everything goes back to how it was. Running chats must be finished first.')))
+          const quoi = info.stable !== undefined && info.stable !== null && Array.isArray(info.stable.nouveautes) ? info.stable.nouveautes : []
+          if (quoi.length > 0) {
+            dlg.appendChild(upEl('p', 'kbmu-note', kt('Les nouveautés', 'What’s new')))
+            const liste = upEl('ul', 'kbmu-new')
+            for (const sujet of quoi) liste.appendChild(upEl('li', null, String(sujet)))
+            dlg.appendChild(liste)
+            if (p.retard > quoi.length) dlg.appendChild(upEl('p', 'kbmu-more', kt('… et ' + (p.retard - quoi.length) + ' autres', '… and ' + (p.retard - quoi.length) + ' more')))
+          }
+          barreMaj = progression(); dlg.appendChild(barreMaj)
+          statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
+          dlg.appendChild(statutMaj)
+          const dev = upEl('details', 'kbmu-dev')
+          dev.appendChild(upEl('summary', null, kt('Pour les développeurs', 'For developers')))
+          dev.appendChild(cmdLine('node scripts/stable.mjs promote --apply'))
+          dlg.appendChild(dev)
         } else if (mode === 'heberge') {
           // A server or container deployment is rebuilt. Replacing files in a running container would be lost at the next redeploy.
           dlg.appendChild(upEl('p', 'kbmu-note', kt('Cette instance tourne sur un serveur ou dans un conteneur (Coolify, Docker…). Elle ne se met pas à jour sur place : elle se reconstruit.', 'This instance runs on a server or in a container (Coolify, Docker…). It is not updated in place: it is rebuilt.')))
@@ -1205,8 +1328,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         } else {
           step(kt('Dans un terminal, depuis le dépôt :', 'In a terminal, from the repository:'), 'node scripts/dsh-lifecycle.mjs upgrade')
         }
-        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
-        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true) dlg.appendChild(steps)
+        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
+        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true) dlg.appendChild(steps)
       } else if (info !== null && info.checkedAt) {
         let quand = ''
         try { quand = new Date(info.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { quand = '' }
@@ -1234,14 +1357,14 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         const go = upBtn(kt('Mettre à jour mon ordinateur cloud', 'Update my cloud computer'), 'kbmu-b main', () => { if (fini === true) close(); else void updOrdinateurRun(go, statutMaj, fin) })
         go.setAttribute('data-kb', 'upd-go')
         foot.appendChild(go)
-      } else if (viaSuite === true || viaMoteur === true) {
+      } else if (viaSuite === true || viaMoteur === true || viaPromu === true) {
         // Once installed the dialog has nothing left to postpone or skip: only "Close" stays.
         const fin = () => {
           foot.querySelectorAll('.kbmu-b').forEach((b) => { if (b !== go) b.remove() })
           go.textContent = kt('Fermer', 'Close'); go.disabled = false; go.removeAttribute('data-kb'); go.onclick = close
         }
         const go = upBtn(viaMoteur === true ? kt('Corriger automatiquement', 'Fix automatically') : kt('Mettre à jour et redémarrer', 'Update and restart'), 'kbmu-b main',
-          () => { void updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj }) })
+          () => { void (viaPromu === true ? updPromuRun(go, statutMaj, fin, { barre: barreMaj }) : updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj })) })
         go.setAttribute('data-kb', 'upd-go')
         foot.appendChild(go)
       } else if (p !== null && p.kind === 'kybernos' && viaGit !== true && info.pack && info.pack.depot) {
@@ -1271,9 +1394,11 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       card.setAttribute('role', 'status')
       const head = upEl('div', 'kbmu-head'); head.appendChild(upEl('span', 'kbmu-dot')); head.appendChild(document.createTextNode(kt('Mise à jour disponible', 'Update available')))
       card.appendChild(head)
-      card.appendChild(upEl('p', 'kbmu-sub', p.kind === 'ordinateur' ? kt('Une version plus récente de ton ordinateur cloud est prête.', 'A newer version of your cloud computer is ready.') : updLabel(p) + ' — ' + kt('tu as ', 'you have ') + p.installee + '.'))
+      card.appendChild(upEl('p', 'kbmu-sub', p.kind === 'ordinateur' ? kt('Une version plus récente de ton ordinateur cloud est prête.', 'A newer version of your cloud computer is ready.')
+        : p.kind === 'promue' ? (p.retard === 1 ? kt('1 changement est prêt.', '1 change is ready.') : kt(p.retard + ' changements sont prêts.', p.retard + ' changes are ready.'))
+          : updLabel(p) + ' — ' + kt('tu as ', 'you have ') + p.installee + '.'))
       const acts = upEl('div', 'kbmu-actions')
-      acts.appendChild(upBtn(['suite', 'moteur', 'ordinateur'].indexOf(modeMiseAJour(info)) !== -1 ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))
+      acts.appendChild(upBtn(['suite', 'moteur', 'ordinateur', 'promu'].indexOf(modeMiseAJour(info)) !== -1 ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))
       if (p.requis !== true) acts.appendChild(upBtn(kt('Plus tard', 'Later'), 'kbmu-b', () => { lsSet(KB_UPD_SNOOZE, JSON.stringify({ cible: p.cible, until: Date.now() + 24 * 3600 * 1000 })); updCloseCard() }))
       card.appendChild(acts)
       document.body.appendChild(card)
@@ -1318,7 +1443,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Update detection: never blocks startup.
         try { updBoot() } catch (e) { try { console.warn('[kybernos-maintenance] update detection unavailable', e) } catch (e2) { /* console */ } }
       },
-      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
+      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, fusionnerPromue, stableFetch, updPromuRun, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
     }
   }
 })

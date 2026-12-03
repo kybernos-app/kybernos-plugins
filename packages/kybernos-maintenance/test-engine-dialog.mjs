@@ -45,7 +45,7 @@ assert.equal(typeof T.motMaj, 'function', 'motMaj is exposed to the tests')
   assert.ok(/viaMoteur === true \? kt\('Corriger automatiquement', 'Fix automatically'\)/.test(SOURCE), 'the primary button says what it does')
   assert.ok(/updRun\(go, statutMaj, fin, viaMoteur === true \? p\.cible : undefined, \{ barre: barreMaj \}\)/.test(SOURCE), 'the target is the one the host announced (p.cible), not typed anywhere')
   assert.ok(/upEl\('details', 'kbmu-dev'\)/.test(SOURCE) && /Pour les développeurs/.test(SOURCE), 'the terminal command is kept, folded, for developers')
-  assert.ok(/if \(viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true\) dlg\.appendChild\(steps\)/.test(SOURCE), 'the numbered terminal steps are not shown on the automatic path')
+  assert.ok(/if \(viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true\) dlg\.appendChild\(steps\)/.test(SOURCE), 'the numbered terminal steps are not shown on the automatic path')
   assert.ok(/motMaj\(\{ etat: 'relance', version: t\.version, moteur: t\.moteur === true \}\)/.test(SOURCE), 'the restart message keeps the engine flag')
   ok('the dialog: one automatic button, the command folded for developers, same polling and restart as the Suite update')
 }

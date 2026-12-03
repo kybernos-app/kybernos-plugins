@@ -180,6 +180,41 @@ check('the count of entries that did not start is the last one said', () => {
   assert.equal(notActivated('all fine'), 0)
 })
 
+// The runner of the one-click update (packages/kybernos-maintenance): the same promote, started the way the app starts it, with the answer left in a file.
+rmSync(root, { recursive: true, force: true })
+put(join(profile, 'package.json'), pkgText)
+put(join(profile, 'pnpm-lock.yaml'), lockText)
+for (const [path, target] of [[join(profile, 'node_modules', '@local', 'alpha'), join(tree, 'packages', 'alpha')], [join(profile, 'node_modules', 'extra'), '../../../../source/packages/maison/extra']]) {
+  rmSync(path)
+  symlinkSync(target, path)
+}
+const runner = join(here, '..', 'packages', 'kybernos-maintenance', 'stable-promote-run.mjs')
+const result = () => JSON.parse(readFileSync(join(root, 'app-promote.json'), 'utf8'))
+const click = () => spawnSync('node', [runner, root, join(here, 'stable.mjs'), '1'], { encoding: 'utf8', env: environment })
+// A chat that is running when the click arrives: the answer says « busy », nothing is switched, and the chat is not cut.
+rmSync(join(sandbox, 'asked'), { force: true })
+writeFileSync(join(sandbox, 'asked'), 'x')
+click()
+check('a click while a chat runs leaves « busy », and the app untouched', () => {
+  assert.equal(result().state, 'failed')
+  assert.equal(result().why, 'busy')
+  assert.equal(existsSync(current), false)
+  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), pkgText)
+})
+click()
+check('a click with nothing running switches the version and says what is left to do', () => {
+  const answer = result()
+  assert.equal(answer.state, 'done')
+  assert.equal(answer.code, 0)
+  assert.equal(answer.why, 'restart-needed')
+  assert.equal(typeof answer.finishedAt, 'number')
+  assert.equal(readlinkSync(current), join(root, 'versions', second))
+  assert.equal(loads(), 'two')
+  assert.equal(readFileSync(join(root, 'app-promote.log'), 'utf8').length > 0, true)
+  assert.equal(lstatSync(join(root, 'app-promote.log')).mode & 0o077, 0)
+  assert.equal(lstatSync(join(root, 'app-promote.json')).mode & 0o077, 0)
+})
+
 rmSync(sandbox, { recursive: true, force: true })
 console.log('\nSTABLE APP — ' + passed + ' checks passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)
