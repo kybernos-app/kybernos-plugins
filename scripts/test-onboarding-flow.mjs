@@ -1,7 +1,6 @@
 // The first run, played end to end on a real DOM against a stand-in host: the KB-OB-CORE and KB-OB-UI blocks of
-// packages/kybernos-plugin/client.js run as they are. It holds the promises the screen makes: nothing is installed before the tap on the
-// first task (or « Continue »), a switched-off item is never installed, a failed one is named and can be tried again, automations are created
-// switched off and asking, a replay installs nothing twice, a model is never faked, and the first screen signs a person in without a code to
+// packages/kybernos-plugin/client.js run as they are. It holds the promises the screen makes: nothing is installed before the first request is
+// sent (or « Continue »), the kit is added without being shown and never holds an automation, what fails to install does not stop the run, a replay installs nothing twice, a model is never faked, and the first screen signs a person in without a code to
 // copy. Needs jsdom (KYBERNOS_JSDOM=<path of its entry> when it is not resolvable); SKIPPED otherwise.
 // Usage: node scripts/test-onboarding-flow.mjs   (exit 0 = everything passes)
 import { readFileSync, existsSync } from 'node:fs'
@@ -101,58 +100,50 @@ const run = async (opts = {}) => {
   await settle()
   const field = async (id) => { await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
   const goal = async () => { await click($('button.kb-ob-goal')) }
-  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, looks, close: () => wizard.close() }
+  // The first request: the first idea put in the free field, then sent.
+  const first = async () => { await click($('[data-ob-idea]')); await click($('[data-ob-first="send"]')) }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, first, looks, close: () => wizard.close() }
 }
 
-/* ── 1. A first run signed in: nothing installed before the tap, a switched-off row stays out ── */
+/* ── 1. A first run signed in: no kit on screen, a free first request, the skills and team added at the send, never an automation ── */
 {
   const r = await run({ ready: 'cloud' })
   eq('someone already set up gets no splash and starts on the field', [r.S.splash, r.S.history], [false, ['field']])
   eq('ten fields of work are offered, read from the packs', r.$$('.kb-ob-fields [data-pack]').length, 10)
-  eq('on the first step the phone Back is not the first run\u2019s', r.$('.kb-ob').hasAttribute('data-kb-ob-back'), false)
+  eq('on the first step the phone Back is not the first run’s', r.$('.kb-ob').hasAttribute('data-kb-ob-back'), false)
   await r.field('edu')
   await r.goal()
-  eq('two taps reach the kit', r.S.history, ['field', 'goal', 'kit'])
+  eq('two taps reach the first request', r.S.history, ['field', 'goal', 'kit'])
   eq('further on it is, to step back', r.$('.kb-ob').hasAttribute('data-kb-ob-back'), true)
-  eq('nothing is installed while the kit is only shown', r.installs().length, 0)
-  eq('nothing is saved as finished while the kit is only shown', r.posted.filter((p) => p.action === 'complete').length, 0)
-  await r.click(r.byText(r.T('kit.see')))
-  const switches = r.$$('button[role="switch"]')
-  eq('one switch per item, all on', [switches.length > 1, switches.every((s) => s.getAttribute('aria-checked') === 'true')], [true, true])
-  const offName = switches[0].getAttribute('aria-label')
-  await r.click(switches[0])
-  eq('opening the list and switching one off installs nothing', r.installs().length, 0)
-  await r.click(r.$('[data-ob-first="run"]'))
+  eq('the kit is not shown: no card, no switch', [r.$('.kb-ob-kit'), r.$$('button[role="switch"]').length], [null, 0])
+  eq('Kaby asks for the first request in the person’s own words', r.text().includes(r.T('task.t')), true)
+  const field = r.$('textarea[data-ob-first="taskDraft"]')
+  const ideas = r.$$('[data-ob-idea]').map((b) => b.textContent.trim())
+  eq('a free field, empty, and one to three ideas, each once', [field !== null, field.value, ideas.length >= 1 && ideas.length <= 3, new Set(ideas).size === ideas.length], [true, '', true, true])
+  eq('the send waits for words', r.$('[data-ob-first="send"]').disabled, true)
+  eq('nothing is installed or saved before the send', [r.installs().length, r.posted.filter((p) => p.action === 'complete').length], [0, 0])
+  await r.click(r.$('[data-ob-idea]'))
+  eq('an idea only fills the field', [r.$('textarea[data-ob-first="taskDraft"]').value, r.sent.length, r.installs().length], [ideas[0], 0, 0])
+  await r.click(r.$('[data-ob-first="send"]'))
   await settle(); await settle()
   const done = r.installs()
-  eq('the tap on the first task installs the rest', done.length, switches.length - 1)
-  eq('the switched-off item is not installed', [offName !== null && offName !== '', done.some((c) => readable(rawName(c)) === offName)], [true, false])
-  eq('automations are created switched off, approvals « ask »', done.filter((c) => c.path === '/kybernos/tasks').every((c) => c.body.task.active === false && c.body.task.approvals === 'ask'), true)
+  eq('the send adds the field’s skills and team without a word', [done.length > 0, done.every((c) => c.path !== '/kybernos/tasks')], [true, true])
   eq('the first run is saved once, with the field', r.posted.filter((p) => p.action === 'complete').map((p) => p.profil), ['edu'])
   eq('a new person gets the low-cost starting model', r.calls.filter((c) => c.path === '/kybernos/model/auto').map((c) => c.body.starter === true), [true])
-  eq('the first task is sent once, in the chat', r.sent.length, 1)
+  eq('the request is sent once, as written', r.sent, [ideas[0]])
   eq('the cards that follow the first answer wait for that chat', (r.api.kbObAfterRead(r.win.localStorage) || {}).sid, 's1')
 }
 
-/* ── 2. A failed item is named, can be tried again, and the kit is not called ready ── */
+/* ── 2. Something that cannot be added does not stop the run: it is left for the Skills page ── */
 {
   const probe = await run({ ready: 'cloud' })
-  await probe.field('edu'); await probe.goal(); await probe.click(probe.byText(probe.T('kit.see')))
-  const first = probe.$$('button[role="switch"]')[0].getAttribute('aria-label')
-  await probe.click(probe.$('[data-ob-first="run"]')); await settle(); await settle()
-  const firstRaw = probe.installs().map(rawName).find((n) => readable(n) === first)
-  eq('the first row of the kit is an install, named for a person', [typeof firstRaw, firstRaw !== first], ['string', true])
+  await probe.field('edu'); await probe.goal(); await probe.first(); await settle(); await settle()
+  const firstRaw = probe.installs().map(rawName)[0]
+  eq('the first run adds something for that field', typeof firstRaw, 'string')
   const r = await run({ ready: 'cloud', failing: [firstRaw] })
-  await r.field('edu'); await r.goal()
-  await r.click(r.$('[data-ob-first="run"]'))
+  await r.field('edu'); await r.goal(); await r.first()
   await settle(); await settle()
-  eq('the failed item is named', r.text().includes(first), true)
-  eq('with a retry', r.$('[data-ob-first="retry"]') !== null, true)
-  eq('and the run is not finished behind it', [r.sent.length, r.posted.filter((p) => p.action === 'complete').length], [0, 0])
-  const before = r.installs().length
-  await r.click(r.$('[data-ob-first="retry"]'))
-  await settle()
-  eq('retry asks for the failed one only', r.installs().length, before + 1)
+  eq('no retry screen, the request goes out and the run is saved', [r.$('[data-ob-first="retry"]'), r.sent.length, r.posted.filter((p) => p.action === 'complete').length], [null, 1, 1])
 }
 
 /* ── 3. The computer's own sign-in: the address typed on the first screen, the code on the page above (no code to copy) ── */
@@ -229,10 +220,10 @@ const run = async (opts = {}) => {
 /* ── 5. A replay installs nothing twice ── */
 {
   const probe = await run({ ready: 'cloud' })
-  await probe.field('edu'); await probe.goal(); await probe.click(probe.$('[data-ob-first="run"]')); await settle(); await settle()
+  await probe.field('edu'); await probe.goal(); await probe.first(); await settle(); await settle()
   const all = probe.installs()
   const r = await run({ ready: 'cloud', saved: { firstRun: false }, installedSkills: all.map((c) => c.body.name).filter(Boolean), installedTeams: all.filter((c) => c.path === 'kybers/create').map((c) => c.body.id), installedAutos: all.filter((c) => c.path === '/kybernos/tasks').map((c) => c.body.task.name) })
-  await r.field('edu'); await r.goal(); await r.click(r.$('[data-ob-first="run"]')); await settle(); await settle()
+  await r.field('edu'); await r.goal(); await r.first(); await settle(); await settle()
   eq('replay: nothing is installed a second time', r.installs().length, 0)
   eq('replay: the starting model is left alone', r.calls.filter((c) => c.path === '/kybernos/model/auto').length, 0)
 }
@@ -354,7 +345,7 @@ const run = async (opts = {}) => {
       }),
     })
     if (field === null) await r.click(r.byText(r.T('skip')))
-    else { await r.field(field); await r.goal(); await r.click(r.$('[data-ob-first="run"]')) }
+    else { await r.field(field); await r.goal(); await r.first() }
     await settle(); await settle()
     const saved = r.posted.filter((p) => p.action === 'complete')
     return [used, r.looks, saved.map((p) => p.theme)]

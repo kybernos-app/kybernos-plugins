@@ -42123,6 +42123,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'kit.run': ['Run this task', 'Lancer cette tâche', 'Ejecutar esta tarea', 'شغّل هذه المهمة'],
       'kit.other': ['Type another task', 'Écrire une autre tâche', 'Escribir otra tarea', 'اكتب مهمة أخرى'],
       'kit.other.ph': ['Write your first task', 'Écris ta première tâche', 'Escribe tu primera tarea', 'اكتب مهمتك الأولى'],
+      'task.t': ['It’s ready. What should I do for you first? Write it the way you would tell me.', 'C’est prêt. Qu’est-ce que je fais pour toi en premier ? Écris-le comme tu me le dirais.', 'Está listo. ¿Qué hago por ti primero? Escríbelo como me lo dirías.', 'كل شيء جاهز. ماذا أفعل لك أولًا؟ اكتبه كما تقوله لي.'],
+      'task.ph': ['For example: answer this week’s quote requests', 'Par exemple : réponds aux demandes de devis de cette semaine', 'Por ejemplo: responde a las solicitudes de presupuesto de esta semana', 'مثلًا: ردّ على طلبات عروض الأسعار لهذا الأسبوع'],
+      'task.ideas': ['Ideas to start with', 'Des idées pour commencer', 'Ideas para empezar', 'أفكار للبدء'],
       'kit.adding': ['Adding {i} of {n}…', 'Ajout {i} sur {n}…', 'Añadiendo {i} de {n}…', 'جارٍ إضافة {i} من {n}…'],
       'kit.failed': ['These couldn’t be added:', 'Ceux-ci n’ont pas pu être ajoutés :', 'No se pudieron añadir:', 'تعذّرت إضافة هذه العناصر:'],
       'kit.anyway': ['Continue without them', 'Continuer sans eux', 'Continuar sin ellos', 'تابع من دونها'],
@@ -42581,6 +42584,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /** What a tap installs: the rows that are on and not already there. */
     const kbObKitTodo = (rows, off) => rows.filter((r) => r.done !== true && !(off !== null && off !== undefined && off.has(r.key)))
+    /**
+     * What the first run adds without showing it (owner, 2026-12-03): the field's skills and its agent team, which do nothing on their own and come off in
+     * Settings. Never an automation: it would spend on its own, so Kaby offers it in the chat, switched off until the person says yes.
+     */
+    const kbObQuietTodo = (rows) => rows.filter((r) => r.done !== true && r.kind !== 'auto')
+    /** Up to `max` first requests to offer under the free field: the person's own words, then the starters of their goals, then of the field's other goals. Each once. */
+    const kbObTaskIdeas = (lang, pack, goalIds, ownWords, max) => {
+      const out = []
+      const push = (t) => { const v = typeof t === 'string' ? t.trim() : ''; if (v !== '' && out.indexOf(v) < 0) out.push(v) }
+      push(ownWords)
+      const goals = pack !== null && pack !== undefined && Array.isArray(pack.goals) ? pack.goals : []
+      for (const g of kbObGoalsOf(pack, goalIds)) push(kbObPackText(lang, g.starter))
+      for (const g of goals) push(kbObPackText(lang, g.starter))
+      return out.slice(0, typeof max === 'number' ? max : 3)
+    }
     /** Whether a chat has answered: one finished assistant step (`finalNode` is there) holding some text. Read from the chat's nodes (`c.nodes.valuesCache`). */
     const kbObAnswered = (nodes) => Array.isArray(nodes) && nodes.some((n) => n !== null && typeof n === 'object' && n.kind === 'assistant-step' && n.data !== null && typeof n.data === 'object' && n.data.finalNode !== undefined && n.data.finalNode !== null
       && Array.isArray(n.data.blocks) && n.data.blocks.some((b) => b !== null && typeof b === 'object' && b.kind === 'text' && typeof b.text === 'string' && b.text.trim() !== ''))
@@ -42802,6 +42820,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' })
         f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '') onSubmit(v) })
         return add(f, input, go)
+      }
+      /** A multi-line field and its button: the first request, written as the person would say it. Enter sends, Shift+Enter makes a new line. */
+      const composer = (prop, label, placeholder, submitLabel, onSubmit, max) => {
+        const f = h('form', 'kb-ob-composer')
+        const input = h('textarea', 'kb-ob-input kb-ob-area')
+        input.rows = 3
+        input.value = S[prop]
+        input.maxLength = max
+        input.placeholder = placeholder
+        input.setAttribute('aria-label', label)
+        input.setAttribute('data-ob-first', prop)
+        const go = h('button', 'kb-ob-btn kb-ob-primary')
+        go.type = 'submit'
+        go.appendChild(h('span', '', submitLabel))
+        go.setAttribute('data-ob-first', 'send')
+        go.disabled = S[prop].trim() === '' || S.installed === null
+        input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || S.installed === null })
+        input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!go.disabled) f.requestSubmit ? f.requestSubmit() : go.click() } })
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && S.installed !== null) onSubmit(v) })
+        return add(f, input, add(h('div', 'kb-ob-send'), go))
       }
       const checkbox = (label, checked, onChange) => {
         const l = h('label', 'kb-ob-check')
@@ -43141,16 +43179,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         else if (row.kind === 'team') S.installed.teams.push(row.item.id)
         else S.installed.autos.push(P(row.item.name))
       }
-      /** Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on). */
-      const install = async (list, then) => {
+      /**
+       * Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on).
+       * `quiet` (the first run's kit, added without a word): no count on screen, and what fails is left out for the Skills page instead of stopping the run.
+       */
+      const install = async (list, then, quiet) => {
         const failed = []
         for (let i = 0; i < list.length; i += 1) {
-          S.progress = { i: i + 1, n: list.length }
-          render(false)
+          if (quiet !== true) { S.progress = { i: i + 1, n: list.length }; render(false) }
           if (await installOne(list[i])) remember(list[i]); else failed.push(list[i])
           if (root === null) return
         }
         S.progress = null
+        if (quiet === true) { then(); return }
         S.failed = failed
         S.pending = then
         if (failed.length === 0) { then(); return }
@@ -43163,6 +43204,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.progress !== null || S.busy || finished) return
         if (S.installed === null) return
         install(kbObKitTodo(rows(), S.off), then)
+      }
+      /** The kit added without a word: what fails is left out (it can be added later from the Skills page), and the run goes on. */
+      const quietKit = async (then) => {
+        if (S.progress !== null || S.busy || finished || S.installed === null) return
+        S.opening = true
+        render(false)
+        install(kbObQuietTodo(rows()), () => { S.opening = false; then() }, true)
       }
       const memoryWrite = async () => {
         if (!(S.model === 'cloud' || S.ready === 'cloud')) return
@@ -43553,7 +43601,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const kitChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
-        add(box, kitCard())
+        if (S.kitOnly) add(box, kitCard())
         if (S.opening === true) return add(box, waiting(T('opening')))
         if (S.progress !== null) { const w = waiting(T('kit.adding', { i: S.progress.i, n: S.progress.n })); return add(box, w) }
         if (S.failed.length > 0) {
@@ -43574,23 +43622,31 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (S.view !== null) return add(box, modelView())
           add(box, h('p', 'kb-ob-lead', T('nomodel.t')))
           if (S.hasCloud) add(box, primary(T('nomodel.signin'), () => show('signin'), 'account'))
-          const cont = second(T('cont'), () => withKit(() => finalize(null, '')))
+          const cont = second(T('cont'), () => quietKit(() => finalize(null, '')))
           cont.disabled = loading
           return add(box, add(h('div', 'kb-ob-pair'), link(T('nomodel.other'), () => show('other')), cont))
         }
-        const task = S.task !== '' ? S.task : kbObStarterOf(S.lang, kitPack(), kitGoals(), '')
-        if (task !== '') {
-          const go = primary(T('kit.run'), () => withKit(() => finalize(task, null)))
-          go.setAttribute('data-ob-first', 'run')
-          go.disabled = loading
-          add(box, add(h('div', 'kb-ob-task'), h('p', '', task), go))
+        // The first request is the person's own words; the ideas only fill the field. The field's skills and team are added at the send, without a word.
+        const ideas = kbObTaskIdeas(S.lang, kitPack(), kitGoals(), S.task, 3)
+        add(box, composer('taskDraft', T('kit.other'), T('task.ph'), T('send'), (v) => quietKit(() => finalize(v, null)), 2000))
+        if (ideas.length > 0) {
+          const chips = h('div', 'kb-ob-chips kb-ob-ideas')
+          chips.setAttribute('aria-label', T('task.ideas'))
+          for (const idea of ideas) {
+            const c = button('kb-ob-chip', idea, () => {
+              S.taskDraft = idea
+              render(false)
+              const field = root !== null ? root.querySelector('[data-ob-first="taskDraft"]') : null
+              if (field !== null) { try { field.focus(); field.setSelectionRange(idea.length, idea.length) } catch (e) { /* not focusable */ } }
+            })
+            c.setAttribute('data-ob-idea', '')
+            add(chips, c)
+          }
+          add(box, chips)
         }
-        const line = add(h('div', 'kb-ob-chips'), own(T('kit.other'), () => { S.ownTask = !S.ownTask; render(true) }))
-        const cont = button('kb-ob-chip', T('cont'), () => withKit(() => finalize(null, '')))
+        const cont = button('kb-ob-link', T('cont'), () => quietKit(() => finalize(null, '')))
         cont.disabled = loading
-        add(box, add(line, cont))
-        if (S.ownTask) add(box, inline('taskDraft', T('kit.other'), T('kit.other.ph'), T('kit.run'), (v) => withKit(() => finalize(v, null)), 400))
-        return box
+        return add(box, cont)
       }
 
       /* ── the thread ── */
@@ -43604,7 +43660,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
         if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
         if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
-        return { say: [null, T('kit.s')], reply: null, choices: kitChoices }
+        return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices }
       }
       const thread = () => {
         const list = h('div', 'kb-ob-thread')
@@ -44086,6 +44142,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob .kb-ob-back{position:absolute;inset-block-start:max(12px,var(--kb-sat,env(safe-area-inset-top,0px)));inset-inline-start:12px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:22px}.kb-ob .kb-ob-back:hover{background:var(--ob-card)}.kb-ob[dir="rtl"] .kb-ob-back{transform:scaleX(-1)}',
       '.kb-ob-suggested{border-color:var(--ob-ink)}.kb-ob-chip small{font-size:13px;color:var(--ob-ink)}',
       '.kb-ob-inline{display:flex;flex-wrap:wrap;gap:8px}.kb-ob-inline .kb-ob-input{flex:1;min-width:200px}',
+      '.kb-ob-composer{display:flex;flex-direction:column;gap:8px}.kb-ob-composer .kb-ob-send{display:flex;justify-content:flex-end}.kb-ob-area{min-height:96px;padding-block:14px;resize:vertical;font:inherit;line-height:1.45}',
       '.kb-ob-input{width:100%;min-height:52px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);font-size:16px}',
       '.kb-ob-check{display:flex;align-items:center;gap:10px;min-height:44px}.kb-ob-check input{width:20px;height:20px;accent-color:var(--ob-solid)}',
       '.kb-ob-lead{font-weight:600}.kb-ob-note{font-size:15px;color:var(--ob-sec)}.kb-ob .kb-ob-bad{color:var(--ob-bad)}.kb-ob .kb-ob-good{color:var(--ob-good)}',

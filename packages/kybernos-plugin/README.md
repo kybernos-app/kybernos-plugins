@@ -785,12 +785,15 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   packs' keywords may offer one. A model that is too slow or unreadable leaves the general kit and the person's words: no answer
   is ever made up.
 - **Confidential fields** (`KB_OB_SENSITIVE`: law, health) on free models are warned right after the field, before any goal or task.
-- **Starter kit and first task:** the kit of the field and goal as pills, « See what I'll add » opens each row with a switch.
-  **Nothing is installed before the tap** on the task (or « Continue »). A skill goes through `/kybernos-skills/install` (or
-  `/kybernos/domain/skill`), a team through `kybers/create`, an automation is created off. What fails is named and can be tried
-  again, and the run does not end behind it. What is already there is marked, so a replay installs nothing twice. The tap runs
-  the task in a new chat (`window.__KB_SEND__`). Without a model the kit says the chat cannot answer yet and offers the free
-  models, another way, or « Continue ».
+- **The first request** (owner, 2026-12-03): no kit on screen. After the goal Kaby asks « What should I do for you first? » with a
+  free field and up to three ideas (`kbObTaskIdeas`: the person's own words, then the starters of their goals, then of the field's
+  other goals); an idea only fills the field. **Nothing is installed before the send** (or « Continue »). At the send the field's
+  skills and its agent team are added without a word (`kbObQuietTodo`: a skill through `/kybernos-skills/install` or
+  `/kybernos/domain/skill`, a team through `kybers/create`); **no automation is made at the start**, Kaby offers it in the chat,
+  switched off until the person says yes. What fails to install does not stop the run (it can be added from the Skills page), and
+  what is already there is never installed twice. The request goes to a new chat (`window.__KB_SEND__`). Without a model the turn
+  says the chat cannot answer yet and offers the sign-in, another way, or « Continue ». The kit card with its switches is now only
+  the kit opened on its own (`kitOnly`, « Add to my Kybernos »).
 - **Skip** (after the sign-in turn) ends the welcome and opens a new chat; nothing is installed. **The app does not change while the welcome runs:** a field's colour and shapes are applied only when it ends (Skip applies nothing), a field never renames the menu, and the person's light or dark and font stay theirs.
 - **Replay** is also a row under Settings › About (« Replay welcome »), found by a search for « replay »: About is the one page every display shows.
 - **After the first answer** (slot `conversation.input.dock`, `kybernos-first-answer`): « Tell Kaby about you » (all optional),

@@ -219,8 +219,10 @@ const pickField = async (id) => press('.kb-ob-fields [data-pack="' + id + '"]')
 const pickGoal = () => press('button.kb-ob-goal')
 const kitReady = async () => {
   if (!(await onTurn('kit'))) return false
-  return (await waitFor(page, `document.querySelector('.kb-ob .kb-ob-kit .kb-ob-pill, .kb-ob .kb-ob-kit .kb-ob-note') !== null`, 30000)) !== null
+  return (await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="send"]:not([disabled]), .kb-ob [data-ob-idea], .kb-ob .kb-ob-lead') !== null`, 30000)) !== null
 }
+// The first request: the first idea put in the free field, then sent (the kit is added without being shown).
+const sendFirst = async () => { await press('[data-ob-idea]'); await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="send"]:not([disabled])') !== null`, 20000); await press('[data-ob-first="send"]') }
 
 try {
   // No window leaves for a real page, and the time the opening picture stays is noted.
@@ -282,16 +284,11 @@ try {
       await pickGoal()
       const ready = await kitReady()
       await sleep(300)
-      check(id + ': the kit message is at the top of the reading column', (await ob(`const m = r.querySelector('.kb-ob-main'); const t = [...r.querySelectorAll('.kb-ob-turn')].pop(); const top = t.getBoundingClientRect().top - m.getBoundingClientRect().top; return top >= 0 && (top <= 16 || m.scrollTop + m.clientHeight >= m.scrollHeight - 2)`)) === true)
-      const kit = await ob(`const c = r.querySelector('.kb-ob-kit'); return c === null ? null : { title: c.querySelector('h3').textContent, pills: c.querySelectorAll('.kb-ob-pill').length, task: (r.querySelector('.kb-ob-task p') || {}).textContent || '', accent: getComputedStyle(r).getPropertyValue('--ob-accent').trim() }`)
-      check(id + ': a kit with things to add and a first task', ready && kit !== null && kit.pills > 0 && kit.task.length > 10, JSON.stringify(kit))
-      await shot('12-' + id + '-kit-dark-1280')
-      if (id === 'edu') {
-        await say('See what I’ll add')
-        check('« See what I’ll add » opens the list, each with a switch', (await ob(`return r.querySelectorAll('.kb-ob-drawer [role="switch"]').length > 0`)) === true)
-        await shot('13-edu-kit-open-dark-1280')
-        await size(406, 880, true); innerPhoneWidth = true; await fits('kit open 406'); await shot('13-edu-kit-open-dark-406'); await size(360, 740, true); await fits('kit open 360'); await shot('13-edu-kit-open-dark-360'); await size(1280, 800); innerPhoneWidth = false
-      }
+      check(id + ': the first request is at the top of the reading column', (await ob(`const m = r.querySelector('.kb-ob-main'); const t = [...r.querySelectorAll('.kb-ob-turn')].pop(); const top = t.getBoundingClientRect().top - m.getBoundingClientRect().top; return top >= 0 && (top <= 16 || m.scrollTop + m.clientHeight >= m.scrollHeight - 2)`)) === true)
+      const req = await ob(`return { kit: r.querySelector('.kb-ob-kit') !== null, field: r.querySelector('textarea[data-ob-first="taskDraft"]') !== null, ideas: [...r.querySelectorAll('[data-ob-idea]')].map((b) => b.textContent.trim()) }`)
+      check(id + ': no kit on screen, a free field and one to three ideas', ready && req !== null && req.kit === false && req.field === true && req.ideas.length >= 1 && req.ideas.length <= 3, JSON.stringify(req))
+      await shot('12-' + id + '-first-request-dark-1280')
+      if (id === 'edu') { await size(406, 880, true); innerPhoneWidth = true; await fits('first request 406'); await shot('13-edu-first-request-dark-406'); await size(360, 740, true); await fits('first request 360'); await shot('13-edu-first-request-dark-360'); await size(1280, 800); innerPhoneWidth = false }
       check(id + ': nothing is installed before a tap', world.installs.length === 0, JSON.stringify(world.installs))
       // back to the field question through its reply pill
       await ob(`const t = r.querySelector('.kb-ob-turn[data-turn="field"] .kb-ob-reply'); if (t) t.click(); return true`)
@@ -332,36 +329,18 @@ try {
     await shotBoth('23-own-field-no-model-dark')
   }
 
-  /* ── 4. a failing install, its retry, the first answer and the two cards ── */
+  /* ── 4. the first request, the kit added without a word, the first answer and the two cards ── */
   if (wanted('install')) {
-    console.log('\n# a failing install, the retry, the first task, the cards after the answer')
+    console.log('\n# the first request, the quiet kit, the cards after the answer')
     await firstRun({ account: true })
     await onTurn('field')
     await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await say('See what I’ll add')
-    const first = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('data-ob-keep')`)
-    const failing = typeof first === 'string' && first.startsWith('s:') ? first.slice(2) : null
-    // The screen names a skill in plain words, not by its id.
-    const failingName = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('aria-label')`)
-    check('the kit has a skill to fail', failing !== null, String(first))
-    world.fail = failing !== null ? [failing] : []
-    // The failure happens on a phone-wide window, where the retry sits far under the kit.
-    await size(406, 880, true)
-    await press('[data-ob-first="run"]')
-    await waitFor(page, `document.querySelector('.kb-ob .kb-ob-failed') !== null`, 20000)
-    check('the item that failed is named, with « Try again », and the run does not finish behind it', (await ob(`return r.querySelector('.kb-ob-failed li').textContent`)) === failingName &&(await ob(`return r.querySelector('[data-ob-first="retry"]') !== null`)) === true && savedState().completed === false, JSON.stringify(savedState().completed))
-    const seen = (sel) => ob(`const e = r.querySelector(${JSON.stringify(sel)}); if (!e) return false; const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight + 1`)
-    check('« Try again » is on screen', (await seen('[data-ob-first="retry"]')) === true)
-    await shot('30-install-failed-dark-406')
-    await size(1280, 800)
-    await ob(`r.querySelector('[data-ob-first="retry"]').scrollIntoView({ block: 'nearest' }); return true`)
-    await shot('30-install-failed-dark-1280')
-    world.fail = []
-    const before = world.installs.length
-    await press('[data-ob-first="retry"]')
+    check('no kit on screen: a free field and its ideas', (await ob(`return r.querySelector('.kb-ob-kit') === null && r.querySelector('textarea[data-ob-first="taskDraft"]') !== null && r.querySelectorAll('[data-ob-idea]').length > 0`)) === true)
+    await shotBoth('30-first-request-dark')
+    await sendFirst()
     const closed = await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
-    check('the retry asks for the failed one only', world.installs.length === before + 1, JSON.stringify(world.installs.slice(before)))
     check('then the first run ends on the chat', closed !== null)
+    check('no automation was made at the start', !world.installs.some((x) => String(x).startsWith('auto:')), JSON.stringify(world.installs))
     check('the host recorded a finished first run with the field', savedState().completed === true && savedState().profil === 'edu', JSON.stringify({ c: savedState().completed, p: savedState().profil }))
     check('the starting model was asked for, as a new person\'s', world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
     check('the account\'s memory got one line', world.calls.some((c) => c.name === 'memory'))
@@ -391,7 +370,7 @@ try {
     console.log('\n# a replay')
     await firstRun({ account: true, teams: [] })
     await onTurn('field'); await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await press('[data-ob-first="run"]'); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
     const made = { skills: world.skills.slice(), teams: world.teams.slice(), tasks: world.tasks.slice() }
     check('the first pass installed the kit', world.installs.length > 0, JSON.stringify(world.installs))
     await sleep(1500)
@@ -399,10 +378,8 @@ try {
     await q(`(() => { localStorage.removeItem('kybernos.ob.after'); window.dispatchEvent(new CustomEvent('kybernos:onboarding', { detail: { action: 'replay' } })); return true })()`)
     check('a replay opens on the field, with no opening picture', (await onTurn('field')) && (await ob(`return r.querySelector('.kb-ob-splash') === null`)) === true)
     await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await say('See what I’ll add')
-    check('what is there is marked as there', (await ob(`return [...r.querySelectorAll('.kb-ob-drawer [role="switch"]')].every((s) => s.disabled)`)) === true, JSON.stringify(made))
-    await shotBoth('40-replay-kit-dark')
-    await press('[data-ob-first="run"]'); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await shotBoth('40-replay-first-request-dark')
+    await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
     check('nothing is installed a second time', world.installs.length === 0, JSON.stringify(world.installs))
     check('and the starting model is left alone', !world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
   }
@@ -428,7 +405,7 @@ try {
     await firstRun()
     await say('Other ways to start'); await say('Skip for now'); await onTurn('field')
     await pickField('fin'); await onTurn('goal'); await pickGoal(); await kitReady()
-    check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="run"]') === null`)) === true)
+    check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="send"]') === null`)) === true)
     await shot('60-no-model-kit-dark-1280')
     await size(406, 880, true); innerPhoneWidth = true; await fits('no model 406'); await shot('60-no-model-kit-dark-406'); await size(1280, 800); innerPhoneWidth = false
     await say('Skip')

@@ -393,8 +393,9 @@ const known = new Set([...navKeys.matchAll(/(?:'([a-z0-9-]+)'|\b([a-z]+)):\s*'/g
 const handedTo = new Set([...ui[1].matchAll(/toSettings\(\[([^\]]+)\]\)/g)].flatMap((m) => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map((x) => x[1])))
 eq('the wizard hands over to pages that exist in the Settings nav, the three it needs', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'kybernos-ollama', 'models']])
 eq('the two seams it reads are the ones the bundles publish', [/__KB_MODELS__/.test(ui[1]), /__KB_LOCAL__/.test(ui[1])], [true, true])
-// Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit) and by « Retry », each inside a button's own handler.
-eq('one door to an installation', [(ui[1].match(/\binstallOne\(/g) || []).length, (ui[1].match(/(?<![A-Za-z.])install\(/g) || []).length], [1, 2])
+// Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit), by « Retry » and by the first request's send
+// (quietKit), each inside a button's own handler.
+eq('one door to an installation', [(ui[1].match(/\binstallOne\(/g) || []).length, (ui[1].match(/(?<![A-Za-z.])install\(/g) || []).length], [1, 3])
 eq('and it is opened by a tap only', ui[1].split('\n').filter((l) => /\bwithKit\(/.test(l) && !/const withKit = |=> withKit\(|\(v\) => withKit\(|withKit\(async/.test(l)), [])
 
 /* ── Replaying the first run updates the first memory instead of adding a second (L1-04) ── */
