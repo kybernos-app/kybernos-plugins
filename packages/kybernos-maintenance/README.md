@@ -70,8 +70,15 @@ The bundle is an optional satellite (`obligatoire: false` in `docs/beta/satellit
 
 The account menu, the card at launch and the *Update available* dialog share `window.__kbUpdate`. What the dialog offers:
 
-- **A newer signed Suite release** (and this install can apply it: not a git checkout, not hosted): *Update now* → the hub downloads,
-  verifies, snapshots, installs, restarts (`POST /kybernos-hub/update`, followed on `GET /kybernos-hub/update/status`).
+- **A newer signed Suite release** (and this install can apply it: not a git checkout, not hosted): ONE button, *Update and restart* →
+  the hub downloads, verifies, snapshots, installs (`POST /kybernos-hub/update`, followed on `GET /kybernos-hub/update/status`, drawn on a
+  progress bar), the dialog restarts the app through `/kybernos-hub/relaunch`, waits for it to answer again and reloads the page. A restart
+  that never shows (a minute and a half), or an app that never comes back (five minutes), is told in words, and the page is never
+  reloaded in a loop. The account menu line carries a matching *Update* button wherever one click can do all this (`window.__kbUpdate.mode`
+  is `suite`, `moteur` or `ordinateur`); it opens this dialog.
+- **A development checkout** (a git working tree, such as a promoted copy of the repository): no button can update it from here, it is
+  updated with git. The dialog says so in one sentence; `git pull` and the lifecycle command are kept folded under *For developers*,
+  and the only button is *Close*.
 - **The engine is outside the zone this plugin was tested with** (an `moteur` item with a target): *Fix automatically* →
   `POST /kybernos-hub/engine { confirm: true, version }`. The hub accepts only a version inside the `dsh-compat.json` zone, runs the
   lifecycle robot (`upgrade <version>`: snapshot first, boot check, automatic rollback), then the dialog restarts DSH through
@@ -83,8 +90,8 @@ The account menu, the card at launch and the *Update available* dialog share `wi
 - Any other hosted instance (server, container) is rebuilt, never patched: it keeps the instructions (redeploy it), never a terminal
   command, no button.
 
-Tests: `test-engine-dialog.mjs` (the words and the wiring), `test-computer-update.mjs` (the dialog rendered on a tiny DOM, the click and
-the restart), and `packages/kybernos-hub/test-engine-route.mjs` (the route). The cloud half is `packages/kybernos-cloud/computer-update.mjs`.
+Tests: `test-engine-dialog.mjs` (the words and the wiring), `test-computer-update.mjs` (the dialog rendered on a tiny DOM, the click, the
+progress bar, the restart and the wait for the app to come back), `packages/kybernos-cloud/test-footer-update.mjs` (the menu button), and `packages/kybernos-hub/test-engine-route.mjs` (the route). The cloud half is `packages/kybernos-cloud/computer-update.mjs`.
 
 ## Memory and lesson janitor (`janitor.mjs`)
 

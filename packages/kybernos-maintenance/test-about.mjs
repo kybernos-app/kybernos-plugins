@@ -695,12 +695,13 @@ console.log('── source guards ──')
   check('every class the markup uses is styled', manque.length === 0, [...new Set(manque)])
   // The page reads /state; the update notice (own feature, same bundle) reads /update, asks the Suite's signed catalogue and, only
   // when the user presses "Update now", starts and follows the Suite's own update. Nothing else leaves the page.
-  const appelsReseau = [...SOURCE.matchAll(/fetch\('([^']+)'/g)].map((m) => m[1].split('?')[0])
-  const attendus = ['/kybernos-hub/catalogue/refresh', '/kybernos-hub/engine', '/kybernos-hub/update', '/kybernos-hub/update/status', '/kybernos-maintenance/settings', '/kybernos-maintenance/settings', '/kybernos-maintenance/state', '/kybernos-maintenance/update']
+  // `fetch('…')` and the `.appel('…')` of the click flows (the same call, with the fetch handed in as a seam for the tests): both are audited.
+  const appelsReseau = [...SOURCE.matchAll(/(?:fetch|\.appel)\('([^']+)'/g)].map((m) => m[1].split('?')[0])
+  const attendus = ['/kybernos-cloud/computer/update', '/kybernos-cloud/computer/update/start', '/kybernos-hub/catalogue/refresh', '/kybernos-hub/engine', '/kybernos-hub/update', '/kybernos-hub/update/status', '/kybernos-hub/update/status', '/kybernos-maintenance/settings', '/kybernos-maintenance/settings', '/kybernos-maintenance/state', '/kybernos-maintenance/update']
   check('the module only touches the page: no engine patch, and the only network calls are the maintenance reads and the Suite\'s own routes', !/XMLHttpRequest|WebSocket|eval\(|new Function/.test(SOURCE) && appelsReseau.slice().sort().join() === attendus.join(), appelsReseau)
   // A6-14: the scheduled check (launch, every 6 h, back to the tab) is `auto`; the person's own is not; a « disabled » answer ends it before the hub is asked
   check('the scheduled check says so (auto=1), the person\'s own never does, and « disabled » stops it before the Suite\'s catalogue is asked', /updFetch\(force, manual !== true\)/.test(SOURCE) && /'\?auto=1' \+ \(force === true/.test(SOURCE) && SOURCE.indexOf("if (j.desactive === true) return null") > 0 && SOURCE.indexOf("if (j.desactive === true) return null") < SOURCE.indexOf("fetch('/kybernos-hub/catalogue/refresh'"))
-  check('the writes (refresh, update, engine fix) are POSTs to the Suite, and "Update now" asks for an explicit confirm', /fetch\('\/kybernos-hub\/catalogue\/refresh', \{ method: 'POST'/.test(SOURCE) && /fetch\('\/kybernos-hub\/update', \{ method: 'POST'/.test(SOURCE) && /fetch\('\/kybernos-hub\/engine', \{ method: 'POST'/.test(SOURCE) && /confirm: true/.test(SOURCE))
+  check('the writes (refresh, update, engine fix) are POSTs to the Suite, and "Update now" asks for an explicit confirm', /fetch\('\/kybernos-hub\/catalogue\/refresh', \{ method: 'POST'/.test(SOURCE) && /\.appel\('\/kybernos-hub\/update', \{ method: 'POST'/.test(SOURCE) && /\.appel\('\/kybernos-hub\/engine', \{ method: 'POST'/.test(SOURCE) && /confirm: true/.test(SOURCE))
   // The About page keeps ONE key (the disclosure). The update notice keeps three more: snooze and skip in localStorage
   // (its own lsGet/lsSet helpers) and the once-per-session card flag in sessionStorage; no other code reaches storage.
   const cles = [...new Set([...SOURCE.matchAll(/'(kybernos\.(?:maintenance|update)\.[a-z]+)'/g)].map((m) => m[1]))].sort()

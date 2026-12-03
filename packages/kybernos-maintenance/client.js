@@ -776,7 +776,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const info = upd.info
       const p = info !== null && info.pending !== null && info.pending !== undefined ? info.pending : null
       const ignoree = p !== null && p.requis !== true && lsGet(KB_UPD_SKIP) === p.cible
-      try { window.__kbUpdate = p === null || ignoree ? null : { kind: p.kind, cible: updLabel(p), version: p.cible, installee: p.installee, requis: p.requis === true } } catch (e) { /* outside a browser */ }
+      // `mode`: how this install is updated (see modeMiseAJour). The account menu reads it to offer its button only where one click can do the whole update.
+      try { window.__kbUpdate = p === null || ignoree ? null : { kind: p.kind, cible: updLabel(p), version: p.cible, installee: p.installee, requis: p.requis === true, mode: modeMiseAJour(info) } } catch (e) { /* outside a browser */ }
       try { window.dispatchEvent(new Event('kybernos:update')) } catch (e) { /* Event missing */ }
     }
     const updPublish = (info) => { upd.info = info; updSignal() }
@@ -876,6 +877,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}',
         '.kbmu-b{height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:550;cursor:pointer}',
         '.kbmu-b:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+        '.kbmu-b:disabled{opacity:.6;cursor:default}',
         '.kbmu-b.main{border-color:transparent;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}',
         '.kbmu-b.main:hover{opacity:.9;background:var(--dsw-alias-label-primary)}',
         '.kbmu-link{border:none;background:none;padding:0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}',
@@ -888,6 +890,11 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-row span:first-child{color:var(--dsw-alias-label-secondary)}',
         '.kbmu-row b{font-variant-numeric:tabular-nums;font-weight:600;text-align:end}',
         '.kbmu-note{margin:12px 0 0;color:var(--dsw-alias-label-secondary)}',
+        // The progress bar: native element, amber like the update dot; hidden until the click.
+        '.kbmu-bar{display:block;appearance:none;-webkit-appearance:none;width:100%;height:6px;margin:14px 0 0;border:none;border-radius:99px;overflow:hidden;background:var(--dsw-alias-interactive-bg-hover);color:#f5a524}',
+        '.kbmu-bar[hidden]{display:none}.kbmu-bar::-webkit-progress-bar{background:var(--dsw-alias-interactive-bg-hover)}',
+        '.kbmu-bar::-webkit-progress-value{background:#f5a524;border-radius:99px;transition:width .3s ease}.kbmu-bar::-moz-progress-bar{background:#f5a524;border-radius:99px}',
+        '@media (prefers-reduced-motion:reduce){.kbmu-bar::-webkit-progress-value{transition:none}}',
         '.kbmu-steps{margin:14px 0 0;padding:0;list-style:none;counter-reset:s}',
         '.kbmu-steps li{position:relative;margin:0 0 8px;padding-inline-start:26px;counter-increment:s}',
         '.kbmu-steps li::before{content:counter(s);position:absolute;inset-inline-start:0;top:1px;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);font-size:11px;font-weight:650;display:flex;align-items:center;justify-content:center}',
@@ -924,8 +931,13 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       if (t.etat === 'echec') return kt('La mise à jour a échoué, rien n’a changé : ', 'The update failed and nothing changed: ') + String(t.erreur || '')
       return ''
     }
+    /** How far along the Suite's update is, 0-100, from the step the hub reports. Only steps the hub really names move the bar; nothing is guessed. */
+    const progressMaj = (t) => {
+      if (t === null || typeof t !== 'object') return 0
+      return t.etat === 'telechargement' ? 20 : t.etat === 'extraction' ? 45 : t.etat === 'installation' ? 70 : t.etat === 'relance' || t.etat === 'termine' ? 100 : 0
+    }
     /** Restarts DSH through the hub, the route the Suite panel already uses (it needs the explicit confirmation sent here: the click on
-     *  "Update now" says it in the dialog). True only when the hub confirms it started the restart. `appel` is fetch (a seam for the tests). */
+     *  "Update and restart" says it in the dialog). True only when the hub confirms it started the restart. `appel` is fetch (a seam for the tests). */
     const updRelancer = async (appel) => {
       try {
         const x = await (appel || fetch)('/kybernos-hub/relaunch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
@@ -933,41 +945,85 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         return x.status === 200 && b !== null && typeof b === 'object' && b.ok === true
       } catch (e) { return false }
     }
-    /** Starts the Suite's update from the dialog (the host does the work; this only asks and follows). */
-    const updRun = async (btn, statut, fin, moteurVersion) => {
+    /** After the restart was accepted: waits for the app to answer again, then reloads the page (the person does nothing). The restart is told by two signs: the app stopped
+     *  answering, or it answers but no longer says « done » (a new process has not run the update). Resolves true when the page was reloaded; false when the restart never showed
+     *  (a minute and a half) or the app never came back (five minutes): the dialog then says what is left to do, and the page is never reloaded in a loop. `dep` = the seams. */
+    const updAttendreRetour = async (dep) => {
+      const debut = dep.maintenant()
+      let horsLigne = false
+      for (;;) {
+        await dep.pause(3000)
+        let b = null
+        try { const x = await dep.appel('/kybernos-hub/update/status', { cache: 'no-store' }); b = x.ok === true ? await x.json() : null } catch (e) { b = null }
+        if (b === null || b === undefined || b.ok !== true) {
+          horsLigne = true
+          if (dep.maintenant() - debut > 300000) return false
+          continue
+        }
+        if (horsLigne === true || b.etat !== 'termine') { await dep.pause(1500); dep.recharger(); return true }
+        if (dep.maintenant() - debut > 90000) return false
+      }
+    }
+    /** Starts the Suite's update from the dialog (the host does the work; this only asks and follows), then restarts and waits for the app to come back.
+     *  `d` = the seams of the tests (fetch, the pause, the clock, the reload) and `barre`, the progress element. Resolves true when the page was reloaded. */
+    const updRun = async (btn, statut, fin, moteurVersion, d) => {
+      const dep = Object.assign({
+        appel: (...a) => fetch(...a),
+        pause: (ms) => new Promise((r) => setTimeout(r, ms)),
+        maintenant: () => Date.now(),
+        recharger: () => { try { window.location.reload() } catch (e) { /* no window */ } },
+        barre: null
+      }, d || {})
+      const avance = (pct) => {
+        const b = dep.barre
+        if (b === null || b === undefined) return
+        b.setAttribute('value', String(pct))
+        if (pct > 0) b.removeAttribute('hidden'); else b.setAttribute('hidden', '')
+      }
+      // While it runs the button says so (and is given back, with its own words, if the update stops).
+      const libelle = btn.textContent
+      const rendre = () => { btn.disabled = false; btn.textContent = libelle }
       btn.disabled = true
+      btn.textContent = kt('Mise à jour…', 'Updating…')
       statut.textContent = kt('Démarrage…', 'Starting…')
       let r = null
       try {
         // The Suite update, or (when `moteurVersion` is given) the engine put back on a version this plugin was tested with.
         const x = typeof moteurVersion === 'string' && moteurVersion !== ''
-          ? await fetch('/kybernos-hub/engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true, version: moteurVersion }) })
-          : await fetch('/kybernos-hub/update', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
+          ? await dep.appel('/kybernos-hub/engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true, version: moteurVersion }) })
+          : await dep.appel('/kybernos-hub/update', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
         r = { code: x.status, body: await x.json().catch(() => null) }
       } catch (e) { r = null }
       if (r === null || r.code !== 202) {
-        statut.textContent = kt('La mise à jour n’a pas pu démarrer', 'The update could not start') + (r !== null && r.body !== null && r.body.error ? ' (' + String(r.body.error) + ')' : '') + '.'
-        btn.disabled = false
-        return
+        statut.textContent = kt('La mise à jour n’a pas pu démarrer', 'The update could not start') + (r !== null && r.body !== null && r.body !== undefined && r.body.error ? ' (' + String(r.body.error) + ')' : '') + '.'
+        rendre()
+        return false
       }
-      const suivre = async () => {
+      const debut = dep.maintenant()
+      for (;;) {
         let t = null
-        try { const x = await fetch('/kybernos-hub/update/status', { cache: 'no-store' }); t = await x.json() } catch (e) { t = null }
-        if (t === null || t.ok !== true) { setTimeout(() => { void suivre() }, 3000); return }
+        try { const x = await dep.appel('/kybernos-hub/update/status', { cache: 'no-store' }); t = await x.json() } catch (e) { t = null }
+        if (t === null || t === undefined || t.ok !== true) {
+          // The robot takes at most twenty minutes: after twenty-five the dialog stops following and says so.
+          if (dep.maintenant() - debut > 25 * 60 * 1000) { statut.textContent = kt('Impossible de suivre la mise à jour. Recharge la page pour voir où elle en est.', 'Cannot follow the update. Reload the page to see where it stands.'); rendre(); return false }
+          await dep.pause(3000)
+          continue
+        }
         statut.textContent = motMaj(t)
+        avance(progressMaj(t))
         if (t.etat === 'termine') {
           fin()
           try { window.__kbUpdate = null; window.dispatchEvent(new Event('kybernos:update')) } catch (e) { /* no window */ }
           // The click said "install and restart": restart now. If the hub cannot (no relaunch tool on this machine) the dialog keeps
-          // saying "Restart DSH to finish", as before.
+          // saying "Restart the app to finish"; once it restarted, the page reloads by itself.
           statut.textContent = motMaj({ etat: 'relance', version: t.version, moteur: t.moteur === true })
-          if (await updRelancer() !== true) statut.textContent = motMaj(t)
-          return
+          if (await updRelancer(dep.appel) !== true) { statut.textContent = motMaj(t); return false }
+          if (await updAttendreRetour(dep) !== true) { statut.textContent = motMaj(t); return false }
+          return true
         }
-        if (t.etat === 'echec') { btn.disabled = false; return }
-        setTimeout(() => { void suivre() }, 2000)
+        if (t.etat === 'echec') { avance(0); rendre(); return false }
+        await dep.pause(2000)
       }
-      void suivre()
     }
 
     /** The words of the cloud computer's update, in plain language: what is happening, never a code. `refus` = the closed code the cloud plugin answered. */
@@ -1031,7 +1087,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     }
 
     /** The dialog: versions, what changes, the steps to follow — or "you are up to date". */
-    const updDialog = (info, opts) => {
+    const updDialog = (info) => {
       upCss()
       updCloseCard()
       const old = document.querySelector('.kbmu-scrim')
@@ -1076,18 +1132,29 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       let viaSuite = false
       let viaMoteur = false
       let viaOrdinateur = false
+      let viaGit = false
       let statutMaj = null
+      let barreMaj = null
       if (p !== null) {
         if (p.kind === 'moteur' && p.note) dlg.appendChild(upEl('p', 'kbmu-note', hs(p.note)))
         if (p.requis === true) dlg.appendChild(upEl('p', 'kbmu-note', kt('Cette mise à jour est requise : le moteur installé est sous le minimum que ce plugin supporte.', 'This update is required: the installed engine is below the minimum this plugin supports.')))
+        const cmdLine = (cmd) => {
+          const c = upEl('div', 'kbmu-cmd'); c.appendChild(upEl('code', null, cmd))
+          const b = upBtn(kt('Copier', 'Copy'), 'kbmu-b', () => updCopy(cmd, b)); c.appendChild(b)
+          return c
+        }
         const steps = upEl('ol', 'kbmu-steps')
         const step = (txt, cmd) => {
           const li = upEl('li'); li.appendChild(upEl('span', null, txt))
-          if (cmd !== undefined) {
-            const c = upEl('div', 'kbmu-cmd'); c.appendChild(upEl('code', null, cmd))
-            const b = upBtn(kt('Copier', 'Copy'), 'kbmu-b', () => updCopy(cmd, b)); c.appendChild(b); li.appendChild(c)
-          }
+          if (cmd !== undefined) li.appendChild(cmdLine(cmd))
           steps.appendChild(li)
+        }
+        // The line under a button that does the whole update itself: what happens, and where it is at.
+        const progression = () => {
+          const b = upEl('progress', 'kbmu-bar')
+          b.setAttribute('max', '100'); b.setAttribute('value', '0'); b.setAttribute('hidden', '')
+          b.setAttribute('aria-label', kt('Avancement de la mise à jour', 'Update progress'))
+          return b
         }
         const pk = info.pack || {}
         const mode = modeMiseAJour(info)
@@ -1105,33 +1172,41 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           step(kt('Garde le volume de données attaché s’il y en a un : tes sessions et réglages y vivent. Sans volume, un redéploiement repart d’une instance vide.', 'Keep the data volume attached if there is one: your sessions and settings live in it. Without a volume, a redeploy starts from an empty instance.'))
         } else if (mode === 'suite') {
           viaSuite = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos télécharge l’archive signée, vérifie son empreinte, prend une photo de ton installation puis installe. En cas d’échec, tout revient à l’état d’avant. Ensuite l’appli redémarre toute seule ; les sessions en cours reprennent après le redémarrage.', 'Kybernos downloads the signed archive, checks its hash, snapshots your install, then installs. If anything fails, everything goes back to how it was. Then the app restarts by itself; running sessions pick up again after the restart.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos télécharge la mise à jour, vérifie qu’elle est authentique, prend une photo de ton installation, l’installe puis redémarre toute seule. En cas d’échec, tout revient à l’état d’avant. Les conversations en cours reprennent après le redémarrage.', 'Kybernos downloads the update, checks that it is genuine, takes a snapshot of your install, installs it and restarts by itself. If anything fails, everything goes back to how it was. Running chats pick up again after the restart.')))
+          barreMaj = progression(); dlg.appendChild(barreMaj)
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
         } else if (p.kind === 'kybernos' && pk.git !== true) {
           step(kt('Télécharge la dernière archive du dépôt et décompresse-la.', 'Download the latest archive of the repository and extract it.'))
           step(kt('Dans un terminal, depuis le dossier décompressé :', 'In a terminal, from the extracted folder:'), './kybernos-update')
         } else if (p.kind === 'kybernos') {
-          step(kt('Dans le dépôt, récupère la dernière version :', 'In the repository, fetch the latest version:'), 'git pull')
-          step(kt('Puis lance la mise à jour :', 'Then run the update:'), 'node scripts/dsh-lifecycle.mjs upgrade')
+          // A development checkout (a git working tree) is updated with git, never replaced by an archive: no button can do it from here. It is
+          // said in one sentence; the commands, which only a developer needs, are kept folded.
+          viaGit = true
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Cette copie de Kybernos est un dépôt de développement : elle se met à jour depuis son dépôt, pas depuis cette fenêtre.', 'This copy of Kybernos is a development checkout: it is updated from its repository, not from this window.')))
+          const dev = upEl('details', 'kbmu-dev')
+          dev.appendChild(upEl('summary', null, kt('Pour les développeurs', 'For developers')))
+          dev.appendChild(upEl('p', null, kt('Dans le dépôt, récupère la dernière version, puis lance la mise à jour. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant. Redémarre Kybernos si le robot le demande.', 'In the repository, fetch the latest version, then run the update. A snapshot is taken first: if anything fails, everything goes back to how it was. Restart Kybernos if asked.')))
+          dev.appendChild(cmdLine('git pull'))
+          dev.appendChild(cmdLine('node scripts/dsh-lifecycle.mjs upgrade'))
+          dlg.appendChild(dev)
         } else if (p.kind === 'moteur' && pk.heberge !== true && typeof p.cible === 'string' && p.cible !== '') {
           // The engine is outside what this plugin was tested with: no terminal, one click. The terminal command stays, folded, for developers.
           viaMoteur = true
           dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos peut remettre le moteur sur la version qu’il a testée (' + p.cible + '). Une photo de ton installation est prise avant, l’appli redémarre toute seule, et en cas d’échec tout revient à l’état d’avant.',
             'Kybernos can put the engine back on the version it was tested with (' + p.cible + '). A snapshot of your installation is taken first, the app restarts by itself, and if anything fails everything goes back to how it was.')))
+          barreMaj = progression(); dlg.appendChild(barreMaj)
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
           const dev = upEl('details', 'kbmu-dev')
           dev.appendChild(upEl('summary', null, kt('Pour les développeurs', 'For developers')))
-          const c = upEl('div', 'kbmu-cmd'); c.appendChild(upEl('code', null, 'node scripts/dsh-lifecycle.mjs upgrade ' + p.cible))
-          const cb = upBtn(kt('Copier', 'Copy'), 'kbmu-b', () => updCopy('node scripts/dsh-lifecycle.mjs upgrade ' + p.cible, cb)); c.appendChild(cb)
-          dev.appendChild(c)
+          dev.appendChild(cmdLine('node scripts/dsh-lifecycle.mjs upgrade ' + p.cible))
           dlg.appendChild(dev)
         } else {
           step(kt('Dans un terminal, depuis le dépôt :', 'In a terminal, from the repository:'), 'node scripts/dsh-lifecycle.mjs upgrade')
         }
-        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
-        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true) dlg.appendChild(steps)
+        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
+        if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true) dlg.appendChild(steps)
       } else if (info !== null && info.checkedAt) {
         let quand = ''
         try { quand = new Date(info.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { quand = '' }
@@ -1165,11 +1240,11 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           foot.querySelectorAll('.kbmu-b').forEach((b) => { if (b !== go) b.remove() })
           go.textContent = kt('Fermer', 'Close'); go.disabled = false; go.removeAttribute('data-kb'); go.onclick = close
         }
-        const go = upBtn(viaMoteur === true ? kt('Corriger automatiquement', 'Fix automatically') : kt('Mettre à jour maintenant', 'Update now'), 'kbmu-b main',
-          () => { void updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined) })
+        const go = upBtn(viaMoteur === true ? kt('Corriger automatiquement', 'Fix automatically') : kt('Mettre à jour et redémarrer', 'Update and restart'), 'kbmu-b main',
+          () => { void updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj }) })
         go.setAttribute('data-kb', 'upd-go')
         foot.appendChild(go)
-      } else if (p !== null && p.kind === 'kybernos' && info.pack && info.pack.depot) {
+      } else if (p !== null && p.kind === 'kybernos' && viaGit !== true && info.pack && info.pack.depot) {
         const a = upEl('a', 'kbmu-b main', modeMiseAJour(info) === 'heberge' ? kt('Voir cette version', 'See this release') : kt('Ouvrir la page de téléchargement', 'Open the download page'))
         a.href = info.pack.depot + (modeMiseAJour(info) === 'heberge' && /github\.com/.test(info.pack.depot) ? '/releases/latest' : ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.textDecoration = 'none'; a.style.display = 'inline-flex'; a.style.alignItems = 'center'
         foot.appendChild(a)
@@ -1180,7 +1255,6 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       scrim.appendChild(dlg)
       document.body.appendChild(scrim)
       try { (dlg.querySelector('.kbmu-b.main') || dlg).focus() } catch (e) { /* focus */ }
-      void opts
     }
 
     /** The launch card: discreet, once per version and per session. */
@@ -1199,7 +1273,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       card.appendChild(head)
       card.appendChild(upEl('p', 'kbmu-sub', p.kind === 'ordinateur' ? kt('Une version plus récente de ton ordinateur cloud est prête.', 'A newer version of your cloud computer is ready.') : updLabel(p) + ' — ' + kt('tu as ', 'you have ') + p.installee + '.'))
       const acts = upEl('div', 'kbmu-actions')
-      acts.appendChild(upBtn(p.kind === 'ordinateur' ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))
+      acts.appendChild(upBtn(['suite', 'moteur', 'ordinateur'].indexOf(modeMiseAJour(info)) !== -1 ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))
       if (p.requis !== true) acts.appendChild(upBtn(kt('Plus tard', 'Later'), 'kbmu-b', () => { lsSet(KB_UPD_SNOOZE, JSON.stringify({ cible: p.cible, until: Date.now() + 24 * 3600 * 1000 })); updCloseCard() }))
       card.appendChild(acts)
       document.body.appendChild(card)
@@ -1244,7 +1318,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Update detection: never blocks startup.
         try { updBoot() } catch (e) { try { console.warn('[kybernos-maintenance] update detection unavailable', e) } catch (e2) { /* console */ } }
       },
-      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
+      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
     }
   }
 })

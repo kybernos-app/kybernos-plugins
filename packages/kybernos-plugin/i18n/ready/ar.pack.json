@@ -1189,6 +1189,7 @@
     "cloud.menuSignup": "إنشاء حساب",
     "cloud.menuTeamsSettings": "إعدادات الفريق",
     "cloud.menuUpdate": "تحديث متوفر",
+    "cloud.menuUpdateGo": "تحديث",
     "cloud.menuWebsite": "الموقع الإلكتروني",
     "cloud.mfaBlockedLong": "يتطلب {name} عامل تحقق ثانٍ من أعضائه وأنت لا تملك واحداً: فعّله في حسابك على Kybernos (الأمان)، ثم أعد التحميل.",
     "cloud.mfaBlockedShort": "مطلوب عامل تحقق ثانٍ",
