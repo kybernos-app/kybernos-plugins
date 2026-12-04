@@ -160,6 +160,7 @@ export function mountTools (ctx, seam, options = {}) {
     const chatOf = (exec) => chatRootOf(ctx, agentId(exec && exec.agent))
     const vault = createVaultTools({
       hands: () => seam.hands(),
+      browser: seam.browser ?? null,
       chatOf,
       isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
       neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
