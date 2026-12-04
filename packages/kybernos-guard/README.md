@@ -30,3 +30,7 @@ Publishes read-only `globalThis[Symbol.for('kybernos.guard')]` (`{ version: 1, e
 ```bash
 cd packages/kybernos-guard && node test-guard.mjs && node test-write-guard.mjs
 ```
+
+## The vault
+
+A tool call that names the vault folder, its key, the macOS Keychain item or helper, the key environment variable or Hands' socket is blocked (`self-protection`, not allow-listable): the vault is used through its own tools. It is a heuristic on the model's tool arguments, not a boundary (`packages/kybernos-vault/README.md`, « Honest limits »).

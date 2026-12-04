@@ -5,7 +5,8 @@
 // same user, so on a machine where it can read that file the vault is protected against a stolen disk, not against the agent.
 // The vault page says so until a store that closes that gap is active (docs/dev/vault-and-payments-target.md, section 5).
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
+import { randomBytes, scryptSync } from 'node:crypto'
 import { KEY_BYTES, newKey } from './vault-crypto.mjs'
 
 const parseKey = (text) => {
@@ -49,6 +50,43 @@ export function fileKeyStore (path, { create = true } = {}) {
       }
       cached = parseKey(readFileSync(path, 'utf8'))
       return Buffer.from(cached)
+    }
+  }
+}
+
+/**
+ * The key derived from a passphrase the owner types (scrypt, a random salt kept in `<dir>/kdf.json`). The key is never on disk: it
+ * exists only in the memory of the process that unlocked it, so a shell that reads every file of the user finds nothing to open the
+ * vault with. A wrong passphrase gives a wrong key, which the vault's own key check refuses (`wrong_key`); nothing is written.
+ * Locked until `unlock(passphrase)`; `lock()` wipes the key from memory.
+ */
+export function passphraseKeyStore (dir, { cost = 2 ** 15 } = {}) {
+  const file = join(dir, 'kdf.json')
+  let key = null
+  const params = () => {
+    if (existsSync(file)) {
+      const p = JSON.parse(readFileSync(file, 'utf8'))
+      if (typeof p.salt !== 'string' || !Number.isInteger(p.N) || !Number.isInteger(p.r) || !Number.isInteger(p.p)) throw new Error('The passphrase settings are damaged.')
+      return p
+    }
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const fresh = { v: 1, salt: randomBytes(16).toString('base64'), N: cost, r: 8, p: 1 }
+    writeFileSync(file, JSON.stringify(fresh), { mode: 0o600 })
+    return fresh
+  }
+  return {
+    id: 'passphrase',
+    get configured () { return existsSync(file) },
+    get locked () { return key === null },
+    unlock (passphrase) {
+      if (typeof passphrase !== 'string' || passphrase.length < 10) throw new Error('The passphrase must be at least 10 characters.')
+      const p = params()
+      key = scryptSync(passphrase.normalize('NFKC'), Buffer.from(p.salt, 'base64'), KEY_BYTES, { N: p.N, r: p.r, p: p.p, maxmem: 256 * 1024 * 1024 })
+    },
+    lock () { if (key !== null) key.fill(0); key = null },
+    async getKey () {
+      if (key === null) { const e = new Error('The vault is locked: enter the passphrase.'); e.code = 'locked'; throw e }
+      return Buffer.from(key)
     }
   }
 }
