@@ -837,7 +837,11 @@ window.__ModuleLoader__.load({
       '.kbhp-wrap .kbhp-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}',
       '.kbhp-wrap .kbhp-btn:hover,.kbhp-wrap .kbhp-btn[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}',
       '.kbhp-wrap .kbhp-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
-      '.kbhp-q{font-size:16px;font-weight:600;line-height:1}',
+      // The glyph is a drawn (i), not a typed « ? »: a letter sits on the font's baseline and never centres on the title's line. The button keeps its 44 px zone (the phone layer's size); the drawing is 18 px at the middle of it.
+      '.kbhp-q{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}',
+      '.kbhp-q>svg{display:block;width:18px;height:18px;flex:none;transform:translateY(-1px)}',
+      // The 44 px zone leaves 13 px empty each side of the drawing: pulled in so the visible gap to the title is 8 px, as for the pill of the other pages.
+      '.kbhp-head>.kbhp-wrap{margin-inline-start:-5px}',
       '.kbhp-pop{box-sizing:border-box;position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:60;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow-y:auto;padding:16px 18px;border-radius:18px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);text-align:start;white-space:normal;font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.5;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);box-shadow:0 16px 44px rgba(0,0,0,.42);display:flex;flex-direction:column;gap:12px}',
       // The ✕ sits at the card's top corner: the title leaves room for it.
       '.kbhp-pop h4{margin:0;padding-inline-end:30px;font-size:17px;font-weight:700}',
@@ -914,6 +918,10 @@ window.__ModuleLoader__.load({
       '@keyframes kbhi-k-s3{0%,65%{opacity:.45}68%,95%{opacity:1}98%,100%{opacity:.45}}',
       // On a phone (R-A5-03), AFTER the base rules it overrides (an earlier @media loses to .kbhi-x / .kbhi-h): one column, the dismiss cross is a 44 px target (it was 26 x 36), and the drawn mini-mock (decorative, text of 9 px)
       // is left out so the steps are what the first screen shows instead of the page starting below the fold.
+      // In the card of the (i) the drawing is always shown (one column, even on a phone) and the steps follow it.
+      '.kbhi-emb{display:flex;flex-direction:column;gap:12px;margin:4px 0}',
+      '.kbhp-pop .kbhi-mm{display:block;width:100%}',
+      '.kbhi-emb .kbhi-h{padding-inline-end:0}',
       '@media (max-width:700px){.kbhi{display:block}.kbhi-mm{display:none}.kbhi-x{top:0;inset-inline-end:0;width:44px;height:44px}.kbhi-h{padding-inline-end:44px}}',
       '@media (prefers-reduced-motion:reduce){.kbhi-mm *,.kbhi-step{animation:none !important}.kbhi-step{opacity:1}}',
       // The animation on a page of DSH itself: the button on the right, then the animation, in the host node made after the page's introduction.
@@ -2127,6 +2135,8 @@ window.__ModuleLoader__.load({
       // The pages that draw an animation (Intro) register how to open it again: the card of their « ? How it works » button then
       // offers « Watch the animation », so a page that was closed, or seen once, can always be explained again.
       const intros = new Map()
+      // A page whose animation is closed (or kept behind the « (i) », `auto: false`) also registers how to draw it: the card then shows the animation itself, under its title.
+      const embeds = new Map()
       const lireAides = () => {
         if (cache.map !== null) return Promise.resolve(cache.map)
         if (cache.pending === null) {
@@ -2203,19 +2213,20 @@ window.__ModuleLoader__.load({
         const key = page === undefined ? id : id + '-' + page
         // The foot of the card: the article of the help site (when the card has one), and the animation of the page (when it has one).
         const href = adresseAide(a.url, rawLang())
-        const replay = intros.get(key)
+        const embed = embeds.get(key)
+        const replay = typeof embed === 'function' ? undefined : intros.get(key)
         const foot = []
         if (href !== null) foot.push(h('a', { key: 'l', className: 'kbhp-link', 'data-kb': 'help-link', href, target: '_blank', rel: 'noopener noreferrer' }, kt('Lire l’article', 'Read the article'), ' ↗'))
         if (typeof replay === 'function') foot.push(h('button', { key: 'r', type: 'button', className: 'kbhp-replay', 'data-kb': 'help-replay', onClick: () => { setOpen(false); replay() } }, kt('Revoir l’animation', 'Watch the animation')))
         return h('span', { className: 'kbhp-wrap', ref: wrap, 'data-kb': 'help', 'data-id': id, 'data-page': page },
           h('button', { type: 'button', className: 'kbhp-btn', 'data-kb': 'help-button', 'data-id': id, 'data-page': page, 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'kbhp-' + key, 'aria-label': kt('Comment ça marche', 'How it works'), title: kt('Comment ça marche', 'How it works'), onClick: () => setOpen(!open) },
-            h('span', { className: 'kbhp-q', 'aria-hidden': 'true' }, '?')),
+            h('span', { className: 'kbhp-q', 'aria-hidden': 'true' }, infoGlyph())),
           open ? h('section', { className: 'kbhp-pop' + (side === 'start' ? ' start' : '') + (side === 'dock' ? ' dock' : ''), style: side === 'dock' ? { insetInlineStart: dockX.current + 'px' } : (side === 'start' && shift !== 0 ? { insetInlineStart: shift + 'px' } : undefined), id: 'kbhp-' + key, role: 'dialog', 'aria-label': titre + ' — ' + kt('Comment ça marche', 'How it works'), 'data-kb': 'help-panel' },
             h('button', { type: 'button', className: 'kbhp-x', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOpen(false) }, '✕'),
             h('h4', null, titre),
             leads.map((x, i) => h('p', { key: 'lead' + i, className: 'kbhp-lead', 'data-kb': 'help-lead' }, x)),
             a.what != null && leads.indexOf(kt(a.what.fr, a.what.en)) < 0 ? h('p', null, kt(a.what.fr, a.what.en)) : null,
-            Array.isArray(a.steps) && a.steps.length > 0 ? h('div', null, h('h5', null, kt('Comment l’utiliser', 'How to use it')), h('ol', { className: 'kbsu-steps' }, a.steps.map((st, i) => h('li', { key: i }, kt(st.fr, st.en))))) : null,
+            typeof embed === 'function' ? embed() : (Array.isArray(a.steps) && a.steps.length > 0 ? h('div', null, h('h5', null, kt('Comment l’utiliser', 'How to use it')), h('ol', { className: 'kbsu-steps' }, a.steps.map((st, i) => h('li', { key: i }, kt(st.fr, st.en))))) : null),
             a.where != null ? h('p', { className: 'kbsu-where' }, h('b', null, kt('Où le trouver : ', 'Where to find it: ')), kt(a.where.fr, a.where.en)) : null,
             a.good ? h('p', { className: 'kbsu-good' }, kt(a.good.fr, a.good.en)) : null,
             action != null && typeof action.onClick === 'function' ? h('button', { type: 'button', className: 'kbhp-act', 'data-kb': 'help-action', onClick: () => { setOpen(false); action.onClick() } }, action.label) : null,
@@ -2229,9 +2240,13 @@ window.__ModuleLoader__.load({
       //     mock: { bar, rows: [other rows, up to 2], hot, states: [3], actions: [3], done } })
       // `id` is the key of the page's « ? How it works » card (the bundle folder, or `<folder>-<page>`). It draws nothing when the
       // call is incomplete. The animation is CSS only and stops under prefers-reduced-motion (the end of the story stays on screen).
-      function Intro ({ id, title, caption, steps, mock }) {
+      // The (i) of the help button: a ring, a dot and a stem, drawn on the 24 grid (stroke 1.75, round ends).
+      const infoGlyph = () => h('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', focusable: 'false' },
+        h('circle', { cx: 12, cy: 12, r: 9.25 }), h('path', { d: 'M12 11v5' }), h('path', { d: 'M12 7.75h.01' }))
+      function Intro ({ id, title, caption, steps, mock, auto }) {
         const key = typeof id === 'string' && id !== '' ? introKey(id) : null
-        const [open, setOpen] = React.useState(() => key !== null && introOuverte(browserStore(), key, onPhone()))
+        // `auto: false` = the page keeps its animation behind the « (i) » card (« Watch the animation ») and never opens it by itself.
+        const [open, setOpen] = React.useState(() => auto !== false && key !== null && introOuverte(browserStore(), key, onPhone()))
         React.useEffect(() => {
           if (key === null) return undefined
           const reopen = () => setOpen(true)
@@ -2246,14 +2261,23 @@ window.__ModuleLoader__.load({
           return () => clearTimeout(t)
         }, [open])
         const m = mock !== null && typeof mock === 'object' ? mock : null
-        if (open !== true || key === null || m === null || !Array.isArray(steps) || steps.length !== 3 || !Array.isArray(m.states) || m.states.length !== 3 || !Array.isArray(m.actions) || m.actions.length !== 3) return null
+        const complete = key !== null && m !== null && Array.isArray(steps) && steps.length === 3 && Array.isArray(m.states) && m.states.length === 3 && Array.isArray(m.actions) && m.actions.length === 3
+        // While the animation is not on the page, the card of the (i) can draw it (see `embeds`).
+        const embedded = React.useRef(null)
+        embedded.current = () => (complete ? h('div', { className: 'kbhi-emb', 'data-kb': 'help-embed' }, mockNode(), h('div', { className: 'kbhi-h' }, title), stepsNode()) : null)
+        React.useEffect(() => {
+          if (!complete || open === true) return undefined
+          const draw = () => embedded.current()
+          embeds.set(id, draw)
+          return () => { if (embeds.get(id) === draw) embeds.delete(id) }
+        }, [id, complete, open])
         const close = () => {
           setOpen(false)
           try { const store = browserStore(); if (store !== null) store.setItem(key, 'closed') } catch (e) { /* storage unavailable: closed for now */ }
         }
-        const others = Array.isArray(m.rows) ? m.rows.slice(0, 2) : []
+        const others = m !== null && Array.isArray(m.rows) ? m.rows.slice(0, 2) : []
         const row = (name, i) => h('div', { key: 'r' + i, className: 'kbhi-mm-row r' + i }, h('span', { className: 'kbhi-mm-b' }, String(name).charAt(0).toUpperCase()), h('div', { className: 'kbhi-mm-i' }, h('span', { className: 'kbhi-mm-n' }, name)))
-        return h('section', { className: 'kbhi', 'data-kb': 'help-intro', 'data-id': id, 'aria-label': title },
+        const mockNode = () => (
           h('div', { className: 'kbhi-mm', role: 'img', 'aria-label': caption },
             h('div', { className: 'kbhi-mm-bar' }, h('span', null, m.bar), h('span', { className: 'kbhi-mm-tag', 'data-kb': 'help-intro-example' }, kt('Exemple', 'Example'))),
             others[0] !== undefined ? row(others[0], 0) : null,
@@ -2264,11 +2288,15 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'kbhi-mm-track' }, h('i', { className: 'kbhi-mm-fill' }))),
               h('div', { className: 'kbhi-mm-acts' }, h('span', { className: 'kbhi-mm-go' }, m.actions[0]), h('span', { className: 'kbhi-mm-pa' }, m.actions[1]), h('span', { className: 'kbhi-mm-us' }, m.actions[2]), h('span', { className: 'kbhi-mm-done' }, m.done != null ? m.done : m.states[2]))),
             others[1] !== undefined ? row(others[1], 1) : null,
-            h('div', { className: 'kbhi-mm-cur' })),
+            h('div', { className: 'kbhi-mm-cur' })))
+        const stepsNode = () => h('ol', { className: 'kbhi-steps' }, steps.map((st, i) => h('li', { key: i, className: 'kbhi-step s' + (i + 1) },
+          h('b', { 'aria-hidden': 'true' }, String(i + 1)), h('div', null, h('div', { className: 'kbhi-step-t' }, st.t), h('div', { className: 'kbhi-step-b' }, st.b)))))
+        if (open !== true || !complete) return null
+        return h('section', { className: 'kbhi', 'data-kb': 'help-intro', 'data-id': id, 'aria-label': title },
+          mockNode(),
           h('div', { className: 'kbhi-text' },
             h('div', { className: 'kbhi-h' }, title),
-            h('ol', { className: 'kbhi-steps' }, steps.map((st, i) => h('li', { key: i, className: 'kbhi-step s' + (i + 1) },
-              h('b', { 'aria-hidden': 'true' }, String(i + 1)), h('div', null, h('div', { className: 'kbhi-step-t' }, st.t), h('div', { className: 'kbhi-step-b' }, st.b)))))),
+            stepsNode()),
           h('button', { type: 'button', className: 'kbhi-x', 'data-kb': 'help-intro-close', 'aria-label': kt('Fermer', 'Close'), title: kt('Fermer', 'Close'), onClick: close }, '✕'))
       }
       // The head of a page: its title in the one style of the page titles, and the page's « ? How it works » right after the text, on the same line

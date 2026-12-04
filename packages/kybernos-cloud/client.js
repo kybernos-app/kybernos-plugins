@@ -2001,6 +2001,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbfp-mitems{display:flex;flex-direction:column}
 .kbfp-mitem{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;box-sizing:border-box;padding:0 10px;border:none;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;text-decoration:none}
 .kbfp-mitem:hover{background:var(--dsw-alias-interactive-bg-hover)}
+/* the plan card pads its rows already (10 px): its « Usage limits » row sat 10 px right of every row outside the card, icon and word (same defect as the phone's, fixed below) */
+.kbfp-mplan .kbfp-mitem{padding-inline:0}
 .kbfp-mitem > svg{flex:none;margin:0 5px;color:var(--dsw-alias-label-secondary)}
 .kbfp-mlab{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kbfp-mext{flex:none;color:var(--dsw-alias-label-tertiary)}
@@ -6189,6 +6191,7 @@ ${PADLOCK_CSS}
         // The same choice as the « This machine ▾ » menu of the E2B plugin (kybernos-computers), for a DSH where that plugin is off: the choice is kept by this host
         // (`/kybernos-cloud/computer/target`), which tells the agent where to do the work and gives it the cloud_computer_task tool (computer-turn.mjs). Where the E2B menu is on, it
         // carries the cloud rows itself and says so with `window.__KB_ENV_SELECTOR__`: this one draws nothing then, so there are never two buttons.
+        const RUNON_ALWAYS = false
         const RUNON_SUB = { awake: 'runOnAwake', asleep: 'runOnAsleep', winding_down: 'runOnWinding', waking: 'runOnWaking', off: 'runOnOff' }
         const runOnCall = async (path, method, payload) => {
           try {
@@ -6235,6 +6238,8 @@ ${PADLOCK_CSS}
             return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
           }, [open])
           if (window.__KB_ENV_SELECTOR__ === true || list === null || list.length === 0) return null
+          // The selector is off the composer (the choice lives in Settings › Devices & cloud, and with Kaby's computer): it only shows while a cloud computer is the target, so the person can go back to this one.
+          if (RUNON_ALWAYS !== true && target === null) return null
           const choose = async (id) => {
             setOpen(false)
             const row = id === '' ? undefined : list.find((c) => c.id === id)
@@ -7036,7 +7041,8 @@ ${PADLOCK_CSS}
                 mfa === true ? t('myaMfaOn') : (mfa === false ? (password === false ? t('myaMfaNeedsPassword') : t('myaMfaOff')) : null),
                 webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security'))),
 
-            accSection('acc-devices', t('myaDevices'), t('myaDevicesHint'),
+            // The list of the browsers and apps signed in is a web-account matter, not the app's: off this page (the « Manage » of the account page on the web has it). `window.__KB_ACCOUNT_DEVICES__ = true` brings it back.
+            window.__KB_ACCOUNT_DEVICES__ !== true ? null : accSection('acc-devices', t('myaDevices'), t('myaDevicesHint'),
               devices === null
                 ? accRow('acc-devices-unknown', t('myaDevicesUnknown'), null, webButton('acc-devices-open', t('myaManage'), 'devices'))
                 : devices.list.map((d, i) => accRow('acc-device-' + i, deviceName(d), deviceText(d),

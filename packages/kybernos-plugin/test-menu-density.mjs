@@ -37,7 +37,7 @@ check('…and it keeps the plus tile and the name (no « with … » line), with
 
 console.log('the blocks of the shell around it')
 check('one variable carries the size for them (--kb-u, from the same engine value)', /body\{--kb-u:var\(--dsh-content-font-size,13px\)\}/.test(SRC))
-const logo = /\[class\*="_logoRow"\]\{([^}]*)\}/.exec(SRC)
+const logo = /\[class\*="_root"\]:not\(\[class\*="_collapsed"\]\) > \[class\*="_logoRow"\]\{([^}]*)\}/.exec(SRC)
 check('the logo row is about three text heights, not 60px for a 24px logo', logo !== null && /height:calc\(var\(--kb-u\)\*3\.2\)/.test(logo[1]) && /padding-block:0/.test(logo[1]), logo && logo[1])
 for (const [what, sel, mult] of [['the Workspaces header', '[class*="_regionArea"] [class*="_sectionHeader"]', '2.4'], ['a workspace row', '[class*="_regionArea"] [class*="_treeBody"] [class*="_projectRow"]', '2.4'], ['a session row', '[class*="_regionArea"] [class*="_treeBody"] [class*="_sessionRow"]', '2.2']]) {
   const r = rule(SRC, sel)

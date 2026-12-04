@@ -2795,6 +2795,18 @@ const LUCIDE = {
   // absentes de la table — cercle et rects réécrits en chemins.
   globe: ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z', 'M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20', 'M2 12h20'],
   terminal: ['M12 19h8', 'm4 17 6-6-6-6'],
+  // The menu's own glyphs (`kb…`), drawn for Kybernos on the same 24 grid: a thinner line (1.75, set in Icon) and, for the entries that start
+  // with `~`, a soft fill of the same colour behind the line. They replace Lucide's bolt / plug / sparkles / waypoints / shapes for the sidebar rows.
+  kbBolt: ['~M7 3.5h10A3.5 3.5 0 0 1 20.5 7v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5z', 'M7 3.5h10A3.5 3.5 0 0 1 20.5 7v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5z', 'M13.2 7 9 12.7h5.4L10.8 17'],
+  kbApps: ['M6.5 4h2A2.5 2.5 0 0 1 11 6.5v2A2.5 2.5 0 0 1 8.5 11h-2A2.5 2.5 0 0 1 4 8.5v-2A2.5 2.5 0 0 1 6.5 4z', 'M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2a2.5 2.5 0 0 1-2.5 2.5h-2A2.5 2.5 0 0 1 13 8.5v-2A2.5 2.5 0 0 1 15.5 4z', 'M6.5 13h2a2.5 2.5 0 0 1 2.5 2.5v2A2.5 2.5 0 0 1 8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2A2.5 2.5 0 0 1 6.5 13z', '~M15.5 13h2a2.5 2.5 0 0 1 2.5 2.5v2a2.5 2.5 0 0 1-2.5 2.5h-2a2.5 2.5 0 0 1-2.5-2.5v-2a2.5 2.5 0 0 1 2.5-2.5z', 'M15.5 13h2a2.5 2.5 0 0 1 2.5 2.5v2a2.5 2.5 0 0 1-2.5 2.5h-2a2.5 2.5 0 0 1-2.5-2.5v-2a2.5 2.5 0 0 1 2.5-2.5z'],
+  kbSpark: ['~M10 3.5c.5 4.3 2.2 6 6.5 6.5-4.3.5-6 2.2-6.5 6.5-.5-4.3-2.2-6-6.5-6.5 4.3-.5 6-2.2 6.5-6.5z', 'M10 3.5c.5 4.3 2.2 6 6.5 6.5-4.3.5-6 2.2-6.5 6.5-.5-4.3-2.2-6-6.5-6.5 4.3-.5 6-2.2 6.5-6.5z', 'M18 14c.25 2 1 2.75 3 3-2 .25-2.75 1-3 3-.25-2-1-2.75-3-3 2-.25 2.75-1 3-3z'],
+  kbTeam: ['~M12 3.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z', 'M12 3.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z', 'M6 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z', 'M18 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z', 'M10.8 8.4 7.2 14.6', 'M13.2 8.4l3.6 6.2', 'M8.5 17h7'],
+  kbCube: ['~M12 2.8 20 7.3 12 12 4 7.3z', 'M12 2.8 20 7.3v9.4L12 21.2 4 16.7V7.3z', 'M4.3 7.5 12 12l7.7-4.5', 'M12 12v9'],
+  kbGlobe: ['~M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M3.6 9h16.8', 'M3.6 15h16.8', 'M12 3c2.4 2.3 3.6 5.3 3.6 9s-1.2 6.7-3.6 9c-2.4-2.3-3.6-5.3-3.6-9S9.6 5.3 12 3z'],
+  kbDash: ['M4 20.5h16', 'M7 17v-5', 'M12 17V6.5', 'M17 17v-8'],
+  kbDoc: ['~M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4'],
+  kbScreen: ['~M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M8 21h8', 'M12 17v4'],
+  kbBot: ['~M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M12 3v3.5', 'M9 12v1.5', 'M15 12v1.5'],
   // The Tools cards: one glyph per tool.
   fileCheck: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'm9 15 2 2 4-4'],
   cpu: ['M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M8 9a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z', 'M12 20v2', 'M12 2v2', 'M17 20v2', 'M17 2v2', 'M2 12h2', 'M2 17h2', 'M2 7h2', 'M20 12h2', 'M20 17h2', 'M20 7h2', 'M7 20v2', 'M7 2v2'],
@@ -2910,8 +2922,10 @@ const LUCIDE = {
 const Icon = (name, size) => {
   const d = LUCIDE[name]
   if (d === null || d === undefined) return null
-  return h('svg', { width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
-    d.map((p, i) => h('path', { d: p, key: i })))
+  // The menu's own glyphs (`kb…`) are drawn thinner, and a path that starts with `~` is the soft fill behind the line (no stroke).
+  const own = name.charCodeAt(0) === 107 && name.charCodeAt(1) === 98
+  return h('svg', { width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: own ? 1.75 : 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
+    d.map((p, i) => (p.charCodeAt(0) === 126 ? h('path', { d: p.slice(1), key: i, fill: 'currentColor', fillOpacity: 0.14, stroke: 'none' }) : h('path', { d: p, key: i }))))
 }
 
 // ── Catégories de sessions, pour l'onglet Threads d'un workspace ─────────
@@ -2991,15 +3005,15 @@ const KbLearnedDot = () => {
 // (window.__KB_MENU__) sit right after KB_MENU_DECLARED_AFTER and have no icon-set entry. Which of these rows this install draws is decided in ONE place, `kbMenuFlags` (SalesMenu).
 // Pure: no window, no DOM.
 const KB_MENU_FIXED = Object.freeze([
-  Object.freeze({ id: 'cloudcomputer', icon: 'cloud', classic: 'monitor', nameKey: 'kbui.cloudcomputer' }),
-  Object.freeze({ id: 'kyber', icon: 'kyber', classic: 'bot', nameKey: 'kbui.kyber' }),
-  Object.freeze({ id: 'dashboards', icon: 'dash', classic: 'layoutDashboard', nameKey: 'kbui.dashboards' }),
-  Object.freeze({ id: 'tasks', icon: 'auto', classic: 'zap', nameKey: 'menu.tasks' }),
-  Object.freeze({ id: 'connectors', icon: 'plug', classic: 'plug', nameKey: 'kbui.connecteurs' }),
-  Object.freeze({ id: 'skills', icon: 'skills', classic: 'sparkles', nameKey: 'kbui.skills' }),
-  Object.freeze({ id: 'aiteams', icon: 'teams', classic: KB_DEFAULT_ICON, nameKey: 'menu.aiteams' }),
-  Object.freeze({ id: 'deliverables', icon: 'creations', classic: 'shapes', nameKey: 'menu.deliverables' }),
-  Object.freeze({ id: 'documents', icon: null, classic: 'fileText', nameKey: 'kbui.documents' }),
+  Object.freeze({ id: 'cloudcomputer', icon: 'cloud', classic: 'kbScreen', nameKey: 'kbui.cloudcomputer' }),
+  Object.freeze({ id: 'kyber', icon: 'kyber', classic: 'kbBot', nameKey: 'kbui.kyber' }),
+  Object.freeze({ id: 'dashboards', icon: 'dash', classic: 'kbDash', nameKey: 'kbui.dashboards' }),
+  Object.freeze({ id: 'tasks', icon: 'auto', classic: 'kbBolt', nameKey: 'menu.tasks' }),
+  Object.freeze({ id: 'connectors', icon: 'plug', classic: 'kbApps', nameKey: 'kbui.connecteurs' }),
+  Object.freeze({ id: 'skills', icon: 'skills', classic: 'kbSpark', nameKey: 'kbui.skills' }),
+  Object.freeze({ id: 'aiteams', icon: 'teams', classic: 'kbTeam', nameKey: 'menu.aiteams' }),
+  Object.freeze({ id: 'deliverables', icon: 'creations', classic: 'kbCube', nameKey: 'menu.deliverables' }),
+  Object.freeze({ id: 'documents', icon: null, classic: 'kbDoc', nameKey: 'kbui.documents' }),
 ])
 const KB_MENU_DEFAULT_OFF = Object.freeze(['kyber'])
 const KB_MENU_DECLARED_AFTER = 'aiteams'
@@ -7509,7 +7523,8 @@ html:not([data-kb-domain="dev"]) [class*="panelRow"]:has([data-forge-glyph]){dis
    sets the chat and the menu, and a smaller size gives a denser menu. The blocks of the shell around it are measured the same way (calc on --kb-u):
    the logo row was 60px for a 24px logo, the section header 36px, a workspace row 34px against 14px text. Touch screens keep their 44px targets. */
 body{--kb-u:var(--dsh-content-font-size,13px)}
-[class*="_logoRow"]{box-sizing:border-box;height:calc(var(--kb-u)*3.2);min-height:0;padding-block:0;margin-bottom:0;align-items:center}
+/* The engine draws its own 60px logo row after this file with the same weight, so the rule names the open sidebar (not the collapsed one, nor the Windows title bar, which size the row themselves). */
+html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > [class*="_logoRow"]{box-sizing:border-box;height:calc(var(--kb-u)*3.2);min-height:0;padding-block:0;margin-bottom:0;align-items:center}
 [class*="_regionArea"] [class*="_sectionHeader"]{height:calc(var(--kb-u)*2.4);margin-top:calc(var(--kb-u)*.35);margin-bottom:0}
 [class*="_regionArea"] [class*="_sectionLabel"]{font-size:calc(var(--kb-u)*.95)}
 [class*="_regionArea"] [class*="_treeBody"] [class*="_projectRow"]{height:calc(var(--kb-u)*2.4);font-size:var(--kb-u)}
@@ -15524,6 +15539,30 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return new URL(url).hostname
       } catch (e) { return '' }
     }
+    /** The glyph of a pinned row: an icon NAME ('globe', 'users'…) is drawn, never written out; an emoji is text; nothing gives the menu's globe. */
+    const kbPinnedIconOf = (app) => {
+      const raw = app !== null && typeof app === 'object' && typeof app.icon === 'string' ? app.icon.trim() : ''
+      if (raw === '') return Icon('kbGlobe', 15)
+      if (/^[A-Za-z][A-Za-z0-9-]*$/.test(raw)) return Icon(raw === 'globe' ? 'kbGlobe' : raw, 16) || Icon('kbGlobe', 15)
+      return raw
+    }
+    const kbPinnedUpdate = async (id, payload) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
     const kbPinnedFetch = async () => {
       try {
         const res = await fetch('/kybernos/pinned-apps', { credentials: 'same-origin' })
@@ -15585,15 +15624,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         st.id = 'kb-pinned-apps-css'
         st.textContent = [
           '.kb-pin-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 0}',
-          '.kb-pin-row{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .15s ease}',
+          '.kb-pin-row{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .15s ease}',
           '.kb-pin-row:hover,.kb-pin-row.active{background:var(--kb-hover,rgba(128,128,128,.12))}',
+          '.kb-pin-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;font-size:13px;line-height:1}',
           '.kb-pin-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
           '.kb-pin-acts{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .15s ease}',
           '.kb-pin-row:hover .kb-pin-acts,.kb-pin-row:focus-within .kb-pin-acts{opacity:1}',
           '@media (hover:none){.kb-pin-acts{opacity:1}}',
           '.kb-pin-act{border:0;background:transparent;color:inherit;opacity:.7;padding:2px 5px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1}',
           '.kb-pin-act:hover{opacity:1;background:rgba(128,128,128,.18)}',
-          '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 14px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
+          '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
+          '.kb-pin-add > span:first-child{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px}',
           '.kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}',
           '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.45));display:flex;align-items:center;justify-content:center;padding:16px}',
           '.kb-pin-modal{width:100%;max-width:480px;background:var(--dsw-alias-bg-layer-1,var(--kb-surface,#fff));color:var(--dsw-alias-fg,var(--kb-ink,inherit));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.28)}',
@@ -15632,9 +15673,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     const KbPinAppModal = (props) => {
       try {
+        const edit = props.editApp !== undefined && props.editApp !== null ? props.editApp : null
         const [tab, setTab] = React.useState('external')
-        const [title, setTitle] = React.useState('')
-        const [url, setUrl] = React.useState('')
+        const [title, setTitle] = React.useState(edit !== null ? edit.title : '')
+        const [url, setUrl] = React.useState(edit !== null ? edit.url : '')
         const [err, setErr] = React.useState('')
         const [busy, setBusy] = React.useState(false)
         const [cloudSites, setCloudSites] = React.useState(() => {
@@ -15698,6 +15740,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const submit = async (override) => {
           setErr('')
+          if (edit !== null) {
+            if (title.trim() === '') { setErr('Please enter a title.'); return }
+            if (!kbPinnedSafeUrl(url.trim())) { setErr('Enter a valid http://, https://, or /... URL.'); return }
+            setBusy(true)
+            const saved = await kbPinnedUpdate(edit.id, { title: title.trim(), url: url.trim() })
+            setBusy(false)
+            if (saved && saved.ok === true) { props.onClose(); return }
+            setErr(saved && saved.error === 'duplicate_url' ? 'Another pinned app already uses this link.' : 'Could not save the changes.')
+            return
+          }
           const payload = override || { title: title.trim(), url: url.trim(), source: tab }
           if (!payload.title) { setErr('Please enter a title.'); return }
           if (!kbPinnedSafeUrl(payload.url)) { setErr('Enter a valid http://, https://, or /... URL.'); return }
@@ -15718,9 +15770,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
           h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-              h('strong', { style: { fontSize: '15px' } }, 'Pin an app to sidebar'),
+              h('strong', { style: { fontSize: '15px' } }, edit !== null ? 'Edit pinned app' : 'Pin an app to sidebar'),
               h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
-            h('div', { className: 'kb-pin-tabs' },
+            edit !== null ? h('div', { style: { height: '8px' } }) : h('div', { className: 'kb-pin-tabs' },
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, 'Creations'),
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, 'Cloud Computer'),
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, 'External URL')),
@@ -15806,7 +15858,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             tab === 'external'
               ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
                 h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
-                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, edit !== null ? 'Save' : 'Pin app'))
               : null)))
       } catch (e) { return null }
     }
@@ -15815,6 +15867,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbPinnedEnsureCss()
         const apps = useKbPinnedApps()
         const [modalOpen, setModalOpen] = React.useState(false)
+        const [editing, setEditing] = React.useState(null)
         return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
           apps.map((app) => {
             const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
@@ -15830,9 +15883,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
               onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
             },
-            h('span', { 'aria-hidden': 'true', style: { fontSize: '13px', flexShrink: 0 } }, app.icon || Icon('globe', 14)),
+            h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico' }, kbPinnedIconOf(app)),
             h('span', { className: 'kb-pin-title' }, app.title),
             h('span', { className: 'kb-pin-acts' },
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: 'Edit', 'aria-label': 'Edit', 'data-kb': 'pinned-app-edit',
+                onClick: (e) => { e.stopPropagation(); setEditing(app) }
+              }, Icon('pencil', 12)),
               h('button', {
                 type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
                 onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
@@ -15855,6 +15912,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               onClose: () => setModalOpen(false),
               onPinned: (app) => { if (app && app.id) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) }
             })
+            : null,
+          editing !== null
+            ? h(KbPinAppModal, { editApp: editing, onClose: () => setEditing(null) })
             : null)
       } catch (e) { return null }
     }

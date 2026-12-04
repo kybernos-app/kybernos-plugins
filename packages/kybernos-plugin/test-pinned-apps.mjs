@@ -11,6 +11,7 @@ import {
   readPinnedApps,
   addPinnedApp,
   removePinnedApp,
+  updatePinnedApp,
   handlePinnedAppsRequest,
   pinnedAppsToolDefinitions,
   registerPinnedAppsTools,
@@ -255,4 +256,75 @@ test('theme-installer parseThemeExtras reads sidebarApps & initPrompt safely', (
   assert.equal(extras.sidebarApps[0].pinnedBy, 'theme')
   assert.equal(extras.sidebarApps[1].title, 'Report')
   assert.equal(extras.initPrompt, 'Welcome! Start by asking for the team pipeline.')
+})
+
+test('updatePinnedApp renames and re-links in place, keeping id, icon, who pinned it and when', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    const added = addPinnedApp(file, { title: 'Notes', url: 'https://notes.example.com', source: 'external', icon: 'users', pinnedBy: 'kaby' })
+    const before = added.app
+    const res = updatePinnedApp(file, before.id, { title: '  My   notes ', url: 'https://notes.example.org/home' })
+    assert.equal(res.ok, true)
+    assert.equal(res.app.id, before.id)
+    assert.equal(res.app.title, 'My notes')
+    assert.equal(res.app.url, 'https://notes.example.org/home')
+    assert.equal(res.app.icon, 'users')
+    assert.equal(res.app.pinnedBy, 'kaby')
+    assert.equal(res.app.pinnedAt, before.pinnedAt)
+    assert.equal(readPinnedApps(file).length, 1)
+    // A title alone leaves the link as it is.
+    assert.equal(updatePinnedApp(file, before.id, { title: 'Notes 2' }).app.url, 'https://notes.example.org/home')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('updatePinnedApp refuses a bad title, an unsafe link, a link another app uses, an unknown id', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    const a = addPinnedApp(file, { title: 'A', url: 'https://a.example.com' }).app
+    addPinnedApp(file, { title: 'B', url: 'https://b.example.com' })
+    assert.equal(updatePinnedApp(file, a.id, { title: '   ' }).error, 'invalid_title')
+    assert.equal(updatePinnedApp(file, a.id, { title: 'x'.repeat(81) }).error, 'invalid_title')
+    assert.equal(updatePinnedApp(file, a.id, { url: 'javascript:alert(1)' }).error, 'invalid_url')
+    assert.equal(updatePinnedApp(file, a.id, { url: 'https://b.example.com/' }).error, 'duplicate_url')
+    assert.equal(updatePinnedApp(file, 'nope', { title: 'x' }).error, 'not_found')
+    assert.equal(updatePinnedApp(file, 'bad id!', { title: 'x' }).error, 'invalid_id')
+    assert.equal(updatePinnedApp(file, a.id, null).error, 'invalid_payload')
+    assert.equal(readPinnedApps(file).find((x) => x.id === a.id).title, 'A')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a built-in app pointed elsewhere becomes external; pointed at another built-in address it stays built-in', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    const crm = addPinnedApp(file, { ...BUILTIN_APPS[0] }).app
+    assert.equal(updatePinnedApp(file, crm.id, { title: 'Sales CRM' }).app.source, 'builtin')
+    assert.equal(updatePinnedApp(file, crm.id, { url: '/kybernos/apps/crm-2' }).app.source, 'builtin')
+    assert.equal(updatePinnedApp(file, crm.id, { url: 'https://crm.example.com' }).app.source, 'external')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('PATCH /kybernos/pinned-apps/:id goes through the handler (200, 400, 404)', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    const a = addPinnedApp(file, { title: 'A', url: 'https://a.example.com' }).app
+    const ok = handlePinnedAppsRequest(file, 'PATCH', '/kybernos/pinned-apps/' + a.id, { title: 'Renamed' })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.apps[0].title, 'Renamed')
+    assert.equal(handlePinnedAppsRequest(file, 'PATCH', '/kybernos/pinned-apps/' + a.id, { url: 'ftp://x' }).status, 400)
+    assert.equal(handlePinnedAppsRequest(file, 'PATCH', '/kybernos/pinned-apps/missing', { title: 'x' }).status, 404)
+    assert.equal(handlePinnedAppsRequest(file, 'PATCH', '/kybernos/pinned-apps/%E0%A4%A', { title: 'x' }).status, 400)
+    assert.equal(handlePinnedAppsRequest(file, 'PUT', '/kybernos/pinned-apps/' + a.id, {}).status, 405)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the client draws a pinned icon NAME as an icon (never the word), the menu glyphs exist, and the host reads a PATCH body', () => {
+  const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.match(src, /h\('span', \{ 'aria-hidden': 'true', className: 'kb-pin-ico' \}, kbPinnedIconOf\(app\)\)/)
+  assert.match(src, /\.kb-pin-ico\{[^']*width:15px;height:15px/)
+  assert.match(src, /method: 'PATCH'/)
+  assert.match(src, /data-kb': 'pinned-app-edit'/)
+  const table = src.slice(src.indexOf('const LUCIDE = {'), src.indexOf('const Icon = (name, size)'))
+  for (const n of ['kbBolt', 'kbApps', 'kbSpark', 'kbTeam', 'kbCube', 'kbGlobe', 'kbDash', 'kbDoc', 'kbScreen', 'kbBot']) assert.match(table, new RegExp('^  ' + n + ': \\[', 'm'), n)
+  const host = readFileSync(new URL('./index.js', import.meta.url), 'utf8')
+  assert.match(host, /req\.method === 'POST' \|\| req\.method === 'PATCH'/)
 })

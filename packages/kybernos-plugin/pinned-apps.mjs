@@ -244,9 +244,41 @@ export function removePinnedApp (filePath, id) {
 }
 
 /**
+ * Renames a pinned app and/or changes its link, in place: the id, the icon, who pinned it and when stay as they were (a POST with the same id
+ * would rebuild the entry and lose them). An app that ships with Kybernos (`builtin`) and is pointed at another address becomes an `external`
+ * one: nothing else may carry the `builtin` label. Two apps never share an address.
+ */
+export function updatePinnedApp (filePath, id, patch) {
+  if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
+  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  const apps = readPinnedApps(filePath)
+  const idx = apps.findIndex((a) => a.id === id.trim())
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const current = apps[idx]
+  let title = current.title
+  if (patch.title !== undefined) {
+    title = typeof patch.title === 'string' ? patch.title.trim().replace(/\s+/g, ' ') : ''
+    if (title === '' || title.length > MAX_TITLE_LEN) return { ok: false, error: 'invalid_title' }
+  }
+  let url = current.url
+  if (patch.url !== undefined) {
+    const urlRes = sanitizeAppUrl(patch.url)
+    if (urlRes.ok !== true) return urlRes
+    url = urlRes.url
+  }
+  if (apps.some((a, i) => i !== idx && a.url === url)) return { ok: false, error: 'duplicate_url' }
+  const source = current.source === 'builtin' && !url.startsWith('/kybernos/apps/') ? 'external' : current.source
+  const updated = { ...current, title, url, source }
+  apps[idx] = updated
+  writePinnedApps(filePath, apps)
+  return { ok: true, app: updated, apps }
+}
+
+/**
  * Pure HTTP handler for:
  *   GET    /kybernos/pinned-apps
  *   POST   /kybernos/pinned-apps
+ *   PATCH  /kybernos/pinned-apps/:id   { title?, url? }
  *   DELETE /kybernos/pinned-apps/:id
  */
 export function handlePinnedAppsRequest (filePath, method, pathname, body) {
@@ -267,7 +299,13 @@ export function handlePinnedAppsRequest (filePath, method, pathname, body) {
   }
 
   if (path.startsWith('/kybernos/pinned-apps/')) {
-    const rawId = decodeURIComponent(path.slice('/kybernos/pinned-apps/'.length).replace(/\/+$/, ''))
+    let rawId = ''
+    try { rawId = decodeURIComponent(path.slice('/kybernos/pinned-apps/'.length).replace(/\/+$/, '')) } catch (e) { return { status: 400, body: { ok: false, error: 'invalid_id' } } }
+    if (m === 'PATCH') {
+      const res = updatePinnedApp(filePath, rawId, body)
+      if (res.ok !== true) return { status: res.error === 'not_found' ? 404 : 400, body: res }
+      return { status: 200, body: res }
+    }
     if (m === 'DELETE') {
       const res = removePinnedApp(filePath, rawId)
       if (res.ok !== true) {

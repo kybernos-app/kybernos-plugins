@@ -13253,7 +13253,7 @@ function boot(ctx) {
           sendJson(res, 500, { ok: false, error: 'internal error' })
         }
       } }), 'kybernos: route tasks')
-      // ── Sidebar pinned apps: GET/POST /kybernos/pinned-apps, DELETE /kybernos/pinned-apps/:id ──────────
+      // ── Sidebar pinned apps: GET/POST /kybernos/pinned-apps, PATCH/DELETE /kybernos/pinned-apps/:id ──────────
       const kbPinnedAppsHandler = async (req, res) => {
         if (req.method !== 'GET') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -13261,7 +13261,7 @@ function boot(ctx) {
           if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
         }
         let body = null
-        if (req.method === 'POST') {
+        if (req.method === 'POST' || req.method === 'PATCH') {
           try { body = await readJsonBody(req, 32768) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
         }
         try {

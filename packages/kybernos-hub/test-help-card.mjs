@@ -413,5 +413,11 @@ console.log('the styles')
   check('the pill’s rules sit under its wrapper, so a page’s own button rule cannot resize it', /'\.kbhp-wrap \.kbhp-btn\{/.test(SOURCE) && /'\.kbhp-wrap \.kbhp-btn:hover,\.kbhp-wrap \.kbhp-btn\[aria-expanded="true"\]\{/.test(SOURCE) && !/'\.kbhp-btn\{/.test(SOURCE))
 }
 
+// The animation inside the card of the (i): a page whose animation is not on screen registers how to draw it, the card shows it under its title
+// (the drawing, then its three steps) in place of « How to use it » and of the « Watch the animation » button, and it is drawn on a phone too.
+check('a closed animation registers its drawing for the card (`embeds`), and drops it when it opens or the page leaves', /const embeds = new Map\(\)/.test(SOURCE) && /embeds\.set\(id, draw\)/.test(SOURCE) && /if \(embeds\.get\(id\) === draw\) embeds\.delete\(id\)/.test(SOURCE) && /if \(!complete \|\| open === true\) return undefined/.test(SOURCE))
+check('the card draws it in place of the plain steps and of the replay button', /typeof embed === 'function' \? embed\(\) : \(Array\.isArray\(a\.steps\)/.test(SOURCE) && /const replay = typeof embed === 'function' \? undefined : intros\.get\(key\)/.test(SOURCE))
+check('inside the card the drawing is shown even under 700 px, one column', /\.kbhp-pop \.kbhi-mm\{display:block;width:100%\}/.test(SOURCE) && /\.kbhi-emb\{display:flex;flex-direction:column/.test(SOURCE))
+
 console.log('\n' + (total - failed) + ' ✓  ' + failed + ' ✗')
 process.exit(failed === 0 ? 0 : 1)

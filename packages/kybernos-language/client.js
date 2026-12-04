@@ -277,8 +277,9 @@ html[dir="rtl"] .kbln-sw input:checked+i::after{transform:translateX(-16px)}
 .kbln-ring:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 /* The pointer under DSH's General › Language row */
 /* A pointer, not a row: zero height, lifted into the bottom of the Language row above it
-   (the row's own separator stays below it), so the rows after it do not move. */
-.kbln-gl{height:0;position:relative;top:-27px;overflow:visible;line-height:1}
+   (the row's own separator stays below it), so the rows after it do not move. DSH draws a 0.5 px separator under every child of the list, this one
+   included: lifted with the pointer, it cut through the language selector (measured 2026-12-04, border-bottom 0.5px on a 1 px box), so it is switched off. */
+.kbln-gl{height:0;position:relative;top:-27px;overflow:visible;line-height:1;border:0!important;box-shadow:none!important;background:none!important}
 .kbln-gl-link{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--dsw-alias-label-secondary);text-decoration:underline;cursor:pointer}
 .kbln-gl-link:hover{color:var(--dsw-alias-brand-primary)}
 .kbln-gl-link::after{content:' →'}
