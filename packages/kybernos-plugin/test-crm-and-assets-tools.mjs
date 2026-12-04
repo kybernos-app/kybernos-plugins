@@ -222,7 +222,9 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         return
       }
       if (req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/call' && req.method === 'POST') {
-        res.end(JSON.stringify({ ok: true, call_id: 'call_456' }))
+        // The server keeps what a device asks to send for the person's Allow (ADR 0071 § 5.4).
+        res.statusCode = 202
+        res.end(JSON.stringify({ status: 'pending_approval', approval_id: '01a2f000-0000-7000-8000-000000000001', expires_at: '2026-12-05T12:00:00.000Z' }))
         return
       }
       res.statusCode = 404
@@ -299,6 +301,9 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
       message: 'Follow up on enterprise quote.'
     })
     assert.equal(callRes.ok, true)
+    // Kept, not placed: Kaby must not say it was.
+    assert.match(callRes.text, /waiting for the user's Allow/)
+    assert.doesNotMatch(callRes.text, /initiated/)
 
     const replyRes = await registered.get('kaby_assets_reply_email').execute({ event_id: 'ev_1', body: 'Thanks, here it is.' })
     assert.equal(replyRes.ok, true)

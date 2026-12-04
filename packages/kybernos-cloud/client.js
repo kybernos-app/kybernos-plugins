@@ -643,6 +643,20 @@ window.__ModuleLoader__.load({
         bgLineAdded: 'Budget ajouté\u00a0: {left}',
         bgLineAiPct: 'Budget IA\u00a0: {pct}\u00a0% utilisés',
         bgAlert: 'Ton budget',
+        oaRegion: 'Ce que Kaby veut envoyer',
+        oaEmail: 'Kaby veut envoyer un e-mail',
+        oaReply: 'Kaby veut répondre à un e-mail',
+        oaCall: 'Kaby veut passer un appel',
+        oaFrom: 'De',
+        oaTo: 'À',
+        oaSubject: 'Objet',
+        oaPurpose: 'But de l’appel',
+        oaAllow: 'Autoriser',
+        oaDeny: 'Refuser',
+        oaSent: 'Envoyé.',
+        oaDenied: 'Refusé : rien n’a été envoyé.',
+        oaLate: 'Déjà répondu, ou expiré.',
+        oaFailed: 'Rien n’a été envoyé ({code}).',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
         kySub: 'Ce que Kybernos garde sur cet ordinateur.',
@@ -1376,6 +1390,20 @@ window.__ModuleLoader__.load({
         bgLineAdded: 'Added budget: {left}',
         bgLineAiPct: 'AI budget: {pct}% used',
         bgAlert: 'Your budget',
+        oaRegion: 'What Kaby wants to send',
+        oaEmail: 'Kaby wants to send an email',
+        oaReply: 'Kaby wants to reply to an email',
+        oaCall: 'Kaby wants to place a call',
+        oaFrom: 'From',
+        oaTo: 'To',
+        oaSubject: 'Subject',
+        oaPurpose: 'Purpose of the call',
+        oaAllow: 'Allow',
+        oaDeny: 'Deny',
+        oaSent: 'Sent.',
+        oaDenied: 'Denied: nothing was sent.',
+        oaLate: 'Already answered, or expired.',
+        oaFailed: 'Nothing was sent ({code}).',
         kyNav: 'Kybernos',
         kyTitle: 'Kybernos',
         kySub: 'What Kybernos keeps on this computer.',
@@ -6436,6 +6464,54 @@ ${PADLOCK_CSS}
               { name: 'conversation.input.dock', id: 'kybernos-cloud-budget', order: 18 }, (props) => { try { return h(KbBudgetSlot, props) } catch (e) { return null } })), 'kybernos-cloud: what is left of the budget, above the message box')
           })
         } catch (e) { /* an engine without a model directory: no alert */ }
+
+        // ── What Kaby asked to send, waiting for the person's « Allow » (`conversation.input.dock`) ───────────────────────────────────────────────
+        // The server keeps every e-mail, reply and call a device asked for until the person answers (ADR 0071 § 5.4). This card shows each one word for word, read again
+        // every 10 s and when the window comes back, and carries the answer; « Allow » is what sends. Nothing here decides: the server checks and sends.
+        try {
+          ctx.inject(['slots'], (scope) => {
+            if (inPhoneApp === true) return
+            const KbOutboundAsk = () => {
+              const [items, setItems] = React.useState([])
+              const [said, setSaid] = React.useState({})
+              const [busy, setBusy] = React.useState('')
+              const read = React.useCallback(() => fetch('/kybernos-cloud/outbound-approvals', { cache: 'no-store', credentials: 'same-origin' })
+                .then((r) => r.json()).then((j) => { if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.approvals)) setItems(j.approvals) }).catch(() => null), [])
+              React.useEffect(() => {
+                read()
+                const timer = window.setInterval(read, 10000)
+                window.addEventListener('focus', read)
+                return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
+              }, [read])
+              const answer = (id, decision) => {
+                setBusy(id)
+                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    setSaid((prev) => Object.assign({}, prev, { [id]: text }))
+                    setBusy('')
+                    window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
+                  })
+              }
+              if (items.length === 0) return null
+              const row = (label, value) => value === null || value === undefined || value === '' ? null : h('p', { className: 'kbba-text' }, h('strong', null, label), ' ', value)
+              return h('div', { role: 'region', 'aria-label': t('oaRegion'), 'data-kb': 'outbound-ask' }, items.map((a) => h('div', { key: a.id, className: 'kbba', 'data-kind': 'outbound', 'data-tone': 'info' },
+                h('p', { className: 'kbba-title' }, a.kind === 'call' ? t('oaCall') : a.kind === 'reply' ? t('oaReply') : t('oaEmail')),
+                row(t('oaFrom'), a.from),
+                row(t('oaTo'), a.to),
+                a.kind === 'call' ? null : row(t('oaSubject'), a.subject),
+                a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
+                said[a.id] !== undefined
+                  ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
+                  : h('div', { className: 'kbba-acts' },
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('oaAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'outbound-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('oaDeny'))))))
+            }
+            scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-outbound-ask', order: 17 }, () => { try { return h(KbOutboundAsk) } catch (e) { return null } })), 'kybernos-cloud: what Kaby asked to send, above the message box')
+          })
+        } catch (e) { /* no slots: no card */ }
 
         // ── The failure row of a turn (`conversation.chat.node`, key `turn-error`) ─────────────────────────────────────────────────────────────
         // DSH words a failed turn from the engine's own message: « no adapter registered for provider "kybernos" » when the cloud models are gone (the connection was

@@ -8,7 +8,7 @@ export const ASSETS_CHUNK_NAME = 'kybernos:workspace-assets'
 export const ASSETS_CHUNK_ORDER = 143
 export const ASSETS_PROMPT = [
   'Workspace Assets tools (Kybernos): use kaby_assets_list and kaby_assets_list_events to inspect the workspace\'s provisioned email addresses, phone lines, and recent inbound/outbound asset events.',
-  'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls: ALWAYS ask the user for explicit approval before calling them.',
+  'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls. The server never sends them at once: it keeps each one, word for word, until the user taps Allow on the card above the message box (or in the app). After calling one, tell the user it waits for their Allow; never say it was sent.',
   'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.'
 ].join('\n')
 
@@ -17,6 +17,10 @@ const DEFAULT_SERVER_ID = 'kybernos-cloud'
 const DEFAULT_TIMEOUT_MS = 15000
 
 const cleanStr = (v) => (typeof v === 'string' ? v.trim() : '')
+
+/** The server kept the request for the user's « Allow » (ADR 0071 § 5.4): nothing was sent yet. */
+const waiting = (data) => data !== null && typeof data === 'object' && data.status === 'pending_approval'
+const WAITING_TEXT = (what) => `${what} is waiting for the user's Allow (the card above the message box, or the app): nothing is sent until they allow it.`
 
 const readJsonSafe = (filePath) => {
   try {
@@ -303,7 +307,7 @@ export function assetsToolDefinitions (options = {}) {
     },
     {
       name: 'kaby_assets_send_email',
-      description: 'Send an outbound email from a workspace email asset (the server\'s POST …/assets/{assetId}/send-email). Without asset_id, the workspace\'s first active email address is used. ASK-ME-FIRST: requires explicit user approval before calling because it sends a real external email.',
+      description: 'Send an outbound email from a workspace email asset (the server\'s POST …/assets/{assetId}/send-email). Without asset_id, the workspace\'s first active email address is used. ASK-ME-FIRST: the server keeps it for the approval of the user (they tap Allow); nothing is sent before.',
       parameters: {
         type: 'object',
         required: ['to', 'subject', 'body'],
@@ -328,13 +332,14 @@ export function assetsToolDefinitions (options = {}) {
         const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/send-email`
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: { to, subject, text: bodyText }, fetchImpl })
         if (!res.ok) return res
+        if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The email to ${to} (“${subject}”)`) }
         return { ok: true, result: res.data, text: `Email sent to ${to} (“${subject}”).` }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_reply_email',
-      description: 'Reply to a received email (an inbound email event from kaby_assets_list_events) in the same conversation: sent from the address it arrived at, to its sender, with the subject and threading headers set by the server. ASK-ME-FIRST: requires explicit user approval because it sends a real external email.',
+      description: 'Reply to a received email (an inbound email event from kaby_assets_list_events) in the same conversation: sent from the address it arrived at, to its sender, with the subject and threading headers set by the server. ASK-ME-FIRST: the server keeps it for the approval of the user (they tap Allow); nothing is sent before.',
       parameters: {
         type: 'object',
         required: ['event_id', 'body'],
@@ -354,13 +359,14 @@ export function assetsToolDefinitions (options = {}) {
         const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/asset-events/${encodeURIComponent(eventId)}/reply`
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: { text: bodyText }, fetchImpl })
         if (!res.ok) return res
+        if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The reply') }
         return { ok: true, result: res.data, text: 'Reply sent in the same email conversation.' }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_call',
-      description: 'Place an outbound phone call from a workspace phone asset (the server\'s POST …/assets/{assetId}/call). The voice agent receives `message` as the purpose of the call: always say who is called and why. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: requires explicit user approval before calling because it initiates a real external phone call.',
+      description: 'Place an outbound phone call from a workspace phone asset (the server\'s POST …/assets/{assetId}/call). The voice agent receives `message` as the purpose of the call: always say who is called and why. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: the server keeps it for the approval of the user (they tap Allow); no call is placed before.',
       parameters: {
         type: 'object',
         required: ['to', 'message'],
@@ -388,6 +394,7 @@ export function assetsToolDefinitions (options = {}) {
         if (language === 'fr' || language === 'en') payload.language = language
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: payload, fetchImpl })
         if (!res.ok) return res
+        if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
