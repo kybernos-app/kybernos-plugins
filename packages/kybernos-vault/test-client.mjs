@@ -12,6 +12,7 @@ import { createVaultRoutes } from './vault-routes.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { AUTHORITY, SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
 import { createHandsServer, serveStream } from './hands-server.mjs'
+import { createIconStore } from './vault-favicon.mjs'
 import { createHandsClient, HandsError } from './hands-client.mjs'
 import { fileKeyStore, passphraseKeyStore } from './key-store.mjs'
 
@@ -166,7 +167,7 @@ console.log('── static rules of the source ──')
   ok('no <select>', !/['"]select['"]|<select/i.test(source))
   ok('no third-party address in the page: the only requests go to /kybernos-vault/', (source.match(/https?:\/\/[^\s'"`)]+/g) || []).every((u) => /^https:\/\/(\W|$)/.test(u) || u === 'https://' || u === 'http://localhost' || /^https:\/\/(www\.)?example/.test(u)) && (source.match(/fetch\(\s*'[^']*'/g) || []).every((f) => f.includes("'/kybernos-vault/'")))
   ok('no font, no stylesheet link, no CSS url(), no beacon, no XMLHttpRequest, no image file', !/@import|@font-face|[:\s,]url\(\s*['"]?[a-z]|sendBeacon|XMLHttpRequest|new Image\(|\.(png|jpe?g|gif|svg|woff2?)['"]/i.test(source.replace(/data:image\/[^'"]*/g, '')))
-  ok('the card security code has no field, no key and no state in the page (it is only named in the sentences that say it is never saved)', !/(\bcvv\b|\bcvc\b)\s*[:=]|['"]cvv['"]|vault-in-cvv/i.test(source))
+  ok('the security code is a password-type field of the card form only: no other name for it, never in storage, the URL or a query', /vault-in-cvv|id: 'cvv'/.test(source) && !/\b(cvc|csc|cid|security_?code)\b\s*[:=]/i.test(source) && !/(localStorage|sessionStorage|location)[^\n]*cvv/i.test(source) && !/['"]\?[^'"]*cvv/i.test(source))
   ok('the page never writes a secret to storage or the URL', !/localStorage|sessionStorage|document\.cookie|history\.(push|replace)State|location\.(hash|search|href)\s*=/.test(source))
   const hooks = ['vault-page', 'vault-list', 'vault-item', 'vault-search', 'vault-field', 'vault-in-name', 'vault-confirm', 'vault-banner', 'vault-locked', 'vault-toast', 'vault-activity', 'vault-help', 'vault-add-menu', 'vault-doc', 'vault-kit']
   ok('the data-kb hooks of the tests and live checks are in the source', hooks.every((hook) => source.includes("'" + hook + "'") || source.includes('"' + hook + '"')), hooks.filter((hook) => !source.includes(hook)))
@@ -189,7 +190,27 @@ console.log('── pure parts ──')
   ok('validate: a card number that fails Luhn, an expiry in the past and a bad month are refused', T.validate('card', v({ number: '4242424242424241' }), false).number && T.validate('card', v({ expiry: '01/20' }), false, new Date(2026, 5, 1)).expiry && T.validate('card', v({ expiry: '13/30' }), false).expiry && !T.validate('card', v({ expiry: '08/2031' }), false, new Date(2026, 5, 1)).expiry)
   ok('validate: a second site that is not an address is refused on its own field; the first is the only required one', T.validate('login', v({ origins: ['https://a.example.com', 'nope'] }), false).origin1 !== undefined && Object.keys(T.validate('login', v({ origins: ['https://a.example.com', ''] }), false)).length === 0)
   ok('validate: a 2FA key that is not a key is refused', T.validate('login', v({ totp: '!!' }), false).totp !== undefined && !T.validate('login', v({ totp: 'JBSW Y3DP EHPK 3PXP' }), false).totp)
-  ok('validate: the card has no security-code field to validate', !('cvv' in T.validate('card', v({}), false)))
+  ok('validate: no code is fine; 3 or 4 digits are fine; 2, 5 and letters are not', !('cvv' in T.validate('card', v({}), false)) && !('cvv' in T.validate('card', v({ cvv: '123' }), false)) && !('cvv' in T.validate('card', v({ cvv: '1234' }), false)) && ['12', '12345', '12a'].every((c) => T.validate('card', v({ cvv: c }), false).cvv !== undefined))
+  ok('validate: automatic needs a code (typed, or saved and kept) and a limit; ask needs neither', T.validate('card', v({ payMode: 'auto', autoLimit: '50' }), false).payMode !== undefined && T.validate('card', v({ payMode: 'auto', cvv: '123' }), false).autoLimit !== undefined && Object.keys(T.validate('card', v({ payMode: 'auto', cvv: '123', autoLimit: '49,90' }), false)).length === 0 && Object.keys(T.validate('card', v({ payMode: 'auto', autoLimit: '50', hasCvv: true, number: '' }), true)).length === 0 && T.validate('card', v({ payMode: 'auto', autoLimit: '50', hasCvv: true, removeCvv: true, number: '' }), true).payMode !== undefined && Object.keys(T.validate('card', v({ payMode: 'ask' }), false)).length === 0)
+  ok('parseLimit: 50, 49,90 and 49.90 are numbers; 0, negatives, text and absurd amounts are not', T.parseLimit('50') === 50 && T.parseLimit('49,90') === 49.9 && T.parseLimit(' 49.9 ') === 49.9 && [T.parseLimit('0'), T.parseLimit('-5'), T.parseLimit('abc'), T.parseLimit(''), T.parseLimit('1e3'), T.parseLimit('999999999999'), T.parseLimit('5.123')].every((x) => x === null))
+  ok('cleanCode keeps the digits, at most four', T.cleanCode('12 a3') === '123' && T.cleanCode('123456') === '1234' && T.cleanCode(undefined) === '')
+
+  // typing a card number and an expiry
+  const num = (typed, caret, prev = '', inputType = 'insertText') => T.reformatNumber(typed, caret, prev, inputType)
+  ok('number: digits only, groups of four, spaces added as it is typed (never a trailing one)', T.groupNumber('4242424242424242') === '4242 4242 4242 4242' && T.groupNumber('4242') === '4242' && T.groupNumber('42424') === '4242 4' && T.groupNumber('') === '' && num('4242a-4242', null).text === '4242 4242' && num('abc', null).text === '')
+  ok('number: American Express in 4-6-5, at most 15 digits; the others at most 19', T.groupNumber('378282246310005') === '3782 822463 10005' && num('37828224631000599', null).text === '3782 822463 10005' && num('42424242424242424242', null).text === '4242 4242 4242 4242 424')
+  ok('number: a paste with spaces and dashes is regrouped', num('4242-4242 4242.4242', null).text === '4242 4242 4242 4242')
+  ok('number: the caret follows the digits (typing in the middle keeps it in the middle; at the end it stays at the end)', (() => { const mid = num('42425 4242', 5, '4242 4242', 'insertText'); const end = num('42424', 5, '4242', 'insertText'); return mid.text === '4242 5424 2' && mid.caret === 6 && end.text === '4242 4' && end.caret === 6 })())
+  ok('number: deleting a space in the middle removes the digit before it; at the end nothing is stuck', (() => { const a = num('42424242', 4, '4242 4242', 'deleteContentBackward'); const b = num('4242', 4, '4242 ', 'deleteContentBackward'); const f = num('42424242', 4, '4242 4242', 'deleteContentForward'); return a.text === '4244 242' && a.caret === 3 && b.text === '4242' && f.text === '4242 242' })())
+  ok('number: backspace on a digit just deletes it', num('4242 424', 8, '4242 4242', 'deleteContentBackward').text === '4242 424')
+  const exp = (typed, caret, prev = '', inputType = 'insertText') => T.reformatExpiry(typed, caret, prev, inputType)
+  ok('expiry: 1234 → 12/34; the slash is added after two digits while typing', exp('1234', null).text === '12/34' && exp('12', null).text === '12/' && exp('1', null).text === '1' && exp('12/3', null).text === '12/3' && exp('', null).text === '')
+  ok('expiry: a first digit above 1 is a month with a leading zero; 13 is left for the validator', exp('2', null).text === '02/' && exp('9', null).text === '09/' && exp('13', null).text === '13/' && exp('1', null).text === '1')
+  ok('expiry: only digits and at most four of them; a pasted 08/2029 keeps MM/YY', exp('08a/2029', null).text === '08/20' && exp('12/345', null).text === '12/34')
+  ok('expiry: backspace removes the slash cleanly (12/34 → 12/3 → 12 → 1) and a lone slash at the end goes with it', (() => { const a = exp('12/3', 4, '12/34', 'deleteContentBackward').text; const b = exp('12/', 3, '12/3', 'deleteContentBackward').text; const c = exp('1', 1, '12', 'deleteContentBackward').text; const d = exp('12', 2, '12/', 'deleteContentBackward').text; return a === '12/3' && b === '12' && c === '1' && d === '12' })())
+  ok('expiry: backspace over the slash in the middle removes the digit before it', exp('1234', 2, '12/34', 'deleteContentBackward').text === '13/4')
+  ok('expiry: the caret ends after the slash when the second digit is typed', exp('12', 2, '1', 'insertText').caret === 3 && exp('1234', 4, '12/3', 'insertText').caret === 5)
+  ok('the masked number follows the brand (American Express 4-6-5)', T.maskedNumber({ brand: 'visa', last4: '4242' }) === '•••• •••• •••• 4242' && T.maskedNumber({ brand: 'amex', last4: '0005' }) === '•••• •••••• •0005')
 
   const view = T.totpView({ code: '482913', expiresIn: 17, at: nowMs, until: nowMs + 10_000 }, nowMs + 2000)
   ok('totpView: « 482 913 », seconds left to show and to renew', view.text === '482 913' && view.left === 8 && view.renews === 15, view)
@@ -225,10 +246,15 @@ console.log('── pure parts ──')
 }
 
 // ── the page, played ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const bare = (text) => String(text).replace(/"(id|itemId|at|createdAt|updatedAt|ciphertext|keyCheck)":("[^"]*"|\d+)/g, '"$1":0') // ids, times and sealed text are random and can hold any digits: a leak is looked for in the rest
 const PW = 'S3cret-Passw0rd-xyz'
+// The icons come from a small fake world, never the network: reports.example.com has a PNG at /favicon.ico (and the sites in ICON_MISS answer 404).
+const ICON_PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8), Buffer.from([0, 0, 0, 48, 0, 0, 0, 48]), Buffer.alloc(40, 7)])
+const iconAsks = []
+const fakeIcons = (dir) => createIconStore({ dir, lookup: async () => [{ address: '93.184.216.34', family: 4 }], transport: async ({ url }) => { iconAsks.push(url.href); return /^https:\/\/(reports|docs)\.example\.com\/favicon\.ico$/.test(url.href) ? { status: 200, headers: {}, body: ICON_PNG, truncated: false } : { status: 404, headers: {}, body: Buffer.alloc(0), truncated: false } } })
 const withVault = async (keyStoreOf, keySource, work) => {
   const dir = mkdtempSync(join(tmpdir(), 'kbvault-page-'))
-  const handle = createHandsServer({ dir, keyStore: keyStoreOf(dir) })
+  const handle = createHandsServer({ dir, keyStore: keyStoreOf(dir), icons: fakeIcons(dir) })
   const toHands = new PassThrough()
   const fromHands = new PassThrough()
   serveStream(toHands, fromHands, handle, 'owner')
@@ -325,16 +351,61 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
 
   // the card
   await click(root, { 'data-act': 'menu' }); await click(root, { 'data-act': 'new', 'data-v': 'card' })
-  ok('the card form has holder, number and expiry, and no security-code field, and says so', by(root, { 'data-kb': 'vault-in-holder' }).length === 1 && by(root, { 'data-kb': 'vault-in-number' }).length === 1 && by(root, { 'data-kb': 'vault-in-expiry' }).length === 1 && by(root, { 'data-kb': 'vault-in-cvv' }).length === 0 && visible(root, 'The security code (CVV) is never saved.'))
+  ok('the card form has holder, number, expiry and an OPTIONAL security code, and says the code is not saved unless typed', by(root, { 'data-kb': 'vault-in-holder' }).length === 1 && by(root, { 'data-kb': 'vault-in-number' }).length === 1 && by(root, { 'data-kb': 'vault-in-expiry' }).length === 1 && by(root, { 'data-kb': 'vault-in-cvv' }).length === 1 && by(root, { 'data-kb': 'vault-in-cvv' })[0].props.type === 'password' && by(root, { 'data-kb': 'vault-in-cvv' })[0].props.maxLength === 4 && visible(root, 'The security code (CVV) is not saved.'))
+  ok('the payment mode starts on « ask me each time », and « automatic » cannot be chosen without a code', by(root, { 'data-kb': 'vault-paymode' }).length === 1 && by(root, { 'data-act': 'pay-mode', 'data-v': 'ask' })[0].props['aria-pressed'] === true && by(root, { 'data-act': 'pay-mode', 'data-v': 'auto' })[0].props.disabled === true && by(root, { 'data-kb': 'vault-in-autoLimit' }).length === 0)
   await type(root, 'vault-in-number', '4242 4242')
   ok('the brand shows live under the number as it is typed', visible(root, 'Visa') && by(root, { 'data-kb': 'vault-live-brand' }).length === 1)
   await type(root, 'vault-in-name', 'Visa pro'); await type(root, 'vault-in-holder', 'Ada Martin'); await type(root, 'vault-in-number', '4242 4242 4242 4242'); await type(root, 'vault-in-expiry', '08/99')
+  ok('the number field shows what is typed in groups, and the expiry gets its slash', by(root, { 'data-kb': 'vault-in-number' })[0].props.value === '4242 4242 4242 4242' && by(root, { 'data-kb': 'vault-in-expiry' })[0].props.value === '08/99')
   await click(root, { 'data-act': 'save' })
+  ok('a card saved with no code sends none, and no payment mode', (() => { const b = JSON.parse(requests.filter((r) => r.url.endsWith('/add')).pop().body); return b.secret.number === '4242424242424242' && b.secret.expiry === '08/99' && b.secret.cvv === undefined && b.secret.payMode === undefined })())
   ok('the card is saved; its tile and line show the card, last four digits, never the number', visible(root, '•••• 4242') && !visible(root, '4242 4242 4242 4242') && !visible(root, '4242424242424242') && by(root, { 'data-field': 'number' }).length >= 1, { last4: visible(root, '•••• 4242'), n1: visible(root, '4242 4242 4242 4242'), n2: visible(root, '4242424242424242'), f: by(root, { 'data-field': 'number' }).length })
-  ok('the detail says the security code is never saved', visible(root, 'Never saved'))
+  ok('the detail says the security code is not saved and the assistant asks each time', visible(root, 'Not saved: you will be asked') && visible(root, 'I ask you for each payment.') && by(root, { 'data-field': 'cvv' }).length === 0)
+  ok('the masked number is shown in groups', visible(root, '•••• •••• •••• 4242'))
   await click(root, { 'data-act': 'copy', 'data-field': 'number' }); await click(root, { 'data-act': 'confirm' })
-  ok('the card number copies like any secret', clipboard.text === '4242424242424242')
+  ok('the card number copies like any secret, without spaces', clipboard.text === '4242424242424242')
   await advance(31_000)
+  await click(root, { 'data-act': 'eye', 'data-field': 'number' }); await click(root, { 'data-act': 'confirm' })
+  ok('a shown card number is grouped by four', visible(root, '4242 4242 4242 4242') && !visible(root, '4242424242424242'))
+  await advance(10_500)
+
+  // the optional code and the payment mode, on the card just saved
+  await click(root, { 'data-act': 'edit' })
+  ok('editing the card: the code field says nothing is saved and the mode is « ask »; no « remove the code » button yet', by(root, { 'data-kb': 'vault-in-cvv' })[0].props.placeholder === '123' && by(root, { 'data-act': 'toggle-cvv' }).length === 0 && by(root, { 'data-act': 'pay-mode', 'data-v': 'ask' })[0].props['aria-pressed'] === true)
+  await type(root, 'vault-in-cvv', '73a7')
+  ok('the code keeps its digits only', by(root, { 'data-kb': 'vault-in-cvv' })[0].props.value === '737')
+  ok('with a code typed, the page says honestly what saving it means, and automatic becomes possible', visible(root, 'The code will be kept next to the number.') && visible(root, 'anyone who gets into this vault gets both') && by(root, { 'data-act': 'pay-mode', 'data-v': 'auto' })[0].props.disabled !== true)
+  await click(root, { 'data-act': 'pay-mode', 'data-v': 'auto' })
+  ok('automatic asks for the largest amount per payment, and explains it is a safeguard in the card’s own currency', by(root, { 'data-kb': 'vault-in-autoLimit' }).length === 1 && visible(root, 'Largest amount per payment') && visible(root, 'plain number, in the card’s own currency') && visible(root, 'This is your safeguard') && visible(root, 'still shows'))
+  await click(root, { 'data-act': 'save' })
+  ok('automatic without a limit is refused on the field, nothing is sent', by(root, { 'data-kb': 'vault-in-autoLimit' }).length === 1 && visible(root, 'Enter the largest amount') && !requests.some((r) => r.url.endsWith('/update') && /737/.test(r.body || '')))
+  await type(root, 'vault-in-autoLimit', '49,90')
+  requests.length = 0
+  await click(root, { 'data-act': 'save' })
+  const upc = JSON.parse(requests.find((r) => r.url.endsWith('/update')).body)
+  ok('the code, the mode and the limit are sent alone (no number, no holder): the limit as a number', Object.keys(upc.secret).sort().join() === 'autoLimit,cvv,payMode' && upc.secret.cvv === '737' && upc.secret.payMode === 'auto' && upc.secret.autoLimit === 49.9, upc)
+  ok('the detail now shows a masked code row and the automatic limit, and not the code', by(root, { 'data-field': 'cvv' }).length >= 1 && visible(root, 'Automatic, up to 49.9 per payment') && !visible(root, '737') && visible(root, '•••'))
+  ok('and neither the list nor the page text hold the code', !pageText(root).includes('737'))
+  await click(root, { 'data-act': 'eye', 'data-field': 'cvv' })
+  ok('showing the code asks for the explicit confirmation first', by(root, { 'data-kb': 'vault-confirm' }).length === 1 && !visible(root, '737'))
+  await click(root, { 'data-act': 'confirm' })
+  ok('after it, the code shows for ten seconds then leaves', visible(root, '737')); await advance(10_500); ok('…gone', !visible(root, '737'))
+  await click(root, { 'data-act': 'copy', 'data-field': 'cvv' }); await click(root, { 'data-act': 'confirm' })
+  ok('the code copies after the confirmation, and the clipboard is cleared at 30 s', clipboard.text === '737' && !visible(root, '737')); await advance(31_000); ok('…cleared', clipboard.text === '')
+  ok('the activity says what was shown or copied, never the code', !bare(readFileSync(join(dir, 'activity.jsonl'), 'utf8')).includes('737'))
+  await click(root, { 'data-act': 'filter', 'data-v': 'journal' })
+  ok('the journal in words: « You showed the security code of … »', visible(root, 'You showed the security code of “Visa pro”') && visible(root, 'You copied the security code of “Visa pro”') && !visible(root, '737'))
+  await click(root, { 'data-act': 'filter', 'data-v': 'all' })
+  await click(root, { 'data-kb': 'vault-item', 'data-id': by(root, { 'data-kb': 'vault-item' }).find((n) => textOf(n).includes('Visa pro')).props['data-id'] })
+  await click(root, { 'data-act': 'edit' })
+  ok('editing again: the code field says a code is saved and offers to remove it; the mode and the limit come back', /A code is saved/.test(by(root, { 'data-kb': 'vault-in-cvv' })[0].props.placeholder) && by(root, { 'data-act': 'toggle-cvv' }).length === 1 && by(root, { 'data-act': 'pay-mode', 'data-v': 'auto' })[0].props['aria-pressed'] === true && by(root, { 'data-kb': 'vault-in-autoLimit' })[0].props.value === '49.9')
+  await click(root, { 'data-act': 'toggle-cvv' })
+  ok('« Remove the code » puts the mode back on ask and disables automatic, and says the code goes', by(root, { 'data-act': 'pay-mode', 'data-v': 'auto' })[0].props.disabled === true && by(root, { 'data-act': 'pay-mode', 'data-v': 'ask' })[0].props['aria-pressed'] === true && /will be removed/.test(by(root, { 'data-kb': 'vault-in-cvv' })[0].props.placeholder) && visible(root, 'The security code (CVV) is not saved.'))
+  requests.length = 0
+  await click(root, { 'data-act': 'save' })
+  const upr = JSON.parse(requests.find((r) => r.url.endsWith('/update')).body)
+  ok('what is sent: the code as null and the mode as ask', upr.secret.cvv === null && upr.secret.payMode === 'ask' && Object.keys(upr.secret).sort().join() === 'cvv,payMode', upr)
+  ok('and the card is back to « not saved, ask »', visible(root, 'Not saved: you will be asked') && visible(root, 'I ask you for each payment.') && by(root, { 'data-field': 'cvv' }).length === 0)
 
   // search and filters
   await type(root, 'vault-search', 'visa')
@@ -385,10 +456,40 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
 
   // no secret was ever in a request URL or in the activity file
   ok('no request had a secret in its URL', !requests.some((r) => /S3cret|4242424242|An0ther/.test(r.url)))
-  ok('the activity file holds no value', !/S3cret|An0ther|4242|ada@example\.com/.test(readFileSync(join(dir, 'activity.jsonl'), 'utf8')))
+  ok('the activity file holds no value', !/S3cret|An0ther|4242 ?4242|4242424242|737|ada@example\.com/.test(bare(readFileSync(join(dir, 'activity.jsonl'), 'utf8'))))
   ok('the page made no request except to /kybernos-vault/', requests.every((r) => r.url.startsWith('/kybernos-vault/')), requests.filter((r) => !r.url.startsWith('/kybernos-vault/')))
   root.unmount()
   ok('unloading the page leaves no timer of its own running', timers.every((t) => t.every === null))
+})
+
+console.log('── the icon of a site: asked when an item is saved, and when an old item has none ──')
+await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
+  iconAsks.length = 0
+  const imgs = (root) => findAll(root, (n) => n.tag === 'img' && /^data:image\/png;base64,/.test(n.props.src || ''))
+  // two items saved before the page existed (no icon kept), one on a site that has none
+  const post = (path, body) => fakeFetch('/kybernos-vault/' + path, { method: 'POST', body: JSON.stringify(body) })
+  await post('add', { kind: 'login', name: 'Reports', origins: ['https://reports.example.com'], secret: { username: 'ada', password: PW } })
+  await post('add', { kind: 'login', name: 'Nothing', origins: ['https://plain.example.com'], secret: { username: 'ada', password: PW } })
+  const root = await page()
+  await settle()
+  ok('opening the page with an item that has no icon yet: the host asked the site itself, once, and the icon is shown', imgs(root).length >= 1 && iconAsks.filter((u) => u.startsWith('https://reports.example.com/')).length >= 1, iconAsks)
+  ok('a site with no icon gets its letter, not the globe', by(root, { 'data-kb': 'vault-item' }).some((n) => /P/.test(textOf(n).slice(0, 1)) && imgs({ tree: n }).length === 0))
+  ok('the icon request came through the host (icon, then iconget again), never from the page to a site', requests.some((r) => r.url.endsWith('/icon') && r.method === 'POST') && requests.every((r) => r.url.startsWith('/kybernos-vault/')))
+  ok('the id of the item is what the page sent, not an address', requests.filter((r) => r.url.endsWith('/icon')).every((r) => /^\{"id":"[0-9a-f-]{36}"\}$/.test(r.body)))
+  // saving a new login asks for its icon and shows it
+  const before = requests.filter((r) => r.url.endsWith('/icon')).length
+  await click(root, { 'data-act': 'menu' }); await click(root, { 'data-act': 'new', 'data-v': 'login' })
+  await type(root, 'vault-in-name', 'Docs'); await type(root, 'vault-in-user', 'ada'); await type(root, 'vault-in-pw', PW); await type(root, 'vault-in-origin0', 'docs.example.com')
+  await click(root, { 'data-act': 'save' })
+  await settle()
+  ok('saving a login asks the host for its icon (icon {id}) and shows it in the list and on the item', requests.filter((r) => r.url.endsWith('/icon')).length === before + 1 && imgs(root).length >= 2 && iconAsks.some((u) => u === 'https://docs.example.com/favicon.ico'), { asks: iconAsks, imgs: imgs(root).length })
+  root.unmount()
+  // a second look at the same vault: the kept icons and the kept miss are used, no site is asked again
+  const asked = iconAsks.length
+  const again = await page()
+  await settle()
+  ok('opening the page again asks no site again (kept icons, and the 7-day memory of a miss)', iconAsks.length === asked && imgs(again).length >= 2, { asked, now: iconAsks.length })
+  again.unmount()
 })
 
 console.log('── operations that are not built yet: the page degrades ──')

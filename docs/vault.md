@@ -7,10 +7,13 @@ This page says what the code does today, including its limits. It is the documen
 
 - Every secret value is sealed with **AES-256-GCM** under a random 12-byte nonce before anything is written to disk.
 - The seal is bound to its **purpose and to the id of its record**. A sealed value copied onto another record, or opened for another purpose, fails to open.
-- What is sealed: the password, the API key or secret value, the card number, and the other private fields of an item (user name, card holder, expiry, note, the 2FA key).
+- What is sealed: the password, the API key or secret value, the card number, and the other private fields of an item (user name, card holder, expiry, note, the 2FA key, and a card's optional security code, payment mode and automatic limit).
 - What is **not** sealed, because the list needs it to draw itself: the title, the kind, the allowed sites, a short masked hint, the dates. A summary never holds a value.
 - A wrong or missing key stops the vault and writes nothing: the file stays exactly as it was.
-- **The card security code (CVV/CVC) is never stored.** The page has no field for it and the store refuses it whatever the field is called. You type it for each payment.
+- **The card security code (CVV/CVC) is optional, and off by default.** Left empty (the default), it is never stored: you type it for each payment, in a field the assistant cannot see. If you type it in the card form, it is sealed inside the card, next to the number. Only a card can hold one (the store refuses it on any other kind and under any other name), and no list, summary, tool result or activity line ever carries it; the page shows it only after the same explicit confirmation as the number.
+- **Why that is a trade-off.** A saved code next to the number is exactly what a thief needs to pay online. The vault is sealed, but a stolen vault that is also opened (a program running as you with the file key, or a lost key and kit) gives both. That is why it is your choice, why the page says so when you type a code, and why you can remove it at any moment.
+- **How a payment with this card is approved** (a setting of the card, saved with it): **ask me each time** (the default: an approval request for each payment) or **automatic**, which needs a saved code and **a maximum amount per payment**, a plain number in the card's own currency. Above that amount the payment still asks. That limit is your safeguard, not the bank's: the issuer cannot enforce it. The vault stores the setting; the payment step (not built yet) is what applies it, as described in `docs/dev/vault-and-payments-target.md` (section 8).
+- The card number and the expiry are typed in groups (`4242 4242 4242 4242`, `12/34`) and shown the same way; what is stored is the digits and `MM/YY`.
 
 ## 2. Where the key is
 
@@ -46,12 +49,13 @@ There is **no copy of the vault or of its key on any Kybernos server.**
 ## 4. What leaves the computer
 
 - The page makes no request except to its own Kybernos host under `/kybernos-vault/`. No analytics, no font, no icon service, no third-party script.
-- A site's icon is asked **from the site itself**, once, when you save a login with a site, and kept on this computer. It is never fetched from an icon service. Card brands are drawn in code.
+- A site's icon is asked **from the site itself**, once, when you save a login with a site (and once for an older item that has none), and kept on this computer. It is the icon the site's own page declares, wherever it keeps it: a site that puts its icons on a content host of its own is asked there too, after the same checks as the site (https only, every address public, redirects checked again, at most 16 KiB, images only). It is never fetched from an icon service. Card brands are drawn in code.
 - Nothing from the vault is sent to a model unless you copy it and paste it yourself.
 - Export and import: the page imports a CSV from another manager (a dry run first, then the real import). The file is read in your browser and sent to your own host; after the import, delete the CSV and empty the clipboard: it holds every password in clear text.
 
 ## 5. The limits
 
+- A saved security code weakens a stolen, opened vault (see section 1). Automatic payment is only as safe as its limit and the shop pages the assistant can read: amounts in images or payment frames are not seen.
 - The default file key does not stop a program that runs as you (including a shell the assistant controls as you). A passphrase or the Keychain is stronger; a separate user for Hands is the real boundary and is described in the Linux deployment notes.
 - The confirmation before a reveal is a deliberate click on your session, **not** a biometric check.
 - If Hands stops while an operation runs, the page says so and does **not** send it again: check the result before you retry.

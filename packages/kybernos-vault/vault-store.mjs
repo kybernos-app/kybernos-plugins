@@ -8,7 +8,8 @@
 // No method returns a secret by default. `list()` gives summaries (name, origin, a two-character hint, status). The only doors to a
 // value are `withSecret` (host code uses it and gets the result of its own function, the value never leaves) and `reveal` (the owner
 // asked to see it: re-authentication belongs to the caller, the vault only records it). Both write the activity log, which never
-// holds a value. A card's security code is never stored: a `card` entry with a `cvv`/`cvc` field is refused.
+// holds a value. A card's security code (`cvv`) is OPTIONAL and exists on a card only (decision 2026-12-04, docs/dev/vault-and-payments-target.md): it is sealed
+// inside the card's secret like the number, a `cvv` on any other kind is refused, and the other names (`cvc`, `csc`, `cid`, `security_code`) are refused everywhere.
 //
 // The entry model (lot 3). `add({ kind, name, origin?, origins?, secret, note?, totp? })` and `update(id, { name?, origin?, origins?, secret?, note?, totp? })`:
 //   - `origins`: a login (1 to 3, required) or an API key (0 to 3) is bound to exact origins; the single `origin` still works and an entry saved before
@@ -17,6 +18,10 @@
 //     does. `secret` itself keeps its strict shape (a `note` inside it is refused). `update` keeps the previous note and seed unless they are given; an empty
 //     text removes them. The old `authenticator` field is read as `totp`.
 //   - A summary adds `hasTotp` (bool) and, for a card, `brand` (id from vault-brand.mjs or null), `last4`, `expiry` and `holder`: never the number.
+//   - A card may also hold `cvv` (3 or 4 digits), `payMode` ('ask' by default, or 'auto') and, for 'auto', `autoLimit` (a number: the most one payment may cost without asking;
+//     above it the payment still asks). All three are sealed in the secret, so they cannot be switched on the disk without the key. A summary carries only `hasCvv` (bool),
+//     `payMode` and `autoLimit` (the last only for 'auto'): never the code. `cvv: null` / `autoLimit: null` on an update remove it. 'auto' needs a saved code and a limit.
+//     The payment step (lot 5) is the only reader: `withSecret` gives it `cvv`, `payMode` and `autoLimit`; the vault does not enforce the mode, it stores it.
 //   - `totp(id)` gives the current code and logs a `totp` action; the seed does not leave the vault.
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync, openSync, closeSync, fsyncSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,23 +41,35 @@ const SHAPES = {
   login: { required: ['username', 'password'], optional: ['authenticator', 'totp'] },
   apikey: { required: ['value'], optional: [] },
   secret: { required: ['value'], optional: [] },
-  card: { required: ['holder', 'number', 'expiry'], optional: [] }
+  card: { required: ['holder', 'number', 'expiry'], optional: ['cvv', 'payMode', 'autoLimit'] }
 }
+const CARD_EXTRAS = ['cvv', 'payMode', 'autoLimit']
+export const PAY_MODES = Object.freeze(['ask', 'auto'])
+export const MAX_AUTO_LIMIT = 10_000_000
+// Another name for the security code is never accepted, on any kind; `cvv` itself only on a card.
+const CODE_ALIAS = /^(cvc|csc|cid|security_?code)$/i
 
 function checkSecret (kind, secret) {
   const shape = SHAPES[kind]
   if (shape === undefined) throw new VaultError('Unknown kind: ' + kind, 'bad_kind')
   if (secret === null || typeof secret !== 'object' || Array.isArray(secret)) throw new VaultError('The secret is missing.', 'bad_secret')
   for (const k of Object.keys(secret)) {
-    if (/^(cvv|cvc|csc|cid|security_?code)$/i.test(k)) throw new VaultError('A card security code is never saved: it is typed for each payment.', 'cvv_refused')
+    if (CODE_ALIAS.test(k) || (k === 'cvv' && kind !== 'card')) throw new VaultError('Only a card has a security code, and it is called "cvv".', 'cvv_refused')
     if (!shape.required.includes(k) && !shape.optional.includes(k)) throw new VaultError('Unexpected field: ' + k, 'bad_secret')
   }
   for (const k of shape.required) if (typeof secret[k] !== 'string' || secret[k] === '') throw new VaultError('The field "' + k + '" is required.', 'bad_secret')
-  for (const k of shape.optional) if (secret[k] !== undefined && typeof secret[k] !== 'string') throw new VaultError('The field "' + k + '" must be text.', 'bad_secret')
+  for (const k of shape.optional) if (secret[k] !== undefined && k !== 'autoLimit' && typeof secret[k] !== 'string') throw new VaultError('The field "' + k + '" must be text.', 'bad_secret')
   if (kind === 'card') {
     const digits = secret.number.replace(/[\s-]/g, '')
     if (!/^\d{12,19}$/.test(digits) || !luhn(digits)) throw new VaultError('The card number is not valid.', 'bad_card_number')
     if (!/^(0[1-9]|1[0-2])\/(\d{2}|\d{4})$/.test(secret.expiry)) throw new VaultError('The expiry date must look like 08/29.', 'bad_card_expiry')
+    if (secret.cvv !== undefined && !/^\d{3,4}$/.test(secret.cvv)) throw new VaultError('The security code is 3 or 4 digits.', 'bad_cvv')
+    if (secret.payMode !== undefined && !PAY_MODES.includes(secret.payMode)) throw new VaultError('The payment mode is "ask" or "auto".', 'bad_pay_mode')
+    if (secret.autoLimit !== undefined && !(typeof secret.autoLimit === 'number' && Number.isFinite(secret.autoLimit) && secret.autoLimit > 0 && secret.autoLimit <= MAX_AUTO_LIMIT)) throw new VaultError('The automatic limit is a number above 0 (at most ' + MAX_AUTO_LIMIT + ').', 'bad_auto_limit')
+    if (secret.payMode === 'auto') {
+      if (secret.cvv === undefined) throw new VaultError('Automatic payment needs the security code to be saved.', 'auto_needs_cvv')
+      if (secret.autoLimit === undefined) throw new VaultError('Automatic payment needs a maximum amount per payment.', 'auto_limit_required')
+    }
   }
 }
 
@@ -103,7 +120,15 @@ function parseOrigins (kind, { origin, origins }) {
 }
 
 /** The secret as it is sealed: the checked fields plus the note and the 2FA seed (the previous ones when the caller gave none). */
-function compose (kind, core, { note, totp }, previous = {}) {
+function compose (kind, core0, { note, totp }, previous = {}) {
+  let core = core0
+  if (kind === 'card' && core0 !== null && typeof core0 === 'object' && !Array.isArray(core0)) {
+    // The optional card fields: `null` removes one, an absent one keeps the previous value, « ask » is the default and is not written (nor a limit it would not use).
+    core = { ...core0 }
+    for (const k of CARD_EXTRAS) { if (core[k] === null) delete core[k]; else if (core[k] === undefined && previous[k] !== undefined) core[k] = previous[k] }
+    if (core.payMode === 'ask') { delete core.payMode; delete core.autoLimit }
+    if (core.autoLimit !== undefined && core.payMode === undefined) delete core.autoLimit
+  }
   checkSecret(kind, core)
   const out = { ...core }
   delete out.authenticator
@@ -174,6 +199,9 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       row.last4 = secret !== null ? digits.slice(-4) : null
       row.expiry = secret !== null ? secret.expiry : null
       row.holder = secret !== null ? secret.holder : null
+      row.hasCvv = secret !== null && typeof secret.cvv === 'string'
+      row.payMode = secret !== null && secret.payMode === 'auto' ? 'auto' : 'ask'
+      if (row.payMode === 'auto') row.autoLimit = secret.autoLimit
     }
     return row
   }
@@ -212,13 +240,14 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       if (list !== undefined) { e.origins = list; e.origin = list[0] ?? null }
       if (secret !== undefined || note !== undefined || totp !== undefined) {
         const { note: oldNote, totp: oldTotp, authenticator: oldAuth, ...oldCore } = unseal(e)
-        const previous = { note: oldNote, totp: oldTotp ?? oldAuth }
-        const core = secret !== undefined ? secret : oldCore
+        const previous = { note: oldNote, totp: oldTotp ?? oldAuth, cvv: oldCore.cvv, payMode: oldCore.payMode, autoLimit: oldCore.autoLimit }
+        // A card is patched field by field (the number never has to travel just to change the code or the payment mode); the other kinds replace the whole secret.
+        const core = secret === undefined ? oldCore : (e.kind === 'card' && secret !== null && typeof secret === 'object' && !Array.isArray(secret) ? { ...oldCore, ...secret } : secret)
         const sealed = compose(e.kind, core, { note, totp }, previous)
         e.ciphertext = sealValue(key, binding(purposeOf(e.kind), e.id), JSON.stringify(sealed))
         if (secret !== undefined) {
-          e.hint = hintOf(e.kind, secret)
-          const same = e.kind === 'card' && ['number', 'expiry', 'holder'].every((k) => String(oldCore[k]).replace(/[\s-]/g, '') === String(secret[k]).replace(/[\s-]/g, ''))
+          e.hint = hintOf(e.kind, sealed)
+          const same = e.kind === 'card' && ['number', 'expiry', 'holder'].every((k) => String(oldCore[k]).replace(/[\s-]/g, '') === String(sealed[k]).replace(/[\s-]/g, '')) && oldCore.cvv === sealed.cvv
           if (!same) e.version = (e.version ?? 1) + 1
         }
       }
@@ -279,7 +308,16 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     /** Every value the vault holds, as strings, for the masker only (it never leaves the host). An entry that cannot be opened adds nothing. */
     maskSecrets () {
       const out = []
-      for (const e of doc.entries) { try { for (const [k, v] of Object.entries(secretOf(e))) if (typeof v === 'string' && (k !== 'note' || v.length >= 8)) { out.push(v); if (k === 'totp' && /secret=/i.test(v)) out.push(decodeURIComponent((/secret=([^&]*)/i.exec(v) ?? [])[1] ?? '')) } } catch (err) { /* skipped */ } }
+      for (const e of doc.entries) {
+        try {
+          for (const [k, v] of Object.entries(secretOf(e))) {
+            if (typeof v !== 'string' || k === 'payMode' || (k === 'note' && v.length < 8)) continue // the payment mode is a word, not a secret: hiding « ask » would damage every text
+            out.push(v)
+            if (k === 'totp' && /secret=/i.test(v)) out.push(decodeURIComponent((/secret=([^&]*)/i.exec(v) ?? [])[1] ?? ''))
+            if (k === 'number') { const d = v.replace(/[\s-]/g, ''); out.push(d, d.replace(/(\d{4})(?=\d)/g, '$1 '), d.replace(/(\d{4})(?=\d)/g, '$1-')) } // the digits, and the grouped forms a page may echo
+          }
+        } catch (err) { /* skipped */ }
+      }
       return out
     },
     masker () { return createMasker(this.maskSecrets()) },

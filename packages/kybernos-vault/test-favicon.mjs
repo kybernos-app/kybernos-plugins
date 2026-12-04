@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createIconStore, isPublicAddress, sniffImage, iconLinks, makeTransport, MAX_ICON_BYTES, MAX_HTML_BYTES, MISS_TTL_MS } from './vault-favicon.mjs'
+import { createIconStore, isPublicAddress, sniffImage, iconCandidates, imageSize, sizeScore, makeTransport, MAX_ICON_BYTES, MAX_HTML_BYTES, MISS_TTL_MS } from './vault-favicon.mjs'
 
 let failed = 0
 let total = 0
@@ -56,7 +56,7 @@ console.log('images and links')
 {
   ok('png, ico, jpeg, gif and webp are recognised by their first bytes', sniffImage(PNG) === 'image/png' && sniffImage(ICO) === 'image/x-icon' && sniffImage(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0])) === 'image/jpeg' && sniffImage(Buffer.from('GIF89a......')) === 'image/gif' && sniffImage(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')) === 'image/webp')
   ok('svg, html, an empty file and a zero-image ico are not images', sniffImage(SVG) === null && sniffImage(html('')) === null && sniffImage(Buffer.alloc(0)) === null && sniffImage(Buffer.from([0, 0, 1, 0, 0, 0, 0, 0])) === null)
-  ok('a page gives its icon links, plain icons before touch icons, quotes of any kind', iconLinks('<link rel="apple-touch-icon" href="/t.png"><link rel=\'shortcut icon\' href=\'/a.ico\'><LINK REL=icon HREF=/b.png><link rel="stylesheet" href="/x.css"><link rel="mask-icon" href="/m.svg">').join() === '/a.ico,/b.png,/t.png')
+  ok('a page gives its icon links, plain icons before touch icons, quotes of any kind', iconCandidates('<link rel="apple-touch-icon" href="/t.png"><link rel=\'shortcut icon\' href=\'/a.ico\'><LINK REL=icon HREF=/b.png><link rel="stylesheet" href="/x.css"><link rel="mask-icon" href="/m.svg">').map((c) => c.href).join() === '/a.ico,/b.png,/t.png')
 }
 
 console.log('finding the icon')
@@ -231,6 +231,95 @@ console.log('the real transport, against a local fake server')
   ok('http is refused by the transport unless the test asks for it', await makeTransport()({ ...base('/favicon.ico'), maxBytes: 100, timeoutMs: 500 }).then(() => false, (e) => /https/.test(e.message)))
   ok('a connection error is an error, not a hang', await t({ url: new URL('http://icons.test:1/'), address: '127.0.0.1', family: 4, maxBytes: 100, timeoutMs: 500 }).then(() => false, () => true))
   server.close()
+}
+
+console.log('the best size, and a page that keeps its icons on another host')
+{
+  const png = (n, pad = 40) => { const b = Buffer.alloc(24 + pad, 3); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(n, 16); b.writeUInt32BE(n, 20); return b }
+  const ico = (...sizes) => { const b = Buffer.alloc(6 + 16 * sizes.length + 10, 4); b.writeUInt16LE(0, 0); b.writeUInt16LE(1, 2); b.writeUInt16LE(sizes.length, 4); sizes.forEach((n, i) => { b[6 + 16 * i] = n === 256 ? 0 : n; b[7 + 16 * i] = n === 256 ? 0 : n }); return b }
+  ok('the pixel size is read from png and ico (the largest entry; 0 = 256), and an absurd header is not believed', imageSize(png(32)) === 32 && imageSize(png(180)) === 180 && imageSize(ico(16, 32, 48)) === 48 && imageSize(ico(16, 256)) === 256 && imageSize(png(100000)) === 0 && imageSize(Buffer.from('nope')) === 0)
+  ok('the size of a gif and of a jpeg are read', imageSize(Buffer.concat([Buffer.from('GIF89a'), Buffer.from([32, 0, 32, 0]), Buffer.alloc(8)])) === 32 && imageSize(Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 64, 0, 64, 3, 1, 0x22, 0, 2, 0x11, 1])) === 64)
+  ok('about 64 px is the best score, under 32 is poor, unknown is middling', sizeScore(64) > sizeScore(32) && sizeScore(32) > sizeScore(180) && sizeScore(180) > sizeScore(16) && sizeScore(0) > sizeScore(16) && sizeScore(0) < sizeScore(32))
+  ok('the links carry their declared size and the better declared one comes first, touch icons last', (() => {
+    const c = iconCandidates('<link rel="icon" sizes="16x16" href="/s.png"><link rel="shortcut icon" href="/u.ico"><link rel="icon" sizes="16x16 64x64" href="/b.png"><link rel="apple-touch-icon" sizes="180x180" href="/t.png">')
+    return c.map((x) => x.href).join() === '/b.png,/u.ico,/s.png,/t.png' && c[0].size === 64 && c[3].touch === true
+  })())
+  const dir = tmp()
+  // /favicon.ico is a poor 16 px: the page's 64 px icon, kept on its own CDN host, is taken instead
+  let w = world({ dns: DNS, pages: {
+    'https://example.com/favicon.ico': res(200, ico(16)),
+    'https://example.com/': res(200, html('<link rel="icon" href="https://cdn.example.net/i/small.png" sizes="16x16"><link rel="icon" href="//cdn.example.net/i/big.png" sizes="64x64">')),
+    'https://cdn.example.net/i/small.png': res(200, png(16)),
+    'https://cdn.example.net/i/big.png': res(200, png(64))
+  } })
+  let icons = createIconStore({ dir, lookup: w.lookup, transport: w.transport })
+  const found = await icons.fetchIcon('https://example.com')
+  ok('a 16 px favicon.ico is not enough: the larger icon the page declares on another host is taken, at that host\'s own checked address', found.found === true && imageSize(Buffer.from(icons.get('https://example.com').dataUri.split(',')[1], 'base64')) === 64 && w.calls.at(-1).url === 'https://cdn.example.net/i/big.png' && w.calls.at(-1).address === '151.101.1.1', w.calls.map((c) => c.url))
+  ok('the host the page named was resolved by this program, and the 16 px one was not fetched after the 64 px one', w.lookups.includes('cdn.example.net') && !w.calls.some((c) => c.url.endsWith('small.png') && w.calls.indexOf(c) > w.calls.findIndex((x) => x.url.endsWith('big.png'))))
+  // a good /favicon.ico ends the search: the page is never read
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(200, ico(16, 32, 48)), 'https://example.com/': res(200, html('<link rel="icon" href="https://evil.example.net/x.png">')) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('a favicon.ico of 32 px or more is taken at once: one request, the page is not read', (await icons.fetchIcon('https://example.com')).found === true && w.calls.length === 1)
+  // only a poor icon anywhere: it is better than none
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(200, ico(16)), 'https://example.com/': res(200, html('<link rel="icon" href="/a.png"><link rel="shortcut icon" href="/missing.png">')), 'https://example.com/a.png': res(200, png(16)) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('when every icon is small, the best of them is kept rather than none', (await icons.fetchIcon('https://example.com')).found === true)
+  // the page is down (503), the favicon.ico is there
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(200, ico(16)), 'https://example.com/': res(503) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('a home page that answers 503 does not lose the favicon.ico already in hand', (await icons.fetchIcon('https://example.com')).found === true)
+  // a declared icon on another host that resolves to a private address, or redirects there
+  w = world({ dns: { ...DNS, 'intranet.example.net': ['10.1.2.3'], 'mixed.example.net': ['93.184.216.34', '192.168.0.9'] }, pages: {
+    'https://example.com/favicon.ico': res(404),
+    'https://example.com/': res(200, html('<link rel="icon" href="https://intranet.example.net/a.png"><link rel="icon" href="https://mixed.example.net/b.png"><link rel="icon" href="https://127.0.0.1/c.png"><link rel="icon" href="https://[::1]/d.png"><link rel="icon" href="https://169.254.169.254/latest/meta-data"><link rel="icon" href="http://cdn.example.net/e.png"><link rel="icon" href="//user:pw@cdn.example.net/f.png"><link rel="icon" href="file:///etc/passwd"><link rel="icon" href="ftp://cdn.example.net/g.png">'))
+  } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('a declared icon on another host is refused when it is private, partly private, loopback, link-local, http, with a user name, file or ftp: none is connected to', (await icons.fetchIcon('https://example.com')).found === false && w.calls.every((c) => c.url === 'https://example.com/favicon.ico' || c.url === 'https://example.com/'), w.calls.map((c) => c.url))
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(404), 'https://example.com/': res(200, html('<link rel="icon" href="https://cdn.example.net/x.png">')), 'https://cdn.example.net/x.png': res(302, Buffer.alloc(0), { location: 'https://example.com/y.png' }), 'https://example.com/y.png': res(302, Buffer.alloc(0), { location: 'http://127.0.0.1/z.png' }) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('an icon on another host that redirects to loopback is refused at the second hop', (await icons.fetchIcon('https://example.com')).found === false && !w.calls.some((c) => c.address === '127.0.0.1'))
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(404), 'https://example.com/': res(200, html('<link rel="icon" href="https://cdn.example.net/x.svg">')), 'https://cdn.example.net/x.svg': res(200, SVG) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('an svg on another host is not an image here', (await icons.fetchIcon('https://example.com')).found === false)
+  w = world({ dns: DNS, pages: { 'https://example.com/favicon.ico': res(404), 'https://example.com/': res(200, html('<link rel="icon" href="https://cdn.example.net/x.png">')), 'https://cdn.example.net/x.png': res(200, Buffer.concat([png(64), Buffer.alloc(MAX_ICON_BYTES)])) } })
+  icons = createIconStore({ dir: tmp(), lookup: w.lookup, transport: w.transport })
+  ok('an icon on another host above 16 KiB is refused, and the site is asked for no more than the page and its icon', (await icons.fetchIcon('https://example.com')).found === false && w.calls.every((c) => c.maxBytes <= MAX_HTML_BYTES))
+  rmSync(dir, { recursive: true, force: true })
+}
+
+console.log('two hosts and a private target, against real local servers')
+{
+  // Host A is « the site » (127.0.0.1), host B is « its CDN » (localhost): two different host names, two real servers, the real transport (http only because of the test flag).
+  const hits = { a: [], b: [], private: [] }
+  const B = createServer((req, rsp) => { hits.b.push(req.url); if (req.url === '/icons/64.png') { rsp.setHeader('content-type', 'image/png'); rsp.end(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8), Buffer.from([0, 0, 0, 64, 0, 0, 0, 64]), Buffer.alloc(30)])); return } rsp.statusCode = 404; rsp.end('no') })
+  await new Promise((r) => B.listen(0, '127.0.0.1', r))
+  const bPort = B.address().port
+  const A = createServer((req, rsp) => {
+    hits.a.push(req.url)
+    if (req.url === '/') { rsp.setHeader('content-type', 'text/html'); rsp.end('<html><head><link rel="icon" href="http://localhost:' + bPort + '/icons/64.png"><link rel="icon" href="/never"></head></html>'); return }
+    rsp.statusCode = 404; rsp.end('no')
+  })
+  await new Promise((r) => A.listen(0, '127.0.0.1', r))
+  const aPort = A.address().port
+  const dir = tmp()
+  const icons = createIconStore({ dir, allowLoopbackForTests: true, lookup: async () => [{ address: '127.0.0.1', family: 4 }] })
+  const r = await icons.fetchIcon('http://127.0.0.1:' + aPort)
+  ok('the icon the page declares on its other host is fetched over a real connection, and cached', r.found === true && hits.b.includes('/icons/64.png') && hits.a.includes('/favicon.ico') && /^data:image\/png;base64,/.test(icons.get('http://127.0.0.1:' + aPort).dataUri))
+  ok('the cache holds an .img and a .json under a hash in <dir>/icons, nothing else', readdirSync(join(dir, 'icons')).every((n) => /^[0-9a-f]{32}\.(img|json)$/.test(n)))
+  const before = hits.b.length
+  await icons.fetchIcon('http://127.0.0.1:' + aPort)
+  ok('the second ask goes to neither host', hits.b.length === before)
+
+  // The real guard (no test flag): a public-looking name that resolves to this computer is never connected to, so the local server sees nothing.
+  const P = createServer((req, rsp) => { hits.private.push(req.url); rsp.end('x') })
+  await new Promise((r2) => P.listen(0, '127.0.0.1', r2))
+  const calls = []
+  const guarded = createIconStore({ dir: tmp(), lookup: async () => [{ address: '127.0.0.1', family: 4 }], transport: async (a) => { calls.push(a); return makeTransport({ allowHttp: true })({ ...a, url: new URL('http://x.test:' + P.address().port + a.url.pathname) }) } })
+  ok('a name that resolves to loopback is refused before any connection (the local server is never reached)', (await guarded.fetchIcon('https://looks-public.example.com')).found === false && calls.length === 0 && hits.private.length === 0)
+  const sneaky = createIconStore({ dir: tmp(), lookup: async (h) => (h === 'looks-public.example.com' ? [{ address: '93.184.216.34', family: 4 }] : [{ address: '127.0.0.1', family: 4 }]), transport: async (a) => { calls.push(a); return { status: 200, headers: {}, body: Buffer.from('<link rel="icon" href="https://rebind.example.net/i.png">'), truncated: false } } })
+  ok('a page on a public host that points its icon at a name resolving to loopback: the page is read, the icon host is refused', (await sneaky.fetchIcon('https://looks-public.example.com')).found === false && calls.every((c) => c.address === '93.184.216.34') && hits.private.length === 0)
+  A.close(); B.close(); P.close()
+  rmSync(dir, { recursive: true, force: true })
 }
 
 console.log('\n' + (total - failed) + ' ✓  ' + failed + ' ✗')

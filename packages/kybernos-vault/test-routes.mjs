@@ -43,6 +43,7 @@ const POST = (routes, path, body, opts) => request(routes, path, { method: 'POST
 // The route table is keyed by exact path; a query is added by the helper above, so the lookup strips it.
 const withQuery = (routes) => new Proxy(routes, { get: (t, k) => (typeof k === 'string' ? t[k.split('?')[0]] : t[k]) })
 
+const bare = (text) => String(text).replace(/"(id|itemId|at|createdAt|updatedAt|ciphertext|keyCheck)":("[^"]*"|\d+)/g, '"$1":0') // ids, times and sealed text are random and can hold any digits: a leak is looked for in the rest
 const ROW = { id: 'aaaa1111-0000-4000-8000-000000000001', kind: 'login', name: 'Reports', origin: 'https://reports.example.com', origins: ['https://reports.example.com'], hint: 'ad', createdAt: 1, updatedAt: 2, status: 'ok', hasTotp: false }
 const PW = 'S3cret-Passw0rd-xyz'
 
@@ -156,7 +157,18 @@ console.log('── validation: nothing reaches Hands with a bad field ──')
   await bad('/kybernos-vault/add', { ...login, secret: { username: 'ada' } }, 'bad_secret', 'password')
   await bad('/kybernos-vault/add', { ...login, secret: { username: 'ada', password: PW, extra: 'x' } }, 'bad_secret')
   await bad('/kybernos-vault/add', { ...login, secret: { username: 'ada', password: 12345 } }, 'bad_secret', 'password')
-  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '123' } }, 'cvv_refused')
+  await bad('/kybernos-vault/add', { ...login, secret: { username: 'ada', password: PW, cvv: '123' } }, 'cvv_refused', 'cvv')
+  await bad('/kybernos-vault/add', { kind: 'apikey', name: 'k', secret: { value: 'sk_test_1234', cvv: '123' } }, 'cvv_refused')
+  await bad('/kybernos-vault/add', { kind: 'secret', name: 'k', secret: { value: 'v', cvv: '123' } }, 'cvv_refused')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvc: '123' } }, 'cvv_refused')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '12' } }, 'bad_cvv', 'cvv')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '12ab' } }, 'bad_cvv')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: 123 } }, 'bad_secret')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', payMode: 'maybe' } }, 'bad_pay_mode', 'payMode')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '123', payMode: 'auto', autoLimit: 'lots' } }, 'bad_auto_limit', 'autoLimit')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '123', payMode: 'auto', autoLimit: 0 } }, 'bad_auto_limit')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: '123', payMode: 'auto', autoLimit: 1e12 } }, 'bad_auto_limit')
+  await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', cvv: null } }, 'bad_secret')
   await bad('/kybernos-vault/add', { kind: 'card', name: 'c', secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29', security_code: '123' } }, 'cvv_refused')
   await bad('/kybernos-vault/add', { kind: 'card', name: 'c', origins: ['https://shop.example.com'], secret: { holder: 'Ada', number: '4242424242424242', expiry: '08/29' } }, 'bad_origins')
   await bad('/kybernos-vault/add', { ...login, totp: '!!!' }, 'bad_totp', 'totp')
@@ -206,7 +218,21 @@ console.log('── validation: nothing reaches Hands with a bad field ──')
   seen.length = 0
   await POST(routes, '/kybernos-vault/update', { id: 'aaaa1111-0000-4000-8000-000000000002', secret: { number: '5555555555554444' } })
   const card = seen.find((s) => s[0] === 'update')[1]
-  ok('update of a card: only holder, number and expiry are merged, never anything else', Object.keys(card.secret).sort().join() === 'expiry,holder,number', Object.keys(card.secret))
+  ok('update of a card: only what was sent goes to the store (it patches a card field by field), and nothing is revealed for it', Object.keys(card.secret).join() === 'number' && seen.every((s) => s[0] !== 'reveal'), Object.keys(card.secret))
+  seen.length = 0
+  await POST(routes, '/kybernos-vault/update', { id: 'aaaa1111-0000-4000-8000-000000000002', secret: { cvv: '737', payMode: 'auto', autoLimit: '49,90' } })
+  const code = seen.find((s) => s[0] === 'update')[1]
+  ok('update of a card: the code, the mode and the limit travel as sent (the limit as a number)', code.secret.cvv === '737' && code.secret.payMode === 'auto' && code.secret.autoLimit === 49.9, code.secret)
+  seen.length = 0
+  await POST(routes, '/kybernos-vault/update', { id: 'aaaa1111-0000-4000-8000-000000000002', secret: { cvv: null, payMode: 'ask', autoLimit: null } })
+  const gone = seen.find((s) => s[0] === 'update')[1]
+  ok('update of a card: null removes the saved code and the limit', gone.secret.cvv === null && gone.secret.autoLimit === null && gone.secret.payMode === 'ask', gone.secret)
+  seen.length = 0
+  await POST(routes, '/kybernos-vault/update', { id: 'aaaa1111-0000-4000-8000-000000000002', secret: { cvv: '' } })
+  ok('update of a card: an empty code field keeps the saved one (nothing sent, nothing to change)', seen.length === 0 || seen.every((s) => s[0] !== 'update'))
+  seen.length = 0
+  await POST(routes, '/kybernos-vault/update', { id: ROW.id, secret: { cvv: null } })
+  ok('a login cannot be patched with a code, null or not', seen.every((s) => s[0] !== 'update'))
   seen.length = 0
   const unknown = await POST(createVaultRoutes({ seam: { keySource: () => 'file', hands: async () => ({ call: async () => [] }) } }), '/kybernos-vault/update', { id: ROW.id, name: 'x' })
   ok('update of an item that is not there is 404', unknown.status === 404 && unknown.json.error === 'not_found')
@@ -303,6 +329,24 @@ console.log('── with the real Hands (temp folder, file key) ──')
     ok('reveal a card number', ct.json.value === '4242 4242 4242 4242')
     const ed = await POST(routes, '/kybernos-vault/update', { id: c.json.entry.id, secret: { expiry: '09/30' } })
     ok('edit the expiry of a card: holder and number kept', ed.json.ok === true && (await POST(routes, '/kybernos-vault/reveal', { id: c.json.entry.id, field: 'holder' })).json.value === 'Ada Martin')
+    // the optional security code and the payment mode, end to end through the real Hands
+    const cid = c.json.entry.id
+    ok('a card saved without a code says so', c.json.entry.hasCvv === false && c.json.entry.payMode === 'ask' && c.json.entry.autoLimit === undefined, c.json.entry)
+    const cc = await POST(routes, '/kybernos-vault/update', { id: cid, secret: { cvv: '737', payMode: 'auto', autoLimit: '50' } })
+    ok('save a code and automatic payment with a limit on an existing card (the number is not asked again)', cc.json.ok === true && cc.json.entry.hasCvv === true && cc.json.entry.payMode === 'auto' && cc.json.entry.autoLimit === 50, cc.json)
+    ok('the answer and the list carry hasCvv, the mode and the limit, never the code', !bare(cc.text).includes('737') && !bare((await GET(routes, '/kybernos-vault/list')).text).includes('737') && !bare((await GET(routes, '/kybernos-vault/activity?limit=100')).text).includes('737'))
+    const noConfirm = await POST(routes, '/kybernos-vault/reveal', { id: cid, field: 'cvv' })
+    ok('the code needs the explicit confirmation, like the number', noConfirm.status === 400 && noConfirm.json.error === 'confirm_required' && !bare(noConfirm.text).includes('737'))
+    const shownCode = await POST(routes, '/kybernos-vault/reveal', { id: cid, field: 'cvv', confirm: true })
+    ok('and is returned after it, as one field', shownCode.json.ok === true && shownCode.json.value === '737' && Object.keys(shownCode.json).sort().join() === 'field,ok,value')
+    ok('the activity file shows that the code was revealed and never what it is', (() => { const t = bare(readFileSync(join(dir, 'activity.jsonl'), 'utf8')); return t.includes('owner:show:cvv') && !t.includes('737') })())
+    ok('the vault file holds no clear code', !bare(readFileSync(join(dir, 'vault.json'), 'utf8')).includes('737') && !readFileSync(join(dir, 'vault.json'), 'utf8').includes('cvv'))
+    const back = await POST(routes, '/kybernos-vault/update', { id: cid, secret: { payMode: 'ask' } })
+    ok('back to « ask »: the limit goes, the code stays', back.json.entry.payMode === 'ask' && back.json.entry.autoLimit === undefined && back.json.entry.hasCvv === true)
+    const refused = await POST(routes, '/kybernos-vault/update', { id: cid, secret: { payMode: 'auto' } })
+    ok('automatic without a limit is refused with the field to point at', refused.status === 400 && refused.json.error === 'auto_limit_required' && refused.json.field === 'autoLimit', refused.json)
+    const dropped = await POST(routes, '/kybernos-vault/update', { id: cid, secret: { cvv: null } })
+    ok('the saved code can be removed', dropped.json.ok === true && dropped.json.entry.hasCvv === false && (await POST(routes, '/kybernos-vault/reveal', { id: cid, field: 'cvv', confirm: true })).status === 404)
     const kit = await POST(routes, '/kybernos-vault/kit', { confirm: true })
     ok('the recovery kit is a KBV1 text that opens back to the vault key', kit.json.ok === true && /^KBV1-/.test(kit.json.kit) && keyFromRecoveryKit(kit.json.kit).equals(Buffer.from(readFileSync(join(dir, 'key'), 'utf8').trim(), 'base64')))
     const act = await GET(routes, '/kybernos-vault/activity?limit=50')

@@ -32,9 +32,9 @@ const fail = (code, message) => { const e = new Error(message); e.code = code; r
 
 /**
  * `keyStore`: `{ id, getKey(), unlock?(passphrase), lock?(), locked? }`; `dir`: the vault folder. Returns `handle(request, profile)`.
- * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens).
+ * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens). `icons`: an icon store to use instead of the real one (tests).
  */
-export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
+export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icons }) {
   let vault = null
   let uses = null
   let opening = null // one opening at a time: the long operations below run beside the others, and two first uses must not open the vault twice
@@ -46,7 +46,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
     return vault
   }
   const reset = () => { vault = null; uses = null }
-  const ctx = { dir, now, vault: ensure, uses: async () => { await ensure(); return uses } }
+  const ctx = { dir, now, icons, vault: ensure, uses: async () => { await ensure(); return uses } }
 
   const ops = {
     async status () {

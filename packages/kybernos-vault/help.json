@@ -9,8 +9,8 @@
       "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
     },
     {
-      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Le code de sécurité d’une carte n’est jamais gardé.",
-      "en": "Add a login, an API key, a secret or a card. A card’s security code is never kept."
+      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Le code de sécurité d’une carte n’est gardé que si tu le demandes.",
+      "en": "Add a login, an API key, a secret or a card. A card’s security code is only kept if you ask for it."
     },
     {
       "fr": "Pour voir ou copier un secret, confirme que c’est toi : 10 secondes à l’écran, 30 dans le presse-papiers.",

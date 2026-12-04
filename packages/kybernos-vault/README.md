@@ -23,7 +23,8 @@ default (it must be switched on) and does nothing at start-up: Hands is only sta
 | `vault-mask.mjs` | hides the known secret values (plain, URL-encoded, base64, JSON-escaped) in text the model could read |
 
 Rules that the tests pin: no method returns a secret by default; the activity log, the ledger and the summaries never hold a value; a card's security code is
-**refused**, whatever the field is called (it is typed for each payment); a wrong key leaves every byte of the vault as it was.
+**optional** (sealed in the card only when the owner types it, refused on every other kind and under any other name, never in a summary, a tool result or the log;
+a card's `payMode` `ask` | `auto` and `autoLimit` are stored for the payment step to apply); a wrong key leaves every byte of the vault as it was.
 
 ## Where it stores
 

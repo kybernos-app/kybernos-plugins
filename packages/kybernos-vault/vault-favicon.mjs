@@ -4,9 +4,11 @@
 //   await icons.fetchIcon('https://example.com')    -> { found: true | false }
 //   icons.get('https://example.com')                 -> { dataUri: 'data:image/png;base64,…' } | { dataUri: null }
 //
-// Never a third-party icon service: it would be told which sites you have an account on. The request goes to the site's own `/favicon.ico` or to the
-// icon its home page declares (`<link rel="icon">`), carries no cookie, no credential and a generic User-Agent, and happens once per site: a found
-// icon is kept, a miss is not retried for 7 days.
+// Never a third-party icon service: it would be told which sites you have an account on. The request goes to the site's own `/favicon.ico` and, when that is
+// missing or tiny, to the icons its home page declares (`<link rel="icon" | "shortcut icon" | "apple-touch-icon">`) WHEREVER the page says they live: a site often keeps
+// its icons on a CDN of its own (www.amazon.fr declares m.media-amazon.com). That other host is judged exactly like the site (https only, every resolved address public,
+// redirects checked again, same size and time caps), and it is only ever a host the site itself named. The best size wins (about 64 px, at least 32 when there is one).
+// The request carries no cookie, no credential and a generic User-Agent, and happens once per site: a found icon is kept, a miss is not retried for 7 days.
 //
 // The fetch is guarded against being turned into a request to the owner's own network (SSRF): only https is asked (an address on this computer is never
 // asked at all); the host name is resolved here and EVERY address must be public (no private, loopback, link-local, metadata or reserved range, no IPv6
@@ -163,18 +165,53 @@ const attr = (tag, name) => {
 }
 const unescapeAttr = (s) => s.replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/g, "'")
 
-/** The icon hrefs of an HTML page, the plain icons first, then the touch icons (at most 6). */
-export function iconLinks (html) {
+/** The pixel size a `sizes` attribute declares (`32x32`, `16x16 48x48`: the largest; `any` or nothing: 0 = unknown). */
+const declaredSize = (value) => { let best = 0; for (const m of String(value ?? '').matchAll(/(\d{1,4})x(\d{1,4})/gi)) best = Math.max(best, Math.min(Number(m[1]), Number(m[2]))); return best }
+
+/** How good an icon of `size` pixels (0 = unknown) is for a 30 to 44 px tile: about 64 is ideal, under 32 is poor, unknown is middling. */
+export const sizeScore = (size) => (size <= 0 ? 1 : size < 32 ? size / 32 : 10 - Math.abs(size - 64) / 32)
+
+/** The icon links of an HTML page: `{ href, size, touch }`, the plain icons before the touch icons, the better declared size first inside each (at most 6). */
+export function iconCandidates (html) {
   const plain = []
   const touch = []
   for (const m of String(html).matchAll(/<link\b[^>]*>/gi)) {
     const rel = (attr(m[0], 'rel') ?? '').toLowerCase().split(/\s+/)
     const href = attr(m[0], 'href')
     if (href === null || href.trim() === '') continue
-    if (rel.includes('icon')) plain.push(unescapeAttr(href.trim()))
-    else if (rel.includes('apple-touch-icon') || rel.includes('apple-touch-icon-precomposed')) touch.push(unescapeAttr(href.trim()))
+    const item = { href: unescapeAttr(href.trim()), size: declaredSize(attr(m[0], 'sizes')) }
+    if (rel.includes('icon')) plain.push({ ...item, touch: false })
+    else if (rel.includes('apple-touch-icon') || rel.includes('apple-touch-icon-precomposed')) touch.push({ ...item, touch: true })
   }
-  return [...plain, ...touch].slice(0, 6)
+  const byScore = (a, b) => sizeScore(b.size) - sizeScore(a.size)
+  return [...plain.sort(byScore), ...touch.sort(byScore)].slice(0, 6)
+}
+
+/** The pixel size of an image read from its first bytes (the largest entry of an .ico), or 0 when it cannot be told. */
+export function imageSize (buf) {
+  const sane = (n) => (Number.isInteger(n) && n >= 1 && n <= 1024 ? n : 0) // a header that says more is not believed (such an image could not be 16 KiB)
+  try {
+    const mime = sniffImage(buf)
+    if (mime === 'image/png') return sane(Math.min(buf.readUInt32BE(16), buf.readUInt32BE(20)))
+    if (mime === 'image/x-icon') { let best = 0; for (let i = 0; i < buf.readUInt16LE(4) && 6 + 16 * i + 2 <= buf.length; i++) best = Math.max(best, buf[6 + 16 * i] || 256); return sane(best) }
+    if (mime === 'image/gif') return sane(Math.min(buf.readUInt16LE(6), buf.readUInt16LE(8)))
+    if (mime === 'image/jpeg') {
+      for (let i = 2; i + 9 < buf.length;) {
+        if (buf[i] !== 0xff) { i++; continue }
+        const marker = buf[i + 1]
+        if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return sane(Math.min(buf.readUInt16BE(i + 5), buf.readUInt16BE(i + 7)))
+        i += 2 + buf.readUInt16BE(i + 2)
+      }
+      return 0
+    }
+    if (mime === 'image/webp') {
+      const kind = buf.subarray(12, 16).toString('latin1')
+      if (kind === 'VP8X') return sane(Math.min(buf.readUIntLE(24, 3), buf.readUIntLE(27, 3)) + 1)
+      if (kind === 'VP8L') { const b = buf.readUInt32LE(21); return sane(Math.min((b & 0x3fff) + 1, ((b >> 14) & 0x3fff) + 1)) }
+      if (kind === 'VP8 ') return sane(Math.min(buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff))
+    }
+  } catch (e) { /* a truncated header: unknown */ }
+  return 0
 }
 
 function dataUriImage (href) {
@@ -251,25 +288,36 @@ export function createIconStore ({ dir, now = () => Date.now(), lookup = default
       try { const r = await fn(); state.answered = true; return r } catch (e) { if (e.refused === true) state.answered = true; return null }
     }
     const root = new URL(origin)
+    let best = null // the best image seen so far: { mime, buf, score }
+    const consider = (buf) => {
+      const mime = buf === null ? null : sniffImage(buf)
+      if (mime === null) return false
+      const size = imageSize(buf)
+      const score = sizeScore(size)
+      if (best === null || score > best.score) best = { mime, buf, score }
+      return size === 0 || (size >= 32 && size <= 128) // good enough (or not measurable): no more requests
+    }
+    const decided = () => ({ found: best === null ? null : { mime: best.mime, buf: best.buf }, answered: state.answered })
+
     const direct = await attempt(() => get(new URL('/favicon.ico', root), MAX_ICON_BYTES + 1, deadline))
-    if (direct !== null) { const mime = imageOf(direct); if (mime !== null) return { found: { mime, buf: direct.body }, answered: true } }
+    if (direct !== null && imageOf(direct) !== null && consider(direct.body)) return decided()
+    // The home page's own links, on the site or on the host it names (its CDN). Each one goes through the same address checks as the site.
     const page = await attempt(() => get(new URL('/', root), MAX_HTML_BYTES, deadline))
     if (page !== null && page.status === 200) {
-      const html = page.body.toString('latin1')
-      for (const href of iconLinks(html)) {
+      for (const { href } of iconCandidates(page.body.toString('latin1'))) {
         let buf = null
         if (/^data:/i.test(href)) buf = dataUriImage(href)
         else {
           let target
           try { target = new URL(href, page.url) } catch (e) { continue }
-          if (target.protocol !== 'https:') continue
+          if (target.protocol !== 'https:' && !(allowLoopbackForTests && target.protocol === 'http:')) continue
           const res = await attempt(() => get(target, MAX_ICON_BYTES + 1, deadline))
           buf = res !== null && imageOf(res) !== null ? res.body : null
         }
-        if (buf !== null) return { found: { mime: sniffImage(buf), buf }, answered: true }
+        if (consider(buf)) break
       }
     }
-    return { found: null, answered: state.answered }
+    return decided()
   }
 
   return {
@@ -277,7 +325,7 @@ export function createIconStore ({ dir, now = () => Date.now(), lookup = default
     async fetchIcon (originInput) {
       const origin = normalizeOrigin(originInput)
       const url = new URL(origin)
-      if (url.protocol !== 'https:' || isLocalHost(url.hostname)) return { found: false }
+      if (!allowLoopbackForTests && (url.protocol !== 'https:' || isLocalHost(url.hostname))) return { found: false }
       const k = keyOf(origin)
       const meta = readMeta(k)
       if (meta !== null && meta.found === true && existsSync(imgPath(k))) return { found: true }

@@ -7,7 +7,7 @@
 //
 // What this page does NOT do, and says: it does not ask Touch ID or the Mac password. Showing or copying a secret needs one explicit click on « Confirm it is you »,
 // the signed session of this browser, and it is written to the activity log. A shown secret leaves the page after 10 seconds and on any navigation; a copied one
-// leaves the clipboard after 30 seconds where the browser allows it. A card's security code is never asked, shown or saved. The page makes no request but to this
+// leaves the clipboard after 30 seconds where the browser allows it. A card's security code is OPTIONAL (decision 2026-12-04): it is only saved when the owner types it, it is shown or copied like the number (one explicit confirmation), and the list never carries it. The card number and the expiry are typed in groups (4242 4242 4242 4242, 12/34). The page makes no request but to this
 // host: the icon of a site comes from the host (which asked the site itself, once), never from an icon service; the card brand is drawn here, in code.
 //
 // Everything is wrapped in try/catch: this section is optional, never the reason a page fails to load.
@@ -87,6 +87,64 @@ window.__ModuleLoader__.load({
       const brandOfEntry = (e) => (e && e.brand ? brandById(e.brand) : null)
       const last4Of = (e) => { const t = String((e && (e.last4 || e.hint)) || ''); const m = /(\d{4})\D*$/.exec(t); return m === null ? '' : m[1] }
 
+      // ── typing a card number and an expiry: digits only, grouped as they are typed, the caret kept where the owner is ─────────────────────────────
+      const isAmex = (digits) => /^3[47]/.test(digits)
+      /** `4242424242424242` → `4242 4242 4242 4242`; American Express in 4-6-5. Fewer digits give fewer groups, never a trailing space. */
+      const groupNumber = (digits) => {
+        const d = String(digits == null ? '' : digits).replace(/\D/g, '')
+        const out = []
+        let i = 0
+        for (const size of (isAmex(d) ? [4, 6, 5] : [4, 4, 4, 4, 4])) { if (i >= d.length) break; out.push(d.slice(i, i + size)); i += size }
+        if (i < d.length) out.push(d.slice(i))
+        return out.join(' ')
+      }
+      /** The caret after the `n`-th digit of `out` (0 = start, all of them = the very end, so a trailing « / » is passed). */
+      const caretAfterDigits = (out, n, total) => { if (n <= 0) return 0; if (n >= total) return out.length; let seen = 0; let pos = 0; while (pos < out.length && seen < n) { if (/\d/.test(out[pos])) seen++; pos++ } return pos }
+      /**
+       * What the number field holds after a keystroke: `text` as the browser has it, `caret` where it is, `prev` the text before, `inputType` the browser's name for the edit.
+       * Digits only (a paste with spaces or dashes is fine), at most 15 for American Express and 19 for the rest. Deleting a space in the middle deletes the digit before it
+       * (otherwise nothing would seem to happen). Returns `{ text, caret }`.
+       */
+      const reformatNumber = (text, caret, prev, inputType) => {
+        const s0 = String(text == null ? '' : text)
+        const c = caret == null ? s0.length : Math.max(0, Math.min(caret, s0.length))
+        let digits = s0.replace(/\D/g, '')
+        let before = s0.slice(0, c).replace(/\D/g, '').length
+        const same = digits.length === String(prev == null ? '' : prev).replace(/\D/g, '').length
+        if (/^deleteContentBackward/.test(inputType || '') && same && before > 0 && before < digits.length) { digits = digits.slice(0, before - 1) + digits.slice(before); before -= 1 }
+        else if (/^deleteContentForward/.test(inputType || '') && same && before < digits.length) digits = digits.slice(0, before) + digits.slice(before + 1)
+        digits = digits.slice(0, isAmex(digits) ? 15 : 19)
+        const out = groupNumber(digits)
+        return { text: out, caret: caretAfterDigits(out, before, digits.length) }
+      }
+      /**
+       * The same for the expiry: `1234` → `12/34`. A first digit above 1 is a month with a leading zero (`2` → `02/`). The « / » appears after the second digit while typing and
+       * goes away with the digit that justified it when deleting. Returns `{ text, caret }`.
+       */
+      const reformatExpiry = (text, caret, prev, inputType) => {
+        const s0 = String(text == null ? '' : text)
+        const c = caret == null ? s0.length : Math.max(0, Math.min(caret, s0.length))
+        let digits = s0.replace(/\D/g, '')
+        let before = s0.slice(0, c).replace(/\D/g, '').length
+        const deleting = /^deleteContent/.test(inputType || '')
+        const same = digits.length === String(prev == null ? '' : prev).replace(/\D/g, '').length
+        if (/^deleteContentBackward/.test(inputType || '') && same && before > 0 && before < digits.length) { digits = digits.slice(0, before - 1) + digits.slice(before); before -= 1 }
+        else if (/^deleteContentForward/.test(inputType || '') && same && before < digits.length) digits = digits.slice(0, before) + digits.slice(before + 1)
+        if (!deleting && digits.length > 0 && digits.charAt(0) > '1') { digits = '0' + digits; before += 1 }
+        digits = digits.slice(0, 4)
+        before = Math.min(before, digits.length)
+        const out = digits.length > 2 || (digits.length === 2 && !deleting) ? digits.slice(0, 2) + '/' + digits.slice(2) : digits
+        return { text: out, caret: caretAfterDigits(out, before, digits.length) }
+      }
+      /** A number typed or saved, masked the way the card shows it: `•••• •••• •••• 4242` (American Express `•••• •••••• •0005`). */
+      const maskedNumber = (e) => (e && e.brand === 'amex' ? '•••• •••••• •' : '•••• •••• •••• ') + last4Of(e)
+      /** The code of a card: nothing, or 3 to 4 digits. */
+      const cleanCode = (x) => String(x == null ? '' : x).replace(/\D/g, '').slice(0, 4)
+      /** « 50 », « 49,90 » or « 49.90 » → 49.9 ; anything else (or 0, or a negative, or absurd) → null. */
+      const parseLimit = (x) => { const t = String(x == null ? '' : x).trim(); if (!/^\d{1,8}([.,]\d{1,2})?$/.test(t)) return null; const n = Number(t.replace(',', '.')); return n > 0 && n <= 10000000 ? n : null }
+      /** A limit as it is written to the owner (no « .00 »). */
+      const limitText = (n) => String(Number(n)).replace('.', lang() === 'fr' ? ',' : '.')
+
       /** The password generator: 20 characters from an alphabet without look-alikes, drawn without bias from `random(n)` (an integer below n). */
       const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_'
       const cryptoRandom = (n) => {
@@ -123,6 +181,13 @@ window.__ModuleLoader__.load({
           const m = /^(\d{2})\/(\d{2}|\d{4})$/.exec(t(v.expiry).trim())
           const year = m === null ? 0 : (m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]))
           if (m === null || Number(m[1]) < 1 || Number(m[1]) > 12 || year * 12 + Number(m[1]) < now.getFullYear() * 12 + now.getMonth() + 1) E.expiry = kt('Date invalide ou passée.', 'Invalid or past date.')
+          const code = t(v.cvv).replace(/\s/g, '')
+          if (code !== '' && !/^\d{3,4}$/.test(code)) E.cvv = kt('3 ou 4 chiffres.', '3 or 4 digits.')
+          if (v.payMode === 'auto') {
+            const hasCode = code !== '' || (editing && v.hasCvv === true && v.removeCvv !== true)
+            if (!hasCode) E.payMode = kt('Le paiement automatique demande que le code de sécurité soit enregistré.', 'Automatic payment needs the security code to be saved.')
+            if (parseLimit(v.autoLimit) === null) E.autoLimit = kt('Indique le montant maximum par paiement, par exemple 50.', 'Enter the largest amount per payment, for example 50.')
+          }
         }
         if (t(v.note).length > 10000) E.note = kt('10 000 caractères au plus', '10,000 characters at most')
         return E
@@ -168,7 +233,7 @@ window.__ModuleLoader__.load({
         const q = name === '' ? kt('un élément', 'an item') : '« ' + name + ' »'
         const reason = String(row.reason || '')
         const field = reason.split(':')[2] || ''
-        const what = ({ password: kt('le mot de passe', 'the password'), username: kt('l’identifiant', 'the login'), value: kt('la valeur', 'the value'), number: kt('le numéro', 'the number'), holder: kt('le titulaire', 'the holder'), expiry: kt('la date d’expiration', 'the expiry date'), note: kt('la note', 'the note') })[field] || ''
+        const what = ({ password: kt('le mot de passe', 'the password'), username: kt('l’identifiant', 'the login'), value: kt('la valeur', 'the value'), number: kt('le numéro', 'the number'), cvv: kt('le code de sécurité', 'the security code'), holder: kt('le titulaire', 'the holder'), expiry: kt('la date d’expiration', 'the expiry date'), note: kt('la note', 'the note') })[field] || ''
         const quoted = name === '' ? kt('un élément', 'an item') : '“' + name + '”'
         const lines = {
           add: [kt('Tu as ajouté ' + q, 'You added ' + quoted), 'ok'],
@@ -459,6 +524,8 @@ window.__ModuleLoader__.load({
           const [tick, setTick] = useState(0)
           const timers = useRef({})
           const iconAsked = useRef({})
+          const iconQueue = useRef(Promise.resolve()) // the asks to the sites go one at a time: a list of fifty logins does not open fifty connections
+          const caretWant = useRef(null) // where to put the caret after the number or the expiry was reformatted
           const importText = useRef(null)
           const passRef = useRef(null)
           const rootRef = useRef(null)
@@ -521,20 +588,31 @@ window.__ModuleLoader__.load({
           }, [menu, help])
 
           // ── icons: asked of the host, lazily, once per site; none for an engine that does not have them ────────────────────────────
-          const wantIcon = useCallback(async (origin) => {
+          const wantIcon = useCallback(async (origin, id) => {
             if (typeof origin !== 'string' || iconAsked.current[origin] !== undefined || caps.icons === false) return
             iconAsked.current[origin] = true
-            const r = await api('iconget?origin=' + encodeURIComponent(origin))
+            const keep = (uri) => { if (alive.current) setIcons((m) => Object.assign({}, m, { [origin]: uri })) }
+            const get = async () => api('iconget?origin=' + encodeURIComponent(origin))
+            const r = await get()
             if (!alive.current) return
-            if (r.ok === true) setIcons((m) => Object.assign({}, m, { [origin]: typeof r.dataUri === 'string' ? r.dataUri : null }))
-            else if (r.error === 'not_implemented') setCaps((c) => Object.assign({}, c, { icons: false }))
-            else setIcons((m) => Object.assign({}, m, { [origin]: null }))
+            if (r.ok !== true) { if (r.error === 'not_implemented') setCaps((c) => Object.assign({}, c, { icons: false })); else keep(null); return }
+            if (typeof r.dataUri === 'string') { keep(r.dataUri); return }
+            // Nothing kept yet (an item saved before icons existed, or a first look): the host asks the site itself, once, and remembers a miss for 7 days.
+            if (typeof id !== 'string' || id === '') { keep(null); return }
+            iconQueue.current = iconQueue.current.then(async () => {
+              if (!alive.current) return
+              const f = await api('icon', { id })
+              if (!alive.current) return
+              if (f.ok === true && f.found === true) { const again = await get(); keep(again.ok === true && typeof again.dataUri === 'string' ? again.dataUri : null) } else keep(null)
+            }).catch(() => { keep(null) })
           }, [caps.icons])
-          useEffect(() => { for (const e of entries) { const o = (e.origins && e.origins[0]) || e.origin; if (e.kind !== 'card' && e.kind !== 'secret' && o) wantIcon(o) } }, [entries, wantIcon])
+          useEffect(() => { for (const e of entries) { const o = (e.origins && e.origins[0]) || e.origin; if (e.kind !== 'card' && e.kind !== 'secret' && o) wantIcon(o, e.id) } }, [entries, wantIcon])
+          // the caret goes back where the owner was typing once a number or an expiry has been regrouped
+          useEffect(() => { const w = caretWant.current; if (w === null) return; caretWant.current = null; try { const el = document.getElementById('kbvlt-f-' + w.id); if (el && document.activeElement === el) el.setSelectionRange(w.pos, w.pos) } catch (e) { /* no caret to move */ } })
 
           // ── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
           const keyed = (id, field) => id + '/' + field
-          const needConfirm = (field) => field === 'password' || field === 'value' || field === 'number' || field === 'totp'
+          const needConfirm = (field) => field === 'password' || field === 'value' || field === 'number' || field === 'cvv' || field === 'totp'
           const reveal = (id, field, purpose, confirmed) => api('reveal', { id, field, purpose, confirm: confirmed === true })
 
           const onEye = async (e, field) => {
@@ -571,9 +649,9 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
-            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
             setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -601,6 +679,7 @@ window.__ModuleLoader__.load({
             let body
             if (!editing) {
               const secret = f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value })
+              if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit) } }
               body = { kind: f.kind, name: v.name.trim(), secret }
               if (f.kind === 'login' || f.kind === 'apikey') body.origins = origins
               if (v.note !== '') body.note = v.note
@@ -614,7 +693,12 @@ window.__ModuleLoader__.load({
               if (f.kind === 'login' && d.totp) body.totp = v.totp.trim()
               const secret = {}
               if (f.kind === 'login') { if (d.user) secret.username = v.user.trim(); if (d.pw && v.pw !== '') secret.password = v.pw }
-              if (f.kind === 'card') { if (d.holder) secret.holder = v.holder.trim(); if (d.number && v.number !== '') secret.number = v.number.replace(/[\s-]/g, ''); if (d.expiry) secret.expiry = v.expiry.trim() }
+              if (f.kind === 'card') {
+                if (d.holder) secret.holder = v.holder.trim(); if (d.number && v.number !== '') secret.number = v.number.replace(/[\s-]/g, ''); if (d.expiry) secret.expiry = v.expiry.trim()
+                const code = cleanCode(v.cvv)
+                if (v.removeCvv === true) { secret.cvv = null; secret.payMode = 'ask' } else if (d.cvv && code !== '') secret.cvv = code
+                if (v.removeCvv !== true && (d.payMode || d.autoLimit || (d.cvv && code !== '' && v.payMode === 'auto'))) { secret.payMode = v.payMode === 'auto' ? 'auto' : 'ask'; if (v.payMode === 'auto') secret.autoLimit = parseLimit(v.autoLimit) }
+              }
               if (f.kind === 'apikey' || f.kind === 'secret') { if (d.value && v.value !== '') secret.value = v.value }
               if (Object.keys(secret).length > 0) body.secret = secret
               if (Object.keys(body).length === 1) { setForm(null); setPane('detail'); return }
@@ -628,10 +712,13 @@ window.__ModuleLoader__.load({
             }
             const id = r.entry && r.entry.id
             setForm(null); setPane('detail'); setSel(id || null)
+            // A login or a key was saved: its site is asked for its icon (once, by the host) when the list comes back. The page asks again for this site even if it asked before.
+            const savedOrigin = origins.length > 0 ? readOrigin(origins[0]) : null
+            if (id && savedOrigin !== null && caps.icons !== false) { iconAsked.current[savedOrigin] = undefined; setIcons((m) => { if (m[savedOrigin] !== null) return m; const n = Object.assign({}, m); delete n[savedOrigin]; return n }) }
             await load()
             if (Array.isArray(r.warnings) && r.warnings.length > 0) say2('Enregistré, mais cette version du coffre ne garde ni les sites en plus ni la note.', 'Saved, but this version of the vault does not keep the extra sites or the note.')
             else say2('Enregistré dans le coffre.', 'Saved to the vault.')
-            if (id && origins.length > 0 && caps.icons !== false) { api('icon', { id }).then(() => { iconAsked.current[origins[0]] = undefined; return wantIcon(readOrigin(origins[0])) }).catch(() => {}) }
+            if (id && savedOrigin !== null && caps.icons !== false) wantIcon(savedOrigin, id) // the same answer the list's own look gets: kept icon, or the site is asked once
           }
 
           const doDelete = async () => {
@@ -716,7 +803,7 @@ window.__ModuleLoader__.load({
                   h('li', null, h('b', null, kt('Chiffré avant d’être écrit.', 'Sealed before it is written.')), ' ', kt('Chaque valeur est scellée (AES-256) avec une clé qui reste sur cet ordinateur.', 'Every value is encrypted (AES-256) with a key that stays on this computer.')),
                   h('li', null, h('b', null, kt('Aucune copie ailleurs.', 'No copy anywhere else.')), ' ', kt('La clé est dans le Trousseau du Mac, dans un fichier ou dérivée de ta phrase secrète : rien ne part chez Kybernos.', 'The key is in the Mac Keychain, in a file or derived from your passphrase: nothing goes to Kybernos.')),
                   h('li', null, h('b', null, kt('L’assistant ne voit pas les valeurs.', 'The assistant does not see the values.')), ' ', kt('Il demande l’action, le coffre la fait : jamais un mot de passe ni un numéro de carte.', 'It asks for the action, the vault does it: never a password or a card number.')),
-                  h('li', null, h('b', null, kt('Un identifiant, un site.', 'One login, one site.')), ' ', kt('Il ne sert que sur son adresse exacte. Le code de sécurité d’une carte n’est jamais gardé.', 'It only works on its exact address. A card’s security code is never kept.'))),
+                  h('li', null, h('b', null, kt('Un identifiant, un site.', 'One login, one site.')), ' ', kt('Il ne sert que sur son adresse exacte. Le code de sécurité d’une carte n’est gardé que si tu le demandes.', 'It only works on its exact address. A card’s security code is only kept if you ask for it.'))),
                 h('a', { role: 'button', tabIndex: 0, 'data-act': 'doc', onClick: action.onClick, onKeyDown: (ev) => { if (ev.key === 'Enter') action.onClick() } }, action.label + ' →')) : null)
           }
 
@@ -742,7 +829,7 @@ window.__ModuleLoader__.load({
             const pending = confirm !== null && confirm.id === e.id && confirm.field === field
             let body
             if (field === 'totp') { const view = totpView(v === undefined ? null : v, Date.now()); body = view === null ? h('span', { className: 'kbvlt-mono' }, masked) : h('span', { className: 'kbvlt-mono', 'data-kb': 'vault-totp' }, view.text, ' ', h('span', { className: 'kbvlt-dsub' }, '· ' + kt('se renouvelle dans ', 'renews in ') + view.renews + ' s')) }
-            else body = v === undefined ? h('span', { className: 'kbvlt-mono' }, masked) : h('span', { className: mono ? 'kbvlt-mono' : '', 'data-kb': 'vault-shown' }, v === '' ? kt('Rien d’enregistré.', 'Nothing saved.') : v)
+            else body = v === undefined ? h('span', { className: 'kbvlt-mono' }, masked) : h('span', { className: mono ? 'kbvlt-mono' : '', 'data-kb': 'vault-shown' }, v === '' ? kt('Rien d’enregistré.', 'Nothing saved.') : (field === 'number' ? groupNumber(v) : v))
             return h('div', { key: rowKey, className: 'kbvlt-frow' },
               h('div', { className: 'kbvlt-f', 'data-kb': 'vault-field', 'data-field': field },
                 h('span', { className: 'kbvlt-fl' }, label),
@@ -785,9 +872,14 @@ window.__ModuleLoader__.load({
             if (e.kind === 'secret') rows.push(Row({ key: 'v', e, field: 'value', label: kt('Valeur', 'Value'), masked: '••••••••••••', kind: 'secret', mono: true }))
             if (e.kind === 'card') {
               rows.push(e.holder ? Static({ key: 'h', label: kt('Titulaire', 'Holder') }, e.holder) : Row({ key: 'h', e, field: 'holder', label: kt('Titulaire', 'Holder'), masked: '••••••', kind: 'plain' }))
-              rows.push(Row({ key: 'n', e, field: 'number', label: kt('Numéro', 'Number'), masked: '•••• •••• •••• ' + last4Of(e), kind: 'secret', mono: true }))
+              rows.push(Row({ key: 'n', e, field: 'number', label: kt('Numéro', 'Number'), masked: maskedNumber(e), kind: 'secret', mono: true }))
               rows.push(e.expiry ? Static({ key: 'x', label: kt('Expire', 'Expires') }, e.expiry) : Row({ key: 'x', e, field: 'expiry', label: kt('Expire', 'Expires'), masked: '••/••', kind: 'plain' }))
-              rows.push(Static({ key: 'c', label: kt('Code de sécurité', 'Security code'), mute: true }, kt('Jamais enregistré : il sera demandé à chaque paiement, jamais gardé.', 'Never saved: it will be asked for each payment and never kept.')))
+              rows.push(e.hasCvv === true
+                ? Row({ key: 'c', e, field: 'cvv', label: kt('Code de sécurité', 'Security code'), masked: '•••', kind: 'secret', mono: true })
+                : Static({ key: 'c', label: kt('Code de sécurité', 'Security code'), mute: true }, kt('Non enregistré : il te sera demandé à chaque paiement.', 'Not saved: you will be asked for it for each payment.')))
+              rows.push(Static({ key: 'm', label: kt('Paiement avec cette carte', 'Paying with this card'), mute: e.payMode !== 'auto' }, e.payMode === 'auto'
+                ? kt('Automatique, jusqu’à ' + limitText(e.autoLimit) + ' par paiement. Au-dessus, la demande d’approbation s’affiche.', 'Automatic, up to ' + limitText(e.autoLimit) + ' per payment. Above that, the approval request shows.')
+                : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
             }
             rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
             const b = brandOfEntry(e)
@@ -802,16 +894,25 @@ window.__ModuleLoader__.load({
                 : h('button', { type: 'button', className: 'kbvlt-link-danger', 'data-act': 'del', onClick: () => setDelAsk(true) }, kt('Supprimer', 'Delete') + ' ' + kindLabel(e.kind).toLowerCase()))
           }
 
-          const FF = ({ key, id, label, value, onChange, type, ph, after, gen, toggle, inputmode, autoFocus }) => {
+          const FF = ({ key, id, label, value, onChange, type, ph, after, gen, toggle, inputmode, autoFocus, maxlength, hint }) => {
             const err = form.err[id]
             return h('div', { key, className: 'kbvlt-ff' + (err ? ' bad' : '') },
               h('label', { htmlFor: 'kbvlt-f-' + id }, label),
               h('div', { className: 'row' },
-                h('input', { id: 'kbvlt-f-' + id, 'data-kb': 'vault-in-' + id, type: type || 'text', value: value || '', placeholder: ph || '', autoComplete: 'off', spellCheck: false, inputMode: inputmode, 'data-1p-ignore': 'true', onChange: (ev) => onChange(ev.target.value), autoFocus: autoFocus === true }),
+                h('input', { id: 'kbvlt-f-' + id, 'data-kb': 'vault-in-' + id, type: type || 'text', value: value || '', placeholder: ph || '', autoComplete: 'off', spellCheck: false, inputMode: inputmode, 'data-1p-ignore': 'true', onChange: (ev) => onChange(ev.target.value, ev), autoFocus: autoFocus === true, maxLength: maxlength }),
                 after || null,
                 toggle ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'toggle-pw', 'aria-label': form.pwVisible ? kt('Masquer', 'Hide') : kt('Afficher', 'Show'), onClick: () => setForm(Object.assign({}, form, { pwVisible: !form.pwVisible })) }, svg(form.pwVisible ? 'eyeoff' : 'eye')) : null,
                 gen ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'gen', 'aria-label': kt('Générer un mot de passe', 'Generate a password'), onClick: () => { const p = genPassword(); setForm(Object.assign({}, form, { values: Object.assign({}, form.values, { pw: p }), dirty: Object.assign({}, form.dirty, { pw: true }), pwVisible: true, err: Object.assign({}, form.err, { pw: undefined }) })) } }, svg('gen')) : null),
-              err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : null)
+              err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : (hint ? h('p', { className: 'kbvlt-hint' }, hint) : null))
+          }
+
+          /** A keystroke in the number or the expiry: regroup it and remember where the caret goes (an effect puts it back once React has drawn the new text). */
+          const typeFormatted = (id, reformat) => (value, ev) => {
+            const el = ev && ev.target
+            const prev = form && form.values && form.values[id]
+            const r = reformat(value, el && typeof el.selectionStart === 'number' ? el.selectionStart : null, prev, ev && ev.nativeEvent ? ev.nativeEvent.inputType : '')
+            caretWant.current = { id, pos: r.caret }
+            setField(id, r.text)
           }
 
           const Form = () => {
@@ -840,12 +941,29 @@ window.__ModuleLoader__.load({
             if (k === 'secret') body = h('div', { className: 'kbvlt-fcard' }, FF({ id: 'value', label: kt('Valeur', 'Value'), value: v.value, onChange: (x) => setField('value', x), type: form.pwVisible ? 'text' : 'password', toggle: true, ph: editing ? keep : '' }))
             if (k === 'card') {
               const live = brandOfNumber(v.number)
+              const savedRow = editing ? entries.filter((x) => x.id === form.id)[0] : undefined
+              const keepCode = editing && v.hasCvv === true && v.removeCvv !== true
+              const hasCode = cleanCode(v.cvv) !== '' || keepCode
+              const mode = hasCode ? v.payMode : 'ask'
               body = h(React.Fragment, null,
                 h('div', { className: 'kbvlt-fcard' },
                   FF({ id: 'holder', label: kt('Titulaire', 'Holder'), value: v.holder, onChange: (x) => setField('holder', x) }),
-                  FF({ id: 'number', label: kt('Numéro', 'Number'), value: v.number, onChange: (x) => setField('number', x), ph: editing ? kt('•••• ' + last4Of(entries.filter((x) => x.id === form.id)[0]) + ' : laisse vide pour le garder', '•••• ' + last4Of(entries.filter((x) => x.id === form.id)[0]) + ': leave empty to keep it') : '4242 4242 4242 4242', inputmode: 'numeric', after: live ? h('span', { className: 'kbvlt-live', 'data-kb': 'vault-live-brand' }, h('span', { className: 'kbvlt-ico brand' }, h(BrandMark, { brand: live })), live.name) : null }),
-                  FF({ id: 'expiry', label: kt('Expire (MM/AA)', 'Expires (MM/YY)'), value: v.expiry, onChange: (x) => setField('expiry', x), ph: '08/29' })),
-                h('div', { className: 'kbvlt-banner' }, h(Badge, null, kt('Pas de code', 'No code')), h('span', { className: 'grow' }, h('b', null, kt('Le code de sécurité (CVV) n’est jamais enregistré.', 'The security code (CVV) is never saved.')), ' ', kt('Il te sera demandé à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas.', 'It will be asked for each payment, in the conversation, in a field the assistant cannot see.'))),
+                  FF({ id: 'number', label: kt('Numéro', 'Number'), value: v.number, onChange: typeFormatted('number', reformatNumber), ph: editing ? kt('•••• ' + last4Of(savedRow) + ' : laisse vide pour le garder', '•••• ' + last4Of(savedRow) + ': leave empty to keep it') : '4242 4242 4242 4242', inputmode: 'numeric', after: live ? h('span', { className: 'kbvlt-live', 'data-kb': 'vault-live-brand' }, h('span', { className: 'kbvlt-ico brand' }, h(BrandMark, { brand: live })), live.name) : null }),
+                  FF({ id: 'expiry', label: kt('Expire (MM/AA)', 'Expires (MM/YY)'), value: v.expiry, onChange: typeFormatted('expiry', reformatExpiry), ph: '08/29', inputmode: 'numeric' }),
+                  FF({ id: 'cvv', label: kt('Code de sécurité (CVV, facultatif)', 'Security code (CVV, optional)'), value: v.cvv, onChange: (x) => { setField('cvv', cleanCode(x)) }, type: form.pwVisible ? 'text' : 'password', toggle: true, inputmode: 'numeric', maxlength: 4,
+                    ph: keepCode ? kt('Un code est enregistré : laisse vide pour le garder', 'A code is saved: leave empty to keep it') : (editing && v.hasCvv && v.removeCvv ? kt('Le code enregistré sera supprimé', 'The saved code will be removed') : '123'),
+                    after: editing && v.hasCvv === true ? h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'toggle-cvv', onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, form.values, { removeCvv: !v.removeCvv, payMode: !v.removeCvv ? 'ask' : v.payMode, cvv: '' }), dirty: Object.assign({}, form.dirty, { cvv: true, payMode: true }) })) }, v.removeCvv ? kt('Garder le code', 'Keep the code') : kt('Supprimer le code', 'Remove the code')) : null })),
+                hasCode
+                  ? h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-cvv-banner' }, h(Badge, { tone: 'warn' }, kt('Code enregistré', 'Code saved')), h('span', { className: 'grow' }, h('b', null, kt('Le code sera gardé à côté du numéro.', 'The code will be kept next to the number.')), ' ', kt('Il est chiffré comme lui, mais quiconque ouvre ce coffre obtient les deux : c’est pourquoi c’est facultatif. L’assistant ne le voit jamais.', 'It is encrypted like the number, but anyone who gets into this vault gets both: that is why it is optional. The assistant never sees it.')))
+                  : h('div', { className: 'kbvlt-banner', 'data-kb': 'vault-cvv-banner' }, h(Badge, null, kt('Pas de code', 'No code')), h('span', { className: 'grow' }, h('b', null, kt('Le code de sécurité (CVV) n’est pas enregistré.', 'The security code (CVV) is not saved.')), ' ', kt('Il te sera demandé à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas. Tu peux aussi l’enregistrer ci-dessus pour ne plus le taper.', 'It will be asked for each payment, in the conversation, in a field the assistant cannot see. You can also save it above so you never type it again.'))),
+                h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-paymode' },
+                  h('div', { className: 'kbvlt-ff' + (form.err.payMode ? ' bad' : '') },
+                    h('label', null, kt('Quand l’assistant paie avec cette carte', 'When the assistant pays with this card')),
+                    h('div', { className: 'kbvlt-chips', role: 'group' },
+                      h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'ask', 'aria-pressed': mode !== 'auto', onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'ask' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined, autoLimit: undefined }) })) }, kt('Me demander à chaque fois', 'Ask me each time')),
+                      h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'auto', 'aria-pressed': mode === 'auto', disabled: !hasCode, onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'auto' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined }) })) }, kt('Automatique', 'Automatic'))),
+                    form.err.payMode ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.payMode) : h('p', { className: 'kbvlt-hint' }, hasCode ? kt('« Me demander » affiche une demande d’approbation à chaque paiement : c’est le réglage par défaut.', '“Ask me” shows an approval request for each payment: this is the default.') : kt('Le paiement automatique n’est possible qu’avec le code enregistré.', 'Automatic payment is only possible with the code saved.'))),
+                  mode === 'auto' ? FF({ id: 'autoLimit', label: kt('Montant maximum par paiement', 'Largest amount per payment'), value: v.autoLimit, onChange: (x) => setField('autoLimit', x), inputmode: 'decimal', ph: '50', hint: kt('Un nombre, dans la devise de la carte (par exemple 50). C’est ton garde-fou : au-dessus de ce montant, la demande d’approbation s’affiche quand même.', 'A plain number, in the card’s own currency (for example 50). This is your safeguard: above this amount, the approval request still shows.') }) : null),
                 editing ? h('p', { className: 'kbvlt-hint' }, kt('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.')) : null)
             }
             return h(React.Fragment, null,
@@ -905,7 +1023,7 @@ window.__ModuleLoader__.load({
                 h('h3', null, kt('4. Ce qui sort de l’ordinateur', '4. What leaves the computer')),
                 h('p', null, kt('Rien du coffre. Pas de copie chez Kybernos, pas de synchronisation. L’icône d’un site est demandée au site lui-même, une fois, sans aucun identifiant, et gardée ici : aucun service tiers ne sait quels comptes tu as.', 'Nothing from the vault. No copy at Kybernos, no sync. A site’s icon is asked from the site itself, once, with no credential, and kept here: no third-party service learns which accounts you have.')),
                 h('h3', null, kt('5. Les limites, dites franchement', '5. The limits, stated plainly')),
-                h('p', null, kt('Afficher ou copier un secret demande un clic de confirmation et ta session Kybernos : pas Touch ID ni le mot de passe du Mac, pas encore. Une carte enregistrée ne permet pas à la banque de plafonner un paiement. Si tu perds la clé et le kit de secours, le coffre est perdu. Un programme malveillant qui tourne déjà sous ton compte reste un risque : c’est pourquoi la phrase secrète existe.', 'Showing or copying a secret needs a confirmation click and your Kybernos session: not Touch ID or the Mac password, not yet. A stored card does not let the bank cap a payment. If you lose the key and the recovery kit, the vault is lost. A malicious program already running as you remains a risk: that is why the passphrase exists.')),
+                h('p', null, kt('Afficher ou copier un secret demande un clic de confirmation et ta session Kybernos : pas Touch ID ni le mot de passe du Mac, pas encore. Une carte enregistrée ne permet pas à la banque de plafonner un paiement ; le plafond du paiement automatique est le tien, pas celui de la banque. Le code de sécurité est facultatif : enregistré, il est chiffré à côté du numéro, et un coffre volé et ouvert donne les deux. Si tu perds la clé et le kit de secours, le coffre est perdu. Un programme malveillant qui tourne déjà sous ton compte reste un risque : c’est pourquoi la phrase secrète existe.', 'Showing or copying a secret needs a confirmation click and your Kybernos session: not Touch ID or the Mac password, not yet. A stored card does not let the bank cap a payment; the automatic-payment limit is yours, not the bank’s. The security code is optional: saved, it is encrypted next to the number, and a stolen and opened vault gives both. If you lose the key and the recovery kit, the vault is lost. A malicious program already running as you remains a risk: that is why the passphrase exists.')),
                 h('p', { className: 'kbvlt-note' }, kt('La version complète de ce texte est le fichier docs/vault.md du dépôt ouvert.', 'The full version of this text is the file docs/vault.md of the open repository.'))))
           }
 
@@ -977,7 +1095,7 @@ window.__ModuleLoader__.load({
         try { ctx.inject(['slots'], (scope) => { mount(ctx, scope || {}) }) } catch (e) { /* optional */ }
       }
 
-      return { name: NAME, inject: [], apply: start, __test: { kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
+      return { name: NAME, inject: [], apply: start, __test: { kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
     } catch (e) {
       console.warn('[kybernos-vault] disabled:', e)
       return { apply () {} }

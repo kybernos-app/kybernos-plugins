@@ -20,11 +20,14 @@ export const FORMATS = ['chrome', '1password', 'bitwarden']
 
 // What each kind holds (vault-store.mjs). The 2FA seed travels as `authenticator` of a login: it is the field every version of the store reads.
 const SECRET_KEYS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: ['holder', 'number', 'expiry'] }
+// A card may also carry its security code, its payment mode and the limit of the automatic one (decision 2026-12-04). Optional; an edit can remove the code or the limit with null.
+const OPTIONAL_KEYS = { card: ['cvv', 'payMode', 'autoLimit'] }
 // What `reveal` may return, and which of those need the owner's explicit confirmation (the page asks; the route refuses a secret without it).
-const REVEALABLE = new Set(['username', 'password', 'value', 'holder', 'number', 'expiry', 'note'])
-const CONFIRMED = new Set(['password', 'value', 'number'])
-const CVV = /^(cvv|cvc|csc|cid|security_?code)$/i
-const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder']
+const REVEALABLE = new Set(['username', 'password', 'value', 'holder', 'number', 'expiry', 'cvv', 'note'])
+const CONFIRMED = new Set(['password', 'value', 'number', 'cvv'])
+const CODE_ALIAS = /^(cvc|csc|cid|security_?code)$/i // another name for the security code: refused whatever the kind
+const MAX_AUTO_LIMIT = 10_000_000
+const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder', 'hasCvv', 'payMode', 'autoLimit']
 const ACTIVITY_KEYS = ['id', 'at', 'action', 'itemId', 'kind', 'origin', 'purpose', 'task', 'reason', 'by']
 const MAX_NAME = 80
 const MAX_NOTE = 10000
@@ -32,11 +35,11 @@ const MAX_VALUE = 4096
 
 const HTTP = {
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
-  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
+  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
-const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'number' }
+const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
 
 class Refusal extends Error {
   constructor (code, message, field) { super(message); this.code = code; this.field = field }
@@ -107,19 +110,31 @@ function checkOrigins (list, kind) {
   if (kind === 'login' && out.length === 0) throw refuse('bad_origin', 'A login needs a website.', 'origin0')
   return out
 }
-/** The secret fields the caller sent: only the fields of this kind, only text; a card security code is refused here, before Hands is asked. */
+/** The secret fields the caller sent: only the fields of this kind, only text (a card's limit is a number); a security code is accepted on a card only, and under the name `cvv` only. */
 function checkSecret (kind, secret, { partial }) {
   if (!isPlain(secret)) throw refuse('bad_secret', 'The secret is missing.')
-  const allowed = SECRET_KEYS[kind]
+  const required = SECRET_KEYS[kind]
+  const optional = OPTIONAL_KEYS[kind] ?? []
   const out = {}
   for (const [k, v] of Object.entries(secret)) {
-    if (CVV.test(k)) throw refuse('cvv_refused', 'A card security code is never saved: it is typed for each payment.')
-    if (!allowed.includes(k)) throw refuse('bad_secret', 'This kind of item has no field "' + String(k).slice(0, 30) + '".')
+    if (CODE_ALIAS.test(k) || (k === 'cvv' && kind !== 'card')) throw refuse('cvv_refused', 'Only a card has a security code, and it is called "cvv".')
+    if (!required.includes(k) && !optional.includes(k)) throw refuse('bad_secret', 'This kind of item has no field "' + String(k).slice(0, 30) + '".')
+    if (k === 'autoLimit') {
+      if (v === null && partial) { out.autoLimit = null; continue } // an edit removes the limit
+      if (v === '' || v === undefined) continue
+      const n = typeof v === 'number' ? v : (isText(v) && /^\d{1,9}([.,]\d{1,2})?$/.test(v.trim()) ? Number(v.trim().replace(',', '.')) : NaN)
+      if (!Number.isFinite(n) || n <= 0 || n > MAX_AUTO_LIMIT) throw refuse('bad_auto_limit', 'The limit is a number above 0, like 50 or 49.90.')
+      out.autoLimit = Math.round(n * 100) / 100
+      continue
+    }
+    if (k === 'cvv' && v === null && partial) { out.cvv = null; continue } // an edit removes the saved code
     if (!isText(v) || v.length > MAX_VALUE) throw refuse('bad_secret', 'The field "' + k + '" must be text.', k)
-    if (v === '') { if (!partial) throw refuse('bad_secret', 'The field "' + k + '" is required.', k); continue } // an empty field of an edit keeps what is saved
+    if (v === '') { if (!partial) { if (required.includes(k)) throw refuse('bad_secret', 'The field "' + k + '" is required.', k) } continue } // an empty field of an edit keeps what is saved
+    if (k === 'cvv' && !/^\d{3,4}$/.test(v)) throw refuse('bad_cvv', 'The security code is 3 or 4 digits.')
+    if (k === 'payMode' && v !== 'ask' && v !== 'auto') throw refuse('bad_pay_mode', 'Choose “ask me each time” or “automatic”.')
     out[k] = v
   }
-  if (!partial) for (const k of allowed) if (out[k] === undefined) throw refuse('bad_secret', 'The field "' + k + '" is required.', k)
+  if (!partial) for (const k of required) if (out[k] === undefined) throw refuse('bad_secret', 'The field "' + k + '" is required.', k)
   return out
 }
 function checkNote (note) {
@@ -253,7 +268,9 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     if (seed !== undefined && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
     const partial = body.secret === undefined ? {} : checkSecret(kind, body.secret, { partial: true })
     const touchesSecret = Object.keys(partial).length > 0 || (seed !== undefined && seed !== '')
-    if (touchesSecret) {
+    if (touchesSecret && kind === 'card') {
+      params.secret = partial // the store patches a card field by field: the number does not have to travel to change the holder, the code or the payment mode
+    } else if (touchesSecret) {
       // A change of one field needs the others: the store replaces the whole secret. They are read here, for this request only, and sent straight back.
       const keys = SECRET_KEYS[kind]
       let current = {}

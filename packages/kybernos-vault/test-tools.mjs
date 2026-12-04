@@ -74,7 +74,7 @@ const e1 = await hands.client.call('add', { kind: 'login', name: 'Local service'
 const e2 = await hands.client.call('add', { kind: 'login', name: 'Other site', origin: 'https://other.example.com', secret: { username: 'o', password: 'other-site-password-1' } })
 const e3 = await hands.client.call('add', { kind: 'login', name: 'Tricky local', origin: ORIGIN_A, secret: { username: 'svc-user-2', password: TRICKY } })
 const e4 = await hands.client.call('add', { kind: 'secret', name: 'Run token', secret: { value: TOKEN } })
-const e5 = await hands.client.call('add', { kind: 'card', name: 'Visa', secret: { holder: 'A', number: '4242424242424242', expiry: '08/29' } })
+const e5 = await hands.client.call('add', { kind: 'card', name: 'Visa', secret: { holder: 'A', number: '4242424242424242', expiry: '08/29', cvv: '7371', payMode: 'auto', autoLimit: 50 } })
 const e6 = await hands.client.call('add', { kind: 'apikey', name: 'Key with no site', secret: { value: 'no-site-key-9999' } })
 ALL_SECRETS.push('other-site-password-1', 'no-site-key-9999', '4242424242424242')
 
@@ -101,6 +101,7 @@ const callTool = async (name, args, { approve = true, chat = world.chat } = {}) 
 const http = (over = {}) => ({ entry: e1.id, url: ORIGIN_A + '/echo', inject: { where: 'header', name: 'Authorization', template: 'Bearer {{secret}}' }, ...over })
 const ledger = async () => hands.client.call('usesList', {})
 
+const bare = (text) => String(text).replace(/"(id|itemId|at|createdAt|updatedAt|ciphertext|keyCheck)":("[^"]*"|\d+)/g, '"$1":0') // ids, times and sealed text are random and can hold any digits: a leak is looked for in the rest
 console.log('vault_list')
 {
   const { value } = await callTool(TOOLS.list, {})
@@ -108,6 +109,7 @@ console.log('vault_list')
   ok('lists every entry with id, kind, name, sites and the fields that can be injected', value.entries.length === 6 && value.entries.find((e) => e.id === e1.id).sites[0] === ORIGIN_A && value.entries.find((e) => e.id === e1.id).fields.join() === 'username,password' && value.entries.find((e) => e.id === e4.id).fields.join() === 'value')
   ok('a card shows its last four digits (and a brand when the store gives one), and says it is not for these tools', (() => { const c = value.entries.find((e) => e.id === e5.id); return c.card.last4 === '4242' && /payment step/.test(c.note) && c.fields.length === 0 })())
   ok('no value, no user name, no note, no card number in the list', !leaks(text) && !/svc-user|4242424242/.test(text))
+  ok('the card has a saved code and an automatic mode in the vault, and the list shows neither: no code, no hasCvv, no mode, no limit', e5.hasCvv === true && e5.payMode === 'auto' && !/7371|cvv|hasCvv|payMode|autoLimit/i.test(bare(text)))
   ok('the filters work', (await callTool(TOOLS.list, { kind: 'card' })).value.entries.length === 1 && (await callTool(TOOLS.list, { query: 'tricky' })).value.entries.length === 1 && (await callTool(TOOLS.list, { query: '127.0.0.1' })).value.entries.length === 2)
   ok('vault_list never asks the owner', asked.length === 0)
 }

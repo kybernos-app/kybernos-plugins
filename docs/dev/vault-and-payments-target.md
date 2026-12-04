@@ -99,7 +99,12 @@ The engine ships `dsh-computer-use` (experimental) and a browser pane in the cli
 
 ## 8. Payments
 
-- The card (number, expiry, holder) is sealed like any secret and stays on the owner's machine. **The security code is never stored**: the owner types it for each payment, in a panel outside the chat, and it never reaches the model or the history.
+- The card (number, expiry, holder) is sealed like any secret and stays on the owner's machine. **The security code is optional and off by default** (decision 2026-12-04, below): by default the owner types it for each payment, in a panel outside the chat, and it never reaches the model or the history; if the owner chose to save it, it is sealed in the card and only the payment step reads it.
+- **Decision 2026-12-04: an optional saved CVV and a payment mode per card.** The owner asked to be able to save the code and to choose how a payment is approved. Built in lot 3 (store, routes, page); applied by lot 5.
+  - A card may hold `cvv` (3 or 4 digits), `payMode` (`'ask'` by default, or `'auto'`) and, for `'auto'`, `autoLimit` (a number above 0: the largest amount one payment may cost without asking, in the card's own currency). All three are sealed in the card's secret, so they cannot be flipped on the disk without the key. `cvv` exists on a card only; it is refused on every other kind and under any other name (`cvc`, `csc`, `cid`, `security_code`). `'auto'` needs a saved `cvv` and an `autoLimit`; the store refuses it otherwise.
+  - A summary (and so the agent's `list`, and the page's list) carries only `hasCvv` (bool), `payMode` and, for `'auto'`, `autoLimit`. The code is never in a list, a summary, a tool result (`vault_list` shows none of the three), the activity log (a reveal logs `owner:show:cvv`, never the value), a note or a URL. The masker hides the code like the number. Revealing it takes the same explicit confirmation as the number.
+  - **The honest trade-off:** a saved code next to the number weakens the protection of a stolen vault (the pair is what online payment needs). That is why it is optional, off by default, explained in the form when a code is typed, and removable at any time. The limit of the automatic mode is the owner's safeguard, not the issuer's: a stored card cannot make the issuer enforce an amount (see the limit below).
+  - **Contract for lot 5 (payments).** The payment step reads the card with `withSecret(id, { purpose: 'card', task }, fn)`: `secret.cvv` (string or absent), `secret.payMode` (absent means `'ask'`), `secret.autoLimit` (number or absent). A payment is made **without an approval card only when** `payMode === 'auto'`, a `cvv` is saved, and `amount <= autoLimit` in the card's own currency (an amount in another currency, an amount that cannot be read, or one above the limit, **asks**). In every other case it asks, as in the paragraph above, and the code, if not saved, is typed in the panel. The vault stores the setting and does not enforce it: enforcement belongs to the payment step, and an approval request still never reaches the model with the code in it.
 - When the checkout is filled, the agent prepares **one payment request** bound to: card and card version (editing the card cancels it), shop origin, exact checkout page, the real origin of every card field, the one submit control, amount and currency as shown.
 - A new request, a newer message from the owner in the same conversation, a changed card or Stop makes the request unusable.
 - After approval Hands claim the use, enter the card and submit in one step. `Submitted` means "sent", not "paid": the agent then reads the shop's page and says what happened. An interrupted step is `uncertain`: check the order first.
@@ -137,6 +142,7 @@ Each lot ends with an executable test (nothing enters without one, see `docs/dev
 3. Windows policy until a stronger store exists (ship with the stated limit, or leave the vault off there).
 4. Whether the vault ships in the open core entirely (my recommendation: yes, security code is better public) and what the paid layer is (team-managed vault policy, audit export).
 5. Cards: owner's own card only, or an issuer for one-use cards.
+6. (Decided 2026-12-04, no longer open) the card security code: optional and saved only on request, with a payment mode per card; see section 8.
 
 ## 13. Not in scope
 
