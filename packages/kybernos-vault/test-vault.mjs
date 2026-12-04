@@ -100,7 +100,7 @@ console.log('the vault')
   ok('a name change keeps the version', await (async () => { await vault.update(card.id, { name: 'Renamed' }); return vault.version(card.id) === 2 })())
   ok('an api key and a generic secret are kept like the rest', (await vault.add({ kind: 'apikey', name: 'Stripe', secret: { value: 'sk_live_abcdef123456' } })).kind === 'apikey' && !readFileSync(join(dir, 'vault.json'), 'utf8').includes('sk_live_abcdef'))
   ok('a name over 80 characters is refused', await throwsWith(() => vault.add({ kind: 'secret', name: 'x'.repeat(81), secret: { value: 'v' } }), 'bad_name'))
-  ok('an http website is refused, an address on this computer is not', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origin: 'http://example.com', secret: { username: 'u', password: 'p' } }), undefined).catch(() => true) && (await vault.add({ kind: 'login', name: 'local', origin: 'http://localhost:4310/a', secret: { username: 'u', password: 'pass' } })).origin === 'http://localhost:4310')
+  ok('an http website is refused, an address on this computer is not', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origin: 'http://example.com', secret: { username: 'u', password: 'p' } }), 'bad_origin') && (await vault.add({ kind: 'login', name: 'local', origin: 'http://localhost:4310/a', secret: { username: 'u', password: 'pass' } })).origin === 'http://localhost:4310')
 
   // A damaged entry: listed as « can't be opened », and still deletable.
   const doc = JSON.parse(readFileSync(join(dir, 'vault.json'), 'utf8'))
@@ -111,6 +111,88 @@ console.log('the vault')
   ok('it cannot be used or revealed', await throwsWith(() => damaged.withSecret(damaged.list()[0].id, {}, () => 1), 'cannot_be_opened') && (() => { try { damaged.reveal(damaged.list()[0].id); return false } catch (e) { return e.code === 'cannot_be_opened' } })())
   ok('it can still be deleted', await (async () => { const id = damaged.list()[0].id; await damaged.remove(id); return damaged.list().every((r) => r.id !== id) })())
   ok('the masker skips what cannot be opened and does not throw', typeof damaged.masker() === 'function')
+  rmSync(dir, { recursive: true, force: true })
+}
+
+console.log('the entry model (lot 3): origins, note, 2FA seed, card summary')
+{
+  const dir = tmp()
+  const key = newKey()
+  let t = 5000
+  const vault = await openVault({ dir, keyStore: memStore(key), now: () => ++t })
+  const NOTE = 'recovery code: 7788-9900-AAAA'
+  const SEED = 'JBSWY3DPEHPK3PXP'
+  const multi = await vault.add({ kind: 'login', name: 'Multi', origins: ['https://example.com/a', 'https://www.example.org', 'https://example.com'], secret: { username: 'ada@example.com', password: SECRET }, note: NOTE, totp: SEED })
+  ok('a login keeps up to three exact origins, without a path or a duplicate', multi.origins.join() === 'https://example.com,https://www.example.org' && multi.origin === 'https://example.com')
+  ok('the summary has hasTotp and no secret, no note and no seed', multi.hasTotp === true && !JSON.stringify(vault.list()).includes(NOTE) && !JSON.stringify(vault.list()).includes(SEED) && !JSON.stringify(vault.list()).includes(SECRET))
+  const disk = readFileSync(join(dir, 'vault.json'), 'utf8')
+  ok('the file holds neither the note nor the seed', !disk.includes(NOTE) && !disk.includes(SEED) && !disk.includes('recovery'))
+  const shown = vault.reveal(multi.id)
+  ok('reveal gives the note and the seed back, inside the secret', shown.note === NOTE && shown.totp === SEED && shown.password === SECRET)
+  ok('a fourth origin is refused', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origins: ['a.com', 'b.com', 'c.com', 'd.com'], secret: { username: 'u', password: 'pass' } }), 'too_many_origins'))
+  ok('a login with no website is refused', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origins: [], secret: { username: 'u', password: 'pass' } }), 'bad_origin') && await throwsWith(() => vault.add({ kind: 'login', name: 'x', secret: { username: 'u', password: 'pass' } }), 'bad_origin'))
+  ok('an http origin and a non-list are refused', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origins: ['http://example.com'], secret: { username: 'u', password: 'pass' } }), 'bad_origin') && await throwsWith(() => vault.add({ kind: 'login', name: 'x', origins: 'example.com', secret: { username: 'u', password: 'pass' } }), 'bad_origins'))
+  ok('a note inside the secret object is still a stray field', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origin: 'example.com', secret: { username: 'u', password: 'pass', note: 'n' } }), 'bad_secret'))
+  ok('a bad 2FA key is refused and a card cannot have one', await throwsWith(() => vault.add({ kind: 'login', name: 'x', origin: 'example.com', secret: { username: 'u', password: 'pass' }, totp: 'not a key!' }), 'bad_totp') && await throwsWith(() => vault.add({ kind: 'secret', name: 'x', secret: { value: 'v' }, totp: SEED }), 'bad_secret'))
+  ok('an over-long note is refused', await throwsWith(() => vault.add({ kind: 'secret', name: 'x', secret: { value: 'v' }, note: 'x'.repeat(10001) }), 'bad_note'))
+  const key1 = await vault.add({ kind: 'apikey', name: 'Stripe', origin: 'https://api.stripe.com/v1', secret: { value: 'sk_live_abcdef123456' }, note: 'billing' })
+  ok('an API key can have origins, optionally', key1.origins.join() === 'https://api.stripe.com' && (await vault.add({ kind: 'apikey', name: 'k2', secret: { value: 'sk_live_zzzzzz' } })).origins.length === 0)
+  ok('a card or a generic secret cannot have a website', await throwsWith(() => vault.add({ kind: 'secret', name: 'x', origins: ['example.com'], secret: { value: 'v' } }), 'bad_secret'))
+
+  // update keeps the note and the seed unless told
+  const v0 = vault.version(multi.id)
+  await vault.update(multi.id, { secret: { username: 'ada@example.com', password: 'a-new-password-1' } })
+  const after = vault.reveal(multi.id)
+  ok('replacing the secret keeps the note and the 2FA key', after.password === 'a-new-password-1' && after.note === NOTE && after.totp === SEED)
+  await vault.update(multi.id, { note: 'changed' })
+  ok('changing only the note keeps the password and the seed', vault.reveal(multi.id).note === 'changed' && vault.reveal(multi.id).password === 'a-new-password-1' && vault.reveal(multi.id).totp === SEED)
+  await vault.update(multi.id, { note: '', totp: '' })
+  ok('an empty text removes the note and the seed', (() => { const r = vault.reveal(multi.id); return r.note === undefined && r.totp === undefined && vault.list().find((x) => x.id === multi.id).hasTotp === false })())
+  await vault.update(multi.id, { origins: ['https://one.example.com'] })
+  ok('origins can be replaced', vault.list().find((x) => x.id === multi.id).origins.join() === 'https://one.example.com')
+  await vault.update(multi.id, { origin: 'two.example.com' })
+  ok('the single origin still works on update', vault.list().find((x) => x.id === multi.id).origin === 'https://two.example.com')
+
+  // cards
+  const cd = await vault.add({ kind: 'card', name: 'Visa', secret: { holder: 'Ada Martin', number: '4242 4242 4242 4242', expiry: '08/29' }, note: 'team card' })
+  ok('a card summary has brand, last4, expiry and holder, never the number', cd.brand === 'visa' && cd.last4 === '4242' && cd.expiry === '08/29' && cd.holder === 'Ada Martin' && !JSON.stringify(vault.list()).includes('4242 4242') && !JSON.stringify(vault.list()).includes('4242424242424242') && cd.hasTotp === false)
+  ok('the card note is sealed', !JSON.stringify(vault.list()).includes('team card') && !readFileSync(join(dir, 'vault.json'), 'utf8').includes('team card'))
+  ok('a card with an unknown brand has brand null', (await vault.add({ kind: 'card', name: 'Other', secret: { holder: 'A', number: '6759649826438453', expiry: '08/29' } })).brand === null)
+  ok('a website on a card is refused', await throwsWith(() => vault.update(cd.id, { origins: ['example.com'] }), 'bad_secret'))
+  ok('a card security code is still refused with a note beside it', await throwsWith(() => vault.add({ kind: 'card', name: 'x', secret: { holder: 'A', number: '4242424242424242', expiry: '08/29', cvv: '123' }, note: 'n' }), 'cvv_refused'))
+  const c1 = vault.version(cd.id)
+  await vault.update(cd.id, { note: 'only a note' })
+  ok('a note change keeps the card version', vault.version(cd.id) === c1)
+  await vault.update(cd.id, { secret: { holder: 'Ada Martin', number: '4242424242424242', expiry: '08/29' } })
+  ok('the same card details sent again keep the version', vault.version(cd.id) === c1 && vault.reveal(cd.id).note === 'only a note')
+  await vault.update(cd.id, { secret: { holder: 'Ada Martin', number: '4242424242424242', expiry: '09/30' } })
+  ok('a new expiry moves the version', vault.version(cd.id) === c1 + 1)
+  await vault.update(cd.id, { secret: { holder: 'Ada Martin', number: '5555555555554444', expiry: '09/30' } })
+  ok('a new number moves the version and the brand', vault.version(cd.id) === c1 + 2 && vault.list().find((x) => x.id === cd.id).brand === 'mastercard' && vault.list().find((x) => x.id === cd.id).last4 === '4444')
+
+  // 2FA code
+  const lg = await vault.add({ kind: 'login', name: 'Totp', origin: 'example.net', secret: { username: 'u', password: 'pass-word-1' }, totp: 'otpauth://totp/Acme:u?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8' })
+  const r = vault.totp(lg.id, { at: 59000 })
+  ok('totp gives the code and the seconds left', r.code === '94287082' && r.expiresIn === 1, r)
+  ok('the activity log gets a totp line with no value', (() => { const a = vault.activity()[0]; return a.action === 'totp' && a.itemId === lg.id && !JSON.stringify(a).includes('GEZDG') && !JSON.stringify(a).includes('94287082') })())
+  ok('totp on an entry with no seed or an unknown id says so', await (async () => { try { vault.totp(key1.id); return false } catch (e) { return e.code === 'no_totp' } })() && (() => { try { vault.totp('nope'); return false } catch (e) { return e.code === 'not_found' } })())
+  ok('the masker hides the seed and a long note, not a short one', (() => { const m = vault.masker(); return !m('x ' + 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ').includes('GEZDG') && !m('only a note').includes('only a note') && m('billing').includes('billing') })())
+
+  // An entry saved before the model (single origin, `authenticator`) still reads.
+  const raw = JSON.parse(readFileSync(join(dir, 'vault.json'), 'utf8'))
+  const old = raw.entries.find((x) => x.id === lg.id)
+  delete old.origins
+  writeFileSync(join(dir, 'vault.json'), JSON.stringify(raw))
+  const reopened = await openVault({ dir, keyStore: memStore(key) })
+  ok('an entry with a single origin and no list reads as one origin', reopened.list().find((x) => x.id === lg.id).origins.join() === 'https://example.net' && reopened.list().find((x) => x.id === lg.id).origin === 'https://example.net')
+  ok('a login sealed with the old authenticator field has a 2FA key', await (async () => {
+    const e = raw.entries.find((x) => x.id === lg.id)
+    const sec = reopened.reveal(lg.id); delete sec.totp; sec.authenticator = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+    e.ciphertext = sealValue(key, binding('entry', e.id), JSON.stringify(sec))
+    writeFileSync(join(dir, 'vault.json'), JSON.stringify(raw))
+    const v2 = await openVault({ dir, keyStore: memStore(key) })
+    return v2.list().find((x) => x.id === lg.id).hasTotp === true && v2.totp(lg.id, { at: 59000 }).code.length === 6
+  })())
   rmSync(dir, { recursive: true, force: true })
 }
 
