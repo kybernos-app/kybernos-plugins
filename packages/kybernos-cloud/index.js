@@ -58,6 +58,7 @@ import { createDoorSessions } from './door-sessions.mjs'
 import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
+import { createOutboundApprovals } from './outbound-approvals.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
 import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
@@ -6301,6 +6302,8 @@ const computersRoute = async () => {
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
 // encrypted until the computer fetches it, nothing of it is kept or logged here.
 const computersPublish = createPublish({ readState, isConnected, apiCall })
+// What Kaby asked to send or call and the server keeps for the person's « Allow » (ADR 0071 § 5.4): the card above the message box reads and answers it.
+const outboundAsk = createOutboundApprovals({ readState, isConnected, apiCall })
 
 // Kaby (ADR 0053): the Telegram pairing by QR code or link, where a message runs, and the person's own conversation with their Kaby.
 // The pure half, and what each answer means, is kyby.mjs; the calls are made here with the account's token.
@@ -6451,6 +6454,9 @@ const ROUTES = [
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
+  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, run: () => outboundAsk.list() },
+  // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
+  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => outboundAsk.decide(body) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },

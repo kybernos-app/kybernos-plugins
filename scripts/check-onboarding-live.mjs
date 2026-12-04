@@ -189,7 +189,7 @@ const shot = async (name) => { await sleep(250); await page.shot(join(shotDir, n
 const shotBoth = async (name) => { await shot(name + '-1280'); await size(406, 880, true); await shot(name + '-406'); await size(1280, 800) }
 /** What a screen must hold at any size: no sideways scroll, nothing wider than the window, and every choice at least reachable by scrolling. */
 const fits = async (label) => {
-  const m = await ob(`const main = r.querySelector('.kb-ob-main') || r; const vw = innerWidth; const wide = [...r.querySelectorAll('button, input, select, .kb-ob-prose, .kb-ob-kit, .kb-ob-where')].filter((e) => { const b = e.getBoundingClientRect(); if (b.width === 0) return false; if (e.closest('.kb-ob-slider, .kb-ob-scene, .kb-ob-sr')) return false; return b.left < -1 || b.right > vw + 1 }).map((e) => (e.className && e.className.baseVal === undefined ? e.className : e.tagName) + ':' + e.textContent.trim().slice(0, 24)); const small = [...r.querySelectorAll('.kb-ob-choices button, .kb-ob-top button, .kb-ob-top select, .kb-ob-reply')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height < 40 }).map((e) => e.textContent.trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)); return { side: main.scrollWidth - main.clientWidth, root: r.scrollWidth - r.clientWidth, wide: wide.slice(0, 4), small: small.slice(0, 4), reach: getComputedStyle(main).overflowY }`)
+  const m = await ob(`const main = r.querySelector('.kb-ob-main') || r; const vw = innerWidth; const wide = [...r.querySelectorAll('button, input, select, .kb-ob-bub, .kb-ob-kit, .kb-ob-where')].filter((e) => { const b = e.getBoundingClientRect(); if (b.width === 0) return false; if (e.closest('.kb-ob-slider, .kb-ob-scene, .kb-ob-sr')) return false; return b.left < -1 || b.right > vw + 1 }).map((e) => (e.className && e.className.baseVal === undefined ? e.className : e.tagName) + ':' + e.textContent.trim().slice(0, 24)); const small = [...r.querySelectorAll('.kb-ob-choices button, .kb-ob-top button, .kb-ob-top select, .kb-ob-reply')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height < 40 }).map((e) => e.textContent.trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)); return { side: main.scrollWidth - main.clientWidth, root: r.scrollWidth - r.clientWidth, wide: wide.slice(0, 4), small: small.slice(0, 4), reach: getComputedStyle(main).overflowY }`)
   check(label + ': nothing runs sideways', m !== null && m.side <= 1 && m.root <= 1 && m.wide.length === 0, JSON.stringify(m))
   if (m !== null && innerPhoneWidth) check(label + ': touch targets of at least 40 px', m.small.length === 0, JSON.stringify(m.small))
 }
@@ -209,18 +209,32 @@ const firstRun = async (more, opts = {}) => {
   await clearStore()
   if (!(await reload())) { check('the first run opens', false, 'no .kb-ob after reload'); return false }
   if (opts.splash !== 'keep') {
-    await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+    await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-turn .kb-ob-choices') !== null`, 8000)
     await sleep(350)
   }
   return true
 }
-const pickField = async (id) => press('.kb-ob-fields [data-pack="' + id + '"]')
-const pickGoal = () => press('button.kb-ob-goal')
+// « I'd rather pick from a list »: the fields, when the description is on screen.
+const toList = async () => { const clicked = await ob(`const b = r.querySelector('[data-ob-list]'); if (!b) return false; b.click(); return true`); if (clicked === true) await sleep(400); return true }
+// With a model the description comes first; « I'd rather pick from a list » shows the fields (the mockup, 2026-12-04).
+const pickField = async (id) => { await toList(); return press('.kb-ob-fields [data-pack="' + id + '"]') }
+// « Who is it for? », one goal ticked, « Continue »; the tools and the notifications come after when they have something to offer, passed from the foot.
+const pickGoal = async () => {
+  await press('[data-ob-who="me"]')
+  await press('button.kb-ob-goal')
+  await press('[data-ob-foot="goal-next"]')
+  for (const step of ['apps', 'notify']) {
+    await waitFor(page, `document.querySelector('.kb-ob [data-turn="${step}"], .kb-ob [data-turn="kit"]') !== null`, 8000)
+    await ob(`const b = r.querySelector('[data-ob-foot="apps-next"]:not([disabled]), [data-ob-foot="apps-skip"], [data-ob-foot="notify-no"], [data-ob-foot="notify-next"]'); if (b) b.click(); return true`)
+  }
+}
 const kitReady = async () => {
   if (!(await onTurn('kit'))) return false
-  return (await waitFor(page, `document.querySelector('.kb-ob .kb-ob-kit .kb-ob-pill, .kb-ob .kb-ob-kit .kb-ob-note') !== null`, 30000)) !== null
+  return (await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="send"]:not([disabled]), .kb-ob [data-ob-idea], .kb-ob .kb-ob-lead') !== null`, 30000)) !== null
 }
+// The first request: the first idea put in the free field, then sent (the kit is added without being shown).
+const sendFirst = async () => { await press('[data-ob-idea]'); await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="send"]:not([disabled])') !== null`, 20000); await press('[data-ob-first="send"]') }
 
 try {
   // No window leaves for a real page, and the time the opening picture stays is noted.
@@ -233,14 +247,15 @@ try {
   if (wanted('first')) {
     console.log('\n# the opening picture and the sign-in turn (1280 x 800, dark)')
     await firstRun({}, { splash: 'keep' })
-    check('a new person without a model sees the opening picture', (await ob(`return !!r.querySelector('.kb-ob-splash')`)) === true)
-    await shot('01-splash-dark-1280')
+    check('a new person without a model sees the welcome: four promises and one button', (await ob(`return !!r.querySelector('.kb-ob-splash') && r.querySelectorAll('.kb-ob-promise').length === 4`)) === true)
+    await shot('01-welcome-dark-1280')
+    await sleep(2000)
+    check('it waits for the person', (await ob(`return r.querySelector('.kb-ob-splash') !== null`)) === true)
+    await press('.kb-ob-splash [data-ob-first="start"]')
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-splash') === null`, 4000)
-    const lasted = await q('window.__kbSplash && window.__kbSplash.off ? Math.round(window.__kbSplash.off - window.__kbSplash.on) : null')
-    check('it leaves by itself, after about 1.2 s', typeof lasted === 'number' && lasted <= 1500, String(lasted))
     await onTurn('signin')
-    await waitFor(page, `(() => { const h = document.querySelector('.kb-ob h1'); return !!h })()`, 5000)
-    check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('h1').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
+    await waitFor(page, `(() => { const h = document.querySelector('.kb-ob .kb-ob-bub b'); return !!h })()`, 5000)
+    check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('.kb-ob-bub b').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
     check('Google, Apple, e-mail and the other ways are drawn (a server without e-mail codes)', (await ob(`return ['Continue with Google','Continue with Apple','Continue with email','Other ways to start'].every((t) => [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === t))`)) === true)
     check('the four languages are offered', (await ob(`return [...r.querySelectorAll('select.kb-ob-lang option')].map((o) => o.value).join()`)) === 'en,fr,es,ar')
     await fits('sign-in 1280')
@@ -272,6 +287,7 @@ try {
     console.log('\n# the ten fields of work')
     await firstRun({ localModel: true })
     check('with a model already there, the first question is the field', await onTurn('field'))
+    await toList()
     const ids = await ob(`return [...r.querySelectorAll('.kb-ob-fields [data-pack]')].map((e) => e.getAttribute('data-pack'))`)
     check('ten fields of work', Array.isArray(ids) && ids.length === 10, JSON.stringify(ids))
     await shot('10-fields-dark-1280')
@@ -282,19 +298,14 @@ try {
       await pickGoal()
       const ready = await kitReady()
       await sleep(300)
-      check(id + ': the kit message is at the top of the reading column', (await ob(`const m = r.querySelector('.kb-ob-main'); const t = [...r.querySelectorAll('.kb-ob-turn')].pop(); const top = t.getBoundingClientRect().top - m.getBoundingClientRect().top; return top >= 0 && (top <= 16 || m.scrollTop + m.clientHeight >= m.scrollHeight - 2)`)) === true)
-      const kit = await ob(`const c = r.querySelector('.kb-ob-kit'); return c === null ? null : { title: c.querySelector('h3').textContent, pills: c.querySelectorAll('.kb-ob-pill').length, task: (r.querySelector('.kb-ob-task p') || {}).textContent || '', accent: getComputedStyle(r).getPropertyValue('--ob-accent').trim() }`)
-      check(id + ': a kit with things to add and a first task', ready && kit !== null && kit.pills > 0 && kit.task.length > 10, JSON.stringify(kit))
-      await shot('12-' + id + '-kit-dark-1280')
-      if (id === 'edu') {
-        await say('See what I’ll add')
-        check('« See what I’ll add » opens the list, each with a switch', (await ob(`return r.querySelectorAll('.kb-ob-drawer [role="switch"]').length > 0`)) === true)
-        await shot('13-edu-kit-open-dark-1280')
-        await size(406, 880, true); innerPhoneWidth = true; await fits('kit open 406'); await shot('13-edu-kit-open-dark-406'); await size(360, 740, true); await fits('kit open 360'); await shot('13-edu-kit-open-dark-360'); await size(1280, 800); innerPhoneWidth = false
-      }
+      check(id + ': the first request is at the top of the reading column', (await ob(`const m = r.querySelector('.kb-ob-main'); const t = [...r.querySelectorAll('.kb-ob-turn')].pop(); const top = t.getBoundingClientRect().top - m.getBoundingClientRect().top; return top >= 0 && (top <= 16 || m.scrollTop + m.clientHeight >= m.scrollHeight - 2)`)) === true)
+      const req = await ob(`return { kit: r.querySelector('.kb-ob-kit') !== null, field: r.querySelector('textarea[data-ob-first="taskDraft"]') !== null, ideas: [...r.querySelectorAll('[data-ob-idea]')].map((b) => b.textContent.trim()) }`)
+      check(id + ': no kit on screen, a free field and one to three ideas', ready && req !== null && req.kit === false && req.field === true && req.ideas.length >= 1 && req.ideas.length <= 3, JSON.stringify(req))
+      await shot('12-' + id + '-first-request-dark-1280')
+      if (id === 'edu') { await size(406, 880, true); innerPhoneWidth = true; await fits('first request 406'); await shot('13-edu-first-request-dark-406'); await size(360, 740, true); await fits('first request 360'); await shot('13-edu-first-request-dark-360'); await size(1280, 800); innerPhoneWidth = false }
       check(id + ': nothing is installed before a tap', world.installs.length === 0, JSON.stringify(world.installs))
-      // back to the field question through its reply pill
-      await ob(`const t = r.querySelector('.kb-ob-turn[data-turn="field"] .kb-ob-reply'); if (t) t.click(); return true`)
+      // back to the field question with the foot's « Back » (the mockup shows the current question only, no reply pills)
+      for (let i = 0; i < 6 && (await turn()) !== 'field'; i += 1) await press('[data-ob-foot="back"]')
       await onTurn('field')
     }
     check('editing a reply asks the later questions again', (await turn()) === 'field' && (await ob(`return r.querySelectorAll('.kb-ob-turn[data-turn="kit"]').length`)) === 0)
@@ -307,15 +318,18 @@ try {
     check('with a model already there, the first question is the field', await onTurn('field'))
     check('and no opening picture', (await ob(`return r.querySelector('.kb-ob-splash') === null`)) === true)
     const asked0 = modelAsked.filter((x) => x === 'suggest').length
-    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist in private practice'); await submit('input[data-ob-first="fieldDraft"]')
-    await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="offer"]') !== null`, 20000)
-    check('with a model: the host asks it, and its field is only offered', modelAsked.filter((x) => x === 'suggest').length === asked0 + 1 && (await ob(`return r.querySelector('[data-ob-first="offer"]').textContent`)) === 'Use Health', JSON.stringify(modelAsked.slice(-3)))
+    // With a model the field question is a description first (the mockup); Kaby says back what it understood, or offers a field.
+    check('with a model, the field question is a description', (await ob(`return r.querySelector('textarea[data-ob-first="aboutDraft"]') !== null`)) === true)
+    await type('textarea[data-ob-first="aboutDraft"]', 'physiotherapist in private practice'); await submit('textarea[data-ob-first="aboutDraft"]')
+    await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="offer"], .kb-ob [data-ob-first="about-yes"]') !== null`, 20000)
+    const said = await ob(`const o = r.querySelector('[data-ob-first="offer"]'); return o !== null ? 'offer:' + o.textContent : r.querySelector('[data-ob-first="about-yes"]') !== null ? 'understood' : null`)
+    check('with a model: the host asks it, and nothing is picked before the person says yes', modelAsked.filter((x) => x === 'suggest').length === asked0 + 1 && (said === 'offer:Use Health' || said === 'understood'), JSON.stringify([said, modelAsked.slice(-3), await turn(), String(await text()).slice(0, 300)]))
     await shotBoth('20-own-field-offer-dark')
-    await press('[data-ob-first="offer"]')
+    await press('[data-ob-first="offer"], [data-ob-first="about-yes"]')
     check('accepted with a tap', await onTurn('goal'))
     await firstRun({ localModel: true })
     await onTurn('field')
-    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'slow food workshop'); await submit('input[data-ob-first="fieldDraft"]')
+    await type('textarea[data-ob-first="aboutDraft"]', 'slow food workshop'); await submit('textarea[data-ob-first="aboutDraft"]')
     await sleep(700)
     check('while the model thinks, Kaby says so', String(await text()).includes('Kaby is looking…'))
     await shotBoth('21-own-field-thinking-dark')
@@ -332,40 +346,29 @@ try {
     await shotBoth('23-own-field-no-model-dark')
   }
 
-  /* ── 4. a failing install, its retry, the first answer and the two cards ── */
+  /* ── 4. the first request, the kit added without a word, the first answer and the two cards ── */
   if (wanted('install')) {
-    console.log('\n# a failing install, the retry, the first task, the cards after the answer')
+    console.log('\n# the first request, the quiet kit, the cards after the answer')
     await firstRun({ account: true })
     await onTurn('field')
     await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await say('See what I’ll add')
-    const first = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('data-ob-keep')`)
-    const failing = typeof first === 'string' && first.startsWith('s:') ? first.slice(2) : null
-    // The screen names a skill in plain words, not by its id.
-    const failingName = await ob(`const s = r.querySelector('.kb-ob-drawer [role="switch"]:not([disabled])'); return s === null ? null : s.getAttribute('aria-label')`)
-    check('the kit has a skill to fail', failing !== null, String(first))
-    world.fail = failing !== null ? [failing] : []
-    // The failure happens on a phone-wide window, where the retry sits far under the kit.
-    await size(406, 880, true)
-    await press('[data-ob-first="run"]')
-    await waitFor(page, `document.querySelector('.kb-ob .kb-ob-failed') !== null`, 20000)
-    check('the item that failed is named, with « Try again », and the run does not finish behind it', (await ob(`return r.querySelector('.kb-ob-failed li').textContent`)) === failingName &&(await ob(`return r.querySelector('[data-ob-first="retry"]') !== null`)) === true && savedState().completed === false, JSON.stringify(savedState().completed))
-    const seen = (sel) => ob(`const e = r.querySelector(${JSON.stringify(sel)}); if (!e) return false; const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight + 1`)
-    check('« Try again » is on screen', (await seen('[data-ob-first="retry"]')) === true)
-    await shot('30-install-failed-dark-406')
-    await size(1280, 800)
-    await ob(`r.querySelector('[data-ob-first="retry"]').scrollIntoView({ block: 'nearest' }); return true`)
-    await shot('30-install-failed-dark-1280')
-    world.fail = []
-    const before = world.installs.length
-    await press('[data-ob-first="retry"]')
+    check('no kit on screen: a free field and its ideas', (await ob(`return r.querySelector('.kb-ob-kit') === null && r.querySelector('textarea[data-ob-first="taskDraft"]') !== null && r.querySelectorAll('[data-ob-idea]').length > 0`)) === true)
+    await shotBoth('30-first-request-dark')
+    await sendFirst()
     const closed = await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
-    check('the retry asks for the failed one only', world.installs.length === before + 1, JSON.stringify(world.installs.slice(before)))
     check('then the first run ends on the chat', closed !== null)
+    check('no automation was made at the start', !world.installs.some((x) => String(x).startsWith('auto:')), JSON.stringify(world.installs))
     check('the host recorded a finished first run with the field', savedState().completed === true && savedState().profil === 'edu', JSON.stringify({ c: savedState().completed, p: savedState().profil }))
     check('the starting model was asked for, as a new person\'s', world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
     check('the account\'s memory got one line', world.calls.some((c) => c.name === 'memory'))
-    const about = await waitFor(page, `document.querySelector('[data-kb="first-about"]') !== null`, 45000)
+    // The kit's first automation is offered first, off until yes (owner, 2026-12-03): « No thanks » makes nothing.
+    const offer = await waitFor(page, `document.querySelector('[data-kb="first-auto"], [data-kb="first-about"]') !== null`, 45000)
+    if (offer !== null && (await q(`document.querySelector('[data-kb="first-auto"]') !== null`)) === true) {
+      await shot('31-chat-auto-card-dark-1280')
+      await q(`(() => { const b = document.querySelector('[data-kb="first-auto-no"]'); if (b) b.click(); return true })()`)
+      check('« No thanks » made no automation', !world.installs.some((x) => String(x).startsWith('auto:')), JSON.stringify(world.installs))
+    }
+    const about = await waitFor(page, `document.querySelector('[data-kb="first-about"]') !== null`, 15000)
     check('the task was sent, the chat answered, and « Tell Kaby about you » waits above the box', about !== null && modelAsked.includes('chat'), JSON.stringify(modelAsked.slice(-4)) + ' ' + String(await q(`JSON.stringify({ after: localStorage.getItem('kybernos.ob.after'), dock: [...document.querySelectorAll('[data-kb]')].map((e) => e.getAttribute('data-kb')).filter((x) => /first|model/.test(x)), url: location.pathname + location.hash, dbg: window.__kbObDbg })`)))
     await shot('31-chat-about-card-dark-1280')
     await size(406, 880, true)
@@ -383,7 +386,7 @@ try {
     await q(`(() => { const b = document.querySelector('[data-kb="first-plan-no"]'); if (b) b.click(); return true })()`)
     await sleep(500)
     await page.send('Page.reload', { ignoreCache: true }); await sleep(4000)
-    check('both cards are shown once: nothing after a reload', (await q(`document.querySelector('[data-kb="first-plan"], [data-kb="first-about"]') === null && document.querySelector('.kb-ob') === null`)) === true)
+    check('both cards are shown once: nothing after a reload', (await q(`document.querySelector('[data-kb="first-plan"], [data-kb="first-about"], [data-kb="first-auto"]') === null && document.querySelector('.kb-ob') === null`)) === true)
   }
 
   /* ── 5. a replay installs nothing twice ── */
@@ -391,7 +394,9 @@ try {
     console.log('\n# a replay')
     await firstRun({ account: true, teams: [] })
     await onTurn('field'); await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await press('[data-ob-first="run"]'); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    // The kit is added without a word, after the first request is sent: wait until its installs stop coming.
+    for (let i = 0, n = -1; i < 60 && !(world.installs.length > 0 && world.installs.length === n); i += 1) { n = world.installs.length; await sleep(1000) }
     const made = { skills: world.skills.slice(), teams: world.teams.slice(), tasks: world.tasks.slice() }
     check('the first pass installed the kit', world.installs.length > 0, JSON.stringify(world.installs))
     await sleep(1500)
@@ -399,10 +404,9 @@ try {
     await q(`(() => { localStorage.removeItem('kybernos.ob.after'); window.dispatchEvent(new CustomEvent('kybernos:onboarding', { detail: { action: 'replay' } })); return true })()`)
     check('a replay opens on the field, with no opening picture', (await onTurn('field')) && (await ob(`return r.querySelector('.kb-ob-splash') === null`)) === true)
     await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
-    await say('See what I’ll add')
-    check('what is there is marked as there', (await ob(`return [...r.querySelectorAll('.kb-ob-drawer [role="switch"]')].every((s) => s.disabled)`)) === true, JSON.stringify(made))
-    await shotBoth('40-replay-kit-dark')
-    await press('[data-ob-first="run"]'); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await shotBoth('40-replay-first-request-dark')
+    await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await sleep(8000)
     check('nothing is installed a second time', world.installs.length === 0, JSON.stringify(world.installs))
     check('and the starting model is left alone', !world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
   }
@@ -428,10 +432,10 @@ try {
     await firstRun()
     await say('Other ways to start'); await say('Skip for now'); await onTurn('field')
     await pickField('fin'); await onTurn('goal'); await pickGoal(); await kitReady()
-    check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="run"]') === null`)) === true)
+    check('without a model the kit offers the sign-in and « Continue », and no task to run', String(await text()).includes('This chat can’t answer yet.') && (await ob(`return r.querySelector('[data-ob-first="send"]') === null`)) === true)
     await shot('60-no-model-kit-dark-1280')
     await size(406, 880, true); innerPhoneWidth = true; await fits('no model 406'); await shot('60-no-model-kit-dark-406'); await size(1280, 800); innerPhoneWidth = false
-    await say('Skip')
+    await press('[data-ob-foot="later"]')
     check('« Skip » ends the first run, and the host records it', (await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)) !== null && savedState().completed === true, JSON.stringify(savedState()))
   }
 
@@ -442,7 +446,7 @@ try {
       await writeSettings(theme)
       await firstRun({}, { splash: 'keep' })
       await size(406, 880, true); await shot('70-splash-' + theme + '-406'); await size(1280, 800)
-      await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+      await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
       await onTurn('signin')
       const isDark = await ob(`return r.classList.contains('kb-ob-dark')`)
       check(theme + ': the first run follows the theme', isDark === (theme === 'dark'), String(isDark))
@@ -468,7 +472,7 @@ try {
     console.log('\n# Arabic, right to left')
     await firstRun()
     await ob(`const s = r.querySelector('select.kb-ob-lang'); s.value = 'ar'; s.dispatchEvent(new Event('change', { bubbles: true })); return true`); await sleep(500)
-    check('Arabic reads right to left', (await ob(`return r.getAttribute('dir') + ' ' + r.getAttribute('lang') + ' ' + r.querySelector('h1').textContent`)) === 'rtl ar مرحبًا، أنا Kaby.')
+    check('Arabic reads right to left', (await ob(`return r.getAttribute('dir') + ' ' + r.getAttribute('lang') + ' ' + r.querySelector('.kb-ob-bub b').textContent`)) === 'rtl ar مرحبًا، أنا Kaby.')
     const latin = () => ob(`const brand = /^(Kaby|Kybernos|Google|Apple|English|Français|Español|API|OpenAI|Anthropic|DeepSeek|Gemini)$/; const out = []; const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.trim(); const el = n.parentElement; if (!t || el.closest('style, option, .kb-ob-guid, .kb-ob-pill, .kb-ob-item')) continue; if (!/[\\u0600-\\u06FF]/.test(t) && /[A-Za-z]{3}/.test(t) && !t.split(/[^A-Za-z]+/).filter(Boolean).every((w) => brand.test(w))) out.push(t.slice(0, 60)) } return out`)
     const walk = async (name) => {
       const left = await latin()
@@ -491,7 +495,7 @@ try {
     const loops = () => ob(`return [...r.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.animationName !== 'none' && s.animationIterationCount.split(',').some((c) => c.trim() === 'infinite') }).map((e) => String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className)).slice(0, 5)`)
     check('reduced motion: nothing loops on the opening picture', ((await loops()) || ['?']).length === 0, JSON.stringify(await loops()))
     await shot('90-splash-reduced-motion')
-    await ob(`const s = r.querySelector('.kb-ob-splash'); if (s) s.click(); return true`)
+    await ob(`const s = r.querySelector('.kb-ob-splash [data-ob-first="start"]'); if (s) s.click(); return true`)
     await onTurn('signin')
     check('reduced motion: nothing loops in the conversation', ((await loops()) || ['?']).length === 0, JSON.stringify(await loops()))
     await say('Other ways to start'); await say('Skip for now')
@@ -509,7 +513,7 @@ try {
     check('the first run opens in the phone app', (await reload()) && (await waitFor(page, `document.querySelector('.kb-ob .kb-ob-choices') !== null`, 20000)) !== null)
     await sleep(500)
     check('no opening picture there (the app has its own)', (await ob(`return r.querySelector('.kb-ob-splash') === null && r.classList.contains('kb-ob-phone')`)) === true)
-    check('the language picked on the app\'s first screen is kept', (await ob(`return r.getAttribute('lang') + ' ' + r.querySelector('h1').textContent`)) === 'fr Salut, moi c’est Kaby.')
+    check('the language picked on the app\'s first screen is kept', (await ob(`return r.getAttribute('lang') + ' ' + r.querySelector('.kb-ob-bub b').textContent`)) === 'fr Salut, moi c’est Kaby.')
     check('on the first step the phone Back stays the app\'s', (await ob(`return r.hasAttribute('data-kb-ob-back')`)) === false)
     check('the first run covers the whole window', (await ob(`const b = r.getBoundingClientRect(); return Math.round(b.width) === innerWidth && Math.round(b.height) >= innerHeight - 1`)) === true)
     await fits('phone signin'); await shot('95-phone-signin-406')

@@ -217,8 +217,14 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         res.end(JSON.stringify({ ok: true, message_id: 'msg_123' }))
         return
       }
+      if (req.url === '/v1/workspaces/ws_test/asset-events/ev_1/reply' && req.method === 'POST') {
+        res.end(JSON.stringify({ ok: true }))
+        return
+      }
       if (req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/call' && req.method === 'POST') {
-        res.end(JSON.stringify({ ok: true, call_id: 'call_456' }))
+        // The server keeps what a device asks to send for the person's Allow (ADR 0071 § 5.4).
+        res.statusCode = 202
+        res.end(JSON.stringify({ status: 'pending_approval', approval_id: '01a2f000-0000-7000-8000-000000000001', expires_at: '2026-12-05T12:00:00.000Z' }))
         return
       }
       res.statusCode = 404
@@ -266,7 +272,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     registerAssetsTools(ctx, { dshHome: dir, env: {} })
     assert.deepEqual(
       Array.from(registered.keys()).sort(),
-      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_send_email']
+      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_reply_email', 'kaby_assets_send_email']
     )
     assert.match(registered.get('kaby_assets_send_email').description, /approval/i)
     assert.match(registered.get('kaby_assets_call').description, /approval/i)
@@ -292,15 +298,29 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     const callRes = await registered.get('kaby_assets_call').execute({
       asset_id: 'ast_phone_1',
       to: '+13125550148',
-      script: 'Follow up on enterprise quote.'
+      message: 'Follow up on enterprise quote.'
     })
     assert.equal(callRes.ok, true)
+    // Kept, not placed: Kaby must not say it was.
+    assert.match(callRes.text, /waiting for the user's Allow/)
+    assert.doesNotMatch(callRes.text, /initiated/)
 
-    assert.equal(requests.length, 4)
+    const replyRes = await registered.get('kaby_assets_reply_email').execute({ event_id: 'ev_1', body: 'Thanks, here it is.' })
+    assert.equal(replyRes.ok, true)
+
+    // A call without its purpose is refused before any request: the voice agent would not know why it calls.
+    const noPurpose = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+13125550148' })
+    assert.equal(noPurpose.ok, false)
+
+    assert.equal(requests.length, 5)
     assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))
     assert.equal(requests[1].url, '/v1/workspaces/ws_test/asset-events?limit=5&kind=email')
     assert.equal(requests[2].body.to, 'claire@apexlogistics.com')
-    assert.equal(requests[3].body.to, '+13125550148')
+    // The bodies the server's contract names (send-email: to, subject, text; call: to, message; reply: text).
+    assert.deepEqual(requests[2].body, { to: 'claire@apexlogistics.com', subject: 'SOC 2 Pack', text: 'Attached is our SOC 2 report.' })
+    assert.deepEqual(requests[3].body, { to: '+13125550148', message: 'Follow up on enterprise quote.' })
+    assert.equal(requests[4].url, '/v1/workspaces/ws_test/asset-events/ev_1/reply')
+    assert.deepEqual(requests[4].body, { text: 'Thanks, here it is.' })
   } finally {
     server.close()
     rmSync(dir, { recursive: true, force: true })

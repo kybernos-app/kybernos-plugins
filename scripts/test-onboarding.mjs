@@ -13,7 +13,7 @@ const brand = src.match(/\/\/ KB-BRAND-CORE-BEGIN([\s\S]*?)\/\/ KB-BRAND-CORE-EN
 const core = src.match(/\/\/ KB-OB-CORE-BEGIN([\s\S]*?)\/\/ KB-OB-CORE-END/)
 const ui = src.match(/\/\/ KB-OB-UI-BEGIN([\s\S]*?)\/\/ KB-OB-UI-END/)
 if (core === null || ui === null) { console.error('BLOCKS KB-OB-CORE / KB-OB-UI NOT FOUND in packages/kybernos-plugin/client.js'); process.exit(1) }
-const names = 'KB_OB_LANGS, KB_OB_MODES, KB_OB_PROVIDERS, KB_OB_T, kbObPickLang, kbObText, kbObHasModel, kbObIsDark, kbObKeyShape, kbObProviderFromKey, kbObNeedModel, kbObModelDown, kbObNoModel, kbObPackText, kbObPackOf, kbObGoalsOf, kbObKitOf, kbObMenuOverlay, kbObFold, kbObDomainFromText, kbObMix, kbObContrast, kbObInk, kbObAccentCss, KB_OB_SURFACE, kbObCronLabel, kbObAutoMade, kbObKitDefaults, kbObMemoryText, kbObSkillText, KB_OB_PRESETS, kbObModeOf, kbObAgentsOf, KB_OB_HOME_TILE, kbObTileOrder, kbObTileSort, kbObFieldSkills, kbObFieldConnectors, kbObSections, kbObThemeOf, kbObThemeSeam, kbObThemeApplied, KB_OB_SENSITIVE, kbObCanAnswer, kbObStarterOf, kbObKitRows, kbObKitTodo, kbObAnswered, kbObAfterRead, kbObAfterWrite, kbObAfterNext, KB_OB_AFTER, kbObThemes, kbObThemeFor, kbObThemeTaken, kbObStartInAssistant, kbObCover, KB_OB_STARTED'
+const names = 'KB_OB_LANGS, KB_OB_MODES, KB_OB_PROVIDERS, KB_OB_T, kbObPickLang, kbObText, kbObHasModel, kbObIsDark, kbObKeyShape, kbObProviderFromKey, kbObNeedModel, kbObModelDown, kbObNoModel, kbObPackText, kbObPackOf, kbObGoalsOf, kbObKitOf, kbObMenuOverlay, kbObFold, kbObDomainFromText, kbObMix, kbObContrast, kbObInk, kbObAccentCss, KB_OB_SURFACE, kbObCronLabel, kbObAutoMade, kbObKitDefaults, kbObMemoryText, kbObSkillText, KB_OB_PRESETS, kbObModeOf, kbObAgentsOf, KB_OB_HOME_TILE, kbObTileOrder, kbObTileSort, kbObFieldSkills, kbObFieldConnectors, kbObSections, kbObThemeOf, kbObThemeSeam, kbObThemeApplied, KB_OB_SENSITIVE, kbObCanAnswer, kbObStarterOf, kbObKitRows, kbObKitTodo, kbObAnswered, kbObAfterRead, kbObAfterWrite, kbObAfterNext, kbObAutoOffer, kbObSkillsUsed, KB_OB_AFTER, kbObThemes, kbObThemeFor, kbObThemeTaken, kbObStartInAssistant, kbObCover, KB_OB_STARTED'
 const mod = await import('data:text/javascript,' + encodeURIComponent(core[1] + '\nexport { ' + names + ' }'))
 
 let fails = 0
@@ -147,6 +147,19 @@ const store = new Map()
 const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) }
 mod.kbObAfterWrite(storage, { sid: 's1', step: 'about', account: true })
 eq('what follows the first answer is kept in the page, read back, and removed', [mod.kbObAfterRead(storage).sid, (mod.kbObAfterWrite(storage, null), mod.kbObAfterRead(storage)), mod.kbObAfterRead({ getItem: () => '{"sid":3}' }), mod.kbObAfterRead({ getItem: () => { throw new Error('no') } })], ['s1', null, null, null])
+{
+  // The automation is offered after the first answer, off until yes; the skills added in silence show when they serve (owner, 2026-12-03).
+  eq('after an automation offer comes « about », with the offer forgotten', mod.kbObAfterNext({ sid: 's', step: 'auto', account: true, auto: { name: 'x' } }, false), { sid: 's', step: 'about', account: true, auto: null })
+  eq('an offer is kept as its words in the chosen language and its schedule', [mod.kbObAutoOffer({ name: { en: 'Weekly digest' }, prompt: { en: 'Sum up' }, cron: '0 9 * * 1' }, 'en'), mod.kbObAutoOffer({ name: { en: 'x' } }, 'en'), mod.kbObAutoOffer(null, 'en')], [{ name: 'Weekly digest', prompt: 'Sum up', cron: '0 9 * * 1' }, null, null])
+  eq('the stored step may be « auto »', mod.kbObAfterRead({ getItem: () => '{"sid":"s","step":"auto"}' }).step, 'auto')
+  const call = (name, args, extra) => ({ kind: 'tool-call', data: { root: { name, argsRaw: JSON.stringify(args), subCalls: [], ...(extra || {}) } } })
+  const done = (name, args, isError) => ({ kind: 'tool-call', data: { root: { kind: 'tool-result', call: { name, argsRaw: JSON.stringify(args) }, isError: isError === true, subCalls: [] } } })
+  eq('the skills a chat used are read from its skill calls, each once, three at most, nested calls included, failed ones and other tools left out',
+    mod.kbObSkillsUsed([call('skill', { name: 'lesson-plan' }), done('Skill', { skill: 'grading' }), done('skill', { name: 'broken' }, true), call('read', { path: 'a' }), call('skill', { name: 'lesson-plan' }),
+      { kind: 'tool-call', data: { root: { name: 'subagent', argsRaw: '{}', subCalls: [{ name: 'skill', argsRaw: '{"name":"quiz"}', subCalls: [] }, { name: 'skill', argsRaw: '{"name":"fourth"}', subCalls: [] }] } } }, { kind: 'assistant-step' }, null]),
+    ['lesson-plan', 'grading', 'quiz'])
+  eq('no node, no skill', [mod.kbObSkillsUsed(null), mod.kbObSkillsUsed([call('skill', 'not json')])], [[], []])
+}
 eq('the plans card comes once, after « about », only with an account, never in the phone app', [mod.kbObAfterNext({ sid: 's', step: 'about', account: true }, false).step, mod.kbObAfterNext({ sid: 's', step: 'about', account: false }, false), mod.kbObAfterNext({ sid: 's', step: 'about', account: true }, true), mod.kbObAfterNext({ sid: 's', step: 'plan', account: true }, false), mod.kbObAfterNext(null, false)], ['plan', null, null, null, null])
 
 /* ── 5b''. The field's style: its preset id, the seam, and the one line (A1-kit-wizard) ── */
@@ -376,6 +389,8 @@ eq('on a phone the card\'s buttons (sign in, add a model, save the key) are 44 p
   eq('the cards after the first answer sit in the input dock, wait for an answer, and are one at a time', [/name: 'conversation\.input\.dock', id: 'kybernos-first-answer'/.test(src), /!kbObAnswered\(nodes\)\) return null/.test(after), /state\.sid !== sid/.test(after)], [true, true, true])
   eq('« Not now » is always there, nothing is sent without a press, and « Learn my business » is an unticked box shown only with pages to read', [/'first-about-no'/.test(after), /'first-plan-no'/.test(after), /learnPair = React\.useState\(false\)/.test(after), /pages \? h\('label'/.test(after)], [true, true, true, true])
   eq('the plans card shows no price and no form, opens the account\'s upgrade view, and is never in the phone app', [/upgrade === null \|\| phone\) return null/.test(after), /upgrade\.open\(\)/.test(after), /price|\$\{|€/.test(after.slice(after.indexOf("state.step === 'plan'"), after.indexOf('const about ='))), /h\('form'/.test(after)], [true, true, false, false])
+  eq('the automation is made only by « Yes », turned on there, and « No thanks » makes nothing', [/'first-auto-yes'/.test(after), /'first-auto-no'/.test(after), (after.match(/action: 'create'/g) || []).length, /btn\('', T\('auto\.no'\), done,/.test(after)], [true, true, 1, true])
+  eq('the skill line points to the Skills page, a page the Settings nav knows', [/kbOpenSettingsPage\(\['kybernos-skills'\]\)/.test(after), /id: 'kybernos-skills', order/.test(readFileSync(root + 'packages/kybernos-skills/client.js', 'utf8'))], [true, true])
   const send = src.slice(src.indexOf('const kbSendInNewChat'), src.indexOf('window.__KB_SEND__ = kbSendInNewChat'))
   eq('the first task is sent from a new chat, and only left as a draft where the person already wrote one', [/shell\.actions\.submit\(\)/.test(send), /reused === true && before\.trim\(\) !== ''/.test(send), /kbAwaitNewSession\(/.test(send)], [true, true, true])
 }
@@ -383,18 +398,26 @@ eq('on a phone the card\'s buttons (sign in, add a model, save the key) are 44 p
 /* ── 8. Reading the client file ──────────────────────────────────────────── */
 eq('the UI block holds no personal path', /\/Users\//.test(core[1] + ui[1]), false)
 eq('the old wizard is gone: its classes, texts and screens', [/'ob\.(bienvenue|metier|slogan|suivant)/.test(src), /kb-ob-tiles|kb-ob-pv-|kbObPlan\(|kbObPreviewOf|KB_OB_ROWS/.test(src)], [false, false])
+// A key written twice in the table silently takes the second sentence (« Not quite » once showed « Not now »).
+{
+  const keys = [...core[1].slice(core[1].indexOf('const KB_OB_T'), core[1].indexOf('const KB_OB_T') + 200000).matchAll(/^\s{6}'([a-z0-9.]+)': \[/gm)].map((m) => m[1])
+  eq('every sentence of the first run has one key, written once', [keys.length > 50, keys.filter((k, i) => keys.indexOf(k) !== i)], [true, []])
+}
+// The welcome waits for the person: four promises and one button, no timer that takes it away (owner, 2026-12-03).
+eq('the welcome: four promises, one button, no timer', [(ui[1].match(/'wel\.p[1-4]'/g) || []).length + (ui[1].match(/T\('wel\.p' \+ n\)/g) || []).length, /data-ob-first', 'start'/.test(ui[1]), /later\('splash'/.test(ui[1])], [1, true, false])
 eq('Arabic is a right-to-left base of the app too', /KB_RTL_BASES = \[[^\]]*'ar'/.test(src), true)
 eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'(\/(?:kybernos-cloud|kybernos-models|kybernos|modeles-locaux|free-llms)[^']*)'/g)].map((m) => m[1]).filter((p, i, a) => a.indexOf(p) === i).sort(),
-  ['/kybernos-cloud/disconnect', '/kybernos-cloud/legal', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
-    '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
+  ['/kybernos-cloud/computer/open', '/kybernos-cloud/connections', '/kybernos-cloud/connections/apps', '/kybernos-cloud/connections/item?id=', '/kybernos-cloud/connections/link', '/kybernos-cloud/connections/logo?slug=', '/kybernos-cloud/disconnect', '/kybernos-cloud/legal', '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/update', '/kybernos-cloud/poll', '/kybernos-cloud/server', '/kybernos-cloud/sign-in-options', '/kybernos-cloud/start', '/kybernos-cloud/status',
+    '/kybernos-models/key/check', '/kybernos-skills/install', '/kybernos-skills/skills', '/kybernos/domain/skill', '/kybernos/domains', '/kybernos/model/auto', '/kybernos/onboarding/lookup', '/kybernos/onboarding/suggest', '/kybernos/tasks', '/modeles-locaux/annuler', '/modeles-locaux/installation', '/modeles-locaux/installer', '/modeles-locaux/machine'])
 // The pages it hands over to are named by the id the Settings nav gives them (language-proof), and must be ids that nav knows.
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]
 const known = new Set([...navKeys.matchAll(/(?:'([a-z0-9-]+)'|\b([a-z]+)):\s*'/g)].map((m) => m[1] || m[2]))
 const handedTo = new Set([...ui[1].matchAll(/toSettings\(\[([^\]]+)\]\)/g)].flatMap((m) => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map((x) => x[1])))
 eq('the wizard hands over to pages that exist in the Settings nav, the three it needs', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'kybernos-ollama', 'models']])
 eq('the two seams it reads are the ones the bundles publish', [/__KB_MODELS__/.test(ui[1]), /__KB_LOCAL__/.test(ui[1])], [true, true])
-// Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit) and by « Retry », each inside a button's own handler.
-eq('one door to an installation', [(ui[1].match(/\binstallOne\(/g) || []).length, (ui[1].match(/(?<![A-Za-z.])install\(/g) || []).length], [1, 2])
+// Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit), by « Retry » and by the first request's send
+// (quietKit), each inside a button's own handler.
+eq('one door to an installation', [(ui[1].match(/\binstallOne\(/g) || []).length, (ui[1].match(/(?<![A-Za-z.])install\(/g) || []).length], [1, 3])
 eq('and it is opened by a tap only', ui[1].split('\n').filter((l) => /\bwithKit\(/.test(l) && !/const withKit = |=> withKit\(|\(v\) => withKit\(|withKit\(async/.test(l)), [])
 
 /* ── Replaying the first run updates the first memory instead of adding a second (L1-04) ── */

@@ -158,6 +158,12 @@
       "why": "Activity log: what leaves this machine. Useful evidence for W2.",
       "unit": 2
     },
+    "kybernos-documents": {
+      "state": "on",
+      "call": "recommended",
+      "why": "Read-only Documents page over Kaby's knowledge folder: what Kaby filed from the photos and files the person sent it.",
+      "unit": 6
+    },
     "kybernos-maintenance": {
       "state": "on",
       "call": "recommended",

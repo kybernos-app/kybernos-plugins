@@ -41,6 +41,7 @@ import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
+import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
@@ -9590,6 +9591,48 @@ function boot(ctx) {
       } catch (e) { return { ok: false, error: errText(e) } }
     };
 
+    // Agent tool `kybernos_create_team` (skill `ai-team-creator`): the chat makes an Agent Team through the very function the « New team » screen uses (createKyber: the id
+    // rule, the person's default model for a role that names none, validation, the UI sidecar), written into the person's own folder (`home: true`). The route
+    // /kybernos/create stays the page's alone (strict origin + DSH's signed session), so an agent never reaches it by curl. Optional: no `harness`, no tool, and the
+    // skill says so.
+    try {
+      const kbTeamHarness = (typeof harness !== 'undefined' && harness !== null && typeof harness === 'object') ? harness : null
+      if (kbTeamHarness !== null && typeof kbTeamHarness.defineTool === 'function' && typeof kbTeamHarness.registerTool === 'function') {
+        kbTeamHarness.registerTool(kbTeamHarness.defineTool({
+          name: 'kybernos_create_team',
+          description: 'Creates an AI Agent Team (a kyber) in the person\'s own folder, as the « New team » screen does. Call it ONLY after the person said yes to the proposal (name, mission, roles). A role without provider and model runs on the person\'s default model: do not invent one.',
+          parameters: {
+            name: { type: 'string', required: true, description: 'The team\'s name, 60 characters at most.' },
+            mission: { type: 'string', required: true, description: 'What the team must produce, and when it is done.' },
+            roles: { type: 'array', required: true, items: { type: 'object' }, description: 'One object per role: { id, role (lead | doer | checker | …), prompt, provider?, model? }. A one-role team is a valid team.' },
+            category: { type: 'string', description: 'A category shown on the card (optional).' },
+            tags: { type: 'array', items: { type: 'string' }, description: 'Up to ten tags (optional).' },
+          },
+          output: {
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { ok: { type: 'boolean', required: true }, id: { type: 'string' }, path: { type: 'string' }, error: { type: 'string' } },
+            },
+            render: (_a, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && value.ok === true ? 'AI Agent Team created: ' + String(value.id) : 'AI Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error') }],
+          },
+          execute: async (toolArgs) => {
+            const a = toolArgs !== null && typeof toolArgs === 'object' ? toolArgs : {}
+            const made = await createKyber({
+              name: a.name,
+              mission: a.mission,
+              roles: a.roles,
+              home: true,
+              ui: { name: a.name, category: a.category, tags: a.tags },
+            })
+            return made.ok === true ? { ok: true, id: made.id, path: made.path } : { ok: false, error: String(made.error) }
+          },
+        }))
+      }
+    } catch (kbTeamToolError) {
+      try { console.error('[kybers] create_team tool unavailable', kbTeamToolError) } catch (e2) { /* console unavailable */ }
+    }
+
     const readIconCatalog = () => (iconsCatalog !== null && typeof iconsCatalog === 'object' ? iconsCatalog : {})
     const extForMime = (mime) => {
       const m = String(mime || '').toLowerCase()
@@ -12541,6 +12584,26 @@ function boot(ctx) {
         try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
         sendJson(res, 200, await onboardingSuggest({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input }))
       } }), 'kybernos: route onboarding suggest')
+      // The person typed a work address: Kaby reads what is public about its domain (the home page, two searches through the person's
+      // own search engines) and asks the model once to fill the next steps in (onboarding-lookup.mjs). The screen shows it for the person
+      // to confirm; nothing is saved here. A personal mailbox answers `personal` without reading anything.
+      const onboardingReadPage = onboardingPageReader()
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/lookup', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // It reads the web and spends the person's model quota, so the signed session is needed too.
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const input = onboardingLookupInput(body)
+        if (input === null) return sendJson(res, 400, { ok: false, error: 'address expected' })
+        let selection = null
+        try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+        let web = null
+        try { web = ctx.get('web') } catch (e) { web = null }
+        const search = web !== null && web !== undefined && typeof web.search === 'function' ? (q) => web.search(q) : null
+        sendJson(res, 200, await onboardingLookup({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input, readPage: onboardingReadPage, search }))
+      } }), 'kybernos: route onboarding lookup')
       // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
       const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
       ctx.inject(['systemPrompt'], (scope) => {
@@ -14973,7 +15036,7 @@ const kbFeedbackRetireLegacySkill = (dsh) => {
  *  a skill that carries scripts, examples and references beside its SKILL.md; `data-feed` carries the script that turns a CSV, an Excel sheet or an API's JSON into the file
  *  the Tables tool `records_import` writes. Seeded by seed-skills.mjs (SKILL.md) and seed-skill-files.mjs (the files next to it),
  *  which never overwrite what the user wrote or edited. */
-const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed']
+const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed', 'ai-team-creator']
 const kbSeedShippedSkills = () => {
   const sourceDir = joinPath(dirname(fileURLToPath(import.meta.url)), 'skills')
   const results = seedSkills({ home: dshHomeSync(), sourceDir, names: KB_SHIPPED_SKILLS })

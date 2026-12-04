@@ -1,0 +1,29 @@
+{
+  "what": {
+    "fr": "Les documents que Kaby a rangés pour toi : les photos, PDF et fichiers que tu lui as envoyés, classés en dossiers, avec un aperçu.",
+    "en": "The documents Kaby filed for you: the photos, PDFs and files you sent it, sorted into folders, with a preview."
+  },
+  "steps": [
+    {
+      "fr": "Envoie une photo ou un fichier à Kaby dans le chat et dis-lui où le ranger (« range ce devis dans Maison › Travaux »).",
+      "en": "Send a photo or a file to Kaby in the chat and tell it where to file it (“file this quote under Home › Works”)."
+    },
+    {
+      "fr": "Ouvre Documents : choisis un dossier à gauche, puis un fichier pour le voir en grand.",
+      "en": "Open Documents: pick a folder on the left, then a file to see it larger."
+    },
+    {
+      "fr": "Touche l’étoile pour garder un document dans Favoris.",
+      "en": "Tap the star to keep a document in Favourites."
+    }
+  ],
+  "where": {
+    "fr": "La rangée « Documents » de la barre latérale",
+    "en": "The « Documents » row of the sidebar",
+    "page": true
+  },
+  "good": {
+    "fr": "Rien n’est modifié depuis cette page : pour ranger, renommer ou supprimer, demande à Kaby. Tes fichiers restent sur ton ordinateur.",
+    "en": "Nothing is changed from this page: to file, rename or delete, ask Kaby. Your files stay on your computer."
+  }
+}

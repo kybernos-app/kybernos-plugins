@@ -508,6 +508,16 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-documents",
+        "nom": "@local/kybernos-documents",
+        "tier": 2,
+        "obligatoire": false,
+        "defaut": "actif",
+        "role": "what Kaby filed for you in its knowledge folder (photos, PDFs, notes you sent it), in a Documents page: folders, previews, favourites; read-only, Kaby does the filing",
+        "poids_ko": 48,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-maquettes",
         "nom": "@local/kybernos-maquettes",
         "tier": 2,
@@ -622,6 +632,7 @@
       "@local/kybernos-webapp-creator",
       "@local/kybernos-db",
       "@local/kybernos-front-desk",
+      "@local/kybernos-documents",
       "@local/kybernos-maquettes",
       "@local/kybernos-office",
       "@local/kybernos-door",

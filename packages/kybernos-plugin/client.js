@@ -42058,9 +42058,41 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'day.9': ['day {d} of each month', 'le {d} de chaque mois', 'el día {d} de cada mes', 'يوم {d} من كل شهر'],
       'meet': ['Meet Kaby', 'Voici Kaby', 'Conoce a Kaby', 'تعرّف على Kaby'],
       'start': ['Start', 'Commencer', 'Empezar', 'ابدأ'],
+      'report': ['Report a problem', 'Signaler un problème', 'Informar de un problema', 'الإبلاغ عن مشكلة'],
+      'online.link': ['I already have Kybernos online', 'J’ai déjà un Kybernos en ligne', 'Ya tengo Kybernos en línea', 'لدي Kybernos على الإنترنت بالفعل'],
+      'online.t': ['Open your Kybernos online', 'Ouvrir ton Kybernos en ligne', 'Abre tu Kybernos en línea', 'افتح Kybernos الخاص بك على الإنترنت'],
+      'online.here': ['On this computer', 'Sur cet ordinateur', 'En este equipo', 'على هذا الحاسوب'],
+      'online.here.s': ['Kaby runs in this app. Tasks move on while the app is open and the computer is on.', 'Kaby tourne dans cette app. Les tâches avancent tant que l’app est ouverte et l’ordinateur allumé.', 'Kaby funciona en esta app. Las tareas avanzan mientras la app está abierta y el equipo encendido.', 'يعمل Kaby في هذا التطبيق. تتقدم المهام ما دام التطبيق مفتوحًا والحاسوب يعمل.'],
+      'online.there': ['Online, on your Kybernos', 'En ligne, sur ton Kybernos', 'En línea, en tu Kybernos', 'على الإنترنت، على Kybernos الخاص بك'],
+      'online.there.s': ['Kaby runs on your own computer in the cloud, not on this one.', 'Kaby tourne sur ton propre ordinateur dans le cloud, pas sur celui-ci.', 'Kaby funciona en tu propio equipo en la nube, no en este.', 'يعمل Kaby على حاسوبك الخاص في السحابة، لا على هذا الحاسوب.'],
+      'online.open': ['Open in the browser', 'Ouvrir dans le navigateur', 'Abrir en el navegador', 'افتح في المتصفح'],
+      'online.signin': ['Sign in to open it', 'Me connecter pour l’ouvrir', 'Iniciar sesión para abrirlo', 'سجّل الدخول لفتحه'],
+      'online.keep': ['What is on this computer stays here: nothing goes online.', 'Ce qui est sur cet ordinateur y reste : rien ne part en ligne.', 'Lo que está en este equipo se queda aquí: nada se sube.', 'ما على هذا الحاسوب يبقى هنا: لا شيء يُرفع إلى الإنترنت.'],
+      'online.make': ['No Kybernos online yet? Create it from your account', 'Pas encore de Kybernos en ligne ? Le créer depuis ton compte', '¿Aún no tienes Kybernos en línea? Créalo desde tu cuenta', 'ليس لديك Kybernos على الإنترنت بعد؟ أنشئه من حسابك'],
+      'online.opened': ['Your Kybernos opened in the browser.', 'Ton Kybernos s’est ouvert dans le navigateur.', 'Tu Kybernos se abrió en el navegador.', 'فُتح Kybernos الخاص بك في المتصفح.'],
+      'online.none': ['This account has no Kybernos online yet.', 'Ce compte n’a pas encore de Kybernos en ligne.', 'Esta cuenta aún no tiene Kybernos en línea.', 'لا يملك هذا الحساب Kybernos على الإنترنت بعد.'],
+      'online.signedout': ['Sign in first: your Kybernos online is tied to your account.', 'Connecte-toi d’abord : ton Kybernos en ligne est lié à ton compte.', 'Inicia sesión primero: tu Kybernos en línea está ligado a tu cuenta.', 'سجّل الدخول أولًا: Kybernos الخاص بك على الإنترنت مرتبط بحسابك.'],
+      'online.err': ['It cannot be opened right now. Try again in a moment.', 'Impossible de l’ouvrir pour l’instant. Réessaie dans un moment.', 'No se puede abrir ahora. Inténtalo de nuevo en un momento.', 'تعذّر فتحه الآن. حاول مرة أخرى بعد قليل.'],
       'wel.t': ['Welcome to Kybernos', 'Bienvenue dans Kybernos', 'Bienvenido a Kybernos', 'مرحبًا بك في Kybernos'],
       'langs': ['Language', 'Langue', 'Idioma', 'اللغة'],
       'skip': ['Skip', 'Passer', 'Omitir', 'تخطي'],
+      'wel.h': ['An assistant that does the work with you.', 'Un assistant qui fait le travail avec toi.', 'Un asistente que hace el trabajo contigo.', 'مساعد ينجز العمل معك.'],
+      'wel.p1': ['Does things', 'Fait les choses', 'Hace las cosas', 'ينجز المهام'],
+      'wel.p1.s': ['Kaby uses your connected apps and its skills to finish your tasks.', 'Kaby utilise tes apps connectées et ses compétences pour finir tes tâches.', 'Kaby usa tus apps conectadas y sus habilidades para terminar tus tareas.', 'يستخدم Kaby تطبيقاتك المتصلة ومهاراته لإنهاء مهامك.'],
+      'wel.p2': ['Works while you’re away', 'Travaille quand tu n’es pas là', 'Trabaja cuando no estás', 'يعمل في غيابك'],
+      'wel.p2.s': ['Your automations run at the time you choose, within your budget.', 'Tes automatisations tournent à l’heure que tu choisis, dans les limites de ton budget.', 'Tus automatizaciones se ejecutan a la hora que eliges, dentro de tu presupuesto.', 'تعمل أتمتتك في الوقت الذي تختاره، ضمن ميزانيتك.'],
+      'wel.p3': ['Runs where you want', 'Tourne où tu veux', 'Funciona donde quieras', 'يعمل حيث تريد'],
+      'wel.p3.s': ['On this computer, or online on your own Kybernos.', 'Sur cet ordinateur, ou en ligne sur ton propre Kybernos.', 'En este equipo o en línea, en tu propio Kybernos.', 'على هذا الحاسوب، أو عبر الإنترنت على Kybernos الخاص بك.'],
+      'wel.p4': ['Leaves you in charge', 'Te laisse la main', 'Te deja el control', 'يتركك صاحب القرار'],
+      'wel.p4.s': ['Kaby asks before sending, publishing or spending.', 'Kaby te demande avant d’envoyer, de publier ou de dépenser.', 'Kaby te pregunta antes de enviar, publicar o gastar.', 'يسألك Kaby قبل الإرسال أو النشر أو الإنفاق.'],
+      'foot.back': ['Back', 'Retour', 'Atrás', 'رجوع'],
+      'foot.later': ['Not now', 'Pas maintenant', 'Ahora no', 'ليس الآن'],
+      'dots': ['Step {n} of {all}', 'Étape {n} sur {all}', 'Paso {n} de {all}', 'الخطوة {n} من {all}'],
+      'who.t': ['Who is it for?', 'C’est pour qui ?', '¿Para quién es?', 'لمن هذا؟'],
+      'who.me': ['For me', 'Pour moi', 'Para mí', 'لي'],
+      'who.team': ['For my team', 'Pour mon équipe', 'Para mi equipo', 'لفريقي'],
+      'who.team.s': ['Each person on your team will have their own Kybernos, with a shared budget. You’ll invite them from your account, on the website.', 'Chacun de ton équipe aura son propre Kybernos, avec un budget commun. Tu inviteras tes collègues depuis ton compte, sur le site.', 'Cada persona de tu equipo tendrá su propio Kybernos, con un presupuesto común. Los invitarás desde tu cuenta, en el sitio web.', 'سيحصل كل فرد في فريقك على Kybernos خاص به، بميزانية مشتركة. ستدعوهم من حسابك على الموقع.'],
+      'mem.team': ['They use Kybernos with their team.', 'Utilise Kybernos avec son équipe.', 'Usa Kybernos con su equipo.', 'يستخدم Kybernos مع فريقه.'],
       'cancel': ['Cancel', 'Annuler', 'Cancelar', 'إلغاء'],
       'cont': ['Continue', 'Continuer', 'Continuar', 'متابعة'],
       'retry': ['Try again', 'Réessayer', 'Reintentar', 'أعد المحاولة'],
@@ -42070,6 +42102,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'step.field': ['You', 'Toi', 'Tú', 'أنت'],
       'step.goal': ['Your goal', 'Ton but', 'Tu meta', 'هدفك'],
       'step.kit': ['Let’s go', 'C’est parti', 'Vamos', 'لننطلق'],
+      'step.apps': ['Your tools', 'Tes outils', 'Tus herramientas', 'أدواتك'],
+      'apps.t': ['Shall we connect your tools?', 'On branche tes outils ?', '¿Conectamos tus herramientas?', 'هل نربط أدواتك؟'],
+      'apps.s': ['With your mail and your calendar, Kaby can sort, prepare and remind you of things. It always asks before sending anything.', 'Avec ta messagerie et ton agenda, Kaby peut trier, préparer et te rappeler les choses. Il demande toujours avant d’envoyer quoi que ce soit.', 'Con tu correo y tu agenda, Kaby puede ordenar, preparar y recordarte las cosas. Siempre pregunta antes de enviar nada.', 'مع بريدك وتقويمك، يستطيع Kaby الفرز والتحضير وتذكيرك بالأمور. ويسأل دائمًا قبل إرسال أي شيء.'],
+      'apps.s.none': ['Two last things before we start.', 'Deux dernières choses avant de commencer.', 'Dos últimas cosas antes de empezar.', 'أمران أخيران قبل أن نبدأ.'],
+      'apps.connect': ['Connect', 'Connecter', 'Conectar', 'ربط'],
+      'apps.wait': ['Approve it in the tab that opened…', 'Valide dans l’onglet qui s’est ouvert…', 'Apruébalo en la pestaña que se abrió…', 'وافق في التبويب الذي فُتح…'],
+      'apps.open': ['Open the page again', 'Rouvrir la page', 'Abrir la página de nuevo', 'افتح الصفحة مجددًا'],
+      'apps.done': ['Connected', 'Connecté', 'Conectado', 'مربوط'],
+      'apps.failed': ['That did not work. Try again?', 'Ça n’a pas marché. Réessayer ?', 'No funcionó. ¿Reintentar?', 'لم ينجح ذلك. إعادة المحاولة؟'],
+      'apps.plan': ['Your plan does not include connected apps.', 'Ton offre n’inclut pas les apps connectées.', 'Tu plan no incluye apps conectadas.', 'خطتك لا تشمل التطبيقات المتصلة.'],
+      'apps.limit': ['You have reached the number of apps your plan allows.', 'Tu as atteint le nombre d’apps que permet ton offre.', 'Has alcanzado el número de apps que permite tu plan.', 'وصلت إلى عدد التطبيقات الذي تسمح به خطتك.'],
+      'apps.more': ['Hundreds of other apps can be connected later, in the settings.', 'Des centaines d’autres apps se connectent plus tard, dans les réglages.', 'Cientos de apps más se conectan luego, en los ajustes.', 'يمكن ربط مئات التطبيقات الأخرى لاحقًا من الإعدادات.'],
+      'apps.models': ['Do you also have an account with another AI provider (OpenAI, Mistral…)?', 'Tu as aussi un compte chez un autre fournisseur d’IA (OpenAI, Mistral…) ?', '¿Tienes también una cuenta con otro proveedor de IA (OpenAI, Mistral…)?', 'هل لديك أيضًا حساب لدى مزوّد ذكاء اصطناعي آخر (OpenAI، Mistral…)؟'],
+      'apps.addkey': ['Add its key', 'Ajouter sa clé', 'Añadir su clave', 'أضف مفتاحه'],
+      'apps.keyed': ['{name} added: its models are in your list.', '{name} ajouté : ses modèles sont dans ta liste.', '{name} añadido: sus modelos están en tu lista.', 'تمت إضافة {name}: نماذجه في قائمتك.'],
+      'apps.notify': ['Shall I tell you when a task is done?', 'Je te préviens quand une tâche est finie ?', '¿Te aviso cuando una tarea termine?', 'هل أُعلمك عند انتهاء مهمة؟'],
+      'apps.notify.on': ['Turn on notifications', 'Activer les notifications', 'Activar las notificaciones', 'تفعيل الإشعارات'],
+      'apps.notify.ok': ['Notifications are on.', 'Notifications activées.', 'Notificaciones activadas.', 'الإشعارات مفعّلة.'],
+      'apps.notify.no': ['Your browser said no: you can change that in its settings.', 'Ton navigateur a refusé : tu peux changer ça dans ses réglages.', 'Tu navegador dijo que no: puedes cambiarlo en sus ajustes.', 'رفض متصفحك: يمكنك تغيير ذلك من إعداداته.'],
+      'apps.skip': ['Nothing for now', 'Rien pour l’instant', 'Nada por ahora', 'لا شيء الآن'],
       'steps': ['Steps', 'Étapes', 'Pasos', 'الخطوات'],
       'side.kaby': ['Your assistant', 'Ton assistant', 'Tu asistente', 'مساعدك'],
       'typing': ['Kaby is writing…', 'Kaby écrit…', 'Kaby está escribiendo…', 'Kaby يكتب…'],
@@ -42167,6 +42219,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'offer.t': ['That sounds close to {name}.', 'Ça ressemble à {name}.', 'Se parece a {name}.', 'يبدو هذا قريبًا من {name}.'],
       'offer.use': ['Use {name}', 'Prendre {name}', 'Usar {name}', 'استخدم {name}'],
       'offer.keep': ['Keep it general', 'Rester général', 'Mantenerlo general', 'أبقِه عامًا'],
+      'look.wait': ['I’m looking at what is public about {domain}…', 'Je regarde ce qui est public sur {domain}…', 'Miro lo que es público sobre {domain}…', 'أبحث عمّا هو منشور عن {domain}…'],
+      'look.found': ['Here is what I found. Is that you?', 'Voilà ce que j’ai trouvé. C’est bien toi ?', 'Esto es lo que encontré. ¿Eres tú?', 'هذا ما وجدته. هل هذا أنت؟'],
+      'look.none': ['I found nothing clear about {domain}. Tell me what you do, in your own words.', 'Je n’ai rien trouvé de clair sur {domain}. Dis-moi ce que tu fais, avec tes mots.', 'No encontré nada claro sobre {domain}. Cuéntame a qué te dedicas, con tus palabras.', 'لم أجد شيئًا واضحًا عن {domain}. أخبرني بما تعمل، بكلماتك.'],
+      'look.name': ['Name', 'Nom', 'Nombre', 'الاسم'],
+      'look.role': ['Role', 'Poste', 'Puesto', 'المنصب'],
+      'look.org': ['Company', 'Entreprise', 'Empresa', 'الشركة'],
+      'look.field': ['Field', 'Métier', 'Sector', 'المجال'],
+      'look.src': ['Sources: {list}. Nothing is kept until you confirm.', 'Sources : {list}. Rien n’est gardé tant que tu n’as pas validé.', 'Fuentes: {list}. No se guarda nada hasta que lo confirmes.', 'المصادر: {list}. لا يُحفظ شيء حتى تؤكّد.'],
+      'look.ok': ['Confirm', 'Valider', 'Confirmar', 'تأكيد'],
+      'look.fix': ['Correct it', 'Corriger', 'Corregir', 'تصحيح'],
+      'look.no': ['That’s not me', 'Ce n’est pas moi', 'No soy yo', 'ليس أنا'],
+      'desc.ask': ['Tell me about your work: what you do, for whom, and what takes you the most time.', 'Explique-moi ton activité : ce que tu fais, pour qui, et ce qui te prend le plus de temps.', 'Cuéntame tu actividad: qué haces, para quién y qué te lleva más tiempo.', 'حدّثني عن عملك: ماذا تفعل، ولمن، وما الذي يأخذ أكثر وقتك.'],
+      'desc.ph': ['For example: I run a bakery in Nantes with six staff', 'Par exemple : je tiens une boulangerie à Nantes, 6 salariés', 'Por ejemplo: tengo una panadería en Valencia con seis empleados', 'مثلًا: أدير مخبزًا في الدار البيضاء مع ستة موظفين'],
+      'desc.list': ['I’d rather pick from a list', 'Je préfère choisir dans une liste', 'Prefiero elegir de una lista', 'أفضّل الاختيار من قائمة'],
+      'desc.right': ['Is that right?', 'C’est bien ça ?', '¿Es así?', 'هل هذا صحيح؟'],
+      'desc.yes': ['Yes, that’s it', 'Oui, c’est ça', 'Sí, eso es', 'نعم، هذا صحيح'],
+      'desc.no': ['Not quite', 'Pas tout à fait', 'No del todo', 'ليس تمامًا'],
       'goal.t': ['What would you like to start with?', 'Par quoi veux-tu commencer ?', '¿Por dónde quieres empezar?', 'بماذا تودّ أن تبدأ؟'],
       'goal.own': ['Your own goal', 'Ton propre objectif', 'Tu propio objetivo', 'هدفك الخاص'],
       'goal.own.ph': ['Write your goal', 'Écris ton objectif', 'Escribe tu objetivo', 'اكتب هدفك'],
@@ -42189,6 +42258,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'kit.run': ['Run this task', 'Lancer cette tâche', 'Ejecutar esta tarea', 'شغّل هذه المهمة'],
       'kit.other': ['Type another task', 'Écrire une autre tâche', 'Escribir otra tarea', 'اكتب مهمة أخرى'],
       'kit.other.ph': ['Write your first task', 'Écris ta première tâche', 'Escribe tu primera tarea', 'اكتب مهمتك الأولى'],
+      'task.t': ['It’s ready. What should I do for you first? Write it the way you would tell me.', 'C’est prêt. Qu’est-ce que je fais pour toi en premier ? Écris-le comme tu me le dirais.', 'Está listo. ¿Qué hago por ti primero? Escríbelo como me lo dirías.', 'كل شيء جاهز. ماذا أفعل لك أولًا؟ اكتبه كما تقوله لي.'],
+      'task.ph': ['For example: answer this week’s quote requests', 'Par exemple : réponds aux demandes de devis de cette semaine', 'Por ejemplo: responde a las solicitudes de presupuesto de esta semana', 'مثلًا: ردّ على طلبات عروض الأسعار لهذا الأسبوع'],
+      'task.ideas': ['Ideas to start with', 'Des idées pour commencer', 'Ideas para empezar', 'أفكار للبدء'],
       'kit.adding': ['Adding {i} of {n}…', 'Ajout {i} sur {n}…', 'Añadiendo {i} de {n}…', 'جارٍ إضافة {i} من {n}…'],
       'kit.failed': ['These couldn’t be added:', 'Ceux-ci n’ont pas pu être ajoutés :', 'No se pudieron añadir:', 'تعذّرت إضافة هذه العناصر:'],
       'kit.anyway': ['Continue without them', 'Continuer sans eux', 'Continuar sin ellos', 'تابع من دونها'],
@@ -42199,6 +42271,39 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'nomodel.free': ['Use free models', 'Utiliser les modèles gratuits', 'Usar modelos gratuitos', 'استخدم النماذج المجانية'],
       'nomodel.signin': ['Sign in', 'Me connecter', 'Iniciar sesión', 'تسجيل الدخول'],
       'nomodel.other': ['Other ways', 'Autres solutions', 'Otras opciones', 'طرق أخرى'],
+      'skill.used': ['I used the skill « {name} ».', 'J’ai utilisé la compétence « {name} ».', 'Usé la habilidad « {name} ».', 'استخدمت المهارة « {name} ».'],
+      'skill.used.n': ['I used the skills {names}.', 'J’ai utilisé les compétences {names}.', 'Usé las habilidades {names}.', 'استخدمت المهارات {names}.'],
+      'skill.see': ['See my skills', 'Voir mes compétences', 'Ver mis habilidades', 'عرض مهاراتي'],
+      'auto.t': ['Shall I do it again on my own?', 'Je le refais tout seul ?', '¿Lo vuelvo a hacer yo solo?', 'هل أكرّر ذلك وحدي؟'],
+      'auto.s': ['« {name} », {when}. It stays off until you say yes, and it asks before sending anything.', '« {name} », {when}. Elle reste éteinte tant que tu ne dis pas oui, et elle demande avant d’envoyer quoi que ce soit.', '« {name} », {when}. Queda apagada hasta que digas que sí, y pregunta antes de enviar nada.', '« {name} »، {when}. تبقى متوقفة حتى توافق، وتسأل قبل إرسال أي شيء.'],
+      'auto.yes': ['Yes, turn it on', 'Oui, active-la', 'Sí, actívala', 'نعم، فعّلها'],
+      'auto.no': ['No thanks', 'Non merci', 'No, gracias', 'لا، شكرًا'],
+      'auto.on': ['It’s on. You can stop it in Automations.', 'C’est activé. Tu peux l’arrêter dans Automatisations.', 'Está activada. Puedes pararla en Automatizaciones.', 'تم التفعيل. يمكنك إيقافها من الأتمتة.'],
+      'auto.fail': ['I could not create it. Try again later from Automations.', 'Je n’ai pas pu la créer. Réessaie plus tard depuis Automatisations.', 'No pude crearla. Inténtalo luego desde Automatizaciones.', 'لم أتمكن من إنشائها. أعد المحاولة لاحقًا من الأتمتة.'],
+      'about.hi': ['Tell me a little about you, so I can help from day one.', 'Parle-moi un peu de toi pour t’aider dès le premier jour.', 'Háblame un poco de ti para ayudarte desde el primer día.', 'حدّثني قليلًا عنك لأساعدك من اليوم الأول.'],
+      'about.hi.s': ['I keep your answers in memory; you can erase them in Settings.', 'Je garde tes réponses en mémoire ; tu peux les effacer dans Réglages.', 'Guardo tus respuestas en memoria; puedes borrarlas en Ajustes.', 'أحتفظ بإجاباتك في الذاكرة، ويمكنك محوها من الإعدادات.'],
+      'goal.many': ['Pick as many as you like.', 'Choisis-en autant que tu veux.', 'Elige tantos como quieras.', 'اختر ما تشاء.'],
+      'ready.t': ['Kybernos account ready', 'Compte Kybernos prêt', 'Cuenta de Kybernos lista', 'حساب Kybernos جاهز'],
+      'ready.say': ['Done, you’re signed in. I work with Kybernos’s models; you can change that any time.', 'C’est fait, tu es connecté. Je travaille avec les modèles de Kybernos ; tu peux en changer quand tu veux.', 'Listo, has iniciado sesión. Trabajo con los modelos de Kybernos; puedes cambiarlo cuando quieras.', 'تم، لقد سجّلت الدخول. أعمل بنماذج Kybernos، ويمكنك تغيير ذلك متى شئت.'],
+      'ready.model': ['Model', 'Modèle', 'Modelo', 'النموذج'],
+      'ready.auto': ['Auto', 'Auto', 'Auto', 'تلقائي'],
+      'ready.reco': ['Recommended', 'Recommandé', 'Recomendado', 'موصى به'],
+      'ready.key': ['Use another provider, with my key', 'Utiliser un autre fournisseur, avec ma clé', 'Usar otro proveedor, con mi clave', 'استخدام مزوّد آخر بمفتاحي'],
+      'apps.g.mail': ['E-mail', 'E-mail', 'Correo', 'البريد'],
+      'apps.g.cal': ['Calendar', 'Agenda', 'Agenda', 'التقويم'],
+      'apps.g.field': ['For your work: {name}', 'Pour ton métier : {name}', 'Para tu trabajo: {name}', 'لعملك: {name}'],
+      'apps.sub.gmail': ['Your e-mails', 'Tes e-mails', 'Tus correos', 'بريدك'],
+      'apps.sub.outlook': ['Microsoft mail and calendar', 'E-mails et agenda Microsoft', 'Correo y agenda de Microsoft', 'بريد وتقويم Microsoft'],
+      'apps.sub.googlecalendar': ['Your calendar', 'Ton agenda', 'Tu agenda', 'تقويمك'],
+      'apps.sub.calendly': ['Your bookings', 'Tes prises de rendez-vous', 'Tus citas', 'مواعيدك'],
+      'apps.via': ['Google or Microsoft will ask you to allow Composio, the service Kybernos uses to connect your apps. Kaby asks before sending anything.', 'Google ou Microsoft te demandera d’autoriser Composio, le service que Kybernos utilise pour relier tes apps. Kaby demande avant d’envoyer quoi que ce soit.', 'Google o Microsoft te pedirá que autorices a Composio, el servicio que Kybernos usa para conectar tus apps. Kaby pregunta antes de enviar nada.', 'ستطلب منك Google أو Microsoft السماح لـ Composio، الخدمة التي يستخدمها Kybernos لربط تطبيقاتك. يسأل Kaby قبل إرسال أي شيء.'],
+      'apps.none': ['Continue without apps', 'Continuer sans apps', 'Continuar sin apps', 'متابعة دون تطبيقات'],
+      'apps.n': ['Continue ({n})', 'Continuer ({n})', 'Continuar ({n})', 'متابعة ({n})'],
+      'notify.say': ['I keep going when you step away: long tasks and automations.', 'Je continue quand tu t’éloignes : tâches longues et automatisations.', 'Sigo cuando te alejas: tareas largas y automatizaciones.', 'أواصل العمل حين تبتعد: المهام الطويلة والأتمتة.'],
+      'notify.q': ['Shall I tell you when something is ready?', 'Je te préviens quand quelque chose est prêt ?', '¿Te aviso cuando algo esté listo?', 'هل أنبّهك حين يجهز شيء؟'],
+      'notify.sample': ['Your summary of the week is ready.', 'Ton résumé de la semaine est prêt.', 'Tu resumen de la semana está listo.', 'ملخص أسبوعك جاهز.'],
+      'notify.now': ['now', 'maintenant', 'ahora', 'الآن'],
+      'notify.note': ['You can change it any time in your browser’s settings.', 'Modifiable à tout moment dans les réglages du navigateur.', 'Puedes cambiarlo cuando quieras en los ajustes del navegador.', 'يمكنك تغييره متى شئت من إعدادات المتصفح.'],
       'about.t': ['Tell Kaby about you', 'Parle de toi à Kaby', 'Cuéntale a Kaby sobre ti', 'أخبر Kaby عنك'],
       'about.s': ['All optional.', 'Tout est facultatif.', 'Todo es opcional.', 'كل ذلك اختياري.'],
       'about.site': ['Your website', 'Ton site web', 'Tu sitio web', 'موقعك الإلكتروني'],
@@ -42470,6 +42575,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (typeof extra.profile === 'string' && extra.profile !== '') parts.push(kbObText(lang, 'mem.profile', { v: extra.profile }))
         if (typeof extra.words === 'string' && extra.words !== '') parts.push(kbObText(lang, 'mem.words', { v: extra.words }))
         if (KB_OB_PRESETS.indexOf(extra.agents) >= 0) parts.push(kbObText(lang, 'mem.agents.' + extra.agents))
+        if (extra.audience === 'team') parts.push(kbObText(lang, 'mem.team'))
       }
       return parts.length > 0 ? parts.join(' ') : null
     }
@@ -42647,6 +42753,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /** What a tap installs: the rows that are on and not already there. */
     const kbObKitTodo = (rows, off) => rows.filter((r) => r.done !== true && !(off !== null && off !== undefined && off.has(r.key)))
+    /**
+     * What the first run adds without showing it (owner, 2026-12-03): the field's skills and its agent team, which do nothing on their own and come off in
+     * Settings. Never an automation: it would spend on its own, so Kaby offers it in the chat, switched off until the person says yes.
+     */
+    const kbObQuietTodo = (rows) => rows.filter((r) => r.done !== true && r.kind !== 'auto')
+    /** Up to `max` first requests to offer under the free field: the person's own words, then the starters of their goals, then of the field's other goals. Each once. */
+    const kbObTaskIdeas = (lang, pack, goalIds, ownWords, max) => {
+      const out = []
+      const push = (t) => { const v = typeof t === 'string' ? t.trim() : ''; if (v !== '' && out.indexOf(v) < 0) out.push(v) }
+      push(ownWords)
+      const goals = pack !== null && pack !== undefined && Array.isArray(pack.goals) ? pack.goals : []
+      for (const g of kbObGoalsOf(pack, goalIds)) push(kbObPackText(lang, g.starter))
+      for (const g of goals) push(kbObPackText(lang, g.starter))
+      return out.slice(0, typeof max === 'number' ? max : 3)
+    }
     /** Whether a chat has answered: one finished assistant step (`finalNode` is there) holding some text. Read from the chat's nodes (`c.nodes.valuesCache`). */
     const kbObAnswered = (nodes) => Array.isArray(nodes) && nodes.some((n) => n !== null && typeof n === 'object' && n.kind === 'assistant-step' && n.data !== null && typeof n.data === 'object' && n.data.finalNode !== undefined && n.data.finalNode !== null
       && Array.isArray(n.data.blocks) && n.data.blocks.some((b) => b !== null && typeof b === 'object' && b.kind === 'text' && typeof b.text === 'string' && b.text.trim() !== ''))
@@ -42655,12 +42776,41 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     const kbObAfterRead = (storage) => {
       try {
         const v = JSON.parse(storage.getItem(KB_OB_AFTER))
-        return v !== null && typeof v === 'object' && typeof v.sid === 'string' && (v.step === 'about' || v.step === 'plan') ? v : null
+        return v !== null && typeof v === 'object' && typeof v.sid === 'string' && (v.step === 'auto' || v.step === 'about' || v.step === 'plan') ? v : null
       } catch (e) { return null }
     }
     const kbObAfterWrite = (storage, value) => { try { if (value === null) storage.removeItem(KB_OB_AFTER); else storage.setItem(KB_OB_AFTER, JSON.stringify(value)) } catch (e) { /* no storage: the cards are skipped */ } }
     /** The card after « about » (or null when nothing follows): the plan is offered once, only with an account, never in the phone app. */
-    const kbObAfterNext = (value, phone) => (value !== null && value.step === 'about' && value.account === true && phone !== true ? { ...value, step: 'plan' } : null)
+    const kbObAfterNext = (value, phone) => {
+      if (value !== null && value.step === 'auto') return { ...value, step: 'about', auto: null }
+      return value !== null && value.step === 'about' && value.account === true && phone !== true ? { ...value, step: 'plan' } : null
+    }
+    /** The automation offered after the first answer: the kit's first one not made yet, off until the person says yes (owner, 2026-12-03). */
+    const kbObAutoOffer = (item, lang) => {
+      if (item === null || item === undefined || typeof item.cron !== 'string') return null
+      const name = kbObPackText(lang, item.name)
+      const prompt = kbObPackText(lang, item.prompt)
+      return typeof name === 'string' && name !== '' && typeof prompt === 'string' && prompt !== '' ? { name: name, prompt: prompt, cron: item.cron } : null
+    }
+    /** The skills a chat used, from its tool calls (`skill`, with `name`): at most three, each once, the failed calls left out. Pure. */
+    const kbObSkillsUsed = (nodes) => {
+      const out = []
+      if (!Array.isArray(nodes)) return out
+      const visit = (b) => {
+        if (b === null || typeof b !== 'object') return
+        const head = typeof b.name === 'string' ? { name: b.name, args: b.argsRaw } : (b.call !== null && typeof b.call === 'object' ? { name: b.call.name, args: b.call.argsRaw } : null)
+        if (head !== null && String(head.name).toLowerCase() === 'skill' && b.isError !== true) {
+          let a = null
+          try { a = JSON.parse(head.args) } catch (e) { a = null }
+          const n = a !== null && typeof a === 'object' ? (typeof a.name === 'string' ? a.name : (typeof a.skill === 'string' ? a.skill : '')) : ''
+          const clean = n.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60)
+          if (clean !== '' && out.indexOf(clean) < 0 && out.length < 3) out.push(clean)
+        }
+        if (Array.isArray(b.subCalls)) for (const c of b.subCalls) visit(c)
+      }
+      for (const n of nodes) if (n !== null && typeof n === 'object' && n.kind === 'tool-call' && n.data !== null && typeof n.data === 'object') visit(n.data.root)
+      return out
+    }
     // KB-OB-CORE-END
 
     // KB-OB-UI-BEGIN
@@ -42668,10 +42818,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // tap to change. Nothing is installed before the tap on the first task (or « Continue »). Every look lives in KB_OB_CSS (`kb-ob-`), no
     // inline style; the colour of a field comes from its pack through one generated rule per pack (kbObAccentCss).
     const KB_OB_SVG_NS = 'http://www.w3.org/2000/svg'
-    const KB_OB_SPLASH_MS = 1200
     const KB_OB_PACE_MS = 420
     /** Line icons on a 24 grid; the two solid marks are listed in KB_OB_SOLID. */
     const KB_OB_IC = {
+      bug: 'M8 9h8v6a4 4 0 0 1-8 0zM9 9V7a3 3 0 0 1 6 0v2M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
+      zap: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z', clock: 'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', monitor: 'M2 3h20v14H2zM8 21h8M12 17v4',
+      shield: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
       chevron: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7.5', pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
       gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1-3-3-3.5-4.5-2.5S9 7 12 7zm0 0c1-3 3-3.5 4.5-2.5S15 7 12 7z',
       key: 'M15 4a5 5 0 1 1-4.6 7L4 17.5V20h3.5v-2.5H10V15h2l.4-1A5 5 0 0 1 15 4zM16 8h.01', cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
@@ -42813,12 +42965,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
+        audience: null, online: false, onlineBusy: false, onlineNote: null, listMode: false, notifyAnswered: false, signedCard: false, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
         mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
       let root = null
       let finished = false
-      const timers = { poll: null, job: null, pace: null, splash: null, copy: null }
+      const timers = { poll: null, job: null, pace: null, splash: null, copy: null, apps: null }
       let keyHandler = null
       let faceHandler = null
       const stop = (name) => { if (timers[name] !== null) { win.clearTimeout(timers[name]); timers[name] = null } }
@@ -42869,6 +43022,27 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '') onSubmit(v) })
         return add(f, input, go)
       }
+      /** A multi-line field and its button: the first request, written as the person would say it. Enter sends, Shift+Enter makes a new line. */
+      const composer = (prop, label, placeholder, submitLabel, onSubmit, max, opts) => {
+        const ready = opts !== undefined && typeof opts.ready === 'function' ? opts.ready : () => S.installed !== null
+        const f = h('form', 'kb-ob-composer')
+        const input = h('textarea', 'kb-ob-input kb-ob-area')
+        input.rows = 3
+        input.value = S[prop]
+        input.maxLength = max
+        input.placeholder = placeholder
+        input.setAttribute('aria-label', label)
+        input.setAttribute('data-ob-first', prop)
+        const go = h('button', 'kb-ob-btn kb-ob-primary')
+        go.type = 'submit'
+        go.appendChild(h('span', '', submitLabel))
+        go.setAttribute('data-ob-first', opts !== undefined && typeof opts.id === 'string' ? opts.id : 'send')
+        go.disabled = S[prop].trim() === '' || !ready()
+        input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || !ready() })
+        input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!go.disabled) f.requestSubmit ? f.requestSubmit() : go.click() } })
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && ready()) onSubmit(v) })
+        return add(f, input, opts !== undefined && opts.middle ? opts.middle : null, add(h('div', 'kb-ob-send'), go, opts !== undefined && opts.beside ? opts.beside : null))
+      }
       const checkbox = (label, checked, onChange) => {
         const l = h('label', 'kb-ob-check')
         const c = h('input', '')
@@ -42907,18 +43081,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldName = () => (S.customField !== '' ? S.customField : (pack() !== null ? P(pack().name) : ''))
       const goalName = () => (S.customGoal !== '' ? S.customGoal : kbObGoalsOf(pack(), S.goals).map((g) => P(g.title)).join(', '))
       const canAnswer = () => kbObCanAnswer(S)
+      /** With a model, the person describes their work first; the list of fields is one tap away (the approved mockup, 2026-12-04). */
+      const describing = () => canAnswer() && (S.describe === true || !S.listMode)
 
       /* ── moving through the conversation ── */
       const current = () => (S.history.length > 0 ? S.history[S.history.length - 1] : null)
       const advance = (turn) => {
         S.view = null
         if (current() !== turn) S.history.push(turn)
+        if (turn === 'field' || turn === 'goal') loadApps()
         if (S.standalone || reduced()) { render(true); if (turn === 'kit') kitLoad(); return }
         S.typing = true
         render(false)
         later('pace', () => { S.typing = false; render(true); if (turn === 'kit') kitLoad() }, KB_OB_PACE_MS)
       }
-      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : 'kit'))
+      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : (!S.appsAnswered && appsWorth() ? 'apps' : (!S.notifyAnswered && notifyWorth() ? 'notify' : 'kit'))))
+      /** The account's card is on screen: a key added from it comes back to it. */
+      const keyAside = () => current() === 'signin' && S.signedCard === true
       const show = (view) => { stop('poll'); S.view = view; S.siNote = null; render(true) }
       /** A reply pill tapped: the conversation goes back to that question, and what came after it is asked again. */
       const editTurn = (turn) => {
@@ -42931,7 +43110,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.typing = false
         S.view = null
         if (turn === 'signin' || turn === 'field') { S.fieldAnswered = false; S.ownField = false }
-        if (turn !== 'kit') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
+        if (turn !== 'kit') S.notifyAnswered = false
+        if (turn !== 'kit' && turn !== 'notify') { S.appsAnswered = false; stop('apps') }
+        if (turn !== 'kit' && turn !== 'apps' && turn !== 'notify') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
         S.failed = []; S.added = false; S.off = new Set()
         render(true)
       }
@@ -42966,6 +43147,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const turn = current()
         // From the kit (« this chat can't answer yet »): stay there.
         if (turn === 'kit') { render(true); return }
+        // Signed in to the account: its card says so, with the way to another provider, before the next question.
+        if (model === 'cloud' && turn === 'signin') { S.signedCard = true; render(true); return }
         next()
       }
       // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
@@ -43034,6 +43217,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (r === null || r === undefined || r.ok !== true) { S.keyMsg = 'fail'; render(false); return }
         const provider = S.provider
         S.keyDraft = ''; S.keyMsg = null
+        if (keyAside()) { if (S.keysAdded.indexOf(provName(provider)) < 0) S.keysAdded.push(provName(provider)); show(null); return }
         await autoSelect(provider)
         if (root === null) return
         connected('key', T('conn.key', { name: provName(provider) }))
@@ -43148,8 +43332,55 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         } else id = kbObDomainFromText(S.packs, words)
         if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.ownField = false; render(true) } else pickField('general', words)
       }
+      // « Something else », with a model: the person describes their work in a few sentences; Kaby says back what it understood and the
+      // closest field, and the person confirms (owner, 2026-12-03). Without a summary it falls back to the offer of a field.
+      const describe = async (words) => {
+        S.customField = Array.from(words).slice(0, 60).join('')
+        const at = S.history.length
+        const r = await think({ about: words })
+        if (root === null || S.history.length !== at || current() !== 'field') return
+        if (r !== null && typeof r.summary === 'string' && r.summary !== '') { S.suggestion = r; S.understood = { field: r.field, summary: r.summary, label: typeof r.label === 'string' && r.label !== '' ? r.label : S.customField }; S.describe = false; render(true); return }
+        if (r !== null) S.suggestion = r
+        const id = r !== null ? r.field : null
+        if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.describe = false; render(true) } else pickField('general', S.customField)
+      }
+      const understoodYes = () => { const u = S.understood; S.understood = null; pickField(kbObPackOf(S.packs, u.field) !== null ? u.field : 'general', u.label) }
+      const understoodNo = () => { S.understood = null; S.describe = true; render(true) }
+      // A work address (the account's, or the one typed at the sign-in): Kaby reads what is public about it and fills the next steps in; the
+      // person confirms, corrects or turns it down. A personal mailbox, or nothing found, asks the person instead.
+      const lookAddress = () => (typeof S.accountEmail === 'string' && S.accountEmail.indexOf('@') > 0 ? S.accountEmail : (S.mailDraft.indexOf('@') > 0 ? S.mailDraft.trim() : ''))
+      const lookUp = async () => {
+        const email = lookAddress()
+        S.lookDomain = email.split('@').pop().toLowerCase()
+        const at = S.history.length
+        const r = await call('/kybernos/onboarding/lookup', 'POST', { email: email, lang: S.lang })
+        if (root === null || S.history.length !== at || current() !== 'field' || S.lookup !== 'wait') return
+        if (r !== null && r.ok === true && typeof r.org === 'string' && r.org !== '') { S.lookup = r; render(true); return }
+        S.lookup = 'done'
+        const code = r !== null && typeof r.error === 'string' ? r.error : ''
+        if (code === 'personal' || code === 'nothing-found') { S.describe = true; S.lookMiss = code === 'nothing-found' }
+        render(true)
+      }
+      const lookSentence = (r) => [[r.name, r.role].filter((x) => typeof x === 'string' && x !== '').join(', '), r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const lookYes = () => {
+        const r = S.lookup
+        S.lookup = 'done'
+        // What the person confirmed is kept as « about you » (the same answer as « Tell Kaby about you »), nothing more.
+        Promise.resolve(env.post({ action: 'about', about: { site: S.lookDomain, words: lookSentence(r) } })).catch(() => null)
+        S.suggestion = { field: r.field, goals: Array.isArray(r.goals) ? r.goals : [], task: typeof r.task === 'string' ? r.task : null }
+        const id = typeof r.field === 'string' && kbObPackOf(S.packs, r.field) !== null ? r.field : 'general'
+        pickField(id, typeof r.label === 'string' && r.label !== '' ? r.label : r.org)
+      }
+      const lookFix = () => { const r = S.lookup; S.lookup = 'done'; S.aboutDraft = lookSentence(r); S.describe = true; render(true) }
+      const lookNo = () => { S.lookup = 'done'; S.aboutDraft = ''; S.describe = true; render(true) }
       const pickGoal = (id) => {
-        S.goals = [id]; S.customGoal = ''; S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
+        S.goals = S.goals.indexOf(id) >= 0 ? S.goals.filter((g) => g !== id) : S.goals.concat([id])
+        S.customGoal = ''
+        render(false)
+      }
+      const goalsDone = () => {
+        if (S.goals.length === 0) return
+        S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
         S.task = kbObStarterOf(S.lang, pack(), S.goals, '')
         next()
       }
@@ -43207,16 +43438,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         else if (row.kind === 'team') S.installed.teams.push(row.item.id)
         else S.installed.autos.push(P(row.item.name))
       }
-      /** Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on). */
-      const install = async (list, then) => {
+      /**
+       * Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on).
+       * `quiet` (the first run's kit, added without a word): no count on screen, and what fails is left out for the Skills page instead of stopping the run.
+       */
+      const install = async (list, then, quiet) => {
         const failed = []
         for (let i = 0; i < list.length; i += 1) {
-          S.progress = { i: i + 1, n: list.length }
-          render(false)
+          if (quiet !== true) { S.progress = { i: i + 1, n: list.length }; render(false) }
           if (await installOne(list[i])) remember(list[i]); else failed.push(list[i])
           if (root === null) return
         }
         S.progress = null
+        if (quiet === true) { then(); return }
         S.failed = failed
         S.pending = then
         if (failed.length === 0) { then(); return }
@@ -43230,9 +43464,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.installed === null) return
         install(kbObKitTodo(rows(), S.off), then)
       }
+      /** The kit added without a word: what fails is left out (it can be added later from the Skills page), and the run goes on. */
+      const quietKit = async (then) => {
+        if (S.progress !== null || S.busy || finished || S.installed === null) return
+        S.opening = true
+        render(false)
+        install(kbObQuietTodo(rows()), () => { S.opening = false; then() }, true)
+      }
       const memoryWrite = async () => {
         if (!(S.model === 'cloud' || S.ready === 'cloud')) return
-        const text = kbObMemoryText(S.lang, fieldName(), kbObGoalsOf(pack(), S.goals).map((g) => P(g.name)).concat(S.customGoal !== '' ? [S.customGoal] : []), S.mode, { agents: S.agents })
+        const text = kbObMemoryText(S.lang, fieldName(), kbObGoalsOf(pack(), S.goals).map((g) => P(g.name)).concat(S.customGoal !== '' ? [S.customGoal] : []), S.mode, { agents: S.agents, audience: S.audience })
         if (text === null) return
         let r = null
         if (S.memoryId !== null) r = await call('/kybernos-cloud/memory/update', 'POST', { id: S.memoryId, content: text })
@@ -43259,7 +43500,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           goals: S.fieldAnswered ? S.goals : (Array.isArray(saved.goals) ? saved.goals : []),
           customGoals: S.fieldAnswered ? (S.customGoal !== '' ? [S.customGoal] : []) : (Array.isArray(saved.customGoals) ? saved.customGoals : []),
           customField: S.fieldAnswered ? (S.customField !== '' ? S.customField : null) : (typeof saved.customField === 'string' ? saved.customField : null),
-          uiMode: S.mode, model: S.model !== null ? S.model : (S.ready !== null ? S.ready : 'later'), lang: S.lang, memoryId: S.memoryId, theme: S.theme, agents: S.agents,
+          uiMode: S.mode, audience: S.audience, model: S.model !== null ? S.model : (S.ready !== null ? S.ready : 'later'), lang: S.lang, memoryId: S.memoryId, theme: S.theme, agents: S.agents,
         }
       }
       const reloadDomain = (posted) => {
@@ -43284,13 +43525,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         await starterModel()
         await reloadDomain(env.post(completeBody()))
         const account = S.model === 'cloud' || S.ready === 'cloud'
-        const after = { lang: S.lang, field: S.field, account: account }
+        const autoRow = S.installed !== null ? rows().find((r) => r.kind === 'auto' && r.done !== true) : undefined
+        const after = { lang: S.lang, field: S.field, account: account, auto: autoRow !== undefined ? kbObAutoOffer(autoRow.item, S.lang) : null }
         const picked = S.picked
         close()
         if (typeof task === 'string' && task !== '' && typeof win.__KB_SEND__ === 'function') {
           win.__KB_SEND__(task, (sid) => {
             if (typeof sid !== 'string' || sid === '') return
-            kbObAfterWrite(win.localStorage, { sid: sid, step: 'about', ...after })
+            kbObAfterWrite(win.localStorage, { sid: sid, step: after.auto !== null ? 'auto' : 'about', ...after })
             try { win.dispatchEvent(new win.CustomEvent('kb-ob-after')) } catch (e) { /* no events */ }
           }, picked)
         } else if (typeof draft === 'string' && typeof win.__KB_ASK__ === 'function') win.__KB_ASK__(draft)
@@ -43442,7 +43684,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const known = KB_OB_PROVIDERS.find((p) => p.id === S.provider)
           const where = known !== undefined && known.host !== null ? 'https://' + known.host + known.path : webUrl(S.provDoc)
           const ways = add(h('div', 'kb-ob-links'), where !== null ? ext(T('key.where'), where) : null,
-            current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other')))
+            keyAside() ? link(T('cancel'), () => show(null)) : (current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other'))))
           if (modelsSeam() === null) return add(box, primary(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), ways)
           const f = h('form', 'kb-ob-inline')
           const input = h('input', 'kb-ob-input')
@@ -43491,7 +43733,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           }
           input.addEventListener('input', () => { S.provQuery = input.value; fill() })
           fill()
-          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), link(T('si.other'), () => show('other')))
+          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), keyAside() ? link(T('cancel'), () => show('key')) : link(T('si.other'), () => show('other')))
         }
         if (S.view === 'local') {
           add(box, h('p', 'kb-ob-lead', T('loc.t')), note(T('loc.s')))
@@ -43541,6 +43783,32 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
+        if (S.lookup === null && S.fieldAnswered !== true && canAnswer() && lookAddress() !== '') { S.lookup = 'wait'; Promise.resolve().then(lookUp) }
+        if (S.lookup === 'wait') return add(box, waiting(T('look.wait', { domain: S.lookDomain || lookAddress().split('@').pop() })))
+        if (S.lookup !== null && typeof S.lookup === 'object') {
+          const r = S.lookup
+          const card = h('section', 'kb-ob-found')
+          const row = (k, v) => (typeof v === 'string' && v !== '' ? add(h('div', 'kb-ob-found-row'), h('span', '', T(k)), h('b', '', v)) : null)
+          add(card, row('look.name', r.name), row('look.role', r.role), row('look.org', [r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(', ')), row('look.field', r.label))
+          const hosts = (Array.isArray(r.sources) ? r.sources : []).map((u) => { try { return new URL(u).hostname } catch (e) { return '' } }).filter((x, i, a) => x !== '' && a.indexOf(x) === i)
+          if (hosts.length > 0) add(card, note(T('look.src', { list: hosts.join(', ') })))
+          const yes = primary(T('look.ok'), lookYes)
+          yes.setAttribute('data-ob-first', 'lookup-ok')
+          const fix = second(T('look.fix'), lookFix)
+          fix.setAttribute('data-ob-first', 'lookup-fix')
+          const no = button('kb-ob-link', T('look.no'), lookNo)
+          no.setAttribute('data-ob-first', 'lookup-no')
+          return add(box, card, add(h('div', 'kb-ob-chips'), yes, fix, no))
+        }
+        if (S.understood !== null) {
+          add(box, h('p', 'kb-ob-lead', S.understood.summary))
+          const yes = primary(T('desc.yes'), understoodYes)
+          yes.setAttribute('data-ob-first', 'about-yes')
+          const no = second(T('desc.no'), understoodNo)
+          no.setAttribute('data-ob-first', 'about-no')
+          return add(box, add(h('div', 'kb-ob-chips'), yes, no))
+        }
+        // A field the model offered (it said no summary) comes before the description, which is otherwise always there with a model.
         if (S.offer !== null && S.offer !== undefined) {
           const p = kbObPackOf(S.packs, S.offer)
           add(box, h('p', 'kb-ob-lead', T('offer.t', { name: P(p.name) })))
@@ -43549,29 +43817,62 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           use.setAttribute('data-ob-first', 'offer')
           return add(box, use, second(T('offer.keep'), () => pickField('general', S.customField)))
         }
+        if (describing()) {
+          const toList = button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.listMode = true; S.lookMiss = false; render(true) })
+          toList.setAttribute('data-ob-list', '')
+          return add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send', beside: toList }))
+        }
         const grid = h('div', 'kb-ob-fields')
         for (const p of S.packs) add(grid, fieldCard(p))
         add(box, grid)
         // one « Skip » a screen: the header's (below), the same place on every question
-        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) })))
+        // « Write my answer »: with a model, a description Kaby says back (above); without one, a few words the packs' keywords may match.
+        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { if (canAnswer()) S.describe = true; else S.ownField = !S.ownField; render(true) })))
         if (S.ownField) add(box, inline('fieldDraft', T('field.own'), T('field.own.ph'), T('cont'), ownField, 60))
         return box
       }
       const goalChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
+        // « Who is it for? » first, a tap (owner, 2026-12-03); the goals come under its answer. A kit asked from the Theme page skips it.
+        if (!S.kitOnly) {
+          if (S.audience === null) {
+            const who = h('div', 'kb-ob-chips kb-ob-who-for')
+            who.setAttribute('role', 'group')
+            who.setAttribute('aria-label', T('who.t'))
+            for (const k of ['me', 'team']) {
+              const c = button('kb-ob-chip', T('who.' + k), () => { S.audience = k; render(true) })
+              c.setAttribute('data-ob-who', k)
+              if (k === 'me') c.setAttribute('data-ob-first', 'who')
+              add(who, c)
+            }
+            return add(box, who)
+          }
+          const said = button('kb-ob-reply', T('who.' + S.audience), () => { S.audience = null; S.goals = []; render(true) })
+          said.setAttribute('title', T('edit'))
+          add(box, add(h('div', 'kb-ob-mine kb-ob-out'), said))
+          add(box, sayRow((S.audience === 'team' ? [[null, T('who.team.s')]] : []).concat([[T('goal.t'), T('goal.many')]])))
+        }
         const chips = h('div', 'kb-ob-chips')
         const p = pack() || kbObPackOf(S.packs, 'general')
         const suggested = S.suggestion !== null && S.suggestion.field === (p !== null ? p.id : null) ? S.suggestion.goals : []
         const goals = p !== null ? p.goals.slice().sort((a, b) => (suggested.indexOf(b.id) >= 0 ? 1 : 0) - (suggested.indexOf(a.id) >= 0 ? 1 : 0)) : []
         for (const g of goals) {
+          const on = S.goals.indexOf(g.id) >= 0
           const c = button('kb-ob-chip kb-ob-goal', P(g.title), () => pickGoal(g.id))
+          c.setAttribute('aria-pressed', on ? 'true' : 'false')
+          c.setAttribute('data-ob-keep', 'goal-' + g.id)
+          c.insertBefore(h('span', 'kb-ob-ck', on ? '\u2713' : ''), c.firstChild)
           if (suggested.indexOf(g.id) >= 0) { c.classList.add('kb-ob-suggested'); c.appendChild(h('small', '', T('goal.suggested'))) }
           add(chips, c)
         }
-        add(chips, own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) }))
+        const mine = own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) })
+        mine.setAttribute('aria-pressed', S.ownGoal ? 'true' : 'false')
+        add(chips, mine)
         add(box, chips)
         if (S.ownGoal) add(box, inline('goalDraft', T('goal.own'), T('goal.own.ph'), T('cont'), ownGoal, 60))
+        // On its own (the Theme page's kit) there is no foot: « Continue » sits under the goals.
+        if (S.standalone) { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; add(box, go) }
         return box
       }
       const kitCard = () => {
@@ -43619,7 +43920,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const kitChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
-        add(box, kitCard())
+        if (S.kitOnly) add(box, kitCard())
         if (S.opening === true) return add(box, waiting(T('opening')))
         if (S.progress !== null) { const w = waiting(T('kit.adding', { i: S.progress.i, n: S.progress.n })); return add(box, w) }
         if (S.failed.length > 0) {
@@ -43640,23 +43941,177 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (S.view !== null) return add(box, modelView())
           add(box, h('p', 'kb-ob-lead', T('nomodel.t')))
           if (S.hasCloud) add(box, primary(T('nomodel.signin'), () => show('signin'), 'account'))
-          const cont = second(T('cont'), () => withKit(() => finalize(null, '')))
+          const cont = second(T('cont'), () => quietKit(() => finalize(null, '')))
           cont.disabled = loading
           return add(box, add(h('div', 'kb-ob-pair'), link(T('nomodel.other'), () => show('other')), cont))
         }
-        const task = S.task !== '' ? S.task : kbObStarterOf(S.lang, kitPack(), kitGoals(), '')
-        if (task !== '') {
-          const go = primary(T('kit.run'), () => withKit(() => finalize(task, null)))
-          go.setAttribute('data-ob-first', 'run')
-          go.disabled = loading
-          add(box, add(h('div', 'kb-ob-task'), h('p', '', task), go))
+        // The first request is the person's own words; the ideas only fill the field. The field's skills and team are added at the send, without a word.
+        // The ideas sit between the field and « Send », as in the mockup; going on without a request is the foot's « Not now ».
+        const ideas = kbObTaskIdeas(S.lang, kitPack(), kitGoals(), S.task, 3)
+        let chips = null
+        if (ideas.length > 0) {
+          chips = h('div', 'kb-ob-chips kb-ob-ideas')
+          chips.setAttribute('aria-label', T('task.ideas'))
+          for (const idea of ideas) {
+            const c = button('kb-ob-chip', idea, () => {
+              S.taskDraft = idea
+              render(false)
+              const field = root !== null ? root.querySelector('[data-ob-first="taskDraft"]') : null
+              if (field !== null) { try { field.focus(); field.setSelectionRange(idea.length, idea.length) } catch (e) { /* not focusable */ } }
+            })
+            c.setAttribute('data-ob-idea', '')
+            add(chips, c)
+          }
         }
-        const line = add(h('div', 'kb-ob-chips'), own(T('kit.other'), () => { S.ownTask = !S.ownTask; render(true) }))
-        const cont = button('kb-ob-chip', T('cont'), () => withKit(() => finalize(null, '')))
-        cont.disabled = loading
-        add(box, add(line, cont))
-        if (S.ownTask) add(box, inline('taskDraft', T('kit.other'), T('kit.other.ph'), T('kit.run'), (v) => withKit(() => finalize(v, null)), 400))
-        return box
+        return add(box, composer('taskDraft', T('kit.other'), T('task.ph'), T('send'), (v) => quietKit(() => finalize(v, null)), 2000, { middle: chips }))
+      }
+
+      /* ── the tools: apps to connect, another provider, notifications ── */
+      // Mail and calendar first; only apps the server's catalogue lists and that need no key typed here.
+      const KB_OB_APPS = ['gmail', 'outlook', 'googlecalendar', 'calendly']
+      const notifyAsk = () => { try { return typeof win.Notification === 'function' && win.Notification.permission === 'default' } catch (e) { return false } }
+      const appOf = (slug) => { const a = S.apps.cat.get(slug); return { slug: slug, name: typeof a.name === 'string' ? a.name : slug, logo: a.logo === true } }
+      /** The field's own apps (its goals' connectors, the ticked goals first), those the server's catalogue lists, mail and calendar left out. */
+      const fieldApps = () => {
+        const p = pack()
+        if (p === null || S.apps === null || S.apps === false) return []
+        return kbObFieldConnectors(p, S.goals, S.lang, 12).map((x) => x.app).filter((slug, i, all) => KB_OB_APPS.indexOf(slug) < 0 && S.apps.cat.has(slug) && all.indexOf(slug) === i).slice(0, 6).map(appOf)
+      }
+      const baseApps = () => (S.apps !== null && S.apps !== false ? KB_OB_APPS.filter((slug) => S.apps.cat.has(slug)).map(appOf) : [])
+      const appsList = () => baseApps().concat(fieldApps())
+      /** The step is asked only when the server offers an app to connect; notifications are a step of their own. */
+      const appsWorth = () => !S.kitOnly && !S.standalone && appsList().length > 0
+      const notifyWorth = () => !S.kitOnly && !S.standalone && (notifyAsk() || S.notify !== null)
+      /** What the account's server offers: read once, after sign-in. Nothing is asked when the server does not offer connected apps. */
+      const loadApps = async () => {
+        if (S.apps !== null || !S.hasCloud) return
+        S.apps = false
+        const [cat, mine] = await Promise.all([call('/kybernos-cloud/connections/apps'), call('/kybernos-cloud/connections')])
+        if (root === null) return
+        if (cat === null || cat.offered !== true || cat.connected !== true || !Array.isArray(cat.apps) || mine === null || mine.offered !== true || mine.connected !== true) return
+        const bySlug = new Map(cat.apps.filter((a) => a !== null && typeof a === 'object' && typeof a.slug === 'string' && a.needsApiKey !== true).map((a) => [a.slug, a]))
+        for (const c of Array.isArray(mine.connections) ? mine.connections : []) {
+          if (c !== null && typeof c === 'object' && c.status === 'active' && bySlug.has(c.toolkit)) S.appState[c.toolkit] = { state: 'active' }
+        }
+        S.apps = { cat: bySlug, entitled: mine.entitled !== false }
+        if (current() === 'apps' || (current() === 'goal' && !S.goalAnswered)) render(false)
+      }
+      const appName = (slug) => { const a = appsList().find((x) => x.slug === slug); return a !== undefined ? a.name : slug }
+      const appsReply = () => {
+        const done = appsList().filter((a) => S.appState[a.slug] !== undefined && S.appState[a.slug].state === 'active').map((a) => a.name).concat(S.keysAdded)
+        return done.length > 0 ? done.join(', ') : T('apps.skip')
+      }
+      /** One app connected: the server starts it, the page it names opens in a new tab, and the state is asked again every 5 s for 5 minutes. */
+      const linkApp = async (slug) => {
+        S.appState[slug] = { state: 'linking' }
+        render(false)
+        const r = await call('/kybernos-cloud/connections/link', 'POST', { toolkit: slug })
+        if (root === null || current() !== 'apps') return
+        if (r === null || r.ok !== true || r.connection === null || typeof r.connection !== 'object' || typeof r.connection.id !== 'string') {
+          const why = r !== null && r.error === 'connection_limit' ? (r.entitled === false ? 'plan' : 'limit') : 'failed'
+          if (why === 'plan') S.apps.entitled = false
+          S.appState[slug] = { state: why }
+          render(false)
+          return
+        }
+        const url = webUrl(r.redirectUrl)
+        S.appState[slug] = { state: r.connection.status === 'active' ? 'active' : 'pending', id: r.connection.id, url: url, until: Date.now() + 300000 }
+        if (url !== null && S.appState[slug].state === 'pending') { try { win.open(url, '_blank', 'noopener,noreferrer') } catch (e) { /* the card keeps a button that opens it */ } }
+        render(false)
+        pollApps()
+      }
+      const pollApps = () => {
+        const waiting = Object.keys(S.appState).filter((k) => S.appState[k].state === 'pending')
+        if (waiting.length === 0) return
+        later('apps', async () => {
+          for (const slug of waiting) {
+            const st = S.appState[slug]
+            if (st === undefined || st.state !== 'pending') continue
+            const r = await call('/kybernos-cloud/connections/item?id=' + encodeURIComponent(st.id))
+            if (root === null || current() !== 'apps') return
+            const status = r !== null && r.ok === true && r.connection !== null && typeof r.connection === 'object' ? r.connection.status : null
+            if (status === 'active') S.appState[slug] = { state: 'active' }
+            else if (status === 'failed' || status === 'expired' || status === 'disabled' || Date.now() > st.until) S.appState[slug] = { state: 'failed' }
+          }
+          render(false)
+          pollApps()
+        }, 5000)
+      }
+      const turnOnNotify = async () => {
+        let said = 'default'
+        try { said = await win.Notification.requestPermission() } catch (e) { said = 'denied' }
+        if (root === null) return
+        S.notify = said === 'granted' ? 'on' : 'no'
+        render(false)
+      }
+      const notifyDone = () => { S.notifyAnswered = true; next() }
+      const appsDone = () => { stop('apps'); S.appsAnswered = true; next() }
+      const appsOn = () => appsList().filter((a) => S.appState[a.slug] !== undefined && S.appState[a.slug].state === 'active').length
+      const appRow = (a) => {
+        const st = S.appState[a.slug] || { state: 'none' }
+        const card = h('div', 'kb-ob-app')
+        card.setAttribute('data-ob-app', a.slug)
+        card.setAttribute('data-state', st.state)
+        const logo = h('span', 'kb-ob-app-logo', a.name.slice(0, 1).toUpperCase())
+        if (a.logo) {
+          const img = h('img', '')
+          img.alt = ''
+          img.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a.slug)
+          img.addEventListener('error', () => { if (img.parentNode !== null) img.parentNode.removeChild(img) })
+          add(logo, img)
+        }
+        const sub = KB_OB_APPS.indexOf(a.slug) >= 0 ? T('apps.sub.' + a.slug) : ''
+        add(card, logo, add(h('span', 'kb-ob-app-text'), h('b', '', a.name), sub !== '' ? h('small', '', sub) : null))
+        if (st.state === 'active') add(card, add(h('span', 'kb-ob-app-on'), icon('check'), h('span', '', T('apps.done'))))
+        else if (st.state === 'linking') add(card, waiting(''))
+        else if (st.state === 'pending') {
+          add(card, h('small', '', T('apps.wait')))
+          if (st.url !== null && st.url !== undefined) add(card, ext(T('apps.open'), st.url))
+        } else {
+          const go = (st.state === 'failed' ? second : primary)(st.state === 'failed' ? T('retry') : T('apps.connect'), () => linkApp(a.slug))
+          go.setAttribute('data-ob-connect', a.slug)
+          if (st.state === 'failed') add(card, note(T('apps.failed'), 'bad'))
+          if (st.state === 'limit') { go.disabled = true; add(card, note(T('apps.limit'))) }
+          add(card, go)
+        }
+        return card
+      }
+      const appsChoices = () => {
+        const box = h('div', 'kb-ob-stack')
+        const base = baseApps()
+        const more = fieldApps()
+        if (S.apps !== null && S.apps !== false && !S.apps.entitled) return add(box, note(T('apps.plan')))
+        const group = (title, list, grid) => (list.length === 0 ? null : add(h('div', 'kb-ob-app-group'), h('div', 'kb-ob-sub', title), add(h('div', grid ? 'kb-ob-app-grid' : 'kb-ob-stack'), ...list.map(appRow))))
+        add(box,
+          group(T('apps.g.mail'), base.filter((a) => a.slug === 'gmail' || a.slug === 'outlook'), false),
+          group(T('apps.g.cal'), base.filter((a) => a.slug === 'googlecalendar' || a.slug === 'calendly'), false),
+          group(T('apps.g.field', { name: fieldName() }), more, true))
+        return add(box, note(T('apps.via'), 'fine'), note(T('apps.more'), 'fine'))
+      }
+      const notifyChoices = () => {
+        const box = h('div', 'kb-ob-stack')
+        const card = h('div', 'kb-ob-notif')
+        card.setAttribute('aria-hidden', 'true')
+        add(card, add(h('span', 'kb-ob-notif-ic'), brand()), add(h('div', ''), add(h('div', 'kb-ob-notif-hd'), h('b', '', 'Kybernos'), h('small', '', T('notify.now'))), h('div', '', T('notify.sample'))))
+        add(box, card)
+        if (S.notify === 'on') add(box, note(T('apps.notify.ok'), 'good'))
+        else if (S.notify === 'no') add(box, note(T('apps.notify.no')))
+        return add(box, note(T('notify.note'), 'fine'))
+      }
+      /** Signed in: the account's card, its model, and the way to another provider's key (the mockup's « Compte Kybernos prêt »). */
+      const signedView = () => {
+        const card = h('section', 'kb-ob-ready')
+        const model = S.picked !== null && typeof S.picked.model === 'string' && !/(^|\/)auto$/.test(S.picked.model) ? S.picked.model : null
+        const body = add(h('div', 'kb-ob-ready-body'),
+          add(h('div', ''), h('b', '', T('ready.t')), S.accountEmail !== null ? note(S.accountEmail) : null),
+          add(h('div', 'kb-ob-ready-model'), h('span', 'kb-ob-note', T('ready.model')), h('span', 'kb-ob-pill', model !== null ? model : T('ready.auto')), model === null ? h('span', 'kb-ob-badge', T('ready.reco')) : null))
+        for (const name of S.keysAdded) add(body, note(T('apps.keyed', { name: name }), 'good'))
+        if (modelsSeam() !== null) {
+          const k = link(T('ready.key'), () => { S.provider = 'openai'; S.keyMsg = null; S.keyDraft = ''; show('key') })
+          k.setAttribute('data-ob-addkey', '')
+          add(body, k)
+        }
+        return add(card, add(h('span', 'kb-ob-okic'), icon('check')), body)
       }
 
       /* ── the thread ── */
@@ -43666,26 +44121,74 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.view === 'other' || S.view === 'local' || S.view === 'installing') return 'hi.s.key'
         return byMail() ? 'hi.s.mail' : 'hi.s'
       }
+      const footBtn = (main, label, onClick, id) => { const b = main ? primary(label, onClick) : button('kb-ob-btn kb-ob-ghost', label, onClick); b.setAttribute('data-ob-foot', id); return b }
+      const laterBtn = () => footBtn(false, T('foot.later'), skipAll, 'later')
+      /** The last step's « Not now »: the field's kit is kept, the chat opens with no first request. */
+      const kitFoot = () => [footBtn(false, T('foot.later'), () => quietKit(() => finalize(null, '')), 'kit-later')]
       const turnOf = (id) => {
+        if (id === 'signin' && S.signedCard && S.view === null) return { say: [null, T('ready.say')], reply: S.conn, choices: signedView, foot: () => [footBtn(true, T('cont'), next, 'signed-next')] }
         if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
-        if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
-        if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
-        return { say: [null, T('kit.s')], reply: null, choices: kitChoices }
+        if (id === 'field') {
+          const dom = S.lookDomain || lookAddress().split('@').pop()
+          const line = S.fieldAnswered ? T('field.s')
+            : S.lookup === 'wait' ? T('look.wait', { domain: dom })
+              : S.lookup !== null && typeof S.lookup === 'object' ? T('look.found')
+                : S.understood !== null ? T('desc.right')
+                  : describing() ? (S.lookMiss ? T('look.none', { domain: dom }) : T('desc.ask'))
+                    : T('field.s')
+          return { pre: S.kitOnly ? [] : [[T('about.hi'), T('about.hi.s')]], say: [T('field.t'), line], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
+        }
+        if (id === 'goal') {
+          const goalFoot = () => { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; return [laterBtn(), go] }
+          return { say: S.kitOnly ? [T('goal.t'), T('goal.many')] : [T('who.t'), ''], reply: S.goalAnswered ? goalName() : null, choices: goalChoices, foot: goalFoot }
+        }
+        if (id === 'apps') {
+          const appsFoot = () => {
+            const n = appsOn()
+            const go = footBtn(true, n > 0 ? T('apps.n', { n: String(n) }) : T('cont'), appsDone, 'apps-next')
+            go.setAttribute('data-ob-first', 'apps-next')
+            if (n > 0) return [go]
+            go.disabled = true
+            return [footBtn(false, T('apps.none'), appsDone, 'apps-skip'), go]
+          }
+          return { say: [T('apps.t'), T('apps.s')], reply: S.appsAnswered ? appsReply() : null, choices: appsChoices, foot: appsFoot }
+        }
+        if (id === 'notify') {
+          const notifyFoot = () => {
+            if (S.notify !== null) return [footBtn(true, T('cont'), notifyDone, 'notify-next')]
+            const on = footBtn(true, T('apps.notify.on'), turnOnNotify, 'notify-on')
+            on.setAttribute('data-ob-notify', '')
+            return [footBtn(false, T('foot.later'), notifyDone, 'notify-no'), on]
+          }
+          return { say: [null, T('notify.say'), T('notify.q')], reply: S.notify === 'on' ? T('apps.notify.ok') : T('foot.later'), choices: notifyChoices, foot: notifyFoot }
+        }
+        return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices, foot: S.kitOnly || !canAnswer() ? undefined : kitFoot }
       }
+      /** The steps the dots count: the questions about the person are one step, as in the mockup. */
+      const STAGES = ['signin', 'about', 'apps', 'notify', 'kit']
+      const groupOf = (id) => (id === 'field' || id === 'goal' ? 'about' : id)
+      const avatar = () => add(h('span', 'kb-ob-avatar'), brand())
+      /** One bubble of Kaby: a bold lead, the sentence, and a bold question at the end. */
+      const bubble = (b) => {
+        const el = h('div', 'kb-ob-bub')
+        const parts = [[b[0], 'b'], [b[1], 'span'], [b[2], 'b']].filter((x) => typeof x[0] === 'string' && x[0] !== '')
+        parts.forEach((x, i) => add(el, h(x[1], '', (i > 0 ? ' ' : '') + x[0])))
+        return el
+      }
+      const sayRow = (bubbles) => add(h('div', 'kb-ob-says'), ...bubbles.map((b) => add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bubbles'), bubble(b)))))
       const thread = () => {
         const list = h('div', 'kb-ob-thread')
+        // One step on screen at a time, with what was said in it: the person's questions are one step, the rest one each.
+        const step = groupOf(current())
         S.history.forEach((id, i) => {
+          if (groupOf(id) !== step) return
           const last = i === S.history.length - 1
           const turn = turnOf(id)
           const sec = h('section', 'kb-ob-turn' + (S.drawn.has(id) ? '' : ' kb-ob-in'))
           sec.setAttribute('data-turn', id)
-          const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), waiting(T('typing')))); return }
+          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bub kb-ob-typing'), h('i'), h('i'), h('i'), h('span', 'kb-ob-sr', T('typing')))))); return }
           S.drawn.add(id)
-          const prose = h('div', 'kb-ob-prose')
-          if (turn.say[0] !== null && turn.say[0] !== '') add(prose, h(i === 0 ? 'h1' : 'h2', '', turn.say[0]))
-          add(prose, h('p', '', turn.say[1]))
-          add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), prose)
+          add(sec, sayRow((Array.isArray(turn.pre) ? turn.pre : []).concat([turn.say])))
           if (last) add(sec, add(h('div', 'kb-ob-choices'), turn.choices()))
           else if (typeof turn.reply === 'string' && turn.reply !== '') {
             const pill = button('kb-ob-reply', turn.reply, () => editTurn(id))
@@ -43699,55 +44202,128 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       /** « Skip » goes straight to the real new chat; the field picked on the way is neither applied nor kept (owner, 2026-11-26). */
       const skipAll = () => { stop('poll'); stop('pace'); dropPairing(); S.typing = false; S.field = null; S.fieldAnswered = false; finalize(null, '') }
+      /** The app's own « Report a problem » form (KbFeedbackForm) answers a probe by cancelling it; a page without it shows no button. */
+      const feedbackHere = () => {
+        try { const probe = new win.CustomEvent('kybernos:menu:feedback', { cancelable: true, detail: { probe: true } }); return win.dispatchEvent(probe) === false } catch (e) { return false }
+      }
+      const openFeedback = () => { try { win.dispatchEvent(new win.Event('kybernos:menu:feedback')) } catch (e) { /* the form is gone */ } }
       const header = () => {
         const top = h('header', 'kb-ob-top')
         add(top, add(h('div', 'kb-ob-name'), brand(), h('b', '', 'Kybernos')))
+        add(top, S.standalone || S.splash ? h('span', '') : progressDots())
         const right = h('div', 'kb-ob-actions')
         const sel = h('select', 'kb-ob-lang')
         sel.setAttribute('aria-label', T('langs'))
         sel.setAttribute('data-ob-keep', 'lang')
-        for (const l of KB_OB_LANGS) { const o = h('option', '', l.name); o.value = l.id; if (l.id === S.lang) o.selected = true; add(sel, o) }
+        for (const l of KB_OB_LANGS) { const o = h('option', '', l.id.toUpperCase()); o.value = l.id; o.title = l.name; if (l.id === S.lang) o.selected = true; add(sel, o) }
         sel.addEventListener('change', () => { S.lang = sel.value; S.task = S.customGoal !== '' ? S.task : kbObStarterOf(S.lang, pack(), S.goals, ''); render(false) })
+        if (feedbackHere()) {
+          const bug = button('kb-ob-top-btn', T('report'), openFeedback, 'bug')
+          bug.setAttribute('data-ob-keep', 'report')
+          add(right, bug)
+        }
         add(right, sel)
         if (S.standalone) add(right, button('kb-ob-top-btn', T('close'), () => { dropPairing(); close() }))
-        else if (S.fieldAnswered === true || current() !== 'signin') add(right, button('kb-ob-top-btn', T('skip'), skipAll))
         return add(top, right)
       }
-      const side = () => {
-        const nav = h('nav', 'kb-ob-side')
-        nav.setAttribute('aria-label', T('steps'))
-        const steps = ['signin', 'field', 'goal', 'kit']
-        const at = current()
-        const ol = h('ol', '')
-        for (const id of steps) {
-          if (id === 'signin' && S.history.indexOf('signin') < 0) continue
-          const li = h('li', steps.indexOf(id) < steps.indexOf(at) ? 'kb-ob-past' : '', T('step.' + id))
-          if (id === at) li.setAttribute('aria-current', 'step')
-          add(ol, li)
-        }
-        const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-        return add(nav, ol, add(h('div', 'kb-ob-card'), face, add(h('div', ''), h('b', '', kbKabyWho().name), h('small', '', T('side.kaby')))))
+      /** The five steps as dots: done, now, or passed over (a step with nothing to offer). */
+      const progressDots = () => {
+        const at = STAGES.indexOf(groupOf(current()))
+        const seen = S.history.map(groupOf)
+        const dots = h('div', 'kb-ob-progress')
+        dots.setAttribute('role', 'img')
+        dots.setAttribute('aria-label', T('dots', { n: String(Math.max(1, at + 1)), all: String(STAGES.length) }))
+        STAGES.forEach((g, i) => add(dots, h('i', i === at ? 'kb-ob-now' : (i < at ? (g === 'signin' || seen.indexOf(g) >= 0 ? 'kb-ob-done' : 'kb-ob-skip') : ''))))
+        return dots
       }
-      const scene = () => {
-        const aside = h('aside', 'kb-ob-scene')
-        aside.setAttribute('aria-hidden', 'true')
-        const p = S.offer !== null && S.offer !== undefined ? kbObPackOf(S.packs, S.offer) : pack()
-        if (p !== null) aside.setAttribute('data-pack', p.id)
-        return add(aside, kbObScene(doc, p !== null ? p.icon : null), h('span', 'kb-ob-caption', p !== null ? fieldName() || P(p.name) : T('meet')))
+      /** The foot of every question: Back to the previous question, and « Not now », which goes straight to the chat. */
+      const foot = () => {
+        const bar = h('footer', 'kb-ob-foot')
+        const at = S.history.length
+        const prev = at > 1 ? S.history[at - 2] : null
+        if (prev === 'field' || prev === 'goal' || prev === 'apps' || prev === 'notify') {
+          const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => editTurn(prev))
+          back.setAttribute('data-ob-foot', 'back')
+          add(bar, back)
+        } else add(bar, h('span', ''))
+        // On the right, what this step asks: « Not now » (straight to the chat), and its own « Continue » when it has one.
+        const right = h('div', 'kb-ob-foot-r')
+        const turn = current() !== null && !S.typing ? turnOf(current()) : null
+        if (turn !== null && typeof turn.foot === 'function') add(right, ...turn.foot())
+        else if (S.fieldAnswered === true || current() !== 'signin') add(right, laterBtn())
+        return add(bar, right)
       }
+      /** The welcome: what Kaby does, in four promises, and one button. It waits for the person (owner, 2026-12-03). */
       const splash = () => {
-        const box = h('button', 'kb-ob-splash')
-        box.type = 'button'
-        const dots = add(h('span', 'kb-ob-dots kb-ob-dots-brand'), h('i'), h('i'), h('i'))
-        add(box, add(h('span', 'kb-ob-mark'), brand()), h('b', '', 'Kybernos'), h('span', 'kb-ob-meet', T('meet')), dots, h('span', 'kb-ob-btn', T('start')))
-        box.addEventListener('click', endSplash)
+        const box = h('section', 'kb-ob-splash')
+        box.setAttribute('tabindex', '-1')
+        const promises = h('div', 'kb-ob-promises')
+        for (const [n, ico] of [['1', 'zap'], ['2', 'clock'], ['3', 'monitor'], ['4', 'shield']]) {
+          add(promises, add(h('div', 'kb-ob-promise'), icon(ico), h('b', '', T('wel.p' + n)), h('p', '', T('wel.p' + n + '.s'))))
+        }
+        const go = primary(T('start'), endSplash)
+        go.setAttribute('data-ob-first', 'start')
+        const online = button('kb-ob-link', T('online.link'), () => { stop('splash'); S.online = true; S.onlineNote = null; render(true) })
+        online.setAttribute('data-ob-first', 'online')
+        add(box, add(h('div', 'kb-ob-mark'), brand(), h('b', 'kb-ob-wordmark', 'Kybernos')), h('h1', '', T('wel.h')), promises, go, online)
         return box
+      }
+      /** Where the account's web app is (the page that makes a cloud computer), when this page knows it. */
+      const accountPage = () => {
+        try { return typeof kbServer !== 'undefined' && kbServer !== null && webUrl(kbServer.web) !== null ? kbServer.web.replace(/\/+$/, '') + '/account#computers' : null } catch (e) { return null }
+      }
+      /** « I already have Kybernos online »: the person's own cloud computer, opened in the browser by the host's single-use link. Nothing of this computer goes there. */
+      const openOnline = () => {
+        if (S.onlineBusy) return
+        // The tab is taken at the click (a popup blocker lets only that through); the address is put in it once the host answered.
+        let tab = null
+        try { tab = win.open('', '_blank'); if (tab !== null) tab.opener = null } catch (e) { tab = null }
+        S.onlineBusy = true
+        S.onlineNote = null
+        render(false)
+        call('/kybernos-cloud/computer/open', 'POST', {}).then((j) => {
+          S.onlineBusy = false
+          const ok = j !== null && typeof j === 'object' && j.ok === true && webUrl(j.url) !== null
+          if (ok) { try { if (tab !== null) tab.location.href = j.url; else win.open(j.url, '_blank', 'noopener') } catch (e) { /* the tab was closed */ } }
+          else if (tab !== null) { try { tab.close() } catch (e) { /* already gone */ } }
+          const why = j !== null && typeof j === 'object' ? String(j.error || '') : ''
+          S.onlineNote = ok ? ['online.opened', 'good'] : why === 'no_computer' ? ['online.none', 'bad'] : why === 'not_connected' ? ['online.signedout', 'bad'] : ['online.err', 'bad']
+          render(false)
+        })
+      }
+      const onlinePage = () => {
+        const box = h('section', 'kb-ob-online')
+        box.setAttribute('tabindex', '-1')
+        add(box, h('h2', '', T('online.t')))
+        add(box, add(h('div', 'kb-ob-online-card'),
+          add(h('div', ''), h('b', '', T('online.here')), h('p', 'kb-ob-note', T('online.here.s'))),
+          add(h('div', ''), h('b', '', T('online.there')), h('p', 'kb-ob-note', T('online.there.s')))))
+        const signedOut = S.onlineNote !== null && S.onlineNote[0] === 'online.signedout'
+        const go = signedOut
+          ? primary(T('online.signin'), () => { S.online = false; S.onlineNote = null; endSplash() })
+          : primary(T('online.open'), openOnline)
+        go.setAttribute('data-ob-first', signedOut ? 'online-signin' : 'online-open')
+        go.disabled = S.onlineBusy
+        add(box, go)
+        if (S.onlineNote !== null) add(box, note(T(S.onlineNote[0]), S.onlineNote[1]))
+        add(box, h('p', 'kb-ob-note', T('online.keep')))
+        const make = accountPage()
+        if (make !== null) {
+          const a = h('a', 'kb-ob-link', T('online.make'))
+          a.href = make
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+          add(box, add(h('p', 'kb-ob-note'), a))
+        }
+        const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => { S.online = false; S.onlineNote = null; render(true) })
+        back.setAttribute('data-ob-foot', 'online-back')
+        return [box, add(h('footer', 'kb-ob-foot'), back, h('span', ''))]
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
       /** « Add your API key » is a page of its own: a way back, and nothing else around it. */
       const keyPage = () => {
-        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : 'other'))
+        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : (keyAside() ? null : 'other')))
         back.setAttribute('aria-label', T('cancel'))
         return add(h('div', 'kb-ob-page'), back, modelView())
       }
@@ -43769,9 +44345,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
-        // The sign-in, and the first question with its ten photographs, take the whole width: no drawing beside or above them.
         const step = current()
-        const pictured = step === 'field' || step === 'signin'
         const paged = S.view === 'key' || S.view === 'providers'
         root.setAttribute('data-step', step === null ? '' : step)
         // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
@@ -43781,17 +44355,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const style = h('style', '')
         style.textContent = kbObAccentCss(S.packs)
         add(root, style)
-        if (S.splash) { const s = splash(); add(root, s); if (focus === true) s.focus({ preventScroll: true }); return }
+        if (S.splash && S.online) { const parts = onlinePage(); add(root, header(), ...parts); if (focus === true) parts[0].focus({ preventScroll: true }); return }
+        if (S.splash) { const s = splash(); add(root, header(), s); if (focus === true) s.focus({ preventScroll: true }); return }
         if (!paged) add(root, header())
         const body = h('div', 'kb-ob-body')
         const main = h('main', 'kb-ob-main')
         const alone = S.standalone
-        if (!alone && !paged) add(body, side())
-        if (!alone && !pictured && !paged) add(main, add(h('div', 'kb-ob-hero'), scene()))
         add(main, paged ? keyPage() : thread())
         add(body, main)
-        if (!alone && !pictured && !paged) add(body, scene())
         add(root, body)
+        if (!alone && !paged && S.view === null) add(root, foot())
         const live = h('div', 'kb-ob-sr')
         live.setAttribute('aria-live', 'polite')
         add(root, live)
@@ -43878,11 +44451,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         keyHandler = (ev) => {
           // The sign-in page is above: its keys are its own.
           if (root === null || S.signing === true) return
-          if (S.splash) { ev.preventDefault(); ev.stopPropagation(); endSplash(); return }
+          // The welcome has more than one way now (« I already have Kybernos online », the top bar): a key on one of them is that control's,
+          // Enter or Space anywhere else starts, and the online page's Escape goes back to the welcome.
+          if (S.splash) {
+            if (S.online) { if (ev.key === 'Escape') { ev.stopPropagation(); S.online = false; S.onlineNote = null; render(true) } return }
+            const t = ev.target
+            if (t !== null && t !== undefined && typeof t.closest === 'function' && t.closest('button, a, select, input, textarea') !== null) return
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); endSplash() }
+            return
+          }
           if (ev.key !== 'Escape') return
           ev.stopPropagation()
           // A first run is never abandoned by a stray key: Escape closes what was opened on its own, and otherwise only steps back.
-          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' ? null : 'other')
+          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' || (keyAside() && S.view === 'key') ? null : (keyAside() ? 'key' : 'other'))
           else if (S.standalone) close()
           else if (S.history.length > 1) editTurn(S.history[S.history.length - 2])
         }
@@ -43891,7 +44472,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         faceHandler = () => { if (root !== null && !S.splash) render(false) }
         try { win.addEventListener('kb-kaby-profile', faceHandler) } catch (e) { faceHandler = null }
         try { doc.body.appendChild(root) } catch (e) { root = null; return false }
-        if (S.splash) later('splash', endSplash, KB_OB_SPLASH_MS)
         render(true)
         if (current() === 'kit') kitLoad()
         return true
@@ -44073,6 +44653,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // One owner, prefix `kb-ob-`. No palette of its own: local aliases of the theme's tokens (the fallbacks are the warm greys shown before a
     // theme loads). One accent per field (`--ob-accent`, generated per pack). Logical properties only, so Arabic mirrors by itself.
     const KB_OB_CSS = [
+      '.kb-ob-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-items:start;gap:8px;margin:4px 0 8px}',
+      '.kb-ob-app{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:56px;padding:8px 10px 8px 12px;box-sizing:border-box;border:1px solid var(--ob-line);border-radius:14px;background:var(--ob-card)}.kb-ob-app>b{flex:1;min-width:0}.kb-ob-app .kb-ob-btn{min-height:36px;padding:0 14px}.kb-ob-app>small,.kb-ob-app>.kb-ob-note{flex-basis:100%;margin:0;text-align:start}',
+      '.kb-ob-app[data-state="active"]{border-color:var(--ob-good)}',
+      '.kb-ob-app-logo{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--ob-raised);font-weight:600;overflow:hidden}',
+      '.kb-ob-app-logo img{position:absolute;inset:4px;width:24px;height:24px;object-fit:contain}',
+      '.kb-ob-app-on{display:inline-flex;align-items:center;gap:6px;color:var(--ob-good);font-size:13px}',
+      '.kb-ob-app small{color:var(--ob-sec);font-size:12px}',
+      '.kb-ob-extra{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--ob-line)}',
+      '.kb-ob-extra p{margin:0}.kb-ob-extra~.kb-ob-primary{margin-top:16px}',
       '.kb-ob{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;',
       '--ob-bg:var(--dsw-alias-bg-base,#ffffff);--ob-side:var(--dsw-alias-bg-layer-1,#f9fafb);--ob-card:var(--dsw-alias-bg-layer-2,#f5f6f8);--ob-raised:var(--dsw-alias-bg-layer-3,#eceef2);',
       '--ob-line:var(--dsw-alias-border-l2,#e2e5eb);--ob-text:var(--dsw-alias-label-primary,#0f1115);--ob-sec:var(--dsw-alias-label-secondary,#61666b);--ob-bad:var(--dsw-alias-state-error-primary,#b3261e);--ob-good:var(--dsw-alias-state-success-primary,#1e6b4a);',
@@ -44117,7 +44706,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-row-text{flex:1;min-width:0;display:flex;flex-direction:column}.kb-ob-row-text b{font-weight:600}.kb-ob-row-text small{font-size:14px;color:var(--ob-sec)}',
       '.kb-ob-glyph{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:11px;background:var(--ob-raised);color:var(--ob-ink)}',
       // the first question: one photograph a field, all of them at once
-      '.kb-ob[data-step="field"] .kb-ob-thread{max-width:1000px}',
       '.kb-ob-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}',
       '.kb-ob-field{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--ob-line);border-radius:14px;overflow:hidden;background:var(--ob-card);text-align:start;transition:transform .12s}',
       '.kb-ob-field:hover{background:var(--ob-raised);border-color:var(--ob-sec)}.kb-ob-field:active{transform:scale(.985)}.kb-ob-field:focus-visible{outline-offset:1px}',
@@ -44152,6 +44740,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob .kb-ob-back{position:absolute;inset-block-start:max(12px,var(--kb-sat,env(safe-area-inset-top,0px)));inset-inline-start:12px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:22px}.kb-ob .kb-ob-back:hover{background:var(--ob-card)}.kb-ob[dir="rtl"] .kb-ob-back{transform:scaleX(-1)}',
       '.kb-ob-suggested{border-color:var(--ob-ink)}.kb-ob-chip small{font-size:13px;color:var(--ob-ink)}',
       '.kb-ob-inline{display:flex;flex-wrap:wrap;gap:8px}.kb-ob-inline .kb-ob-input{flex:1;min-width:200px}',
+      '.kb-ob-composer{display:flex;flex-direction:column;gap:8px}.kb-ob-composer .kb-ob-send{display:flex;justify-content:flex-end}.kb-ob-found{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--ob-line);border-radius:14px}.kb-ob-found-row{display:flex;gap:12px;align-items:baseline}.kb-ob-found-row span{min-width:92px;color:var(--ob-sec);font-size:13px}.kb-ob-area{min-height:96px;padding-block:14px;resize:vertical;font:inherit;line-height:1.45}',
       '.kb-ob-input{width:100%;min-height:52px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);font-size:16px}',
       '.kb-ob-check{display:flex;align-items:center;gap:10px;min-height:44px}.kb-ob-check input{width:20px;height:20px;accent-color:var(--ob-solid)}',
       '.kb-ob-lead{font-weight:600}.kb-ob-note{font-size:15px;color:var(--ob-sec)}.kb-ob .kb-ob-bad{color:var(--ob-bad)}.kb-ob .kb-ob-good{color:var(--ob-good)}',
@@ -44179,7 +44768,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-kaby-classic .kb-ob-k-shadow{fill:var(--ob-text,var(--dsw-alias-label-primary,#1c1b19))}.kb-k-ring{stroke:var(--ob-accent,var(--dsw-alias-brand-kybernos,#f2372a))}',
       '.kb-ob .kb-ob-bob{animation:kb-ob-bob 4s ease-in-out infinite}.kb-ob .kb-ob-face .kb-ob-bob{animation:none}.kb-ob-prop{animation:kb-ob-rise .45s ease-out both}',
       // splash
-      '.kb-ob-splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:0;background:transparent}.kb-ob-splash>b{font-size:28px}.kb-ob-meet{color:var(--ob-sec)}',
+      '.kb-ob-splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;overflow:auto;text-align:center;outline:0}.kb-ob-splash .kb-ob-wordmark{font-size:20px}.kb-ob-splash h1{margin:0;font-size:32px;line-height:1.15;max-width:640px}.kb-ob-promises{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:14px;text-align:start;margin-block:8px}.kb-ob-promise{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card)}.kb-ob-promise p{margin:0;color:var(--ob-sec);font-size:14px;line-height:1.4}@media (max-width:620px){.kb-ob-promises{grid-template-columns:1fr}.kb-ob-splash h1{font-size:26px}}.kb-ob-progress{display:flex;align-items:center;gap:6px;justify-self:center}.kb-ob-progress i{width:8px;height:8px;border-radius:99px;background:var(--ob-line);transition:width .25s,background .25s}.kb-ob-progress i.kb-ob-done{background:var(--ob-text)}.kb-ob-progress i.kb-ob-now{width:24px;background:var(--ob-text)}@media (min-width:1100px){.kb-ob-progress{visibility:hidden}}.kb-ob-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--ob-line);background:var(--ob-bg)}.kb-ob-ghost{background:transparent;border-color:transparent}.kb-ob-who-for{padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--ob-line)}.kb-ob-meet{color:var(--ob-sec)}',
       '.kb-ob-mark{display:grid;place-items:center;width:76px;height:76px;border-radius:24px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-mark .kb-ob-brand{width:36px;height:40px}.kb-ob-dots-brand i{width:9px;height:9px;background:var(--dsw-alias-brand-kybernos,#f2372a)}.kb-ob-splash .kb-ob-btn{min-width:160px}',
       // motion
       '.kb-ob-in{animation:kb-ob-turn .28s ease-out both}',
@@ -44189,7 +44778,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '@keyframes kb-ob-wave{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}',
       '@keyframes kb-ob-bob{0%,100%{transform:none}50%{transform:translateY(-4px)}}',
       '@keyframes kb-ob-leave{to{opacity:0;transform:scale(1.01)}}',
-      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i{transition:none}}',
+      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-typing i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i,.kb-ob-progress i{transition:none}}',
       // wider screens: the scene, then the steps
       '@media (min-width:1000px){.kb-ob-body>.kb-ob-scene{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:390px;flex:none;padding:24px;border-inline-start:1px solid var(--ob-line);background:var(--ob-side)}.kb-ob-hero{display:none}',
       '.kb-ob-caption{padding-block:6px;padding-inline:14px;border-radius:999px;background:var(--ob-card);border:1px solid var(--ob-line);font-size:15px;max-width:100%;text-align:center;overflow-wrap:anywhere}}',
@@ -44199,9 +44788,43 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // phones: bigger text, one column
       '@media (max-width:600px){.kb-ob-name b{display:none}.kb-ob-note,.kb-ob-wait,.kb-ob .kb-ob-link,.kb-ob-row-text small,.kb-ob-item small,.kb-ob-pill{font-size:15.5px}.kb-ob-item .kb-ob-src,.kb-ob-extra small,.kb-ob-chip small{font-size:15.5px}.kb-ob-pair>.kb-ob-btn{flex:1}}',
       '.kb-ob-phone .kb-ob-note,.kb-ob-phone .kb-ob-row-text small{font-size:15.5px}',
+      // one centered column of bubbles, as the approved mockup (owner, 2026-12-04): no rail of steps, no drawing beside it
+      '.kb-ob .kb-ob-side,.kb-ob .kb-ob-scene,.kb-ob .kb-ob-hero{display:none}',
+      '.kb-ob-top{display:grid;grid-template-columns:1fr auto 1fr;border-block-end:0}.kb-ob-top>.kb-ob-actions{justify-self:end}.kb-ob-top .kb-ob-progress{visibility:visible;gap:8px}',
+      '.kb-ob-progress i.kb-ob-done,.kb-ob-progress i.kb-ob-now{background:var(--ob-ink)}.kb-ob-progress i.kb-ob-now{width:26px}.kb-ob-progress i.kb-ob-skip{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ob-line)}',
+      'progress.kb-ob-progress{display:block}',
+      '.kb-ob .kb-ob-main{padding-block-start:12px}',
+      '.kb-ob .kb-ob-thread{max-width:760px;gap:14px}.kb-ob[data-step="signin"] .kb-ob-thread{max-width:620px}.kb-ob .kb-ob-thread:has(.kb-ob-fields){max-width:980px}',
+      '.kb-ob-turn{gap:12px}.kb-ob-says{display:flex;flex-direction:column;gap:14px}.kb-ob-say{display:flex;gap:12px;align-items:flex-start}',
+      '.kb-ob-avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-avatar .kb-ob-brand{width:15px;height:17px}',
+      '.kb-ob .kb-ob-top{padding:12px 20px}.kb-ob .kb-ob-name{font-size:17px;font-weight:600;gap:9px}.kb-ob .kb-ob-name .kb-ob-brand{width:20px;height:22px}.kb-ob .kb-ob-lang{min-height:40px;min-width:44px;padding-inline:10px;border-radius:10px;font-size:14px;appearance:none;-webkit-appearance:none;text-align:center}',
+      '.kb-ob .kb-ob-top-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding-inline:10px;border-radius:10px;font-size:14px}.kb-ob .kb-ob-top-btn .kb-ob-ic{width:17px;height:17px}.kb-ob-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}',
+      '.kb-ob-online{flex:1;min-height:0;overflow:auto;width:100%;max-width:520px;margin-inline:auto;padding:24px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;outline:0}.kb-ob-online h2{margin:0;font-size:24px;font-weight:600}.kb-ob-online-card{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-online-card b{font-weight:600}.kb-ob-online-card p{margin:2px 0 0}.kb-ob-online .kb-ob-note{margin:0}',
+      'body .kbfb-overlay{z-index:2147483001}',
+      '.kb-ob .kb-ob-composer .kb-ob-send{justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap}.kb-ob .kb-ob-composer .kb-ob-link{color:var(--ob-text)}.kb-ob .kb-ob-area:focus-visible{outline:0;border-color:var(--ob-sec)}',
+      '.kb-ob-bubbles{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}',
+      '.kb-ob-bub{max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--ob-card);overflow-wrap:anywhere}.kb-ob-bub b{font-weight:600}',
+      '.kb-ob-typing{display:inline-flex;gap:5px;padding:14px 16px}.kb-ob-typing i{width:7px;height:7px;border-radius:50%;background:var(--ob-sec);animation:kb-ob-wave 1s ease-in-out infinite}.kb-ob-typing i:nth-child(2){animation-delay:.15s}.kb-ob-typing i:nth-child(3){animation-delay:.3s}',
+      '.kb-ob .kb-ob-choices{display:flex;flex-direction:column;gap:10px;padding-block-start:0;padding-inline-start:46px}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:-46px}',
+      '.kb-ob .kb-ob-reply{max-width:80%;border-radius:20px;border-end-end-radius:6px}',
+      '.kb-ob .kb-ob-chip{border-radius:999px;min-height:44px}.kb-ob-ck{display:grid;place-items:center;width:18px;height:18px;flex:none;border:1.6px solid var(--ob-sec);border-radius:5px;font-size:12px;line-height:1}.kb-ob-chip[aria-pressed="true"] .kb-ob-ck{background:var(--ob-ink);border-color:var(--ob-ink);color:var(--ob-on)}',
+      '.kb-ob .kb-ob-foot{min-height:62px;padding:10px 20px 14px;border-top:0}.kb-ob-foot-r{display:flex;align-items:center;gap:10px}.kb-ob-foot .kb-ob-btn{min-height:48px}.kb-ob-foot .kb-ob-ghost{border:0;font-weight:400;color:var(--ob-sec);padding-inline:12px}.kb-ob-foot .kb-ob-ghost:hover{color:var(--ob-text);background:var(--ob-card)}',
+      '.kb-ob-ready{display:flex;gap:14px;align-items:flex-start;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-okic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--ob-good) 18%,transparent);color:var(--ob-good)}',
+      '.kb-ob-ready-body{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}.kb-ob-ready-body>div:first-child b{font-size:17px}.kb-ob-ready-model{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.kb-ob .kb-ob-ready .kb-ob-link{align-self:flex-start;min-height:32px;padding:0;color:var(--ob-ink)}',
+      '.kb-ob-badge{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--ob-ink) 14%,transparent);color:var(--ob-ink);font-size:13px;font-weight:600}',
+      '.kb-ob-app-group{display:flex;flex-direction:column;gap:8px}.kb-ob-sub{margin-block-start:6px;font-size:13px;font-weight:600;color:var(--ob-sec);letter-spacing:.02em}',
+      '.kb-ob .kb-ob-app{min-height:58px;padding:10px 14px;border-radius:15px;gap:6px 12px}.kb-ob-app-text{flex:1 1 140px;min-width:0;display:flex;flex-direction:column}.kb-ob-app-text b{font-weight:600}.kb-ob-app-text small{font-size:14px;color:var(--ob-sec)}',
+      '.kb-ob .kb-ob-app-logo{width:36px;height:36px;border-radius:11px;background:#fff;border:1px solid var(--ob-line);color:#111}.kb-ob .kb-ob-app .kb-ob-btn{flex:none;min-height:40px}.kb-ob-app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}',
+      '.kb-ob-notif{display:flex;gap:12px;align-items:flex-start;max-width:440px;padding:14px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card);box-shadow:0 6px 20px rgba(0,0,0,.06)}.kb-ob-notif>div{flex:1}',
+      '.kb-ob-notif-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1c1b19;color:#fff}.kb-ob-notif-ic .kb-ob-brand{width:16px;height:18px}.kb-ob-notif-hd{display:flex;justify-content:space-between;gap:10px}.kb-ob-notif-hd small{color:var(--ob-sec)}',
+      '.kb-ob-splash{justify-content:flex-start;gap:22px;padding-block-start:24px}.kb-ob .kb-ob-splash h1{font-weight:600}.kb-ob .kb-ob-choices .kb-ob-note{text-align:start}.kb-ob .kb-ob-app-grid .kb-ob-app{min-height:52px;padding:7px 10px}.kb-ob .kb-ob-app-grid .kb-ob-btn{min-height:36px;padding-inline:14px;font-size:14px}.kb-ob .kb-ob-splash:focus,.kb-ob .kb-ob-splash:focus-visible{outline:0}.kb-ob .kb-ob-ready-model .kb-ob-pill{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--ob-line);border-radius:999px;background:var(--ob-bg);font-size:15px}.kb-ob-splash .kb-ob-mark{display:flex;align-items:center;gap:12px;width:auto;height:auto;border:0;border-radius:0;background:none}.kb-ob-splash .kb-ob-mark .kb-ob-brand{width:30px;height:33px}.kb-ob-splash .kb-ob-wordmark{font-size:30px;font-weight:600}',
+      '.kb-ob-splash h1{font-size:26px;line-height:1.25}.kb-ob .kb-ob-promises{display:flex;flex-direction:column;gap:16px;width:100%;max-width:560px;margin:0}.kb-ob .kb-ob-promise{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:0;border:0;background:none}.kb-ob-promise .kb-ob-ic{width:22px;height:22px;margin-top:2px}.kb-ob .kb-ob-promise p{grid-column:2;font-size:15px}',
+      '@media (max-width:600px){.kb-ob .kb-ob-choices{padding-inline-start:0}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:0}.kb-ob-avatar{display:none}.kb-ob-top{grid-template-columns:auto 1fr auto}.kb-ob .kb-ob-foot{padding:8px 14px 18px}}',
       // the two cards after the first answer sit in the chat, outside the first-run layer
       '.kb-ob-dock{display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:748px;margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:15px;max-height:50vh;overflow-y:auto}',
       '.kb-ob-dock-t{font-weight:600}.kb-ob-dock-s{color:var(--dsw-alias-label-secondary);font-size:14px}',
+      '.kb-ob-dock-chat{border:0;background:transparent;padding:4px 0;gap:10px}.kb-ob-dock-bub{align-self:flex-start;max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--dsw-alias-bg-layer-2)}.kb-ob-dock-bub b{font-weight:600}.kb-ob-dock-chat .kb-ob-dock-btn{min-height:44px}',
+      '.kb-ob-dock-skill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:12px;color:var(--dsw-alias-label-secondary)}.kb-ob-dock-link{border:0;padding:0;background:none;color:var(--dsw-alias-brand-primary,inherit);font:inherit;text-decoration:underline;cursor:pointer}',
       '.kb-ob-dock-f{display:flex;flex-direction:column;gap:4px;font-size:14px}.kb-ob-dock-f input,.kb-ob-dock-f textarea{min-height:44px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;font-size:16px}',
       '.kb-ob-dock-c{display:flex;align-items:center;gap:8px;min-height:44px}.kb-ob-dock-row{display:flex;flex-wrap:wrap;gap:8px}',
       '.kb-ob-dock-btn{min-height:44px;padding:0 18px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.kb-ob-dock-btn:disabled{opacity:.55;cursor:default}',
@@ -44442,8 +45065,33 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const upgrade = (() => { try { const u = window.__KB_UPGRADE__; return u !== undefined && u !== null && typeof u.open === 'function' ? u : null } catch (e) { return null } })()
       const move = (value) => { kbObAfterWrite(window.localStorage, value); tickPair[1]((n) => n + 1) }
       const done = () => move(kbObAfterNext(state, phone))
+      // The skills added in silence show when they serve: one line above the card, with the way to the Skills page.
+      const used = kbObSkillsUsed(nodes)
+      const skillLine = used.length === 0 ? null : h('div', { className: 'kb-ob-dock-skill', 'data-kb': 'first-skill' },
+        h('span', null, used.length === 1 ? T('skill.used', { name: used[0] }) : T('skill.used.n', { names: used.map((n) => '« ' + n + ' »').join(', ') })),
+        h('button', { type: 'button', className: 'kb-ob-dock-link', 'data-kb': 'first-skill-see', onClick: () => kbOpenSettingsPage(['kybernos-skills']) }, T('skill.see')))
       const frame = (name, title, ...kids) => h('div', { className: 'kb-ob-dock', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': title }, h('div', { className: 'kb-ob-dock-t' }, title), ...kids)
       const btn = (cls, label, onClick, extra) => h('button', Object.assign({ type: 'button', className: 'kb-ob-dock-btn' + cls, onClick: onClick }, extra), label)
+      // The offer reads as the rest of the conversation: Kaby's bubble under the answer, the two replies as chips (the mockup, 2026-12-04).
+      const chat = (name, label, ...kids) => h('div', { className: 'kb-ob-dock kb-ob-dock-chat', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': label }, ...kids)
+      if (state.step === 'auto' && state.auto !== null && typeof state.auto === 'object') {
+        const a = state.auto
+        const yes = async () => {
+          phasePair[1]('busy')
+          let r = null
+          try { r = await (await window.fetch('/kybernos/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', task: { name: a.name, prompt: a.prompt, schedule: { mode: 'cron', cron: a.cron }, active: true, approvals: 'ask' } }) })).json() } catch (e) { r = null }
+          phasePair[1](r !== null && r.ok === true ? 'on' : 'fail')
+        }
+        if (phasePair[0] === 'on' || phasePair[0] === 'fail') {
+          return chat('first-auto', T('auto.t'), skillLine, h('div', { className: 'kb-ob-dock-bub', role: phasePair[0] === 'fail' ? 'alert' : undefined }, T(phasePair[0] === 'on' ? 'auto.on' : 'auto.fail')),
+            h('div', { className: 'kb-ob-dock-row' }, btn(' kb-ob-dock-main', T('cont'), () => { phasePair[1]('idle'); done() }, { 'data-kb': 'first-auto-next' })))
+        }
+        return chat('first-auto', T('auto.t'), skillLine,
+          h('div', { className: 'kb-ob-dock-bub' }, h('b', null, T('auto.t')), ' ', T('auto.s', { name: a.name, when: kbObCronLabel(lang, a.cron) })),
+          h('div', { className: 'kb-ob-dock-row' },
+            btn(' kb-ob-dock-main', T('auto.yes'), yes, { disabled: phasePair[0] === 'busy', 'data-kb': 'first-auto-yes' }),
+            btn('', T('auto.no'), done, { 'data-kb': 'first-auto-no' })))
+      }
       if (state.step === 'plan') {
         if (upgrade === null || phone) return null
         return frame('first-plan', T('plan.t'), h('div', { className: 'kb-ob-dock-row' },
@@ -44475,7 +45123,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const field = (name, pair, label, max, long) => h('label', { className: 'kb-ob-dock-f' }, h('span', null, label),
         h(long ? 'textarea' : 'input', { 'data-kb': 'first-about-' + name, value: pair[0], maxLength: max, rows: long ? 2 : undefined, type: long ? undefined : 'text', autoComplete: 'off', onChange: (ev) => pair[1](ev.target.value) }))
-      return frame('first-about', T('about.t'),
+      return frame('first-about', T('about.t'), skillLine,
         h('div', { className: 'kb-ob-dock-s' }, T('about.s')),
         field('site', sitePair, T('about.site'), 200, false),
         field('profile', profilePair, T('about.profile'), 200, false),
