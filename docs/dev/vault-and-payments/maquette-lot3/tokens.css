@@ -1,0 +1,34 @@
+/* The design tokens of the vault maquette: the same 13 `--dsw-alias-*` values as docs/dev/kaby-proactive/maquettes/automations-gate/tokens.css
+ * (read from packages/kybernos-sessions/dsh-css.js, DSH_TOKENS_CSS). A maquette rule may use these variables and nothing else:
+ * no hex, rgb() or hsl() outside this file. */
+:root {
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #ffffff;
+  --dsw-alias-bg-layer-3: #ffffff;
+  --dsw-alias-border-l1: #0000000a;
+  --dsw-alias-border-l2: #0000001a;
+  --dsw-alias-label-primary: #0f1115;
+  --dsw-alias-label-secondary: #61666b;
+  --dsw-alias-label-tertiary: #81858c;
+  --dsw-alias-brand-primary: #0f1115;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #ec1313;
+  --dsw-alias-interactive-bg-hover: #2631480f;
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-layer-1: #232324;
+  --dsw-alias-bg-layer-2: #2c2c2e;
+  --dsw-alias-bg-layer-3: #353638;
+  --dsw-alias-border-l1: #ffffff0f;
+  --dsw-alias-border-l2: #ffffff1f;
+  --dsw-alias-label-primary: #f9fafb;
+  --dsw-alias-label-secondary: #cfd3d6;
+  --dsw-alias-label-tertiary: #adb2b8;
+  --dsw-alias-brand-primary: #f9fafb;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #f25a5a;
+  --dsw-alias-interactive-bg-hover: #ffffff14;
+}

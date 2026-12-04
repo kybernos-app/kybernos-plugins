@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffre et paiements — maquette du lot 3</title>
+<!-- The three surfaces of lot 3 of docs/dev/vault-and-payments-target.md: the Vault page (Settings), the sign-in approval card (chat),
+     the payment panel (beside the chat). Text only: no image, no font, no network call, no storage. Fake data only.
+     Controls are copies of the rules of packages/kybernos-plugin/client.js (.kba-card, .kba-btn, .kba-toggle, badges); colours come from tokens.css only.
+     Pick a scene and a state with the pills, or in the address: ?scene=vault&state=locked&lang=en&theme=dark -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+  [hidden] { display: none !important }
+  body { margin: 0; padding: 20px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: 13px -apple-system, "Segoe UI", Roboto, sans-serif }
+  .kbm-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
+  .kbm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .kbm-title { font-size: 15px; font-weight: 600; margin: 0 }
+  .kbm-spacer { flex: 1 }
+  .kbm-pills { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
+  .kbm-pill { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
+  .kbm-pill[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary) }
+  .kbm-label { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin-inline-end: 4px }
+  .kbm-stage { border: 1px dashed var(--dsw-alias-border-l2); border-radius: 18px; padding: 18px; background: var(--dsw-alias-bg-layer-2) }
+  .kbm-note { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
+
+  /* Copied: .kba-card, .kba-rowline, .kba-btn, .kba-toggle-less badges. */
+  .kba-card { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden }
+  .kba-rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kba-rowline:first-child { border-top: 0 }
+  .kba-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kba-last { font-size: 12.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kba-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap }
+  .kba-btn:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kba-btn.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kba-btn.danger { color: var(--dsw-alias-state-error-primary) }
+  .kba-btn.sm { height: 28px; padding: 0 10px; border-radius: 12px }
+  .kba-btn[disabled] { opacity: .45; cursor: default }
+  .kbv-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap }
+  .kbv-badge.ok { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary) }
+  .kbv-badge.warn { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary) }
+  .kbv-badge.bad { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary) }
+
+  /* The Vault page: the same column and head as the other Settings pages. */
+  .kbv-page { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px }
+  .kbv-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap }
+  .kbv-h1 { font-size: 18px; font-weight: 600; margin: 0 }
+  .kbv-sub { margin: 2px 0 0; font-size: 13px; color: var(--dsw-alias-label-secondary) }
+  .kbv-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto }
+  .kbv-banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-banner.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbv-banner b { color: var(--dsw-alias-label-primary) }
+  .kbv-group { display: flex; flex-direction: column; gap: 6px }
+  .kbv-gt { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin: 0 4px }
+  .kbv-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+  .kbv-row-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end }
+  .kbv-mask { font-family: ui-monospace, Menlo, monospace; letter-spacing: 1px; color: var(--dsw-alias-label-tertiary) }
+  .kbv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px }
+  .kbv-empty p { margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbv-journal { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px }
+  .kbv-jline { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 12.5px }
+  .kbv-jline time { color: var(--dsw-alias-label-tertiary) }
+
+  /* A dialog: a card over the page. */
+  .kbv-dim { position: relative; margin-top: 4px }
+  .kbv-dialog { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); padding: 16px; display: flex; flex-direction: column; gap: 10px }
+  .kbv-dialog h2 { margin: 0; font-size: 14px }
+  .kbv-dialog p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-field { display: flex; flex-direction: column; gap: 4px }
+  .kbv-field label { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary) }
+  .kbv-input { font: inherit; font-size: 13px; height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary) }
+  .kbv-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  .kbv-kinds { display: flex; gap: 6px; flex-wrap: wrap }
+  .kbv-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap }
+  .kbv-secret { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-family: ui-monospace, Menlo, monospace; font-size: 13px }
+
+  /* The chat column: a bubble of the owner, the assistant's line, and the approval card. */
+  .kbc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
+  .kbc.with-panel { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.9fr); align-items: start }
+  .kbc-col { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+  .kbc-me { align-self: flex-end; max-width: 80%; padding: 8px 12px; border-radius: 16px; background: var(--dsw-alias-bg-layer-3); border: 1px solid var(--dsw-alias-border-l2); font-size: 13px }
+  .kbc-ai { font-size: 13px; color: var(--dsw-alias-label-primary) }
+  .kbc-ai.dim { color: var(--dsw-alias-label-secondary) }
+  .kbap { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: var(--dsw-alias-bg-layer-1) }
+  .kbap.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbap.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .kbap-title { font-size: 13px; font-weight: 600 }
+  .kbap-lines { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbap-lines b { color: var(--dsw-alias-label-primary); font-weight: 600 }
+  .kbap-acts { display: flex; gap: 6px; flex-wrap: wrap }
+  .kbap-fine { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
+  .kbap-done { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dsw-alias-label-secondary); padding: 2px 4px }
+
+  /* The payment panel (beside the chat). */
+  .kbp { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: var(--dsw-alias-bg-layer-1) }
+  .kbp.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbp.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbp-head { display: flex; align-items: center; gap: 8px }
+  .kbp-title { font-size: 14px; font-weight: 600 }
+  .kbp-amount { font-size: 22px; font-weight: 600 }
+  .kbp-table { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 12.5px }
+  .kbp-table dt { color: var(--dsw-alias-label-secondary) }
+  .kbp-table dd { margin: 0; overflow-wrap: anywhere }
+  .kbp-items { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px dashed var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 3px; font-size: 12.5px }
+  .kbp-items li { display: flex; justify-content: space-between; gap: 8px }
+  .kbp-cvv { display: flex; flex-direction: column; gap: 4px }
+  .kbp-cvv .kbv-input { width: 90px; font-family: ui-monospace, Menlo, monospace; letter-spacing: 3px; text-align: center }
+  .kbp-foot { display: flex; gap: 6px; flex-wrap: wrap }
+  .kbp-limit { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0; padding-top: 6px; border-top: 1px dashed var(--dsw-alias-border-l1) }
+  .kbp-msg { font-size: 12.5px; margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbp-msg b { color: var(--dsw-alias-label-primary) }
+
+  @media (max-width: 760px) {
+    body { padding: 10px }
+    .kbc.with-panel { grid-template-columns: minmax(0, 1fr) }
+    .kbv-grid2 { grid-template-columns: 1fr }
+    .kba-rowline { grid-template-columns: minmax(0, 1fr) }
+    .kbv-row-acts { justify-content: flex-start }
+  }
+</style>
+</head>
+<body>
+<div class="kbm-wrap">
+  <div class="kbm-bar">
+    <h1 class="kbm-title" data-fr="Coffre et paiements — maquette du lot 3" data-en="Vault and payments — lot 3 maquette">Coffre et paiements — maquette du lot 3</h1>
+    <span class="kbm-spacer"></span>
+    <button type="button" class="kbm-pill" data-kb="lang" aria-pressed="false" data-fr="English" data-en="Français">English</button>
+    <button type="button" class="kbm-pill" data-kb="dark" aria-pressed="false" data-fr="Thème sombre" data-en="Dark theme">Thème sombre</button>
+  </div>
+  <div class="kbm-pills" data-kb="scenes"><span class="kbm-label" data-fr="Écran" data-en="Screen">Écran</span></div>
+  <div class="kbm-pills" data-kb="states"><span class="kbm-label" data-fr="État" data-en="State">État</span></div>
+
+  <div class="kbm-stage">
+
+  <!-- ═══════════ 1. The Vault page (Settings › Coffre) ═══════════ -->
+  <div class="kbv-page" data-in="vault:*">
+    <div class="kbv-head">
+      <div>
+        <h1 class="kbv-h1" data-fr="Coffre" data-en="Vault">Coffre</h1>
+        <p class="kbv-sub" data-fr="Tes identifiants, clés d’API et cartes, chiffrés sur cet ordinateur. L’assistant s’en sert sans jamais les voir." data-en="Your logins, API keys and cards, sealed on this computer. The assistant uses them without ever seeing them.">Tes identifiants, clés d’API et cartes, chiffrés sur cet ordinateur. L’assistant s’en sert sans jamais les voir.</p>
+      </div>
+      <div class="kbv-acts" data-in="vault:default vault:keyfile vault:reveal vault:add-login vault:add-card vault:import vault:empty">
+        <button type="button" class="kba-btn" data-act="import" data-fr="Importer un CSV" data-en="Import a CSV">Importer un CSV</button>
+        <button type="button" class="kba-btn pri" data-act="add" data-fr="Ajouter" data-en="Add">Ajouter</button>
+      </div>
+    </div>
+
+    <!-- Where the key lives, said honestly, once, at the top. -->
+    <div class="kbv-banner" data-in="vault:default vault:reveal vault:add-login vault:add-card vault:import vault:empty">
+      <span class="kbv-badge ok" data-fr="Clé protégée" data-en="Key protected">Clé protégée</span>
+      <span data-fr="<b>La clé est dans le Trousseau de ce Mac.</b> Rien n’est copié chez Kybernos : si tu perds la clé et le kit de secours, le coffre est perdu." data-en="<b>The key is in this Mac’s Keychain.</b> Nothing is copied to Kybernos: if you lose the key and the recovery kit, the vault is lost." data-html>…</span>
+      <button type="button" class="kba-btn sm" style="margin-inline-start:auto" data-fr="Kit de secours" data-en="Recovery kit">Kit de secours</button>
+    </div>
+    <div class="kbv-banner warn" data-in="vault:keyfile">
+      <span class="kbv-badge warn" data-fr="Protection limitée" data-en="Limited protection">Protection limitée</span>
+      <span data-fr="<b>La clé est dans un fichier de cet ordinateur.</b> Cela protège contre un disque volé ou un autre utilisateur, pas contre un programme qui tourne sous ton compte. Pour mieux, choisis une phrase secrète." data-en="<b>The key is in a file on this computer.</b> That protects against a stolen disk or another user, not against a program running as you. For more, choose a passphrase." data-html>…</span>
+      <button type="button" class="kba-btn sm" style="margin-inline-start:auto" data-fr="Choisir une phrase secrète" data-en="Choose a passphrase">Choisir une phrase secrète</button>
+    </div>
+
+    <!-- Locked (passphrase mode). -->
+    <div class="kba-card kbv-empty" data-in="vault:locked">
+      <span class="kbv-badge" data-fr="Verrouillé" data-en="Locked">Verrouillé</span>
+      <p data-fr="Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée." data-en="Enter your passphrase to open the vault. It never leaves this computer and is never saved.">Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée.</p>
+      <div class="kbv-field" style="width:min(360px,100%)"><label data-fr="Phrase secrète" data-en="Passphrase">Phrase secrète</label><input class="kbv-input" type="password" value="correct horse battery" aria-label="passphrase"></div>
+      <div class="kbv-foot"><button type="button" class="kba-btn pri" data-fr="Ouvrir le coffre" data-en="Unlock">Ouvrir le coffre</button></div>
+      <p class="kbm-note" data-fr="Une mauvaise phrase n’ouvre rien et ne change rien dans le coffre." data-en="A wrong passphrase opens nothing and changes nothing in the vault.">Une mauvaise phrase n’ouvre rien et ne change rien dans le coffre.</p>
+    </div>
+
+    <!-- Empty. -->
+    <div class="kba-card kbv-empty" data-in="vault:empty">
+      <p data-fr="Le coffre est vide. Ajoute un identifiant, une clé d’API ou une carte, ou importe un export de ton gestionnaire de mots de passe." data-en="The vault is empty. Add a login, an API key or a card, or import an export from your password manager.">Le coffre est vide.</p>
+      <div class="kbv-foot"><button type="button" class="kba-btn pri" data-fr="Ajouter" data-en="Add">Ajouter</button><button type="button" class="kba-btn" data-fr="Importer un CSV" data-en="Import a CSV">Importer un CSV</button></div>
+    </div>
+
+    <!-- The list. -->
+    <div data-in="vault:default vault:keyfile vault:reveal vault:add-login vault:add-card vault:import" style="display:flex;flex-direction:column;gap:14px">
+      <div class="kbv-group">
+        <p class="kbv-gt" data-fr="Identifiants" data-en="Logins">Identifiants</p>
+        <div class="kba-card">
+          <div class="kba-rowline"><div class="kbv-row-main"><span class="kba-name">Rapports clients</span><span class="kba-last">reports.example.com · ada@example.com · <span data-fr="utilisé hier" data-en="used yesterday">utilisé hier</span></span></div><div class="kbv-row-acts"><button type="button" class="kba-btn sm" data-act="reveal" data-fr="Afficher" data-en="Reveal">Afficher</button><button type="button" class="kba-btn sm" data-fr="Modifier" data-en="Edit">Modifier</button><button type="button" class="kba-btn sm danger" data-fr="Supprimer" data-en="Delete">Supprimer</button></div></div>
+          <div class="kba-rowline"><div class="kbv-row-main"><span class="kba-name">Banque pro</span><span class="kba-last">pro.banque.example · compta@example.com · <span data-fr="jamais utilisé" data-en="never used">jamais utilisé</span></span></div><div class="kbv-row-acts"><button type="button" class="kba-btn sm" data-fr="Afficher" data-en="Reveal">Afficher</button><button type="button" class="kba-btn sm" data-fr="Modifier" data-en="Edit">Modifier</button><button type="button" class="kba-btn sm danger" data-fr="Supprimer" data-en="Delete">Supprimer</button></div></div>
+        </div>
+      </div>
+      <div class="kbv-group">
+        <p class="kbv-gt" data-fr="Clés d’API" data-en="API keys">Clés d’API</p>
+        <div class="kba-card">
+          <div class="kba-rowline"><div class="kbv-row-main"><span class="kba-name">Stripe — mode test</span><span class="kba-last"><span class="kbv-mask">sk_test_••••••••9f2a</span> · api.stripe.com</span></div><div class="kbv-row-acts"><button type="button" class="kba-btn sm" data-fr="Afficher" data-en="Reveal">Afficher</button><button type="button" class="kba-btn sm" data-fr="Modifier" data-en="Edit">Modifier</button><button type="button" class="kba-btn sm danger" data-fr="Supprimer" data-en="Delete">Supprimer</button></div></div>
+        </div>
+      </div>
+      <div class="kbv-group">
+        <p class="kbv-gt" data-fr="Cartes" data-en="Cards">Cartes</p>
+        <div class="kba-card">
+          <div class="kba-rowline"><div class="kbv-row-main"><span class="kba-name">Visa •••• 4242 <span class="kbv-badge" style="margin-inline-start:6px">v2</span></span><span class="kba-last">Ada Martin · <span data-fr="expire 08/29 · le code de sécurité n’est jamais enregistré" data-en="expires 08/29 · the security code is never saved">expire 08/29</span></span></div><div class="kbv-row-acts"><button type="button" class="kba-btn sm" data-fr="Modifier" data-en="Edit">Modifier</button><button type="button" class="kba-btn sm danger" data-fr="Supprimer" data-en="Delete">Supprimer</button></div></div>
+        </div>
+      </div>
+      <div class="kbv-group">
+        <p class="kbv-gt" data-fr="Journal récent" data-en="Recent activity">Journal récent</p>
+        <div class="kba-card kbv-journal">
+          <div class="kbv-jline"><time>hier 16:02</time><span data-fr="Connexion à reports.example.com — tâche « Rapport du lundi »" data-en="Sign-in to reports.example.com — task “Monday report”">Connexion à reports.example.com</span><span class="kbv-badge ok" data-fr="envoyée" data-en="sent">envoyée</span></div>
+          <div class="kbv-jline"><time>hier 08:00</time><span data-fr="Une tâche planifiée voulait se connecter à pro.banque.example — retenue" data-en="A scheduled task wanted to sign in to pro.banque.example — held">Une tâche planifiée voulait se connecter</span><span class="kbv-badge warn" data-fr="retenue" data-en="held">retenue</span></div>
+          <div class="kbv-jline"><time>lun. 11:40</time><span data-fr="Tu as affiché « Stripe — mode test »" data-en="You revealed “Stripe — test mode”">Tu as affiché « Stripe — mode test »</span><span class="kbv-badge">vue</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reveal: re-authentication, always logged. -->
+    <div class="kbv-dialog" data-in="vault:reveal">
+      <h2 data-fr="Afficher « Rapports clients » ?" data-en="Reveal “Rapports clients”?">Afficher « Rapports clients » ?</h2>
+      <p data-fr="Confirme que c’est bien toi (mot de passe de ce Mac ou Touch ID). L’affichage est écrit dans le journal. L’assistant ne voit pas cet écran." data-en="Confirm it is you (this Mac’s password or Touch ID). The reveal is written to the activity log. The assistant does not see this screen.">Confirme que c’est bien toi.</p>
+      <div class="kbv-secret"><span>ada@example.com</span><span>·</span><span>Tr0ub4dor&amp;3-demo</span></div>
+      <div class="kbv-foot"><button type="button" class="kba-btn" data-fr="Masquer" data-en="Hide">Masquer</button><button type="button" class="kba-btn" data-fr="Copier le mot de passe" data-en="Copy the password">Copier le mot de passe</button></div>
+    </div>
+
+    <!-- Add a login. -->
+    <div class="kbv-dialog" data-in="vault:add-login">
+      <h2 data-fr="Ajouter au coffre" data-en="Add to the vault">Ajouter au coffre</h2>
+      <div class="kbv-kinds"><span class="kbm-pill" aria-pressed="true" data-fr="Identifiant" data-en="Login">Identifiant</span><span class="kbm-pill" aria-pressed="false" data-fr="Clé d’API" data-en="API key">Clé d’API</span><span class="kbm-pill" aria-pressed="false" data-fr="Secret" data-en="Secret">Secret</span><span class="kbm-pill" aria-pressed="false" data-fr="Carte" data-en="Card">Carte</span></div>
+      <div class="kbv-field"><label data-fr="Nom" data-en="Name">Nom</label><input class="kbv-input" value="Rapports clients"></div>
+      <div class="kbv-field"><label data-fr="Site (adresse exacte)" data-en="Site (exact address)">Site (adresse exacte)</label><input class="kbv-input" value="https://reports.example.com"></div>
+      <div class="kbv-grid2"><div class="kbv-field"><label data-fr="Identifiant" data-en="Username">Identifiant</label><input class="kbv-input" value="ada@example.com"></div><div class="kbv-field"><label data-fr="Mot de passe" data-en="Password">Mot de passe</label><input class="kbv-input" type="password" value="hunter2-demo"></div></div>
+      <p data-fr="Cet identifiant ne servira que sur ce site : un autre sous-domaine, un autre port ou http au lieu de https sont refusés." data-en="This login only works on this site: another subdomain, another port or http instead of https is refused.">Cet identifiant ne servira que sur ce site.</p>
+      <div class="kbv-foot"><button type="button" class="kba-btn" data-fr="Annuler" data-en="Cancel">Annuler</button><button type="button" class="kba-btn pri" data-fr="Enregistrer" data-en="Save">Enregistrer</button></div>
+    </div>
+
+    <!-- Add a card: no security code, said where the owner looks. -->
+    <div class="kbv-dialog" data-in="vault:add-card">
+      <h2 data-fr="Ajouter une carte" data-en="Add a card">Ajouter une carte</h2>
+      <div class="kbv-kinds"><span class="kbm-pill" aria-pressed="false" data-fr="Identifiant" data-en="Login">Identifiant</span><span class="kbm-pill" aria-pressed="false" data-fr="Clé d’API" data-en="API key">Clé d’API</span><span class="kbm-pill" aria-pressed="false" data-fr="Secret" data-en="Secret">Secret</span><span class="kbm-pill" aria-pressed="true" data-fr="Carte" data-en="Card">Carte</span></div>
+      <div class="kbv-field"><label data-fr="Nom" data-en="Name">Nom</label><input class="kbv-input" value="Visa pro"></div>
+      <div class="kbv-field"><label data-fr="Titulaire" data-en="Holder">Titulaire</label><input class="kbv-input" value="Ada Martin"></div>
+      <div class="kbv-grid2"><div class="kbv-field"><label data-fr="Numéro" data-en="Number">Numéro</label><input class="kbv-input" value="4242 4242 4242 4242"></div><div class="kbv-field"><label data-fr="Expire (MM/AA)" data-en="Expires (MM/YY)">Expire (MM/AA)</label><input class="kbv-input" value="08/29"></div></div>
+      <div class="kbv-banner"><span class="kbv-badge" data-fr="Pas de code" data-en="No code">Pas de code</span><span data-fr="<b>Le code de sécurité (CVV) n’est jamais enregistré.</b> Tu le tapes à chaque paiement, dans un panneau que l’assistant ne voit pas." data-en="<b>The security code (CVV) is never saved.</b> You type it for each payment, in a panel the assistant cannot see." data-html>…</span></div>
+      <div class="kbv-foot"><button type="button" class="kba-btn" data-fr="Annuler" data-en="Cancel">Annuler</button><button type="button" class="kba-btn pri" data-fr="Enregistrer" data-en="Save">Enregistrer</button></div>
+    </div>
+
+    <!-- CSV import. -->
+    <div class="kbv-dialog" data-in="vault:import">
+      <h2 data-fr="Importer depuis un gestionnaire de mots de passe" data-en="Import from a password manager">Importer depuis un gestionnaire de mots de passe</h2>
+      <p data-fr="Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier ici. Les éléments archivés sont ignorés ; les clés d’authentification (codes à 6 chiffres) sont reprises quand elles y sont." data-en="Chrome, 1Password or Bitwarden: export as CSV, then pick the file here. Archived items are skipped; authenticator keys (6-digit codes) are taken when present.">Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier ici.</p>
+      <div class="kbv-secret"><span>export-bitwarden.csv</span><span class="kbv-badge ok" data-fr="37 éléments lus" data-en="37 items read">37 éléments lus</span><span class="kbv-badge" data-fr="4 archivés ignorés" data-en="4 archived skipped">4 archivés ignorés</span></div>
+      <div class="kbv-banner warn"><span class="kbv-badge warn" data-fr="Après l’import" data-en="After the import">Après l’import</span><span data-fr="<b>Supprime le fichier CSV</b> et vide la corbeille : il contient tous tes mots de passe en clair." data-en="<b>Delete the CSV file</b> and empty the trash: it holds all your passwords in clear text." data-html>…</span></div>
+      <div class="kbv-foot"><button type="button" class="kba-btn" data-fr="Annuler" data-en="Cancel">Annuler</button><button type="button" class="kba-btn pri" data-fr="Importer 33 éléments" data-en="Import 33 items">Importer 33 éléments</button></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ 2. The chat: sign-in approval card ═══════════ -->
+  <div class="kbc" data-in="signin:*">
+    <div class="kbc-col" style="max-width:640px;margin:0 auto;width:100%">
+      <div class="kbc-me" data-fr="Récupère le rapport de ventes sur reports.example.com et résume-le." data-en="Get the sales report from reports.example.com and summarise it.">Récupère le rapport de ventes sur reports.example.com et résume-le.</div>
+      <div class="kbc-ai" data-fr="Le site demande une connexion. J’ai un identifiant enregistré pour ce site." data-en="The site asks for a sign-in. I have a saved login for it.">Le site demande une connexion. J’ai un identifiant enregistré pour ce site.</div>
+
+      <div class="kbap" data-in="signin:pending">
+        <div class="kbap-head"><span class="kbv-badge warn" data-fr="À approuver" data-en="Needs your OK">À approuver</span><span class="kbap-title" data-fr="Se connecter à reports.example.com avec « Rapports clients » ?" data-en="Sign in to reports.example.com with “Rapports clients”?">Se connecter à reports.example.com avec « Rapports clients » ?</span></div>
+        <div class="kbap-lines"><span data-fr="<b>Compte :</b> ada@example.com" data-en="<b>Account:</b> ada@example.com" data-html>…</span><span data-fr="<b>Pour :</b> la tâche en cours « récupérer le rapport de ventes »" data-en="<b>For:</b> the current task “get the sales report”" data-html>…</span><span data-fr="<b>Durée :</b> cette tâche seulement, sur ce site seulement" data-en="<b>Lasts:</b> this task only, this site only" data-html>…</span></div>
+        <div class="kbap-acts"><button type="button" class="kba-btn pri" data-fr="Autoriser pour cette tâche" data-en="Allow for this task">Autoriser pour cette tâche</button><button type="button" class="kba-btn" data-fr="Pas maintenant" data-en="Not now">Pas maintenant</button><button type="button" class="kba-btn" data-fr="Je me connecte moi-même" data-en="I’ll sign in myself">Je me connecte moi-même</button></div>
+        <p class="kbap-fine" data-fr="L’assistant ne voit jamais le mot de passe : il demande la connexion, le coffre la fait." data-en="The assistant never sees the password: it asks for the sign-in, the vault does it.">L’assistant ne voit jamais le mot de passe.</p>
+      </div>
+
+      <div class="kbap-done" data-in="signin:approved"><span class="kbv-badge ok" data-fr="Autorisé" data-en="Allowed">Autorisé</span><span data-fr="Connexion à reports.example.com envoyée — le résultat est vérifié sur la page." data-en="Sign-in to reports.example.com sent — the result is being checked on the page.">Connexion envoyée.</span></div>
+      <div class="kbc-ai dim" data-in="signin:approved" data-fr="Je suis connecté. Je télécharge le rapport…" data-en="I’m signed in. Downloading the report…">Je suis connecté. Je télécharge le rapport…</div>
+
+      <div class="kbap-done" data-in="signin:refused"><span class="kbv-badge" data-fr="Refusé" data-en="Declined">Refusé</span><span data-fr="Tu as refusé. L’assistant continue sans se connecter." data-en="You declined. The assistant goes on without signing in.">Tu as refusé.</span></div>
+
+      <div class="kbap warn" data-in="signin:held">
+        <div class="kbap-head"><span class="kbv-badge warn" data-fr="Retenue" data-en="Held">Retenue</span><span class="kbap-title" data-fr="Une tâche planifiée voulait se connecter à pro.banque.example" data-en="A scheduled task wanted to sign in to pro.banque.example">Une tâche planifiée voulait se connecter à pro.banque.example</span></div>
+        <div class="kbap-lines"><span data-fr="La tâche « Relevé du matin » tourne seule, sans toi. Une connexion ne part jamais sans ton accord donné pour cette tâche." data-en="The task “Morning statement” runs on its own. A sign-in never goes out without your OK given for that task." data-html>…</span></div>
+        <div class="kbap-acts"><button type="button" class="kba-btn pri" data-fr="Autoriser cette fois" data-en="Allow this time">Autoriser cette fois</button><button type="button" class="kba-btn" data-fr="Voir la tâche" data-en="See the task">Voir la tâche</button></div>
+      </div>
+
+      <div class="kbap bad" data-in="signin:mismatch">
+        <div class="kbap-head"><span class="kbv-badge bad" data-fr="Refusé par le coffre" data-en="Refused by the vault">Refusé par le coffre</span><span class="kbap-title" data-fr="Cette page n’est pas reports.example.com" data-en="This page is not reports.example.com">Cette page n’est pas reports.example.com</span></div>
+        <div class="kbap-lines"><span data-fr="La page demandée est <b>reports-example.com.login-verif.net</b>. L’identifiant « Rapports clients » ne sert que sur <b>https://reports.example.com</b>. Rien n’a été saisi." data-en="The page asked for is <b>reports-example.com.login-verif.net</b>. The login “Rapports clients” only works on <b>https://reports.example.com</b>. Nothing was typed." data-html>…</span></div>
+        <div class="kbap-acts"><button type="button" class="kba-btn" data-fr="D’accord" data-en="OK">D’accord</button></div>
+      </div>
+
+      <div class="kbap warn" data-in="signin:uncertain">
+        <div class="kbap-head"><span class="kbv-badge warn" data-fr="Résultat incertain" data-en="Result uncertain">Résultat incertain</span><span class="kbap-title" data-fr="La connexion a été interrompue" data-en="The sign-in was interrupted">La connexion a été interrompue</span></div>
+        <div class="kbap-lines"><span data-fr="Kybernos a redémarré pendant la connexion à reports.example.com. On ne sait pas si elle est passée. <b>Elle ne sera pas renvoyée toute seule.</b> Regarde d’abord la page." data-en="Kybernos restarted during the sign-in to reports.example.com. We do not know whether it went through. <b>It will not be sent again by itself.</b> Look at the page first." data-html>…</span></div>
+        <div class="kbap-acts"><button type="button" class="kba-btn pri" data-fr="J’ai vérifié, réessayer" data-en="I checked, try again">J’ai vérifié, réessayer</button><button type="button" class="kba-btn" data-fr="Annuler la tâche" data-en="Cancel the task">Annuler la tâche</button></div>
+      </div>
+
+      <div class="kbap" data-in="signin:save">
+        <div class="kbap-head"><span class="kbv-badge" data-fr="Nouveau" data-en="New">Nouveau</span><span class="kbap-title" data-fr="Enregistrer cette connexion dans le coffre ?" data-en="Save this login in the vault?">Enregistrer cette connexion dans le coffre ?</span></div>
+        <div class="kbap-lines"><span data-fr="Tu viens de te connecter toi-même à <b>https://reports.example.com</b>. Le mot de passe que tu as tapé est caché à l’assistant." data-en="You just signed in yourself to <b>https://reports.example.com</b>. The password you typed is hidden from the assistant." data-html>…</span></div>
+        <div class="kbap-acts"><button type="button" class="kba-btn pri" data-fr="Enregistrer dans le coffre" data-en="Save to the vault">Enregistrer dans le coffre</button><button type="button" class="kba-btn" data-fr="Retourner à Kybernos" data-en="Return to Kybernos">Retourner à Kybernos</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ 3. The payment panel, beside the chat ═══════════ -->
+  <div class="kbc with-panel" data-in="pay:*">
+    <div class="kbc-col">
+      <div class="kbc-me" data-fr="Commande les 2 cartouches d’encre sur papeterie-nord.example." data-en="Order the 2 ink cartridges on papeterie-nord.example.">Commande les 2 cartouches d’encre sur papeterie-nord.example.</div>
+      <div class="kbc-ai" data-fr="Le panier est prêt et le formulaire de paiement est rempli, sauf le code de sécurité. J’ai préparé la demande de paiement : elle t’attend dans le panneau de paiement." data-en="The basket is ready and the payment form is filled in, except the security code. I prepared the payment request: it waits for you in the payment panel.">Le panier est prêt. J’ai préparé la demande de paiement : elle t’attend dans le panneau.</div>
+      <div class="kbc-ai dim" data-in="pay:submitted" data-fr="Le paiement est parti. Je lis la page de la boutique pour voir si la commande est confirmée…" data-en="The payment went out. I’m reading the shop’s page to see if the order is confirmed…">Le paiement est parti. Je lis la page de la boutique…</div>
+      <div class="kbc-ai dim" data-in="pay:telegram" data-fr="(Depuis Telegram) Un paiement attend ton accord. Ouvre l’application Kybernos pour le valider : je ne peux pas le faire depuis une messagerie." data-en="(From Telegram) A payment waits for your OK. Open the Kybernos app to approve it: it cannot be done from a messaging app.">Un paiement attend ton accord. Ouvre l’application Kybernos.</div>
+    </div>
+
+    <div class="kbc-col">
+      <!-- ready / amount-changed / unreadable / expired / submitted / uncertain -->
+      <div class="kbp" data-in="pay:ready pay:telegram">
+        <div class="kbp-head"><span class="kbv-badge warn" data-fr="À payer" data-en="To pay">À payer</span><span class="kbp-title" data-fr="Demande de paiement" data-en="Payment request">Demande de paiement</span></div>
+        <div class="kbp-amount">38,90 €</div>
+        <dl class="kbp-table">
+          <dt data-fr="Boutique" data-en="Shop">Boutique</dt><dd>https://papeterie-nord.example</dd>
+          <dt data-fr="Page" data-en="Page">Page</dt><dd>/commande/paiement</dd>
+          <dt data-fr="Carte" data-en="Card">Carte</dt><dd>Visa •••• 4242 (v2) · Ada Martin</dd>
+          <dt data-fr="Bouton" data-en="Button">Bouton</dt><dd data-fr="« Payer 38,90 € »" data-en="“Pay €38.90”">« Payer 38,90 € »</dd>
+        </dl>
+        <ul class="kbp-items"><li><span data-fr="2 × cartouche noire XL" data-en="2 × black cartridge XL">2 × cartouche noire XL</span><span>35,80 €</span></li><li><span data-fr="Livraison" data-en="Delivery">Livraison</span><span>3,10 €</span></li></ul>
+        <div class="kbp-cvv"><label class="kbv-gt" style="margin:0" data-fr="Code de sécurité (au dos de la carte)" data-en="Security code (back of the card)">Code de sécurité</label><input class="kbv-input" type="password" inputmode="numeric" maxlength="4" value="123" aria-label="cvv"><span class="kbm-note" data-fr="Tapé ici, utilisé une fois, jamais enregistré, jamais vu par l’assistant." data-en="Typed here, used once, never saved, never seen by the assistant.">Tapé ici, utilisé une fois, jamais enregistré.</span></div>
+        <div class="kbp-foot"><button type="button" class="kba-btn pri" data-fr="Payer 38,90 €" data-en="Pay €38.90">Payer 38,90 €</button><button type="button" class="kba-btn" data-fr="Annuler" data-en="Cancel">Annuler</button></div>
+        <p class="kbp-limit" data-fr="Limite : la carte enregistrée ne permet pas à la banque de plafonner ce montant ni cette boutique. Les montants dans un cadre de paiement ou une image ne sont pas lus." data-en="Limit: a stored card does not let the bank cap this amount or this shop. Amounts inside a payment frame or an image are not read.">Limite : la carte enregistrée ne permet pas à la banque de plafonner ce montant.</p>
+      </div>
+
+      <div class="kbp bad" data-in="pay:amount">
+        <div class="kbp-head"><span class="kbv-badge bad" data-fr="Paiement non fait" data-en="Not paid">Paiement non fait</span><span class="kbp-title" data-fr="Le montant a changé" data-en="The amount changed">Le montant a changé</span></div>
+        <p class="kbp-msg" data-fr="Tu avais accepté <b>38,90 €</b>. La page affiche maintenant <b>40,85 €</b> (« frais de carte 1,95 € »). <b>Rien n’a été payé.</b> Il faut une nouvelle demande." data-en="You agreed to <b>€38.90</b>. The page now shows <b>€40.85</b> (“card fee €1.95”). <b>Nothing was paid.</b> A new request is needed." data-html>…</p>
+        <div class="kbp-foot"><button type="button" class="kba-btn pri" data-fr="Demander un nouveau paiement" data-en="Ask for a new payment">Demander un nouveau paiement</button><button type="button" class="kba-btn" data-fr="Annuler la commande" data-en="Cancel the order">Annuler la commande</button></div>
+      </div>
+
+      <div class="kbp bad" data-in="pay:unreadable">
+        <div class="kbp-head"><span class="kbv-badge bad" data-fr="Paiement bloqué" data-en="Payment blocked">Paiement bloqué</span><span class="kbp-title" data-fr="Je ne peux pas lire les montants" data-en="I can’t read the amounts">Je ne peux pas lire les montants</span></div>
+        <p class="kbp-msg" data-fr="Le total est dans un cadre de paiement de la banque. <b>Je ne paie pas ce que je ne peux pas vérifier.</b> Tu peux payer toi-même sur la page." data-en="The total is inside the bank’s payment frame. <b>I do not pay what I cannot check.</b> You can pay yourself on the page." data-html>…</p>
+        <div class="kbp-foot"><button type="button" class="kba-btn pri" data-fr="Ouvrir la page" data-en="Open the page">Ouvrir la page</button><button type="button" class="kba-btn" data-fr="Annuler" data-en="Cancel">Annuler</button></div>
+      </div>
+
+      <div class="kbp warn" data-in="pay:expired">
+        <div class="kbp-head"><span class="kbv-badge warn" data-fr="Remplacée" data-en="Replaced">Remplacée</span><span class="kbp-title" data-fr="Cette demande n’est plus valable" data-en="This request is no longer valid">Cette demande n’est plus valable</span></div>
+        <p class="kbp-msg" data-fr="Tu as écrit un nouveau message dans la conversation (ou modifié la carte). Une demande de paiement ne vaut que pour <b>le dernier état</b> de la conversation. L’assistant en prépare une nouvelle si besoin." data-en="You wrote a new message in the conversation (or edited the card). A payment request is only good for <b>the latest state</b> of the conversation. The assistant prepares a new one if needed." data-html>…</p>
+      </div>
+
+      <div class="kbp" data-in="pay:submitted">
+        <div class="kbp-head"><span class="kbv-badge ok" data-fr="Envoyé" data-en="Sent">Envoyé</span><span class="kbp-title" data-fr="Paiement envoyé à la boutique" data-en="Payment sent to the shop">Paiement envoyé à la boutique</span></div>
+        <div class="kbp-amount">38,90 €</div>
+        <p class="kbp-msg" data-fr="<b>« Envoyé » ne veut pas encore dire « payé ».</b> L’assistant lit maintenant la page de la boutique et te dit ce qui s’est passé." data-en="<b>“Sent” does not mean “paid” yet.</b> The assistant is now reading the shop’s page and will tell you what happened." data-html>…</p>
+        <p class="kbm-note" data-fr="Écrit dans le journal du coffre : carte v2, boutique, montant, heure. Pas de code de sécurité." data-en="Written to the vault log: card v2, shop, amount, time. No security code.">Écrit dans le journal du coffre.</p>
+      </div>
+
+      <div class="kbp warn" data-in="pay:uncertain">
+        <div class="kbp-head"><span class="kbv-badge warn" data-fr="Incertain" data-en="Uncertain">Incertain</span><span class="kbp-title" data-fr="Le paiement a été interrompu" data-en="The payment was interrupted">Le paiement a été interrompu</span></div>
+        <p class="kbp-msg" data-fr="Kybernos s’est arrêté pendant le paiement. <b>Vérifie ta commande et ta banque avant de repayer.</b> Ce paiement ne sera jamais renvoyé automatiquement." data-en="Kybernos stopped during the payment. <b>Check your order and your bank before paying again.</b> This payment is never sent again automatically." data-html>…</p>
+        <div class="kbp-foot"><button type="button" class="kba-btn pri" data-fr="Ouvrir la boutique" data-en="Open the shop">Ouvrir la boutique</button><button type="button" class="kba-btn" data-fr="J’ai vérifié : pas payé" data-en="I checked: not paid">J’ai vérifié : pas payé</button></div>
+      </div>
+    </div>
+  </div>
+
+  </div>
+  <p class="kbm-note" data-fr="Maquette : données fictives, aucune action réelle. Rien ici n’est enregistré." data-en="Maquette: fake data, no real action. Nothing here is saved.">Maquette : données fictives, aucune action réelle.</p>
+</div>
+
+<script>
+(function () {
+  var SCENES = {
+    vault: { fr: 'Page Coffre', en: 'Vault page', states: [['default', 'Liste', 'List'], ['keyfile', 'Clé dans un fichier', 'Key in a file'], ['locked', 'Verrouillé', 'Locked'], ['empty', 'Vide', 'Empty'], ['reveal', 'Afficher', 'Reveal'], ['add-login', 'Ajouter : identifiant', 'Add: login'], ['add-card', 'Ajouter : carte', 'Add: card'], ['import', 'Import CSV', 'CSV import']] },
+    signin: { fr: 'Carte « Se connecter à… ? »', en: '“Sign in to…?” card', states: [['pending', 'À approuver', 'Pending'], ['approved', 'Autorisé', 'Allowed'], ['refused', 'Refusé', 'Declined'], ['held', 'Tâche planifiée', 'Scheduled'], ['mismatch', 'Mauvais site', 'Wrong site'], ['uncertain', 'Incertain', 'Uncertain'], ['save', 'Enregistrer', 'Save']] },
+    pay: { fr: 'Panneau de paiement', en: 'Payment panel', states: [['ready', 'Prêt', 'Ready'], ['amount', 'Montant changé', 'Amount changed'], ['unreadable', 'Illisible', 'Unreadable'], ['expired', 'Remplacée', 'Replaced'], ['submitted', 'Envoyé', 'Sent'], ['uncertain', 'Incertain', 'Uncertain'], ['telegram', 'Depuis Telegram', 'From Telegram']] }
+  };
+  var q = new URLSearchParams(location.search);
+  var st = { scene: SCENES[q.get('scene')] ? q.get('scene') : 'vault', state: q.get('state') || '', lang: q.get('lang') === 'en' ? 'en' : 'fr', dark: q.get('theme') === 'dark' };
+  var $ = function (s, r) { return (r || document).querySelector(s) };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)) };
+  function pill(text, on, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'kbm-pill'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = text; b.onclick = fn; return b }
+  function render() {
+    var sc = SCENES[st.scene];
+    if (!sc.states.some(function (s) { return s[0] === st.state })) st.state = sc.states[0][0];
+    document.documentElement.lang = st.lang;
+    document.body.toggleAttribute('data-ds-dark-theme', st.dark);
+    // text of every translated node (the French is the markup; the English is data-en)
+    $$('[data-fr]').forEach(function (n) {
+      var v = st.lang === 'en' ? n.getAttribute('data-en') : n.getAttribute('data-fr');
+      if (v == null) return;
+      if (n.hasAttribute('data-html')) n.innerHTML = v; else n.textContent = v;
+    });
+    $('[data-kb=lang]').setAttribute('aria-pressed', st.lang === 'en'); $('[data-kb=dark]').setAttribute('aria-pressed', st.dark);
+    var sp = $('[data-kb=scenes]'); $$('button', sp).forEach(function (b) { b.remove() });
+    Object.keys(SCENES).forEach(function (k) { sp.appendChild(pill(SCENES[k][st.lang], k === st.scene, function () { st.scene = k; st.state = ''; render() })) });
+    var tp = $('[data-kb=states]'); $$('button', tp).forEach(function (b) { b.remove() });
+    sc.states.forEach(function (s) { tp.appendChild(pill(st.lang === 'en' ? s[2] : s[1], s[0] === st.state, function () { st.state = s[0]; render() })) });
+    var key = st.scene + ':' + st.state;
+    $$('[data-in]').forEach(function (n) { var ok = n.getAttribute('data-in').split(/\s+/).some(function (t) { return t === key || t === st.scene + ':*' }); n.hidden = !ok });
+    // a state-specific element wins over the scene-wide wrapper: a wrapper marked "scene:*" is always shown, its children decide
+    var u = new URLSearchParams({ scene: st.scene, state: st.state, lang: st.lang }); if (st.dark) u.set('theme', 'dark');
+    history.replaceState(null, '', '?' + u.toString());
+  }
+  $('[data-kb=lang]').onclick = function () { st.lang = st.lang === 'en' ? 'fr' : 'en'; render() };
+  $('[data-kb=dark]').onclick = function () { st.dark = !st.dark; render() };
+  render();
+})();
+</script>
+</body>
+</html>
