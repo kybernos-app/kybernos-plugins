@@ -363,10 +363,16 @@ window.__ModuleLoader__.load({
     /** Pure. Filter + search. `filtre` is all | featured | installed | available | updates; `famille` ('' = every family).
      *  It keeps the order it is given, except Featured, which follows the catalogue's rank (`vedette`). `installes` is a
      *  Map name → bundle. */
-    const filtrer = ({ modules, filtre, requete, installes, famille }) => {
+    /** Pure. A module of plumbing (`technique`, from `suite.technical`) the list keeps out of sight while technical modules are hidden. */
+    const estTechnique = (m) => m !== null && m !== undefined && m.technique === true
+    /** Pure. The modules a person sees in the counts and in « All »: every module once technical ones are shown, the others otherwise. */
+    const modulesVus = (modules, techniques) => techniques === true ? modules : modules.filter((m) => !estTechnique(m))
+    const filtrer = ({ modules, filtre, requete, installes, famille, techniques }) => {
       const q = String(requete || '').trim().toLowerCase()
       const out = modules.filter((m) => {
         if (famille !== undefined && famille !== '' && m.famille !== famille) return false
+        // A technical module stays out of sight unless technical modules are shown, a search names it, or it has an update waiting.
+        if (estTechnique(m) && techniques !== true && q === '' && filtre !== 'updates') return false
         if (q !== '') {
           const hay = (m.id + ' ' + titreDe(m) + ' ' + m.promesse.fr + ' ' + m.promesse.en).toLowerCase()
           if (hay.indexOf(q) < 0) return false
@@ -635,6 +641,7 @@ window.__ModuleLoader__.load({
     // both views: inside each family in the grid, globally in the list.
     const ORDER_KEY = 'kybernos.suite.order.v1'
     const VIEW_KEY = 'kybernos.suite.view.v1'
+    const TECH_KEY = 'kybernos.suite.technical.v1'
 
     /** Pure. Same ids in the same sequence? */
     const sameIds = (a, b) => a.length === b.length && a.every((id, i) => id === b[i])
@@ -718,6 +725,8 @@ window.__ModuleLoader__.load({
     }
     const readView = (store) => { try { return store && store.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch (e) { return 'grid' } }
     const writeView = (store, view) => { try { if (!store) return false; store.setItem(VIEW_KEY, view === 'list' ? 'list' : 'grid'); return true } catch (e) { return false } }
+    const readTechniques = (store) => { try { return store !== null && store !== undefined && store.getItem(TECH_KEY) === '1' } catch (e) { return false } }
+    const writeTechniques = (store, on) => { try { if (!store) return false; if (on === true) store.setItem(TECH_KEY, '1'); else store.removeItem(TECH_KEY); return true } catch (e) { return false } }
 
     const post = (chemin, corps) => fetch(chemin, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps)
@@ -1637,6 +1646,8 @@ window.__ModuleLoader__.load({
         const [relance, setRelance] = React.useState('idle')
         // View and order: read once per mount, written on every change (see the helpers above).
         const [view, setView] = React.useState(() => readView(browserStore()))
+        const [techniques, setTechniquesState] = React.useState(() => readTechniques(browserStore()))
+        const basculerTechniques = () => setTechniquesState((t) => { writeTechniques(browserStore(), !t); return !t })
         const [order, setOrder] = React.useState(() => readOrder(browserStore()))
         const [orderSaved, setOrderSaved] = React.useState(true)
         const [announce, setAnnounce] = React.useState('')
@@ -1757,11 +1768,13 @@ window.__ModuleLoader__.load({
         const filtre = filtreChoisi === 'plugins' ? (registre !== null ? 'plugins' : 'all') : (filtreChoisi === 'featured' && !modules.some((m) => typeof m.vedette === 'number') ? 'all' : filtreChoisi)
         const fullOrder = effectiveOrder(modules, order)
         const custom = isCustomOrder(modules, order)
-        const visibles = filtrer({ modules: applyOrder(modules, order), filtre, requete, installes, famille })
-        const nbInstalles = modules.filter((m) => estInstalle(m, installes)).length
-        const nbDisponibles = modules.filter((m) => estDisponible(m, installes)).length
-        const nbVerrouillees = modules.filter((m) => verrouillee(m, installes.get(m.nom))).length
-        const nbVedettes = modules.filter((m) => typeof m.vedette === 'number' && !verrouillee(m, installes.get(m.nom))).length
+        const visibles = filtrer({ modules: applyOrder(modules, order), filtre, requete, installes, famille, techniques })
+        const vus = modulesVus(modules, techniques)
+        const nbTechniques = modules.filter(estTechnique).length
+        const nbInstalles = vus.filter((m) => estInstalle(m, installes)).length
+        const nbDisponibles = vus.filter((m) => estDisponible(m, installes)).length
+        const nbVerrouillees = vus.filter((m) => verrouillee(m, installes.get(m.nom))).length
+        const nbVedettes = vus.filter((m) => typeof m.vedette === 'number' && !verrouillee(m, installes.get(m.nom))).length
         const nbMaj = modules.filter((m) => aMettreAJour(m, installes.get(m.nom))).length
         const nbEnAttente = Object.keys(enAttente).length
         const idPlugin = typeof detail === 'string' && detail.indexOf('plugin:') === 0 ? detail.slice(7) : null
@@ -2104,7 +2117,7 @@ window.__ModuleLoader__.load({
           mgr === null ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
           detail !== null ? null : h('div', { className: 'kbsu-bar' },
             h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
-              segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), modules.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
+              segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), vus.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
             h('label', { className: 'kbsu-search' }, ic('search'), h('input', { type: 'search', value: requete, placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') } })),
             h('span', { className: 'kbsu-right' },
               filtre === 'featured' ? null : h('div', { className: 'kbsu-seg view', role: 'group', 'aria-label': kt('Affichage', 'View') },
@@ -2115,7 +2128,9 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · faits par d’autres, des données seulement', ' on · made by other people, data only')),
             h('span', { className: 'kbsu-st' }, kt('Aucun ne peut empêcher Kybernos de démarrer.', 'None of them can stop Kybernos from starting.'))) : h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
-            h('span', { className: 'kbsu-st' + (custom && !orderSaved ? ' warn' : ''), 'data-kb': 'suite-order-status' }, orderLine))),
+            h('span', { className: 'kbsu-st' + (custom && !orderSaved ? ' warn' : ''), 'data-kb': 'suite-order-status' }, orderLine),
+            nbTechniques > 0 ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-tech-toggle', 'aria-pressed': techniques ? 'true' : 'false', onClick: basculerTechniques },
+              techniques ? kt('Masquer les modules techniques', 'Hide technical modules') : kt('Afficher les modules techniques (', 'Show technical modules (') + nbTechniques + ')') : null)),
           h('div', { className: 'kbsu-sr', role: 'status', 'aria-live': 'polite' }, announce),
           detail === null && enPlugins ? h(Plugins.Liste, { registre, brouillons, installes, requete, vue: view, mgr, ouvrir: ouvrirPlugin, ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
           detail !== null || enPlugins ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 22 } }, view === 'list' && filtre !== 'featured'
@@ -2384,6 +2399,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })
