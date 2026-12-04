@@ -241,7 +241,11 @@ window.__ModuleLoader__.load({
           delete: [kt('Tu as supprimé ' + q, 'You deleted ' + quoted), 'warn'],
           totp: [kt('Tu as affiché un code à 6 chiffres de ' + q, 'You showed a 6-digit code of ' + quoted), ''],
           kit: [kt('Tu as affiché le kit de secours', 'You showed the recovery kit'), ''],
-          use: [kt('Utilisé par l’assistant : ' + q, 'Used by the assistant: ' + quoted), 'ok']
+          use: [kt('Utilisé par l’assistant : ' + q, 'Used by the assistant: ' + quoted), 'ok'],
+          signin: [kt('Connexion faite par l’assistant avec ' + q + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'The assistant signed in with ' + quoted + (row.origin ? ' at ' + hostOf(row.origin) : '')), 'ok'],
+          signin_self: [kt('Tu t’es connecté toi-même' + (row.origin ? ' sur ' + hostOf(row.origin) : '') + ', dans le navigateur de l’assistant', 'You signed in yourself' + (row.origin ? ' at ' + hostOf(row.origin) : '') + ', in the assistant’s browser'), ''],
+          signin_self_done: [kt('Tu as rendu la main à l’assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : ''), 'You handed the browser back to the assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : '')), ''],
+          browser_forget: [kt('Tu as oublié les sessions du navigateur de l’assistant', 'You forgot the sessions of the assistant’s browser'), 'warn']
         }
         let line = lines[row.action]
         if (row.action === 'reveal') {
@@ -253,8 +257,9 @@ window.__ModuleLoader__.load({
         }
         if (line === undefined) line = [String(row.action || ''), '']
         const scheduled = /sched|cron|planif/i.test(String(row.by || '') + ' ' + String(row.task || ''))
-        const by = row.action === 'use' ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
-        const why = row.action === 'use' ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
+        const byAssistant = row.action === 'use' || row.action === 'signin'
+        const by = byAssistant ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
+        const why = byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
         return { text: line[0], tag: line[1], by, why }
       }
 
@@ -519,6 +524,10 @@ window.__ModuleLoader__.load({
           const [imp, setImp] = useState(null)
           const [kit, setKit] = useState(null) // { value, until } while shown
           const [busy, setBusy] = useState(false)
+          const [br, setBr] = useState(null) // the answer of /browser/status while the browser pane is open
+          const [brUrl, setBrUrl] = useState('')
+          const [brName, setBrName] = useState('')
+          const [brForget, setBrForget] = useState(false)
           const [lockErr, setLockErr] = useState('')
           const [narrow, setNarrow] = useState(false)
           const [tick, setTick] = useState(0)
@@ -767,6 +776,36 @@ window.__ModuleLoader__.load({
           }
 
           // ── kit, lock, unlock ───────────────────────────────────────────────────────────────────────────────────────────────────
+          // ── the assistant's own browser ────────────────────────────────────────────────────────────
+          const loadBrowser = useCallback(async () => { const r = await api('browser/status'); if (alive.current) setBr(r) }, [])
+          useEffect(() => {
+            if (pane !== 'browser') return undefined
+            loadBrowser()
+            const i = setInterval(loadBrowser, 4000)
+            return () => clearInterval(i)
+          }, [pane, loadBrowser])
+          const openBrowser = () => { setMenu(false); setSel(null); setForm(null); setImp(null); setBrForget(false); setPane('browser') }
+          /** One press of a button of the browser pane: one request, never repeated; the answer is a sentence on error, a line of thanks on success. */
+          const brAct = async (path, body, thanks) => {
+            if (busy) return null
+            setBusy(true)
+            const r = await api('browser/' + path, body || {})
+            if (!alive.current) return r
+            setBusy(false)
+            if (r.ok !== true) sayText(say(r))
+            else if (thanks) say2(thanks[0], thanks[1])
+            loadBrowser()
+            reloadActivity()
+            return r
+          }
+          const brOwnerOpen = async () => { const r = await brAct('owner-open', { url: brUrl.trim() }); if (r !== null && r.ok === true) setBrUrl('') }
+          const brOwnerSave = async () => {
+            const r = await brAct('owner-save', { name: brName.trim() })
+            if (r === null || r.ok !== true) return
+            if (r.saved === true) { setBrName(''); say2('Compte enregistré dans le coffre.', 'Login saved in the vault.'); load() } else sayText(kt('Ce compte est déjà dans le coffre.', 'This login is already in the vault.'))
+          }
+          const brOwnerDone = async () => { await brAct('owner-done', {}, ['L’assistant reprend la main. Tu restes connecté dans ce navigateur.', 'The assistant has the browser back. You stay signed in there.']) }
+          const brForgetNow = async () => { setBrForget(false); await brAct('forget', { confirm: true }, ['Les sessions du navigateur sont oubliées.', 'The browser’s sessions are forgotten.']) }
           const openKit = () => { setMenu(false); setSel(null); setForm(null); setPane('kit'); setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }
           const showKit = async () => {
             setConfirm(null)
@@ -1005,6 +1044,53 @@ window.__ModuleLoader__.load({
               h('p', { className: 'kbvlt-hint' }, kt('Retrouver un coffre avec ce kit n’est pas encore un bouton de cette page : le kit est la clé elle-même, et la documentation dit comment l’utiliser.', 'Reopening a vault with this kit is not a button of this page yet: the kit is the key itself, and the documentation says how to use it.')))
           }
 
+          const BrowserPane = () => {
+            const ok = br !== null && br.ok === true
+            const b = ok ? br.browser : null
+            const use = ok ? br.browserUse : null
+            const running = b !== null && b.state === 'running'
+            const ownerOn = b !== null && b.ownerWindow === true
+            const noChrome = b !== null && b.chromeFound === false
+            const state = !ok ? kt('Indisponible', 'Unavailable') : running ? kt('Ouvert', 'Open') : noChrome ? kt('Chrome introuvable', 'Chrome not found') : kt('Fermé', 'Closed')
+            const tone = running ? 'ok' : (!ok || noChrome ? 'warn' : '')
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-form-top' }, h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'), h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, kt('Navigateur de l’assistant', 'The assistant’s browser'))),
+              h('div', { className: 'kbvlt-doc', 'data-kb': 'vault-browser' },
+                h('h2', { className: 'kbvlt-dtitle' }, kt('Navigateur de l’assistant', 'The assistant’s browser'), ' ', h(Badge, { tone }, state)),
+                h('p', null, kt('Un Chrome à part, qui n’est pas le tien : l’assistant s’y connecte à tes sites avec les identifiants du coffre, sans jamais voir un mot de passe. Il ne voit jamais non plus ce que tu tapes dans sa fenêtre.', 'A Chrome of its own, not yours: the assistant signs in to your sites there with the vault’s logins, without ever seeing a password. It never sees what you type in its window either.')),
+                !ok ? h('p', { className: 'kbvlt-err', role: 'alert' }, say(br || { error: 'network' })) : null,
+                noChrome ? h('p', { className: 'kbvlt-hint' }, kt('Installe Google Chrome sur cet ordinateur : le coffre n’en télécharge pas.', 'Install Google Chrome on this computer: the vault does not download one.')) : null,
+                h('h3', null, kt('1. Laisser l’assistant s’en servir', '1. Let the assistant use it')),
+                h('p', null, use !== null && use.on === true ? kt('Les outils navigateur de l’assistant sont branchés sur ce navigateur.', 'The assistant’s browser tools are plugged into this browser.')
+                  : kt('Éteint. Il s’allume tout seul quand l’assistant doit se connecter quelque part (et tu es prévenu avant), ou ici.', 'Off. It switches on by itself when the assistant has to sign in somewhere (you are asked first), or here.')),
+                use !== null && use.installed === false ? h('p', { className: 'kbvlt-hint' }, kt('Les outils navigateur ne sont pas installés : Réglages › Outils.', 'The browser tools are not installed: Settings › Tools.')) : null,
+                h('div', { className: 'kbvlt-foot', style: { justifyContent: 'flex-start' } },
+                  use !== null && use.on === true
+                    ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser-disconnect', disabled: busy, onClick: () => brAct('disconnect', {}, ['Outils navigateur éteints.', 'Browser tools switched off.']) }, kt('Éteindre', 'Switch off'))
+                    : h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-connect', disabled: busy || noChrome || !ok || (use !== null && use.installed === false), onClick: () => brAct('connect', {}, ['Outils navigateur allumés.', 'Browser tools switched on.']) }, kt('Allumer', 'Switch on'))),
+                h('h3', null, kt('2. Me connecter moi-même', '2. Sign in myself')),
+                ownerOn
+                  ? h('div', { 'data-kb': 'vault-owner' },
+                    h('p', null, kt('Une fenêtre est ouverte : saisis ton identifiant et ton mot de passe dedans. L’assistant attend et ne voit rien. Quand c’est fait, tu peux enregistrer ce compte dans le coffre, puis rendre la main.', 'A window is open: type your user name and password in it. The assistant waits and sees nothing. When it is done you can save this login in the vault, then hand the browser back.')),
+                    h('div', { className: 'kbvlt-ff' }, h('label', { htmlFor: 'kbvlt-brname' }, kt('Nom du compte à enregistrer', 'Name for the saved login')), h('div', { className: 'row' }, h('input', { id: 'kbvlt-brname', 'data-kb': 'vault-browser-name', value: brName, maxLength: 80, placeholder: kt('ex. Boutique', 'e.g. Shop'), onChange: (ev) => setBrName(ev.target.value) }))),
+                    h('div', { className: 'kbvlt-foot' },
+                      h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser-save', disabled: busy || brName.trim() === '', onClick: brOwnerSave }, kt('Enregistrer ce compte', 'Save this login')),
+                      h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-done', disabled: busy, onClick: brOwnerDone }, kt('J’ai terminé', 'I’m done'))),
+                    h('p', { className: 'kbvlt-hint' }, kt('Sans « J’ai terminé », l’assistant est remis en route tout seul après 15 minutes.', 'Without “I’m done”, the assistant is let back in by itself after 15 minutes.')))
+                  : h('div', null,
+                    h('p', null, kt('Pour un site que l’assistant ne sait pas remplir (un code, une vérification) : une fenêtre s’ouvre sur la page, tu te connectes, et tu restes connecté ensuite.', 'For a site the assistant cannot fill in (a code, a check): a window opens on the page, you sign in, and you stay signed in afterwards.')),
+                    h('div', { className: 'kbvlt-ff' }, h('label', { htmlFor: 'kbvlt-brurl' }, kt('Adresse de la page de connexion', 'Address of the sign-in page')), h('div', { className: 'row' }, h('input', { id: 'kbvlt-brurl', 'data-kb': 'vault-browser-url', value: brUrl, placeholder: 'https://', autoComplete: 'off', spellCheck: false, onChange: (ev) => setBrUrl(ev.target.value), onKeyDown: (ev) => { if (ev.key === 'Enter' && brUrl.trim() !== '') brOwnerOpen() } }))),
+                    h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-owner-open', disabled: busy || brUrl.trim() === '' || noChrome || !ok, onClick: brOwnerOpen }, kt('Ouvrir la fenêtre', 'Open the window')))),
+                h('h3', null, kt('3. Oublier les sessions', '3. Forget the sessions')),
+                h('p', null, kt('Les connexions faites dans ce navigateur y restent, même quand tu fermes Kybernos, sauf celles que le site n’a pas voulu garder au-delà de la visite : elles disparaissent quand le navigateur redémarre, et l’assistant doit se reconnecter.', 'The sign-ins made in this browser stay there, even when you close Kybernos, except those the site did not want kept beyond the visit: they go when the browser restarts, and the assistant has to sign in again.')),
+                brForget
+                  ? ConfirmBar({ danger: true, text: kt('Fermer ce navigateur et effacer toutes ses connexions ? C’est écrit dans le journal.', 'Close this browser and erase all its sign-ins? It is written in the journal.'), yes: kt('Oublier', 'Forget'), onYes: brForgetNow, onNo: () => setBrForget(false) })
+                  : h('div', { className: 'kbvlt-foot', style: { justifyContent: 'flex-start' } }, h('button', { type: 'button', className: 'kbvlt-btn danger', 'data-act': 'browser-forget', disabled: busy || !ok || b.profile !== true, onClick: () => setBrForget(true) }, kt('Oublier les sessions du navigateur', 'Forget the browser’s sessions'))),
+                h('h3', null, kt('Les limites, dites franchement', 'The limits, stated plainly')),
+                h('p', { className: 'kbvlt-hint' }, kt('Un programme lancé sous ton compte sur cet ordinateur peut lire les fichiers de ce navigateur, comme ceux du coffre. Une connexion qui demande les scripts de la page (sans formulaire) est refusée : connecte-toi toi-même. Les cookies que le site laisse lisibles par ses scripts peuvent être lus par les outils navigateur de l’assistant. Les sites de ton propre ordinateur (localhost, réseau local) lui sont fermés.', 'A program running under your account on this computer can read this browser’s files, as it can the vault’s. A sign-in that needs the page’s own scripts (no form) is refused: sign in yourself. Cookies the site leaves readable by its scripts can be read by the assistant’s browser tools. The sites of your own computer (localhost, local network) are closed to it.')))
+            )
+          }
+
           const DocPane = () => {
             const tr = (a, b) => h('tr', null, h('td', null, a), h('td', null, b))
             return h(React.Fragment, null,
@@ -1042,7 +1128,7 @@ window.__ModuleLoader__.load({
           } else {
             const rows = visibleEntries(entries, filter, search)
             const hasRight = pane !== 'detail' || sel !== null
-            const right = pane === 'doc' ? DocPane() : pane === 'form' && form !== null ? Form() : pane === 'import' && imp !== null ? ImportPane() : pane === 'kit' ? KitPane()
+            const right = pane === 'doc' ? DocPane() : pane === 'browser' ? BrowserPane() : pane === 'form' && form !== null ? Form() : pane === 'import' && imp !== null ? ImportPane() : pane === 'kit' ? KitPane()
               : pane === 'journal' ? h(React.Fragment, null, narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: () => { setFilterTo('all'); back() } }, '← ', kt('Retour', 'Back')) : null, h('h2', { className: 'kbvlt-dtitle' }, kt('Journal', 'Activity')), h('p', { className: 'kbvlt-hint' }, kt('Chaque usage, affichage, modification et suppression, avec qui l’a demandé. Jamais une valeur.', 'Every use, reveal, change and deletion, with who asked. Never a value.')), ActivityList({ rows: activity, withItem: true }))
                 : Detail()
             content = h(React.Fragment, null,
@@ -1068,6 +1154,7 @@ window.__ModuleLoader__.load({
               helpTitle(),
               unlockedUi ? h('div', { className: 'kbvlt-acts', 'data-kb-pop': '1' },
                 h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'import', disabled: status.available !== true || caps.importCsv === false, title: caps.importCsv === false ? kt('L’import n’est pas encore disponible dans cette version.', 'Import is not available in this version yet.') : '', onClick: startImport }, caps.importCsv === false ? kt('Import indisponible', 'Import not available') : kt('Importer un CSV', 'Import a CSV')),
+                h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser', disabled: status.available !== true, onClick: openBrowser }, kt('Navigateur', 'Browser')),
                 status.available === true && status.keySource !== 'env' ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit', onClick: openKit }, kt('Kit de secours', 'Recovery kit')) : null,
                 h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'menu', 'aria-expanded': menu, disabled: status.available !== true, onClick: () => setMenu(!menu) }, svg('plus'), ' ' + kt('Ajouter', 'Add')),
                 addMenu) : null),

@@ -19,10 +19,8 @@ export class Cdp {
     this.id = 0
     this.pending = new Map()
     this.handlers = []
-    this.taps = [] // raw listeners (the relay): they see every message text before it is parsed here
     this.closed = false
     transport.onmessage = (text) => {
-      for (const tap of this.taps) { try { tap(text) } catch (e) { /* a listener never breaks the client */ } }
       let m
       try { m = JSON.parse(text) } catch (e) { return }
       if (m.id !== undefined) {

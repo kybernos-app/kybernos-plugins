@@ -233,6 +233,11 @@ console.log('── pure parts ──')
   const nameOf = (id) => names[id] || ''
   const d = (row) => T.describeActivity(Object.assign({ itemId: 'a1', at: 1 }, row), nameOf)
   ok('activity: who asked — the owner’s own actions say « You »', d({ action: 'reveal', reason: 'owner:show:password' }).by === 'You' && d({ action: 'reveal', reason: 'owner:show:password' }).text === 'You showed the password of “Reports”')
+  ok('activity: the assistant\'s sign-in names the entry and the site, as the assistant\'s own act', (() => { const r = d({ action: 'signin', origin: 'https://shop.example.com', task: 'chat#1' }); return r.text === 'The assistant signed in with “Reports” at shop.example.com' && r.by === 'Assistant' && r.tag === 'ok' && r.why === 'chat#1' })())
+  ok('activity: signing in yourself, handing back, forgetting the sessions are yours', (() => { const a = d({ action: 'signin_self', itemId: undefined, origin: 'https://shop.example.com' }); const b = d({ action: 'signin_self_done', itemId: undefined, origin: 'https://shop.example.com' }); const c = d({ action: 'browser_forget', itemId: undefined }); return /You signed in yourself at shop\.example\.com/.test(a.text) && a.by === 'You' && /handed the browser back/.test(b.text) && /forgot the sessions/.test(c.text) && c.tag === 'warn' })())
+  resolvedLang = 'fr'
+  ok('activity: the same lines in French, with « tu »', (() => { const a = d({ action: 'signin', origin: 'https://shop.example.com' }); const b = d({ action: 'signin_self', itemId: undefined, origin: 'https://shop.example.com' }); return /Connexion faite par l’assistant avec/.test(a.text) && /Tu t’es connecté toi-même sur shop\.example\.com/.test(b.text) })())
+  resolvedLang = 'en'
   ok('activity: a copy, an edit, an add, a delete, the kit', d({ action: 'reveal', reason: 'owner:copy:number' }).text.startsWith('You copied the number') && d({ action: 'reveal', reason: 'owner:edit' }).text === 'You opened “Reports” to edit it' && d({ action: 'add' }).tag === 'ok' && d({ action: 'delete' }).tag === 'warn' && d({ action: 'kit', itemId: null }).text === 'You showed the recovery kit')
   ok('activity: a use by the assistant says « Assistant », a scheduled one « Scheduled task », with the task and purpose', d({ action: 'use', task: 'Get the report', purpose: 'http' }).by === 'Assistant' && d({ action: 'use', task: 'scheduled: morning statement' }).by === 'Scheduled task' && d({ action: 'use', task: 'Get the report', purpose: 'http' }).why === 'Get the report · http')
   ok('activity: a deleted item has no name and says « an item »; an unknown action is shown as it is', d({ action: 'add', itemId: 'gone' }).text === 'You added an item' && d({ action: 'weird' }).text === 'weird')
@@ -252,6 +257,22 @@ const PW = 'S3cret-Passw0rd-xyz'
 const ICON_PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8), Buffer.from([0, 0, 0, 48, 0, 0, 0, 48]), Buffer.alloc(40, 7)])
 const iconAsks = []
 const fakeIcons = (dir) => createIconStore({ dir, lookup: async () => [{ address: '93.184.216.34', family: 4 }], transport: async ({ url }) => { iconAsks.push(url.href); return /^https:\/\/(reports|docs)\.example\.com\/favicon\.ico$/.test(url.href) ? { status: 200, headers: {}, body: ICON_PNG, truncated: false } : { status: 404, headers: {}, body: Buffer.alloc(0), truncated: false } } })
+// A stand-in for the host's dedicated browser (host-browser.mjs): a small state machine, so the page's pane is played end to end against the real routes.
+let fakeBrowser = null
+const makeFakeBrowser = () => {
+  const st = { state: 'stopped', ownerWindow: false, on: false, profile: false, calls: [] }
+  return {
+    st,
+    async status () { return { ok: true, browser: { state: st.state, headed: st.ownerWindow, chrome: { found: true, path: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' }, restarts: 0, profile: st.profile, relay: { connected: st.on, held: st.ownerWindow, url: 'ws://127.0.0.1:1/TOKEN-TOKEN-TOKEN' }, ownerWindow: st.ownerWindow }, browserUse: { ok: true, installed: true, mounted: true, attached: st.on, disabled: !st.on } } },
+    async connect () { st.calls.push('connect'); st.state = 'running'; st.profile = true; st.on = true; return { ok: true, browserUse: 'on', changed: true } },
+    async disconnect () { st.calls.push('disconnect'); st.on = false; return { ok: true, browserUse: 'off' } },
+    async forget () { st.calls.push('forget'); st.state = 'stopped'; st.profile = false; st.on = false; return { ok: true, forgotten: true } },
+    async hide () { return { hidden: true } },
+    async ownerOpen (p) { st.calls.push(['open', p.url]); st.state = 'running'; st.profile = true; st.ownerWindow = true; return { opened: true, origin: new URL(p.url).origin } },
+    async ownerSave (p) { st.calls.push(['save', p.name]); return { saved: true, entry: { id: 'e-1', name: p.name, origins: ['https://shop.example.com'] } } },
+    async ownerDone () { st.calls.push('done'); st.ownerWindow = false; return { done: true } }
+  }
+}
 const withVault = async (keyStoreOf, keySource, work) => {
   const dir = mkdtempSync(join(tmpdir(), 'kbvault-page-'))
   const handle = createHandsServer({ dir, keyStore: keyStoreOf(dir), icons: fakeIcons(dir) })
@@ -259,7 +280,7 @@ const withVault = async (keyStoreOf, keySource, work) => {
   const fromHands = new PassThrough()
   serveStream(toHands, fromHands, handle, 'owner')
   const client = createHandsClient(fromHands, toHands)
-  routes = createVaultRoutes({ seam: { keySource: () => keySource, hands: async () => client } })
+  routes = createVaultRoutes({ seam: { keySource: () => keySource, hands: async () => client, get browser () { return fakeBrowser } } })
   overrides = {}
   requests.length = 0
   try { await work(dir) } finally { client.close(); await new Promise((r) => realSetTimeout(r, 30)); rmSync(dir, { recursive: true, force: true }) }
@@ -453,6 +474,35 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
   await advance(10_500)
   ok('the kit leaves the page after 10 s; showing it again needs a new confirmation', !visible(root, 'KBV1-') && by(root, { 'data-act': 'kit-again' }).length === 1)
   await click(root, { 'data-act': 'close-form' })
+
+  // the assistant's own browser
+  fakeBrowser = makeFakeBrowser()
+  await click(root, { 'data-act': 'browser' })
+  ok('the Browser button opens the pane: closed at first, with the plain explanation and the limits stated', by(root, { 'data-kb': 'vault-browser' }).length === 1 && visible(root, 'Closed') && visible(root, 'never sees what you type') && visible(root, 'go when the browser restarts') && visible(root, 'localhost'))
+  ok('nothing is started by opening the pane (it only asks for the status)', fakeBrowser.st.calls.length === 0 && requests.filter((r) => r.url.includes('/browser/')).every((r) => r.url.endsWith('/browser/status')))
+  await click(root, { 'data-act': 'browser-connect' })
+  ok('« Switch on » plugs the assistant\'s browser tools in, and the pane says so', fakeBrowser.st.calls.includes('connect') && visible(root, 'plugged into this browser') && by(root, { 'data-act': 'browser-disconnect' }).length === 1 && visible(root, 'Open'))
+  await click(root, { 'data-act': 'browser-disconnect' })
+  ok('« Switch off » unplugs them', fakeBrowser.st.on === false && by(root, { 'data-act': 'browser-connect' }).length === 1)
+  ok('the open-window button waits for an address', by(root, { 'data-act': 'browser-owner-open' })[0].props.disabled === true)
+  await type(root, 'vault-browser-url', 'https://shop.example.com/login')
+  await click(root, { 'data-act': 'browser-owner-open' })
+  ok('a window opens on that address, and the pane switches to the owner\'s controls (name, save, done)', fakeBrowser.st.calls.some((c) => Array.isArray(c) && c[0] === 'open' && c[1] === 'https://shop.example.com/login') && by(root, { 'data-kb': 'vault-owner' }).length === 1 && by(root, { 'data-act': 'browser-save' })[0].props.disabled === true)
+  await type(root, 'vault-browser-name', 'Shop')
+  await click(root, { 'data-act': 'browser-save' })
+  ok('« Save this login » saves under that name and says so', fakeBrowser.st.calls.some((c) => Array.isArray(c) && c[0] === 'save' && c[1] === 'Shop') && visible(root, 'Login saved in the vault.'))
+  await click(root, { 'data-act': 'browser-done' })
+  ok('« I\'m done » hands the browser back', fakeBrowser.st.calls.includes('done') && by(root, { 'data-kb': 'vault-owner' }).length === 0 && visible(root, 'You stay signed in'))
+  await click(root, { 'data-act': 'browser-forget' })
+  ok('forgetting the sessions asks first, in words, and sends nothing yet', by(root, { 'data-kb': 'vault-confirm' }).length === 1 && visible(root, 'erase all its sign-ins') && !fakeBrowser.st.calls.includes('forget'))
+  await click(root, { 'data-act': 'cancel-confirm' })
+  ok('cancelling changes nothing', !fakeBrowser.st.calls.includes('forget') && by(root, { 'data-act': 'browser-forget' }).length === 1)
+  await click(root, { 'data-act': 'browser-forget' })
+  await click(root, { 'data-act': 'confirm' })
+  ok('confirmed: the sessions are forgotten', fakeBrowser.st.calls.includes('forget') && visible(root, 'forgotten'))
+  ok('the page never saw an address, a token or the program\'s path', !/ws:\/\/|TOKEN-TOKEN|Applications/.test(pageText(root)))
+  await click(root, { 'data-act': 'close-form' })
+  fakeBrowser = null
 
   // no secret was ever in a request URL or in the activity file
   ok('no request had a secret in its URL', !requests.some((r) => /S3cret|4242424242|An0ther/.test(r.url)))

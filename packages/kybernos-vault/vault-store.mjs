@@ -149,7 +149,7 @@ function compose (kind, core0, { note, totp }, previous = {}) {
 }
 
 /** What `record` may write (no value ever goes with these). */
-export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget', 'browser_connect', 'browser_disconnect'])
+export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget'])
 
 export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
