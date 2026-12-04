@@ -9,12 +9,23 @@
 // value are `withSecret` (host code uses it and gets the result of its own function, the value never leaves) and `reveal` (the owner
 // asked to see it: re-authentication belongs to the caller, the vault only records it). Both write the activity log, which never
 // holds a value. A card's security code is never stored: a `card` entry with a `cvv`/`cvc` field is refused.
+//
+// The entry model (lot 3). `add({ kind, name, origin?, origins?, secret, note?, totp? })` and `update(id, { name?, origin?, origins?, secret?, note?, totp? })`:
+//   - `origins`: a login (1 to 3, required) or an API key (0 to 3) is bound to exact origins; the single `origin` still works and an entry saved before
+//     this model is read as one origin. A summary has `origins` and, as before, `origin` (the first one).
+//   - `note` (any kind) and `totp` (a login: a base32 seed or an `otpauth://` URI) are sealed INSIDE the secret, so `reveal` returns them and no summary ever
+//     does. `secret` itself keeps its strict shape (a `note` inside it is refused). `update` keeps the previous note and seed unless they are given; an empty
+//     text removes them. The old `authenticator` field is read as `totp`.
+//   - A summary adds `hasTotp` (bool) and, for a card, `brand` (id from vault-brand.mjs or null), `last4`, `expiry` and `holder`: never the number.
+//   - `totp(id)` gives the current code and logs a `totp` action; the seed does not leave the vault.
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync, openSync, closeSync, fsyncSync } from 'node:fs'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { binding, keyMatches, openValue, sealKeyCheck, sealValue } from './vault-crypto.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { createMasker } from './vault-mask.mjs'
+import { cardBrand } from './vault-brand.mjs'
+import { isValidSeed, totp as totpCode } from './vault-totp.mjs'
 
 export class VaultError extends Error {
   constructor (message, code) { super(message); this.code = code }
@@ -22,7 +33,7 @@ export class VaultError extends Error {
 
 // What each kind holds. Anything else in a secret is refused, so a stray field (a card security code above all) is never sealed.
 const SHAPES = {
-  login: { required: ['username', 'password'], optional: ['authenticator'] },
+  login: { required: ['username', 'password'], optional: ['authenticator', 'totp'] },
   apikey: { required: ['value'], optional: [] },
   secret: { required: ['value'], optional: [] },
   card: { required: ['holder', 'number', 'expiry'], optional: [] }
@@ -62,6 +73,55 @@ const hintOf = (kind, secret) => {
 }
 
 const purposeOf = (kind) => (kind === 'card' ? 'card' : 'entry')
+
+/** A one-way fingerprint of a login (origin, user name, password) to spot a repeat on import. Kept in memory for the length of one import, never stored or returned. */
+export const loginFingerprint = (origin, username, password) => createHash('sha256').update(JSON.stringify([origin, username, password])).digest('hex')
+
+const MAX_NOTE = 10000
+const MAX_ORIGINS = 3
+const HAS_ORIGINS = new Set(['login', 'apikey'])
+
+/** The origins of a stored entry: the list, or the single origin of an entry saved before the list existed. */
+export const originsOf = (e) => (Array.isArray(e.origins) ? e.origins : (typeof e.origin === 'string' ? [e.origin] : []))
+const seedOf = (secret) => (typeof secret?.totp === 'string' && secret.totp !== '' ? secret.totp : (typeof secret?.authenticator === 'string' && secret.authenticator !== '' ? secret.authenticator : ''))
+
+/** `origins` (or the single `origin`) to a list of normalised, distinct origins; undefined when the caller said nothing about them. */
+function parseOrigins (kind, { origin, origins }) {
+  if (origins === undefined && origin === undefined) return undefined
+  const given = origins !== undefined ? origins : (origin === null || origin === '' ? [] : [origin])
+  if (!Array.isArray(given)) throw new VaultError('The websites must be a list.', 'bad_origins')
+  if (given.length > 0 && !HAS_ORIGINS.has(kind)) throw new VaultError('Only a login or an API key has a website.', 'bad_secret')
+  const list = []
+  for (const o of given) {
+    let n
+    try { n = normalizeOrigin(o) } catch (err) { throw new VaultError(err.message, 'bad_origin') }
+    if (!list.includes(n)) list.push(n)
+  }
+  if (list.length > MAX_ORIGINS) throw new VaultError('At most ' + MAX_ORIGINS + ' websites can be allowed for one entry.', 'too_many_origins')
+  if (kind === 'login' && list.length === 0) throw new VaultError('A login needs a website.', 'bad_origin')
+  return list
+}
+
+/** The secret as it is sealed: the checked fields plus the note and the 2FA seed (the previous ones when the caller gave none). */
+function compose (kind, core, { note, totp }, previous = {}) {
+  checkSecret(kind, core)
+  const out = { ...core }
+  delete out.authenticator
+  delete out.totp
+  let seed = totp !== undefined ? totp : (seedOf(core) !== '' ? seedOf(core) : seedOf(previous))
+  if (seed !== '' && seed !== null && seed !== undefined) {
+    if (kind !== 'login') throw new VaultError('Only a login has a 2FA key.', 'bad_secret')
+    if (typeof seed !== 'string' || !isValidSeed(seed)) throw new VaultError('The 2FA key is not valid.', 'bad_totp')
+    out.totp = seed.trim()
+  }
+  const text = note !== undefined ? note : previous.note
+  if (text !== undefined && text !== null && text !== '') {
+    if (typeof text !== 'string') throw new VaultError('The note must be text.', 'bad_note')
+    if (text.length > MAX_NOTE) throw new VaultError('The note is too long (' + MAX_NOTE + ' characters at most).', 'bad_note')
+    out.note = text
+  }
+  return out
+}
 
 export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -103,8 +163,21 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     return e
   }
   const secretOf = (e) => JSON.parse(openValue(key, binding(purposeOf(e.kind), e.id), e.ciphertext))
-  const openable = (e) => { try { secretOf(e); return true } catch (err) { return false } }
-  const summary = (e) => ({ id: e.id, kind: e.kind, name: e.name, origin: e.origin, hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: openable(e) ? 'ok' : 'cannot_be_opened' })
+  const summary = (e) => {
+    let secret = null
+    try { secret = secretOf(e) } catch (err) { /* listed as « cannot_be_opened » */ }
+    const origins = originsOf(e)
+    const row = { id: e.id, kind: e.kind, name: e.name, origin: origins[0] ?? null, origins, hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: secret !== null ? 'ok' : 'cannot_be_opened', hasTotp: secret !== null && seedOf(secret) !== '' }
+    if (e.kind === 'card') {
+      const digits = secret !== null ? String(secret.number).replace(/[\s-]/g, '') : ''
+      row.brand = secret !== null ? (cardBrand(digits)?.id ?? null) : null
+      row.last4 = secret !== null ? digits.slice(-4) : null
+      row.expiry = secret !== null ? secret.expiry : null
+      row.holder = secret !== null ? secret.holder : null
+    }
+    return row
+  }
+  const unseal = (e) => { try { return secretOf(e) } catch (err) { throw new VaultError('This entry can\'t be opened with the current key.', 'cannot_be_opened') } }
 
   const checkName = (name) => {
     if (typeof name !== 'string' || name.trim() === '' || name.length > 80) throw new VaultError('The name must be 1 to 80 characters.', 'bad_name')
@@ -115,26 +188,39 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     keyStoreId: keyStore.id,
     list: () => doc.entries.map(summary),
 
-    async add ({ kind, name, origin, secret }) {
-      checkSecret(kind, secret)
-      const e = { id: randomUUID(), kind, name: checkName(name), origin: kind === 'login' ? normalizeOrigin(origin) : null, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
-      e.ciphertext = sealValue(key, binding(purposeOf(kind), e.id), JSON.stringify(secret))
+    async add ({ kind, name, origin, origins, secret, note, totp }) {
+      if (SHAPES[kind] === undefined) throw new VaultError('Unknown kind: ' + kind, 'bad_kind')
+      const sealed = compose(kind, secret, { note, totp })
+      const list = parseOrigins(kind, { origin, origins }) ?? []
+      if (kind === 'login' && list.length === 0) throw new VaultError('A login needs a website.', 'bad_origin')
+      const e = { id: randomUUID(), kind, name: checkName(name), origin: list[0] ?? null, origins: list, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
+      e.ciphertext = sealValue(key, binding(purposeOf(kind), e.id), JSON.stringify(sealed))
       doc.entries.push(e)
       await save()
       log('add', e)
       return summary(e)
     },
 
-    /** Change the name, the website, or replace the whole secret. A card changes version when its secret changes (a pending payment then dies). */
-    async update (id, { name, origin, secret }) {
+    /**
+     * Change the name, the websites, the note, the 2FA key, or replace the secret (its note and 2FA key stay unless given; an empty text removes them).
+     * A card changes version when its number, expiry or holder changes (a pending payment then dies).
+     */
+    async update (id, { name, origin, origins, secret, note, totp } = {}) {
       const e = find(id)
       if (name !== undefined) e.name = checkName(name)
-      if (origin !== undefined) { if (e.kind !== 'login') throw new VaultError('Only a login has a website.', 'bad_secret'); e.origin = normalizeOrigin(origin) }
-      if (secret !== undefined) {
-        checkSecret(e.kind, secret)
-        e.ciphertext = sealValue(key, binding(purposeOf(e.kind), e.id), JSON.stringify(secret))
-        e.hint = hintOf(e.kind, secret)
-        e.version = (e.version ?? 1) + 1
+      const list = parseOrigins(e.kind, { origin, origins })
+      if (list !== undefined) { e.origins = list; e.origin = list[0] ?? null }
+      if (secret !== undefined || note !== undefined || totp !== undefined) {
+        const { note: oldNote, totp: oldTotp, authenticator: oldAuth, ...oldCore } = unseal(e)
+        const previous = { note: oldNote, totp: oldTotp ?? oldAuth }
+        const core = secret !== undefined ? secret : oldCore
+        const sealed = compose(e.kind, core, { note, totp }, previous)
+        e.ciphertext = sealValue(key, binding(purposeOf(e.kind), e.id), JSON.stringify(sealed))
+        if (secret !== undefined) {
+          e.hint = hintOf(e.kind, secret)
+          const same = e.kind === 'card' && ['number', 'expiry', 'holder'].every((k) => String(oldCore[k]).replace(/[\s-]/g, '') === String(secret[k]).replace(/[\s-]/g, ''))
+          if (!same) e.version = (e.version ?? 1) + 1
+        }
       }
       e.updatedAt = now()
       await save()
@@ -154,8 +240,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     /** Host code that needs the value: it gets the result of its own `fn`; the value stays inside. `purpose` and `task` go to the log. */
     async withSecret (id, { purpose, task } = {}, fn) {
       const e = find(id)
-      let secret
-      try { secret = secretOf(e) } catch (err) { throw new VaultError('This entry can\'t be opened with the current key.', 'cannot_be_opened') }
+      const secret = unseal(e)
       log('use', e, { purpose: purpose ?? null, task: task ?? null })
       return fn(secret)
     },
@@ -163,16 +248,38 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     /** The owner asked to see it. The caller has re-authenticated them; the vault records that it happened. */
     reveal (id, { reason } = {}) {
       const e = find(id)
-      let secret
-      try { secret = secretOf(e) } catch (err) { throw new VaultError('This entry can\'t be opened with the current key.', 'cannot_be_opened') }
+      const secret = unseal(e)
       log('reveal', e, { reason: reason ?? null })
       return secret
+    },
+
+    /** The fingerprints of the logins already saved (one per website), so an import can skip a repeat without revealing anything. Not logged: it opens no value to anyone. */
+    loginFingerprints () {
+      const out = new Set()
+      for (const e of doc.entries) {
+        if (e.kind !== 'login') continue
+        let s
+        try { s = secretOf(e) } catch (err) { continue }
+        for (const o of originsOf(e)) out.add(loginFingerprint(o, s.username, s.password))
+      }
+      return out
+    },
+
+    /** The current 2FA code of a login that has a seed: `{ code, expiresIn }`. The seed stays inside; the activity log gets a `totp` line with no value. */
+    totp (id, { at = now() } = {}) {
+      const e = find(id)
+      const secret = unseal(e)
+      const seed = seedOf(secret)
+      if (seed === '') throw new VaultError('This entry has no 2FA key.', 'no_totp')
+      const result = totpCode(seed, at)
+      log('totp', e)
+      return result
     },
 
     /** Every value the vault holds, as strings, for the masker only (it never leaves the host). An entry that cannot be opened adds nothing. */
     maskSecrets () {
       const out = []
-      for (const e of doc.entries) { try { for (const v of Object.values(secretOf(e))) if (typeof v === 'string') out.push(v) } catch (err) { /* skipped */ } }
+      for (const e of doc.entries) { try { for (const [k, v] of Object.entries(secretOf(e))) if (typeof v === 'string' && (k !== 'note' || v.length >= 8)) { out.push(v); if (k === 'totp' && /secret=/i.test(v)) out.push(decodeURIComponent((/secret=([^&]*)/i.exec(v) ?? [])[1] ?? '')) } } catch (err) { /* skipped */ } }
       return out
     },
     masker () { return createMasker(this.maskSecrets()) },
