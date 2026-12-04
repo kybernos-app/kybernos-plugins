@@ -40,40 +40,78 @@
   .kbv-badge.warn { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary) }
   .kbv-badge.bad { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary) }
 
-  /* Settings › Vault */
-  .kbv-page { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px }
-  .kbv-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap }
-  .kbv-h1 { font-size: 18px; font-weight: 600; margin: 0 }
-  .kbv-sub { margin: 2px 0 0; font-size: 13px; color: var(--dsw-alias-label-secondary) }
-  .kbv-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto }
-  .kbv-banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12.5px; color: var(--dsw-alias-label-secondary); flex-wrap: wrap }
+  /* Settings › Vault: a list on the left, the item on the right (the layout of the Nod vault and of Proton Pass). */
+  .kbv-page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
+  .kbv-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .kbv-h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px }
+  .kbv-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; position: relative }
+  .kbv-banner { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12.5px; color: var(--dsw-alias-label-secondary); flex-wrap: wrap }
   .kbv-banner.warn { border-color: var(--dsw-alias-state-warn-primary) }
   .kbv-banner b { color: var(--dsw-alias-label-primary) }
   .kbv-banner .grow { flex: 1; min-width: 200px }
-  .kbv-group { display: flex; flex-direction: column; gap: 6px }
-  .kbv-gt { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin: 0 4px }
-  .kbv-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
-  .kbv-row-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end }
+  .kbv-split { display: grid; grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.5fr); gap: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; min-height: 460px }
+  .kbv-left { border-inline-end: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; min-width: 0 }
+  .kbv-right { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  .kbv-searchrow { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px }
+  .kbv-searchbox { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary) }
+  .kbv-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
+  .kbv-chips { display: flex; gap: 4px; flex-wrap: wrap }
+  .kbv-list { overflow-y: auto; max-height: 520px; padding: 0 6px 8px }
+  .kbv-gt { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin: 8px 8px 2px }
+  .kbv-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px 8px; border: 0; border-radius: 10px; background: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer }
+  .kbv-item:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbv-item[aria-current='true'] { background: var(--dsw-alias-bg-layer-3); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2) }
+  .kbv-ico { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); display: inline-flex; align-items: center; justify-content: center; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2) }
+  .kbv-ico.big { width: 44px; height: 44px; border-radius: 12px }
+  .kbv-ico svg { width: 17px; height: 17px }
+  .kbv-ico.big svg { width: 24px; height: 24px }
+  .kbv-it-main { display: flex; flex-direction: column; min-width: 0 }
+  .kbv-it-t { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbv-it-s { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbv-dhead { display: flex; align-items: center; gap: 12px }
+  .kbv-dtitle { font-size: 18px; font-weight: 600; margin: 0 }
+  .kbv-dsub { font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-fcard { border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbv-f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbv-f:first-child { border-top: 0 }
+  .kbv-fl { font-size: 11.5px; color: var(--dsw-alias-label-secondary); grid-column: 1 }
+  .kbv-fv { font-size: 13.5px; grid-column: 1; overflow-wrap: anywhere; min-height: 18px }
+  .kbv-fa { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 2px }
+  .kbv-ib { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+  .kbv-ib:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary) }
+  .kbv-ib svg { width: 16px; height: 16px }
   .kbv-mono { font-family: ui-monospace, Menlo, monospace }
-  .kbv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px }
-  .kbv-empty p { margin: 0; color: var(--dsw-alias-label-secondary) }
-  .kbv-journal { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px }
-  .kbv-jline { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 12.5px }
-  .kbv-jline time { color: var(--dsw-alias-label-tertiary) }
-  .kbv-dialog { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); padding: 16px; display: flex; flex-direction: column; gap: 10px }
-  .kbv-dialog h2 { margin: 0; font-size: 14px }
-  .kbv-dialog p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
-  .kbv-field { display: flex; flex-direction: column; gap: 4px }
-  .kbv-field label { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary) }
-  .kbv-input { font: inherit; font-size: 13px; height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); min-width: 0 }
-  .kbv-input.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbv-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-size: 12.5px }
+  .kbv-confirm .grow { flex: 1; min-width: 160px }
+  .kbv-act { display: flex; flex-direction: column; gap: 6px }
+  .kbv-act-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px }
+  .kbv-act-row small { display: block; font-size: 12px; color: var(--dsw-alias-label-secondary) }
+  .kbv-link-danger { align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-state-error-primary); cursor: pointer; padding: 2px 0 }
+  .kbv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 26px 20px; color: var(--dsw-alias-label-secondary) }
+  .kbv-empty p { margin: 0 }
+  .kbv-menu { position: absolute; top: 38px; inset-inline-end: 0; z-index: 4; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 2px }
+  .kbv-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: start }
+  .kbv-menu button:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbv-form-top { display: flex; align-items: center; gap: 8px }
+  .kbv-titlebox { border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; padding: 8px 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbv-titlebox.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbv-titlebox label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-titlebox input { display: block; width: 100%; border: 0; background: transparent; font: inherit; font-size: 20px; font-weight: 600; color: var(--dsw-alias-label-primary); outline: 0; padding: 2px 0 }
+  .kbv-ff { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbv-ff:first-child { border-top: 0 }
+  .kbv-ff label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-ff .row { display: flex; gap: 6px; align-items: center }
+  .kbv-ff input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--dsw-alias-label-primary); outline: 0; padding: 3px 0 }
+  .kbv-ff.bad { box-shadow: inset 3px 0 0 var(--dsw-alias-state-error-primary) }
   .kbv-err { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); margin: 0 }
-  .kbv-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
-  .kbv-kinds { display: flex; gap: 6px; flex-wrap: wrap }
-  .kbv-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap }
+  .kbv-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0 }
   .kbv-secret { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-family: ui-monospace, Menlo, monospace; font-size: 13px }
+  .kbv-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap }
   .kbv-toast { position: sticky; bottom: 8px; align-self: center; font-size: 12.5px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3) }
-  .kbv-search { width: 200px }
+  .kbv-back { display: none }
+  .kbv-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1) }
+  .kbv-lock p { margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbv-lock .in { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; width: min(360px, 100%) }
 
   /* The conversation: the same bubbles as the chat, the engine's approval card, a card of the composer dock for a payment. */
   .kbc-wrap { display: flex; justify-content: center }
@@ -114,9 +152,10 @@
 
   @media (max-width: 760px) {
     body { padding: 10px }
-    .kbv-grid2 { grid-template-columns: 1fr }
-    .kba-rowline { grid-template-columns: minmax(0, 1fr) }
-    .kbv-row-acts { justify-content: flex-start }
+    .kbv-split { grid-template-columns: minmax(0, 1fr) }
+    .kbv-split.sel .kbv-left { display: none }
+    .kbv-split:not(.sel) .kbv-right { display: none }
+    .kbv-back { display: inline-flex }
     .kbc-frame.phone { width: 100% }
   }
 </style>
@@ -141,136 +180,181 @@
   var L = q.get('lang') === 'en' ? 'en' : 'fr';
   var t = function (fr, en) { return L === 'en' ? en : fr };
   var S = { scene: q.get('scene') === 'chat' ? 'chat' : 'vault', keyMode: q.get('key') || 'keychain', device: q.get('device') === 'phone' ? 'phone' : 'desktop', scenario: q.get('scenario') || 'signin', dark: q.get('theme') === 'dark',
-            locked: false, dialog: null, search: '', toast: '', nextId: 10, err: {} };
+            locked: false, search: '', toast: '', nextId: 10, err: {}, sel: 1, pane: 'detail', filter: 'all', form: null, import: null, confirm: null, menu: false };
   var $ = function (s, r) { return (r || document).querySelector(s) };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) };
 
   /* ───────── the vault (in memory, fake) ───────── */
+  var ICON = {
+    key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+    card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 11h18M7 15.5h3"/></svg>',
+    secret: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.2A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 7.6A16 16 0 002 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3"/></svg>'
+  };
   var entries = [
-    { id: 1, kind: 'login', name: 'Rapports clients', origin: 'https://reports.example.com', user: 'ada@example.com', pw: 'Tr0ub4dor&3-demo', used: ['hier', 'yesterday'] },
-    { id: 2, kind: 'login', name: 'Banque pro', origin: 'https://pro.banque.example', user: 'compta@example.com', pw: 'correct-horse-demo', used: null },
-    { id: 3, kind: 'apikey', name: 'Stripe — mode test', origin: 'https://api.stripe.com', value: 'sk_test_51Hdemo0000009f2a', used: ['lun.', 'Mon'] },
-    { id: 4, kind: 'card', name: 'Visa pro', holder: 'Ada Martin', number: '4242424242424242', expiry: '08/29', version: 2, used: null }
+    { id: 1, kind: 'login', name: 'Rapports clients', origins: ['https://reports.example.com'], user: 'ada@example.com', pw: 'Tr0ub4dor&3-demo', totp: true, note: '', when: 0 },
+    { id: 2, kind: 'login', name: 'Banque pro', origins: ['https://pro.banque.example'], user: 'compta@example.com', pw: 'correct-horse-demo', note: '', when: 1 },
+    { id: 3, kind: 'login', name: 'Espace documents', origins: ['https://docs.example.com'], user: 'ada@example.com', pw: 'docs-demo-pass', note: '', when: 2 },
+    { id: 4, kind: 'apikey', name: 'Stripe — mode test', origins: ['https://api.stripe.com'], value: 'sk_test_51Hdemo0000009f2a', note: '', when: 1 },
+    { id: 5, kind: 'card', name: 'Visa pro', holder: 'Ada Martin', number: '4242424242424242', expiry: '08/29', version: 2, note: '', when: 0 }
   ];
   var journal = [
-    { at: ['hier 16:02', 'yesterday 16:02'], tx: ['Connexion à reports.example.com — tâche « Rapport du lundi »', 'Sign-in to reports.example.com — task “Monday report”'], tag: 'ok', tg: ['envoyée', 'sent'] },
-    { at: ['hier 08:00', 'yesterday 08:00'], tx: ['Une tâche planifiée voulait se connecter à pro.banque.example', 'A scheduled task wanted to sign in to pro.banque.example'], tag: 'warn', tg: ['retenue', 'held'] },
-    { at: ['lun. 11:40', 'Mon 11:40'], tx: ['Tu as affiché « Stripe — mode test »', 'You revealed “Stripe — test mode”'], tag: '', tg: ['vue', 'revealed'] }
+    { item: 1, day: 0, at: ['13:25', '13:25'], tx: ['Connexion à reports.example.com', 'Signed in to reports.example.com'], why: ['Récupérer le rapport de ventes', 'Get the sales report'], by: ['Tu l’as demandé', 'You asked'], tag: 'ok' },
+    { item: 5, day: 0, at: ['11:10', '11:10'], tx: ['Paiement envoyé à papeterie-nord.example', 'Payment sent to papeterie-nord.example'], why: ['Commande de cartouches · 38,90 €', 'Ink cartridge order · €38.90'], by: ['Tu l’as demandé', 'You asked'], tag: 'ok' },
+    { item: 2, day: 1, at: ['08:00', '08:00'], tx: ['Connexion retenue : pro.banque.example', 'Sign-in held: pro.banque.example'], why: ['Relevé du matin', 'Morning statement'], by: ['Tâche planifiée', 'Scheduled task'], tag: 'warn' },
+    { item: 4, day: 1, at: ['11:40', '11:40'], tx: ['Tu as affiché la clé', 'You revealed the key'], why: ['', ''], by: ['Toi', 'You'], tag: '' }
   ];
-  var log = function (fr, en, tag, tgfr, tgen) { journal.unshift({ at: ['à l’instant', 'just now'], tx: [fr, en], tag: tag || '', tg: [tgfr || '', tgen || ''] }); journal = journal.slice(0, 6) };
+  var DAYS = [['Aujourd’hui', 'Today'], ['Cette semaine', 'This week'], ['Plus ancien', 'Older']];
+  var log = function (item, fr, en, tag, byfr, byen, whyfr, whyen) { journal.unshift({ item: item, day: 0, at: [t('à l’instant', 'just now'), 'just now'], tx: [fr, en], why: [whyfr || '', whyen || ''], by: [byfr || 'Toi', byen || 'You'], tag: tag || '' }) };
   var toast = function (fr, en) { S.toast = t(fr, en); renderVault(); setTimeout(function () { S.toast = ''; if (S.scene === 'vault') renderVault() }, 2600) };
   var luhn = function (n) { var s = 0, d = false; for (var i = n.length - 1; i >= 0; i--) { var x = +n[i]; if (d) { x *= 2; if (x > 9) x -= 9 } s += x; d = !d } return s % 10 === 0 };
   var okOrigin = function (v) { return /^https:\/\/[^\s/]+$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(v) };
-  var KIND = { login: ['Identifiants', 'Logins'], apikey: ['Clés d’API', 'API keys'], secret: ['Secrets', 'Secrets'], card: ['Cartes', 'Cards'] };
   var KIND1 = { login: ['Identifiant', 'Login'], apikey: ['Clé d’API', 'API key'], secret: ['Secret', 'Secret'], card: ['Carte', 'Card'] };
+  var KICON = { login: 'globe', apikey: 'key', secret: 'secret', card: 'card' };
+  var host = function (o) { return String(o).replace(/^https?:\/\//, '') };
+  var byId = function (id) { return entries.filter(function (x) { return x.id === id })[0] };
+  var sub = function (e) { return e.kind === 'login' ? e.user : e.kind === 'apikey' ? host(e.origins[0]) : e.kind === 'card' ? 'Visa •••• ' + e.number.slice(-4) + ' · ' + e.expiry : t('Secret', 'Secret') };
+  var shown = {}, genPw = function () { var c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_'; var o = ''; for (var i = 0; i < 20; i++) o += c[Math.floor(Math.random() * c.length)]; return o };
+  var totpNow = function () { var w = Math.floor(Date.now() / 30000); var n = (w * 2654435761) % 1000000; var d = String(n).padStart(6, '0'); return d.slice(0, 3) + ' ' + d.slice(3) + ' · ' + t('se renouvelle dans ', 'renews in ') + (30 - Math.floor(Date.now() / 1000) % 30) + ' s' };
+  setInterval(function () { var n = document.querySelector('.kbv-totp'); if (n) n.textContent = totpNow() }, 1000);
 
   var keyBanner = function () {
-    if (S.keyMode === 'file') return '<div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Protection limitée', 'Limited protection') + '</span><span class="grow">' + t('<b>La clé est dans un fichier de cet ordinateur.</b> Cela protège contre un disque volé ou un autre utilisateur, pas contre un programme qui tourne sous ton compte. Pour mieux, choisis une phrase secrète.', '<b>The key is in a file on this computer.</b> That protects against a stolen disk or another user, not against a program running as you. For more, choose a passphrase.') + '</span><button type="button" class="kba-btn sm" data-act="mode" data-v="passphrase">' + t('Choisir une phrase secrète', 'Choose a passphrase') + '</button></div>';
-    if (S.keyMode === 'passphrase') return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Phrase secrète', 'Passphrase') + '</span><span class="grow">' + t('<b>La clé n’existe que dans la mémoire de Kybernos, pendant que le coffre est ouvert.</b> Rien n’est écrit sur le disque.', '<b>The key only exists in Kybernos’s memory while the vault is open.</b> Nothing is written to disk.') + '</span><button type="button" class="kba-btn sm" data-act="lock">' + t('Verrouiller', 'Lock') + '</button></div>';
-    return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Clé protégée', 'Key protected') + '</span><span class="grow">' + t('<b>La clé est dans le Trousseau de ce Mac.</b> Rien n’est copié chez Kybernos : si tu perds la clé et le kit de secours, le coffre est perdu.', '<b>The key is in this Mac’s Keychain.</b> Nothing is copied to Kybernos: if you lose the key and the recovery kit, the vault is lost.') + '</span><button type="button" class="kba-btn sm" data-act="kit">' + t('Kit de secours', 'Recovery kit') + '</button></div>';
+    if (S.keyMode === 'file') return '<div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Protection limitée', 'Limited protection') + '</span><span class="grow">' + t('<b>La clé est dans un fichier de cet ordinateur.</b> Cela protège contre un disque volé ou un autre utilisateur, pas contre un programme qui tourne sous ton compte.', '<b>The key is in a file on this computer.</b> That protects against a stolen disk or another user, not against a program running as you.') + '</span><button type="button" class="kba-btn sm" data-act="mode" data-v="passphrase">' + t('Choisir une phrase secrète', 'Choose a passphrase') + '</button></div>';
+    if (S.keyMode === 'passphrase') return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Phrase secrète', 'Passphrase') + '</span><span class="grow">' + t('<b>La clé n’existe que dans la mémoire de Kybernos, coffre ouvert.</b> Rien n’est écrit sur le disque.', '<b>The key only exists in Kybernos’s memory while the vault is open.</b> Nothing is written to disk.') + '</span><button type="button" class="kba-btn sm" data-act="lock">' + t('Verrouiller', 'Lock') + '</button></div>';
+    return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Clé protégée', 'Key protected') + '</span><span class="grow">' + t('<b>La clé est dans le Trousseau de ce Mac.</b> Rien n’est copié chez Kybernos : sans la clé ni le kit de secours, le coffre est perdu.', '<b>The key is in this Mac’s Keychain.</b> Nothing is copied to Kybernos: without the key or the recovery kit, the vault is lost.') + '</span></div>';
   };
-  var masked = function (e) {
-    if (e.kind === 'apikey') return e.value.slice(0, 8) + '••••••••' + e.value.slice(-4);
-    return '';
+  var chip = function (k, label) { return '<button type="button" class="kbm-pill" aria-pressed="' + (S.filter === k) + '" data-act="filter" data-v="' + k + '">' + label + '</button>' };
+  var listHtml = function () {
+    var q = S.search.toLowerCase();
+    var rows = entries.filter(function (e) {
+      if (S.filter === 'recent' && e.when > 1) return false;
+      if (['login', 'apikey', 'card'].indexOf(S.filter) >= 0 && e.kind !== S.filter) return false;
+      return !q || (e.name + ' ' + (e.origins || []).join(' ') + ' ' + (e.user || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!entries.length) return '<div class="kbv-empty"><p>' + t('Le coffre est vide.', 'The vault is empty.') + '</p></div>';
+    if (!rows.length) return '<div class="kbv-empty"><p>' + t('Rien ne correspond.', 'Nothing matches.') + '</p></div>';
+    return [0, 1, 2].map(function (d) {
+      var g = rows.filter(function (e) { return e.when === d }); if (!g.length) return '';
+      return '<p class="kbv-gt">' + DAYS[d][L === 'en' ? 1 : 0] + '</p>' + g.map(function (e) { return '<button type="button" class="kbv-item" data-act="sel" data-id="' + e.id + '" aria-current="' + (S.sel === e.id && S.pane !== 'form' && S.pane !== 'journal') + '"><span class="kbv-ico">' + ICON[KICON[e.kind]] + '</span><span class="kbv-it-main"><span class="kbv-it-t">' + esc(e.name) + '</span><span class="kbv-it-s">' + esc(sub(e)) + '</span></span></button>' }).join('');
+    }).join('');
   };
-  var rowHtml = function (e) {
-    var sub = e.kind === 'login' ? esc(e.origin.replace(/^https?:\/\//, '')) + ' · ' + esc(e.user) : e.kind === 'apikey' ? '<span class="kbv-mono">' + esc(masked(e)) + '</span> · ' + esc(e.origin.replace(/^https?:\/\//, '')) : esc(e.holder) + ' · ' + t('expire ', 'expires ') + esc(e.expiry);
-    var title = e.kind === 'card' ? esc(e.name) + ' <span class="kbv-badge" style="margin-inline-start:6px">•••• ' + e.number.slice(-4) + ' · v' + e.version + '</span>' : esc(e.name);
-    var used = e.used ? t('utilisé ' + e.used[0], 'used ' + e.used[1]) : t('jamais utilisé', 'never used');
-    return '<div class="kba-rowline"><div class="kbv-row-main"><span class="kba-name">' + title + '</span><span class="kba-last">' + sub + ' · ' + used + '</span></div><div class="kbv-row-acts">' +
-      (e.kind !== 'card' ? '<button type="button" class="kba-btn sm" data-act="reveal" data-id="' + e.id + '">' + t('Afficher', 'Reveal') + '</button>' : '') +
-      '<button type="button" class="kba-btn sm" data-act="edit" data-id="' + e.id + '">' + t('Modifier', 'Edit') + '</button><button type="button" class="kba-btn sm danger" data-act="del" data-id="' + e.id + '">' + t('Supprimer', 'Delete') + '</button></div></div>';
+  var fieldHtml = function (id, key, label, value, o) {
+    o = o || {}; var secret = !!o.secret, vis = shown[id + key], pend = S.confirm && S.confirm.id === id && S.confirm.field === key;
+    var v = secret && !vis ? '<span class="kbv-mono">' + (o.mask || '••••••••••') + '</span>' : (o.totp ? '<span class="kbv-mono kbv-totp">' + totpNow() + '</span>' : (o.mono ? '<span class="kbv-mono">' + esc(value) + '</span>' : esc(value)));
+    var acts = (secret ? '<button type="button" class="kbv-ib" data-act="eye" data-id="' + id + '" data-f="' + key + '" aria-label="' + t('Afficher', 'Reveal') + '">' + (vis ? ICON.eyeoff : ICON.eye) + '</button>' : '') + (o.nocopy ? '' : '<button type="button" class="kbv-ib" data-act="copy" data-id="' + id + '" data-f="' + key + '" data-secret="' + (secret ? 1 : 0) + '" aria-label="' + t('Copier', 'Copy') + '">' + ICON.copy + '</button>');
+    return '<div class="kbv-f"><span class="kbv-fl">' + label + '</span><span class="kbv-fv">' + v + '</span><span class="kbv-fa">' + acts + '</span></div>' + (pend ? '<div class="kbv-confirm"><span class="grow">' + t('Confirme que c’est bien toi (mot de passe du Mac ou Touch ID). C’est écrit dans le journal ; l’assistant ne voit pas cet écran.', 'Confirm it is you (Mac password or Touch ID). It is written to the log; the assistant does not see this screen.') + '</span><button type="button" class="kba-btn sm pri" data-act="confirm">' + t('Confirmer (Touch ID simulé)', 'Confirm (simulated Touch ID)') + '</button><button type="button" class="kba-btn sm" data-act="cancel-confirm">' + t('Annuler', 'Cancel') + '</button></div>' : '');
   };
-
-  var dialogHtml = function () {
-    var d = S.dialog; if (!d) return '';
-    var E = S.err;
-    var field = function (id, label, val, type, extra) { return '<div class="kbv-field"><label for="f-' + id + '">' + label + '</label><input class="kbv-input' + (E[id] ? ' bad' : '') + '" id="f-' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" ' + (extra || '') + '>' + (E[id] ? '<p class="kbv-err">' + E[id] + '</p>' : '') + '</div>' };
-    if (d.type === 'form') {
-      var k = d.kind, v = d.values || {}, edit = d.id != null;
-      var kinds = edit ? '' : '<div class="kbv-kinds">' + ['login', 'apikey', 'secret', 'card'].map(function (x) { return '<button type="button" class="kbm-pill" aria-pressed="' + (x === k) + '" data-act="kind" data-v="' + x + '">' + KIND1[x][L === 'en' ? 1 : 0] + '</button>' }).join('') + '</div>';
-      var body = field('name', t('Nom', 'Name'), v.name);
-      if (k === 'login') body += field('origin', t('Site (adresse exacte, sans le chemin)', 'Site (exact address, no path)'), v.origin, 'text', 'placeholder="https://exemple.com"') + '<div class="kbv-grid2">' + field('user', t('Identifiant', 'Username'), v.user) + field('pw', t('Mot de passe', 'Password'), v.pw, 'password') + '</div><p>' + t('Cet identifiant ne servira que sur ce site : un autre sous-domaine, un autre port, ou http au lieu de https, sont refusés.', 'This login only works on this site: another subdomain, another port, or http instead of https, is refused.') + '</p>';
-      if (k === 'apikey') body += field('origin', t('Service (adresse exacte)', 'Service (exact address)'), v.origin, 'text', 'placeholder="https://api.exemple.com"') + field('value', t('Clé', 'Key'), v.value, 'password');
-      if (k === 'secret') body += field('value', t('Valeur', 'Value'), v.value, 'password');
-      if (k === 'card') body += field('holder', t('Titulaire', 'Holder'), v.holder) + '<div class="kbv-grid2">' + field('number', t('Numéro', 'Number'), v.number, 'text', 'inputmode="numeric" placeholder="4242 4242 4242 4242"') + field('expiry', t('Expire (MM/AA)', 'Expires (MM/YY)'), v.expiry, 'text', 'placeholder="08/29"') + '</div><div class="kbv-banner"><span class="kbv-badge">' + t('Pas de code', 'No code') + '</span><span class="grow">' + t('<b>Le code de sécurité (CVV) n’est jamais enregistré.</b> Tu le tapes à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas.', '<b>The security code (CVV) is never saved.</b> You type it for each payment, in the conversation, in a field the assistant cannot see.') + '</span></div>' + (edit ? '<p>' + t('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.') + '</p>' : '');
-      return '<div class="kbv-dialog"><h2>' + (edit ? t('Modifier', 'Edit') : t('Ajouter au coffre', 'Add to the vault')) + '</h2>' + kinds + body + '<div class="kbv-foot"><button type="button" class="kba-btn" data-act="close">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn pri" data-act="save">' + t('Enregistrer', 'Save') + '</button></div></div>';
-    }
-    if (d.type === 'reveal') {
-      var e = entries.filter(function (x) { return x.id === d.id })[0];
-      if (!d.ok) return '<div class="kbv-dialog"><h2>' + t('Afficher « ', 'Reveal “') + esc(e.name) + t(' » ?', '”?') + '</h2><p>' + t('Confirme que c’est bien toi (mot de passe de ce Mac ou Touch ID). L’affichage est écrit dans le journal. L’assistant ne voit pas cet écran.', 'Confirm it is you (this Mac’s password or Touch ID). The reveal is written to the log. The assistant does not see this screen.') + '</p><div class="kbv-foot"><button type="button" class="kba-btn" data-act="close">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn pri" data-act="confirm-reveal">' + t('Confirmer avec Touch ID (simulé)', 'Confirm with Touch ID (simulated)') + '</button></div></div>';
-      return '<div class="kbv-dialog"><h2>' + esc(e.name) + '</h2><div class="kbv-secret">' + (e.kind === 'login' ? '<span>' + esc(e.user) + '</span><span>·</span><span>' + esc(e.pw) + '</span>' : '<span>' + esc(e.value) + '</span>') + '</div><div class="kbv-foot"><button type="button" class="kba-btn" data-act="copy">' + t('Copier', 'Copy') + '</button><button type="button" class="kba-btn pri" data-act="close">' + t('Masquer', 'Hide') + '</button></div></div>';
-    }
-    if (d.type === 'del') { var x = entries.filter(function (z) { return z.id === d.id })[0]; return '<div class="kbv-dialog"><h2>' + t('Supprimer « ', 'Delete “') + esc(x.name) + t(' » ?', '”?') + '</h2><p>' + t('Il disparaît du coffre pour de bon. Les tâches qui s’en servaient demanderont un autre accès.', 'It leaves the vault for good. Tasks that used it will need another access.') + '</p><div class="kbv-foot"><button type="button" class="kba-btn" data-act="close">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn danger" data-act="confirm-del">' + t('Supprimer', 'Delete') + '</button></div></div>' }
-    if (d.type === 'import') return '<div class="kbv-dialog"><h2>' + t('Importer depuis un gestionnaire de mots de passe', 'Import from a password manager') + '</h2><p>' + t('Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier. Les éléments archivés sont ignorés ; les clés d’authentification sont reprises quand elles y sont.', 'Chrome, 1Password or Bitwarden: export as CSV, then pick the file. Archived items are skipped; authenticator keys are taken when present.') + '</p>' + (d.picked ? '<div class="kbv-secret"><span>export-bitwarden.csv</span><span class="kbv-badge ok">' + t('3 éléments lus', '3 items read') + '</span><span class="kbv-badge">' + t('1 archivé ignoré', '1 archived skipped') + '</span></div><div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Après l’import', 'After the import') + '</span><span class="grow">' + t('<b>Supprime le fichier CSV</b> et vide la corbeille : il contient tes mots de passe en clair.', '<b>Delete the CSV file</b> and empty the trash: it holds your passwords in clear text.') + '</span></div>' : '<div class="kbv-foot" style="justify-content:flex-start"><button type="button" class="kba-btn" data-act="pick">' + t('Choisir un fichier (exemple)', 'Pick a file (example)') + '</button></div>') + '<div class="kbv-foot"><button type="button" class="kba-btn" data-act="close">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn pri" data-act="do-import"' + (d.picked ? '' : ' disabled') + '>' + t('Importer 3 éléments', 'Import 3 items') + '</button></div></div>';
-    if (d.type === 'kit') return '<div class="kbv-dialog"><h2>' + t('Kit de secours', 'Recovery kit') + '</h2><p>' + t('Ce code rouvre le coffre si tu perds la clé de ce Mac. Écris-le sur papier et garde-le ailleurs que sur cet ordinateur. Il ne s’affiche qu’ici, et c’est écrit dans le journal.', 'This code reopens the vault if you lose this Mac’s key. Write it on paper and keep it away from this computer. It only shows here, and it is written to the log.') + '</p><div class="kbv-secret">KBV1-7QXD-4M2P-9TLA-HC3R-8WEF-2KZN</div><div class="kbv-foot"><button type="button" class="kba-btn pri" data-act="close">' + t('C’est noté', 'I wrote it down') + '</button></div></div>';
-    return '';
+  var activityHtml = function (items, withItem) {
+    if (!items.length) return '<p class="kbv-hint">' + t('Rien pour l’instant. Chaque usage par l’assistant, chaque affichage et chaque modification apparaîtront ici.', 'Nothing yet. Every use by the assistant, every reveal and every change will show here.') + '</p>';
+    return [0, 1].map(function (d) {
+      var g = items.filter(function (j) { return j.day === d }); if (!g.length) return '';
+      return '<p class="kbv-gt" style="margin-inline:0">' + DAYS[d][L === 'en' ? 1 : 0] + '</p><div class="kbv-act">' + g.map(function (j) { var it = byId(j.item); return '<div class="kbv-act-row"><span class="kbv-ico">' + ICON.key + '</span><span>' + esc(j.tx[L === 'en' ? 1 : 0]) + '<small>' + j.at[L === 'en' ? 1 : 0] + (j.why[0] ? ' · ' + esc(j.why[L === 'en' ? 1 : 0]) : '') + (withItem && it ? ' · ' + esc(it.name) : '') + '</small></span><span class="kbv-badge ' + j.tag + '">' + j.by[L === 'en' ? 1 : 0] + '</span></div>' }).join('') + '</div>';
+    }).join('');
   };
+  var detailHtml = function () {
+    var e = byId(S.sel);
+    if (!e) return '<div class="kbv-empty"><p>' + t('Choisis un élément à gauche, ou ajoute-en un.', 'Pick an item on the left, or add one.') + '</p></div>';
+    var f = '';
+    if (e.kind === 'login') f = fieldHtml(e.id, 'user', t('Identifiant ou e-mail', 'Username or email'), e.user) + fieldHtml(e.id, 'pw', t('Mot de passe', 'Password'), e.pw, { secret: 1, mono: 1 }) + (e.totp ? fieldHtml(e.id, 'totp', t('Code à 6 chiffres (2FA)', '6-digit code (2FA)'), '', { secret: 1, totp: 1, nocopy: 0, mask: '••• •••' }) : '') + '<div class="kbv-f"><span class="kbv-fl">' + t('Sites autorisés', 'Allowed sites') + '</span><span class="kbv-fv">' + e.origins.map(function (o) { return esc(o) }).join('<br>') + '</span></div>';
+    if (e.kind === 'apikey') f = fieldHtml(e.id, 'value', t('Clé', 'Key'), e.value, { secret: 1, mono: 1, mask: e.value.slice(0, 8) + '••••••••' + e.value.slice(-4) }) + '<div class="kbv-f"><span class="kbv-fl">' + t('Service autorisé', 'Allowed service') + '</span><span class="kbv-fv">' + esc(e.origins.join(', ')) + '</span></div>';
+    if (e.kind === 'secret') f = fieldHtml(e.id, 'value', t('Valeur', 'Value'), e.value, { secret: 1, mono: 1 });
+    if (e.kind === 'card') f = '<div class="kbv-f"><span class="kbv-fl">' + t('Titulaire', 'Holder') + '</span><span class="kbv-fv">' + esc(e.holder) + '</span></div>' + fieldHtml(e.id, 'number', t('Numéro', 'Number'), e.number.replace(/(\d{4})(?=\d)/g, '$1 '), { secret: 1, mono: 1, mask: '•••• •••• •••• ' + e.number.slice(-4) }) + '<div class="kbv-f"><span class="kbv-fl">' + t('Expire', 'Expires') + '</span><span class="kbv-fv">' + esc(e.expiry) + ' <span class="kbv-badge" style="margin-inline-start:6px">' + t('version ', 'version ') + e.version + '</span></span></div><div class="kbv-f"><span class="kbv-fl">' + t('Code de sécurité', 'Security code') + '</span><span class="kbv-fv" style="color:var(--dsw-alias-label-secondary)">' + t('Jamais enregistré : tu le tapes à chaque paiement, dans la conversation.', 'Never saved: you type it for each payment, in the conversation.') + '</span></div>';
+    var mine = journal.filter(function (j) { return j.item === e.id });
+    var del = S.pane === 'del' ? '<div class="kbv-confirm"><span class="grow">' + t('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.') + '</span><button type="button" class="kba-btn sm danger" data-act="confirm-del">' + t('Supprimer', 'Delete') + '</button><button type="button" class="kba-btn sm" data-act="cancel-confirm">' + t('Annuler', 'Cancel') + '</button></div>' : '<button type="button" class="kbv-link-danger" data-act="del">' + t('Supprimer', 'Delete') + ' ' + KIND1[e.kind][L === 'en' ? 1 : 0].toLowerCase() + '</button>';
+    return '<button type="button" class="kba-btn sm kbv-back" data-act="back" style="align-self:flex-start">←&nbsp;' + t('Retour', 'Back') + '</button><div class="kbv-dhead"><span class="kbv-ico big">' + ICON[KICON[e.kind]] + '</span><div style="flex:1;min-width:0"><h2 class="kbv-dtitle">' + esc(e.name) + '</h2><span class="kbv-dsub">' + KIND1[e.kind][L === 'en' ? 1 : 0] + (e.origins ? ' · ' + esc(host(e.origins[0])) : '') + '</span></div><button type="button" class="kba-btn" data-act="edit" data-id="' + e.id + '">' + t('Modifier', 'Edit') + '</button></div><div class="kbv-fcard">' + f + '</div>' + (e.note ? '<div class="kbv-fcard"><div class="kbv-f"><span class="kbv-fl">Note</span><span class="kbv-fv">' + esc(e.note) + '</span></div></div>' : '') + '<div><p class="kbv-gt" style="margin-inline:0">' + t('Activité de cet élément', 'Activity of this item') + '</p>' + activityHtml(mine, false) + '</div>' + del;
+  };
+  var ffield = function (id, label, val, o) {
+    o = o || {}; var E = S.form.err || {};
+    return '<div class="kbv-ff' + (E[id] ? ' bad' : '') + '"><label for="f-' + id + '">' + label + '</label><div class="row"><input id="f-' + id + '" type="' + (o.type || 'text') + '" value="' + esc(val || '') + '" placeholder="' + esc(o.ph || '') + '" autocomplete="off"' + (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') + '>' + (o.gen ? '<button type="button" class="kbv-ib" data-act="gen" aria-label="' + t('Générer', 'Generate') + '">' + ICON.gen + '</button>' : '') + '</div>' + (E[id] ? '<p class="kbv-err">' + E[id] + '</p>' : '') + '</div>';
+  };
+  var formHtml = function () {
+    var F = S.form, k = F.kind, v = F.values || {}, edit = F.id != null, E = F.err || {};
+    var origins = (v.origins && v.origins.length ? v.origins : ['']);
+    var oh = origins.map(function (o, i) { return ffield('origin' + i, i === 0 ? t('Sites autorisés (adresse exacte, sans le chemin)', 'Allowed sites (exact address, no path)') : t('Autre site autorisé', 'Another allowed site'), o, { ph: 'https://' }) }).join('') + (origins.length < 3 ? '<div class="kbv-ff"><button type="button" class="kba-btn sm" style="align-self:flex-start" data-act="add-origin">' + ICON.plus + ' ' + t('Ajouter un site', 'Add a site') + '</button></div>' : '');
+    var body = '';
+    if (k === 'login') body = '<div class="kbv-fcard">' + ffield('user', t('Identifiant ou e-mail', 'Email or username'), v.user, { ph: t('Entre l’identifiant', 'Enter email or username') }) + ffield('pw', t('Mot de passe', 'Password'), v.pw, { type: 'text', gen: 1, ph: t('Entre le mot de passe', 'Enter password') }) + ffield('totp', t('Clé secrète 2FA (TOTP, facultatif)', '2FA secret key (TOTP, optional)'), v.totpKey, { ph: t('Colle la clé de l’application d’authentification', 'Paste the authenticator key') }) + '</div><div class="kbv-fcard">' + oh + '</div><p class="kbv-hint">' + t('Cet identifiant ne servira que sur ces sites : un autre sous-domaine, un autre port, ou http au lieu de https, sont refusés.', 'This login only works on these sites: another subdomain, another port, or http instead of https, is refused.') + '</p>';
+    if (k === 'apikey') body = '<div class="kbv-fcard">' + ffield('value', t('Clé', 'Key'), v.value, { ph: 'sk_…' }) + '</div><div class="kbv-fcard">' + oh + '</div>';
+    if (k === 'secret') body = '<div class="kbv-fcard">' + ffield('value', t('Valeur', 'Value'), v.value, {}) + '</div>';
+    if (k === 'card') body = '<div class="kbv-fcard">' + ffield('holder', t('Titulaire', 'Holder'), v.holder, {}) + ffield('number', t('Numéro', 'Number'), v.number, { ph: '4242 4242 4242 4242', inputmode: 'numeric' }) + ffield('expiry', t('Expire (MM/AA)', 'Expires (MM/YY)'), v.expiry, { ph: '08/29' }) + '</div><div class="kbv-banner"><span class="kbv-badge">' + t('Pas de code', 'No code') + '</span><span class="grow">' + t('<b>Le code de sécurité (CVV) n’est jamais enregistré.</b> Tu le tapes à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas.', '<b>The security code (CVV) is never saved.</b> You type it for each payment, in the conversation, in a field the assistant cannot see.') + '</span></div>' + (edit ? '<p class="kbv-hint">' + t('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.') + '</p>' : '');
+    return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" aria-label="' + t('Fermer', 'Close') + '" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + (edit ? t('Modifier', 'Edit') : t('Nouveau', 'New')) + ' · ' + KIND1[k][L === 'en' ? 1 : 0].toLowerCase() + '</span><button type="button" class="kba-btn pri" data-act="save">' + (edit ? t('Enregistrer', 'Save') : t('Créer', 'Create')) + '</button></div><div class="kbv-titlebox' + (E.name ? ' bad' : '') + '"><label for="f-name">' + t('Titre', 'Title') + '</label><input id="f-name" value="' + esc(v.name || '') + '" placeholder="' + t('Sans titre', 'Untitled') + '">' + (E.name ? '<p class="kbv-err">' + E.name + '</p>' : '') + '</div>' + body + '<div class="kbv-fcard">' + ffield('note', t('Note', 'Note'), v.note, { ph: t('Ajouter une note', 'Add note') }) + '</div>';
+  };
+  var importHtml = function () {
+    var d = S.import;
+    return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + t('Importer depuis un gestionnaire de mots de passe', 'Import from a password manager') + '</span></div><p class="kbv-hint">' + t('Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier. Les éléments archivés sont ignorés ; les clés d’authentification sont reprises quand elles y sont.', 'Chrome, 1Password or Bitwarden: export as CSV, then pick the file. Archived items are skipped; authenticator keys are taken when present.') + '</p>' + (d.picked ? '<div class="kbv-secret"><span>export-bitwarden.csv</span><span class="kbv-badge ok">' + t('3 éléments lus', '3 items read') + '</span><span class="kbv-badge">' + t('1 archivé ignoré', '1 archived skipped') + '</span></div><div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Après l’import', 'After the import') + '</span><span class="grow">' + t('<b>Supprime le fichier CSV</b> et vide la corbeille : il contient tes mots de passe en clair.', '<b>Delete the CSV file</b> and empty the trash: it holds your passwords in clear text.') + '</span></div>' : '<div><button type="button" class="kba-btn" data-act="pick">' + t('Choisir un fichier (exemple)', 'Pick a file (example)') + '</button></div>') + '<div class="kbv-foot"><button type="button" class="kba-btn" data-act="close-form">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn pri" data-act="do-import"' + (d.picked ? '' : ' disabled') + '>' + t('Importer 3 éléments', 'Import 3 items') + '</button></div>';
+  };
+  var kitHtml = function () { return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + t('Kit de secours', 'Recovery kit') + '</span></div><p class="kbv-hint">' + t('Ce code rouvre le coffre si tu perds la clé de ce Mac. Écris-le sur papier et garde-le ailleurs que sur cet ordinateur. Il ne s’affiche qu’ici, et c’est écrit dans le journal.', 'This code reopens the vault if you lose this Mac’s key. Write it on paper and keep it away from this computer. It only shows here, and it is written to the log.') + '</p><div class="kbv-secret">KBV1-7QXD-4M2P-9TLA-HC3R-8WEF-2KZN</div><div class="kbv-foot"><button type="button" class="kba-btn pri" data-act="close-form">' + t('C’est noté', 'I wrote it down') + '</button></div>' };
 
   function renderVault() {
     var st = $('#stage');
     if (S.keyMode === 'passphrase' && S.locked) {
-      st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><div><h1 class="kbv-h1">' + t('Coffre', 'Vault') + '</h1></div></div><div class="kba-card kbv-empty"><span class="kbv-badge">' + t('Verrouillé', 'Locked') + '</span><p>' + t('Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée.', 'Enter your passphrase to open the vault. It never leaves this computer and is never saved.') + '</p><div class="kbv-field" style="width:min(360px,100%)"><label for="f-pp">' + t('Phrase secrète', 'Passphrase') + '</label><input class="kbv-input' + (S.err.pp ? ' bad' : '') + '" id="f-pp" type="password" placeholder="correct horse battery">' + (S.err.pp ? '<p class="kbv-err">' + S.err.pp + '</p>' : '') + '</div><div class="kbv-foot"><button type="button" class="kba-btn pri" data-act="unlock">' + t('Ouvrir le coffre', 'Unlock') + '</button></div><p class="kbm-note">' + t('Dans cette maquette, n’importe quelle phrase d’au moins 10 caractères ouvre. Une mauvaise phrase, dans le vrai coffre, n’ouvre rien et ne change rien.', 'In this maquette any phrase of 10 characters or more opens it. In the real vault a wrong phrase opens nothing and changes nothing.') + '</p></div></div>';
+      st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><h1 class="kbv-h1">' + ICON.key.replace('<svg', '<svg width="22" height="22"') + t('Coffre', 'Vault') + '</h1></div><div class="kbv-lock"><span class="kbv-badge">' + t('Verrouillé', 'Locked') + '</span><p>' + t('Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée.', 'Enter your passphrase to open the vault. It never leaves this computer and is never saved.') + '</p><input class="in" id="f-pp" type="password" placeholder="correct horse battery">' + (S.err.pp ? '<p class="kbv-err">' + S.err.pp + '</p>' : '') + '<button type="button" class="kba-btn pri" data-act="unlock">' + t('Ouvrir le coffre', 'Unlock') + '</button><p class="kbm-note">' + t('Maquette : toute phrase d’au moins 10 caractères ouvre. Dans le vrai coffre, une mauvaise phrase n’ouvre rien et ne change rien.', 'Maquette: any phrase of 10+ characters opens it. In the real vault a wrong phrase opens nothing and changes nothing.') + '</p></div></div>';
       return;
     }
-    var shown = entries.filter(function (e) { return !S.search || (e.name + ' ' + (e.origin || '') + ' ' + (e.user || '')).toLowerCase().indexOf(S.search.toLowerCase()) >= 0 });
-    var groups = ['login', 'apikey', 'secret', 'card'].map(function (k) {
-      var rows = shown.filter(function (e) { return e.kind === k }); if (!rows.length) return '';
-      return '<div class="kbv-group"><p class="kbv-gt">' + KIND[k][L === 'en' ? 1 : 0] + '</p><div class="kba-card">' + rows.map(rowHtml).join('') + '</div></div>';
-    }).join('');
-    var empty = !entries.length ? '<div class="kba-card kbv-empty"><p>' + t('Le coffre est vide. Ajoute un identifiant, une clé d’API ou une carte, ou importe l’export de ton gestionnaire de mots de passe.', 'The vault is empty. Add a login, an API key or a card, or import the export of your password manager.') + '</p><div class="kbv-foot"><button type="button" class="kba-btn pri" data-act="add">' + t('Ajouter', 'Add') + '</button></div></div>' : (!shown.length ? '<div class="kba-card kbv-empty"><p>' + t('Rien ne correspond à cette recherche.', 'Nothing matches this search.') + '</p></div>' : groups);
-    var jr = journal.map(function (j) { return '<div class="kbv-jline"><time>' + j.at[L === 'en' ? 1 : 0] + '</time><span>' + esc(j.tx[L === 'en' ? 1 : 0]) + '</span>' + (j.tg[0] ? '<span class="kbv-badge ' + j.tag + '">' + j.tg[L === 'en' ? 1 : 0] + '</span>' : '') + '</div>' }).join('');
-    st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><div><h1 class="kbv-h1">' + t('Coffre', 'Vault') + '</h1><p class="kbv-sub">' + t('Tes identifiants, clés d’API et cartes, chiffrés sur cet ordinateur. L’assistant s’en sert sans jamais les voir.', 'Your logins, API keys and cards, sealed on this computer. The assistant uses them without ever seeing them.') + '</p></div><div class="kbv-acts"><input class="kbv-input kbv-search" id="f-search" placeholder="' + t('Rechercher…', 'Search…') + '" value="' + esc(S.search) + '"><button type="button" class="kba-btn" data-act="import">' + t('Importer un CSV', 'Import a CSV') + '</button><button type="button" class="kba-btn pri" data-act="add">' + t('Ajouter', 'Add') + '</button></div></div>' +
-      keyBanner() + (S.dialog ? dialogHtml() : '') + empty +
-      '<div class="kbv-group"><p class="kbv-gt">' + t('Journal récent', 'Recent activity') + '</p><div class="kba-card kbv-journal">' + jr + '</div></div>' + (S.toast ? '<div class="kbv-toast">' + esc(S.toast) + '</div>' : '') + '</div>';
-    var s = $('#f-search'); if (s && document.activeElement !== s && S._focusSearch) { s.focus(); s.setSelectionRange(s.value.length, s.value.length) }
+    var right = S.pane === 'form' ? formHtml() : S.pane === 'import' ? importHtml() : S.pane === 'kit' ? kitHtml() : S.pane === 'journal' ? '<button type="button" class="kba-btn sm kbv-back" data-act="back" style="align-self:flex-start">←&nbsp;' + t('Retour', 'Back') + '</button><h2 class="kbv-dtitle">' + t('Journal', 'Activity') + '</h2><p class="kbv-hint">' + t('Chaque connexion, paiement, affichage, question et tentative retenue, avec la tâche et la raison.', 'Every sign-in, payment, reveal, question and held attempt, with the task and the reason.') + '</p>' + activityHtml(journal, true) : detailHtml();
+    var menu = S.menu ? '<div class="kbv-menu">' + ['login', 'apikey', 'secret', 'card'].map(function (k) { return '<button type="button" data-act="new" data-v="' + k + '"><span class="kbv-ico">' + ICON[KICON[k]] + '</span>' + KIND1[k][L === 'en' ? 1 : 0] + '</button>' }).join('') + '</div>' : '';
+    var hasRight = S.pane !== 'detail' || S.sel != null;
+    st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><h1 class="kbv-h1">' + ICON.key.replace('<svg', '<svg width="22" height="22"') + t('Coffre', 'Vault') + '</h1><div class="kbv-acts"><button type="button" class="kba-btn" data-act="import">' + t('Importer un CSV', 'Import a CSV') + '</button>' + (S.keyMode === 'keychain' || S.keyMode === 'passphrase' ? '<button type="button" class="kba-btn" data-act="kit">' + t('Kit de secours', 'Recovery kit') + '</button>' : '') + '<button type="button" class="kba-btn pri" data-act="menu">' + ICON.plus + ' ' + t('Ajouter', 'Add') + '</button>' + menu + '</div></div>' + keyBanner() +
+      '<div class="kbv-split' + (hasRight ? ' sel' : '') + '"><div class="kbv-left"><div class="kbv-searchrow"><div class="kbv-searchbox">' + ICON.search + '<input id="f-search" placeholder="' + t('Rechercher dans le coffre…', 'Search the vault…') + '" value="' + esc(S.search) + '"></div><div class="kbv-chips">' + chip('all', t('Tout', 'All') + ' (' + entries.length + ')') + chip('recent', t('Récents', 'Recent')) + chip('login', t('Identifiants', 'Logins')) + chip('apikey', t('Clés', 'Keys')) + chip('card', t('Cartes', 'Cards')) + chip('journal', t('Journal', 'Activity')) + '</div></div><div class="kbv-list">' + listHtml() + '</div></div><div class="kbv-right">' + right + '</div></div>' + (S.toast ? '<div class="kbv-toast">' + esc(S.toast) + '</div>' : '') + '</div>';
+    var sr = $('#f-search'); if (sr && S._focusSearch) { sr.focus(); sr.setSelectionRange(sr.value.length, sr.value.length) }
   }
-  var val = function (id) { var n = $('#f-' + id); return n ? n.value.trim() : '' };
-  var snapshot = function () { var v = {}; ['name', 'origin', 'user', 'pw', 'value', 'holder', 'number', 'expiry'].forEach(function (k) { var n = $('#f-' + k); if (n) v[k] = n.value }); if (S.dialog && S.dialog.type === 'form') S.dialog.values = v };
+  var fv = function (id) { var n = $('#f-' + id); return n ? n.value : '' };
+  var snapshot = function () {
+    if (!S.form) return; var v = S.form.values || {}, o = [];
+    ['name', 'user', 'pw', 'totp', 'value', 'holder', 'number', 'expiry', 'note'].forEach(function (k) { var n = $('#f-' + k); if (n) v[k === 'totp' ? 'totpKey' : k] = n.value });
+    for (var i = 0; i < 3; i++) { var n = $('#f-origin' + i); if (n) o.push(n.value) } if (o.length) v.origins = o; S.form.values = v;
+  };
   function save() {
-    var d = S.dialog, k = d.kind; var v = { name: val('name'), origin: val('origin').replace(/\/+$/, ''), user: val('user'), pw: $('#f-pw') ? $('#f-pw').value : '', value: $('#f-value') ? $('#f-value').value : '', holder: val('holder'), number: val('number').replace(/\s+/g, ''), expiry: val('expiry') };
-    var E = {}; var need = t('À remplir', 'Required');
-    if (!v.name) E.name = need;
-    if (k === 'login' || k === 'apikey') { if (!okOrigin(v.origin)) E.origin = t('Une adresse https:// exacte (ou http://localhost). Pas de chemin.', 'An exact https:// address (or http://localhost). No path.') }
-    if (k === 'login') { if (!v.user) E.user = need; if (!v.pw) E.pw = need }
+    snapshot(); var F = S.form, k = F.kind, v = F.values, E = {}, need = t('À remplir', 'Required');
+    var origins = (v.origins || []).map(function (x) { return x.trim().replace(/\/+$/, '') }).filter(Boolean);
+    if (!(v.name || '').trim()) E.name = t('Le titre est obligatoire', 'Title is required');
+    if (k === 'login' || k === 'apikey') { (v.origins || ['']).forEach(function (x, i) { var y = x.trim().replace(/\/+$/, ''); if (i === 0 && !okOrigin(y)) E['origin0'] = t('Une adresse https:// exacte (ou http://localhost). Pas de chemin.', 'An exact https:// address (or http://localhost). No path.'); else if (i > 0 && y && !okOrigin(y)) E['origin' + i] = t('Adresse invalide.', 'Invalid address.') }) }
+    if (k === 'login') { if (!(v.user || '').trim()) E.user = need; if (!v.pw) E.pw = need }
     if (k === 'apikey' || k === 'secret') { if (!v.value) E.value = need }
     if (k === 'card') {
-      if (!v.holder) E.holder = need;
-      if (!/^\d{13,19}$/.test(v.number) || !luhn(v.number)) E.number = t('Numéro de carte invalide.', 'Invalid card number.');
-      var m = /^(\d{2})\/(\d{2})$/.exec(v.expiry); if (!m || +m[1] < 1 || +m[1] > 12 || (2000 + +m[2]) * 12 + +m[1] < 2026 * 12 + 12) E.expiry = t('Date invalide ou passée.', 'Invalid or past date.');
+      var num = (v.number || '').replace(/\s+/g, ''); if (!(v.holder || '').trim()) E.holder = need;
+      if (!/^\d{13,19}$/.test(num) || !luhn(num)) E.number = t('Numéro de carte invalide.', 'Invalid card number.');
+      var m = /^(\d{2})\/(\d{2})$/.exec((v.expiry || '').trim()); if (!m || +m[1] < 1 || +m[1] > 12 || (2000 + +m[2]) * 12 + +m[1] < 2026 * 12 + 12) E.expiry = t('Date invalide ou passée.', 'Invalid or past date.');
     }
-    S.err = E; snapshot();
-    if (Object.keys(E).length) { renderVault(); return }
-    if (d.id != null) {
-      var e = entries.filter(function (x) { return x.id === d.id })[0];
-      Object.assign(e, k === 'login' ? { name: v.name, origin: v.origin, user: v.user, pw: v.pw } : k === 'apikey' ? { name: v.name, origin: v.origin, value: v.value } : k === 'secret' ? { name: v.name, value: v.value } : { name: v.name, holder: v.holder, number: v.number, expiry: v.expiry, version: e.version + 1 });
-      log('Tu as modifié « ' + v.name + ' »' + (k === 'card' ? ' (version ' + e.version + ')' : ''), 'You edited “' + v.name + '”' + (k === 'card' ? ' (version ' + e.version + ')' : ''), '', 'modifié', 'edited');
-    } else {
-      var n = { id: S.nextId++, kind: k, name: v.name, used: null };
-      Object.assign(n, k === 'login' ? { origin: v.origin, user: v.user, pw: v.pw } : k === 'apikey' ? { origin: v.origin, value: v.value } : k === 'secret' ? { value: v.value } : { holder: v.holder, number: v.number, expiry: v.expiry, version: 1 });
-      entries.push(n); log('Tu as ajouté « ' + v.name + ' »', 'You added “' + v.name + '”', 'ok', 'ajouté', 'added');
-    }
-    S.dialog = null; S.err = {}; toast('Enregistré dans le coffre.', 'Saved to the vault.');
+    F.err = E; if (Object.keys(E).length) return renderVault();
+    var base = { name: v.name.trim(), note: v.note || '' };
+    var extra = k === 'login' ? { origins: origins, user: v.user.trim(), pw: v.pw, totp: !!(v.totpKey || '').trim() } : k === 'apikey' ? { origins: origins, value: v.value } : k === 'secret' ? { value: v.value } : { holder: v.holder.trim(), number: v.number.replace(/\s+/g, ''), expiry: v.expiry.trim() };
+    var e;
+    if (F.id != null) { e = byId(F.id); Object.assign(e, base, extra); if (k === 'card') e.version += 1; log(e.id, 'Tu as modifié « ' + e.name + ' »' + (k === 'card' ? ' (version ' + e.version + ')' : ''), 'You edited “' + e.name + '”' + (k === 'card' ? ' (version ' + e.version + ')' : ''), '', 'Toi', 'You') }
+    else { e = Object.assign({ id: S.nextId++, kind: k, when: 0 }, base, extra); if (k === 'card') e.version = 1; entries.push(e); log(e.id, 'Tu as ajouté « ' + e.name + ' »', 'You added “' + e.name + '”', 'ok', 'Toi', 'You') }
+    S.sel = e.id; S.pane = 'detail'; S.form = null; toast('Enregistré dans le coffre.', 'Saved to the vault.');
   }
-  function vaultClick(a, id, v) {
-    var byId = function () { return entries.filter(function (x) { return x.id === +id })[0] };
-    if (a === 'add') { S.dialog = { type: 'form', kind: 'login', values: {} }; S.err = {} }
-    else if (a === 'kind') { snapshot(); S.dialog.kind = v; S.err = {} }
-    else if (a === 'edit') { var e = byId(); S.dialog = { type: 'form', kind: e.kind, id: e.id, values: Object.assign({}, e) }; S.err = {} }
-    else if (a === 'close') { S.dialog = null; S.err = {} }
+  function vaultClick(a, id, v, el) {
+    id = id == null ? null : +id;
+    if (a !== 'menu') S.menu = false;
+    if (a === 'menu') S.menu = !S.menu;
+    else if (a === 'new') { S.form = { kind: v, values: v === 'login' ? { origins: [''] } : { origins: [''] }, err: {} }; S.pane = 'form' }
+    else if (a === 'sel') { S.sel = id; S.pane = 'detail'; S.confirm = null; S.form = null }
+    else if (a === 'back') { S.sel = null; S.pane = 'detail'; S.form = null }
+    else if (a === 'filter') { S.filter = v; if (v === 'journal') S.pane = 'journal'; else if (S.pane === 'journal') S.pane = 'detail' }
+    else if (a === 'edit') { var e = byId(id); S.form = { kind: e.kind, id: e.id, values: { name: e.name, user: e.user, pw: e.pw, value: e.value, holder: e.holder, number: e.number, expiry: e.expiry, note: e.note, origins: (e.origins || ['']).slice(), totpKey: e.totp ? '••••••••' : '' }, err: {} }; S.pane = 'form' }
+    else if (a === 'close-form') { S.form = null; S.import = null; S.pane = 'detail' }
     else if (a === 'save') return save();
-    else if (a === 'reveal') S.dialog = { type: 'reveal', id: +id, ok: false };
-    else if (a === 'confirm-reveal') { S.dialog.ok = true; var r = byId(); r.used = r.used; log('Tu as affiché « ' + r.name + ' »', 'You revealed “' + r.name + '”', '', 'vue', 'revealed') }
-    else if (a === 'copy') toast('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.');
-    else if (a === 'del') S.dialog = { type: 'del', id: +id };
-    else if (a === 'confirm-del') { var x = entries.filter(function (z) { return z.id === S.dialog.id })[0]; entries = entries.filter(function (z) { return z !== x }); log('Tu as supprimé « ' + x.name + ' »', 'You deleted “' + x.name + '”', 'warn', 'supprimé', 'deleted'); S.dialog = null }
-    else if (a === 'import') S.dialog = { type: 'import', picked: false };
-    else if (a === 'pick') S.dialog.picked = true;
-    else if (a === 'do-import') { [['Notion', 'https://www.notion.so', 'ada@example.com'], ['GitHub', 'https://github.com', 'ada-m'], ['Alan', 'https://alan.com', 'ada@example.com']].forEach(function (r) { entries.push({ id: S.nextId++, kind: 'login', name: r[0], origin: r[1], user: r[2], pw: 'imported-demo', used: null }) }); log('Import : 3 identifiants ajoutés (1 archivé ignoré)', 'Import: 3 logins added (1 archived skipped)', 'ok', 'importé', 'imported'); S.dialog = null; toast('3 éléments importés. Pense à supprimer le fichier CSV.', '3 items imported. Remember to delete the CSV file.') }
-    else if (a === 'kit') { S.dialog = { type: 'kit' }; log('Tu as affiché le kit de secours', 'You showed the recovery kit', '', 'vue', 'revealed') }
+    else if (a === 'gen') { snapshot(); S.form.values.pw = genPw(); }
+    else if (a === 'add-origin') { snapshot(); S.form.values.origins = (S.form.values.origins || ['']).concat(['']) }
+    else if (a === 'eye') { var key = id + el.getAttribute('data-f'); if (shown[key]) { delete shown[key] } else S.confirm = { id: id, field: el.getAttribute('data-f'), then: 'show' } }
+    else if (a === 'copy') { var f = el.getAttribute('data-f'); if (el.getAttribute('data-secret') === '1') S.confirm = { id: id, field: f, then: 'copy' }; else toast('Copié.', 'Copied.') }
+    else if (a === 'confirm') { var c = S.confirm; S.confirm = null; var it = byId(c.id); log(c.id, (c.then === 'copy' ? 'Tu as copié ' : 'Tu as affiché ') + '« ' + it.name + ' »', (c.then === 'copy' ? 'You copied “' : 'You revealed “') + it.name + '”', '', 'Toi', 'You'); if (c.then === 'show') { shown[c.id + c.field] = true; setTimeout(function () { delete shown[c.id + c.field]; if (S.scene === 'vault') renderVault() }, 10000) } else { toast('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } }
+    else if (a === 'cancel-confirm') { S.confirm = null; if (S.pane === 'del') S.pane = 'detail' }
+    else if (a === 'del') { S.pane = 'del' }
+    else if (a === 'confirm-del') { var x = byId(S.sel); entries = entries.filter(function (z) { return z !== x }); log(0, 'Tu as supprimé « ' + x.name + ' »', 'You deleted “' + x.name + '”', 'warn', 'Toi', 'You'); S.sel = null; S.pane = 'detail' }
+    else if (a === 'import') { S.import = { picked: false }; S.pane = 'import'; S.sel = null }
+    else if (a === 'pick') S.import.picked = true;
+    else if (a === 'do-import') { [['Notion', 'https://www.notion.so', 'ada@example.com'], ['GitHub', 'https://github.com', 'ada-m'], ['Alan', 'https://alan.com', 'ada@example.com']].forEach(function (r) { entries.push({ id: S.nextId++, kind: 'login', name: r[0], origins: [r[1]], user: r[2], pw: 'imported-demo', note: '', when: 0 }) }); log(0, 'Import : 3 identifiants ajoutés (1 archivé ignoré)', 'Import: 3 logins added (1 archived skipped)', 'ok', 'Toi', 'You'); S.import = null; S.pane = 'detail'; toast('3 éléments importés. Pense à supprimer le fichier CSV.', '3 items imported. Remember to delete the CSV file.') }
+    else if (a === 'kit') { S.pane = 'kit'; S.sel = null; log(0, 'Tu as affiché le kit de secours', 'You showed the recovery kit', '', 'Toi', 'You') }
     else if (a === 'mode') { S.keyMode = v; S.locked = false; syncOpts() }
-    else if (a === 'lock') { S.locked = true; S.dialog = null }
-    else if (a === 'unlock') { var pp = $('#f-pp').value; if (pp.length < 10) { S.err = { pp: t('Au moins 10 caractères.', 'At least 10 characters.') } } else { S.err = {}; S.locked = false } }
+    else if (a === 'lock') { S.locked = true; S.pane = 'detail' }
+    else if (a === 'unlock') { var pp = $('#f-pp').value; if (pp.length < 10) S.err = { pp: t('Au moins 10 caractères.', 'At least 10 characters.') }; else { S.err = {}; S.locked = false } }
     renderVault();
   }
 
@@ -385,7 +469,7 @@
     var po = $('#p-opts'); po.innerHTML = '';
     if (S.scene === 'vault') {
       po.innerHTML = '<span class="kbm-label">' + t('Où est la clé', 'Where the key is') + '</span>';
-      [['keychain', 'Trousseau du Mac', 'Mac Keychain'], ['file', 'Fichier', 'File'], ['passphrase', 'Phrase secrète', 'Passphrase']].forEach(function (m) { po.appendChild(pill(t(m[1], m[2]), S.keyMode === m[0], function () { S.keyMode = m[0]; S.locked = m[0] === 'passphrase'; S.dialog = null; syncOpts(); renderVault() })) });
+      [['keychain', 'Trousseau du Mac', 'Mac Keychain'], ['file', 'Fichier', 'File'], ['passphrase', 'Phrase secrète', 'Passphrase']].forEach(function (m) { po.appendChild(pill(t(m[1], m[2]), S.keyMode === m[0], function () { S.keyMode = m[0]; S.locked = m[0] === 'passphrase'; S.pane = 'detail'; S.form = null; syncOpts(); renderVault() })) });
     } else {
       po.innerHTML = '<span class="kbm-label">' + t('Scénario', 'Scenario') + '</span>';
       Object.keys(SC).forEach(function (k) { po.appendChild(pill(SC[k][L === 'en' ? 1 : 0], S.scenario === k, function () { S.scenario = k; syncOpts(); play(k) })) });
@@ -394,13 +478,13 @@
       po.appendChild(pill(t('Téléphone (avec notification)', 'Phone (with notification)'), S.device === 'phone', function () { S.device = 'phone'; syncOpts(); play(S.scenario) }));
     }
     $('#foot').textContent = S.scene === 'vault'
-      ? t('Maquette jouable : tout se passe en mémoire, rien n’est enregistré. Essaie Ajouter, Afficher, Modifier la carte, Importer, Supprimer.', 'Playable maquette: everything is in memory, nothing is saved. Try Add, Reveal, Edit the card, Import, Delete.')
+      ? t('Maquette jouable : tout se passe en mémoire, rien n’est enregistré. Essaie Ajouter, l’œil (affiche un secret), Modifier la carte, Importer, Supprimer, le Journal.', 'Playable maquette: everything is in memory, nothing is saved. Try Add, the eye (reveals a secret), Edit the card, Import, Delete, Activity.')
       : t('Pas de nouvel écran : la demande de connexion est la carte d’approbation du chat ; la demande de paiement est une carte du chat avec un champ pour le code. Sur téléphone, la même page, plus une notification (aujourd’hui : Telegram ou iMessage si branchés ; la notification push n’existe pas encore).', 'No new screen: the sign-in request is the chat’s approval card; the payment request is a chat card with a field for the code. On the phone, the same page plus a notification (today: Telegram or iMessage if connected; push notifications do not exist yet).');
   }
   function draw() { syncOpts(); if (S.scene === 'vault') { token++; renderVault() } else play(S.scenario) }
   $('#b-lang').onclick = function () { L = L === 'en' ? 'fr' : 'en'; draw() };
   $('#b-dark').onclick = function () { S.dark = !S.dark; syncOpts() };
-  $('#stage').addEventListener('click', function (e) { if (S.scene !== 'vault') return; var b = e.target.closest('[data-act]'); if (!b) return; vaultClick(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-v')) });
+  $('#stage').addEventListener('click', function (e) { if (S.scene !== 'vault') return; var b = e.target.closest('[data-act]'); if (!b) return; vaultClick(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-v'), b) });
   $('#stage').addEventListener('input', function (e) { if (e.target.id === 'f-search') { S.search = e.target.value; S._focusSearch = true; renderVault(); S._focusSearch = false } });
   if (!SC[S.scenario]) S.scenario = 'signin';
   if (S.keyMode === 'passphrase') S.locked = true;

@@ -22,7 +22,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory docs/dev/vault-and-paym
 
 ## What is playable
 
-- **Vault page:** add (login, API key, secret, card) with the checks the vault will make (exact https origin, card number and date, no security code); edit (a card edit bumps its version); reveal (asks the Mac's own confirmation, logged); delete; CSV import with the « delete the file » reminder; search; the key banner in its three modes, and the passphrase lock.
+- **Vault page** (v3, after the owner's references: the Nod vault and Proton Pass): a list on the left (search, filters All / Recent / Logins / Keys / Cards / Activity, grouped Today / This week / Older), the item on the right (fields with an eye and a copy button, allowed sites, the activity of that item with who asked: « You asked », « Scheduled task »), Edit, Delete. **Add** opens a menu of types (Login, API key, Secret, Card) and a full-pane form (title, fields, 2FA key, up to three allowed sites, a password generator, note) with inline errors. The eye and copy ask for a (simulated) Touch ID and are logged; a 2FA code shows with its countdown. A card never has a security code. Also: CSV import with the « delete the file » reminder, recovery kit, the key banner in three modes, the passphrase lock; on a narrow screen the list and the item take turns.
 - **Conversation:** sign-in (allow for this task / not now / I'll sign in myself → save to the vault); a scheduled task that is held; a look-alike site refused by the vault with no question; a payment (the code is required, cancel works, « sent » is not « paid », the assistant reads the shop's page); the amount changing after approval; a payment interrupted by a restart (« uncertain », never replayed).
 
 ## To check before building
