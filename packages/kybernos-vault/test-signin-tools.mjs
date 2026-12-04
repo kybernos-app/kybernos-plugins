@@ -88,14 +88,16 @@ console.log('vault_signin: the approval')
   ok('the card names the entry and the site, in English and in French', /Shop account/.test(r.denied.reason) && /shop\.example\.com/.test(r.denied.reason) && /Se connecter à shop\.example\.com/.test(r.denied.displayReason.fr))
   ok('the card says what it lasts and that the assistant never sees the password', /this task only/.test(r.denied.reason) && /never sees the password/.test(r.denied.reason) && /ne voit jamais le mot de passe/.test(r.denied.displayReason.fr))
   ok('with Browser Use off the card says the browser tools are switched on', /switches on the assistant's browser tools/.test(r.denied.reason) && /active les outils navigateur/.test(r.denied.displayReason.fr))
+  ok('the card says the browser tools reach the next chats, not this one, in both languages', /chats you start afterwards, not this one/.test(r.denied.reason) && /pas dans celle-ci/.test(r.denied.displayReason.fr))
   ok('an owner who says no gets nothing: nothing was sent to Hands', since('browserSignin').length === 0 && since('browserStart').length === 0)
 }
 {
   const r = await callTool(TOOLS.signin, { entry: 'e-shop' })
   ok('an approved call signs in and says done', r.value.ok === true && r.value.status === 'done' && r.value.signin.navigated === true && r.value.entry.id === 'e-shop')
+  ok('a Browser Use just switched on is announced as reaching the next chat only, with what to do', r.value.browserTools === 'next_chat' && /open a new chat/.test(r.value.browserUseNote) && /not in this one/.test(r.value.browserUseNote))
   ok('Browser Use was connected first (relay address written, enabled), in the mode the browser had', wires[0]?.[0] === 'wire' && wires[0][1].enable === true && /^ws:\/\/127\.0\.0\.1:41234\//.test(wires[0][1].endpoint) && since('browserStart')[0].params.headed === true)
   ok('Hands got the entry id, a use id for the ledger and the task label, and no value', (() => { const c = since('browserSignin')[0].params; return c.entryId === 'e-shop' && /^kb-vault-call-/.test(c.useId) && /^chat-1/.test(c.task) && !JSON.stringify(c).includes(PW) })())
-  ok('the result carries the verdict only', Object.keys(r.value).sort().join() === 'browserUse,entry,ok,signin,status' && r.value.browserUse === 'on')
+  ok('the result carries the verdict only', Object.keys(r.value).sort().join() === 'browserTools,browserUse,browserUseNote,entry,ok,signin,status' && r.value.browserUse === 'on')
 }
 {
   cards.length = 0
@@ -241,6 +243,12 @@ console.log('vault_signin: what Hands can answer')
   state = { ok: true, mounted: false, attached: false, disabled: false }
   const r = await callTool(TOOLS.signin, { entry: 'e-shop' }, { chat: 'chat-z' })
   ok('a Browser Use that cannot be wired does not stop the sign-in; the result says so', r.value.status === 'done' && r.value.browserUse === 'unavailable' && /not installed/.test(r.value.browserUseNote))
+  wiringReply = { ok: true, changed: true }
+}
+{
+  wiringReply = { ok: true, changed: false }
+  const r = await callTool(TOOLS.signin, { entry: 'e-shop' }, { chat: 'chat-y' })
+  ok('a Browser Use that was already on says so, and what to do when this chat has no browser tools', r.value.browserTools === 'ready' && /already on/.test(r.value.browserUseNote) && /no browser_\* tools/.test(r.value.browserUseNote))
   wiringReply = { ok: true, changed: true }
 }
 

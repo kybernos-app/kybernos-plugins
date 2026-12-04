@@ -22,7 +22,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cookieDeSession } from './cdp-lib.mjs'
-import { applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile } from './stable-lib.mjs'
+import { applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, versionRoots } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -61,6 +61,9 @@ const spellings = (tree) => {
   try { if (lstatSync(alias).isSymbolicLink() && realpathSync(alias) === tree) return [tree, alias] } catch (e) { /* no alias */ }
   return [tree]
 }
+
+/** Everything the profile may link into that `current` replaces: the code being changed, and any older version of the stable copy. */
+const staleRoots = (tree) => [...spellings(tree), ...versionRoots(profileDir, join(root, 'versions'))]
 
 const state = () => readJson(statePath, { current: null, previous: null, backup: null, history: [] })
 const writeState = (next) => { mkdirSync(root, { recursive: true }); writeFileSync(statePath, JSON.stringify(next, null, 2) + '\n') }
@@ -172,10 +175,10 @@ const status = () => {
   const tree = sourceTree()
   const s = state()
   const dev = git(tree, 'rev-parse', '--short=12', 'dev')
-  const plan = pointed() === null ? null : planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current })
+  const plan = pointed() === null ? null : planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current })
   say('code being changed : ' + tree + ' (dev ' + dev + ')')
   say('app you use loads  : ' + (pointed() === null ? 'the code being changed (not separated yet)' : pointed()))
-  if (plan !== null && plan.links.length > 0) say('  ⚠ ' + plan.links.length + ' package link(s) of the profile still point into the code being changed')
+  if (plan !== null && plan.links.length > 0) say('  ⚠ ' + plan.links.length + ' package link(s) of the profile still point into the code being changed or an older version')
   if (s.current !== null) say('behind dev by      : ' + git(tree, 'rev-list', '--count', s.current + '..dev') + ' commit(s)')
   say('can go back to     : ' + (s.previous ?? (s.backup !== null ? 'the profile as it was before the last change' : 'nothing yet')))
 }
@@ -188,7 +191,7 @@ const promote = async () => {
   say('version in use : ' + (from ?? 'the code being changed'))
   say('new version    : ' + sha + ' — ' + git(tree, 'log', '-1', '--format=%s', sha))
   if (s.current !== null && s.current !== sha) say(...git(tree, 'log', '--no-merges', '--format=  + %s', s.current + '..' + sha).split('\n').filter(Boolean).slice(0, 15))
-  const plan = planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current })
+  const plan = planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current })
   say('profile        : ' + plan.links.length + ' package link(s) to re-point' + (plan.links.length === 0 ? ' (already separated)' : ''))
   if (from === null) {
     // Until the first promotion the app loads the checkout itself, uncommitted work included.
@@ -225,7 +228,7 @@ const promote = async () => {
   }
 
   pointAt(current, dir)
-  applyRelink(planRelink({ profileDir, fromRoots: spellings(tree), toRoot: current }))
+  applyRelink(planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current }))
   const satellites = readJson(join(dir, 'docs', 'beta', 'satellites.json'), {})
   const reasons = installerReasons({ profileDir, toRoot: current, core: (satellites.socle?.bundles ?? []).map((b) => b.nom) })
   if (reasons.length > 0) {

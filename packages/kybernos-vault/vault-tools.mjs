@@ -122,7 +122,7 @@ export function approvalText (kind, { entry, origin, args, browserOff = false })
   }
   if (kind === 'signin') {
     const host = origin.replace(/^https?:\/\//, '')
-    const on = browserOff ? { en: ['  Also: this switches on the assistant\'s browser tools, so it can carry on in the page'], fr: ['  Aussi : cela active les outils navigateur de l’assistant, pour qu’il continue dans la page'] } : { en: [], fr: [] }
+    const on = browserOff ? { en: ['  Also: this switches on the assistant\'s browser tools. They reach the chats you start afterwards, not this one'], fr: ['  Aussi : cela active les outils navigateur de l’assistant. Ils arrivent dans les conversations que tu ouvres ensuite, pas dans celle-ci'] } : { en: [], fr: [] }
     return {
       en: ['Sign in to ' + host + ' with “' + name + '”?',
         '  What: the vault types the saved user name and password into the sign-in form of the page open on that site, and sends it',
@@ -206,6 +206,8 @@ const NEVER = {
 
 const DONT_ECHO = 'Never print, echo, encode or log a secret value: it is hidden in what comes back, but anything transformed (reversed, split, hashed) cannot be hidden. '
 
+const NEXT_CHAT = 'The browser tools were just switched on and appear only in chats opened from now on, not in this one. The sign-in is done and the browser stays signed in, but you cannot look at the page from here: tell the owner to open a new chat to carry on in the page. Do not try another way into the site (no plain fetch, no driving the owner\'s own browser or computer).'
+
 export const DESCRIPTIONS = Object.freeze({
   vault_list: 'Lists the entries of the owner\'s vault that you may use: id, kind (login, apikey, secret, card), name, the websites each is saved for, and which fields can be injected. '
     + 'Never a value: you do not see passwords, keys or card numbers, and you cannot ask for them. Pass an entry id to vault_http or vault_run; the vault injects the value itself.',
@@ -221,6 +223,7 @@ export const DESCRIPTIONS = Object.freeze({
     + 'then call this with the entry id: the vault types the user name and password into the page\'s sign-in form and sends it. Only a plain form that posts to the same site works: a login that needs the page\'s own scripts is refused (say so to the owner, who can sign in by hand with vault_owner_signin). '
     + 'The page is opened in the browser\'s blank tab when there is one; if your current tab shows another page, list the tabs and select the one on that site. A site that asks for the user name first and the password after is done in two calls. The page is not shown to you while the values are typed. The sign-in being sent is not proof that it worked: look at the page afterwards. '
     + 'The owner is asked the first time in a task. The browser keeps the session afterwards (a session cookie is lost when the browser restarts). '
+    + 'Look at `browserTools` in the result: "next_chat" means the browser tools were just switched on and this chat does not have them (they exist only in chats opened afterwards): say so and ask the owner to open a new chat to carry on in the page. '
     + 'Results: status "done" (look at `signin`), "refused" (with a reason: nothing was typed), "held", "not_approved", "locked", or "uncertain" (it may have been sent: look at the page, never repeat blindly).',
   vault_owner_signin: 'Asks the owner to sign in themselves, in a window of the dedicated browser: use it for a login you cannot do (a code, a check by the site, a form that needs the page\'s scripts) or when no login is saved. '
     + 'Give the address (`url`) and say why (`reason`). The owner types in that window, and you wait: STOP your work and tell the owner you are waiting; you may carry on once they say they are done. You never see what they type. '
@@ -362,6 +365,17 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     return null
   }
 
+  /**
+   * What the assistant is told about its browser tools. They are mounted by the engine when a chat starts, so a chat that was open
+   * when Browser Use was switched on (or pointed at a new browser) does not have them: the sign-in is done in the browser, but this chat
+   * cannot look at the page. Said plainly, so that it asks the owner for a new chat instead of reaching for another way in.
+   */
+  function browserToolsOf (use) {
+    if (use.browserUse !== 'on') return { browserUseNote: clip(use.message, 200) }
+    if (use.changed === true) return { browserTools: 'next_chat', browserUseNote: NEXT_CHAT }
+    return { browserTools: 'ready', browserUseNote: 'The browser tools were already on. If this chat has no browser_* tools, it was opened before they were: ' + NEXT_CHAT }
+  }
+
   async function signin (args, exec) {
     if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
     const p = await prepare('signin', args, exec)
@@ -373,7 +387,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     try { use = await browser.connect() } catch (e) { say('the dedicated browser did not start: ' + clip(e?.code ?? e?.message, 120)); return failureOf(e) }
     try {
       const r = await callHands('browserSignin', { entryId: p.entry.id, useId: 'kb-vault-' + exec.callId, task: tasks.label(p.chat), url: typeof args.url === 'string' ? args.url : undefined }, { timeoutMs: 180_000 })
-      return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, signin: r, browserUse: use.browserUse, ...(use.browserUse === 'on' ? {} : { browserUseNote: clip(use.message, 200) }) }
+      return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, signin: r, browserUse: use.browserUse, ...browserToolsOf(use) }
     } catch (e) { return failureOf(e) }
   }
 

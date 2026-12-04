@@ -8,7 +8,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expired, installerReasons, moved, notActivated } from './stable-lib.mjs'
+import { applyRelink, expired, installerReasons, moved, notActivated, planRelink, versionRoots } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-')))
@@ -174,6 +174,27 @@ check('a core package not linked yet, or a package gone, asks for the installer'
   assert.deepEqual(installerReasons({ profileDir: profile, toRoot: tree, core: ['@local/alpha'] }), [])
   assert.deepEqual(installerReasons({ profileDir: profile, toRoot: tree, core: ['@local/beta'] }), ['@local/beta is new and not linked yet'])
 })
+// A package linked into an OLD version of the stable copy (the installer does it for a bundle it adds): the old folder is pruned by
+// the next promotion, so the promotion must re-point that link too, or the app starts without the package (the Vault, 2026-12-04).
+{
+  const versions = join(sandbox, 'stable-old', 'versions')
+  const newRoot = join(sandbox, 'stable-old', 'current')
+  const old = join(versions, 'aa9c7265704b')
+  const p2 = join(sandbox, 'profile-old')
+  put(join(p2, 'package.json'), JSON.stringify({ name: 'web', dependencies: { '@local/vault': 'link:' + join(old, 'packages', 'vault'), '@local/other': 'link:' + join(tree, 'packages', 'alpha') } }, null, 2) + '\n')
+  link(join(p2, 'node_modules', '@local', 'vault'), join(old, 'packages', 'vault'))
+  link(join(p2, 'node_modules', '@local', 'relative'), '../../../stable-old/versions/aa9c7265704b/packages/relative')
+  check('the version folders the profile still links into are found, even when pruned', () => assert.deepEqual(versionRoots(p2, versions), [old]))
+  check('a link into an old version is re-pointed to current, one into the source tree is not touched by it', () => {
+    const plan = planRelink({ profileDir: p2, fromRoots: versionRoots(p2, versions), toRoot: newRoot })
+    applyRelink(plan)
+    assert.equal(JSON.parse(readFileSync(join(p2, 'package.json'), 'utf8')).dependencies['@local/vault'], 'link:' + join(newRoot, 'packages', 'vault'))
+    assert.equal(JSON.parse(readFileSync(join(p2, 'package.json'), 'utf8')).dependencies['@local/other'], 'link:' + join(tree, 'packages', 'alpha'))
+    assert.equal(readlinkSync(join(p2, 'node_modules', '@local', 'vault')), join(newRoot, 'packages', 'vault'))
+    assert.equal(readlinkSync(join(p2, 'node_modules', '@local', 'relative')), join(newRoot, 'packages', 'relative'))
+    assert.deepEqual(versionRoots(p2, versions), [])
+  })
+}
 check('old versions go, never the ones in use', () => assert.deepEqual(expired(['a', 'b', 'c', 'd', 'e'], 2, ['a']), ['b', 'c']))
 check('the count of entries that did not start is the last one said', () => {
   assert.equal(notActivated('dsh: warning: 5 entries did not activate\n…\ndsh: warning: 1 entry did not activate\n'), 1)
