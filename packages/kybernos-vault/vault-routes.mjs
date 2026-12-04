@@ -11,6 +11,7 @@
 // caller sent is scrubbed from it), and a secret is in an answer only for `reveal` (one field, after a confirmation) and `totp` (a six-digit code). Hands that is gone
 // (`hands_gone`, `hands_timeout`) is reported as such and the call is NOT sent again: a mutation or a private operation may already have been done.
 import { writeGuard } from './session-guard.mjs'
+import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 
 export const BODY_LIMIT = 24 * 1024
@@ -37,6 +38,7 @@ const HTTP = {
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
+  no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
 const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
@@ -364,6 +366,68 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     const r = await call('kit', {})
     if (!isText(r?.kit) || !/^KBV1-[A-Z2-7-]{20,120}$/.test(r.kit)) throw refuse('bad_request', 'The vault gave no recovery kit.')
     return { kit: r.kit }
+  })
+
+  // ── the dedicated browser (lot 4): the page shows its state, switches the assistant's use of it on and off, signs the owner in by hand, and forgets its sessions ──────────────────────
+  // `seam.browser` is host-browser.mjs. Nothing here starts the browser by itself except « connect » and « owner-open », which the owner presses.
+  const browser = () => {
+    if (seam === undefined || seam === null || seam.browser === undefined || seam.browser === null) throw SEAM_GONE()
+    return seam.browser
+  }
+  const asked = async (work) => { try { return await work() } catch (e) { if (e instanceof Refusal) throw e; const err = new Error(String(e?.message ?? 'The browser could not do this.').slice(0, 300)); err.code = typeof e?.code === 'string' ? e.code : 'hands_unavailable'; throw err } }
+
+  routes['/kybernos-vault/browser/status'] = route(['GET'], {}, async () => {
+    const st = await browser().status()
+    const b = isPlain(st.browser) ? st.browser : {}
+    const u = isPlain(st.browserUse) ? st.browserUse : {}
+    return {
+      browser: {
+        state: isText(b.state) ? b.state : 'unavailable', headed: b.headed === true, chromeFound: b.chrome?.found === true, ownerWindow: b.ownerWindow === true,
+        modelHeld: b.relay?.held === true, restarts: Number.isInteger(b.restarts) ? b.restarts : 0, profile: b.profile === true, ...(isText(b.reason) ? { reason: b.reason.slice(0, 200) } : {})
+      },
+      browserUse: { installed: u.installed === true, mounted: u.mounted === true, on: u.attached === true && u.disabled === false, error: isText(u.error) ? u.error : undefined }
+    }
+  })
+
+  routes['/kybernos-vault/browser/connect'] = route(['POST'], { body: true }, async () => {
+    const r = await asked(() => browser().connect())
+    return { browserUse: r.browserUse, ...(isText(r.message) ? { note: r.message.slice(0, 300) } : {}) }
+  })
+
+  routes['/kybernos-vault/browser/disconnect'] = route(['POST'], { body: true }, async () => {
+    const r = await asked(() => browser().disconnect())
+    if (r.ok !== true) throw refuse('bad_request', isText(r.message) ? r.message : 'Browser Use could not be switched off.')
+    return { browserUse: 'off' }
+  })
+
+  routes['/kybernos-vault/browser/forget'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (body.confirm !== true) throw refuse('confirm_required', 'Confirm it is you first.')
+    await asked(() => browser().forget())
+    return { forgotten: true }
+  })
+
+  routes['/kybernos-vault/browser/hide'] = route(['POST'], { body: true }, async () => {
+    await asked(() => browser().hide())
+    return { hidden: true }
+  })
+
+  routes['/kybernos-vault/browser/owner-open'] = route(['POST'], { body: true }, async ({ body }) => {
+    const o = originOfUrl(body.url)
+    if (o.ok !== true) throw refuse('bad_url', o.reason.en, 'url')
+    const r = await asked(() => browser().ownerOpen({ url: o.url, reason: 'the owner signs in by hand' }))
+    return { opened: r?.opened === true, origin: isText(r?.origin) ? r.origin : o.origin }
+  })
+
+  routes['/kybernos-vault/browser/owner-save'] = route(['POST'], { body: true }, async ({ body }) => {
+    const name = checkName(body.name)
+    const r = await asked(() => browser().ownerSave({ name }))
+    if (r?.saved !== true) return { saved: false, duplicate: r?.duplicate === true }
+    return { saved: true, entry: pick(r.entry ?? {}, ['id', 'name', 'origins']) }
+  })
+
+  routes['/kybernos-vault/browser/owner-done'] = route(['POST'], { body: true }, async () => {
+    await asked(() => browser().ownerDone())
+    return { done: true }
   })
 
   return routes
