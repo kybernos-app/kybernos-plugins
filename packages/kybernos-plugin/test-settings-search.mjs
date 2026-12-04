@@ -97,10 +97,10 @@ console.log('the index only promises what the pages draw')
 console.log('the Replay copy names the steps the wizard has')
 {
   // « Replay the welcome pages to redo your profession, display mode, … »: display mode stopped being a step (it follows the field) and « profession » is the field-of-work step (T1-10, 2026-10-24).
-  // The first run's questions, in order, as its side list names them.
+  // The first run's questions, in order, as its side list names them (« Your tools », the apps step, since 2026-12-03).
   const turns = /const steps = \[('signin'[^\]]*)\]/.exec(SRC)
   const steps = turns === null ? [] : turns[1].split(',').map((s) => s.trim().replace(/'/g, ''))
-  check('the first run has no display-mode question', steps.length === 4 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
+  check('the first run has no display-mode question', steps.length === 5 && steps.indexOf('apps') === 3 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
   const row = KB_SS_INDEX.find((r) => r[0] === 'general' && r[2] === 'Onboarding')
   check('the search row exists and does not offer to redo a display mode', row !== undefined && !/display mode/i.test(row[3]), row && row[3])
   check('it names the field of work, the goal and the starter kit (questions field, goal, kit)', ['field', 'goal', 'kit'].every((s) => steps.indexOf(s) >= 0) && /field of work, your goal and your starter kit/.test(row[3]), row && row[3])

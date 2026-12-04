@@ -216,7 +216,12 @@ const firstRun = async (more, opts = {}) => {
   return true
 }
 const pickField = async (id) => press('.kb-ob-fields [data-pack="' + id + '"]')
-const pickGoal = () => press('button.kb-ob-goal')
+// The tools step (apps, another key, notifications) comes after the goal when it has something to offer: passed with « Continue ».
+const pickGoal = async () => {
+  await press('button.kb-ob-goal')
+  await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="apps-next"], .kb-ob [data-turn="kit"]') !== null`, 8000)
+  await ob(`const b = r.querySelector('[data-ob-first="apps-next"]'); if (b) b.click(); return true`)
+}
 const kitReady = async () => {
   if (!(await onTurn('kit'))) return false
   return (await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="send"]:not([disabled]), .kb-ob [data-ob-idea], .kb-ob .kb-ob-lead') !== null`, 30000)) !== null
@@ -345,7 +350,14 @@ try {
     check('the host recorded a finished first run with the field', savedState().completed === true && savedState().profil === 'edu', JSON.stringify({ c: savedState().completed, p: savedState().profil }))
     check('the starting model was asked for, as a new person\'s', world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
     check('the account\'s memory got one line', world.calls.some((c) => c.name === 'memory'))
-    const about = await waitFor(page, `document.querySelector('[data-kb="first-about"]') !== null`, 45000)
+    // The kit's first automation is offered first, off until yes (owner, 2026-12-03): « No thanks » makes nothing.
+    const offer = await waitFor(page, `document.querySelector('[data-kb="first-auto"], [data-kb="first-about"]') !== null`, 45000)
+    if (offer !== null && (await q(`document.querySelector('[data-kb="first-auto"]') !== null`)) === true) {
+      await shot('31-chat-auto-card-dark-1280')
+      await q(`(() => { const b = document.querySelector('[data-kb="first-auto-no"]'); if (b) b.click(); return true })()`)
+      check('« No thanks » made no automation', !world.installs.some((x) => String(x).startsWith('auto:')), JSON.stringify(world.installs))
+    }
+    const about = await waitFor(page, `document.querySelector('[data-kb="first-about"]') !== null`, 15000)
     check('the task was sent, the chat answered, and « Tell Kaby about you » waits above the box', about !== null && modelAsked.includes('chat'), JSON.stringify(modelAsked.slice(-4)) + ' ' + String(await q(`JSON.stringify({ after: localStorage.getItem('kybernos.ob.after'), dock: [...document.querySelectorAll('[data-kb]')].map((e) => e.getAttribute('data-kb')).filter((x) => /first|model/.test(x)), url: location.pathname + location.hash, dbg: window.__kbObDbg })`)))
     await shot('31-chat-about-card-dark-1280')
     await size(406, 880, true)
@@ -363,7 +375,7 @@ try {
     await q(`(() => { const b = document.querySelector('[data-kb="first-plan-no"]'); if (b) b.click(); return true })()`)
     await sleep(500)
     await page.send('Page.reload', { ignoreCache: true }); await sleep(4000)
-    check('both cards are shown once: nothing after a reload', (await q(`document.querySelector('[data-kb="first-plan"], [data-kb="first-about"]') === null && document.querySelector('.kb-ob') === null`)) === true)
+    check('both cards are shown once: nothing after a reload', (await q(`document.querySelector('[data-kb="first-plan"], [data-kb="first-about"], [data-kb="first-auto"]') === null && document.querySelector('.kb-ob') === null`)) === true)
   }
 
   /* ── 5. a replay installs nothing twice ── */

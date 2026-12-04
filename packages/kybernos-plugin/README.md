@@ -791,6 +791,19 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   the header to the foot as « Not now », beside « Back » once there is a question to go back to. The goal question starts with an
   optional « For me / For my team » (`audience`, saved with the run and told in the field's memory; a team gets one line on how
   colleagues are invited, nothing more).
+- **Your tools** (owner, 2026-12-03): after the goal, a step of its own when it has something to offer. With the account's
+  connected apps (`kybernos-cloud`'s `/kybernos-cloud/connections` and `…/apps`; nothing is asked when the server does not offer them),
+  Gmail, Outlook, Google Calendar and Calendly, those the catalogue lists and that need no key typed here, each with « Connect »: the
+  server starts it, the page it names opens in a new tab and the card asks `…/connections/item` every 5 s for 5 minutes. A plan
+  without connected apps is told so, with no button. « Add its key » opens the key page for another provider; a key saved from
+  here comes back to the step and never changes the default model. « Turn on notifications » asks the browser at the tap only
+  (shown while its answer is still `default`). « Continue » goes on; the reply pill names what was connected. No newsletter
+  opt-in: the server has no place to record it.
+- **After the first answer: the skill, then the automation** (owner, 2026-12-03): the field's skills are added in silence and
+  show when they serve: a line « I used the skill … » above the cards of the first-run chat, read from its `skill` tool calls
+  (`kbObSkillsUsed`: three at most, failed calls left out), with « See my skills ». No automation is made at the start: the kit's
+  first one is offered as the first card (« Shall I do it again on my own? », its name and schedule) and is created, turned on,
+  only by « Yes, turn it on »; « No thanks » makes nothing. Then « Tell Kaby about you » and the plans, as before.
 - **Kaby looks you up** (owner, 2026-12-03): with a model and a work address (the account's, or the one typed at the sign-in),
   the field question first asks `POST /kybernos/onboarding/lookup` (`onboarding-lookup.mjs`): the domain's home page read by the
   module's own bounded reader (https, one redirect inside the domain, 5 s, 400 KB; never `ctx.web.fetch`) and two searches through

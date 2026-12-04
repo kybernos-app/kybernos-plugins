@@ -59,6 +59,10 @@ const run = async (opts = {}) => {
     '/kybernos/onboarding/suggest': () => (opts.suggest !== undefined ? opts.suggest : { ok: false, error: 'timeout' }),
     '/kybernos/onboarding/lookup': () => (opts.lookup !== undefined ? opts.lookup : { ok: false, error: 'no-model' }),
     '/kybernos-cloud/memory/add': () => ({ ok: true, memory: { id: 5 } }),
+    '/kybernos-cloud/connections/apps': () => (opts.apps !== undefined ? opts.apps.catalogue : { ok: false, offered: false }),
+    '/kybernos-cloud/connections': () => (opts.apps !== undefined ? opts.apps.mine : { ok: false, offered: false }),
+    '/kybernos-cloud/connections/link': (b) => (opts.apps !== undefined ? opts.apps.link(b) : { ok: false }),
+    '/kybernos-cloud/connections/item?id=c1': () => (opts.apps !== undefined ? opts.apps.item() : { ok: false }),
     '/kybernos-cloud/status': () => ({ ok: true, connected: opts.ready === 'cloud', state: { models: { count: 3, cheapest: 'small' } } }),
     ...(opts.server !== undefined ? { '/kybernos-cloud/server': () => opts.server } : {}),
   }
@@ -100,7 +104,8 @@ const run = async (opts = {}) => {
   if (S.splash) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle() }
   await settle()
   const field = async (id) => { await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
-  const goal = async () => { await click($('button.kb-ob-goal')) }
+  // The tools step comes after the goal whenever it has something to offer; the older sections pass it.
+  const goal = async (stay) => { await click($('button.kb-ob-goal')); if (stay !== true && S.history[S.history.length - 1] === 'apps') await click($('[data-ob-first="apps-next"]')) }
   // The first request: the first idea put in the free field, then sent.
   const first = async () => { await click($('[data-ob-idea]')); await click($('[data-ob-first="send"]')) }
   // « Write my answer » with a model: a few sentences in the description box, then sent.
@@ -140,6 +145,8 @@ const run = async (opts = {}) => {
   eq('a new person gets the low-cost starting model', r.calls.filter((c) => c.path === '/kybernos/model/auto').map((c) => c.body.starter === true), [true])
   eq('the request is sent once, as written', r.sent, [ideas[0]])
   eq('the cards that follow the first answer wait for that chat', (r.api.kbObAfterRead(r.win.localStorage) || {}).sid, 's1')
+  const kept = r.api.kbObAfterRead(r.win.localStorage)
+  eq('no automation was made at the send: the kit\'s first one is offered after the answer instead, off until yes', [r.calls.filter((c) => c.path === '/kybernos/tasks' && c.body.action === 'create').length, kept.step, typeof kept.auto.cron, typeof kept.auto.name], [0, 'auto', 'string', 'string'])
 }
 
 /* ── 2. Something that cannot be added does not stop the run: it is left for the Skills page ── */
@@ -356,6 +363,62 @@ const run = async (opts = {}) => {
   await r.field('edu'); await r.goal(); await r.first(); await settle(); await settle()
   const saved = r.posted.find((p) => p.action === 'complete')
   eq('the answer is saved with the run, and the field\'s memory says it', [saved.audience, r.calls.filter((c) => c.path === '/kybernos-cloud/memory/add').some((c) => JSON.stringify(c.body).includes(r.T('mem.team')))], ['team', true])
+}
+
+/* ── 9c. Your tools: mail and calendar through the account, another provider's key, notifications ── */
+{
+  const ok = (x) => ({ ok: true, offered: true, connected: true, ...x })
+  let status = 'pending'
+  const apps = {
+    catalogue: ok({ apps: [{ slug: 'gmail', name: 'Gmail', logo: true }, { slug: 'slack', name: 'Slack' }, { slug: 'googlecalendar', name: 'Google Calendar' }, { slug: 'outlook', name: 'Outlook', needsApiKey: true }] }),
+    mine: ok({ connections: [{ id: 'c0', toolkit: 'googlecalendar', status: 'active' }], entitled: true }),
+    link: (b) => ok({ connection: { id: 'c1', status: 'pending' }, redirectUrl: 'https://connect.example/' + b.toolkit }),
+    item: () => ok({ connection: { id: 'c1', status } }),
+  }
+  const r = await run({ ready: 'cloud', apps })
+  const opened = []
+  r.win.open = (url) => { opened.push(url); return null }
+  const saved = []
+  r.win.__KB_MODELS__ = { saveKey: async (provider, key) => { saved.push([provider, key]); return { ok: true } } }
+  let asked = 0
+  r.win.Notification = function () {}
+  r.win.Notification.permission = 'default'
+  r.win.Notification.requestPermission = async () => { asked++; return 'granted' }
+  await r.field('edu'); await r.goal(true)
+  eq('after the goal, Kaby offers the tools: mail and calendar the server lists, in that order, none that needs a key typed here', [r.S.history[r.S.history.length - 1], r.$$('[data-ob-app]').map((c) => c.getAttribute('data-ob-app'))], ['apps', ['gmail', 'googlecalendar']])
+  eq('one already connected says so', r.$('[data-ob-app="googlecalendar"]').getAttribute('data-state'), 'active')
+  eq('a logo is the machine\'s own address', r.$('[data-ob-app="gmail"] img').getAttribute('src'), '/kybernos-cloud/connections/logo?slug=gmail')
+  eq('it is a step of its own among the dots', r.$$('.kb-ob-progress i').length, 4)
+  await r.click(r.$('[data-ob-connect="gmail"]'))
+  eq('« Connect » starts it at the server and opens the page it names', [r.calls.filter((c) => c.path === '/kybernos-cloud/connections/link').map((c) => c.body), opened, r.$('[data-ob-app="gmail"]').getAttribute('data-state')], [[{ toolkit: 'gmail' }], ['https://connect.example/gmail'], 'pending'])
+  status = 'active'
+  await new Promise((resolve) => setTimeout(resolve, 5100)); await settle()
+  eq('and it says « Connected » once the server does', r.$('[data-ob-app="gmail"]').getAttribute('data-state'), 'active')
+  await r.click(r.$('[data-ob-addkey]'))
+  eq('another provider\'s key opens the key page', r.S.view, 'key')
+  const input = r.$('input[data-ob-first="key"]')
+  input.value = 'sk-' + 'a'.repeat(40)
+  input.dispatchEvent(new r.win.Event('input', { bubbles: true }))
+  await settle()
+  r.$('form.kb-ob-inline').dispatchEvent(new r.win.Event('submit', { bubbles: true, cancelable: true }))
+  await settle(); await settle(); await settle()
+  eq('a key added here is saved and the step comes back, the default model untouched', [saved.length, r.S.view, r.S.history[r.S.history.length - 1], r.calls.filter((c) => c.path === '/kybernos/model/auto').length, r.S.keysAdded.length], [1, null, 'apps', 0, 1])
+  await r.click(r.$('[data-ob-notify]'))
+  eq('notifications are asked of the browser only at the tap', [asked, r.text().includes(r.T('apps.notify.ok'))], [1, true])
+  await r.click(r.$('[data-ob-first="apps-next"]'))
+  eq('« Continue » goes to the first request, with what was connected as the answer', [r.S.history[r.S.history.length - 1], r.$('[data-turn="apps"] .kb-ob-reply').textContent.startsWith('Gmail, Google Calendar')], ['kit', true])
+  await r.click(r.$('[data-ob-foot="back"]'))
+  eq('Back from the first request is the tools step again', r.S.history[r.S.history.length - 1], 'apps')
+}
+{
+  const r = await run({ ready: 'cloud', apps: { catalogue: { ok: true, offered: true, connected: true, apps: [{ slug: 'gmail', name: 'Gmail' }] }, mine: { ok: true, offered: true, connected: true, connections: [], entitled: false } } })
+  await r.field('edu'); await r.goal(true)
+  eq('a plan without connected apps says so and offers no button that would be refused', [r.S.history[r.S.history.length - 1], r.$$('[data-ob-connect]').length, r.text().includes(r.T('apps.plan'))], ['apps', 0, true])
+}
+{
+  const r = await run({ ready: 'cloud' })
+  await r.field('edu'); await r.goal(true)
+  eq('with nothing to offer (no apps, no key page, no notifications), the step is not asked', r.S.history[r.S.history.length - 1], 'kit')
 }
 
 /* ── 10. The starter kit asked for one field by name (the Theme page): the kit is installed, the look and the saved field stay ── */
