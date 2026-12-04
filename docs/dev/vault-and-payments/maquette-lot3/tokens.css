@@ -15,6 +15,8 @@
   --dsw-alias-state-warn-primary: #f59e0b;
   --dsw-alias-state-error-primary: #ec1313;
   --dsw-alias-interactive-bg-hover: #2631480f;
+  /* Maquette only: stand-ins for the real favicons and card marks (the product draws the real ones from the site / in code). */
+  --kbm-tint-1: #dbeafe; --kbm-tint-2: #fde2e4; --kbm-tint-3: #d8f3dc; --kbm-tint-4: #fff1c9; --kbm-tint-5: #e9d8fd; --kbm-tint-6: #ffd9b3;
 }
 
 body[data-ds-dark-theme] {
@@ -31,4 +33,5 @@ body[data-ds-dark-theme] {
   --dsw-alias-state-warn-primary: #f59e0b;
   --dsw-alias-state-error-primary: #f25a5a;
   --dsw-alias-interactive-bg-hover: #ffffff14;
+  --kbm-tint-1: #1e3a5f; --kbm-tint-2: #5c2330; --kbm-tint-3: #1f4d36; --kbm-tint-4: #5a4a1a; --kbm-tint-5: #3d2a63; --kbm-tint-6: #5c3a1a;
 }
