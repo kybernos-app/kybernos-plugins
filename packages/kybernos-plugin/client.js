@@ -6512,7 +6512,7 @@ const kbFlowScale = (w, h, cw, ch) => {
 // Every text is a pair [English, French]; `pick(pair)` chooses (the page passes its own language rule).
 // The core automations (automation-core.mjs on the host): made by Kybernos itself, marked « Core » in the list. The host stores the
 // English name (it does not know the page's language); while the stored name is still one of the pair, the page shows it in its own.
-const KB_CORE_AUTOS = { 'memory-tidy': { title: ['Tidy memory & lessons', 'Ranger m\u00e9moire et le\u00e7ons'] } }
+const KB_CORE_AUTOS = { 'memory-tidy': { title: ['Tidy memory & lessons', 'Ranger m\u00e9moire et le\u00e7ons'] }, 'kaby-review': { title: ['Kaby\u2019s weekly review', 'Bilan de la semaine de Kaby'] } }
 /** The core id a task carries (`core`), or null. */
 const kbCoreOf = (task) => (task !== null && typeof task === 'object' && typeof task.core === 'string' && Object.prototype.hasOwnProperty.call(KB_CORE_AUTOS, task.core) === true ? task.core : null)
 /** The name to show for a task: a core automation that still has its own name is shown in the page's language, any other name as it is. */
