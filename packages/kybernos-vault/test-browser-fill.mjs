@@ -240,6 +240,22 @@ try {
     ok('with an address, an open page of the site is navigated to it', withUrl.targetId === a.targetId && withUrl.navigated === true && withUrl.url === fx.a + '/login', withUrl)
     await a.close(); await b.close()
   }
+
+  console.log('choosing the page: the blank tab first (the model\'s current tab is the first page it saw)')
+  {
+    const pagesNow = async () => (await cdp.send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page')
+    for (const t of await pagesNow()) if (t.url === 'about:blank') await cdp.send('Target.closeTarget', { targetId: t.targetId })
+    const blank = (await cdp.send('Target.createTarget', { url: 'about:blank' })).targetId
+    const count = (await pagesNow()).length
+    const pick = await pickPage(cdp, { origins: ['https://nowhere.example'], url: fx.a + '/login' })
+    ok('an address that no open page shows goes to the blank tab, so the signed-in page is the tab the model already looks at', pick.targetId === blank && pick.navigated === true && pick.url === fx.a + '/login', pick)
+    ok('no new tab was opened for it', (await pagesNow()).length === count)
+    await cdp.send('Target.closeTarget', { targetId: blank })
+    const fresh = await pickPage(cdp, { origins: ['https://nowhere.example'], url: fx.a + '/login' })
+    ok('with no blank tab left, a new one is opened', typeof fresh.targetId === 'string' && fresh.navigated === true && (await pagesNow()).some((t) => t.targetId === fresh.targetId))
+    await cdp.send('Target.closeTarget', { targetId: fresh.targetId })
+    await cdp.send('Target.createTarget', { url: 'about:blank' }) // leave a page open for what follows
+  }
 } catch (e) {
   ok('the browser part ran without an error', false, String(e && e.stack ? e.stack : e))
 } finally {

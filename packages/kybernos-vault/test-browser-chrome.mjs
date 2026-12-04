@@ -5,6 +5,8 @@ import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
 import { chromeArgs, chromeCandidates, chromeEnv, createSupervisor, findChrome } from './browser-chrome.mjs'
 
 let failed = 0
@@ -37,6 +39,99 @@ console.log('the command line')
   ok('a folder is required', (() => { try { chromeArgs({}); return false } catch (e) { return e.code === 'bad_params' } })())
   const env = chromeEnv({ PATH: '/bin', HOME: '/h', DISPLAY: ':0', KYBERNOS_VAULT_KEY: 'k', ANTHROPIC_API_KEY: 'sk', NODE_OPTIONS: '--x' })
   ok('Chrome gets a scrubbed environment: no key, no token, no node option', env.PATH === '/bin' && env.DISPLAY === ':0' && env.KYBERNOS_VAULT_KEY === undefined && env.ANTHROPIC_API_KEY === undefined && env.NODE_OPTIONS === undefined, Object.keys(env))
+}
+
+// ── the supervisor over a FAKE Chrome: what a loaded machine does at random is scripted here, so it is the same every time ────────────────
+console.log('the supervisor over a fake Chrome (deterministic)')
+{
+  let clock = 0
+  let pidN = 1000
+  const spawned = []
+  /** `script` is one of 'serve', 'singleton' (exit 21 with Chrome's own words), 'singleton-slow' (the same, after 10 s of fake time), 'die' (exit at once, signal SIGKILL). */
+  const fakeSpawn = (script) => () => {
+    const kind = typeof script === 'function' ? script(spawned.length) : script
+    const c = new EventEmitter()
+    c.stdio = [null, null, new PassThrough(), new PassThrough(), new PassThrough()]
+    c.stderr = c.stdio[2]
+    c.pid = ++pidN
+    c.killed = false
+    c.kill = (sig) => { if (c.killed) return; c.killed = true; setImmediate(() => c.emit('exit', null, sig)) }
+    spawned.push({ kind, child: c })
+    let buf = ''
+    if (kind === 'serve') {
+      c.stdio[3].on('data', (d) => {
+        buf += d.toString('utf8')
+        let i
+        while ((i = buf.indexOf('\0')) >= 0) {
+          const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1)
+          c.stdio[4].write(JSON.stringify({ id: m.id, result: { product: 'Fake/1' } }) + '\0')
+        }
+      })
+    } else if (kind === 'singleton' || kind === 'singleton-slow') {
+      setTimeout(() => { if (kind === 'singleton-slow') clock += 10_000; c.stderr.write('[ERROR:process_singleton_posix.cc] Failed to create a ProcessSingleton for your profile directory.\n'); c.emit('exit', 21, null) }, 5)
+    } else if (kind === 'die') {
+      setTimeout(() => c.emit('exit', null, 'SIGKILL'), 5)
+    }
+    return c
+  }
+  const make = (script, extra = {}) => createSupervisor({ dir: join(tmpdir(), 'kbc-fake-' + Math.random().toString(36).slice(2)), exe: '/fake/chrome', spawnFn: fakeSpawn(script), now: () => clock, retryDelayMs: 5, ...extra })
+  const settle = async (pred, ms = 3000) => { for (let t = 0; t < ms && !pred(); t += 10) await sleep(10); return pred() }
+
+  // 1. the race the real machine showed: a crash, an immediate restart, and the dying Chrome still holds the profile lock
+  {
+    spawned.length = 0
+    let restarts = 0
+    const sup = make((n) => (n === 0 ? 'serve' : n <= 2 ? 'singleton' : 'serve'), { onRestart: () => { restarts += 1 } })
+    await sup.start()
+    spawned[0].child.emit('exit', null, 'SIGKILL') // the crash
+    ok('a restart that meets the dying Chrome\'s profile lock tries again instead of giving up', await settle(() => sup.status().state === 'running' && spawned.length === 4), { s: sup.status(), n: spawned.length })
+    ok('it counts as ONE restart', restarts === 1 && sup.status().restarts === 1, { restarts, s: sup.status() })
+    await sup.stop()
+  }
+  // 2. a lock that never goes away is still profile_in_use, after a few tries (another Chrome really holds the folder)
+  {
+    spawned.length = 0
+    const sup = make('singleton')
+    const c = await code(sup.start())
+    ok('a profile that stays locked ends as profile_in_use, after a few tries and no more', c === 'profile_in_use' && sup.status().state === 'failed' && spawned.length >= 2 && spawned.length <= 5, { c, n: spawned.length })
+    ok('and it is not a crash loop: nothing counted as a restart', sup.status().restarts === 0)
+  }
+  // 3. a slow machine: the lock message comes after 10 s, still not a « crash »
+  {
+    spawned.length = 0
+    const sup = make('singleton-slow')
+    const c = await code(sup.start())
+    ok('a slow lock failure is still profile_in_use, not a crash loop', c === 'profile_in_use' && sup.status().reason?.code === 'profile_in_use', { c, s: sup.status() })
+  }
+  // 4. the counter: a loop ends as failed; an explicit start begins again from zero; a stable minute forgets old restarts
+  {
+    spawned.length = 0
+    clock = 0
+    const sup = make((n) => (n === 0 ? 'serve' : n <= 3 ? 'die' : 'serve'))
+    await sup.start()
+    spawned[0].child.emit('exit', null, 'SIGKILL') // the first crash; its restarts die at once, three times
+    await settle(() => sup.status().state === 'failed')
+    ok('three quick deaths in a minute end as crash_loop and the counter says 3', sup.status().state === 'failed' && sup.status().reason?.code === 'crash_loop' && sup.status().restarts === 3, { s: sup.status() })
+    ok('the last exits are kept for the owner: how it ended, after how long', Array.isArray(sup.status().exits) && sup.status().exits.length >= 3 && sup.status().exits.every((x) => x.signal === 'SIGKILL' && Number.isFinite(x.upMs) && Number.isFinite(x.at)), sup.status().exits)
+    await sup.start()
+    ok('an explicit start begins again: running, and the counter is back to 0', sup.status().state === 'running' && sup.status().restarts === 0, sup.status())
+    spawned.at(-1).child.emit('exit', null, 'SIGKILL')
+    await settle(() => spawned.length >= 6 && sup.status().state === 'running')
+    ok('(the restart answered)', sup.status().state === 'running', sup.status())
+    ok('one crash after that is one restart', sup.status().restarts === 1, sup.status())
+    clock += 61_000
+    ok('a stable minute later the old restart no longer counts', sup.status().restarts === 0, sup.status())
+    await sup.stop()
+  }
+  // 5. the record of exits is short, and holds no more than a line of Chrome\'s own words
+  {
+    spawned.length = 0
+    const sup = make((n) => (n < 12 ? 'die' : 'serve'))
+    await code(sup.start())
+    await settle(() => sup.status().state === 'failed')
+    await sup.start().catch(() => {}); await sup.start().catch(() => {})
+    ok('no more than five exits are kept', sup.status().exits.length <= 5, sup.status().exits.length)
+  }
 }
 
 console.log('no Chrome: a plain refusal')

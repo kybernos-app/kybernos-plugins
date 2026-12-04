@@ -16,6 +16,7 @@
 // Every result is `{ ok, status, … }` with status `done`, `refused`, `held`, `not_approved`, `locked`, `uncertain` or `error`: a refusal is never an exception and never holds a value.
 import { createHash } from 'node:crypto'
 import { check, entryOrigins, originOfUrl } from './vault-checker.mjs'
+import { isLocalOrigin } from './vault-origin.mjs'
 
 export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin' })
 export const NAMES = new Set(Object.values(TOOLS))
@@ -177,6 +178,24 @@ export const approvalKey = (kind, entry, origin, args) => (kind === 'http'
       ? 'owner|' + origin
       : 'run|' + entry.id + '|' + sha(JSON.stringify([args.argv, isObj(args.env) ? Object.entries(args.env).sort() : [], args.cwd ?? null])))
 
+const LOCAL_SITE = { ok: false, status: 'refused', code: 'local_site', message: 'This site is on your own computer or network; the vault never signs in there. Nothing was opened, nothing was typed. Tell the owner, who can sign in by hand if the site is theirs.' }
+
+/**
+ * The model may name an entry by its id (exact) or by its NAME (exact, any case, spaces around ignored) when that name is unique. Several entries with that name: the short list
+ * to choose from (names, ids, sites: never a value). Nothing found: left alone, the checker says « no such entry ». Returns `{ id }`, `{ refusal }` or `{}`.
+ */
+export function resolveName (entries, wanted, kind) {
+  if (typeof wanted !== 'string' || wanted.trim() === '' || entries.some((e) => e.id === wanted)) return {}
+  const name = wanted.trim().toLowerCase()
+  const same = entries.filter((e) => typeof e.name === 'string' && e.name.trim().toLowerCase() === name)
+  const logins = same.filter((e) => e.kind === 'login')
+  const hits = kind === 'signin' && logins.length > 0 ? logins : same // a login is preferred to sign in; a name that is only a key still says « not a login »
+  if (hits.length === 1) return { id: hits[0].id }
+  if (hits.length === 0) return {}
+  const list = hits.slice(0, 8).map((e) => '“' + clip(e.name, 60) + '” (id ' + clip(e.id, 60) + (entryOrigins(e).length > 0 ? ', ' + entryOrigins(e).slice(0, 2).map((o) => clip(o, 60)).join(' / ') : '') + ')').join('; ')
+  return { refusal: { ok: false, status: 'refused', code: 'ambiguous', message: 'Several entries are named “' + clip(wanted, 60) + '”: pass the id of one. ' + list + '.' } }
+}
+
 const NO_BROWSER = { en: 'The dedicated browser is not available in this session. Tell the owner.', fr: 'Le navigateur dédié n’est pas disponible dans cette session. Dis-le au propriétaire.' }
 const NEVER = {
   en: 'This chat is set to never ask, and using the vault needs the owner’s yes for each task. Tell the owner: they can switch the chat to ask, or do this step themselves. Do not try again.',
@@ -200,7 +219,7 @@ export const DESCRIPTIONS = Object.freeze({
     + 'Results: status "done" with the exit code and the hidden output, "refused", "held", "not_approved", "locked" or "uncertain" (it may have run: check before trying again).',
   vault_signin: 'Signs in to a website with a saved login of the vault, in the dedicated browser, without you ever seeing the password. Open the sign-in page first (with the browser tools, or pass its address as `url`), '
     + 'then call this with the entry id: the vault types the user name and password into the page\'s sign-in form and sends it. Only a plain form that posts to the same site works: a login that needs the page\'s own scripts is refused (say so to the owner, who can sign in by hand with vault_owner_signin). '
-    + 'A site that asks for the user name first and the password after is done in two calls. The page is not shown to you while the values are typed. The sign-in being sent is not proof that it worked: look at the page afterwards. '
+    + 'The page is opened in the browser\'s blank tab when there is one; if your current tab shows another page, list the tabs and select the one on that site. A site that asks for the user name first and the password after is done in two calls. The page is not shown to you while the values are typed. The sign-in being sent is not proof that it worked: look at the page afterwards. '
     + 'The owner is asked the first time in a task. The browser keeps the session afterwards (a session cookie is lost when the browser restarts). '
     + 'Results: status "done" (look at `signin`), "refused" (with a reason: nothing was typed), "held", "not_approved", "locked", or "uncertain" (it may have been sent: look at the page, never repeat blindly).',
   vault_owner_signin: 'Asks the owner to sign in themselves, in a window of the dedicated browser: use it for a login you cannot do (a code, a check by the site, a form that needs the page\'s scripts) or when no login is saved. '
@@ -241,7 +260,7 @@ export const PARAMETERS = Object.freeze({
     timeoutMs: { type: 'integer', description: 'Time allowed, in milliseconds (default 30000, at most 600000).' }
   },
   vault_signin: {
-    entry: { type: 'string', description: 'The id of the login (from vault_list). Optional when exactly one login is saved for the address.' },
+    entry: { type: 'string', description: 'The id of the login (from vault_list), or its exact name when no other entry has it. Optional when exactly one login is saved for the address.' },
     url: { type: 'string', description: 'The address of the sign-in page. Needed when the login is saved for several sites, or when the page is not open yet.' }
   },
   vault_owner_signin: {
@@ -292,6 +311,13 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     let entries
     try { entries = await entriesNow() } catch (e) { return { refusal: failureOf(e) } }
     const unattended = isUnattended(exec) === true
+    if (kind === 'signin' && typeof args.url === 'string' && args.url.trim() !== '') { // a local address is refused first: nothing else is worth checking, and no card
+      const o = originOfUrl(args.url)
+      if (o.ok === true && isLocalOrigin(o.origin)) return { refusal: LOCAL_SITE }
+    }
+    const named = resolveName(entries, args.entry, kind)
+    if (named.refusal !== undefined) return { refusal: named.refusal }
+    if (named.id !== undefined) args = { ...args, entry: named.id }
     if (kind === 'signin' && (typeof args.entry !== 'string' || args.entry === '')) entries = entries.filter((e) => e.kind === 'login') // an address alone: only a login can sign in
     const v = check({ entries, entryId: args.entry, url: kind === 'run' ? undefined : (kind === 'signin' && (typeof args.url !== 'string' || args.url.trim() === '') ? undefined : args.url), unattended })
     if (v.ok !== true) {
@@ -307,6 +333,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
         if (sites.length > 1) return { refusal: { ok: false, status: 'refused', code: 'need_address', message: '“' + clip(v.entry.name, 80) + '” is saved for several sites (' + sites.map((o) => clip(o, 60)).join(', ') + '): pass the address of the sign-in page as `url`.' } }
         origin = sites[0]
       }
+      if (isLocalOrigin(origin)) return { refusal: LOCAL_SITE }
     }
     return { entry: v.entry, origin, key: approvalKey(kind, v.entry, origin, args), chat: chatOf(exec) }
   }
@@ -319,6 +346,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
       say('held: a scheduled run asked the owner to sign in by hand')
       return { refusal: { ok: false, status: 'held', code: 'held', message: 'Held: this is a scheduled or unattended run and nobody is there to sign in. Nothing was opened. Say in your last message what needs the owner.' } }
     }
+    if (isLocalOrigin(o.origin)) return { refusal: LOCAL_SITE }
     return { entry: { id: '', name: '' }, origin: o.origin, url: o.url, key: approvalKey('owner', null, o.origin, args), chat: chatOf(exec) }
   }
 

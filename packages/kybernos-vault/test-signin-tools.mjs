@@ -20,7 +20,12 @@ const entries = [
   { id: 'e-key', kind: 'apikey', name: 'A key', origins: ['https://shop.example.com'], status: 'ok' },
   { id: 'e-card', kind: 'card', name: 'Visa', origins: [], status: 'ok', hint: '•••• 4242' },
   { id: 'e-bare', kind: 'login', name: 'No site', origins: [], status: 'ok' },
-  { id: 'e-lost', kind: 'login', name: 'Lost', origins: ['https://lost.example.com'], status: 'cannot_be_opened' }
+  { id: 'e-lost', kind: 'login', name: 'Lost', origins: ['https://lost.example.com'], status: 'cannot_be_opened' },
+  { id: 'e-twin-1', kind: 'login', name: 'Twin', origins: ['https://twin.example.com'], status: 'ok' },
+  { id: 'e-twin-2', kind: 'login', name: 'twin ', origins: ['https://twin2.example.com'], status: 'ok' },
+  { id: 'e-local', kind: 'login', name: 'My own app', origins: ['http://127.0.0.1:3098'], status: 'ok' },
+  { id: 'e-lan', kind: 'login', name: 'Router', origins: ['https://192.168.1.1'], status: 'ok' },
+  { id: 'e-shop-key', kind: 'apikey', name: 'Shop account', origins: ['https://shop.example.com'], status: 'ok' }
 ]
 
 // ── a fake Hands: records every call, answers what the real one answers ───────────────────────────────
@@ -152,6 +157,57 @@ console.log('vault_signin: refusals come before any card')
   const d = await callTool(TOOLS.signin, { entry: 'e-shop' }, { chat: 'chat-n' })
   ok('a chat set to never ask gets a clean refusal, nothing is used', d.denied?.kind === 'deny' && /never to ask|never ask/i.test(d.denied.reason))
   world.never = false
+}
+
+console.log('vault_signin: the entry may be named by its name')
+{
+  const before = cards.length
+  const byName = await callTool(TOOLS.signin, { entry: 'shop ACCOUNT' }, { chat: 'chat-nm', approve: false })
+  ok('the exact name (any case) is taken when only one login has it', byName.denied?.kind === 'ask' && /Shop account/.test(byName.denied.reason), byName.value ?? byName.denied)
+  const done = await callTool(TOOLS.signin, { entry: '  Shop Account ' }, { chat: 'chat-nm' })
+  ok('the sign-in goes on with the id, not the name', done.value?.status === 'done' && done.value.entry.id === 'e-shop' && since('browserSignin').at(-1).params.entryId === 'e-shop', done.value)
+  const byId = await callTool(TOOLS.signin, { entry: 'e-shop' }, { chat: 'chat-nm' })
+  ok('the id still works', byId.value?.status === 'done')
+  const key = await callTool(TOOLS.signin, { entry: 'A key' }, { chat: 'chat-nm2' })
+  ok('a name that is not a login is still « not a login »', key.value?.code === 'not_a_login' && key.gate === null, key.value)
+  const twin = await callTool(TOOLS.signin, { entry: 'twin' }, { chat: 'chat-nm3' })
+  ok('several logins with that name: a short list of names and ids, no card, nothing typed', twin.value?.status === 'refused' && twin.value.code === 'ambiguous' && twin.gate === null && /e-twin-1/.test(twin.value.message) && /e-twin-2/.test(twin.value.message), twin.value)
+  ok('that list never holds a value', !/Pa55|password/i.test(JSON.stringify(twin.value)))
+  const wrong = await callTool(TOOLS.signin, { entry: 'Shop' }, { chat: 'chat-nm4' })
+  ok('a part of a name is not enough', wrong.value?.code === 'no_entry' && wrong.gate === null, wrong.value)
+  ok('only the two approved calls showed a card', cards.length === before + 2)
+  ok('the description and the parameter say the name works', /name/i.test(vault.definitions.vault_signin.parameters.entry.description) && /id/i.test(vault.definitions.vault_signin.parameters.entry.description))
+}
+
+console.log('vault_signin: a site on this computer or network is refused before the card')
+{
+  const before = cards.length
+  const callsBefore = calls.length
+  const cases = [
+    [{ entry: 'e-local' }, 'entry saved for 127.0.0.1'],
+    [{ entry: 'e-shop', url: 'https://127.0.0.1/login' }, 'loopback by address'],
+    [{ url: 'http://localhost:3098/login' }, 'localhost'],
+    [{ url: 'https://app.localhost/' }, 'a .localhost name'],
+    [{ url: 'https://[::1]/' }, 'IPv6 loopback'],
+    [{ url: 'https://[::ffff:127.0.0.1]/' }, 'IPv4-mapped loopback'],
+    [{ url: 'https://2130706433/' }, 'decimal loopback'],
+    [{ url: 'https://10.0.0.5/' }, '10/8'],
+    [{ entry: 'e-lan' }, 'entry saved for 192.168.1.1'],
+    [{ url: 'https://169.254.169.254/' }, 'cloud metadata']
+  ]
+  for (const [args, what] of cases) {
+    const r = await callTool(TOOLS.signin, args, { chat: 'chat-loc' })
+    ok('refused (' + what + '): plain words, no card, nothing sent', r.value?.status === 'refused' && r.value.code === 'local_site' && /on your own computer or network/.test(r.value.message) && /never signs in there/.test(r.value.message) && r.gate === null, r.value ?? r)
+  }
+  const owner = await callTool(TOOLS.ownerSignin, { url: 'http://127.0.0.1:3098/' }, { chat: 'chat-loc' })
+  ok('the owner window is refused the same way (the browser could not open it)', owner.value?.status === 'refused' && owner.value.code === 'local_site' && owner.gate === null, owner.value)
+  ok('no card, nothing opened, nothing sent to Hands but the vault list', cards.length === before && calls.slice(callsBefore).every((c) => c.op === 'list'), calls.slice(callsBefore).map((c) => c.op))
+  const plain = await callTool(TOOLS.signin, { url: 'http://shop.example.com/' }, { chat: 'chat-loc' })
+  ok('an http address elsewhere keeps its own message', plain.value?.code === 'bad_url' && /https/.test(plain.value.message), plain.value)
+  const junk = await callTool(TOOLS.signin, { url: 'not a url' }, { chat: 'chat-loc' })
+  ok('an address that does not parse keeps its own message', junk.value?.code === 'bad_url' && /not valid/.test(junk.value.message), junk.value)
+  const pub = await callTool(TOOLS.signin, { entry: 'e-shop', url: 'https://shop.example.com/login' }, { chat: 'chat-loc', approve: false })
+  ok('a public site still gets its card', pub.denied?.kind === 'ask')
 }
 
 console.log('vault_signin: what Hands can answer')

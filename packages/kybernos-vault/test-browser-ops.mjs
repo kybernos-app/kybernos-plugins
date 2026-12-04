@@ -173,6 +173,9 @@ try {
   const f = await ask(handle, 'browserForget')
   ok('forgetting stops the browser and deletes its profile folder', f.result.forgotten === true && !existsSync(join(dir, 'browser', 'profile')) && (await ask(handle, 'browserStatus')).result.state === 'stopped')
   ok('the vault entries are untouched', (await ask(handle, 'list')).result.length >= 4)
+  const logText = (() => { try { return readFileSync(join(dir, 'browser', 'chrome.log'), 'utf8') } catch (e) { return '' } })()
+  ok('the browser leaves a line each time it ends (how and after how long), and forgetting keeps it', /chrome ended: code=/.test(logText) && /after \d+ ms/.test(logText) && !logText.includes(SECRET), logText.slice(0, 300))
+  ok('the status lists the last ends too', Array.isArray((await ask(handle, 'browserStatus')).result.exits))
   ok('the journal says so', (await ask(handle, 'activity', { limit: 5 })).result.some((a) => a.action === 'browser_forget'))
   const fresh = (await ask(handle, 'browserStart')).result
   const p2 = await (async () => {

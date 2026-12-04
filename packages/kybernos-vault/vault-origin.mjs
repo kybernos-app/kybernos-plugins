@@ -3,6 +3,9 @@
 // protocol and port; another subdomain, another protocol or another port never matches. IP addresses and local names keep
 // exact matching. (Nod also limits the root/www pairing to hosts with a known public suffix; we have no suffix list yet, so
 // the pairing is limited to hosts of at least two labels that are not IP addresses: a stricter reading is a later lot.)
+import net from 'node:net'
+import { isPublicIp } from './browser-proxy.mjs'
+
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const isIp = (host) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[')
@@ -36,4 +39,19 @@ export function originMatches (saved, page) {
   if (a.hostname === b.hostname) return true
   if (isIp(a.hostname) || LOOPBACK.has(a.hostname) || !a.hostname.includes('.')) return false
   return rootOf(a.hostname) === rootOf(b.hostname) && rootOf(a.hostname).includes('.')
+}
+
+const LOCAL_SUFFIXES = ['.localhost', '.local', '.internal', '.home.arpa']
+
+/**
+ * Is this origin (or address) on the owner's own computer or network? Same rule as the dedicated browser's proxy (browser-proxy.mjs): a literal address that is not public, in
+ * any spelling (the URL parser has already turned `2130706433` and `[::ffff:127.0.0.1]` into addresses), and the names that mean "here". A name that merely RESOLVES to a private
+ * address cannot be told without asking the network: the proxy still refuses it, at the browser. Never throws.
+ */
+export function isLocalOrigin (input) {
+  let host
+  try { host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(String(input)) ? String(input) : 'https://' + String(input)).hostname.toLowerCase() } catch (e) { return false }
+  host = host.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  if (net.isIP(host) !== 0) return !isPublicIp(host)
+  return host === 'localhost' || LOCAL_SUFFIXES.some((x) => host.endsWith(x))
 }

@@ -1,6 +1,6 @@
 // kybernos-vault — Hands operations on the dedicated browser (lot 4). The browser, its proxy and its relay belong to Hands: the host and the model only ever receive verdicts.
 //
-//   browserStatus     {}                                   -> { chrome: { found, path }, state, headed, restarts, profile: boolean, relay: { connected, held }, proxy: { refused, allowed }, ownerWindow: boolean, reason? }
+//   browserStatus     {}                                   -> { chrome: { found, path }, state, headed, restarts, exits: [{ at, code, signal, upMs }] (the last five ends of the browser), profile: boolean, relay: { connected, held }, proxy: { refused, allowed }, ownerWindow: boolean, reason? }
 //                                                             starts nothing, and never holds a URL or a token
 //   browserStart      { headed? }                          -> { state, headed, relayUrl }       starts the browser (Chrome over a pipe, the public-only proxy, the relay); a running one that
 //                                                             fits is left alone; a different mode restarts it. `relayUrl` is what the model's Browser Use is attached to: it is new
@@ -18,7 +18,7 @@
 //   browserHide       {}                                   -> { hidden: true }                  minimises the window
 //
 // `ctx.browser` (tests): `{ supervisor, proxy, relay, fill }` option bags, and `expose(service)`. `KYBERNOS_BROWSER_ALLOW` (a comma list of `host:port`) seeds the proxy's allowances.
-import { rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createSupervisor, findChrome } from './browser-chrome.mjs'
 import { MESSAGES, captureLogin, navigate, openPage, pickPage, privateFill } from './browser-fill.mjs'
@@ -38,9 +38,21 @@ const fail = (code, message) => Object.assign(new Error(message), { code })
 const notEntered = (message, code) => new UseError(message, code, true)
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
+const LOG_MAX = 64 * 1024
+
 export function makeBrowserOps (ctx) {
   const opts = isObj(ctx.browser) ? ctx.browser : {}
   const profileDir = join(ctx.dir, 'browser', 'profile')
+  const logFile = join(ctx.dir, 'browser', 'chrome.log') // one line per end of the browser (how, after how long): the only trace when it stops by itself. Never a value; it survives « forget ».
+  const chromeLog = (line) => {
+    try {
+      mkdirSync(join(ctx.dir, 'browser'), { recursive: true, mode: 0o700 })
+      let size = 0
+      try { size = statSync(logFile).size } catch (e) { /* no file yet */ }
+      if (size > LOG_MAX) writeFileSync(logFile, '', { mode: 0o600 })
+      appendFileSync(logFile, new Date().toISOString() + ' ' + String(line).slice(0, 300) + '\n', { mode: 0o600 })
+    } catch (e) { /* a log line is never worth a call */ }
+  }
   let proxy = null
   let relay = null
   let sup = null
@@ -55,7 +67,7 @@ export function makeBrowserOps (ctx) {
       if (relay === null) relay = createRelay({ log: () => {}, ...(opts.relay ?? {}) })
       if (sup === null) {
         sup = createSupervisor({
-          dir: profileDir, proxy: () => proxy.host, wrap: (pipe) => relay.connectPipe(pipe), onGone: () => { owner = null; relay.pipeGone() }, ...(opts.supervisor ?? {})
+          dir: profileDir, proxy: () => proxy.host, wrap: (pipe) => relay.connectPipe(pipe), onGone: () => { owner = null; relay.pipeGone() }, log: chromeLog, ...(opts.supervisor ?? {})
         })
       }
       const st = sup.status()
@@ -76,7 +88,7 @@ export function makeBrowserOps (ctx) {
     const { existsSync } = await import('node:fs')
     return {
       chrome: { found: path !== null, path },
-      state: st.state, reason: st.reason?.message ?? null, reasonCode: st.reason?.code ?? null, headed: st.headed, restarts: st.restarts,
+      state: st.state, reason: st.reason?.message ?? null, reasonCode: st.reason?.code ?? null, headed: st.headed, restarts: st.restarts, exits: (st.exits ?? []).map((x) => ({ at: x.at, code: x.code, signal: x.signal, upMs: x.upMs })),
       profile: existsSync(profileDir),
       relay: { connected: relay?.connected() ?? false, held: relay?.held ?? false },
       proxy: { refused: proxy?.log.counts.refused ?? 0, allowed: proxy?.allowed() ?? [] },

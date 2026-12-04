@@ -291,7 +291,7 @@ async function wipe (pg, f, contextId) { try { await evalIn(pg, f, contextId, CL
 const originOf = (url) => { try { const u = new URL(url); return u.origin } catch (e) { return null } }
 
 /**
- * The page to fill: with `url`, the open page that already shows it, else an open page of the same site navigated to it, else a new page; without `url`, the last open page whose origin
+ * The page to fill: with `url`, the open page that already shows it, else an open page of the same site navigated to it, else the blank tab, else a new page; without `url`, the last open page whose origin
  * is one of the entry's sites. Resolves to `{ targetId }` or `{ reason: 'no_page' }`.
  */
 export async function pickPage (cdp, { origins, url } = {}) {
@@ -303,6 +303,10 @@ export async function pickPage (cdp, { origins, url } = {}) {
     if (same.length > 0) return { targetId: same[same.length - 1].targetId, navigated: false }
     const site = pages.filter((t) => accepted.includes(originOf(t.url)))
     if (site.length > 0) return { targetId: site[site.length - 1].targetId, navigated: true, url }
+    // The model's driver takes the FIRST page it sees as its current tab and keeps it until that tab closes: a second tab next to the blank one would leave the model looking at
+    // the empty page. So the blank tab the browser started with is used, and a new tab only when there is none.
+    const blank = pages.find((t) => t.url === 'about:blank')
+    if (blank !== undefined) return { targetId: blank.targetId, navigated: true, url }
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' })
     return { targetId, navigated: true, url }
   }

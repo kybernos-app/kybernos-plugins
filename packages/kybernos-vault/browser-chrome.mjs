@@ -78,16 +78,25 @@ export function chromeEnv (source = process.env) {
 
 // ── the supervisor ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const QUICK_EXIT_MS = 4000 // a Chrome that ends this soon after its start did not get the profile (another process holds it) or cannot run here
 const RESTART_WINDOW_MS = 60_000
 const MAX_RESTARTS = 3
+const SINGLETON_RETRIES = 3 // a Chrome that was just killed can hold the profile lock for a moment: a restart meeting it tries again before saying « in use »
+const SINGLETON_RETRY_MS = 1200
+const MAX_EXITS = 5
+const SINGLETON_TEXT = /already running|process_singleton|profile.*in use|ProcessSingleton/i
+const oneLine = (text, n = 160) => String(text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
 
 /**
- * `dir`: the user data dir (created 0700). `exe`: the Chrome to run (default: `findChrome()`). `proxy`: `() => 'host:port'` or a string, read at each start. `spawnFn`, `now`: tests.
+ * `dir`: the user data dir (created 0700). `exe`: the Chrome to run (default: `findChrome()`). `proxy`: `() => 'host:port'` or a string, read at each start. `spawnFn`, `now`, `retryDelayMs`: tests.
  * `wrap(transport)`: gives Hands' protocol client the transport it should use (the relay's). States: `stopped`, `starting`, `running`, `failed` (with `reason`).
- * Events: `onChange(state)`, `onGone()` (the process ended, on purpose or not: whoever held its pipe lets go), `onRestart()` (a crash is being restarted: the protocol client will be a new one).
+ * Events: `onChange(state)`, `onGone()` (the process ended, on purpose or not: whoever held its pipe lets go), `onRestart()` (a crash is being restarted: the protocol client will be a new one),
+ * `log(line)` (one line per exit: how it ended, after how long, a line of Chrome's own words; never a value).
+ *
+ * The restart rule: a Chrome that ends by itself while it is wanted is started again, at most 3 times in any minute (then `crash_loop`); the count is of the last minute only, and an explicit
+ * `start()` begins again from zero. A start that meets the profile lock (exit code 21, Chrome's « process singleton » words) tries again a few times first: the Chrome that was just killed can
+ * still hold it for a moment (seen on a loaded machine), and only a lock that stays is `profile_in_use`.
  */
-export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChrome, spawnFn = spawn, now = () => Date.now(), wrap = (t) => t, onChange = () => {}, onRestart = () => {}, onGone = () => {}, log = () => {} }) {
+export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChrome, spawnFn = spawn, now = () => Date.now(), wrap = (t) => t, onChange = () => {}, onRestart = () => {}, onGone = () => {}, log = () => {}, retryDelayMs = SINGLETON_RETRY_MS }) {
   let child = null
   let cdp = null
   let state = 'stopped'
@@ -96,20 +105,20 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
   let startedAt = 0
   let wanted = false // the owner's (or the task's) wish: running. A crash while wanted restarts it.
   let restarts = []
+  let exits = [] // the last few ends: { at, code, signal, upMs, text }
   let starting = null
   let version = null
   let chromePath = exe ?? null
 
   const set = (s, why = null) => { state = s; reason = why; try { onChange(s, why) } catch (e) { /* a listener is never worth a crash */ } }
+  const say = (line) => { try { log(line) } catch (e) { /* a log line is never worth a crash */ } }
+  const recent = () => { const t = now(); restarts = restarts.filter((x) => t - x < RESTART_WINDOW_MS); return restarts }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const profileInUse = () => fail('profile_in_use', 'Another Chrome already uses the dedicated browser folder. Close it, or stop the other Kybernos session.')
 
-  async function launch () {
-    const path = chromePath ?? find()
-    if (path === null) throw fail('no_chrome', 'No Chrome was found on this computer. Install Google Chrome (or set KYBERNOS_CHROME to the program), then try again.')
-    chromePath = path
-    mkdirSync(dir, { recursive: true, mode: 0o700 })
-    try { chmodSync(dir, 0o700) } catch (e) { /* a folder we do not own: Chrome will say so */ }
+  /** One process: resolves `{ client, exited }` once it spawned; `exited` resolves `{ code, signal, text, spawnError }` when it ends, whatever the reason. */
+  function spawnOnce (path) {
     const args = chromeArgs({ dir, headed, proxy: typeof proxy === 'function' ? proxy() : proxy, extra })
-    set('starting')
     const c = spawnFn(path, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], env: chromeEnv(), detached: false })
     child = c
     startedAt = now()
@@ -117,34 +126,77 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
     c.stderr?.on('data', (d) => { if (errText.length < 4000) errText += d.toString('utf8') })
     const client = new Cdp(wrap(pipeTransport(c))) // `wrap`: the relay sits between the pipe and Hands' client (browser-relay.mjs)
     cdp = client
-    c.once('exit', (code, signal) => onExit(c, client, code, signal, errText))
-    c.once('error', (e) => onExit(c, client, null, null, String(e && e.message ? e.message : e)))
-    try {
-      version = await client.send('Browser.getVersion', {}, undefined, 15_000)
-    } catch (e) {
-      if (state === 'failed') throw fail(reason?.code ?? 'chrome_failed', reason?.message ?? 'Chrome did not start.')
-      throw fail('chrome_failed', 'Chrome did not answer.')
-    }
-    set('running')
-    return client
+    const exited = new Promise((resolve) => {
+      let done = false
+      const end = (code, signal, text, spawnError) => {
+        if (done) return
+        done = true
+        const e = { at: now(), code, signal: signal ?? null, upMs: Math.max(0, now() - startedAt), text: oneLine(text ?? errText) }
+        exits.push(e); if (exits.length > MAX_EXITS) exits.shift()
+        say('chrome ended: code=' + code + ' signal=' + e.signal + ' after ' + e.upMs + ' ms' + (e.text === '' ? '' : ': ' + e.text))
+        client.end()
+        if (child === c) { try { onGone() } catch (err) { /* a listener is never worth a crash */ } }
+        resolve({ code, signal: e.signal, text: errText + ' ' + (text ?? ''), spawnError: spawnError === true, c })
+      }
+      c.once('exit', (code, signal) => end(code, signal))
+      c.once('error', (err) => end(null, null, String(err && err.message ? err.message : err), true))
+    })
+    return { c, client, exited }
   }
 
-  function onExit (c, client, code, signal, errText) {
-    client.end()
-    if (child === c) { try { onGone() } catch (e) { /* a listener is never worth a crash */ } }
-    if (child !== c) return // an old process, already replaced or stopped on purpose
+  /** Start Chrome, or start it again after a crash, until it answers or it is not worth another try. Resolves to the protocol client; throws `{ code }`. */
+  async function bring ({ restart = false } = {}) {
+    const path = chromePath ?? find()
+    if (path === null) throw fail('no_chrome', 'No Chrome was found on this computer. Install Google Chrome (or set KYBERNOS_CHROME to the program), then try again.')
+    chromePath = path
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    try { chmodSync(dir, 0o700) } catch (e) { /* a folder we do not own: Chrome will say so */ }
+    let locked = 0
+    for (;;) {
+      if (!wanted) throw fail('stopped', 'The browser was stopped.')
+      set('starting')
+      const { c, client, exited } = spawnOnce(path)
+      let outcome
+      try { outcome = await Promise.race([client.send('Browser.getVersion', {}, undefined, 15_000).then((v) => ({ v })), exited.then((e) => ({ e }))]) } catch (err) { outcome = { err } }
+      if (outcome.err !== undefined) { // it did not answer: the pipe closed (its end follows at once) or it hangs
+        const e = await Promise.race([exited, sleep(2000).then(() => null)])
+        if (e === null) { try { c.kill('SIGKILL') } catch (x) { /* gone */ } outcome = { e: await exited } } else outcome = { e }
+      }
+      if (outcome.v !== undefined) {
+        version = outcome.v
+        set('running')
+        exited.then((e) => afterRunning(e))
+        return client
+      }
+      const e = outcome.e
+      if (child === c) { child = null; cdp = null }
+      if (!wanted) throw fail('stopped', 'The browser was stopped.')
+      if (e.spawnError) throw fail('chrome_failed', 'Chrome could not be started: ' + oneLine(e.text, 120))
+      if (e.code === 21 || SINGLETON_TEXT.test(e.text)) { // the profile lock
+        if (locked < SINGLETON_RETRIES) { locked += 1; say('the browser folder is still locked, trying again (' + locked + ')'); await sleep(retryDelayMs); continue }
+        throw profileInUse()
+      }
+      // it ended by itself before it answered: the same rule as a crash while it runs
+      if (recent().length >= MAX_RESTARTS) throw fail('crash_loop', 'The dedicated browser stopped by itself several times in a minute, so it was not started again.')
+      restarts.push(now())
+      say('chrome stopped before it answered (' + (e.signal ?? e.code) + '), starting it again')
+      if (restart) { try { onRestart() } catch (x) { /* idem */ } }
+    }
+  }
+
+  const failedWith = (e) => { if (!wanted && e?.code === 'stopped') return; wanted = false; set('failed', { code: e?.code ?? 'chrome_failed', message: e?.message ?? 'Chrome did not start.' }) }
+
+  /** The process ended after it had answered: on purpose (nothing to do) or by itself (the restart rule). */
+  function afterRunning (e) {
+    if (child !== e.c) return // an old process, already replaced or stopped on purpose
     child = null
     cdp = null
     if (!wanted) { set('stopped'); return }
-    const quick = now() - startedAt < QUICK_EXIT_MS
-    if (quick && /already running|process_singleton|profile.*in use|ProcessSingleton/i.test(errText + ' ')) { wanted = false; set('failed', { code: 'profile_in_use', message: 'Another Chrome already uses the dedicated browser folder. Close it, or stop the other Kybernos session.' }); return }
-    restarts = restarts.filter((t) => now() - t < RESTART_WINDOW_MS)
-    if (quick && code === 21) { wanted = false; set('failed', { code: 'profile_in_use', message: 'Another Chrome already uses the dedicated browser folder. Close it, or stop the other Kybernos session.' }); return }
-    if (restarts.length >= MAX_RESTARTS) { wanted = false; set('failed', { code: 'crash_loop', message: 'The dedicated browser stopped by itself several times in a minute, so it was not started again.' }); log('browser: crash loop'); return }
+    if (recent().length >= MAX_RESTARTS) { failedWith(fail('crash_loop', 'The dedicated browser stopped by itself several times in a minute, so it was not started again.')); say('browser: crash loop'); return }
     restarts.push(now())
-    log('browser: stopped unexpectedly (' + (signal ?? code) + '), starting it again')
-    try { onRestart() } catch (e) { /* idem */ }
-    starting = launch().catch((e) => { wanted = false; set('failed', { code: e.code ?? 'chrome_failed', message: e.message }) }).finally(() => { starting = null })
+    say('browser: stopped unexpectedly (' + (e.signal ?? e.code) + '), starting it again')
+    try { onRestart() } catch (x) { /* idem */ }
+    starting = bring({ restart: true }).catch(failedWith).finally(() => { starting = null })
   }
 
   return {
@@ -157,7 +209,8 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
       }
       headed = wantHeaded
       wanted = true
-      starting = launch().catch((e) => { wanted = false; if (state !== 'failed') set('failed', { code: e.code ?? 'chrome_failed', message: e.message }); throw e }).finally(() => { starting = null })
+      restarts = [] // an explicit start begins again: what stopped it before is not held against it
+      starting = bring().catch((e) => { failedWith(e); throw e }).finally(() => { starting = null })
       return starting
     },
     async stop () {
@@ -177,7 +230,7 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
     },
     get cdp () { return state === 'running' ? cdp : null },
     get pid () { return child?.pid ?? null },
-    status () { return { state, reason, headed: state === 'running' ? headed : false, path: chromePath, version: version?.product ?? null, restarts: restarts.length, dir } },
+    status () { return { state, reason, headed: state === 'running' ? headed : false, path: chromePath, version: version?.product ?? null, restarts: recent().length, exits: exits.map((x) => ({ ...x })), dir } },
     get headed () { return headed }
   }
 }
