@@ -460,6 +460,41 @@ test('a WebSocket upgrade needs a session, then tunnels bytes both ways', async 
   await gate.close()
 })
 
+test('a sibling host of the same site cannot change anything or open a WebSocket with our cookie', async () => {
+  const { gate, port } = await startGate()
+  const { cookies } = await signedIn(port)
+  const ours = `http://127.0.0.1:${port}`
+  const write = (headers) => request(port, 'POST', '/echo', { headers: { cookie: cookies, 'content-type': 'text/plain', ...headers }, body: 'x' })
+  const before = seen.length
+  for (const headers of [
+    { origin: 'https://neighbour.kybernos.dev', 'sec-fetch-site': 'same-site' },
+    { 'sec-fetch-site': 'same-site' },
+    { 'sec-fetch-site': 'cross-site' },
+    { origin: 'https://neighbour.kybernos.dev' },
+    { origin: 'null' },
+    { origin: 'not a url' }
+  ]) {
+    const r = await write(headers)
+    assert.equal(r.status, 403, JSON.stringify(headers))
+    assert.deepEqual(JSON.parse(r.text), { error: 'origin' })
+  }
+  assert.equal(seen.slice(before).filter((s) => s.url === '/echo').length, 0, 'nothing refused reached DSH')
+  assert.equal((await write({ origin: ours, 'sec-fetch-site': 'same-origin' })).status, 200, 'our own page writes')
+  assert.equal((await write({})).status, 200, 'a client that is not a browser sends neither header')
+  const read = await request(port, 'GET', '/echo', { headers: { cookie: cookies, 'sec-fetch-site': 'same-site', origin: 'https://neighbour.kybernos.dev' } })
+  assert.equal(read.status, 200, 'a read is not refused: the browser does not let the neighbour see the answer')
+  const ws = await rawUpgrade(port, { Cookie: cookies, Origin: 'https://neighbour.kybernos.dev' })
+  assert.equal(ws.status, 403)
+  ws.socket.destroy()
+  const wsSite = await rawUpgrade(port, { Cookie: cookies, 'Sec-Fetch-Site': 'same-site' })
+  assert.equal(wsSite.status, 403)
+  wsSite.socket.destroy()
+  const wsOurs = await rawUpgrade(port, { Cookie: cookies, Origin: ours })
+  assert.equal(wsOurs.status, 101)
+  wsOurs.socket.destroy()
+  await gate.close()
+})
+
 test('server-sent events are streamed, not buffered', async () => {
   const { gate, port } = await startGate()
   const { cookies } = await signedIn(port)

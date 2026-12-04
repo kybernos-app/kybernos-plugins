@@ -58,6 +58,20 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       return (o.protocol === 'http:' || o.protocol === 'https:') && o.host.toLowerCase() === publicHost(req)
     } catch (e) { return false }
   }
+  // Sibling hosts of one site (`a.kybernos.dev` and `b.kybernos.dev`, a domain on no public-suffix list) are « same site » to a
+  // browser: SameSite=Strict still sends our cookie with a request one of them makes to us. So a request that changes something,
+  // and every WebSocket, is refused when the browser says it came from another host: `Sec-Fetch-Site` same-site or cross-site, or
+  // an `Origin` that is not ours (`null` included). A client that sends neither (a script, curl) is not a browser being misused.
+  const fromElsewhere = (req) => {
+    const site = req.headers['sec-fetch-site']
+    if (site === 'same-site' || site === 'cross-site') return true
+    if (typeof req.headers.origin !== 'string') return false
+    try {
+      const o = new URL(req.headers.origin)
+      return !((o.protocol === 'http:' || o.protocol === 'https:') && o.host.toLowerCase() === publicHost(req))
+    } catch (e) { return true }
+  }
+  const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
   // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
   const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
@@ -294,7 +308,10 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     let url
     try { url = new URL(req.url ?? '/', 'http://gate.invalid') } catch (e) { return sendText(res, 400, 'bad request') }
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
-    if (isAuthed(req)) return proxy.web(req, res, () => unavailable(req, res))
+    if (isAuthed(req)) {
+      if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
+      return proxy.web(req, res, () => unavailable(req, res))
+    }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
     if (isNavigation(req) && config.verifier === null) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
     if (isNavigation(req)) return redirect(res, `${PREFIX}login?next=${encodeURIComponent(safeNext(url.pathname))}`)
@@ -308,6 +325,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
     if (!isAuthed(req)) return refuse('401 Unauthorized')
+    if (fromElsewhere(req)) return refuse('403 Forbidden')
     return proxy.upgrade(req, socket, head)
   })
   server.keepAliveTimeout = 65000

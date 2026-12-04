@@ -146,6 +146,12 @@ and let Coolify's proxy carry the domain and the TLS certificate. Do **not** als
   post `Origin: null`). The "starting" page also refreshes by itself with a `<meta>` tag.
 - **Session:** a signed cookie (`HttpOnly`, `SameSite=Strict`, `Secure` behind HTTPS), 30 days. The login and logout routes accept
   only a request whose `Origin` is the gate's own public host. The sign-in page carries a strict Content-Security-Policy.
+- **Sibling hosts:** on a domain that is on no Public Suffix List, a browser treats `a.kybernos.dev` and `b.kybernos.dev` as the
+  same site, so `SameSite=Strict` still sends the session cookie with a request one of them makes to the other. Behind a session,
+  every request that is not `GET`, `HEAD` or `OPTIONS`, and every WebSocket upgrade, is refused (`403`, `{"error":"origin"}` or a
+  closed socket) when `Sec-Fetch-Site` is `same-site` or `cross-site`, or `Origin` is present and is not the gate's own public host
+  (`null` included). A client that sends neither header is not a browser and is let through. Reads stay open: the browser does
+  not let the other host see the answer.
 - **Cookie name:** over HTTPS the session cookie is `__Host-kybernos_gate`, and a cookie named `kybernos_gate` is ignored there
   (it is the name for plain-HTTP local use only). Why: when several gates share one registrable domain that is not on the Public
   Suffix List (`a.kybernos.dev`, `b.kybernos.dev`), code on one host could set `kybernos_gate` with `Domain=kybernos.dev` for all of
