@@ -5,7 +5,8 @@
 # Runs where `dev` is pushed (the private backup; the public repository has no dev branch). It needs two repository secrets:
 #   FLY_REGISTRY_TOKEN  an organisation token of the organisation that holds the computers (pushes to its registry)
 #   FLY_DEV_TOKEN       a deploy token of the development server app (sets its COMPUTERS_FLY_IMAGE, which restarts it)
-# Without them it builds nothing and says so. One run at a time: a newer push cancels the run in progress (only the newest matters).
+#   SERVER_READ_TOKEN   optional: reads the private server repository for the own-number WhatsApp bridge (without it the image has none)
+# Without the first two it builds nothing and says so. One run at a time: a newer push cancels the run in progress (only the newest matters).
 name: computer-image
 on:
   push:
@@ -42,6 +43,26 @@ jobs:
         if: steps.gate.outputs.go == '1'
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
         if: steps.gate.outputs.go == '1'
+      # The own-number WhatsApp bridge (server ADR 0082) is the private server repository's: taken at the commit services/computer-image/whatsapp-bridge.pin.json names,
+      # with a read token of that repository (SERVER_READ_TOKEN). Without it the image is built with no bridge and the summary says so.
+      - name: WhatsApp bridge at its pinned commit
+        if: steps.gate.outputs.go == '1'
+        env:
+          SERVER_READ_TOKEN: ${{ secrets.SERVER_READ_TOKEN }}
+        run: |
+          if [ -z "$SERVER_READ_TOKEN" ]; then
+            echo "SKIPPED: SERVER_READ_TOKEN is not set: the image carries no own-number WhatsApp bridge" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          commit=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("services/computer-image/whatsapp-bridge.pin.json","utf8")).commit)')
+          repo=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("services/computer-image/whatsapp-bridge.pin.json","utf8")).repository)')
+          srv="$RUNNER_TEMP/server"; git init -q "$srv"
+          git -C "$srv" remote add origin "https://github.com/$repo.git"
+          auth=$(printf 'x-access-token:%s' "$SERVER_READ_TOKEN" | base64 -w0)
+          git -C "$srv" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch -q --depth 1 origin "$commit"
+          sh services/computer-image/fetch-whatsapp-bridge.sh "$srv" "$RUNNER_TEMP/wabridge"
+          echo "WABRIDGE=--build-context whatsapp-bridge=$RUNNER_TEMP/wabridge" >> "$GITHUB_ENV"
+          echo "whatsapp bridge $commit" >> "$GITHUB_STEP_SUMMARY"
       - name: Build and push
         if: steps.gate.outputs.go == '1'
         env:
@@ -58,7 +79,7 @@ jobs:
           docker buildx build --platform linux/amd64 --push --build-context kbsrc="$src" --build-arg KB_LOCAL=1 \
             --cache-from type=gha,scope=computer-base --cache-to type=gha,mode=max,scope=computer-base \
             -t "$base" packages/kybernos-gate/docker
-          docker buildx build --platform linux/amd64 --push -f services/computer-image/Dockerfile \
+          docker buildx build --platform linux/amd64 --push -f services/computer-image/Dockerfile ${WABRIDGE:-} \
             --build-arg BASE="$base" --build-arg VERSION="$tag" -t "$ref" .
           docker logout registry.fly.io >/dev/null
           echo "pushed $ref" >> "$GITHUB_STEP_SUMMARY"

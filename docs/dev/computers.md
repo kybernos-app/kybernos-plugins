@@ -179,6 +179,20 @@ the context; `DSH_VER=0.2.2-alpha.2` for the engine the computers run). Not play
 Tests: `scripts/test-computer-approvals.mjs` (the two real plugins and a stand-in platform), `packages/kybernos-cloud/test-automation-approvals.mjs` (the rules),
 `test-computers-publish.mjs`, `test-computers-view.mjs`, `packages/kybernos-plugin/test-where-it-runs.mjs`, `services/computer-image/reporter.test.mjs`.
 
+## A person's own WhatsApp number (server ADR 0082)
+
+A person may link a WhatsApp number of their own; the bridge (an unofficial WhatsApp Web client, Baileys) runs on **their** always-on computer, never on the platform's servers.
+`services/computer-image/whatsapp-own.mjs` (started by `post-claim.sh`) is its supervisor:
+
+- every 15 s, and at boot, `GET $KYBERNOS_API/v1/computer/whatsapp/own` with the computer's token;
+- `run: true`: starts `node --import loopback-listen.mjs /opt/kybernos-whatsapp-bridge/src/main.mjs` with `WHATSAPP_BRIDGE_MODE=own`, the link's `kwo_` token **in its environment only** (built from nothing: the computer's own token never reaches it), `WHATSAPP_AUTH_DIR=/data/whatsapp-own/<connection_id>`, `WHATSAPP_AUTH_KEY` from `/data/whatsapp-own/auth.key` (32 random bytes made once, 0600) and a free loopback port; `loopback-listen.mjs` keeps the bridge's `/health` on 127.0.0.1;
+- `run: false`: SIGTERM (the folder is kept); an answer that is not a 200 changes nothing;
+- exit 4 (the link is over): the folder is deleted and that link is never started again (kept in `status.json`, across restarts); exit 2 or 3: not started again until the supervisor restarts, said in `status.json`; any other exit: started again after 1 s doubling to 60 s, only while the server still says run.
+
+The bridge is the private server repository's `services/whatsapp-bridge` (one dependency, libsignal, is GPL-3.0): it is **never in this repository**, only in the image. `services/computer-image/whatsapp-bridge.pin.json` names the commit and the folder's tree hash; `fetch-whatsapp-bridge.sh <server clone> <empty folder>` exports exactly that tree, and the build takes it as a named context (`--build-context whatsapp-bridge=<folder>`), installs its `node_modules` from its own lockfile (`npm ci --omit=dev --ignore-scripts`) and refuses a folder from another commit. Without the context the image carries no bridge and the supervisor ends at once. CI takes it with the optional secret `SERVER_READ_TOKEN`. To move the bridge: change the pin (commit and `git rev-parse <commit>:services/whatsapp-bridge`) in its own commit.
+
+Limits: the bridge runs as `node`, as the agent does, so the agent can read its folder and key (the machine is the person's own); a computer in egress mode `closed` or `list` without WhatsApp's hosts cannot reach WhatsApp; the server's beat has no field for the bridge's state yet (`/data/whatsapp-own/status.json` and the log say it). Tests: `services/computer-image/whatsapp-own.test.mjs` (a stand-in platform and a stand-in bridge).
+
 ## What it was checked to do
 
 On the real platform (Fly.io, `ams`, `shared-cpu-1x` 2 GB, one 2 GB volume, 2026-10-14; one sample each, direction and not a guarantee),

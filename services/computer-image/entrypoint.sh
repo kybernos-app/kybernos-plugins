@@ -10,6 +10,8 @@ set -eu
 
 LIB=/usr/local/lib/kybernos-computer
 DATA="${KYBERNOS_DATA:-/data}"
+# The volume, for what keeps its own folder there (the own-number WhatsApp bridge: whatsapp-own.mjs).
+export KYBERNOS_DATA="$DATA"
 mkdir -p "$DATA/dsh" "$DATA/work"
 # Once: a volume that big is not walked at every boot. The volume is the agent's to write, so root never follows a link it finds there: a `.owned` that is a link (a dangling one would
 # make `touch` create, and `chown` hand to `node`, a file anywhere, /etc/ld.so.preload for one) is removed first, and the marker is made without following anything.

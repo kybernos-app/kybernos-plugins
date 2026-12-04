@@ -40,5 +40,9 @@ node "$LIB/reporter.mjs" &
 # the answer back. It claims nothing else: the platform pins the token to its own turns (ADR 0053 § 13.4).
 node "$LIB/runner.mjs" &
 
+# The person's own WhatsApp number (server ADR 0082): starts and stops the bridge the image carries, as the platform says. Its folders are on the volume; it ends at once
+# when the image carries no bridge.
+node "$LIB/whatsapp-own.mjs" &
+
 # The image's own entrypoint: DSH on loopback (left alone when a pooled slot already runs one), restarted if it stops, then the gate.
 exec sh /opt/kybernos-plugins/packages/kybernos-gate/docker/entrypoint.sh
