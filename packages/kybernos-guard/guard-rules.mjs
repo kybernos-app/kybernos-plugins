@@ -310,9 +310,24 @@ export function scanPromptInjection (text) {
 const DOMAIN_PATTERN_RE = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/
 const UNSAFE_BROWSER_SCHEME_RE = /^\s*(?:file|chrome|chrome-extension|edge|about|javascript|vbscript|data):/i
 const BROWSER_NAV_ACTION_RE = /(?:navigate|goto|open_url|new_page|open_page|visit)$/i
-const BROWSER_EVAL_ACTION_RE = /(?:evaluate|evaluate_script|run_code|execute_script|eval)$/i
+// Every tool that runs code in the page or the browser context: evaluate, evaluate_script, run_code, run_code_unsafe,
+// execute_script, and any future name ending in _unsafe (the probe of 2026-12-04 found run_code_unsafe allowed).
+const BROWSER_EVAL_ACTION_RE = /(?:evaluate|evaluate_script|run_code|run_script|execute_script|eval)(?:_unsafe)?$|_unsafe$/i
 const BROWSER_INTERACT_ACTION_RE = /(?:click|submit|fill_form|press_key|type|fill|select_option)$/i
-const BROWSER_COOKIE_STORAGE_RE = /\b(?:document\.cookie|localStorage|sessionStorage|indexedDB)\b/i
+// Reading the saved sign-ins of the browser from a script: the page's own cookie/storage objects, Playwright's cookies() and
+// storageState(), and the CDP calls. A heuristic on the text: a script can spell these in ways no regex sees (string
+// concatenation, eval of decoded text); the card asked for every script, and the wall is the key's own side (the Vault relay
+// refuses the cookie calls at the protocol level), not this rule.
+const BROWSER_COOKIE_STORAGE_RE = /\b(?:document\.cookie|localStorage|sessionStorage|indexedDB|cookieStore|storageState|getAllCookies|getCookies)\b|\bcookies\s*\(|\.cookie\b|\[\s*['"`]cookie['"`]\s*\]/i
+// Tools that hand back cookies or stored tokens (Playwright MCP: browser_cookie_get/list, browser_localstorage_get/list,
+// browser_sessionstorage_get/list, browser_storage_state). The _set/_delete/_clear and set_storage_state ones only change them: ask.
+const BROWSER_STORAGE_WRITE_TOOL_RE = /(?:^|_)(?:cookies?|localstorage|sessionstorage)_(?:set|delete|clear)$|(?:^|_)set_storage_state$/i
+const BROWSER_STORAGE_READ_TOOL_RE = /(?:^|_)(?:cookies?|localstorage|sessionstorage)_(?:get|list)$|(?:^|_)(?:get|list)_cookies?$|(?:^|_)storage_state$/i
+const BROWSER_UPLOAD_TOOL_RE = /(?:^|_)(?:file_upload|upload_file|upload)$/i
+// A file picked from disk to be sent to a page: credential places are refused, everything else asks.
+const BROWSER_SECRET_PATH_RE = /(?:^|[\\/])(?:\.ssh|\.aws|\.gnupg|\.docker|\.dsh|\.kybernos|\.kybernos-stable|\.netrc|\.npmrc|Keychains|id_(?:rsa|dsa|ecdsa|ed25519)|\.env(?:\.[\w-]+)?)(?:[\\/]|$)|[\\/]\.config[\\/]gcloud[\\/]|[\\/]kybernos[\\/]vault(?:[\\/]|$)|(?:^|[\\/])credentials(?:\.json)?$/i
+// The detail of one request carries its headers (Cookie, Authorization) and body.
+const BROWSER_NETWORK_DETAIL_TOOL_RE = /(?:^|_)(?:network_request|get_network_request)$/i
 const BROWSER_JS_EXFIL_RE = /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|new\s+Image)\b/i
 const BROWSER_SENSITIVE_ACTION_RE = /\b(?:checkout|pay|payment|payer|paiement|billing|facturation|stripe\.com|paypal\.com|delete|remove|supprimer|effacer|confirm(?:er)?\s+(?:order|payment|transfer|delete)|commander|virement|wire\s+transfer|publish|publier|submit|soumettre|send\s+(?:email|message|money)|envoyer)\b/i
 
@@ -334,6 +349,136 @@ export function matchDomain (hostname, pattern) {
   return host === pat
 }
 
+// ── Private-address rule (pure: no DNS, no network) ─────────────────────────
+// A browser the assistant drives must reach the public web only: not this computer (the owner's own Kybernos app on :3080,
+// the dev and sandbox apps on :3098/:3099), not the home or office network, not the cloud metadata address.
+// The URL parser of the platform does the normalisation (decimal 2130706433, hex 0x7f.0.0.1, octal 0177.0.0.1, 127.1, mapped
+// IPv6 such as [::ffff:7f00:1]), so this file only classifies the canonical form it hands back.
+// KNOWN LIMIT: a NAME that merely resolves to a private address (a DNS record, a rebinding domain) cannot be seen by a pure
+// rule. Short lists of well-known loopback names and wildcard-DNS names (nip.io...) are covered below; nothing more. The
+// Vault lot 4 pinned-address proxy covers the browser it owns; Browser Use attached to a browser of its own is not covered.
+const OWN_APP_PORTS = new Set(['3080', '3098', '3099'])
+const PRIVATE_NAME_SUFFIXES = ['.local', '.localdomain', '.internal', '.lan', '.home.arpa', '.intranet', '.corp', '.home']
+const LOOPBACK_NAME_DOMAINS = ['lvh.me', 'localtest.me', 'vcap.me', 'lacolhost.com', 'localhost.direct']
+const WILDCARD_DNS_DOMAINS = ['nip.io', 'sslip.io', 'xip.io', 'traefik.me']
+
+function privateIPv4 (o) {
+  const [a, b, c] = o
+  if (a === 0 || a === 10 || a === 127) return true // this network, private, loopback
+  if (a === 100 && b >= 64 && b <= 127) return true // carrier-grade NAT (Tailscale and friends)
+  if (a === 169 && b === 254) return true // link-local, cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 192 && b === 0 && c === 0) return true // IETF protocol assignments
+  if (a === 198 && (b === 18 || b === 19)) return true // benchmarking
+  return a >= 224 // multicast and reserved, including 255.255.255.255
+}
+
+function parseIPv6 (inner) {
+  let s = inner.toLowerCase()
+  const dot = s.lastIndexOf('.')
+  if (dot !== -1) { // a trailing dotted IPv4 (::ffff:127.0.0.1)
+    const cut = s.lastIndexOf(':')
+    const q = s.slice(cut + 1).split('.')
+    if (q.length !== 4 || q.some((x) => !/^\d{1,3}$/.test(x) || Number(x) > 255)) return null
+    s = s.slice(0, cut + 1) + ((Number(q[0]) << 8) | Number(q[1])).toString(16) + ':' + ((Number(q[2]) << 8) | Number(q[3])).toString(16)
+  }
+  const halves = s.split('::')
+  if (halves.length > 2) return null
+  const side = (t) => (t === '' ? [] : t.split(':'))
+  const head = side(halves[0])
+  const tail = halves.length === 2 ? side(halves[1]) : []
+  const missing = 8 - head.length - tail.length
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null
+  const words = [...head, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...tail]
+  if (words.length !== 8 || words.some((w) => !/^[0-9a-f]{1,4}$/.test(w))) return null
+  return words.map((w) => parseInt(w, 16))
+}
+
+function privateIPv6 (w) {
+  const v4 = (hi, lo) => privateIPv4([hi >> 8, hi & 255, lo >> 8, lo & 255])
+  if (w.slice(0, 5).every((x) => x === 0) && (w[5] === 0xffff || w[5] === 0)) return v4(w[6], w[7]) // ::, ::1 (0.0.0.x), ::ffff:a.b.c.d, ::a.b.c.d
+  if (w[0] === 0x64 && w[1] === 0xff9b && w.slice(2, 6).every((x) => x === 0)) return v4(w[6], w[7]) // NAT64 64:ff9b::/96
+  if (w[0] === 0x2002) return v4(w[1], w[2]) // 6to4
+  if ((w[0] & 0xfe00) === 0xfc00) return true // unique local fc00::/7
+  if ((w[0] & 0xffc0) === 0xfe80 || (w[0] & 0xffc0) === 0xfec0) return true // link-local, site-local
+  return (w[0] & 0xff00) === 0xff00 // multicast
+}
+
+/** True when a host name or address is this computer, a private or link-local range, or a well-known name for one. Pure. */
+export function isPrivateBrowserHost (rawHost) {
+  let host = str(rawHost).trim().toLowerCase()
+  if (host === '' || host.length > 253) return false
+  try { host = new URL('http://' + host).hostname } catch { return false } // canonical form: dotted IPv4, compressed IPv6
+  host = host.replace(/\.+$/, '')
+  if (host === '') return false
+  if (host.startsWith('[') && host.endsWith(']')) {
+    const words = parseIPv6(host.slice(1, -1))
+    return words === null ? true : privateIPv6(words) // an address that does not parse is not worth the risk
+  }
+  const quad = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (quad !== null) return privateIPv4([Number(quad[1]), Number(quad[2]), Number(quad[3]), Number(quad[4])])
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  if (!host.includes('.')) return true // a single label is an intranet name, never a public site
+  if (PRIVATE_NAME_SUFFIXES.some((x) => host.endsWith(x))) return true
+  if (LOOPBACK_NAME_DOMAINS.some((d) => host === d || host.endsWith('.' + d))) return true
+  const wild = WILDCARD_DNS_DOMAINS.find((d) => host.endsWith('.' + d))
+  if (wild !== undefined) { // 127.0.0.1.nip.io, 10-0-0-1.sslip.io, app.192.168.0.1.nip.io
+    const m = /(\d{1,3})[.-](\d{1,3})[.-](\d{1,3})[.-](\d{1,3})$/.exec(host.slice(0, -(wild.length + 1)))
+    if (m !== null) return privateIPv4([Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])])
+  }
+  return false
+}
+
+/** Splits a URL-like string as a browser would read it: { host, port } or null when it is not an http(s)/ws(s)/ftp address. */
+function parseBrowserAddress (raw, { schemeOptional }) {
+  let s = str(raw).trim()
+  if (s === '' || s.length > 2048) return null
+  s = s.replace(/^(https?|wss?|ftp)(?::[\\/]*)/i, '$1://') // http:127.0.0.1 and http:\\127.0.0.1 are read as http://127.0.0.1
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+    if (!schemeOptional || /\s/.test(s)) return null // without a scheme, a blank means prose ("Next page"), not an address
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[a-z0-9.-]+:\d+(?:[/?#]|$)/i.test(s)) return null // mailto:, about:, javascript: ...: other rules
+    s = 'http://' + s.replace(/^\/+/, '')
+  }
+  if (!/^(?:https?|wss?|ftp):/i.test(s)) return null
+  try {
+    const u = new URL(s)
+    return { host: u.hostname, port: u.port }
+  } catch { return null }
+}
+
+const PRIVATE_ADDRESS_KEYS = ['url', 'href', 'pageUrl', 'startUrl', 'uri', 'endpoint', 'baseURL', 'baseUrl']
+
+/** Every address the call hands to the browser, from the url-like arguments (the element `target` only when it carries a scheme). */
+function* browserAddressArgs (a) {
+  for (const k of PRIVATE_ADDRESS_KEYS) {
+    const v = a[k]
+    for (const item of Array.isArray(v) ? v.slice(0, 16) : [v]) if (typeof item === 'string') yield { raw: item, schemeOptional: true }
+  }
+  if (typeof a.urls !== 'undefined' && Array.isArray(a.urls)) for (const item of a.urls.slice(0, 16)) if (typeof item === 'string') yield { raw: item, schemeOptional: true }
+  if (typeof a.target === 'string') yield { raw: a.target, schemeOptional: false } // `target` is an element reference in Playwright MCP
+}
+
+function privateAddressHit (a) {
+  for (const { raw, schemeOptional } of browserAddressArgs(a)) {
+    const addr = parseBrowserAddress(raw, { schemeOptional })
+    if (addr !== null && (OWN_APP_PORTS.has(addr.port) || isPrivateBrowserHost(addr.host))) return true
+  }
+  return false
+}
+
+/** URL literals inside a script (page.goto("http://127.0.0.1/"), fetch("http://169.254.169.254/")): best effort, literals only. */
+function scriptPrivateAddressHit (code) {
+  const re = /\b(?:https?|wss?|ftp):\/\/[^\s'"`)\\<>]+/gi
+  let n = 0
+  for (const m of code.matchAll(re)) {
+    if (++n > 64) break
+    const addr = parseBrowserAddress(m[0], { schemeOptional: false })
+    if (addr !== null && (OWN_APP_PORTS.has(addr.port) || isPrivateBrowserHost(addr.host))) return true
+  }
+  return false
+}
+
 function extractBrowserUrls (args) {
   const a = isObj(args) ? args : {}
   const out = []
@@ -343,6 +488,13 @@ function extractBrowserUrls (args) {
   }
   return out
 }
+
+const askVerdict = (ruleId, en, fr) => ({ action: 'ask', ruleId, kind: 'browser', reason: { en, fr } })
+const blockVerdict = (ruleId, kind, en, fr) => ({ action: 'block', ruleId, kind, reason: { en, fr } })
+
+const COOKIE_READ_BLOCK = blockVerdict('browser-cookie-read', 'secret',
+  'Blocked: the assistant may not read the saved sign-ins of the browser (cookies and stored tokens).',
+  'Bloqué : l’assistant ne peut pas lire les connexions enregistrées du navigateur (cookies et jetons).')
 
 /** Evaluates a browser MCP tool call (Playwright / Chrome DevTools). Pure function. */
 export function evaluateBrowserAction (toolName, args, policy = DEFAULT_POLICY) {
@@ -367,6 +519,13 @@ export function evaluateBrowserAction (toolName, args, policy = DEFAULT_POLICY) 
     }
   }
 
+  // 1b. Private addresses: this computer (incl. the owner's own app), the local network, link-local / cloud metadata
+  if (privateAddressHit(a)) {
+    return blockVerdict('browser-private-address', 'browser',
+      'Blocked: the browser may only open public websites, not this computer, your private network or your own Kybernos app.',
+      'Bloqué : le navigateur ne peut ouvrir que des sites publics, pas cet ordinateur, ton réseau privé ni ta propre application Kybernos.')
+  }
+
   // 2. Domain allowlist (enforced when non-empty)
   const allowList = Array.isArray(policy.browserAllowedDomains) ? policy.browserAllowedDomains : []
   if (allowList.length > 0 && (urls.length > 0 || BROWSER_NAV_ACTION_RE.test(shortName))) {
@@ -387,10 +546,14 @@ export function evaluateBrowserAction (toolName, args, policy = DEFAULT_POLICY) 
     }
   }
 
-  // 3. Script evaluation in authenticated pages: block cookie/storage exfil, ask on other JS eval
+  // 3. Script evaluation in authenticated pages: block cookie/storage reads and exfil, ask on any other code
   if (BROWSER_EVAL_ACTION_RE.test(shortName)) {
-    const code = clampScan(str(a.function ?? a.expression ?? a.script ?? a.code ?? JSON.stringify(a)))
-    if (BROWSER_COOKIE_STORAGE_RE.test(code) && BROWSER_JS_EXFIL_RE.test(code)) {
+    let all = ''
+    try { all = JSON.stringify(a) } catch { all = '' }
+    // every code-bearing key, then the whole argument object: code hidden under an unexpected key is still seen
+    const code = clampScan([a.function, a.expression, a.script, a.code].map(str).join('\n') + '\n' + all)
+    const touchesStorage = BROWSER_COOKIE_STORAGE_RE.test(code)
+    if (touchesStorage && BROWSER_JS_EXFIL_RE.test(code)) {
       return {
         action: 'block',
         ruleId: 'browser-cookie-exfil',
@@ -401,15 +564,49 @@ export function evaluateBrowserAction (toolName, args, policy = DEFAULT_POLICY) 
         }
       }
     }
-    return {
-      action: 'ask',
-      ruleId: 'browser-eval-script',
-      kind: 'browser',
-      reason: {
-        en: 'Running custom JavaScript inside an authenticated browser page requires confirmation.',
-        fr: 'Exécuter du JavaScript personnalisé dans une page authentifiée demande confirmation.'
-      }
+    if (touchesStorage) return COOKIE_READ_BLOCK
+    if (scriptPrivateAddressHit(code)) {
+      return blockVerdict('browser-private-address', 'browser',
+        'Blocked: the browser may only open public websites, not this computer, your private network or your own Kybernos app.',
+        'Bloqué : le navigateur ne peut ouvrir que des sites publics, pas cet ordinateur, ton réseau privé ni ta propre application Kybernos.')
     }
+    return askVerdict('browser-eval-script',
+      'The assistant wants to run its own program code inside the web page it has open. That page may be signed in as you. Allow it?',
+      'L’assistant veut exécuter son propre code dans la page web ouverte. Cette page est peut-être connectée à ton compte. Autoriser ?')
+  }
+
+  // 3b. Cookie and storage tools: reading is refused, changing asks
+  if (BROWSER_STORAGE_WRITE_TOOL_RE.test(shortName)) {
+    return askVerdict('browser-storage-write',
+      'The assistant wants to change the saved sign-ins of the browser (cookies or stored data). Allow it?',
+      'L’assistant veut modifier les connexions enregistrées du navigateur (cookies ou données stockées). Autoriser ?')
+  }
+  if (BROWSER_STORAGE_READ_TOOL_RE.test(shortName)) return COOKIE_READ_BLOCK
+
+  // 3c. Files picked from disk and sent to a page
+  if (BROWSER_UPLOAD_TOOL_RE.test(shortName)) {
+    const paths = []
+    for (const k of ['paths', 'files', 'path', 'file', 'filePath', 'filePaths']) {
+      const v = a[k]
+      for (const p of Array.isArray(v) ? v.slice(0, 32) : [v]) if (typeof p === 'string' && p !== '') paths.push(p)
+    }
+    if (paths.some((p) => BROWSER_SECRET_PATH_RE.test(p.replace(/\\/g, '/')))) {
+      return blockVerdict('browser-file-upload-secret', 'secret',
+        'Blocked: the assistant may not send a file that holds passwords, keys or app data to a web page.',
+        'Bloqué : l’assistant ne peut pas envoyer à une page web un fichier contenant des mots de passe, des clés ou des données de l’application.')
+    }
+    if (paths.length > 0) {
+      return askVerdict('browser-file-upload',
+        'The assistant wants to send a file from your computer to a web page. Allow it?',
+        'L’assistant veut envoyer un fichier de ton ordinateur à une page web. Autoriser ?')
+    }
+  }
+
+  // 3d. The detail of one network request: headers (Cookie, Authorization) and body
+  if (BROWSER_NETWORK_DETAIL_TOOL_RE.test(shortName)) {
+    return askVerdict('browser-network-detail',
+      'The assistant wants to read the full details of a web request, which can include your sign-in headers. Allow it?',
+      'L’assistant veut lire le détail complet d’une requête web, qui peut contenir tes en-têtes de connexion. Autoriser ?')
   }
 
   // 4. Sensitive browser actions (payment, checkout, submit, delete, publish) -> mandatory confirmation

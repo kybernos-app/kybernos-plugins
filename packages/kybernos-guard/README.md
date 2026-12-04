@@ -10,6 +10,7 @@ Deterministic Pass 1 security guard for DSH tools. Runs locally in the host proc
    - **Human confirmation (`{ kind: 'ask' }`)**: `git push --force`, `git reset --hard` / `git clean -fd`, SQL `DROP`/`TRUNCATE`, `sudo`, and recursive `rm -rf` inside a workspace.
 3. **Protected writes (`tools/pre-execute`)**: blocks file-write tools targeting `~/.ssh`, `/etc`, `/System`, `/usr/bin`, or `kybernos/guard/*`.
 4. **Prompt-injection defense (`tools/post-execute`)**: scans untrusted external tool outputs (`web_fetch`, `web_search`, `mcp__*`, `browser_*`) and attaches a structured `additionalContexts` warning when injection markers are detected.
+5. **Browser tools (`tools/pre-execute`, Playwright MCP / Chrome DevTools MCP)**: refuses addresses that are not the public web (loopback in every spelling, private and link-local ranges, `169.254.169.254`, the app ports 3080/3098/3099, a short list of well-known loopback names; a pure rule, no DNS: a name that merely resolves to a private address is not seen); refuses reading cookies or stored tokens (script text or cookie/storage tools); asks before any code run in a page (`evaluate`, `run_code_unsafe`…), before changing sign-ins, before sending a file from disk (credential files refused) and before showing one request's headers.
 
 ## Host routes
 
