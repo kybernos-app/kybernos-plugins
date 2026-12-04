@@ -9600,7 +9600,7 @@ function boot(ctx) {
       if (kbTeamHarness !== null && typeof kbTeamHarness.defineTool === 'function' && typeof kbTeamHarness.registerTool === 'function') {
         kbTeamHarness.registerTool(kbTeamHarness.defineTool({
           name: 'kybernos_create_team',
-          description: 'Creates an Agent Team (a kyber) in the person\'s own folder, as the « New team » screen does. Call it ONLY after the person said yes to the proposal (name, mission, roles). A role without provider and model runs on the person\'s default model: do not invent one.',
+          description: 'Creates an AI Agent Team (a kyber) in the person\'s own folder, as the « New team » screen does. Call it ONLY after the person said yes to the proposal (name, mission, roles). A role without provider and model runs on the person\'s default model: do not invent one.',
           parameters: {
             name: { type: 'string', required: true, description: 'The team\'s name, 60 characters at most.' },
             mission: { type: 'string', required: true, description: 'What the team must produce, and when it is done.' },
@@ -9614,7 +9614,7 @@ function boot(ctx) {
               additionalProperties: false,
               properties: { ok: { type: 'boolean', required: true }, id: { type: 'string' }, path: { type: 'string' }, error: { type: 'string' } },
             },
-            render: (_a, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && value.ok === true ? 'Agent Team created: ' + String(value.id) : 'Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error') }],
+            render: (_a, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && value.ok === true ? 'AI Agent Team created: ' + String(value.id) : 'AI Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error') }],
           },
           execute: async (toolArgs) => {
             const a = toolArgs !== null && typeof toolArgs === 'object' ? toolArgs : {}
