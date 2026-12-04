@@ -8,7 +8,8 @@ export const ASSETS_CHUNK_NAME = 'kybernos:workspace-assets'
 export const ASSETS_CHUNK_ORDER = 143
 export const ASSETS_PROMPT = [
   'Workspace Assets tools (Kybernos): use kaby_assets_list and kaby_assets_list_events to inspect the workspace\'s provisioned email addresses, phone lines, and recent inbound/outbound asset events.',
-  'Outbound actions (kaby_assets_send_email, kaby_assets_call) send real external emails or place real phone calls: ALWAYS ask the user for explicit approval before calling them.'
+  'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls: ALWAYS ask the user for explicit approval before calling them.',
+  'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.'
 ].join('\n')
 
 const DEFAULT_API = 'https://server.kybernos.app'
@@ -235,6 +236,19 @@ export function assetsToolDefinitions (options = {}) {
     return { apiBase: cleanStr(cfg.apiBase), token: cleanStr(cfg.token), workspaceId: wsId }
   }
 
+
+  // The server has no « default asset » door: without an id, the first active asset of the kind is used.
+  const pickAsset = async (cfg, kind, assetId) => {
+    const given = cleanStr(assetId)
+    if (given) return { ok: true, id: given }
+    const res = await callAssetsApi(cfg, `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets`, { method: 'GET', fetchImpl })
+    if (!res.ok) return res
+    const assets = Array.isArray(res.data && res.data.assets) ? res.data.assets : (Array.isArray(res.data) ? res.data : [])
+    const found = assets.find((a) => a && a.kind === kind && (a.status === undefined || a.status === 'active'))
+    if (!found) return { ok: false, error: 'no_asset', text: `This workspace has no active ${kind === 'phone' ? 'phone number' : 'email address'}.` }
+    return { ok: true, id: String(found.id) }
+  }
+
   return [
     {
       name: 'kaby_assets_list',
@@ -289,13 +303,13 @@ export function assetsToolDefinitions (options = {}) {
     },
     {
       name: 'kaby_assets_send_email',
-      description: 'Send an outbound email from a workspace email asset. ASK-ME-FIRST: requires explicit user approval before calling because it sends a real external email.',
+      description: 'Send an outbound email from a workspace email asset (the server\'s POST …/assets/{assetId}/send-email). Without asset_id, the workspace\'s first active email address is used. ASK-ME-FIRST: requires explicit user approval before calling because it sends a real external email.',
       parameters: {
         type: 'object',
         required: ['to', 'subject', 'body'],
         properties: {
           workspace_id: { type: 'string', description: 'Optional workspace id override.' },
-          asset_id: { type: 'string', description: 'Optional workspace email asset id.' },
+          asset_id: { type: 'string', description: 'Optional workspace email asset id; defaults to the first active email address.' },
           to: { type: 'string', description: 'Recipient email address.' },
           subject: { type: 'string', description: 'Email subject line.' },
           body: { type: 'string', description: 'Plain text email body.' }
@@ -309,44 +323,69 @@ export function assetsToolDefinitions (options = {}) {
           return { ok: false, error: 'invalid_arguments', text: 'Missing required fields: to, subject, and body are required.' }
         }
         const cfg = resolveWs(args)
-        const assetId = cleanStr(args && args.asset_id)
-        const path = assetId
-          ? `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(assetId)}/send-email`
-          : `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/send-email`
-        const payload = { to, subject, body: bodyText }
-        if (assetId) payload.asset_id = assetId
-        const res = await callAssetsApi(cfg, path, { method: 'POST', body: payload, fetchImpl })
+        const picked = await pickAsset(cfg, 'email', args && args.asset_id)
+        if (!picked.ok) return picked
+        const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/send-email`
+        const res = await callAssetsApi(cfg, path, { method: 'POST', body: { to, subject, text: bodyText }, fetchImpl })
         if (!res.ok) return res
         return { ok: true, result: res.data, text: `Email sent to ${to} (“${subject}”).` }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
-      name: 'kaby_assets_call',
-      description: 'Place an outbound phone call from a workspace phone asset. ASK-ME-FIRST: requires explicit user approval before calling because it initiates a real external phone call.',
+      name: 'kaby_assets_reply_email',
+      description: 'Reply to a received email (an inbound email event from kaby_assets_list_events) in the same conversation: sent from the address it arrived at, to its sender, with the subject and threading headers set by the server. ASK-ME-FIRST: requires explicit user approval because it sends a real external email.',
       parameters: {
         type: 'object',
-        required: ['to'],
+        required: ['event_id', 'body'],
         properties: {
           workspace_id: { type: 'string', description: 'Optional workspace id override.' },
-          asset_id: { type: 'string', description: 'Optional workspace phone asset id.' },
-          to: { type: 'string', description: 'Destination phone number in E.164 format (e.g. +13125550148).' },
-          script: { type: 'string', description: 'Optional call objective or opening script for the voice agent.' }
+          event_id: { type: 'string', description: 'The id of the inbound email event to answer.' },
+          body: { type: 'string', description: 'Plain text reply.' }
+        }
+      },
+      execute: async (args) => {
+        const eventId = cleanStr(args && args.event_id)
+        const bodyText = cleanStr(args && args.body)
+        if (!eventId || !bodyText) {
+          return { ok: false, error: 'invalid_arguments', text: 'Missing required fields: event_id and body are required.' }
+        }
+        const cfg = resolveWs(args)
+        const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/asset-events/${encodeURIComponent(eventId)}/reply`
+        const res = await callAssetsApi(cfg, path, { method: 'POST', body: { text: bodyText }, fetchImpl })
+        if (!res.ok) return res
+        return { ok: true, result: res.data, text: 'Reply sent in the same email conversation.' }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'kaby_assets_call',
+      description: 'Place an outbound phone call from a workspace phone asset (the server\'s POST …/assets/{assetId}/call). The voice agent receives `message` as the purpose of the call: always say who is called and why. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: requires explicit user approval before calling because it initiates a real external phone call.',
+      parameters: {
+        type: 'object',
+        required: ['to', 'message'],
+        properties: {
+          workspace_id: { type: 'string', description: 'Optional workspace id override.' },
+          asset_id: { type: 'string', description: 'Optional workspace phone asset id; defaults to the first active phone number.' },
+          to: { type: 'string', description: 'Destination phone number in E.164 format (e.g. +33612345678).' },
+          message: { type: 'string', description: 'The purpose of the call, written as a brief for the voice agent (who is called, why, what to obtain or say).' },
+          language: { type: 'string', enum: ['fr', 'en'], description: 'Optional language of the call (fr by default).' }
         }
       },
       execute: async (args) => {
         const to = cleanStr(args && args.to)
-        if (!to) {
-          return { ok: false, error: 'invalid_arguments', text: 'Missing required field: to (phone number) is required.' }
+        // `script` was this tool's old name for the purpose; the server never read it.
+        const message = cleanStr(args && args.message) || cleanStr(args && args.script)
+        if (!to || !message) {
+          return { ok: false, error: 'invalid_arguments', text: 'Missing required fields: to (phone number) and message (purpose of the call) are required.' }
         }
         const cfg = resolveWs(args)
-        const assetId = cleanStr(args && args.asset_id)
-        const path = assetId
-          ? `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(assetId)}/call`
-          : `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/call`
-        const payload = { to }
-        if (assetId) payload.asset_id = assetId
-        if (cleanStr(args && args.script)) payload.script = cleanStr(args.script)
+        const picked = await pickAsset(cfg, 'phone', args && args.asset_id)
+        if (!picked.ok) return picked
+        const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/call`
+        const payload = { to, message }
+        const language = cleanStr(args && args.language)
+        if (language === 'fr' || language === 'en') payload.language = language
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: payload, fetchImpl })
         if (!res.ok) return res
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
