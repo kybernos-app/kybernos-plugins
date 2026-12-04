@@ -84,9 +84,10 @@ const MAX_RESTARTS = 3
 
 /**
  * `dir`: the user data dir (created 0700). `exe`: the Chrome to run (default: `findChrome()`). `proxy`: `() => 'host:port'` or a string, read at each start. `spawnFn`, `now`: tests.
- * States: `stopped`, `starting`, `running`, `failed` (with `reason`). Events: `onChange(state)`, `onRestart()` (the protocol client is a new one: whoever held the old must let go).
+ * `wrap(transport)`: gives Hands' protocol client the transport it should use (the relay's). States: `stopped`, `starting`, `running`, `failed` (with `reason`).
+ * Events: `onChange(state)`, `onGone()` (the process ended, on purpose or not: whoever held its pipe lets go), `onRestart()` (a crash is being restarted: the protocol client will be a new one).
  */
-export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChrome, spawnFn = spawn, now = () => Date.now(), onChange = () => {}, onRestart = () => {}, log = () => {} }) {
+export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChrome, spawnFn = spawn, now = () => Date.now(), wrap = (t) => t, onChange = () => {}, onRestart = () => {}, onGone = () => {}, log = () => {} }) {
   let child = null
   let cdp = null
   let state = 'stopped'
@@ -114,7 +115,7 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
     startedAt = now()
     let errText = ''
     c.stderr?.on('data', (d) => { if (errText.length < 4000) errText += d.toString('utf8') })
-    const client = new Cdp(pipeTransport(c))
+    const client = new Cdp(wrap(pipeTransport(c))) // `wrap`: the relay sits between the pipe and Hands' client (browser-relay.mjs)
     cdp = client
     c.once('exit', (code, signal) => onExit(c, client, code, signal, errText))
     c.once('error', (e) => onExit(c, client, null, null, String(e && e.message ? e.message : e)))
@@ -130,6 +131,7 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
 
   function onExit (c, client, code, signal, errText) {
     client.end()
+    if (child === c) { try { onGone() } catch (e) { /* a listener is never worth a crash */ } }
     if (child !== c) return // an old process, already replaced or stopped on purpose
     child = null
     cdp = null

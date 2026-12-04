@@ -17,9 +17,12 @@
 //      WIPED before the scripts run again, and the answer says « stayed on the page »;
 //   7. scripts resume. The answer is only `{ ok, navigated, finalOrigin, documentChanged, stage }`: no text, no value, no page content.
 // A login whose page has no `<form>` (a click handler that calls fetch) cannot be sent while the page's scripts are paused: it is refused with a plain message (no_form).
+import { randomBytes } from 'node:crypto'
 import { CdpError } from './browser-cdp.mjs'
 
-export const HANDS_WORLD = 'kb-hands'
+/** The name of the isolated world Hands works in. Chrome gives a world with an existing name to whoever asks for it, so the name is random for each Hands process (the relay hides it from the model). */
+export const HANDS_WORLD_PREFIX = 'kb-hands-'
+export const HANDS_WORLD = HANDS_WORLD_PREFIX + randomBytes(8).toString('hex')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const fail = (reason, message, extra = {}) => ({ ok: false, reason, message, ...extra })
 
