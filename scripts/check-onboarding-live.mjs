@@ -189,7 +189,7 @@ const shot = async (name) => { await sleep(250); await page.shot(join(shotDir, n
 const shotBoth = async (name) => { await shot(name + '-1280'); await size(406, 880, true); await shot(name + '-406'); await size(1280, 800) }
 /** What a screen must hold at any size: no sideways scroll, nothing wider than the window, and every choice at least reachable by scrolling. */
 const fits = async (label) => {
-  const m = await ob(`const main = r.querySelector('.kb-ob-main') || r; const vw = innerWidth; const wide = [...r.querySelectorAll('button, input, select, .kb-ob-prose, .kb-ob-kit, .kb-ob-where')].filter((e) => { const b = e.getBoundingClientRect(); if (b.width === 0) return false; if (e.closest('.kb-ob-slider, .kb-ob-scene, .kb-ob-sr')) return false; return b.left < -1 || b.right > vw + 1 }).map((e) => (e.className && e.className.baseVal === undefined ? e.className : e.tagName) + ':' + e.textContent.trim().slice(0, 24)); const small = [...r.querySelectorAll('.kb-ob-choices button, .kb-ob-top button, .kb-ob-top select, .kb-ob-reply')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height < 40 }).map((e) => e.textContent.trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)); return { side: main.scrollWidth - main.clientWidth, root: r.scrollWidth - r.clientWidth, wide: wide.slice(0, 4), small: small.slice(0, 4), reach: getComputedStyle(main).overflowY }`)
+  const m = await ob(`const main = r.querySelector('.kb-ob-main') || r; const vw = innerWidth; const wide = [...r.querySelectorAll('button, input, select, .kb-ob-bub, .kb-ob-kit, .kb-ob-where')].filter((e) => { const b = e.getBoundingClientRect(); if (b.width === 0) return false; if (e.closest('.kb-ob-slider, .kb-ob-scene, .kb-ob-sr')) return false; return b.left < -1 || b.right > vw + 1 }).map((e) => (e.className && e.className.baseVal === undefined ? e.className : e.tagName) + ':' + e.textContent.trim().slice(0, 24)); const small = [...r.querySelectorAll('.kb-ob-choices button, .kb-ob-top button, .kb-ob-top select, .kb-ob-reply')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height < 40 }).map((e) => e.textContent.trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)); return { side: main.scrollWidth - main.clientWidth, root: r.scrollWidth - r.clientWidth, wide: wide.slice(0, 4), small: small.slice(0, 4), reach: getComputedStyle(main).overflowY }`)
   check(label + ': nothing runs sideways', m !== null && m.side <= 1 && m.root <= 1 && m.wide.length === 0, JSON.stringify(m))
   if (m !== null && innerPhoneWidth) check(label + ': touch targets of at least 40 px', m.small.length === 0, JSON.stringify(m.small))
 }
@@ -215,12 +215,17 @@ const firstRun = async (more, opts = {}) => {
   }
   return true
 }
-const pickField = async (id) => press('.kb-ob-fields [data-pack="' + id + '"]')
-// The tools step (apps, another key, notifications) comes after the goal when it has something to offer: passed with « Continue ».
+// With a model the description comes first; « I'd rather pick from a list » shows the fields (the mockup, 2026-12-04).
+const pickField = async (id) => { await press('[data-ob-list]'); return press('.kb-ob-fields [data-pack="' + id + '"]') }
+// « Who is it for? », one goal ticked, « Continue »; the tools and the notifications come after when they have something to offer, passed from the foot.
 const pickGoal = async () => {
+  await press('[data-ob-who="me"]')
   await press('button.kb-ob-goal')
-  await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="apps-next"], .kb-ob [data-turn="kit"]') !== null`, 8000)
-  await ob(`const b = r.querySelector('[data-ob-first="apps-next"]'); if (b) b.click(); return true`)
+  await press('[data-ob-foot="goal-next"]')
+  for (const step of ['apps', 'notify']) {
+    await waitFor(page, `document.querySelector('.kb-ob [data-turn="${step}"], .kb-ob [data-turn="kit"]') !== null`, 8000)
+    await ob(`const b = r.querySelector('[data-ob-foot="apps-next"]:not([disabled]), [data-ob-foot="apps-skip"], [data-ob-foot="notify-no"], [data-ob-foot="notify-next"]'); if (b) b.click(); return true`)
+  }
 }
 const kitReady = async () => {
   if (!(await onTurn('kit'))) return false
@@ -247,8 +252,8 @@ try {
     await press('.kb-ob-splash [data-ob-first="start"]')
     await waitFor(page, `document.querySelector('.kb-ob .kb-ob-splash') === null`, 4000)
     await onTurn('signin')
-    await waitFor(page, `(() => { const h = document.querySelector('.kb-ob h1'); return !!h })()`, 5000)
-    check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('h1').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
+    await waitFor(page, `(() => { const h = document.querySelector('.kb-ob .kb-ob-bub b'); return !!h })()`, 5000)
+    check('Kaby says hello and asks to sign in', (await ob(`return r.querySelector('.kb-ob-bub b').textContent`)) === 'Hi, I’m Kaby.' && String(await text()).includes('Sign in and we start.'))
     check('Google, Apple, e-mail and the other ways are drawn (a server without e-mail codes)', (await ob(`return ['Continue with Google','Continue with Apple','Continue with email','Other ways to start'].every((t) => [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === t))`)) === true)
     check('the four languages are offered', (await ob(`return [...r.querySelectorAll('select.kb-ob-lang option')].map((o) => o.value).join()`)) === 'en,fr,es,ar')
     await fits('sign-in 1280')
@@ -458,7 +463,7 @@ try {
     console.log('\n# Arabic, right to left')
     await firstRun()
     await ob(`const s = r.querySelector('select.kb-ob-lang'); s.value = 'ar'; s.dispatchEvent(new Event('change', { bubbles: true })); return true`); await sleep(500)
-    check('Arabic reads right to left', (await ob(`return r.getAttribute('dir') + ' ' + r.getAttribute('lang') + ' ' + r.querySelector('h1').textContent`)) === 'rtl ar مرحبًا، أنا Kaby.')
+    check('Arabic reads right to left', (await ob(`return r.getAttribute('dir') + ' ' + r.getAttribute('lang') + ' ' + r.querySelector('.kb-ob-bub b').textContent`)) === 'rtl ar مرحبًا، أنا Kaby.')
     const latin = () => ob(`const brand = /^(Kaby|Kybernos|Google|Apple|English|Français|Español|API|OpenAI|Anthropic|DeepSeek|Gemini)$/; const out = []; const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.trim(); const el = n.parentElement; if (!t || el.closest('style, option, .kb-ob-guid, .kb-ob-pill, .kb-ob-item')) continue; if (!/[\\u0600-\\u06FF]/.test(t) && /[A-Za-z]{3}/.test(t) && !t.split(/[^A-Za-z]+/).filter(Boolean).every((w) => brand.test(w))) out.push(t.slice(0, 60)) } return out`)
     const walk = async (name) => {
       const left = await latin()
@@ -499,7 +504,7 @@ try {
     check('the first run opens in the phone app', (await reload()) && (await waitFor(page, `document.querySelector('.kb-ob .kb-ob-choices') !== null`, 20000)) !== null)
     await sleep(500)
     check('no opening picture there (the app has its own)', (await ob(`return r.querySelector('.kb-ob-splash') === null && r.classList.contains('kb-ob-phone')`)) === true)
-    check('the language picked on the app\'s first screen is kept', (await ob(`return r.getAttribute('lang') + ' ' + r.querySelector('h1').textContent`)) === 'fr Salut, moi c’est Kaby.')
+    check('the language picked on the app\'s first screen is kept', (await ob(`return r.getAttribute('lang') + ' ' + r.querySelector('.kb-ob-bub b').textContent`)) === 'fr Salut, moi c’est Kaby.')
     check('on the first step the phone Back stays the app\'s', (await ob(`return r.hasAttribute('data-kb-ob-back')`)) === false)
     check('the first run covers the whole window', (await ob(`const b = r.getBoundingClientRect(); return Math.round(b.width) === innerWidth && Math.round(b.height) >= innerHeight - 1`)) === true)
     await fits('phone signin'); await shot('95-phone-signin-406')

@@ -42199,6 +42199,30 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'auto.no': ['No thanks', 'Non merci', 'No, gracias', 'لا، شكرًا'],
       'auto.on': ['It’s on. You can stop it in Automations.', 'C’est activé. Tu peux l’arrêter dans Automatisations.', 'Está activada. Puedes pararla en Automatizaciones.', 'تم التفعيل. يمكنك إيقافها من الأتمتة.'],
       'auto.fail': ['I could not create it. Try again later from Automations.', 'Je n’ai pas pu la créer. Réessaie plus tard depuis Automatisations.', 'No pude crearla. Inténtalo luego desde Automatizaciones.', 'لم أتمكن من إنشائها. أعد المحاولة لاحقًا من الأتمتة.'],
+      'about.hi': ['Tell me a little about you, so I can help from day one.', 'Parle-moi un peu de toi pour t’aider dès le premier jour.', 'Háblame un poco de ti para ayudarte desde el primer día.', 'حدّثني قليلًا عنك لأساعدك من اليوم الأول.'],
+      'about.hi.s': ['I keep your answers in memory; you can erase them in Settings.', 'Je garde tes réponses en mémoire ; tu peux les effacer dans Réglages.', 'Guardo tus respuestas en memoria; puedes borrarlas en Ajustes.', 'أحتفظ بإجاباتك في الذاكرة، ويمكنك محوها من الإعدادات.'],
+      'goal.many': ['Pick as many as you like.', 'Choisis-en autant que tu veux.', 'Elige tantos como quieras.', 'اختر ما تشاء.'],
+      'ready.t': ['Kybernos account ready', 'Compte Kybernos prêt', 'Cuenta de Kybernos lista', 'حساب Kybernos جاهز'],
+      'ready.say': ['Done, you’re signed in. I work with Kybernos’s models; you can change that any time.', 'C’est fait, tu es connecté. Je travaille avec les modèles de Kybernos ; tu peux en changer quand tu veux.', 'Listo, has iniciado sesión. Trabajo con los modelos de Kybernos; puedes cambiarlo cuando quieras.', 'تم، لقد سجّلت الدخول. أعمل بنماذج Kybernos، ويمكنك تغيير ذلك متى شئت.'],
+      'ready.model': ['Model', 'Modèle', 'Modelo', 'النموذج'],
+      'ready.auto': ['Auto', 'Auto', 'Auto', 'تلقائي'],
+      'ready.reco': ['Recommended', 'Recommandé', 'Recomendado', 'موصى به'],
+      'ready.key': ['Use another provider, with my key', 'Utiliser un autre fournisseur, avec ma clé', 'Usar otro proveedor, con mi clave', 'استخدام مزوّد آخر بمفتاحي'],
+      'apps.g.mail': ['E-mail', 'E-mail', 'Correo', 'البريد'],
+      'apps.g.cal': ['Calendar', 'Agenda', 'Agenda', 'التقويم'],
+      'apps.g.field': ['For your work: {name}', 'Pour ton métier : {name}', 'Para tu trabajo: {name}', 'لعملك: {name}'],
+      'apps.sub.gmail': ['Your e-mails', 'Tes e-mails', 'Tus correos', 'بريدك'],
+      'apps.sub.outlook': ['Microsoft mail and calendar', 'E-mails et agenda Microsoft', 'Correo y agenda de Microsoft', 'بريد وتقويم Microsoft'],
+      'apps.sub.googlecalendar': ['Your calendar', 'Ton agenda', 'Tu agenda', 'تقويمك'],
+      'apps.sub.calendly': ['Your bookings', 'Tes prises de rendez-vous', 'Tus citas', 'مواعيدك'],
+      'apps.via': ['Google or Microsoft will ask you to allow Composio, the service Kybernos uses to connect your apps. Kaby asks before sending anything.', 'Google ou Microsoft te demandera d’autoriser Composio, le service que Kybernos utilise pour relier tes apps. Kaby demande avant d’envoyer quoi que ce soit.', 'Google o Microsoft te pedirá que autorices a Composio, el servicio que Kybernos usa para conectar tus apps. Kaby pregunta antes de enviar nada.', 'ستطلب منك Google أو Microsoft السماح لـ Composio، الخدمة التي يستخدمها Kybernos لربط تطبيقاتك. يسأل Kaby قبل إرسال أي شيء.'],
+      'apps.none': ['Continue without apps', 'Continuer sans apps', 'Continuar sin apps', 'متابعة دون تطبيقات'],
+      'apps.n': ['Continue ({n})', 'Continuer ({n})', 'Continuar ({n})', 'متابعة ({n})'],
+      'notify.say': ['I keep going when you step away: long tasks and automations.', 'Je continue quand tu t’éloignes : tâches longues et automatisations.', 'Sigo cuando te alejas: tareas largas y automatizaciones.', 'أواصل العمل حين تبتعد: المهام الطويلة والأتمتة.'],
+      'notify.q': ['Shall I tell you when something is ready?', 'Je te préviens quand quelque chose est prêt ?', '¿Te aviso cuando algo esté listo?', 'هل أنبّهك حين يجهز شيء؟'],
+      'notify.sample': ['Your summary of the week is ready.', 'Ton résumé de la semaine est prêt.', 'Tu resumen de la semana está listo.', 'ملخص أسبوعك جاهز.'],
+      'notify.now': ['now', 'maintenant', 'ahora', 'الآن'],
+      'notify.note': ['You can change it any time in your browser’s settings.', 'Modifiable à tout moment dans les réglages du navigateur.', 'Puedes cambiarlo cuando quieras en los ajustes del navegador.', 'يمكنك تغييره متى شئت من إعدادات المتصفح.'],
       'about.t': ['Tell Kaby about you', 'Parle de toi à Kaby', 'Cuéntale a Kaby sobre ti', 'أخبر Kaby عنك'],
       'about.s': ['All optional.', 'Tout est facultatif.', 'Todo es opcional.', 'كل ذلك اختياري.'],
       'about.site': ['Your website', 'Ton site web', 'Tu sitio web', 'موقعك الإلكتروني'],
@@ -42859,7 +42883,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
-        audience: null, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
+        audience: null, listMode: false, notifyAnswered: false, signedCard: false, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
         mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
@@ -42935,7 +42959,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || !ready() })
         input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!go.disabled) f.requestSubmit ? f.requestSubmit() : go.click() } })
         f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && ready()) onSubmit(v) })
-        return add(f, input, add(h('div', 'kb-ob-send'), go))
+        return add(f, input, opts !== undefined && opts.middle ? opts.middle : null, add(h('div', 'kb-ob-send'), go, opts !== undefined && opts.beside ? opts.beside : null))
       }
       const checkbox = (label, checked, onChange) => {
         const l = h('label', 'kb-ob-check')
@@ -42975,6 +42999,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldName = () => (S.customField !== '' ? S.customField : (pack() !== null ? P(pack().name) : ''))
       const goalName = () => (S.customGoal !== '' ? S.customGoal : kbObGoalsOf(pack(), S.goals).map((g) => P(g.title)).join(', '))
       const canAnswer = () => kbObCanAnswer(S)
+      /** With a model, the person describes their work first; the list of fields is one tap away (the approved mockup, 2026-12-04). */
+      const describing = () => canAnswer() && (S.describe === true || !S.listMode)
 
       /* ── moving through the conversation ── */
       const current = () => (S.history.length > 0 ? S.history[S.history.length - 1] : null)
@@ -42987,7 +43013,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         render(false)
         later('pace', () => { S.typing = false; render(true); if (turn === 'kit') kitLoad() }, KB_OB_PACE_MS)
       }
-      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : (!S.appsAnswered && appsWorth() ? 'apps' : 'kit')))
+      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : (!S.appsAnswered && appsWorth() ? 'apps' : (!S.notifyAnswered && notifyWorth() ? 'notify' : 'kit'))))
+      /** The account's card is on screen: a key added from it comes back to it. */
+      const keyAside = () => current() === 'signin' && S.signedCard === true
       const show = (view) => { stop('poll'); S.view = view; S.siNote = null; render(true) }
       /** A reply pill tapped: the conversation goes back to that question, and what came after it is asked again. */
       const editTurn = (turn) => {
@@ -43000,8 +43028,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.typing = false
         S.view = null
         if (turn === 'signin' || turn === 'field') { S.fieldAnswered = false; S.ownField = false }
-        if (turn !== 'kit') { S.appsAnswered = false; stop('apps') }
-        if (turn !== 'kit' && turn !== 'apps') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
+        if (turn !== 'kit') S.notifyAnswered = false
+        if (turn !== 'kit' && turn !== 'notify') { S.appsAnswered = false; stop('apps') }
+        if (turn !== 'kit' && turn !== 'apps' && turn !== 'notify') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
         S.failed = []; S.added = false; S.off = new Set()
         render(true)
       }
@@ -43036,6 +43065,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const turn = current()
         // From the kit (« this chat can't answer yet »): stay there.
         if (turn === 'kit') { render(true); return }
+        // Signed in to the account: its card says so, with the way to another provider, before the next question.
+        if (model === 'cloud' && turn === 'signin') { S.signedCard = true; render(true); return }
         next()
       }
       // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
@@ -43104,7 +43135,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (r === null || r === undefined || r.ok !== true) { S.keyMsg = 'fail'; render(false); return }
         const provider = S.provider
         S.keyDraft = ''; S.keyMsg = null
-        if (current() === 'apps') { if (S.keysAdded.indexOf(provName(provider)) < 0) S.keysAdded.push(provName(provider)); show(null); return }
+        if (keyAside()) { if (S.keysAdded.indexOf(provName(provider)) < 0) S.keysAdded.push(provName(provider)); show(null); return }
         await autoSelect(provider)
         if (root === null) return
         connected('key', T('conn.key', { name: provName(provider) }))
@@ -43261,7 +43292,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const lookFix = () => { const r = S.lookup; S.lookup = 'done'; S.aboutDraft = lookSentence(r); S.describe = true; render(true) }
       const lookNo = () => { S.lookup = 'done'; S.aboutDraft = ''; S.describe = true; render(true) }
       const pickGoal = (id) => {
-        S.goals = [id]; S.customGoal = ''; S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
+        S.goals = S.goals.indexOf(id) >= 0 ? S.goals.filter((g) => g !== id) : S.goals.concat([id])
+        S.customGoal = ''
+        render(false)
+      }
+      const goalsDone = () => {
+        if (S.goals.length === 0) return
+        S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
         S.task = kbObStarterOf(S.lang, pack(), S.goals, '')
         next()
       }
@@ -43565,7 +43602,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const known = KB_OB_PROVIDERS.find((p) => p.id === S.provider)
           const where = known !== undefined && known.host !== null ? 'https://' + known.host + known.path : webUrl(S.provDoc)
           const ways = add(h('div', 'kb-ob-links'), where !== null ? ext(T('key.where'), where) : null,
-            current() === 'apps' ? link(T('cancel'), () => show(null)) : (current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other'))))
+            keyAside() ? link(T('cancel'), () => show(null)) : (current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other'))))
           if (modelsSeam() === null) return add(box, primary(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), ways)
           const f = h('form', 'kb-ob-inline')
           const input = h('input', 'kb-ob-input')
@@ -43614,7 +43651,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           }
           input.addEventListener('input', () => { S.provQuery = input.value; fill() })
           fill()
-          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), current() === 'apps' ? link(T('cancel'), () => show('key')) : link(T('si.other'), () => show('other')))
+          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), keyAside() ? link(T('cancel'), () => show('key')) : link(T('si.other'), () => show('other')))
         }
         if (S.view === 'local') {
           add(box, h('p', 'kb-ob-lead', T('loc.t')), note(T('loc.s')))
@@ -43689,9 +43726,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           no.setAttribute('data-ob-first', 'about-no')
           return add(box, add(h('div', 'kb-ob-chips'), yes, no))
         }
-        if (S.describe === true && canAnswer()) {
-          add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send' }))
-          return add(box, button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.lookMiss = false; render(true) }))
+        if (describing()) {
+          const toList = button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.listMode = true; S.lookMiss = false; render(true) })
+          toList.setAttribute('data-ob-list', '')
+          return add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send', beside: toList }))
         }
         if (S.offer !== null && S.offer !== undefined) {
           const p = kbObPackOf(S.packs, S.offer)
@@ -43713,30 +43751,45 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const goalChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
-        // « Who is it for? »: a tap, optional, never in the way of the goals (owner, 2026-12-03).
-        const who = h('div', 'kb-ob-chips kb-ob-who-for')
-        who.setAttribute('role', 'group')
-        who.setAttribute('aria-label', T('who.t'))
-        for (const k of ['me', 'team']) {
-          const c = button('kb-ob-chip', T('who.' + k), () => { S.audience = S.audience === k ? null : k; render(false) })
-          c.setAttribute('aria-pressed', S.audience === k ? 'true' : 'false')
-          c.setAttribute('data-ob-who', k)
-          add(who, c)
+        // « Who is it for? » first, a tap (owner, 2026-12-03); the goals come under its answer. A kit asked from the Theme page skips it.
+        if (!S.kitOnly) {
+          if (S.audience === null) {
+            const who = h('div', 'kb-ob-chips kb-ob-who-for')
+            who.setAttribute('role', 'group')
+            who.setAttribute('aria-label', T('who.t'))
+            for (const k of ['me', 'team']) {
+              const c = button('kb-ob-chip', T('who.' + k), () => { S.audience = k; render(true) })
+              c.setAttribute('data-ob-who', k)
+              if (k === 'me') c.setAttribute('data-ob-first', 'who')
+              add(who, c)
+            }
+            return add(box, who)
+          }
+          const said = button('kb-ob-reply', T('who.' + S.audience), () => { S.audience = null; S.goals = []; render(true) })
+          said.setAttribute('title', T('edit'))
+          add(box, add(h('div', 'kb-ob-mine kb-ob-out'), said))
+          add(box, sayRow((S.audience === 'team' ? [[null, T('who.team.s')]] : []).concat([[T('goal.t'), T('goal.many')]])))
         }
-        add(box, h('p', 'kb-ob-lead', T('who.t')), who)
-        if (S.audience === 'team') add(box, note(T('who.team.s')))
         const chips = h('div', 'kb-ob-chips')
         const p = pack() || kbObPackOf(S.packs, 'general')
         const suggested = S.suggestion !== null && S.suggestion.field === (p !== null ? p.id : null) ? S.suggestion.goals : []
         const goals = p !== null ? p.goals.slice().sort((a, b) => (suggested.indexOf(b.id) >= 0 ? 1 : 0) - (suggested.indexOf(a.id) >= 0 ? 1 : 0)) : []
         for (const g of goals) {
+          const on = S.goals.indexOf(g.id) >= 0
           const c = button('kb-ob-chip kb-ob-goal', P(g.title), () => pickGoal(g.id))
+          c.setAttribute('aria-pressed', on ? 'true' : 'false')
+          c.setAttribute('data-ob-keep', 'goal-' + g.id)
+          c.insertBefore(h('span', 'kb-ob-ck', on ? '\u2713' : ''), c.firstChild)
           if (suggested.indexOf(g.id) >= 0) { c.classList.add('kb-ob-suggested'); c.appendChild(h('small', '', T('goal.suggested'))) }
           add(chips, c)
         }
-        add(chips, own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) }))
+        const mine = own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) })
+        mine.setAttribute('aria-pressed', S.ownGoal ? 'true' : 'false')
+        add(chips, mine)
         add(box, chips)
         if (S.ownGoal) add(box, inline('goalDraft', T('goal.own'), T('goal.own.ph'), T('cont'), ownGoal, 60))
+        // On its own (the Theme page's kit) there is no foot: « Continue » sits under the goals.
+        if (S.standalone) { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; add(box, go) }
         return box
       }
       const kitCard = () => {
@@ -43810,10 +43863,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return add(box, add(h('div', 'kb-ob-pair'), link(T('nomodel.other'), () => show('other')), cont))
         }
         // The first request is the person's own words; the ideas only fill the field. The field's skills and team are added at the send, without a word.
+        // The ideas sit between the field and « Send », as in the mockup; going on without a request is the foot's « Not now ».
         const ideas = kbObTaskIdeas(S.lang, kitPack(), kitGoals(), S.task, 3)
-        add(box, composer('taskDraft', T('kit.other'), T('task.ph'), T('send'), (v) => quietKit(() => finalize(v, null)), 2000))
+        let chips = null
         if (ideas.length > 0) {
-          const chips = h('div', 'kb-ob-chips kb-ob-ideas')
+          chips = h('div', 'kb-ob-chips kb-ob-ideas')
           chips.setAttribute('aria-label', T('task.ideas'))
           for (const idea of ideas) {
             const c = button('kb-ob-chip', idea, () => {
@@ -43825,20 +43879,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             c.setAttribute('data-ob-idea', '')
             add(chips, c)
           }
-          add(box, chips)
         }
-        const cont = button('kb-ob-link', T('cont'), () => quietKit(() => finalize(null, '')))
-        cont.disabled = loading
-        return add(box, cont)
+        return add(box, composer('taskDraft', T('kit.other'), T('task.ph'), T('send'), (v) => quietKit(() => finalize(v, null)), 2000, { middle: chips }))
       }
 
       /* ── the tools: apps to connect, another provider, notifications ── */
       // Mail and calendar first; only apps the server's catalogue lists and that need no key typed here.
       const KB_OB_APPS = ['gmail', 'outlook', 'googlecalendar', 'calendly']
       const notifyAsk = () => { try { return typeof win.Notification === 'function' && win.Notification.permission === 'default' } catch (e) { return false } }
-      const appsList = () => (S.apps !== null && S.apps !== false ? S.apps.list : [])
-      /** The step is asked only when it has something to offer: an app to connect, a place to add a key, or notifications to turn on. */
-      const appsWorth = () => !S.kitOnly && !S.standalone && (appsList().length > 0 || modelsSeam() !== null || notifyAsk() || S.notify !== null)
+      const appOf = (slug) => { const a = S.apps.cat.get(slug); return { slug: slug, name: typeof a.name === 'string' ? a.name : slug, logo: a.logo === true } }
+      /** The field's own apps (its goals' connectors, the ticked goals first), those the server's catalogue lists, mail and calendar left out. */
+      const fieldApps = () => {
+        const p = pack()
+        if (p === null || S.apps === null || S.apps === false) return []
+        return kbObFieldConnectors(p, S.goals, S.lang, 12).map((x) => x.app).filter((slug, i, all) => KB_OB_APPS.indexOf(slug) < 0 && S.apps.cat.has(slug) && all.indexOf(slug) === i).slice(0, 6).map(appOf)
+      }
+      const baseApps = () => (S.apps !== null && S.apps !== false ? KB_OB_APPS.filter((slug) => S.apps.cat.has(slug)).map(appOf) : [])
+      const appsList = () => baseApps().concat(fieldApps())
+      /** The step is asked only when the server offers an app to connect; notifications are a step of their own. */
+      const appsWorth = () => !S.kitOnly && !S.standalone && appsList().length > 0
+      const notifyWorth = () => !S.kitOnly && !S.standalone && (notifyAsk() || S.notify !== null)
       /** What the account's server offers: read once, after sign-in. Nothing is asked when the server does not offer connected apps. */
       const loadApps = async () => {
         if (S.apps !== null || !S.hasCloud) return
@@ -43847,11 +43907,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (root === null) return
         if (cat === null || cat.offered !== true || cat.connected !== true || !Array.isArray(cat.apps) || mine === null || mine.offered !== true || mine.connected !== true) return
         const bySlug = new Map(cat.apps.filter((a) => a !== null && typeof a === 'object' && typeof a.slug === 'string' && a.needsApiKey !== true).map((a) => [a.slug, a]))
-        const list = KB_OB_APPS.filter((slug) => bySlug.has(slug)).map((slug) => ({ slug: slug, name: typeof bySlug.get(slug).name === 'string' ? bySlug.get(slug).name : slug, logo: bySlug.get(slug).logo === true }))
         for (const c of Array.isArray(mine.connections) ? mine.connections : []) {
-          if (c !== null && typeof c === 'object' && c.status === 'active' && list.some((a) => a.slug === c.toolkit)) S.appState[c.toolkit] = { state: 'active' }
+          if (c !== null && typeof c === 'object' && c.status === 'active' && bySlug.has(c.toolkit)) S.appState[c.toolkit] = { state: 'active' }
         }
-        S.apps = { list: list, entitled: mine.entitled !== false }
+        S.apps = { cat: bySlug, entitled: mine.entitled !== false }
         if (current() === 'apps' || (current() === 'goal' && !S.goalAnswered)) render(false)
       }
       const appName = (slug) => { const a = appsList().find((x) => x.slug === slug); return a !== undefined ? a.name : slug }
@@ -43902,60 +43961,74 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.notify = said === 'granted' ? 'on' : 'no'
         render(false)
       }
+      const notifyDone = () => { S.notifyAnswered = true; next() }
       const appsDone = () => { stop('apps'); S.appsAnswered = true; next() }
+      const appsOn = () => appsList().filter((a) => S.appState[a.slug] !== undefined && S.appState[a.slug].state === 'active').length
+      const appRow = (a) => {
+        const st = S.appState[a.slug] || { state: 'none' }
+        const card = h('div', 'kb-ob-app')
+        card.setAttribute('data-ob-app', a.slug)
+        card.setAttribute('data-state', st.state)
+        const logo = h('span', 'kb-ob-app-logo', a.name.slice(0, 1).toUpperCase())
+        if (a.logo) {
+          const img = h('img', '')
+          img.alt = ''
+          img.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a.slug)
+          img.addEventListener('error', () => { if (img.parentNode !== null) img.parentNode.removeChild(img) })
+          add(logo, img)
+        }
+        const sub = KB_OB_APPS.indexOf(a.slug) >= 0 ? T('apps.sub.' + a.slug) : ''
+        add(card, logo, add(h('span', 'kb-ob-app-text'), h('b', '', a.name), sub !== '' ? h('small', '', sub) : null))
+        if (st.state === 'active') add(card, add(h('span', 'kb-ob-app-on'), icon('check'), h('span', '', T('apps.done'))))
+        else if (st.state === 'linking') add(card, waiting(''))
+        else if (st.state === 'pending') {
+          add(card, h('small', '', T('apps.wait')))
+          if (st.url !== null && st.url !== undefined) add(card, ext(T('apps.open'), st.url))
+        } else {
+          const go = (st.state === 'failed' ? second : primary)(st.state === 'failed' ? T('retry') : T('apps.connect'), () => linkApp(a.slug))
+          go.setAttribute('data-ob-connect', a.slug)
+          if (st.state === 'failed') add(card, note(T('apps.failed'), 'bad'))
+          if (st.state === 'limit') { go.disabled = true; add(card, note(T('apps.limit'))) }
+          add(card, go)
+        }
+        return card
+      }
       const appsChoices = () => {
-        const box = h('div', '')
-        if (S.view !== null) return add(box, modelView())
-        const list = appsList()
-        if (list.length > 0 && S.apps.entitled) {
-          const cards = h('div', 'kb-ob-apps')
-          for (const a of list) {
-            const st = S.appState[a.slug] || { state: 'none' }
-            const card = h('div', 'kb-ob-app')
-            card.setAttribute('data-ob-app', a.slug)
-            card.setAttribute('data-state', st.state)
-            const logo = h('span', 'kb-ob-app-logo', a.name.slice(0, 1).toUpperCase())
-            if (a.logo) {
-              const img = h('img', '')
-              img.alt = ''
-              img.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a.slug)
-              img.addEventListener('error', () => { if (img.parentNode !== null) img.parentNode.removeChild(img) })
-              add(logo, img)
-            }
-            add(card, logo, h('b', '', a.name))
-            if (st.state === 'active') add(card, add(h('span', 'kb-ob-app-on'), icon('check'), h('span', '', T('apps.done'))))
-            else if (st.state === 'linking') add(card, waiting(''))
-            else if (st.state === 'pending') {
-              add(card, h('small', '', T('apps.wait')))
-              if (st.url !== null && st.url !== undefined) add(card, ext(T('apps.open'), st.url))
-            } else {
-              const go = second(st.state === 'failed' ? T('retry') : T('apps.connect'), () => linkApp(a.slug))
-              go.setAttribute('data-ob-connect', a.slug)
-              if (st.state === 'failed') add(card, note(T('apps.failed'), 'bad'))
-              if (st.state === 'limit') { go.disabled = true; add(card, note(T('apps.limit'))) }
-              add(card, go)
-            }
-            add(cards, card)
-          }
-          add(box, cards, note(T('apps.more'), 'fine'))
-        } else if (list.length > 0) add(box, note(T('apps.plan')))
+        const box = h('div', 'kb-ob-stack')
+        const base = baseApps()
+        const more = fieldApps()
+        if (S.apps !== null && S.apps !== false && !S.apps.entitled) return add(box, note(T('apps.plan')))
+        const group = (title, list, grid) => (list.length === 0 ? null : add(h('div', 'kb-ob-app-group'), h('div', 'kb-ob-sub', title), add(h('div', grid ? 'kb-ob-app-grid' : 'kb-ob-stack'), ...list.map(appRow))))
+        add(box,
+          group(T('apps.g.mail'), base.filter((a) => a.slug === 'gmail' || a.slug === 'outlook'), false),
+          group(T('apps.g.cal'), base.filter((a) => a.slug === 'googlecalendar' || a.slug === 'calendly'), false),
+          group(T('apps.g.field', { name: fieldName() }), more, true))
+        return add(box, note(T('apps.via'), 'fine'), note(T('apps.more'), 'fine'))
+      }
+      const notifyChoices = () => {
+        const box = h('div', 'kb-ob-stack')
+        const card = h('div', 'kb-ob-notif')
+        card.setAttribute('aria-hidden', 'true')
+        add(card, add(h('span', 'kb-ob-notif-ic'), brand()), add(h('div', ''), add(h('div', 'kb-ob-notif-hd'), h('b', '', 'Kybernos'), h('small', '', T('notify.now'))), h('div', '', T('notify.sample'))))
+        add(box, card)
+        if (S.notify === 'on') add(box, note(T('apps.notify.ok'), 'good'))
+        else if (S.notify === 'no') add(box, note(T('apps.notify.no')))
+        return add(box, note(T('notify.note'), 'fine'))
+      }
+      /** Signed in: the account's card, its model, and the way to another provider's key (the mockup's « Compte Kybernos prêt »). */
+      const signedView = () => {
+        const card = h('section', 'kb-ob-ready')
+        const model = S.picked !== null && typeof S.picked.model === 'string' && !/(^|\/)auto$/.test(S.picked.model) ? S.picked.model : null
+        const body = add(h('div', 'kb-ob-ready-body'),
+          add(h('div', ''), h('b', '', T('ready.t')), S.accountEmail !== null ? note(S.accountEmail) : null),
+          add(h('div', 'kb-ob-ready-model'), h('span', 'kb-ob-note', T('ready.model')), h('span', 'kb-ob-pill', model !== null ? model : T('ready.auto')), model === null ? h('span', 'kb-ob-badge', T('ready.reco')) : null))
+        for (const name of S.keysAdded) add(body, note(T('apps.keyed', { name: name }), 'good'))
         if (modelsSeam() !== null) {
-          const more = add(h('div', 'kb-ob-extra'), h('p', '', T('apps.models')))
-          for (const name of S.keysAdded) add(more, note(T('apps.keyed', { name: name }), 'good'))
-          const addKey = second(T('apps.addkey'), () => { S.provider = 'openai'; S.keyMsg = null; S.keyDraft = ''; show('key') }, 'key')
-          addKey.setAttribute('data-ob-addkey', '')
-          add(box, add(more, addKey))
+          const k = link(T('ready.key'), () => { S.provider = 'openai'; S.keyMsg = null; S.keyDraft = ''; show('key') })
+          k.setAttribute('data-ob-addkey', '')
+          add(body, k)
         }
-        if (notifyAsk() || S.notify !== null) {
-          const ask = add(h('div', 'kb-ob-extra'), h('p', '', T('apps.notify')))
-          if (S.notify === 'on') add(ask, note(T('apps.notify.ok'), 'good'))
-          else if (S.notify === 'no') add(ask, note(T('apps.notify.no')))
-          else { const on = second(T('apps.notify.on'), turnOnNotify); on.setAttribute('data-ob-notify', ''); add(ask, on) }
-          add(box, ask)
-        }
-        const go = primary(T('cont'), appsDone)
-        go.setAttribute('data-ob-first', 'apps-next')
-        return add(box, go)
+        return add(card, add(h('span', 'kb-ob-okic'), icon('check')), body)
       }
 
       /* ── the thread ── */
@@ -43965,7 +44038,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.view === 'other' || S.view === 'local' || S.view === 'installing') return 'hi.s.key'
         return byMail() ? 'hi.s.mail' : 'hi.s'
       }
+      const footBtn = (main, label, onClick, id) => { const b = main ? primary(label, onClick) : button('kb-ob-btn kb-ob-ghost', label, onClick); b.setAttribute('data-ob-foot', id); return b }
+      const laterBtn = () => footBtn(false, T('foot.later'), skipAll, 'later')
+      /** The last step's « Not now »: the field's kit is kept, the chat opens with no first request. */
+      const kitFoot = () => [footBtn(false, T('foot.later'), () => quietKit(() => finalize(null, '')), 'kit-later')]
       const turnOf = (id) => {
+        if (id === 'signin' && S.signedCard && S.view === null) return { say: [null, T('ready.say')], reply: S.conn, choices: signedView, foot: () => [footBtn(true, T('cont'), next, 'signed-next')] }
         if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
         if (id === 'field') {
           const dom = S.lookDomain || lookAddress().split('@').pop()
@@ -43973,28 +44051,61 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             : S.lookup === 'wait' ? T('look.wait', { domain: dom })
               : S.lookup !== null && typeof S.lookup === 'object' ? T('look.found')
                 : S.understood !== null ? T('desc.right')
-                  : S.describe === true && canAnswer() ? (S.lookMiss ? T('look.none', { domain: dom }) : T('desc.ask'))
+                  : describing() ? (S.lookMiss ? T('look.none', { domain: dom }) : T('desc.ask'))
                     : T('field.s')
-          return { say: [T('field.t'), line], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
+          return { pre: S.kitOnly ? [] : [[T('about.hi'), T('about.hi.s')]], say: [T('field.t'), line], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
         }
-        if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
-        if (id === 'apps') return { say: [T('apps.t'), T(appsList().length > 0 ? 'apps.s' : 'apps.s.none')], reply: S.appsAnswered ? appsReply() : null, choices: appsChoices }
-        return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices }
+        if (id === 'goal') {
+          const goalFoot = () => { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; return [laterBtn(), go] }
+          return { say: S.kitOnly ? [T('goal.t'), T('goal.many')] : [T('who.t'), ''], reply: S.goalAnswered ? goalName() : null, choices: goalChoices, foot: goalFoot }
+        }
+        if (id === 'apps') {
+          const appsFoot = () => {
+            const n = appsOn()
+            const go = footBtn(true, n > 0 ? T('apps.n', { n: String(n) }) : T('cont'), appsDone, 'apps-next')
+            go.setAttribute('data-ob-first', 'apps-next')
+            if (n > 0) return [go]
+            go.disabled = true
+            return [footBtn(false, T('apps.none'), appsDone, 'apps-skip'), go]
+          }
+          return { say: [T('apps.t'), T('apps.s')], reply: S.appsAnswered ? appsReply() : null, choices: appsChoices, foot: appsFoot }
+        }
+        if (id === 'notify') {
+          const notifyFoot = () => {
+            if (S.notify !== null) return [footBtn(true, T('cont'), notifyDone, 'notify-next')]
+            const on = footBtn(true, T('apps.notify.on'), turnOnNotify, 'notify-on')
+            on.setAttribute('data-ob-notify', '')
+            return [footBtn(false, T('foot.later'), notifyDone, 'notify-no'), on]
+          }
+          return { say: [null, T('notify.say'), T('notify.q')], reply: S.notify === 'on' ? T('apps.notify.ok') : T('foot.later'), choices: notifyChoices, foot: notifyFoot }
+        }
+        return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices, foot: S.kitOnly || !canAnswer() ? undefined : kitFoot }
       }
+      /** The steps the dots count: the questions about the person are one step, as in the mockup. */
+      const STAGES = ['signin', 'about', 'apps', 'notify', 'kit']
+      const groupOf = (id) => (id === 'field' || id === 'goal' ? 'about' : id)
+      const avatar = () => add(h('span', 'kb-ob-avatar'), brand())
+      /** One bubble of Kaby: a bold lead, the sentence, and a bold question at the end. */
+      const bubble = (b) => {
+        const el = h('div', 'kb-ob-bub')
+        const parts = [[b[0], 'b'], [b[1], 'span'], [b[2], 'b']].filter((x) => typeof x[0] === 'string' && x[0] !== '')
+        parts.forEach((x, i) => add(el, h(x[1], '', (i > 0 ? ' ' : '') + x[0])))
+        return el
+      }
+      const sayRow = (bubbles) => add(h('div', 'kb-ob-says'), ...bubbles.map((b) => add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bubbles'), bubble(b)))))
       const thread = () => {
         const list = h('div', 'kb-ob-thread')
+        // One step on screen at a time, with what was said in it: the person's questions are one step, the rest one each.
+        const step = groupOf(current())
         S.history.forEach((id, i) => {
+          if (groupOf(id) !== step) return
           const last = i === S.history.length - 1
           const turn = turnOf(id)
           const sec = h('section', 'kb-ob-turn' + (S.drawn.has(id) ? '' : ' kb-ob-in'))
           sec.setAttribute('data-turn', id)
-          const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), waiting(T('typing')))); return }
+          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bub kb-ob-typing'), h('i'), h('i'), h('i'), h('span', 'kb-ob-sr', T('typing')))))); return }
           S.drawn.add(id)
-          const prose = h('div', 'kb-ob-prose')
-          if (turn.say[0] !== null && turn.say[0] !== '') add(prose, h(i === 0 ? 'h1' : 'h2', '', turn.say[0]))
-          add(prose, h('p', '', turn.say[1]))
-          add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), prose)
+          add(sec, sayRow((Array.isArray(turn.pre) ? turn.pre : []).concat([turn.say])))
           if (last) add(sec, add(h('div', 'kb-ob-choices'), turn.choices()))
           else if (typeof turn.reply === 'string' && turn.reply !== '') {
             const pill = button('kb-ob-reply', turn.reply, () => editTurn(id))
@@ -44011,27 +44122,25 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const header = () => {
         const top = h('header', 'kb-ob-top')
         add(top, add(h('div', 'kb-ob-name'), brand(), h('b', '', 'Kybernos')))
-        if (!S.standalone) add(top, progressDots())
+        add(top, S.standalone || S.splash ? h('span', '') : progressDots())
         const right = h('div', 'kb-ob-actions')
         const sel = h('select', 'kb-ob-lang')
         sel.setAttribute('aria-label', T('langs'))
         sel.setAttribute('data-ob-keep', 'lang')
-        for (const l of KB_OB_LANGS) { const o = h('option', '', l.name); o.value = l.id; if (l.id === S.lang) o.selected = true; add(sel, o) }
+        for (const l of KB_OB_LANGS) { const o = h('option', '', l.id.toUpperCase()); o.value = l.id; o.title = l.name; if (l.id === S.lang) o.selected = true; add(sel, o) }
         sel.addEventListener('change', () => { S.lang = sel.value; S.task = S.customGoal !== '' ? S.task : kbObStarterOf(S.lang, pack(), S.goals, ''); render(false) })
         add(right, sel)
         if (S.standalone) add(right, button('kb-ob-top-btn', T('close'), () => { dropPairing(); close() }))
         return add(top, right)
       }
-      const steps = ['signin', 'field', 'goal', 'apps', 'kit']
-      const stepsShown = () => steps.filter((id) => (id !== 'signin' && id !== 'apps') || S.history.indexOf(id) >= 0 || (id === 'apps' && !S.goalAnswered && appsWorth()))
-      /** The steps as dots, for the screens where the rail of steps is not drawn (narrow windows, the phone). */
+      /** The five steps as dots: done, now, or passed over (a step with nothing to offer). */
       const progressDots = () => {
-        const list = stepsShown()
-        const at = list.indexOf(current())
+        const at = STAGES.indexOf(groupOf(current()))
+        const seen = S.history.map(groupOf)
         const dots = h('div', 'kb-ob-progress')
         dots.setAttribute('role', 'img')
-        dots.setAttribute('aria-label', T('dots', { n: String(Math.max(1, at + 1)), all: String(list.length) }))
-        list.forEach((id, i) => add(dots, h('i', i < at ? 'kb-ob-done' : (i === at ? 'kb-ob-now' : ''))))
+        dots.setAttribute('aria-label', T('dots', { n: String(Math.max(1, at + 1)), all: String(STAGES.length) }))
+        STAGES.forEach((g, i) => add(dots, h('i', i === at ? 'kb-ob-now' : (i < at ? (g === 'signin' || seen.indexOf(g) >= 0 ? 'kb-ob-done' : 'kb-ob-skip') : ''))))
         return dots
       }
       /** The foot of every question: Back to the previous question, and « Not now », which goes straight to the chat. */
@@ -44039,37 +44148,17 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const bar = h('footer', 'kb-ob-foot')
         const at = S.history.length
         const prev = at > 1 ? S.history[at - 2] : null
-        if (prev === 'field' || prev === 'goal' || prev === 'apps') {
+        if (prev === 'field' || prev === 'goal' || prev === 'apps' || prev === 'notify') {
           const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => editTurn(prev))
           back.setAttribute('data-ob-foot', 'back')
           add(bar, back)
         } else add(bar, h('span', ''))
-        if (S.fieldAnswered === true || current() !== 'signin') {
-          const later = button('kb-ob-btn kb-ob-ghost', T('foot.later'), skipAll)
-          later.setAttribute('data-ob-foot', 'later')
-          add(bar, later)
-        }
-        return bar
-      }
-      const side = () => {
-        const nav = h('nav', 'kb-ob-side')
-        nav.setAttribute('aria-label', T('steps'))
-        const at = current()
-        const ol = h('ol', '')
-        for (const id of stepsShown()) {
-          const li = h('li', steps.indexOf(id) < steps.indexOf(at) ? 'kb-ob-past' : '', T('step.' + id))
-          if (id === at) li.setAttribute('aria-current', 'step')
-          add(ol, li)
-        }
-        const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-        return add(nav, ol, add(h('div', 'kb-ob-card'), face, add(h('div', ''), h('b', '', kbKabyWho().name), h('small', '', T('side.kaby')))))
-      }
-      const scene = () => {
-        const aside = h('aside', 'kb-ob-scene')
-        aside.setAttribute('aria-hidden', 'true')
-        const p = S.offer !== null && S.offer !== undefined ? kbObPackOf(S.packs, S.offer) : pack()
-        if (p !== null) aside.setAttribute('data-pack', p.id)
-        return add(aside, kbObScene(doc, p !== null ? p.icon : null), h('span', 'kb-ob-caption', p !== null ? fieldName() || P(p.name) : T('meet')))
+        // On the right, what this step asks: « Not now » (straight to the chat), and its own « Continue » when it has one.
+        const right = h('div', 'kb-ob-foot-r')
+        const turn = current() !== null && !S.typing ? turnOf(current()) : null
+        if (turn !== null && typeof turn.foot === 'function') add(right, ...turn.foot())
+        else if (S.fieldAnswered === true || current() !== 'signin') add(right, laterBtn())
+        return add(bar, right)
       }
       /** The welcome: what Kaby does, in four promises, and one button. It waits for the person (owner, 2026-12-03). */
       const splash = () => {
@@ -44081,14 +44170,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         }
         const go = primary(T('start'), endSplash)
         go.setAttribute('data-ob-first', 'start')
-        add(box, add(h('div', 'kb-ob-mark'), brand()), h('b', 'kb-ob-wordmark', 'Kybernos'), h('h1', '', T('wel.h')), promises, go)
+        add(box, add(h('div', 'kb-ob-mark'), brand(), h('b', 'kb-ob-wordmark', 'Kybernos')), h('h1', '', T('wel.h')), promises, go)
         return box
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
       /** « Add your API key » is a page of its own: a way back, and nothing else around it. */
       const keyPage = () => {
-        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : (current() === 'apps' ? null : 'other')))
+        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : (keyAside() ? null : 'other')))
         back.setAttribute('aria-label', T('cancel'))
         return add(h('div', 'kb-ob-page'), back, modelView())
       }
@@ -44110,9 +44199,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
-        // The sign-in, and the first question with its ten photographs, take the whole width: no drawing beside or above them.
         const step = current()
-        const pictured = step === 'field' || step === 'signin'
         const paged = S.view === 'key' || S.view === 'providers'
         root.setAttribute('data-step', step === null ? '' : step)
         // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
@@ -44122,16 +44209,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const style = h('style', '')
         style.textContent = kbObAccentCss(S.packs)
         add(root, style)
-        if (S.splash) { const s = splash(); add(root, s); if (focus === true) s.focus({ preventScroll: true }); return }
+        if (S.splash) { const s = splash(); add(root, header(), s); if (focus === true) s.focus({ preventScroll: true }); return }
         if (!paged) add(root, header())
         const body = h('div', 'kb-ob-body')
         const main = h('main', 'kb-ob-main')
         const alone = S.standalone
-        if (!alone && !paged) add(body, side())
-        if (!alone && !pictured && !paged) add(main, add(h('div', 'kb-ob-hero'), scene()))
         add(main, paged ? keyPage() : thread())
         add(body, main)
-        if (!alone && !pictured && !paged) add(body, scene())
         add(root, body)
         if (!alone && !paged && S.view === null) add(root, foot())
         const live = h('div', 'kb-ob-sr')
@@ -44224,7 +44308,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (ev.key !== 'Escape') return
           ev.stopPropagation()
           // A first run is never abandoned by a stray key: Escape closes what was opened on its own, and otherwise only steps back.
-          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' || (current() === 'apps' && S.view === 'key') ? null : (current() === 'apps' ? 'key' : 'other'))
+          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' || (keyAside() && S.view === 'key') ? null : (keyAside() ? 'key' : 'other'))
           else if (S.standalone) close()
           else if (S.history.length > 1) editTurn(S.history[S.history.length - 2])
         }
@@ -44467,7 +44551,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-row-text{flex:1;min-width:0;display:flex;flex-direction:column}.kb-ob-row-text b{font-weight:600}.kb-ob-row-text small{font-size:14px;color:var(--ob-sec)}',
       '.kb-ob-glyph{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:11px;background:var(--ob-raised);color:var(--ob-ink)}',
       // the first question: one photograph a field, all of them at once
-      '.kb-ob[data-step="field"] .kb-ob-thread{max-width:1000px}',
       '.kb-ob-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}',
       '.kb-ob-field{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--ob-line);border-radius:14px;overflow:hidden;background:var(--ob-card);text-align:start;transition:transform .12s}',
       '.kb-ob-field:hover{background:var(--ob-raised);border-color:var(--ob-sec)}.kb-ob-field:active{transform:scale(.985)}.kb-ob-field:focus-visible{outline-offset:1px}',
@@ -44540,7 +44623,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '@keyframes kb-ob-wave{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}',
       '@keyframes kb-ob-bob{0%,100%{transform:none}50%{transform:translateY(-4px)}}',
       '@keyframes kb-ob-leave{to{opacity:0;transform:scale(1.01)}}',
-      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i,.kb-ob-progress i{transition:none}}',
+      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-typing i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i,.kb-ob-progress i{transition:none}}',
       // wider screens: the scene, then the steps
       '@media (min-width:1000px){.kb-ob-body>.kb-ob-scene{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:390px;flex:none;padding:24px;border-inline-start:1px solid var(--ob-line);background:var(--ob-side)}.kb-ob-hero{display:none}',
       '.kb-ob-caption{padding-block:6px;padding-inline:14px;border-radius:999px;background:var(--ob-card);border:1px solid var(--ob-line);font-size:15px;max-width:100%;text-align:center;overflow-wrap:anywhere}}',
@@ -44550,10 +44633,40 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // phones: bigger text, one column
       '@media (max-width:600px){.kb-ob-name b{display:none}.kb-ob-note,.kb-ob-wait,.kb-ob .kb-ob-link,.kb-ob-row-text small,.kb-ob-item small,.kb-ob-pill{font-size:15.5px}.kb-ob-item .kb-ob-src,.kb-ob-extra small,.kb-ob-chip small{font-size:15.5px}.kb-ob-pair>.kb-ob-btn{flex:1}}',
       '.kb-ob-phone .kb-ob-note,.kb-ob-phone .kb-ob-row-text small{font-size:15.5px}',
+      // one centered column of bubbles, as the approved mockup (owner, 2026-12-04): no rail of steps, no drawing beside it
+      '.kb-ob .kb-ob-side,.kb-ob .kb-ob-scene,.kb-ob .kb-ob-hero{display:none}',
+      '.kb-ob-top{display:grid;grid-template-columns:1fr auto 1fr;border-block-end:0}.kb-ob-top>.kb-ob-actions{justify-self:end}.kb-ob-top .kb-ob-progress{visibility:visible;gap:8px}',
+      '.kb-ob-progress i.kb-ob-done,.kb-ob-progress i.kb-ob-now{background:var(--ob-ink)}.kb-ob-progress i.kb-ob-now{width:26px}.kb-ob-progress i.kb-ob-skip{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ob-line)}',
+      'progress.kb-ob-progress{display:block}',
+      '.kb-ob .kb-ob-main{padding-block-start:12px}',
+      '.kb-ob .kb-ob-thread{max-width:760px;gap:14px}.kb-ob[data-step="signin"] .kb-ob-thread{max-width:620px}.kb-ob .kb-ob-thread:has(.kb-ob-fields){max-width:980px}',
+      '.kb-ob-turn{gap:12px}.kb-ob-says{display:flex;flex-direction:column;gap:14px}.kb-ob-say{display:flex;gap:12px;align-items:flex-start}',
+      '.kb-ob-avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-avatar .kb-ob-brand{width:15px;height:17px}',
+      '.kb-ob .kb-ob-top{padding:12px 20px}.kb-ob .kb-ob-name{font-size:17px;font-weight:600;gap:9px}.kb-ob .kb-ob-name .kb-ob-brand{width:20px;height:22px}.kb-ob .kb-ob-lang{min-height:36px;min-width:44px;padding-inline:10px;border-radius:10px;font-size:14px;appearance:none;-webkit-appearance:none;text-align:center}',
+      '.kb-ob .kb-ob-composer .kb-ob-send{justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap}.kb-ob .kb-ob-composer .kb-ob-link{color:var(--ob-text)}.kb-ob .kb-ob-area:focus-visible{outline:0;border-color:var(--ob-sec)}',
+      '.kb-ob-bubbles{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}',
+      '.kb-ob-bub{max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--ob-card);overflow-wrap:anywhere}.kb-ob-bub b{font-weight:600}',
+      '.kb-ob-typing{display:inline-flex;gap:5px;padding:14px 16px}.kb-ob-typing i{width:7px;height:7px;border-radius:50%;background:var(--ob-sec);animation:kb-ob-wave 1s ease-in-out infinite}.kb-ob-typing i:nth-child(2){animation-delay:.15s}.kb-ob-typing i:nth-child(3){animation-delay:.3s}',
+      '.kb-ob .kb-ob-choices{display:flex;flex-direction:column;gap:10px;padding-block-start:0;padding-inline-start:46px}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:-46px}',
+      '.kb-ob .kb-ob-reply{max-width:80%;border-radius:20px;border-end-end-radius:6px}',
+      '.kb-ob .kb-ob-chip{border-radius:999px;min-height:44px}.kb-ob-ck{display:grid;place-items:center;width:18px;height:18px;flex:none;border:1.6px solid var(--ob-sec);border-radius:5px;font-size:12px;line-height:1}.kb-ob-chip[aria-pressed="true"] .kb-ob-ck{background:var(--ob-ink);border-color:var(--ob-ink);color:var(--ob-on)}',
+      '.kb-ob .kb-ob-foot{min-height:62px;padding:10px 20px 14px;border-top:0}.kb-ob-foot-r{display:flex;align-items:center;gap:10px}.kb-ob-foot .kb-ob-btn{min-height:48px}.kb-ob-foot .kb-ob-ghost{border:0;font-weight:400;color:var(--ob-sec);padding-inline:12px}.kb-ob-foot .kb-ob-ghost:hover{color:var(--ob-text);background:var(--ob-card)}',
+      '.kb-ob-ready{display:flex;gap:14px;align-items:flex-start;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-okic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--ob-good) 18%,transparent);color:var(--ob-good)}',
+      '.kb-ob-ready-body{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}.kb-ob-ready-body>div:first-child b{font-size:17px}.kb-ob-ready-model{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.kb-ob .kb-ob-ready .kb-ob-link{align-self:flex-start;min-height:32px;padding:0;color:var(--ob-ink)}',
+      '.kb-ob-badge{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--ob-ink) 14%,transparent);color:var(--ob-ink);font-size:13px;font-weight:600}',
+      '.kb-ob-app-group{display:flex;flex-direction:column;gap:8px}.kb-ob-sub{margin-block-start:6px;font-size:13px;font-weight:600;color:var(--ob-sec);letter-spacing:.02em}',
+      '.kb-ob .kb-ob-app{min-height:58px;padding:10px 14px;border-radius:15px;gap:6px 12px}.kb-ob-app-text{flex:1 1 140px;min-width:0;display:flex;flex-direction:column}.kb-ob-app-text b{font-weight:600}.kb-ob-app-text small{font-size:14px;color:var(--ob-sec)}',
+      '.kb-ob .kb-ob-app-logo{width:36px;height:36px;border-radius:11px;background:#fff;border:1px solid var(--ob-line);color:#111}.kb-ob .kb-ob-app .kb-ob-btn{flex:none;min-height:40px}.kb-ob-app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}',
+      '.kb-ob-notif{display:flex;gap:12px;align-items:flex-start;max-width:440px;padding:14px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card);box-shadow:0 6px 20px rgba(0,0,0,.06)}.kb-ob-notif>div{flex:1}',
+      '.kb-ob-notif-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1c1b19;color:#fff}.kb-ob-notif-ic .kb-ob-brand{width:16px;height:18px}.kb-ob-notif-hd{display:flex;justify-content:space-between;gap:10px}.kb-ob-notif-hd small{color:var(--ob-sec)}',
+      '.kb-ob-splash{justify-content:flex-start;gap:22px;padding-block-start:24px}.kb-ob .kb-ob-splash h1{font-weight:600}.kb-ob .kb-ob-choices .kb-ob-note{text-align:start}.kb-ob .kb-ob-app-grid .kb-ob-app{min-height:52px;padding:7px 10px}.kb-ob .kb-ob-app-grid .kb-ob-btn{min-height:36px;padding-inline:14px;font-size:14px}.kb-ob .kb-ob-splash:focus,.kb-ob .kb-ob-splash:focus-visible{outline:0}.kb-ob .kb-ob-ready-model .kb-ob-pill{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--ob-line);border-radius:999px;background:var(--ob-bg);font-size:15px}.kb-ob-splash .kb-ob-mark{display:flex;align-items:center;gap:12px;width:auto;height:auto;border:0;border-radius:0;background:none}.kb-ob-splash .kb-ob-mark .kb-ob-brand{width:30px;height:33px}.kb-ob-splash .kb-ob-wordmark{font-size:30px;font-weight:600}',
+      '.kb-ob-splash h1{font-size:26px;line-height:1.25}.kb-ob .kb-ob-promises{display:flex;flex-direction:column;gap:16px;width:100%;max-width:560px;margin:0}.kb-ob .kb-ob-promise{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:0;border:0;background:none}.kb-ob-promise .kb-ob-ic{width:22px;height:22px;margin-top:2px}.kb-ob .kb-ob-promise p{grid-column:2;font-size:15px}',
+      '@media (max-width:600px){.kb-ob .kb-ob-choices{padding-inline-start:0}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:0}.kb-ob-avatar{display:none}.kb-ob-top{grid-template-columns:auto 1fr auto}.kb-ob .kb-ob-foot{padding:8px 14px 18px}}',
       // the two cards after the first answer sit in the chat, outside the first-run layer
       '.kb-ob-dock{display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:748px;margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:15px;max-height:50vh;overflow-y:auto}',
       '.kb-ob-dock-t{font-weight:600}.kb-ob-dock-s{color:var(--dsw-alias-label-secondary);font-size:14px}',
-      '.kb-ob-dock-skill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px}.kb-ob-dock-link{border:0;padding:0;background:none;color:var(--dsw-alias-brand-primary,inherit);font:inherit;text-decoration:underline;cursor:pointer}',
+      '.kb-ob-dock-chat{border:0;background:transparent;padding:4px 0;gap:10px}.kb-ob-dock-bub{align-self:flex-start;max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--dsw-alias-bg-layer-2)}.kb-ob-dock-bub b{font-weight:600}.kb-ob-dock-chat .kb-ob-dock-btn{min-height:44px}',
+      '.kb-ob-dock-skill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:12px;color:var(--dsw-alias-label-secondary)}.kb-ob-dock-link{border:0;padding:0;background:none;color:var(--dsw-alias-brand-primary,inherit);font:inherit;text-decoration:underline;cursor:pointer}',
       '.kb-ob-dock-f{display:flex;flex-direction:column;gap:4px;font-size:14px}.kb-ob-dock-f input,.kb-ob-dock-f textarea{min-height:44px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;font-size:16px}',
       '.kb-ob-dock-c{display:flex;align-items:center;gap:8px;min-height:44px}.kb-ob-dock-row{display:flex;flex-wrap:wrap;gap:8px}',
       '.kb-ob-dock-btn{min-height:44px;padding:0 18px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.kb-ob-dock-btn:disabled{opacity:.55;cursor:default}',
@@ -44801,6 +44914,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         h('button', { type: 'button', className: 'kb-ob-dock-link', 'data-kb': 'first-skill-see', onClick: () => kbOpenSettingsPage(['kybernos-skills']) }, T('skill.see')))
       const frame = (name, title, ...kids) => h('div', { className: 'kb-ob-dock', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': title }, h('div', { className: 'kb-ob-dock-t' }, title), ...kids)
       const btn = (cls, label, onClick, extra) => h('button', Object.assign({ type: 'button', className: 'kb-ob-dock-btn' + cls, onClick: onClick }, extra), label)
+      // The offer reads as the rest of the conversation: Kaby's bubble under the answer, the two replies as chips (the mockup, 2026-12-04).
+      const chat = (name, label, ...kids) => h('div', { className: 'kb-ob-dock kb-ob-dock-chat', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': label }, ...kids)
       if (state.step === 'auto' && state.auto !== null && typeof state.auto === 'object') {
         const a = state.auto
         const yes = async () => {
@@ -44810,11 +44925,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           phasePair[1](r !== null && r.ok === true ? 'on' : 'fail')
         }
         if (phasePair[0] === 'on' || phasePair[0] === 'fail') {
-          return frame('first-auto', T('auto.t'), skillLine, h('div', { className: 'kb-ob-dock-s', role: phasePair[0] === 'fail' ? 'alert' : undefined }, T(phasePair[0] === 'on' ? 'auto.on' : 'auto.fail')),
+          return chat('first-auto', T('auto.t'), skillLine, h('div', { className: 'kb-ob-dock-bub', role: phasePair[0] === 'fail' ? 'alert' : undefined }, T(phasePair[0] === 'on' ? 'auto.on' : 'auto.fail')),
             h('div', { className: 'kb-ob-dock-row' }, btn(' kb-ob-dock-main', T('cont'), () => { phasePair[1]('idle'); done() }, { 'data-kb': 'first-auto-next' })))
         }
-        return frame('first-auto', T('auto.t'), skillLine,
-          h('div', { className: 'kb-ob-dock-s' }, T('auto.s', { name: a.name, when: kbObCronLabel(lang, a.cron) })),
+        return chat('first-auto', T('auto.t'), skillLine,
+          h('div', { className: 'kb-ob-dock-bub' }, h('b', null, T('auto.t')), ' ', T('auto.s', { name: a.name, when: kbObCronLabel(lang, a.cron) })),
           h('div', { className: 'kb-ob-dock-row' },
             btn(' kb-ob-dock-main', T('auto.yes'), yes, { disabled: phasePair[0] === 'busy', 'data-kb': 'first-auto-yes' }),
             btn('', T('auto.no'), done, { 'data-kb': 'first-auto-no' })))

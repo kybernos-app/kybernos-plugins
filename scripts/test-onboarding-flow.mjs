@@ -103,9 +103,17 @@ const run = async (opts = {}) => {
   const installs = () => calls.filter((c) => c.path === '/kybernos-skills/install' || c.path === '/kybernos/domain/skill' || c.path === 'kybers/create' || (c.path === '/kybernos/tasks' && c.body.action === 'create'))
   if (S.splash) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle() }
   await settle()
-  const field = async (id) => { await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
-  // The tools step comes after the goal whenever it has something to offer; the older sections pass it.
-  const goal = async (stay) => { await click($('button.kb-ob-goal')); if (stay !== true && S.history[S.history.length - 1] === 'apps') await click($('[data-ob-first="apps-next"]')) }
+  // With a model the description comes first (the mockup, 2026-12-04): « I'd rather pick from a list » shows the fields.
+  const list = async () => { if ($('.kb-ob-fields') === null && $('[data-ob-list]') !== null) await click($('[data-ob-list]')) }
+  const field = async (id) => { await list(); await click($('button.kb-ob-field[data-pack="' + id + '"], .kb-ob-fields [data-pack="' + id + '"]')) }
+  // Who it is for, one goal ticked, « Continue »; the tools and the notifications come after when they have something to offer, and the older sections pass them.
+  const goal = async (stay) => {
+    if ($('[data-ob-who="me"]') !== null) await click($('[data-ob-who="me"]'))
+    await click($('button.kb-ob-goal')); await click($('[data-ob-foot="goal-next"]'))
+    if (stay === true) return
+    if (S.history[S.history.length - 1] === 'apps') await click($('[data-ob-foot="apps-skip"], [data-ob-foot="apps-next"]:not([disabled])'))
+    if (S.history[S.history.length - 1] === 'notify') await click($('[data-ob-foot="notify-no"], [data-ob-foot="notify-next"]'))
+  }
   // The first request: the first idea put in the free field, then sent.
   const first = async () => { await click($('[data-ob-idea]')); await click($('[data-ob-first="send"]')) }
   // « Write my answer » with a model: a few sentences in the description box, then sent.
@@ -115,13 +123,14 @@ const run = async (opts = {}) => {
     box.dispatchEvent(new win.Event('input', { bubbles: true }))
     await click($('[data-ob-first="about-send"]')); await settle()
   }
-  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, field, goal, first, describe, looks, close: () => wizard.close() }
+  return { win, S, $, $$, text, T, click, byText, calls, navigations, installs, posted, sent, api, list, field, goal, first, describe, looks, close: () => wizard.close() }
 }
 
 /* ── 1. A first run signed in: no kit on screen, a free first request, the skills and team added at the send, never an automation ── */
 {
   const r = await run({ ready: 'cloud' })
   eq('someone already set up gets no splash and starts on the field', [r.S.splash, r.S.history], [false, ['field']])
+  await r.list()
   eq('ten fields of work are offered, read from the packs', r.$$('.kb-ob-fields [data-pack]').length, 10)
   eq('on the first step the phone Back is not the first run’s', r.$('.kb-ob').hasAttribute('data-kb-ob-back'), false)
   await r.field('edu')
@@ -167,7 +176,7 @@ const run = async (opts = {}) => {
   const r = await run({ emailCode: true, legal })
   const asked = []
   r.win.__KB_SIGNIN__ = { v: 1, open: (a) => { asked.push(a) } }
-  eq('the words of the first screen', [r.$('.kb-ob h1').textContent, r.$('.kb-ob-prose p').textContent], [r.T('hi.t'), r.T('hi.s.mail')])
+  eq('the words of the first screen', [r.$('.kb-ob-bub b').textContent, r.$('.kb-ob-bub span').textContent.trim()], [r.T('hi.t'), r.T('hi.s.mail')])
   eq('Google and Apple are drawn greyed « Soon »', [...r.$$('button[data-ob-soon]')].map((b) => [b.getAttribute('data-ob-soon'), b.disabled, b.textContent.includes(r.T('si.soon'))]), [['google', true, true], ['apple', true, true]])
   eq('one field, one button, the sentence of the documents with its links, and one small link', [r.$('input[data-ob-first="mail"]') !== null, r.byText(r.T('si.go')) !== undefined, r.$$('.kb-ob-terms a').map((a) => a.getAttribute('href')), r.byText(r.T('si.key')) !== undefined], [true, true, ['https://acme.test/terms', 'https://acme.test/privacy'], true])
   eq('no drawing beside it, and no « in your browser »', [r.$$('.kb-ob-scene').length, r.text().includes(r.T('si.browser'))], [0, false])
@@ -185,7 +194,9 @@ const run = async (opts = {}) => {
   eq('closed: back on the first screen, the address kept', [r.S.signing, r.$('input[data-ob-first="mail"]').value.trim()], [false, 'lea@example.test'])
   await send()
   asked[1].onDone({ ok: true, connected: true, state: { user: { email: 'lea@example.test' } }, models: { count: 3 } }); await settle(); await settle()
-  eq('signed in: the model is chosen and the first question comes', [r.S.model, r.S.conn, r.S.history], ['cloud', 'lea@example.test', ['signin', 'field']])
+  eq('signed in: the model is chosen and the account card says so, with the account (no way to a key without the models page)', [r.S.model, r.S.conn, r.S.history, r.$$('.kb-ob-ready').length, r.text().includes('lea@example.test'), r.text().includes(r.T('ready.key')), r.$('[data-ob-foot="later"]')], ['cloud', 'lea@example.test', ['signin'], 1, true, false, null])
+  await r.click(r.$('[data-ob-foot="signed-next"]'))
+  eq('« Continue » brings the first question', r.S.history, ['signin', 'field'])
   const browser = await run({ emailCode: true })
   const wants = []
   browser.win.__KB_SIGNIN__ = { v: 1, open: (a) => { wants.push(a) } }
@@ -256,12 +267,12 @@ const run = async (opts = {}) => {
   await settle()
   eq('without a model nothing asks the suggestion route; the packs\' keywords only offer a field', [none.calls.filter((c) => c.path === '/kybernos/onboarding/suggest').length, none.S.fieldAnswered, none.S.offer], [0, false, 'sante'])
   const slow = await run({ ready: 'cloud', suggest: { ok: false, error: 'timeout' } })
-  await slow.click(slow.byText(slow.T('field.own')))
+  if (slow.$('textarea[data-ob-first="aboutDraft"]') === null) await slow.click(slow.byText(slow.T('field.own')))
   eq('with a model, « Write my answer » asks for a description, not a few words', [slow.$('input[data-ob-first="fieldDraft"]'), slow.$('textarea[data-ob-first="aboutDraft"]') !== null, slow.text().includes(slow.T('desc.ask'))], [null, true, true])
   await slow.describe('Beekeeping')
   eq('model too slow: the general kit, and the person\'s words stay the label', [slow.S.field, slow.S.customField, slow.S.history[slow.S.history.length - 1]], ['general', 'Beekeeping', 'goal'])
   const yes = await run({ ready: 'cloud', suggest: { ok: true, field: 'edu', goals: [], task: null } })
-  await yes.click(yes.byText(yes.T('field.own')))
+  if (yes.$('textarea[data-ob-first="aboutDraft"]') === null) await yes.click(yes.byText(yes.T('field.own')))
   await yes.describe('Tutoring')
   eq('a suggested field is only offered: the person taps to accept it', [yes.S.fieldAnswered, yes.S.offer], [false, 'edu'])
 }
@@ -270,7 +281,7 @@ const run = async (opts = {}) => {
 {
   const words = 'I make solid wood furniture to order in Lyon and sell it on Etsy.'
   const r = await run({ ready: 'cloud', suggest: { ok: true, field: 'general', goals: [], task: 'Write a quote', summary: 'You make made-to-order wooden furniture and sell it online.', label: 'Furniture workshop' } })
-  await r.click(r.byText(r.T('field.own')))
+  if (r.$('textarea[data-ob-first="aboutDraft"]') === null) await r.click(r.byText(r.T('field.own')))
   await r.describe(words)
   eq('the description is sent once, as the person wrote it', r.calls.filter((c) => c.path === '/kybernos/onboarding/suggest').map((c) => c.body.about), [words])
   eq('Kaby says back what it understood and asks, nothing picked yet', [r.text().includes('You make made-to-order wooden furniture'), r.text().includes(r.T('desc.right')), r.S.fieldAnswered], [true, true, false])
@@ -280,7 +291,7 @@ const run = async (opts = {}) => {
   await r.click(r.$('[data-ob-first="about-yes"]'))
   eq('« Yes, that’s it » picks the field with the short name Kaby gave it', [r.S.field, r.S.customField, r.S.history[r.S.history.length - 1]], ['general', 'Furniture workshop', 'goal'])
   const back = await run({ ready: 'cloud' })
-  await back.click(back.byText(back.T('field.own')))
+  if (back.$('textarea[data-ob-first="aboutDraft"]') === null) await back.click(back.byText(back.T('field.own')))
   await back.click(back.byText(back.T('desc.list')))
   eq('« I’d rather pick from a list » brings the fields back', back.$$('.kb-ob-fields [data-pack]').length, 10)
 }
@@ -310,7 +321,9 @@ const run = async (opts = {}) => {
   eq('nothing found: Kaby says so and asks', none.text().includes(none.T('look.none', { domain: 'acme.io' })), true)
   const off = await run({ ready: 'cloud', accountEmail: 'elon@tesla.com' })
   await settle(); await settle()
-  eq('no model to read it: the fields, as before', off.$$('.kb-ob-fields [data-pack]').length, 10)
+  eq('nothing to read it with: the description first, as for a personal mailbox', off.$('textarea[data-ob-first="aboutDraft"]') !== null, true)
+  await off.list()
+  eq('and the fields one tap away', off.$$('.kb-ob-fields [data-pack]').length, 10)
   const mute = await run({ accountEmail: 'elon@tesla.com' })
   eq('nothing is looked up before there is a model', mute.calls.filter((c) => c.path === '/kybernos/onboarding/lookup').length, 0)
 }
@@ -353,11 +366,17 @@ const run = async (opts = {}) => {
 {
   const r = await run({ ready: 'cloud' })
   eq('the question about the field draws one « Not now », at the foot, and no Back', [r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('foot.later')).map((b) => b.getAttribute('data-ob-foot')), r.$('[data-ob-foot="back"]'), r.$$('button').filter((b) => (b.textContent || '').trim() === r.T('skip')).length], [['later'], null, 0])
-  eq('the dots say where the person is', r.$('.kb-ob-progress').getAttribute('aria-label'), r.T('dots', { n: '1', all: '3' }))
+  eq('the dots say where the person is: five steps, the questions about the person the second', [r.$('.kb-ob-progress').getAttribute('aria-label'), r.$$('.kb-ob-progress i').length], [r.T('dots', { n: '2', all: '5' }), 5])
   await r.field('edu')
   eq('on the goal, the dots move on', [r.$$('.kb-ob-progress i.kb-ob-done').length, r.$$('.kb-ob-progress i.kb-ob-now').length], [1, 1])
   await r.click(r.$('[data-ob-who="team"]'))
-  eq('« For my team » is a tap that says how a team works, and asks nothing more', [r.S.audience, r.$('[data-ob-who="team"]').getAttribute('aria-pressed'), r.text().includes(r.T('who.team.s')), r.S.history[r.S.history.length - 1]], ['team', 'true', true, 'goal'])
+  eq('« For my team » is the person\'s reply; Kaby says how a team works, then asks for the goals', [r.S.audience, r.$('.kb-ob-out .kb-ob-reply').textContent, r.text().includes(r.T('who.team.s')), r.S.history[r.S.history.length - 1], r.$$('button.kb-ob-goal').length > 0], ['team', r.T('who.team'), true, 'goal', true])
+  eq('« Continue » waits for a goal ticked', r.$('[data-ob-foot="goal-next"]').disabled, true)
+  await r.click(r.$('button.kb-ob-goal'))
+  await r.click(r.$$('button.kb-ob-goal')[1])
+  eq('goals are ticked as many as wanted', [r.$$('button.kb-ob-goal[aria-pressed="true"]').length, r.S.goals.length, r.$('[data-ob-foot="goal-next"]').disabled], [2, 2, false])
+  await r.click(r.$('button.kb-ob-goal'))
+  eq('and unticked', r.S.goals.length, 1)
   await r.click(r.$('[data-ob-foot="back"]'))
   eq('Back goes to the previous question', [r.S.history[r.S.history.length - 1], r.$('.kb-ob-fields') !== null], ['field', true])
   await r.field('edu'); await r.goal(); await r.first(); await settle(); await settle()
@@ -365,12 +384,12 @@ const run = async (opts = {}) => {
   eq('the answer is saved with the run, and the field\'s memory says it', [saved.audience, r.calls.filter((c) => c.path === '/kybernos-cloud/memory/add').some((c) => JSON.stringify(c.body).includes(r.T('mem.team')))], ['team', true])
 }
 
-/* ── 9c. Your tools: mail and calendar through the account, another provider's key, notifications ── */
+/* ── 9c. Your tools: e-mail, calendar and the field's apps through the account, then « Shall I tell you? » on a step of its own ── */
 {
   const ok = (x) => ({ ok: true, offered: true, connected: true, ...x })
   let status = 'pending'
   const apps = {
-    catalogue: ok({ apps: [{ slug: 'gmail', name: 'Gmail', logo: true }, { slug: 'slack', name: 'Slack' }, { slug: 'googlecalendar', name: 'Google Calendar' }, { slug: 'outlook', name: 'Outlook', needsApiKey: true }] }),
+    catalogue: ok({ apps: [{ slug: 'gmail', name: 'Gmail', logo: true }, { slug: 'slack', name: 'Slack' }, { slug: 'googlecalendar', name: 'Google Calendar' }, { slug: 'calendly', name: 'Calendly' }, { slug: 'notion', name: 'Notion' }, { slug: 'outlook', name: 'Outlook', needsApiKey: true }] }),
     mine: ok({ connections: [{ id: 'c0', toolkit: 'googlecalendar', status: 'active' }], entitled: true }),
     link: (b) => ok({ connection: { id: 'c1', status: 'pending' }, redirectUrl: 'https://connect.example/' + b.toolkit }),
     item: () => ok({ connection: { id: 'c1', status } }),
@@ -378,37 +397,41 @@ const run = async (opts = {}) => {
   const r = await run({ ready: 'cloud', apps })
   const opened = []
   r.win.open = (url) => { opened.push(url); return null }
-  const saved = []
-  r.win.__KB_MODELS__ = { saveKey: async (provider, key) => { saved.push([provider, key]); return { ok: true } } }
   let asked = 0
   r.win.Notification = function () {}
   r.win.Notification.permission = 'default'
   r.win.Notification.requestPermission = async () => { asked++; return 'granted' }
   await r.field('edu'); await r.goal(true)
-  eq('after the goal, Kaby offers the tools: mail and calendar the server lists, in that order, none that needs a key typed here', [r.S.history[r.S.history.length - 1], r.$$('[data-ob-app]').map((c) => c.getAttribute('data-ob-app'))], ['apps', ['gmail', 'googlecalendar']])
+  eq('after the goal, Kaby offers the tools: e-mail, calendar, then the field\'s own apps the server lists; none that needs a key typed here', [r.S.history[r.S.history.length - 1], r.$$('[data-ob-app]').map((c) => c.getAttribute('data-ob-app')), r.$$('.kb-ob-sub').length], ['apps', ['gmail', 'googlecalendar', 'calendly', 'notion'], 3])
+  eq('mail and calendar say what they are for', r.$('[data-ob-app="gmail"] small').textContent, r.T('apps.sub.gmail'))
   eq('one already connected says so', r.$('[data-ob-app="googlecalendar"]').getAttribute('data-state'), 'active')
   eq('a logo is the machine\'s own address', r.$('[data-ob-app="gmail"] img').getAttribute('src'), '/kybernos-cloud/connections/logo?slug=gmail')
-  eq('it is a step of its own among the dots', r.$$('.kb-ob-progress i').length, 4)
+  eq('it is a step of its own among the dots', [r.$$('.kb-ob-progress i').length, r.$$('.kb-ob-progress i.kb-ob-now').length, r.$$('.kb-ob-progress i.kb-ob-done').length], [5, 1, 2])
+  eq('no key and no notification on this step: they have their own places', [r.$$('[data-ob-addkey]').length, r.$$('[data-ob-notify]').length], [0, 0])
+  eq('one app connected: the foot says « Continue (1) » and no « without apps »', [r.$('[data-ob-foot="apps-next"]').textContent, r.$('[data-ob-foot="apps-skip"]')], [r.T('apps.n', { n: '1' }), null])
   await r.click(r.$('[data-ob-connect="gmail"]'))
   eq('« Connect » starts it at the server and opens the page it names', [r.calls.filter((c) => c.path === '/kybernos-cloud/connections/link').map((c) => c.body), opened, r.$('[data-ob-app="gmail"]').getAttribute('data-state')], [[{ toolkit: 'gmail' }], ['https://connect.example/gmail'], 'pending'])
   status = 'active'
   await new Promise((resolve) => setTimeout(resolve, 5100)); await settle()
-  eq('and it says « Connected » once the server does', r.$('[data-ob-app="gmail"]').getAttribute('data-state'), 'active')
-  await r.click(r.$('[data-ob-addkey]'))
-  eq('another provider\'s key opens the key page', r.S.view, 'key')
-  const input = r.$('input[data-ob-first="key"]')
-  input.value = 'sk-' + 'a'.repeat(40)
-  input.dispatchEvent(new r.win.Event('input', { bubbles: true }))
-  await settle()
-  r.$('form.kb-ob-inline').dispatchEvent(new r.win.Event('submit', { bubbles: true, cancelable: true }))
-  await settle(); await settle(); await settle()
-  eq('a key added here is saved and the step comes back, the default model untouched', [saved.length, r.S.view, r.S.history[r.S.history.length - 1], r.calls.filter((c) => c.path === '/kybernos/model/auto').length, r.S.keysAdded.length], [1, null, 'apps', 0, 1])
+  eq('and it says « Connected » once the server does', [r.$('[data-ob-app="gmail"]').getAttribute('data-state'), r.$('[data-ob-foot="apps-next"]').textContent], ['active', r.T('apps.n', { n: '2' })])
+  await r.click(r.$('[data-ob-foot="apps-next"]'))
+  eq('« Continue » goes to the notifications, with what was connected kept as the answer', [r.S.history[r.S.history.length - 1], r.S.appsAnswered, r.$$('.kb-ob-notif').length], ['notify', true, 1])
+  eq('the notifications are asked from the foot, nothing before the tap', [asked, r.$('[data-ob-foot="notify-no"]') !== null], [0, true])
   await r.click(r.$('[data-ob-notify]'))
-  eq('notifications are asked of the browser only at the tap', [asked, r.text().includes(r.T('apps.notify.ok'))], [1, true])
-  await r.click(r.$('[data-ob-first="apps-next"]'))
-  eq('« Continue » goes to the first request, with what was connected as the answer', [r.S.history[r.S.history.length - 1], r.$('[data-turn="apps"] .kb-ob-reply').textContent.startsWith('Gmail, Google Calendar')], ['kit', true])
+  eq('the browser is asked at the tap, and the step says so', [asked, r.text().includes(r.T('apps.notify.ok')), r.$('[data-ob-foot="notify-next"]') !== null], [1, true, true])
+  await r.click(r.$('[data-ob-foot="notify-next"]'))
+  eq('« Continue » goes to the first request', r.S.history[r.S.history.length - 1], 'kit')
   await r.click(r.$('[data-ob-foot="back"]'))
-  eq('Back from the first request is the tools step again', r.S.history[r.S.history.length - 1], 'apps')
+  eq('Back from the first request is the notifications step again', r.S.history[r.S.history.length - 1], 'notify')
+  await r.click(r.$('[data-ob-foot="back"]'))
+  eq('and Back again the tools', r.S.history[r.S.history.length - 1], 'apps')
+}
+{
+  const r = await run({ ready: 'cloud', apps: { catalogue: { ok: true, offered: true, connected: true, apps: [{ slug: 'gmail', name: 'Gmail' }] }, mine: { ok: true, offered: true, connected: true, connections: [], entitled: true } } })
+  await r.field('edu'); await r.goal(true)
+  eq('nothing connected: « Continue without apps » beside a « Continue » that waits', [r.$('[data-ob-foot="apps-skip"]').textContent, r.$('[data-ob-foot="apps-next"]').disabled], [r.T('apps.none'), true])
+  await r.click(r.$('[data-ob-foot="apps-skip"]'))
+  eq('« Continue without apps » goes on', r.S.history[r.S.history.length - 1], 'kit')
 }
 {
   const r = await run({ ready: 'cloud', apps: { catalogue: { ok: true, offered: true, connected: true, apps: [{ slug: 'gmail', name: 'Gmail' }] }, mine: { ok: true, offered: true, connected: true, connections: [], entitled: false } } })
@@ -444,14 +467,17 @@ const run = async (opts = {}) => {
 /* ── 11. The first question: one photograph a field, all on one screen ── */
 {
   const r = await run({ ready: 'cloud' })
+  await r.list()
   const cards = r.$$('.kb-ob-fields button.kb-ob-field')
   eq('each field is a photograph of its theme; « Something else » shows the one of Assistant', cards.map((c) => c.querySelector('img').getAttribute('src')), PACKS.map((p) => '/kybernos-theme/covers/' + (p.id === 'general' ? 'assistant' : p.id) + '.jpg'))
   eq('with its name and one line, and no drawing beside or above them', [cards.every((c) => c.querySelector('b').textContent !== '' && c.querySelector('small').textContent !== ''), r.$$('.kb-ob-scene').length, r.$('.kb-ob').getAttribute('data-step')], [true, 0, 'field'])
-  eq('the words of the screen', [r.$('.kb-ob h1').textContent, r.$('.kb-ob-prose p').textContent, r.byText('Write my answer') !== undefined, r.$('.kb-ob-field[data-pack="general"] small').textContent], ['What do you do?', 'Choose your theme. You can change it any time.', true, 'The basic theme'])
+  const said = r.$$('.kb-ob-turn[data-turn="field"] > .kb-ob-says .kb-ob-bub')
+  eq('Kaby first says why it asks, in its own bubble', [said.length, said[0].textContent], [2, r.T('about.hi') + ' ' + r.T('about.hi.s')])
+  eq('the words of the screen', [said[1].querySelector('b').textContent, said[1].querySelector('span').textContent.trim(), r.byText('Write my answer') !== undefined, r.$('.kb-ob-field[data-pack="general"] small').textContent], ['What do you do?', 'Choose your theme. You can change it any time.', true, 'The basic theme'])
   cards[0].querySelector('img').dispatchEvent(new r.win.Event('error'))
   eq('a picture that cannot be loaded leaves the drawing of the field', [cards[0].querySelector('img'), cards[0].querySelector('.kb-ob-shot svg') !== null], [null, true])
   await r.field('edu')
-  eq('further on the drawing is back', [r.$$('.kb-ob-scene').length > 0, r.$('.kb-ob').getAttribute('data-step')], [true, 'goal'])
+  eq('further on there is no drawing either', [r.$$('.kb-ob-scene, .kb-ob-side, .kb-ob-hero').length, r.$('.kb-ob').getAttribute('data-step')], [0, 'goal'])
 }
 
 /* ── 12. The answer is taken as a theme where that keeps the page ── */
