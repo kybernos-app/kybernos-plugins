@@ -29,7 +29,7 @@ const NAV = {
   plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI provider and models', 'agent-presets': 'Agent presets', voice: 'Voice',
   'kybernos-slash': 'Commands', 'kybernos-ollama': 'Ollama local models', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
-  'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kaby Connect',
+  'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kaby Connect',
   'kybernos-local': 'Kybernos',
   // The account's two pages (kybernos-cloud).
   'kybernos-my-account': 'My account', 'kybernos-referral': 'Referral',

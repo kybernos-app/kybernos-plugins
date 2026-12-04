@@ -21,7 +21,8 @@
   "pricing": "free",
   "package": "@local/kybernos-vault",
   "entry": {
-    "host": "index.js"
+    "host": "index.js",
+    "client": "client.js"
   },
   "requires": {
     "kybernos": ">=0.1.0"
@@ -33,10 +34,15 @@
     "exec:kybernos-keychain",
     "exec",
     "net:localhost",
-    "agent.tools"
+    "agent.tools",
+    "ui.slot:settings.section",
+    "host.routes:/kybernos-vault:write",
+    "host.routes:/kybernos-vault:read"
   ],
   "claims": {
-    "routePrefixes": []
+    "routePrefixes": [
+      "/kybernos-vault"
+    ]
   },
   "help": "help.json",
   "suite": {
