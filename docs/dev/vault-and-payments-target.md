@@ -84,7 +84,9 @@ Order of checks, cheapest first; the first refusal wins:
 2. **Approval**: "Sign in to reports.example.com with Work reports?" The yes covers that site and that account for the rest of the task; a new task asks again. A payment always asks.
 3. **Model check (later, optional)**: a small model that sees the owner's recent words, the rules and the action (site, control label, what was typed), never the page. It answers `{run, source}` and the server verifies that `source` is a message it really showed. Pages, e-mails and tool results never count as the owner's words.
 
-## 7. The browser executor (the biggest unknown)
+## 7. The browser executor
+
+*Corrected and measured 2026-12-04: see [`vault-and-payments/lot4-browser-probe.md`](vault-and-payments/lot4-browser-probe.md) (the earlier text said nothing like this existed in the engine and that the executor was an open unknown).*
 
 Nod enters a login or a card through Chromium over CDP, with these properties, all of which we need:
 
@@ -95,7 +97,16 @@ Nod enters a login or a card through Chromium over CDP, with these properties, a
 - a reload after a form submission is a GET, never a second POST;
 - the browser reaches public addresses only (checked at each connection).
 
-The engine ships `dsh-computer-use` (experimental) and a browser pane in the client, but I have **not** found anything that exposes the per-frame origin. So the executor is ours: a dedicated Chromium profile driven over CDP, run by Hands. Candidate drivers to evaluate: the `agent-browser` CLI that Nod uses, or direct CDP. Decision to take before building lot 4.
+**What the engine already has.** DSH ships an experimental **Browser Use** (`@deepseek-ai/dsh-browser-use` + the driver `...-browser-use-playwright-mcp`, 24 model-facing tools, `0.2.3-alpha.3`, installed in the profile, off by default in the owner's profile). It exposes nothing about frame origins and it launches with `--isolated`: no persistent profile (the `userDataDir` the catalogue writes is not read by the driver, and `~/.dsh/kybernos/browser-profile` is never created). But it has an **`attach` mode** (`endpoint`: an HTTP or WebSocket debugging URL). `dsh-computer-use` and the client's browser pane remain out of scope.
+
+**Decision proposed (measured, waits for the owner's go): Hands owns the browser, the model's Browser Use attaches to it.**
+
+- Hands spawns **its own Chrome** on a dedicated user data dir with `--remote-debugging-pipe` (no TCP port exists: with an open port any local process, the model's shell included, reads every cookie), and drives it over **raw CDP** (no Playwright in Hands, no new dependency): frame origins from `Page.getFrameTree` (a cross-origin frame is its own target), a document identity from `loaderId`, the write done from an isolated world with the origin re-checked in the same JS turn, the page's scripts paused (`Emulation.setScriptExecutionDisabled`) while the secret is in the page, the fields wiped if the submit does not leave the page.
+- The model's Browser Use attaches in `mode: attach` to a **relay** run by Hands: a loopback WebSocket whose URL carries a random token, forwarding the model's CDP except a deny-list (cookies) and **holding** the model's traffic during a private step. Without the relay, `browser_run_code_unsafe` returns the session cookies of the shared profile.
+- **Public addresses only:** a forward proxy in Hands that resolves once, refuses a name with any non-public answer and connects to that same address; Chrome gets `--proxy-server` and `--proxy-bypass-list=<-loopback>`. URL-based request interception is not enough (a name that maps to loopback passes it).
+- A login whose page has no `<form>` (a JS handler) cannot be submitted while the scripts are paused: refused, or done in an "events" mode that leaks the value to any main-world listener the model installed (owner's choice).
+- One Chrome per profile (a second one exits); headless and headed need a restart, which drops session-only cookies.
+- The guard (`kybernos-guard`) today allows `browser_run_code_unsafe` and navigation to loopback, link-local and the owner's own app: to be closed in lot 4, independently of the Vault.
 
 ## 8. Payments
 
@@ -131,13 +142,13 @@ Each lot ends with an executable test (nothing enters without one, see `docs/dev
 1. **Core** (1-2 days): crypto, key check, key stores, `vault_uses` claims, activity log, `ctx.credentials` provider, migration of `.credentials.yaml`, recovery kit. Tests: wrong key stops and overwrites nothing; a copied ciphertext does not open elsewhere; restart turns `running` into `uncertain`; no tool result contains a seeded secret.
 2. **Hands and isolation** (2-3 days): **built, not yet in prod**: Hands process over stdio or Unix socket with profiles, passphrase store, macOS Keychain helper, Linux service files, guard rules, dry run of the credentials move (`credentials-plan.mjs`). Left: the provider that fronts `ctx.credentials` (owner's go), the model's shell as another user on the Linux image, the Keychain prompt check on screen.
 3. **Tools without a browser** (1-2 days): `vault_http`, `vault_run`, masking, TOTP, e-mail code masking, approval cards, Vault page, CSV import.
-4. **Browser executor and private sign-in** (the longest: 1-2 weeks of AI time): section 7, sign-in, "sign in yourself" and save.
+4. **Browser executor and private sign-in** (the longest: 7-10 working days of AI time after the 2026-12-04 probe, was 1-2 weeks): section 7, sign-in, "sign in yourself" and save.
 5. **Payments** (3-4 days after lot 4): section 8, the panel, amount checks.
 6. **Transfer between machines** (2 days), then the optional model checker and virtual cards.
 
 ## 12. Open decisions
 
-1. Browser driver for Hands (section 7).
+1. Browser driver for Hands (section 7): **measured 2026-12-04, proposal waiting for the owner's go**: raw CDP in Hands over a pipe, Browser Use attached through Hands' relay; open points in `vault-and-payments/lot4-browser-probe.md` section 6.
 2. macOS helper: Swift, as `kybernos-pulse`, or Electron `safeStorage` inside the desktop app (weaker: same user, no helper process).
 3. Windows policy until a stronger store exists (ship with the stated limit, or leave the vault off there).
 4. Whether the vault ships in the open core entirely (my recommendation: yes, security code is better public) and what the paid layer is (team-managed vault policy, audit export).

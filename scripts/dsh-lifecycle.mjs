@@ -35,7 +35,7 @@ import { depsReelles as depsOuverture, ouvrir as ouvrirKybernos } from './kybern
 import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
   photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
-  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil
+  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
 // authority on what was delivered (see scripts/paquet.mjs).
@@ -556,9 +556,6 @@ const direLiensReprise = () => {
 // What a failing boot looks like in DSH's output. A line that matches is a failure of THIS boot; whether it is the suite's doing is decided
 // by comparing with the same check made before anything was written (`avant`): a warning that was already there (a third-party plugin,
 // a provider registered twice: the owner's own profile prints one at every start) is not ours and must not roll an install back.
-const MOTIF_ECHEC_BOOT = /did not activate|startup failed|Error:/i
-const lignesEnEchec = (sortie) => [...new Set(String(sortie).split('\n').map((l) => l.trim()).filter((l) => l !== '' && MOTIF_ECHEC_BOOT.test(l)))]
-
 async function verifierBoot (url, { avant = null } = {}) {
   if (url !== null && url !== undefined) {
     const r = await execReel(['node', join(ICI, 'boot-check.mjs')], process.env)
@@ -606,7 +603,7 @@ async function verifierBoot (url, { avant = null } = {}) {
   await Promise.race([mort, attendre(5000)])
   const s = String(sortie)
   const echecs = lignesEnEchec(s)
-  const nouveaux = avant === null ? echecs : echecs.filter((l) => !avant.has(l))
+  const nouveaux = echecsNouveaux(echecs, avant)
   const ko = nouveaux.length > 0
   return { ok: !ko, sortie: s, code: ko ? 1 : 0, echecs, nouveaux }
 }

@@ -561,7 +561,7 @@
         "tier": 2,
         "obligatoire": false,
         "defaut": "inactif",
-        "role": "local vault core (lot 1): logins, API keys and cards sealed on this computer with a key check and a recovery kit, a one-use ledger for private operations, and an activity log; no screen, route or tool yet",
+        "role": "local vault: logins, API keys and cards sealed on this computer and never shown to the assistant, with a Vault page in Settings, tools that use a secret without reading it (vault_list, vault_http, vault_run), import and export, a key check with a recovery kit, a one-use ledger for private operations, and an activity log",
         "poids_ko": 30,
         "lib_vendor": null
       },

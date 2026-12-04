@@ -697,3 +697,26 @@ export function basculerFonction ({ brut, id, actif }) {
     ...(developpement.length > 0 ? { developpement } : {})
   }
 }
+
+// ── boot check: which failure lines are OURS ───────────────────────────────
+// What a failing boot looks like in DSH's output. A line that matches is a failure of THIS boot; whether it is the suite's doing is
+// decided by comparing with the same check made before anything was written (`avant`): a warning that was already there (a third-party
+// plugin, a provider registered twice: the owner's own profile prints one at every start) is not ours and must not roll an install back.
+export const MOTIF_ECHEC_BOOT = /did not activate|startup failed|Error:/i
+// « dsh: warning: 3 entries did not activate »: the summary carries a COUNT, so its text changes when fewer entries fail.
+const RESUME_ENTREES = /(\d+)\s+entr(?:y|ies) did not activate/i
+
+export const lignesEnEchec = (sortie) => [...new Set(String(sortie).split('\n').map((l) => l.trim()).filter((l) => l !== '' && MOTIF_ECHEC_BOOT.test(l)))]
+
+/** The failure lines that were not there before. A summary line (« N entries did not activate ») is new only when N is HIGHER than
+ *  before, not when its text differs: measured on 2026-12-04 on the owner's profile, an update that fixed two of three entries made it
+ *  read « 1 entry did not activate », a « new » line, and the whole install was rolled back (the Vault bundle was not involved). */
+export function echecsNouveaux (echecs, avant) {
+  if (avant === null || avant === undefined) return echecs
+  const compte = (lignes) => [...lignes].reduce((t, l) => { const m = RESUME_ENTREES.exec(l); return m === null ? t : t + Number(m[1]) }, 0)
+  const avantResume = compte(avant)
+  return echecs.filter((l) => {
+    const m = RESUME_ENTREES.exec(l)
+    return m === null ? !avant.has(l) : Number(m[1]) > avantResume
+  })
+}

@@ -17,7 +17,7 @@ import {
   lireCompat, testerCompatibilite, testerNoeud, plageDeNoeud, noeudRepond, comparerVersions, inspecterFraicheur, versionDuGlobal, etatDoctor, planUpgrade,
   photographier, restaurerPhoto, photoLaPlusRecente, journaliser, lireJournal,
   alignerPins, alignerLiens, retirerRangeesPatch, verifierBundles, ecrireLisezMoi,
-  DEPUIS_VERS, motifDeRetrait, migrerProfil
+  DEPUIS_VERS, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
 } from './lifecycle-engine.mjs'
 
 let ko = 0
@@ -571,6 +571,23 @@ ok('le cache de racine tombe quand le moteur change', /RACINE_CACHE = null[\s\S]
   const autre = "- insert:\n    - id: codex\n      name: '@someone/else'\n"
   const d = profil('rows-d', autre)
   ok('migrerProfil: a row called "codex" that loads something else is not ours', migrerProfil({ fs: fsDur, profilDir: d, cible: '0.2.3-alpha.3' }).renommes.length === 0 && lire(d) === autre)
+}
+
+// ── boot check: a summary line with a smaller count is not a new failure ──
+{
+  const resume = (n) => `dsh: warning: ${n} ${n === 1 ? 'entry' : 'entries'} did not activate`
+  const detail = ['computer-use (@deepseek-ai/dsh-computer-use): Error: service "computerUse" has been registered at <ComputerUseRegistry>',
+    'codex (@deepseek-ai/dsh-subagent-codex): SubagentError: a subagent provider named "codex" is already registered']
+  const avant = new Set(lignesEnEchec([resume(3), ...detail, 'all good'].join('\n')))
+  ok('boot check: lignesEnEchec keeps the failure lines only', avant.size === 3 && !avant.has('all good'))
+  ok('boot check: 3 entries before, 1 after (same detail line): nothing new', echecsNouveaux(lignesEnEchec([resume(1), detail[0]].join('\n')), avant).length === 0)
+  ok('boot check: same count: nothing new', echecsNouveaux(lignesEnEchec([resume(3), ...detail].join('\n')), avant).length === 0)
+  const plus = echecsNouveaux(lignesEnEchec([resume(4), ...detail].join('\n')), avant)
+  ok('boot check: 3 before, 4 after: the summary is blamed', plus.length === 1 && plus[0] === resume(4), JSON.stringify(plus))
+  const autre = 'kybernos-vault (@local/kybernos-vault): Error: boom'
+  ok('boot check: a new detail line is blamed even when the count went down', echecsNouveaux(lignesEnEchec([resume(1), autre].join('\n')), avant).join() === autre)
+  ok('boot check: no reference start (null): everything is blamed', echecsNouveaux(lignesEnEchec(resume(1)), null).length === 1)
+  ok('boot check: nothing before, one entry after: blamed', echecsNouveaux(lignesEnEchec(resume(1)), new Set()).length === 1)
 }
 
 console.log(ko === 0 ? `\nMOTEUR DE CYCLE DE VIE — ${n} assertions, 0 échec` : `\n✗ ${ko} échec(s) sur ${n}`)

@@ -1,0 +1,71 @@
+# Publishes the cloud computer's image after every change of `dev`, and points the development server at it, so that a computer
+# there is moved onto it the next time it goes to sleep (or at once by « Update my cloud computer »). Until 2026-12-04 nothing did:
+# the development server offered an image of 2026-11-21 for two weeks.
+#
+# Runs where `dev` is pushed (the private backup; the public repository has no dev branch). It needs two repository secrets:
+#   FLY_REGISTRY_TOKEN  an organisation token of the organisation that holds the computers (pushes to its registry)
+#   FLY_DEV_TOKEN       a deploy token of the development server app (sets its COMPUTERS_FLY_IMAGE, which restarts it)
+# Without them it builds nothing and says so. One run at a time: a newer push cancels the run in progress (only the newest matters).
+name: computer-image
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+concurrency:
+  group: computer-image
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  REGISTRY_APP: kb-img-d3a2e2cfab
+  SERVER_APP: kybernos-dev-server
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Secrets present
+        id: gate
+        env:
+          REG: ${{ secrets.FLY_REGISTRY_TOKEN }}
+          DEV: ${{ secrets.FLY_DEV_TOKEN }}
+        run: |
+          if [ -z "$REG" ] || [ -z "$DEV" ]; then
+            echo "SKIPPED: FLY_REGISTRY_TOKEN or FLY_DEV_TOKEN is not set: no image is published" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.gate.outputs.go == '1'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.gate.outputs.go == '1'
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+        if: steps.gate.outputs.go == '1'
+      - name: Build and push
+        if: steps.gate.outputs.go == '1'
+        env:
+          FLY_REGISTRY_TOKEN: ${{ secrets.FLY_REGISTRY_TOKEN }}
+        run: |
+          tag="dev-$(git rev-parse --short=8 HEAD)"
+          ref="registry.fly.io/$REGISTRY_APP:$tag"
+          echo "REF=$ref" >> "$GITHUB_ENV"
+          # The plugins come from this commit (KB_LOCAL), never from a release tag: the same as a test image built by hand.
+          src="$RUNNER_TEMP/kbsrc"; mkdir -p "$src"; git archive HEAD | tar -x -C "$src"
+          printf '%s' "$FLY_REGISTRY_TOKEN" | docker login registry.fly.io -u x --password-stdin >/dev/null
+          # The base is pushed too: the builder runs in a container of its own and cannot read an image loaded into the runner's daemon.
+          base="registry.fly.io/$REGISTRY_APP:base-$tag"
+          docker buildx build --platform linux/amd64 --push --build-context kbsrc="$src" --build-arg KB_LOCAL=1 \
+            --cache-from type=gha,scope=computer-base --cache-to type=gha,mode=max,scope=computer-base \
+            -t "$base" packages/kybernos-gate/docker
+          docker buildx build --platform linux/amd64 --push -f services/computer-image/Dockerfile \
+            --build-arg BASE="$base" --build-arg VERSION="$tag" -t "$ref" .
+          docker logout registry.fly.io >/dev/null
+          echo "pushed $ref" >> "$GITHUB_STEP_SUMMARY"
+      - name: Point the development server at it
+        if: steps.gate.outputs.go == '1'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_DEV_TOKEN }}
+        run: |
+          flyctl secrets set -a "$SERVER_APP" "COMPUTERS_FLY_IMAGE=$REF" >/dev/null
+          echo "$SERVER_APP now offers $REF" >> "$GITHUB_STEP_SUMMARY"
