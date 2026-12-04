@@ -18,7 +18,8 @@ Object.defineProperty(HTMLInputElement.prototype, 'value', { configurable: true,
 const page = (title, body) => `<!doctype html><meta charset=utf-8><title>${title}</title>${body}`
 const readBody = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c }); req.on('end', () => ok(b)) })
 
-export async function startFixtures () {
+/** `ports`: `{ a, b }` to listen on fixed ports (the live check needs them before the sandbox starts, to allow them); default: any free port. */
+export async function startFixtures (ports = {}) {
   const stats = { postsA: [], postsB: [], getsA: [], getsB: 0, reloadPosts: 0, cookiesSeen: [] }
   const cookieOf = (req, n) => { const m = (req.headers.cookie || '').split(/;\s*/).map((x) => x.split('=')).find((x) => x[0] === n); return m ? m[1] : null }
   let pa = 0
@@ -84,9 +85,9 @@ export async function startFixtures () {
     if (u.pathname === '/fake-login') return res.end(page('Fake login B', `<form id=f method=post action=/fake><input id=user name=user><input id=pw name=pw type=password><button id=go>Sign in</button></form>${SPY}`))
     res.end(page('B', 'b'))
   })
-  await new Promise((ok) => B.listen(0, '127.0.0.1', ok))
+  await new Promise((ok) => B.listen(ports.b ?? 0, '127.0.0.1', ok))
   pb = B.address().port
-  await new Promise((ok) => A.listen(0, '127.0.0.1', ok))
+  await new Promise((ok) => A.listen(ports.a ?? 0, '127.0.0.1', ok))
   pa = A.address().port
   return {
     a: `http://127.0.0.1:${pa}`, b: `http://localhost:${pb}`, pa, pb, stats,
