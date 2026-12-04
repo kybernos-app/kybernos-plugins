@@ -432,7 +432,7 @@ export function assetsToolDefinitions (options = {}) {
     },
     {
       name: 'kaby_assets_set_spokesperson',
-      description: 'Set what a workspace phone number says when it answers (`greeting`, one line, at most 300 characters) and what its phone assistant knows about the business to answer callers (`brief`, at most 4000 characters: what the business does, hours, prices, what to say or not). Both are replaced: send the full new text of each, null to clear one. The greeting should say the assistant is a virtual assistant (e.g. "Bonjour, ici l\'assistante virtuelle de …"). Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: nothing changes until the user taps Allow.',
+      description: 'Set what a workspace phone number says when it answers (`greeting`, one line, at most 300 characters) and what its phone assistant knows about the business to answer callers (`brief`, at most 4000 characters: what the business does, hours, prices, what to say or not). Both are replaced: send the full new text of each, null to clear one. The greeting should say the assistant is a virtual assistant of the user or business, in the language callers speak. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: nothing changes until the user taps Allow.',
       parameters: {
         type: 'object',
         required: ['greeting', 'brief'],
