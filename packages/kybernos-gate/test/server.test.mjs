@@ -11,6 +11,7 @@ import { loadConfig } from '../core/config.mjs'
 import { createGate } from '../core/server.mjs'
 import { createLimiter } from '../core/limiter.mjs'
 import { pageKey } from '../core/page-link.mjs'
+import { signSession } from '../core/session.mjs'
 
 const PASSWORD = 'correct horse battery'
 const CHEAP = { N: 1024, r: 8, p: 1 }
@@ -384,6 +385,49 @@ test('Secure is set only when the proxy says https and is trusted', async () => 
   const b = await post(plain.port, loginBody('kybernos', PASSWORD), { 'x-forwarded-proto': 'https' })
   assert.ok([].concat(b.headers['set-cookie']).every((c) => !/Secure/.test(c)), 'an untrusted header cannot flip the flag')
   await trusted.gate.close(); await plain.gate.close()
+})
+
+test('over HTTPS the gate cookie is __Host- prefixed, the old name is deleted and never read', async () => {
+  const { gate, port, config } = await startGate({ KYBERNOS_GATE_TRUST_PROXY: '1' })
+  const https = { 'x-forwarded-proto': 'https', 'x-forwarded-host': `127.0.0.1:${port}` }
+  const r = await post(port, loginBody('kybernos', PASSWORD), https)
+  assert.equal(r.status, 200)
+  const set = [].concat(r.headers['set-cookie'])
+  const host = set.find((c) => c.startsWith('__Host-kybernos_gate='))
+  assert.ok(host, 'the __Host- cookie is set')
+  assert.match(host, /; Path=\/; HttpOnly; SameSite=Strict; Secure$/)
+  assert.doesNotMatch(host, /Domain/i)
+  assert.ok(set.some((c) => /^kybernos_gate=; Max-Age=0;/.test(c)), 'the cookie of the old name is deleted')
+  assert.ok(!set.some((c) => /^kybernos_gate=[^;]/.test(c)), 'and no new one of the old name is handed out')
+  const real = cookiePair(set, '__Host-kybernos_gate')
+  const dsh = set.map((c) => c.split(';')[0]).find((c) => c.startsWith('dsh-auth-'))
+  // A valid session of the old name (one signed in before the prefix, or one a sibling host tossed) opens nothing over HTTPS:
+  // the person is sent to sign in again, never locked out.
+  const old = 'kybernos_gate=' + signSession(config.secret, { ttlMs: 60000 })
+  const migrated = await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: old } })
+  assert.equal(migrated.status, 303)
+  assert.ok(migrated.headers.location.startsWith('/__gate/login'))
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: real } })).status, 200)
+  // Over plain HTTP the __Host- cookie is not the one read (the prefix is impossible there).
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, cookie: real } })).status, 303)
+  // Hostile: a tossed cookie of the old name beside the real one, in either order. The real one decides, and neither reaches DSH.
+  const tossed = 'kybernos_gate=v1.forged.forged'
+  for (const jar of [`${tossed}; ${real}; ${dsh}`, `${real}; ${tossed}; ${dsh}`]) {
+    const echo = await request(port, 'POST', '/echo', { headers: { ...https, cookie: jar, 'content-type': 'text/plain' }, body: 'x' })
+    assert.equal(echo.status, 200)
+    const got = JSON.parse(echo.text)
+    assert.ok(!/kybernos_gate/.test(got.headers.cookie), 'no gate cookie of either name reaches DSH')
+    assert.ok(/dsh-auth-/.test(got.headers.cookie))
+  }
+  // A tossed cookie alone, even a validly signed one of the old name, does not sign anyone in.
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: `${old}; ${dsh}` } })).status, 303)
+  // Logout deletes both names.
+  const out = await request(port, 'POST', '/__gate/logout', { headers: { ...https, origin: `https://127.0.0.1:${port}`, cookie: real } })
+  assert.equal(out.status, 200)
+  const cleared = [].concat(out.headers['set-cookie'])
+  assert.ok(cleared.some((c) => /^__Host-kybernos_gate=; Max-Age=0; Path=\/; HttpOnly; SameSite=Strict; Secure$/.test(c)))
+  assert.ok(cleared.some((c) => /^kybernos_gate=; Max-Age=0;/.test(c)))
+  await gate.close()
 })
 
 test('behind a proxy the Origin is checked against the public host it forwards', async () => {

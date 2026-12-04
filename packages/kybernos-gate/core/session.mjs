@@ -2,7 +2,16 @@
 // but the gate's own name and secret, so one never validates the other.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
+// Over HTTPS the gate's cookie is `__Host-` prefixed: the browser then refuses it unless it is `Secure`, `Path=/` and has no
+// `Domain`, so a sibling host of the same site (another person's computer under one registrable domain) cannot set it for us
+// (cookie tossing). The plain name is kept only for plain-HTTP local use, where the prefix is impossible, and is never READ
+// over HTTPS: a copy of it there may have been tossed by a sibling.
 export const SESSION_COOKIE = 'kybernos_gate'
+export const HOST_SESSION_COOKIE = '__Host-kybernos_gate'
+/** Every name the gate's own cookie has had: none of them is ever forwarded to DSH. */
+export const GATE_COOKIES = [HOST_SESSION_COOKIE, SESSION_COOKIE]
+/** The only name the gate reads and writes for a request served over HTTPS (`secure`) or plain HTTP. */
+export const sessionCookieName = (secure) => (secure ? HOST_SESSION_COOKIE : SESSION_COOKIE)
 
 const b64 = (buf) => Buffer.from(buf).toString('base64').replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '')
 const unb64 = (text) => (/^[A-Za-z0-9_-]+$/u.test(text) ? Buffer.from(text.replaceAll('-', '+').replaceAll('_', '/'), 'base64') : null)
@@ -33,6 +42,8 @@ export function verifySession (secret, value, now = Date.now()) {
 /** `name=value; Max-Age=…; Path=/; HttpOnly; SameSite=Strict[; Secure]`. Names and values must be cookie-safe. */
 export function serializeCookie (name, value, { maxAgeSeconds, secure }) {
   if (!/^[A-Za-z0-9_.-]+$/u.test(name) || !/^[A-Za-z0-9_.-]*$/u.test(value)) throw new Error('cookie name or value is not cookie-safe')
+  // The browser drops a prefixed cookie that is not Secure: refuse it here rather than hand out a cookie that silently never sticks.
+  if (/^__(Host|Secure)-/u.test(name) && !secure) throw new Error('a __Host- or __Secure- cookie must be Secure')
   return `${name}=${value}; Max-Age=${maxAgeSeconds}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`
 }
 
@@ -49,9 +60,10 @@ export function readCookie (header, name) {
   return undefined
 }
 
-/** The Cookie header without `name`; undefined when nothing is left (so no empty header is forwarded). */
+/** The Cookie header without `name` (one name or a list); undefined when nothing is left (so no empty header is forwarded). */
 export function stripCookie (header, name) {
   if (typeof header !== 'string') return undefined
-  const kept = header.split(';').filter((segment) => { const at = segment.indexOf('='); return !(at > 0 && segment.slice(0, at).trim() === name) }).map((s) => s.trim()).filter(Boolean)
+  const names = new Set([].concat(name))
+  const kept = header.split(';').filter((segment) => { const at = segment.indexOf('='); return !(at > 0 && names.has(segment.slice(0, at).trim())) }).map((s) => s.trim()).filter(Boolean)
   return kept.length === 0 ? undefined : kept.join('; ')
 }
