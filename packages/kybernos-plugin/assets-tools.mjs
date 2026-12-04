@@ -9,7 +9,8 @@ export const ASSETS_CHUNK_ORDER = 143
 export const ASSETS_PROMPT = [
   'Workspace Assets tools (Kybernos): use kaby_assets_list and kaby_assets_list_events to inspect the workspace\'s provisioned email addresses, phone lines, and recent inbound/outbound asset events.',
   'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls. The server never sends them at once: it keeps each one, word for word, until the user taps Allow on the card above the message box (or in the app). After calling one, tell the user it waits for their Allow; never say it was sent.',
-  'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.'
+  'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.',
+  'kaby_assets_record_voice: when the user wants their number to speak with their own voice, it calls them (after their Allow) and records 15 to 30 seconds after the beep. Ask for their number if you do not have it. Never for someone else\'s voice without that person answering the call.'
 ].join('\n')
 
 const DEFAULT_API = 'https://server.kybernos.app'
@@ -396,6 +397,35 @@ export function assetsToolDefinitions (options = {}) {
         if (!res.ok) return res
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'kaby_assets_record_voice',
+      description: 'Give a workspace phone number the user\'s own voice: the number calls the user, they speak 15 to 30 seconds after the beep, and the recording becomes the voice the number speaks with on its next calls (the server\'s POST …/assets/{assetId}/voice/call, ADR 0083). Use it when the user asks to record or use their voice. Ask for the number to call (theirs, E.164) and the language if you do not know them. Only for the user\'s own voice, or someone who agreed to it and answers the call. ASK-ME-FIRST: the server calls nobody until the user taps Allow.',
+      parameters: {
+        type: 'object',
+        required: ['to'],
+        properties: {
+          workspace_id: { type: 'string', description: 'Optional workspace id override.' },
+          asset_id: { type: 'string', description: 'Optional workspace phone asset id that takes the voice; defaults to the first active phone number.' },
+          to: { type: 'string', description: 'The number to call, the speaker\'s own, in E.164 format (e.g. +33612345678).' },
+          language: { type: 'string', enum: ['fr', 'en'], description: 'Language the speaker records in (fr by default).' }
+        }
+      },
+      execute: async (args) => {
+        const to = cleanStr(args && args.to)
+        if (!to) return { ok: false, error: 'invalid_arguments', text: 'Missing required field: to (the number to call, the speaker\'s own).' }
+        const language = cleanStr(args && args.language) === 'en' ? 'en' : 'fr'
+        const cfg = resolveWs(args)
+        const picked = await pickAsset(cfg, 'phone', args && args.asset_id)
+        if (!picked.ok) return picked
+        const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/voice/call`
+        // The speaker's consent: the user's own request, made theirs by their Allow on the card.
+        const res = await callAssetsApi(cfg, path, { method: 'POST', body: { to, language, consent: true }, fetchImpl })
+        if (!res.ok) return res
+        if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to} that records the voice`) }
+        return { ok: true, result: res.data, text: `Calling ${to} to record the voice.` }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     }

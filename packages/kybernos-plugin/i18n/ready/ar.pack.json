@@ -4503,6 +4503,8 @@
     "cloud.oaEmail": "يريد Kaby إرسال بريد إلكتروني",
     "cloud.oaReply": "يريد Kaby الرد على بريد إلكتروني",
     "cloud.oaCall": "يريد Kaby إجراء مكالمة",
+    "cloud.oaVoice": "يريد Kaby الاتصال بك لتسجيل صوتك",
+    "cloud.oaVoiceNote": "تحدّث من 15 إلى 30 ثانية بعد الصفارة. سيصبح صوتك صوت هذا الرقم في مكالماته القادمة.",
     "cloud.oaFrom": "من",
     "cloud.oaTo": "إلى",
     "cloud.oaSubject": "الموضوع",

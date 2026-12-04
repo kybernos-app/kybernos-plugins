@@ -21,6 +21,8 @@ test('a waiting request is shown word for word, anything else is dropped', () =>
   assert.deepEqual(item, { id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, expiresAt: '2026-12-05T12:00:00Z' })
   assert.equal(itemOf({ id: 'x', kind: 'email', from: 'a', to: 'b' }), null)
   assert.equal(itemOf({ id: ID, kind: 'sms', from: 'a', to: 'b' }), null)
+  // The recording of the person's voice on a call (server ADR 0083): a number to call, no words.
+  assert.deepEqual(itemOf({ id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', expires_at: '2026-12-05T12:00:00Z' }), { id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', expiresAt: '2026-12-05T12:00:00Z' })
   assert.equal(itemOf({ id: ID, kind: 'call', from: '+33100000001', to: '' }), null)
 })
 
