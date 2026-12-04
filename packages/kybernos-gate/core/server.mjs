@@ -11,7 +11,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { verifyPassword } from './password.mjs'
-import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, signSession, verifySession } from './session.mjs'
+import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, sessionCookieName, signSession, verifySession } from './session.mjs'
 import { createLimiter } from './limiter.mjs'
 import { createProxy } from './proxy.mjs'
 import { pageCsp, pickLanguage, renderLogin, renderStarting, safeNext } from './page.mjs'
@@ -58,7 +58,9 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       return (o.protocol === 'http:' || o.protocol === 'https:') && o.host.toLowerCase() === publicHost(req)
     } catch (e) { return false }
   }
-  const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, SESSION_COOKIE), now()) !== null
+  // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
+  // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
+  const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
   const baseHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
@@ -109,7 +111,9 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   /** The cookies of a signed-in browser: the gate's own session and, once, DSH's (one sign-in). */
   const signedInCookies = (req) => {
     const secure = isSecure(req)
-    const cookies = [serializeCookie(SESSION_COOKIE, signSession(config.secret, { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    // The cookie of the old name, from before the `__Host-` prefix, is deleted (it is never read over HTTPS any more).
+    if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     if (config.dshSignIn) {
       const dsh = mintDshCookie({ secret: readDshSecret(config.dshHome), hostHeader: req.headers.host, now: now(), ttlMs, secure })
       if (dsh !== null) cookies.push(dsh.header)
@@ -220,7 +224,8 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   function logout (req, res) {
     if (!originOk(req)) return sendJson(res, 403, { ok: false, error: 'origin' })
     const secure = isSecure(req)
-    const cookies = [clearCookie(SESSION_COOKIE, { secure })]
+    const cookies = [clearCookie(sessionCookieName(secure), { secure })]
+    if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     const dshName = dshCookieName(req.headers.host)
     if (dshName !== null) cookies.push(clearCookie(dshName, { secure }))
     return sendJson(res, 200, { ok: true }, { 'set-cookie': cookies })
