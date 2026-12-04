@@ -221,7 +221,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         res.end(JSON.stringify({ ok: true }))
         return
       }
-      if ((req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/call' || req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call') && req.method === 'POST') {
+      if (((req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/call' || req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call') && req.method === 'POST') || (req.url === '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson' && req.method === 'PUT')) {
         // The server keeps what a device asks to send for the person's Allow (ADR 0071 § 5.4).
         res.statusCode = 202
         res.end(JSON.stringify({ status: 'pending_approval', approval_id: '01a2f000-0000-7000-8000-000000000001', expires_at: '2026-12-05T12:00:00.000Z' }))
@@ -272,7 +272,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     registerAssetsTools(ctx, { dshHome: dir, env: {} })
     assert.deepEqual(
       Array.from(registered.keys()).sort(),
-      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_record_voice', 'kaby_assets_reply_email', 'kaby_assets_send_email']
+      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_record_voice', 'kaby_assets_reply_email', 'kaby_assets_send_email', 'kaby_assets_set_spokesperson']
     )
     assert.match(registered.get('kaby_assets_send_email').description, /approval/i)
     assert.match(registered.get('kaby_assets_call').description, /approval/i)
@@ -320,7 +320,16 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.match(voiceRes.text, /waiting for the user's Allow/)
     assert.match(registered.get('kaby_assets_record_voice').description, /Allow/)
 
-    assert.equal(requests.length, 6)
+    // What the number says: the full texts, kept for the user's Allow.
+    const badGreeting = await registered.get('kaby_assets_set_spokesperson').execute({ asset_id: 'ast_phone_1', greeting: 'two\nlines', brief: null })
+    assert.equal(badGreeting.ok, false)
+    const spokesRes = await registered.get('kaby_assets_set_spokesperson').execute({ asset_id: 'ast_phone_1', greeting: ' Bonjour, ici l’assistante virtuelle de Miled. ', brief: 'Électricien à Paris.' })
+    assert.equal(spokesRes.ok, true)
+    assert.match(spokesRes.text, /waiting for the user's Allow/)
+
+    assert.equal(requests.length, 7)
+    assert.equal(requests[6].url, '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson')
+    assert.deepEqual(requests[6].body, { greeting: 'Bonjour, ici l’assistante virtuelle de Miled.', brief: 'Électricien à Paris.' })
     assert.equal(requests[5].url, '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call')
     assert.deepEqual(requests[5].body, { to: '+33612345678', language: 'en', consent: true })
     assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))

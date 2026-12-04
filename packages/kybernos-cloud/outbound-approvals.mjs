@@ -4,7 +4,7 @@
 // recipient, the subject and the words exactly, so the person allows what will really be sent.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
-const KINDS = Object.freeze(['email', 'reply', 'call', 'voice_capture'])
+const KINDS = Object.freeze(['email', 'reply', 'call', 'voice_capture', 'spokesperson'])
 const DECISIONS = Object.freeze(['allowed', 'denied'])
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null)

@@ -648,6 +648,9 @@ window.__ModuleLoader__.load({
         oaReply: 'Kaby veut répondre à un e-mail',
         oaCall: 'Kaby veut passer un appel',
         oaVoice: 'Kaby veut t’appeler pour enregistrer ta voix',
+        oaSpokes: 'Kaby veut changer ce que dit ton numéro',
+        oaGreeting: 'Accueil',
+        oaBrief: 'Ce qu’il sait',
         oaVoiceNote: 'Parle 15 à 30 secondes après le bip. Ta voix deviendra celle de ce numéro pour ses prochains appels.',
         oaFrom: 'De',
         oaTo: 'À',
@@ -1397,6 +1400,9 @@ window.__ModuleLoader__.load({
         oaReply: 'Kaby wants to reply to an email',
         oaCall: 'Kaby wants to place a call',
         oaVoice: 'Kaby wants to call you to record your voice',
+        oaSpokes: 'Kaby wants to change what your number says',
+        oaGreeting: 'Greeting',
+        oaBrief: 'What it knows',
         oaVoiceNote: 'Speak for 15 to 30 seconds after the beep. Your voice becomes this number’s voice for its next calls.',
         oaFrom: 'From',
         oaTo: 'To',
@@ -6501,11 +6507,11 @@ ${PADLOCK_CSS}
               if (items.length === 0) return null
               const row = (label, value) => value === null || value === undefined || value === '' ? null : h('p', { className: 'kbba-text' }, h('strong', null, label), ' ', value)
               return h('div', { role: 'region', 'aria-label': t('oaRegion'), 'data-kb': 'outbound-ask' }, items.map((a) => h('div', { key: a.id, className: 'kbba', 'data-kind': 'outbound', 'data-tone': 'info' },
-                h('p', { className: 'kbba-title' }, a.kind === 'voice_capture' ? t('oaVoice') : a.kind === 'call' ? t('oaCall') : a.kind === 'reply' ? t('oaReply') : t('oaEmail')),
+                h('p', { className: 'kbba-title' }, a.kind === 'spokesperson' ? t('oaSpokes') : a.kind === 'voice_capture' ? t('oaVoice') : a.kind === 'call' ? t('oaCall') : a.kind === 'reply' ? t('oaReply') : t('oaEmail')),
                 row(t('oaFrom'), a.from),
-                row(t('oaTo'), a.to),
-                a.kind === 'call' || a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
-                a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
+                a.kind === 'spokesperson' ? null : row(t('oaTo'), a.to),
+                a.kind === 'spokesperson' ? row(t('oaGreeting'), a.subject) : a.kind === 'call' || a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
+                a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'spokesperson' ? row(t('oaBrief'), a.text) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },

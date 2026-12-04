@@ -10,6 +10,7 @@ export const ASSETS_PROMPT = [
   'Workspace Assets tools (Kybernos): use kaby_assets_list and kaby_assets_list_events to inspect the workspace\'s provisioned email addresses, phone lines, and recent inbound/outbound asset events.',
   'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls. The server never sends them at once: it keeps each one, word for word, until the user taps Allow on the card above the message box (or in the app). After calling one, tell the user it waits for their Allow; never say it was sent.',
   'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.',
+  'kaby_assets_set_spokesperson: when the user wants their number to answer differently or to know about their business (hours, services, prices), write the full greeting and brief and call it; the user allows it on the card.',
   'kaby_assets_record_voice: when the user wants their number to speak with their own voice, it calls them (after their Allow) and records 15 to 30 seconds after the beep. Ask for their number if you do not have it. Never for someone else\'s voice without that person answering the call.'
 ].join('\n')
 
@@ -426,6 +427,36 @@ export function assetsToolDefinitions (options = {}) {
         if (!res.ok) return res
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to} that records the voice`) }
         return { ok: true, result: res.data, text: `Calling ${to} to record the voice.` }
+      },
+      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+    },
+    {
+      name: 'kaby_assets_set_spokesperson',
+      description: 'Set what a workspace phone number says when it answers (`greeting`, one line, at most 300 characters) and what its phone assistant knows about the business to answer callers (`brief`, at most 4000 characters: what the business does, hours, prices, what to say or not). Both are replaced: send the full new text of each, null to clear one. The greeting should say the assistant is a virtual assistant (e.g. "Bonjour, ici l\'assistante virtuelle de …"). Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: nothing changes until the user taps Allow.',
+      parameters: {
+        type: 'object',
+        required: ['greeting', 'brief'],
+        properties: {
+          workspace_id: { type: 'string', description: 'Optional workspace id override.' },
+          asset_id: { type: 'string', description: 'Optional workspace phone asset id; defaults to the first active phone number.' },
+          greeting: { type: ['string', 'null'], description: 'The first sentence the number says when it answers, one line; null for the default greeting.' },
+          brief: { type: ['string', 'null'], description: 'What the phone assistant knows of the business, as plain sentences; null for none.' }
+        }
+      },
+      execute: async (args) => {
+        const pick = (v) => (typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : null)
+        const greeting = pick(args && args.greeting)
+        const brief = pick(args && args.brief)
+        if (greeting !== null && (greeting.length > 300 || greeting.includes('\n'))) return { ok: false, error: 'invalid_arguments', text: 'The greeting must be one line of at most 300 characters.' }
+        if (brief !== null && brief.length > 4000) return { ok: false, error: 'invalid_arguments', text: 'The brief must be at most 4000 characters.' }
+        const cfg = resolveWs(args)
+        const picked = await pickAsset(cfg, 'phone', args && args.asset_id)
+        if (!picked.ok) return picked
+        const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/spokesperson`
+        const res = await callAssetsApi(cfg, path, { method: 'PUT', body: { greeting, brief }, fetchImpl })
+        if (!res.ok) return res
+        if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The new greeting and brief of the number') }
+        return { ok: true, result: res.data, text: 'The number now answers with this greeting and knows this brief.' }
       },
       output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     }
