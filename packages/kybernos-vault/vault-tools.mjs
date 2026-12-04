@@ -143,11 +143,11 @@ export function approvalText (kind, { entry, origin, args, browserOff = false })
         '  You type your user name and password there, then press “I\'m done” in Settings › Vault (or it ends by itself after 15 minutes)',
         '  Lasts: this window only. You stay signed in in that browser afterwards, until you forget its sessions',
         'The assistant never sees what you type.'].join('\n'),
-      fr: ['Ouvrir une fenêtre pour vous connecter vous-même à ' + host + ' ?',
+      fr: ['Ouvrir une fenêtre pour te connecter toi-même à ' + host + ' ?',
         '  Quoi : le navigateur propre à l’assistant affiche ce site dans une fenêtre, et l’assistant attend',
-        '  Vous y saisissez votre identifiant et votre mot de passe, puis vous appuyez sur « J’ai terminé » dans Réglages › Coffre (sinon cela s’arrête seul après 15 minutes)',
-        '  Durée : cette fenêtre seulement. Vous restez connecté dans ce navigateur ensuite, jusqu’à ce que vous oubliiez ses sessions',
-        'L’assistant ne voit jamais ce que vous saisissez.'].join('\n')
+        '  Tu y saisis ton identifiant et ton mot de passe, puis tu appuies sur « J’ai terminé » dans Réglages › Coffre (sinon cela s’arrête seul après 15 minutes)',
+        '  Durée : cette fenêtre seulement. Tu restes connecté dans ce navigateur ensuite, jusqu’à ce que tu oublies ses sessions',
+        'L’assistant ne voit jamais ce que tu saisis.'].join('\n')
     }
   }
   const env = Object.entries(isObj(args.env) ? args.env : {}).map(([n, f]) => clip(n, 40) + ' ← ' + clip(f, 40))

@@ -16,7 +16,7 @@ Object.defineProperty(HTMLInputElement.prototype, 'value', { configurable: true,
 </script>`
 
 const page = (title, body) => `<!doctype html><meta charset=utf-8><title>${title}</title>${body}`
-const readBody = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c }); req.on('end', () => ok(b)) })
+const readBody = (req, cap = 65536) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > cap) { b = b.slice(0, cap); req.destroy() } }); req.on('end', () => ok(b)); req.on('close', () => ok(b)) }) // capped: a fixture is never a way to make DSH read without limit
 
 /** `ports`: `{ a, b }` to listen on fixed ports (the live check needs them before the sandbox starts, to allow them); default: any free port. */
 export async function startFixtures (ports = {}) {

@@ -191,7 +191,7 @@ console.log('vault_signin: what Hands can answer')
 console.log('vault_owner_signin')
 {
   const r = await callTool(TOOLS.ownerSignin, { url: 'https://shop.example.com/login', reason: 'the shop asks for a code' }, { approve: false, chat: 'chat-o' })
-  ok('asks the owner with a card that says what happens and how it ends', r.denied?.kind === 'ask' && /sign in yourself at shop\.example\.com/.test(r.denied.reason) && /I'm done/.test(r.denied.reason) && /15 minutes/.test(r.denied.reason) && /vous connecter vous-même/.test(r.denied.displayReason.fr))
+  ok('asks the owner with a card that says what happens and how it ends', r.denied?.kind === 'ask' && /sign in yourself at shop\.example\.com/.test(r.denied.reason) && /I'm done/.test(r.denied.reason) && /15 minutes/.test(r.denied.reason) && /te connecter toi-même/.test(r.denied.displayReason.fr))
   ok('the card promises that the assistant never sees what is typed', /never sees what you type/.test(r.denied.reason))
   const go = await callTool(TOOLS.ownerSignin, { url: 'https://shop.example.com/login', reason: 'the shop asks for a code' }, { chat: 'chat-o' })
   ok('an approved call opens the window and tells the model to stop and wait', go.value.status === 'done' && go.value.ownerIsSigningIn === true && /STOP/.test(go.value.message))
