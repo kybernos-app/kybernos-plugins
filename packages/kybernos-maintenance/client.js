@@ -1279,8 +1279,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (mode === 'ordinateur') {
           // A cloud computer is moved onto the newest version by the platform: one button, nothing to type, nothing to copy.
           viaOrdinateur = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Ton ordinateur cloud redémarre sur la nouvelle version. Tes conversations, tes fichiers et tes réglages sont gardés. Ça prend environ une minute, puis cette page se recharge toute seule.',
-            'Your cloud computer restarts on the new version. Your chats, files and settings are kept. It takes about a minute, then this page reloads by itself.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Le bouton fait redémarrer ton ordinateur cloud sur la nouvelle version, en une minute environ. Tes conversations, tes fichiers et tes réglages sont gardés, et cette page se recharge ensuite toute seule.',
+            'The button restarts your cloud computer on the new version, in about a minute. Your chats, files and settings are kept, and this page then reloads by itself.')))
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
         } else if (mode === 'promu') {
