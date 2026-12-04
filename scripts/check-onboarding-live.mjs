@@ -215,8 +215,10 @@ const firstRun = async (more, opts = {}) => {
   }
   return true
 }
+// « I'd rather pick from a list »: the fields, when the description is on screen.
+const toList = async () => { const clicked = await ob(`const b = r.querySelector('[data-ob-list]'); if (!b) return false; b.click(); return true`); if (clicked === true) await sleep(400); return true }
 // With a model the description comes first; « I'd rather pick from a list » shows the fields (the mockup, 2026-12-04).
-const pickField = async (id) => { await press('[data-ob-list]'); return press('.kb-ob-fields [data-pack="' + id + '"]') }
+const pickField = async (id) => { await toList(); return press('.kb-ob-fields [data-pack="' + id + '"]') }
 // « Who is it for? », one goal ticked, « Continue »; the tools and the notifications come after when they have something to offer, passed from the foot.
 const pickGoal = async () => {
   await press('[data-ob-who="me"]')
@@ -285,6 +287,7 @@ try {
     console.log('\n# the ten fields of work')
     await firstRun({ localModel: true })
     check('with a model already there, the first question is the field', await onTurn('field'))
+    await toList()
     const ids = await ob(`return [...r.querySelectorAll('.kb-ob-fields [data-pack]')].map((e) => e.getAttribute('data-pack'))`)
     check('ten fields of work', Array.isArray(ids) && ids.length === 10, JSON.stringify(ids))
     await shot('10-fields-dark-1280')
@@ -301,8 +304,8 @@ try {
       await shot('12-' + id + '-first-request-dark-1280')
       if (id === 'edu') { await size(406, 880, true); innerPhoneWidth = true; await fits('first request 406'); await shot('13-edu-first-request-dark-406'); await size(360, 740, true); await fits('first request 360'); await shot('13-edu-first-request-dark-360'); await size(1280, 800); innerPhoneWidth = false }
       check(id + ': nothing is installed before a tap', world.installs.length === 0, JSON.stringify(world.installs))
-      // back to the field question through its reply pill
-      await ob(`const t = r.querySelector('.kb-ob-turn[data-turn="field"] .kb-ob-reply'); if (t) t.click(); return true`)
+      // back to the field question with the foot's « Back » (the mockup shows the current question only, no reply pills)
+      for (let i = 0; i < 6 && (await turn()) !== 'field'; i += 1) await press('[data-ob-foot="back"]')
       await onTurn('field')
     }
     check('editing a reply asks the later questions again', (await turn()) === 'field' && (await ob(`return r.querySelectorAll('.kb-ob-turn[data-turn="kit"]').length`)) === 0)
@@ -315,15 +318,18 @@ try {
     check('with a model already there, the first question is the field', await onTurn('field'))
     check('and no opening picture', (await ob(`return r.querySelector('.kb-ob-splash') === null`)) === true)
     const asked0 = modelAsked.filter((x) => x === 'suggest').length
-    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'physiotherapist in private practice'); await submit('input[data-ob-first="fieldDraft"]')
-    await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="offer"]') !== null`, 20000)
-    check('with a model: the host asks it, and its field is only offered', modelAsked.filter((x) => x === 'suggest').length === asked0 + 1 && (await ob(`return r.querySelector('[data-ob-first="offer"]').textContent`)) === 'Use Health', JSON.stringify(modelAsked.slice(-3)))
+    // With a model the field question is a description first (the mockup); Kaby says back what it understood, or offers a field.
+    check('with a model, the field question is a description', (await ob(`return r.querySelector('textarea[data-ob-first="aboutDraft"]') !== null`)) === true)
+    await type('textarea[data-ob-first="aboutDraft"]', 'physiotherapist in private practice'); await submit('textarea[data-ob-first="aboutDraft"]')
+    await waitFor(page, `document.querySelector('.kb-ob [data-ob-first="offer"], .kb-ob [data-ob-first="about-yes"]') !== null`, 20000)
+    const said = await ob(`const o = r.querySelector('[data-ob-first="offer"]'); return o !== null ? 'offer:' + o.textContent : r.querySelector('[data-ob-first="about-yes"]') !== null ? 'understood' : null`)
+    check('with a model: the host asks it, and nothing is picked before the person says yes', modelAsked.filter((x) => x === 'suggest').length === asked0 + 1 && (said === 'offer:Use Health' || said === 'understood'), JSON.stringify([said, modelAsked.slice(-3), await turn(), String(await text()).slice(0, 300)]))
     await shotBoth('20-own-field-offer-dark')
-    await press('[data-ob-first="offer"]')
+    await press('[data-ob-first="offer"], [data-ob-first="about-yes"]')
     check('accepted with a tap', await onTurn('goal'))
     await firstRun({ localModel: true })
     await onTurn('field')
-    await say('Write my answer'); await type('input[data-ob-first="fieldDraft"]', 'slow food workshop'); await submit('input[data-ob-first="fieldDraft"]')
+    await type('textarea[data-ob-first="aboutDraft"]', 'slow food workshop'); await submit('textarea[data-ob-first="aboutDraft"]')
     await sleep(700)
     check('while the model thinks, Kaby says so', String(await text()).includes('Kaby is looking…'))
     await shotBoth('21-own-field-thinking-dark')
@@ -389,6 +395,8 @@ try {
     await firstRun({ account: true, teams: [] })
     await onTurn('field'); await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
     await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    // The kit is added without a word, after the first request is sent: wait until its installs stop coming.
+    for (let i = 0, n = -1; i < 60 && !(world.installs.length > 0 && world.installs.length === n); i += 1) { n = world.installs.length; await sleep(1000) }
     const made = { skills: world.skills.slice(), teams: world.teams.slice(), tasks: world.tasks.slice() }
     check('the first pass installed the kit', world.installs.length > 0, JSON.stringify(world.installs))
     await sleep(1500)
@@ -398,6 +406,7 @@ try {
     await pickField('edu'); await onTurn('goal'); await pickGoal(); await kitReady()
     await shotBoth('40-replay-first-request-dark')
     await sendFirst(); await waitFor(page, `document.querySelector('.kb-ob') === null`, 20000)
+    await sleep(8000)
     check('nothing is installed a second time', world.installs.length === 0, JSON.stringify(world.installs))
     check('and the starting model is left alone', !world.calls.some((c) => c.name === 'model-auto' && c.body.starter === true))
   }

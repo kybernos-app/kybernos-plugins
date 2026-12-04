@@ -41992,6 +41992,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'day.9': ['day {d} of each month', 'le {d} de chaque mois', 'el día {d} de cada mes', 'يوم {d} من كل شهر'],
       'meet': ['Meet Kaby', 'Voici Kaby', 'Conoce a Kaby', 'تعرّف على Kaby'],
       'start': ['Start', 'Commencer', 'Empezar', 'ابدأ'],
+      'report': ['Report a problem', 'Signaler un problème', 'Informar de un problema', 'الإبلاغ عن مشكلة'],
+      'online.link': ['I already have Kybernos online', 'J’ai déjà un Kybernos en ligne', 'Ya tengo Kybernos en línea', 'لدي Kybernos على الإنترنت بالفعل'],
+      'online.t': ['Open your Kybernos online', 'Ouvrir ton Kybernos en ligne', 'Abre tu Kybernos en línea', 'افتح Kybernos الخاص بك على الإنترنت'],
+      'online.here': ['On this computer', 'Sur cet ordinateur', 'En este equipo', 'على هذا الحاسوب'],
+      'online.here.s': ['Kaby runs in this app. Tasks move on while the app is open and the computer is on.', 'Kaby tourne dans cette app. Les tâches avancent tant que l’app est ouverte et l’ordinateur allumé.', 'Kaby funciona en esta app. Las tareas avanzan mientras la app está abierta y el equipo encendido.', 'يعمل Kaby في هذا التطبيق. تتقدم المهام ما دام التطبيق مفتوحًا والحاسوب يعمل.'],
+      'online.there': ['Online, on your Kybernos', 'En ligne, sur ton Kybernos', 'En línea, en tu Kybernos', 'على الإنترنت، على Kybernos الخاص بك'],
+      'online.there.s': ['Kaby runs on your own computer in the cloud, not on this one.', 'Kaby tourne sur ton propre ordinateur dans le cloud, pas sur celui-ci.', 'Kaby funciona en tu propio equipo en la nube, no en este.', 'يعمل Kaby على حاسوبك الخاص في السحابة، لا على هذا الحاسوب.'],
+      'online.open': ['Open in the browser', 'Ouvrir dans le navigateur', 'Abrir en el navegador', 'افتح في المتصفح'],
+      'online.signin': ['Sign in to open it', 'Me connecter pour l’ouvrir', 'Iniciar sesión para abrirlo', 'سجّل الدخول لفتحه'],
+      'online.keep': ['What is on this computer stays here: nothing goes online.', 'Ce qui est sur cet ordinateur y reste : rien ne part en ligne.', 'Lo que está en este equipo se queda aquí: nada se sube.', 'ما على هذا الحاسوب يبقى هنا: لا شيء يُرفع إلى الإنترنت.'],
+      'online.make': ['No Kybernos online yet? Create it from your account', 'Pas encore de Kybernos en ligne ? Le créer depuis ton compte', '¿Aún no tienes Kybernos en línea? Créalo desde tu cuenta', 'ليس لديك Kybernos على الإنترنت بعد؟ أنشئه من حسابك'],
+      'online.opened': ['Your Kybernos opened in the browser.', 'Ton Kybernos s’est ouvert dans le navigateur.', 'Tu Kybernos se abrió en el navegador.', 'فُتح Kybernos الخاص بك في المتصفح.'],
+      'online.none': ['This account has no Kybernos online yet.', 'Ce compte n’a pas encore de Kybernos en ligne.', 'Esta cuenta aún no tiene Kybernos en línea.', 'لا يملك هذا الحساب Kybernos على الإنترنت بعد.'],
+      'online.signedout': ['Sign in first: your Kybernos online is tied to your account.', 'Connecte-toi d’abord : ton Kybernos en ligne est lié à ton compte.', 'Inicia sesión primero: tu Kybernos en línea está ligado a tu cuenta.', 'سجّل الدخول أولًا: Kybernos الخاص بك على الإنترنت مرتبط بحسابك.'],
+      'online.err': ['It cannot be opened right now. Try again in a moment.', 'Impossible de l’ouvrir pour l’instant. Réessaie dans un moment.', 'No se puede abrir ahora. Inténtalo de nuevo en un momento.', 'تعذّر فتحه الآن. حاول مرة أخرى بعد قليل.'],
       'wel.t': ['Welcome to Kybernos', 'Bienvenue dans Kybernos', 'Bienvenido a Kybernos', 'مرحبًا بك في Kybernos'],
       'langs': ['Language', 'Langue', 'Idioma', 'اللغة'],
       'skip': ['Skip', 'Passer', 'Omitir', 'تخطي'],
@@ -42740,6 +42755,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     const KB_OB_PACE_MS = 420
     /** Line icons on a 24 grid; the two solid marks are listed in KB_OB_SOLID. */
     const KB_OB_IC = {
+      bug: 'M8 9h8v6a4 4 0 0 1-8 0zM9 9V7a3 3 0 0 1 6 0v2M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
       zap: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z', clock: 'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', monitor: 'M2 3h20v14H2zM8 21h8M12 17v4',
       shield: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
       chevron: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7.5', pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
@@ -42883,7 +42899,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
-        audience: null, listMode: false, notifyAnswered: false, signedCard: false, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
+        audience: null, online: false, onlineBusy: false, onlineNote: null, listMode: false, notifyAnswered: false, signedCard: false, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
         mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
@@ -43726,11 +43742,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           no.setAttribute('data-ob-first', 'about-no')
           return add(box, add(h('div', 'kb-ob-chips'), yes, no))
         }
-        if (describing()) {
-          const toList = button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.listMode = true; S.lookMiss = false; render(true) })
-          toList.setAttribute('data-ob-list', '')
-          return add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send', beside: toList }))
-        }
+        // A field the model offered (it said no summary) comes before the description, which is otherwise always there with a model.
         if (S.offer !== null && S.offer !== undefined) {
           const p = kbObPackOf(S.packs, S.offer)
           add(box, h('p', 'kb-ob-lead', T('offer.t', { name: P(p.name) })))
@@ -43738,6 +43750,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           use.setAttribute('data-pack', p.id)
           use.setAttribute('data-ob-first', 'offer')
           return add(box, use, second(T('offer.keep'), () => pickField('general', S.customField)))
+        }
+        if (describing()) {
+          const toList = button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.listMode = true; S.lookMiss = false; render(true) })
+          toList.setAttribute('data-ob-list', '')
+          return add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send', beside: toList }))
         }
         const grid = h('div', 'kb-ob-fields')
         for (const p of S.packs) add(grid, fieldCard(p))
@@ -44119,6 +44136,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       /** « Skip » goes straight to the real new chat; the field picked on the way is neither applied nor kept (owner, 2026-11-26). */
       const skipAll = () => { stop('poll'); stop('pace'); dropPairing(); S.typing = false; S.field = null; S.fieldAnswered = false; finalize(null, '') }
+      /** The app's own « Report a problem » form (KbFeedbackForm) answers a probe by cancelling it; a page without it shows no button. */
+      const feedbackHere = () => {
+        try { const probe = new win.CustomEvent('kybernos:menu:feedback', { cancelable: true, detail: { probe: true } }); return win.dispatchEvent(probe) === false } catch (e) { return false }
+      }
+      const openFeedback = () => { try { win.dispatchEvent(new win.Event('kybernos:menu:feedback')) } catch (e) { /* the form is gone */ } }
       const header = () => {
         const top = h('header', 'kb-ob-top')
         add(top, add(h('div', 'kb-ob-name'), brand(), h('b', '', 'Kybernos')))
@@ -44129,6 +44151,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         sel.setAttribute('data-ob-keep', 'lang')
         for (const l of KB_OB_LANGS) { const o = h('option', '', l.id.toUpperCase()); o.value = l.id; o.title = l.name; if (l.id === S.lang) o.selected = true; add(sel, o) }
         sel.addEventListener('change', () => { S.lang = sel.value; S.task = S.customGoal !== '' ? S.task : kbObStarterOf(S.lang, pack(), S.goals, ''); render(false) })
+        if (feedbackHere()) {
+          const bug = button('kb-ob-top-btn', T('report'), openFeedback, 'bug')
+          bug.setAttribute('data-ob-keep', 'report')
+          add(right, bug)
+        }
         add(right, sel)
         if (S.standalone) add(right, button('kb-ob-top-btn', T('close'), () => { dropPairing(); close() }))
         return add(top, right)
@@ -44170,8 +44197,61 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         }
         const go = primary(T('start'), endSplash)
         go.setAttribute('data-ob-first', 'start')
-        add(box, add(h('div', 'kb-ob-mark'), brand(), h('b', 'kb-ob-wordmark', 'Kybernos')), h('h1', '', T('wel.h')), promises, go)
+        const online = button('kb-ob-link', T('online.link'), () => { stop('splash'); S.online = true; S.onlineNote = null; render(true) })
+        online.setAttribute('data-ob-first', 'online')
+        add(box, add(h('div', 'kb-ob-mark'), brand(), h('b', 'kb-ob-wordmark', 'Kybernos')), h('h1', '', T('wel.h')), promises, go, online)
         return box
+      }
+      /** Where the account's web app is (the page that makes a cloud computer), when this page knows it. */
+      const accountPage = () => {
+        try { return typeof kbServer !== 'undefined' && kbServer !== null && webUrl(kbServer.web) !== null ? kbServer.web.replace(/\/+$/, '') + '/account#computers' : null } catch (e) { return null }
+      }
+      /** « I already have Kybernos online »: the person's own cloud computer, opened in the browser by the host's single-use link. Nothing of this computer goes there. */
+      const openOnline = () => {
+        if (S.onlineBusy) return
+        // The tab is taken at the click (a popup blocker lets only that through); the address is put in it once the host answered.
+        let tab = null
+        try { tab = win.open('', '_blank'); if (tab !== null) tab.opener = null } catch (e) { tab = null }
+        S.onlineBusy = true
+        S.onlineNote = null
+        render(false)
+        call('/kybernos-cloud/computer/open', 'POST', {}).then((j) => {
+          S.onlineBusy = false
+          const ok = j !== null && typeof j === 'object' && j.ok === true && webUrl(j.url) !== null
+          if (ok) { try { if (tab !== null) tab.location.href = j.url; else win.open(j.url, '_blank', 'noopener') } catch (e) { /* the tab was closed */ } }
+          else if (tab !== null) { try { tab.close() } catch (e) { /* already gone */ } }
+          const why = j !== null && typeof j === 'object' ? String(j.error || '') : ''
+          S.onlineNote = ok ? ['online.opened', 'good'] : why === 'no_computer' ? ['online.none', 'bad'] : why === 'not_connected' ? ['online.signedout', 'bad'] : ['online.err', 'bad']
+          render(false)
+        })
+      }
+      const onlinePage = () => {
+        const box = h('section', 'kb-ob-online')
+        box.setAttribute('tabindex', '-1')
+        add(box, h('h2', '', T('online.t')))
+        add(box, add(h('div', 'kb-ob-online-card'),
+          add(h('div', ''), h('b', '', T('online.here')), h('p', 'kb-ob-note', T('online.here.s'))),
+          add(h('div', ''), h('b', '', T('online.there')), h('p', 'kb-ob-note', T('online.there.s')))))
+        const signedOut = S.onlineNote !== null && S.onlineNote[0] === 'online.signedout'
+        const go = signedOut
+          ? primary(T('online.signin'), () => { S.online = false; S.onlineNote = null; endSplash() })
+          : primary(T('online.open'), openOnline)
+        go.setAttribute('data-ob-first', signedOut ? 'online-signin' : 'online-open')
+        go.disabled = S.onlineBusy
+        add(box, go)
+        if (S.onlineNote !== null) add(box, note(T(S.onlineNote[0]), S.onlineNote[1]))
+        add(box, h('p', 'kb-ob-note', T('online.keep')))
+        const make = accountPage()
+        if (make !== null) {
+          const a = h('a', 'kb-ob-link', T('online.make'))
+          a.href = make
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+          add(box, add(h('p', 'kb-ob-note'), a))
+        }
+        const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => { S.online = false; S.onlineNote = null; render(true) })
+        back.setAttribute('data-ob-foot', 'online-back')
+        return [box, add(h('footer', 'kb-ob-foot'), back, h('span', ''))]
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
@@ -44209,6 +44289,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const style = h('style', '')
         style.textContent = kbObAccentCss(S.packs)
         add(root, style)
+        if (S.splash && S.online) { const parts = onlinePage(); add(root, header(), ...parts); if (focus === true) parts[0].focus({ preventScroll: true }); return }
         if (S.splash) { const s = splash(); add(root, header(), s); if (focus === true) s.focus({ preventScroll: true }); return }
         if (!paged) add(root, header())
         const body = h('div', 'kb-ob-body')
@@ -44304,7 +44385,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         keyHandler = (ev) => {
           // The sign-in page is above: its keys are its own.
           if (root === null || S.signing === true) return
-          if (S.splash) { ev.preventDefault(); ev.stopPropagation(); endSplash(); return }
+          // The welcome has more than one way now (« I already have Kybernos online », the top bar): a key on one of them is that control's,
+          // Enter or Space anywhere else starts, and the online page's Escape goes back to the welcome.
+          if (S.splash) {
+            if (S.online) { if (ev.key === 'Escape') { ev.stopPropagation(); S.online = false; S.onlineNote = null; render(true) } return }
+            const t = ev.target
+            if (t !== null && t !== undefined && typeof t.closest === 'function' && t.closest('button, a, select, input, textarea') !== null) return
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); endSplash() }
+            return
+          }
           if (ev.key !== 'Escape') return
           ev.stopPropagation()
           // A first run is never abandoned by a stray key: Escape closes what was opened on its own, and otherwise only steps back.
@@ -44642,7 +44731,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob .kb-ob-thread{max-width:760px;gap:14px}.kb-ob[data-step="signin"] .kb-ob-thread{max-width:620px}.kb-ob .kb-ob-thread:has(.kb-ob-fields){max-width:980px}',
       '.kb-ob-turn{gap:12px}.kb-ob-says{display:flex;flex-direction:column;gap:14px}.kb-ob-say{display:flex;gap:12px;align-items:flex-start}',
       '.kb-ob-avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-avatar .kb-ob-brand{width:15px;height:17px}',
-      '.kb-ob .kb-ob-top{padding:12px 20px}.kb-ob .kb-ob-name{font-size:17px;font-weight:600;gap:9px}.kb-ob .kb-ob-name .kb-ob-brand{width:20px;height:22px}.kb-ob .kb-ob-lang{min-height:36px;min-width:44px;padding-inline:10px;border-radius:10px;font-size:14px;appearance:none;-webkit-appearance:none;text-align:center}',
+      '.kb-ob .kb-ob-top{padding:12px 20px}.kb-ob .kb-ob-name{font-size:17px;font-weight:600;gap:9px}.kb-ob .kb-ob-name .kb-ob-brand{width:20px;height:22px}.kb-ob .kb-ob-lang{min-height:40px;min-width:44px;padding-inline:10px;border-radius:10px;font-size:14px;appearance:none;-webkit-appearance:none;text-align:center}',
+      '.kb-ob .kb-ob-top-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding-inline:10px;border-radius:10px;font-size:14px}.kb-ob .kb-ob-top-btn .kb-ob-ic{width:17px;height:17px}.kb-ob-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}',
+      '.kb-ob-online{flex:1;min-height:0;overflow:auto;width:100%;max-width:520px;margin-inline:auto;padding:24px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;outline:0}.kb-ob-online h2{margin:0;font-size:24px;font-weight:600}.kb-ob-online-card{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-online-card b{font-weight:600}.kb-ob-online-card p{margin:2px 0 0}.kb-ob-online .kb-ob-note{margin:0}',
+      'body .kbfb-overlay{z-index:2147483001}',
       '.kb-ob .kb-ob-composer .kb-ob-send{justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap}.kb-ob .kb-ob-composer .kb-ob-link{color:var(--ob-text)}.kb-ob .kb-ob-area:focus-visible{outline:0;border-color:var(--ob-sec)}',
       '.kb-ob-bubbles{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}',
       '.kb-ob-bub{max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--ob-card);overflow-wrap:anywhere}.kb-ob-bub b{font-weight:600}',

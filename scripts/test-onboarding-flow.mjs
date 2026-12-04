@@ -65,6 +65,7 @@ const run = async (opts = {}) => {
     '/kybernos-cloud/connections/item?id=c1': () => (opts.apps !== undefined ? opts.apps.item() : { ok: false }),
     '/kybernos-cloud/status': () => ({ ok: true, connected: opts.ready === 'cloud', state: { models: { count: 3, cheapest: 'small' } } }),
     ...(opts.server !== undefined ? { '/kybernos-cloud/server': () => opts.server } : {}),
+    ...(opts.open !== undefined ? { '/kybernos-cloud/computer/open': opts.open } : {}),
   }
   const host = {
     call: async (name, args) => {
@@ -101,7 +102,7 @@ const run = async (opts = {}) => {
   const click = async (el) => { if (el === null || el === undefined) throw new Error('nothing to click'); el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })); await settle() }
   const byText = (label) => $$('button').find((b) => (b.textContent || '').trim() === label)
   const installs = () => calls.filter((c) => c.path === '/kybernos-skills/install' || c.path === '/kybernos/domain/skill' || c.path === 'kybers/create' || (c.path === '/kybernos/tasks' && c.body.action === 'create'))
-  if (S.splash) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle() }
+  if (S.splash && opts.keepSplash !== true) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle() }
   await settle()
   // With a model the description comes first (the mockup, 2026-12-04): « I'd rather pick from a list » shows the fields.
   const list = async () => { if ($('.kb-ob-fields') === null && $('[data-ob-list]') !== null) await click($('[data-ob-list]')) }
@@ -274,7 +275,7 @@ const run = async (opts = {}) => {
   const yes = await run({ ready: 'cloud', suggest: { ok: true, field: 'edu', goals: [], task: null } })
   if (yes.$('textarea[data-ob-first="aboutDraft"]') === null) await yes.click(yes.byText(yes.T('field.own')))
   await yes.describe('Tutoring')
-  eq('a suggested field is only offered: the person taps to accept it', [yes.S.fieldAnswered, yes.S.offer], [false, 'edu'])
+  eq('a suggested field is only offered, ON SCREEN (the description used to hide it): the person taps to accept it', [yes.S.fieldAnswered, yes.S.offer, yes.$('[data-ob-first="offer"]') !== null && yes.$('[data-ob-first="offer"]').getAttribute('data-pack')], [false, 'edu', 'edu'])
 }
 
 /* ── 6b. « Something else »: Kaby says back what it understood, and the person confirms or corrects ── */
@@ -505,6 +506,60 @@ const run = async (opts = {}) => {
   eq('where taking it would draw the page again, only the colours of the field are worn, as before', await themed('edu', { reloads: true }), [[], [edu], [edu]])
   eq('and the same when the theme is refused', await themed('edu', { refused: true }), [[['edu', 0]], [edu], [edu]])
   eq('« Skip » takes nothing', await themed(null), [[], [], [null]])
+}
+
+/* ── 20. The welcome's other ways: « I already have Kybernos online » and « Report a problem » (the mockup, 2026-12-04) ── */
+{
+  let r = await run({ keepSplash: true, lang: 'fr', open: () => ({ ok: false, error: 'not_connected' }) })
+  eq('the welcome waits, with its second way', [r.S.splash, r.$('[data-ob-first="start"]') !== null, r.$('[data-ob-first="online"]') !== null && r.$('[data-ob-first="online"]').textContent.trim()], [true, true, r.T('online.link')])
+  eq('no app form on this page: no « Report a problem »', r.$$('.kb-ob-top-btn').filter((b) => b.textContent.includes(r.T('report'))).length, 0)
+  r.$('[data-ob-first="online"]').dispatchEvent(new r.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await new Promise((res) => setTimeout(res, 15))
+  eq('Enter on the link is the link\'s, never « Start »', r.S.splash, true)
+  const tabs = []
+  r.win.open = () => { const tab = { location: { href: '' }, opener: 1, close() { tab.closed = true } }; tabs.push(tab); return tab }
+  await r.click(r.$('[data-ob-first="online"]'))
+  eq('the online page: what runs where, the button, nothing leaves this computer', [r.$('.kb-ob-online h2').textContent, r.$$('.kb-ob-online-card b').map((b) => b.textContent), r.$('[data-ob-first="online-open"]') !== null, r.text().includes(r.T('online.keep'))], [r.T('online.t'), [r.T('online.here'), r.T('online.there')], true, true])
+  await r.click(r.$('[data-ob-first="online-open"]'))
+  await new Promise((res) => setTimeout(res, 15))
+  eq('signed out: the tab taken at the click is closed and the way is the sign-in', [tabs.length, tabs[0].closed === true, r.$('[data-ob-first="online-signin"]') !== null, r.text().includes(r.T('online.signedout'))], [1, true, true, true])
+  await r.click(r.$('[data-ob-first="online-signin"]'))
+  eq('« Sign in to open it » leads to the sign-in turn', [r.S.splash, r.S.online, r.S.history[0]], [false, false, 'signin'])
+  r.close()
+
+  r = await run({ keepSplash: true, open: () => ({ ok: true, url: 'https://computer.example/open?t=1' }) })
+  r.win.open = () => { const tab = { location: { href: '' }, opener: 1, close() {} }; r.tabs = tab; return tab }
+  await r.click(r.$('[data-ob-first="online"]'))
+  await r.click(r.$('[data-ob-first="online-open"]'))
+  await new Promise((res) => setTimeout(res, 15))
+  eq('signed in with a computer: the single-use address goes in the tab, without an opener', [r.tabs.location.href, r.tabs.opener, r.text().includes(r.T('online.opened')), r.calls.filter((c) => c.path === '/kybernos-cloud/computer/open').length], ['https://computer.example/open?t=1', null, true, 1])
+  r.close()
+
+  r = await run({ keepSplash: true, open: () => ({ ok: false, error: 'no_computer' }) })
+  r.win.open = () => null
+  await r.click(r.$('[data-ob-first="online"]'))
+  await r.click(r.$('[data-ob-first="online-open"]'))
+  await new Promise((res) => setTimeout(res, 15))
+  eq('no computer: said so, and the button stays « Open »', [r.text().includes(r.T('online.none')), r.$('[data-ob-first="online-open"]') !== null], [true, true])
+  r.$('.kb-ob').dispatchEvent(new r.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await new Promise((res) => setTimeout(res, 15))
+  eq('Escape goes back to the welcome', [r.S.splash, r.S.online, r.$('.kb-ob-splash') !== null], [true, false, true])
+  await r.click(r.$('[data-ob-first="online"]'))
+  await r.click(r.$('[data-ob-foot="online-back"]'))
+  eq('« Back » too', [r.S.online, r.$('.kb-ob-splash') !== null], [false, true])
+  r.close()
+
+  // With the app's form listening, the top bar has « Report a problem », and it opens that form.
+  r = await run({ keepSplash: true })
+  let opened = 0
+  r.win.addEventListener('kybernos:menu:feedback', (ev) => { ev.preventDefault(); if (!(ev.detail && ev.detail.probe === true)) opened += 1 })
+  r.win.document.dispatchEvent(new r.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await new Promise((res) => setTimeout(res, 15))
+  const bug = r.$$('.kb-ob-top-btn').find((b) => b.textContent.includes(r.T('report')))
+  eq('the form is there: « Report a problem » in the top bar', bug !== undefined, true)
+  await r.click(bug)
+  eq('it opens the app\'s form, once', opened, 1)
+  r.close()
 }
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
