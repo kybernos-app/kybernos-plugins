@@ -26,6 +26,8 @@ docker buildx build --platform linux/amd64 -t kybernos-computer:<tag> \
 `KB_REF` is a release tag (never `dev`), and `DSH_VER` is inside the range of `dsh-compat.json` (the tag's own file must list it: the
 `v1.0.0-beta.6` tag stops at `0.2.0-rc.2`). 563 MB, and the plugins are cloned at build time: nothing in the machine fetches code later.
 
+**Published by itself since 2026-12-04**: `.github/workflows/computer-image.yml` builds the image of every push of `dev` (the backup repository, where `dev` is pushed) from that commit, pushes `registry.fly.io/kb-img-d3a2e2cfab:dev-<sha>` and sets the development server's `COMPUTERS_FLY_IMAGE` to it (a restart of that server). A computer there is moved onto it when it next goes to sleep (server ADR 0052, 2026-12-04) or at once by its owner's press. It needs the repository secrets `FLY_REGISTRY_TOKEN` and `FLY_DEV_TOKEN`, and says SKIPPED without them. Production is never touched by it.
+
 ## What the platform gives it
 
 | Variable | What it is |
