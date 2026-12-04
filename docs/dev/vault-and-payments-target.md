@@ -69,10 +69,11 @@ Consequences:
 
 The model has a shell. The vault key and the model's shell must not be reachable from each other.
 
-- **Linux (the Cloud Computer image, servers): strongest.** Hands run as a dedicated OS user; the key file is mode 0400 for that user; the socket is a Unix socket checked with the peer credentials. The agent user cannot read the key. We control this image, so it is the reference platform.
-- **macOS:** Hands are a small native helper (Swift; `kybernos-pulse` already ships one) that keeps the key in the Keychain with an access control bound to that helper. Calling `/usr/bin/security find-generic-password`, as Nod's desktop store does, is not enough here: to my reading any process of the same user can do it, which is fine for Nod (its agent runs in a container) and not for us.
+- **The strongest way to reach Hands is stdio.** The host spawns Hands as a child and talks to it over a pipe: there is no path, no port and no token on disk for a shell to find. Files, sockets and tokens are all readable by a same-user shell; a pipe that only the host holds is not. This is the default mode (lot 2, `hands-client.mjs`).
+- **Linux (the Cloud Computer image, servers):** Hands can run as a dedicated OS user under systemd (`deploy/linux/`), with the vault folder mode 0700 and the key mode 0400 for that user. That is only a real boundary **if the model's shell runs as another user**. A socket reachable by the user of the model's shell is reachable by that shell, so each socket has a profile: the `agent` socket serves summaries and masking only, never a secret and never a change; the `owner` socket is for the host of the owner's session. Running the model's shell as a different user is image and sandbox work, not done in lot 2.
+- **macOS:** the key is in the Keychain, written and read by a small native helper (`keychain-macos/`, Swift, ad hoc signed) and never through `/usr/bin/security`. **Not verified:** whether macOS asks before another program (such as `security`) reads an item that the helper created. Until that is seen on screen, do not claim the Keychain closes the same-user gap; it protects against a stolen disk and a copied profile.
 - **Windows:** DPAPI protects against other users, not against the same user. Honest limit until a better store exists; the Vault page says so.
-- **Everywhere:** a `kybernos-guard` rule refuses reads of the vault files and of the key store by the model's tools; the socket takes a per-run token; unlocking can need the owner's passphrase (kept in Hands' memory only) on machines with no keystore.
+- **Everywhere:** a `kybernos-guard` rule (`scanVaultAccess`) refuses tool calls that name the vault folder, the key, the Keychain item, the helper or the socket. It is a heuristic for the model's own tools, not a boundary. Unlocking can need the owner's passphrase (`--key-source passphrase`, kept in Hands' memory only) on machines with no keystore.
 - Nod itself calls its checker "a strong guard, not a guarantee". Same wording here.
 
 ## 6. The checker (when Hands may act)
@@ -123,7 +124,7 @@ No sync service. A secret goes from machine A to machine B only by an explicit o
 Each lot ends with an executable test (nothing enters without one, see `docs/dev/skills-vs-plugins.md`) and a use counter. Estimates are AI-time.
 
 1. **Core** (1-2 days): crypto, key check, key stores, `vault_uses` claims, activity log, `ctx.credentials` provider, migration of `.credentials.yaml`, recovery kit. Tests: wrong key stops and overwrites nothing; a copied ciphertext does not open elsewhere; restart turns `running` into `uncertain`; no tool result contains a seeded secret.
-2. **Hands and isolation** (2-3 days): the separate process, the socket, the Linux user separation, the macOS helper; guard rules. Test: from the agent user, the key is unreadable on the Linux image.
+2. **Hands and isolation** (2-3 days): **built, not yet in prod**: Hands process over stdio or Unix socket with profiles, passphrase store, macOS Keychain helper, Linux service files, guard rules, dry run of the credentials move (`credentials-plan.mjs`). Left: the provider that fronts `ctx.credentials` (owner's go), the model's shell as another user on the Linux image, the Keychain prompt check on screen.
 3. **Tools without a browser** (1-2 days): `vault_http`, `vault_run`, masking, TOTP, e-mail code masking, approval cards, Vault page, CSV import.
 4. **Browser executor and private sign-in** (the longest: 1-2 weeks of AI time): section 7, sign-in, "sign in yourself" and save.
 5. **Payments** (3-4 days after lot 4): section 8, the panel, amount checks.

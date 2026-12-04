@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/vault",
   "kind": "code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": {
     "en": "Vault",
     "fr": "Coffre"
@@ -28,7 +28,9 @@
   },
   "permissions": [
     "fs.read:dsh-home",
-    "fs.write:dsh-home"
+    "fs.write:dsh-home",
+    "exec:node",
+    "exec:kybernos-keychain"
   ],
   "claims": {
     "routePrefixes": []

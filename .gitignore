@@ -32,3 +32,6 @@ demo/kybernos-architecture/roadmap.private.js
 # UX review captures and probes: the HTML reports are tracked, the screenshots are not (rule 4).
 artifacts/*/captures/
 verifications/*.png
+
+# Kybernos vault: the macOS Keychain helper is built on the Mac, never committed
+packages/kybernos-vault/keychain-macos/build/

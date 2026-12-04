@@ -1,0 +1,95 @@
+// kybernos-vault — « Hands »: the one process that holds the unlocked key. It serves the vault over a stream of JSON lines.
+//
+//   request   {"id": 7, "op": "list", "params": {}}
+//   response  {"id": 7, "ok": true, "result": …}   or   {"id": 7, "ok": false, "error": {"code": "…", "message": "…"}}
+//
+// Why a process of its own: the host (DSH and every plugin and tool in it) never holds the key. The strongest way to reach Hands is the
+// stdio of the child the host spawned (`hands-client.mjs`): there is no path, no port and no token on disk to find. A deployment that
+// keeps Hands as a service listens on a Unix socket instead, and then each listener has a PROFILE that says which operations it
+// serves, so the socket the agent side can reach never serves the ones that return a secret.
+//
+// No operation returns a secret except `reveal` (the owner asked to see it), and `reveal` is only in the `owner` profile.
+import { createInterface } from 'node:readline'
+import { openUses } from './vault-uses.mjs'
+import { openVault } from './vault-store.mjs'
+import { join } from 'node:path'
+
+export const MAX_LINE = 1024 * 1024
+
+/** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
+export const PROFILES = Object.freeze({
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal']),
+  agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
+})
+
+const fail = (code, message) => { const e = new Error(message); e.code = code; return e }
+
+/**
+ * `keyStore`: `{ id, getKey(), unlock?(passphrase), lock?(), locked? }`; `dir`: the vault folder. Returns `handle(request, profile)`.
+ * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens).
+ */
+export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
+  let vault = null
+  let uses = null
+  const ensure = async () => {
+    if (vault === null) {
+      vault = await openVault({ dir, keyStore, now })
+      uses = openUses({ path: join(dir, 'uses.jsonl'), now })
+    }
+    return vault
+  }
+  const reset = () => { vault = null; uses = null }
+
+  const ops = {
+    async status () {
+      return { keyStore: keyStore.id, locked: keyStore.locked === true, unlockable: typeof keyStore.unlock === 'function', open: vault !== null, entries: vault !== null ? vault.list().length : null }
+    },
+    async unlock ({ passphrase }) {
+      if (typeof keyStore.unlock !== 'function') throw fail('not_supported', 'This key store has no passphrase.')
+      keyStore.unlock(passphrase)
+      try { await ensure() } catch (e) { reset(); keyStore.lock?.(); throw e }
+      return { locked: false }
+    },
+    async lock () { keyStore.lock?.(); reset(); return { locked: true } },
+    async list () { return (await ensure()).list() },
+    async add (p) { return (await ensure()).add(p ?? {}) },
+    async update ({ id, ...patch }) { return (await ensure()).update(id, patch) },
+    async remove ({ id }) { await (await ensure()).remove(id); return {} },
+    async version ({ id }) { return { version: (await ensure()).version(id) } },
+    async activity (p) { return (await ensure()).activity({ limit: p?.limit }) },
+    async maskText ({ text }) { return { text: (await ensure()).masker()(text) } },
+    async usesList (p) { await ensure(); return uses.list({ limit: p?.limit }) },
+    async usesGet ({ id }) { await ensure(); return uses.get(id) },
+    async reveal ({ id, reason }) { return { secret: (await ensure()).reveal(id, { reason }) } }
+  }
+
+  /** One request -> one response. Never throws; an error carries a code and a sentence, never a value. */
+  return async function handle (request, profile = 'owner') {
+    const id = request !== null && typeof request === 'object' && 'id' in request ? request.id : null
+    try {
+      if (request === null || typeof request !== 'object' || typeof request.op !== 'string') throw fail('bad_request', 'A request has an op.')
+      const allowed = PROFILES[profile]
+      if (allowed === undefined) throw fail('bad_profile', 'Unknown profile.')
+      if (!allowed.has(request.op)) throw fail('not_allowed', 'This channel does not serve "' + request.op + '".')
+      const result = await ops[request.op](request.params ?? {})
+      return { id, ok: true, result }
+    } catch (e) {
+      return { id, ok: false, error: { code: typeof e.code === 'string' ? e.code : 'error', message: String(e.message || e) } }
+    }
+  }
+}
+
+/** Serve JSON lines from `input` to `output`, one request at a time (the order of the mutations is the order of the lines). */
+export function serveStream (input, output, handle, profile = 'owner') {
+  let queue = Promise.resolve()
+  const write = (obj) => { if (!output.destroyed && output.writable) output.write(JSON.stringify(obj) + '\n') }
+  const rl = createInterface({ input, crlfDelay: Infinity })
+  rl.on('line', (line) => {
+    if (line.trim() === '') return
+    if (line.length > MAX_LINE) { write({ id: null, ok: false, error: { code: 'too_large', message: 'The request is too large.' } }); return }
+    let request
+    try { request = JSON.parse(line) } catch (e) { write({ id: null, ok: false, error: { code: 'bad_json', message: 'Not JSON.' } }); return }
+    queue = queue.then(() => handle(request, profile)).then(write)
+  })
+  return { done: new Promise((resolve) => rl.on('close', () => { queue.then(resolve) })), close: () => rl.close() }
+}

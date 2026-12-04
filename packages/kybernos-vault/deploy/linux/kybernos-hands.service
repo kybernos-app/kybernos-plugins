@@ -1,0 +1,36 @@
+# Hands as a system service, for a Linux machine where the vault must be out of reach of the model's shell (the Cloud Computer image).
+# Install: bash setup-linux.sh  (as root). It creates the user and the folders, then installs and starts this unit.
+#
+# The vault folder and its key belong to `kybernos-hands` and are mode 0700/0400: the DSH user cannot read them. Two sockets:
+#   owner.sock  full profile, for the host of the owner's own session
+#   agent.sock  the `agent` profile: summaries and masking only, never a secret, never a change
+# Read deploy/linux/README.md before relying on it: a socket reachable by the user that runs the model's shell is reachable BY that shell.
+[Unit]
+Description=Kybernos vault (Hands)
+After=local-fs.target
+
+[Service]
+Type=simple
+User=kybernos-hands
+Group=kybernos-hands
+ExecStart=/usr/bin/env node /opt/kybernos/packages/kybernos-vault/hands.mjs --dir /var/lib/kybernos-vault --key-source file --listen /run/kybernos-hands/owner.sock:owner --listen /run/kybernos-hands/agent.sock:agent --socket-gid ${KYBERNOS_HANDS_GID}
+EnvironmentFile=/etc/kybernos-hands.env
+RuntimeDirectory=kybernos-hands
+RuntimeDirectoryMode=0750
+StateDirectory=kybernos-vault
+StateDirectoryMode=0700
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

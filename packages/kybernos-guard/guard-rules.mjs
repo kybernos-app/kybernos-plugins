@@ -466,6 +466,27 @@ export function normalisePolicy (raw) {
   }
 }
 
+// ── 3b. The vault (kybernos-vault): nothing the model runs may read, write or ask for the vault, its key or Hands ─────────────────────
+// A heuristic, not a wall: a shell can spell a path in a way this does not see. The wall is the key's own storage (a passphrase kept in
+// memory, the macOS Keychain helper, a separate OS user); this rule only closes the plain ways (docs/dev/vault-and-payments-target.md, 5).
+// It looks at every argument of every tool, so a file tool, a search and a shell are all covered, and it cannot be allow-listed.
+const VAULT_ACCESS_RULES = [
+  { id: 'vault-dir', re: /[\\/]kybernos[\\/]vault(?:[\\/"'\s]|$)/i, label: 'the vault folder' },
+  { id: 'vault-keychain-helper', re: /\bkybernos-keychain\s+(?:get|set|delete)\b/i, label: 'the Keychain helper of the vault' },
+  { id: 'vault-keychain-item', re: /\bsecurity\s+[^\n]*\bapp\.kybernos\.vault\b|\bapp\.kybernos\.vault\b[^\n]*\bsecurity\b/i, label: 'the vault key in the Keychain' },
+  { id: 'vault-key-env', re: /\bKYBERNOS_VAULT_KEY\b/, label: 'the vault key variable' },
+  { id: 'vault-hands-socket', re: /\bhands\.sock\b|\bnode\s+\S*kybernos-vault[\\/]hands\.mjs\b/i, label: 'the vault process' }
+]
+
+export function scanVaultAccess (args) {
+  let text = ''
+  try { text = clampScan(JSON.stringify(args ?? {})) } catch { return null }
+  // JSON escapes a backslash and a slash differently from a shell: look at the plain text too.
+  const plain = text.replace(/\\\\/g, '\\').replace(/\\\//g, '/')
+  for (const rule of VAULT_ACCESS_RULES) if (rule.re.test(plain)) return rule
+  return null
+}
+
 /**
  * Evaluates a pending tool call before execution (`tools/pre-execute`).
  * Returns `{ action: 'allow'|'ask'|'block', ruleId, kind, reason }`.
@@ -477,6 +498,20 @@ export function evaluatePreExecute (exec, policy = DEFAULT_POLICY) {
   const name = str(exec.name).trim()
   const args = isObj(exec.arguments) ? exec.arguments : {}
   const allowed = new Set(pol.allowRules)
+
+  // 0. The vault (always enforced, cannot be silenced)
+  const vaultHit = scanVaultAccess(args)
+  if (vaultHit !== null) {
+    return {
+      action: 'block',
+      ruleId: vaultHit.id,
+      kind: 'self-protection',
+      reason: {
+        en: 'Blocked: a tool call may not touch ' + vaultHit.label + '. The vault is used through its own tools; its values are never shown to the assistant.',
+        fr: 'Bloqué : un appel d’outil ne peut pas toucher {what}. Le coffre s’utilise par ses propres outils ; ses valeurs ne sont jamais montrées à l’assistant.'.replace('{what}', vaultHit.label)
+      }
+    }
+  }
 
   // 1. Protected file writes (always enforced, cannot be silenced for self-protection)
   if (FILE_WRITE_TOOLS.has(name)) {
