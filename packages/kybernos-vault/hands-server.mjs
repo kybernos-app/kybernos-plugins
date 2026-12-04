@@ -17,14 +17,18 @@ import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync } from 'node:
 import { randomUUID } from 'node:crypto'
 import { recoveryKit } from './vault-crypto.mjs'
 import { DATA_OPS, makeDataOps } from './hands-ops-data.mjs'
-import { LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
+import { LONG_OPS as TOOL_LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
+import { BROWSER_LONG_OPS, BROWSER_OPS, makeBrowserOps } from './hands-ops-browser.mjs'
+
+/** The operations that wait for a website or a process: served beside the others (`serveStream`), never in front of them. */
+export const LONG_OPS = [...TOOL_LONG_OPS, ...BROWSER_LONG_OPS]
 
 export const MAX_LINE = 1024 * 1024
 
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
   // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', ...DATA_OPS, ...TOOL_OPS]),
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -32,9 +36,9 @@ const fail = (code, message) => { const e = new Error(message); e.code = code; r
 
 /**
  * `keyStore`: `{ id, getKey(), unlock?(passphrase), lock?(), locked? }`; `dir`: the vault folder. Returns `handle(request, profile)`.
- * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens). `icons`: an icon store to use instead of the real one (tests).
+ * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens). `icons`: an icon store to use instead of the real one (tests). `browser`: option bags for the dedicated browser (tests, see hands-ops-browser.mjs).
  */
-export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icons }) {
+export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icons, browser }) {
   let vault = null
   let uses = null
   let opening = null // one opening at a time: the long operations below run beside the others, and two first uses must not open the vault twice
@@ -46,7 +50,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     return vault
   }
   const reset = () => { vault = null; uses = null }
-  const ctx = { dir, now, icons, vault: ensure, uses: async () => { await ensure(); return uses } }
+  const ctx = { dir, now, icons, browser, vault: ensure, uses: async () => { await ensure(); return uses } }
 
   const ops = {
     async status () {
@@ -79,7 +83,8 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
       return { kit }
     },
     ...makeDataOps(ctx),
-    ...makeToolOps(ctx)
+    ...makeToolOps(ctx),
+    ...makeBrowserOps(ctx)
   }
 
   /** One request -> one response. Never throws; an error carries a code and a sentence, never a value. */

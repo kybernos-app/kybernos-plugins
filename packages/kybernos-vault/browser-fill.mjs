@@ -1,7 +1,7 @@
 // kybernos-vault — the PRIVATE FILL: a login typed into a page of the dedicated Chrome without the model being able to see or catch the value (lot 4).
 // Built over raw CDP (browser-cdp.mjs). Every property was measured on fixtures first: docs/dev/vault-and-payments/lot4-browser-probe.md (S3-S10), kept as tests in test-browser-fill.mjs.
 //
-//   privateFill(pg, { origins, username?, password?, submitWaitMs?, navWaitMs? }) -> { ok: true, navigated, finalOrigin, documentChanged, stage }
+//   privateFill(pg, { origins, username?, password? | values(), submitWaitMs?, navWaitMs? }) -> { ok: true, navigated, finalOrigin, documentChanged, stage }
 //                                                                                  | { ok: false, reason, message }          (nothing was typed, or what was typed is wiped)
 //   `pg` comes from `openPage(cdp, targetId)`. `origins` are the sites the entry is saved for (the same rule as the checker: exact origin, `www` and the bare domain are one site).
 //
@@ -40,7 +40,7 @@ export const MESSAGES = Object.freeze({
   origin_changed: 'The page changed website while the vault was about to type. Nothing was typed.',
   no_field: 'The vault found no sign-in field on this page.',
   nothing_to_fill: 'This entry has no value for the field the page asks for.',
-  error: 'The page could not be driven. Nothing was left typed.'
+  error: 'The page could not be driven, so the sign-in may or may not have been sent. Check the result before trying again.'
 })
 const refuse = (reason, extra) => fail(reason, MESSAGES[reason] ?? MESSAGES.error, extra)
 
@@ -206,7 +206,7 @@ const CLEAR = `(() => { const t = globalThis.__kb; if (!t) return false; if (t.p
 const PROBLEM_KINDS = new Set(['no_form', 'form_not_post', 'action_origin', 'form_target', 'several_password_fields'])
 
 /** See the header. `username` / `password`: the values (strings) or undefined; a login with neither is `nothing_to_fill`. */
-export async function privateFill (pg, { origins, username, password, submitWaitMs = 30_000, navWaitMs = 10_000, _afterLocate } = {}) {
+export async function privateFill (pg, { origins, username, password, values, submitWaitMs = 30_000, navWaitMs = 10_000, _afterLocate } = {}) {
   const { cdp } = pg
   const accepted = acceptableOrigins(origins)
   if (accepted.length === 0) return refuse('origin_mismatch')
@@ -232,8 +232,6 @@ export async function privateFill (pg, { origins, username, password, submitWait
   }
   if (hit === null) return refuse(problems[0] ?? (foreign ? 'origin_mismatch' : 'no_field'))
   const stage = hit.found.kind
-  if (stage === 'login' && password === undefined) return refuse('nothing_to_fill')
-  if (stage === 'username' && username === undefined) return refuse('nothing_to_fill')
   const { f, contextId } = hit
 
   if (typeof _afterLocate === 'function') await _afterLocate() // a test seam: widens the window between the examination and the write
@@ -253,6 +251,10 @@ export async function privateFill (pg, { origins, username, password, submitWait
   // the document must still be the one that was examined
   const now0 = (await frames(pg)).find((x) => x.id === f.id)
   if (now0 === undefined || now0.loaderId !== f.loaderId) return refuse('document_changed')
+
+  // The values are asked for only now that the page has passed every check (a refusal above opened nothing of the vault): `values()` gives `{ username, password }`.
+  if (typeof values === 'function') { const v = await values(); username = v?.username; password = v?.password }
+  if ((stage === 'login' && password === undefined) || (stage === 'username' && username === undefined)) return refuse('nothing_to_fill')
 
   // 4-7. pause, write and submit in one turn, wait for a new document, wipe if there is none, resume
   await setPaused(pg, true)
@@ -307,4 +309,31 @@ export async function pickPage (cdp, { origins, url } = {}) {
   const site = pages.filter((t) => accepted.includes(originOf(t.url)))
   if (site.length === 0) return { reason: 'no_page' }
   return { targetId: site[site.length - 1].targetId, navigated: false }
+}
+
+// ── what the owner typed (the « save this login » of a window the owner signed in by hand) ───────────────────────────────────────────────
+
+const CAPTURE = `(() => { ${PAGE_LIB}
+  const pws = deepAll(document, 'input[type=password]').filter((p) => !p.disabled && p.getClientRects().length > 0 && p.value !== '');
+  if (pws.length !== 1) return { count: pws.length };
+  const pw = pws[0], form = pw.form;
+  const scope = form || document;
+  const ins = Array.from(scope.querySelectorAll('input')).filter((i) => visible(i) && /^(text|email|tel|)$/i.test(attr(i, 'type') || '') && (pw.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_PRECEDING));
+  return { count: 1, origin: location.origin, username: ins.length ? ins[ins.length - 1].value : '', password: pw.value };
+})()`
+
+/**
+ * What a person typed into a page of the dedicated browser, read INSIDE Hands: `{ origin, username, password }` (origin from the browser's own frame tree, never the page's claim),
+ * or `{ reason }`: `nothing_typed` (no password field holds a value) or `several_password_fields`. The values go nowhere but into the vault entry Hands is about to make.
+ */
+export async function captureLogin (pg) {
+  for (const f of await frames(pg)) {
+    let contextId
+    try { contextId = await isolatedWorld(pg, f) } catch (e) { continue }
+    let r
+    try { r = await evalIn(pg, f, contextId, CAPTURE) } catch (e) { continue }
+    if (r.count === 1 && f.origin === r.origin) return { origin: r.origin, username: r.username, password: r.password }
+    if (r.count > 1) return { reason: 'several_password_fields' }
+  }
+  return { reason: 'nothing_typed' }
 }

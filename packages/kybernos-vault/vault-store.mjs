@@ -148,6 +148,9 @@ function compose (kind, core0, { note, totp }, previous = {}) {
   return out
 }
 
+/** What `record` may write (no value ever goes with these). */
+export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget', 'browser_connect', 'browser_disconnect'])
+
 export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'vault.json')
@@ -272,6 +275,12 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       const secret = unseal(e)
       log('use', e, { purpose: purpose ?? null, task: task ?? null })
       return fn(secret)
+    },
+
+    /** A line for the activity log that no value goes with: the browser's own events (the owner signed in by hand, forgot the browser's sessions). A fixed list of actions; `item` (a summary) and `purpose`, `task`, `reason`, `origin` are the only extras. */
+    record (action, { item, origin, purpose, task, reason } = {}) {
+      if (!RECORDABLE.has(action)) throw new VaultError('Unknown action: ' + action, 'bad_action')
+      log(action, item ?? null, { ...(origin === undefined ? {} : { origin }), purpose: purpose ?? null, task: task ?? null, reason: reason ?? null })
     },
 
     /** The owner asked to see it. The caller has re-authenticated them; the vault records that it happened. */
