@@ -206,6 +206,10 @@
       "nom": "@local/kybernos-front-desk"
     },
     {
+      "dir": "kybernos-documents",
+      "nom": "@local/kybernos-documents"
+    },
+    {
       "dir": "kybernos-maquettes",
       "nom": "@local/kybernos-maquettes"
     },

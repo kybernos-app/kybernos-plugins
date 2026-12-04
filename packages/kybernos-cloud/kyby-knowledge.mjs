@@ -241,7 +241,7 @@ export function readFileOf (root, path, { offset, max } = {}) {
 export function knowledgeTool ({ dir, now }) {
   return {
     name: 'kaby_knowledge',
-    description: 'Reads the person\'s knowledge folder: the notes and documents (text, Markdown, CSV, JSON, HTML, PDF, Word .docx) they put there for you. With nothing it lists them; with `query` it searches all of them and shows where the words are; with `file` it reads one (use `offset` to continue). Use it to answer from the person\'s own documents, say which document an answer comes from, and say so when nothing matches; never guess what a document says.',
+    description: 'Reads the person\'s knowledge folder: the notes and documents (text, Markdown, CSV, JSON, HTML, PDF, Word .docx) they put there for you. With nothing it lists them; with `query` it searches all of them and shows where the words are; with `file` it reads one (use `offset` to continue). Use it to answer from the person\'s own documents, say which document an answer comes from, and say so when nothing matches; never guess what a document says. The folder is `knowledge` in your own folder: when the person sends you a photo or a file and asks you to keep or file it, save it there (a folder per topic, two levels at most, a short clear file name) and say where; it then shows on their Documents page.',
     parameters: {
       type: 'object',
       additionalProperties: false,

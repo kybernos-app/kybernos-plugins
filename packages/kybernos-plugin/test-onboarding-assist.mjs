@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CUSTOM_FIELD_MAX, GUIDANCE_MAX, aboutView, complete, customFieldView, defaultState, guidanceChoice, guidanceText, hasFinished, publicView, replay, setAbout, setGuidance } from './onboarding-state.mjs'
-import { SUGGEST_TIMEOUT_MS, SUGGEST_TASK_MAX, GUIDANCE_HEADING, fieldGuidance, parseSuggestion, suggest, suggestInput, suggestPrompt } from './onboarding-assist.mjs'
+import { ABOUT_MAX, LABEL_MAX, SUMMARY_MAX, SUGGEST_TIMEOUT_MS, SUGGEST_TASK_MAX, GUIDANCE_HEADING, fieldGuidance, parseSuggestion, suggest, suggestInput, suggestPrompt } from './onboarding-assist.mjs'
 import { loadPacks } from './domain-pack.mjs'
 import { pickModel, selectAfterConnect } from './default-model.mjs'
 import { cheapestChat } from '../kybernos-cloud/index.js'
@@ -92,7 +92,8 @@ await ok('the answer is checked against the packs: unknown field refused, unknow
   assert.equal(parseSuggestion(7, packs), null)
   const ids = edu.goals.map((g) => g.id)
   const r = parseSuggestion(JSON.stringify({ field: 'edu', goals: [ids[0], 'made-up', ids[0], ...ids], task: 'z'.repeat(600), install: ['x'] }), packs)
-  assert.deepEqual([r.field, r.goals.length <= 3, r.goals.every((g) => ids.includes(g)), r.task.length, Object.keys(r).sort()], ['edu', true, true, SUGGEST_TASK_MAX, ['field', 'goals', 'task']])
+  assert.deepEqual([r.field, r.goals.length <= 3, r.goals.every((g) => ids.includes(g)), r.task.length, Object.keys(r).sort()], ['edu', true, true, SUGGEST_TASK_MAX, ['field', 'goals', 'label', 'summary', 'task']])
+  assert.deepEqual([r.summary, r.label], [null, null], 'no summary or label unless the model gave one')
 })
 await ok('no model, a failing one, an unreadable one and a slow one each answer a code; eight seconds is the limit', async () => {
   assert.equal(SUGGEST_TIMEOUT_MS, 8000)
@@ -103,7 +104,17 @@ await ok('no model, a failing one, an unreadable one and a slow one each answer 
   assert.deepEqual(await suggest({ llm: streamOf([{ type: 'text-delta', text: 'hello' }]), selection, packs, input }), { ok: false, error: 'unreadable' })
   const never = { async * stream () { await new Promise(() => {}) } }
   assert.deepEqual(await suggest({ llm: never, selection, packs, input, timeoutMs: 30 }), { ok: false, error: 'timeout' })
-  assert.deepEqual(await suggest({ llm: answer({ field: 'edu', goals: [], task: 'Plan one lesson' }), selection, packs, input }), { ok: true, field: 'edu', goals: [], task: 'Plan one lesson' })
+  assert.deepEqual(await suggest({ llm: answer({ field: 'edu', goals: [], task: 'Plan one lesson' }), selection, packs, input }), { ok: true, field: 'edu', goals: [], task: 'Plan one lesson', summary: null, label: null })
+})
+await ok('a description of the person\'s work: bounded, sent as data, and the answer carries one summary and one short label', async () => {
+  assert.equal(ABOUT_MAX, 600)
+  const about = suggestInput({ about: 'Je fabrique des meubles en bois massif sur mesure.\n' + 'x'.repeat(900), lang: 'fr' })
+  assert.equal(about.about.length, ABOUT_MAX)
+  const p = suggestPrompt(packs, about)
+  assert.ok(p.includes('meubles') && p.includes('"summary"') && p.includes('"label"') && p.includes('says only what the person wrote'))
+  assert.equal(suggestPrompt(packs, input).includes('"summary"'), false, 'no summary asked when the person did not describe their work')
+  const r = await suggest({ llm: answer({ field: 'general', goals: [], task: 'Écris un devis', summary: 'Tu fabriques des meubles <b>sur mesure</b>. ' + 'y'.repeat(400), label: 'Ébénisterie sur mesure, atelier, bois et plus encore' }), selection, packs, input: about })
+  assert.deepEqual([r.ok, r.field, r.summary.length, r.summary.includes('<'), r.label.length], [true, 'general', SUMMARY_MAX, false, LABEL_MAX])
 })
 
 /* ── the starting model of a new person ── */

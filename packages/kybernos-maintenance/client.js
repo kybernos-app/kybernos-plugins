@@ -912,6 +912,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-row span:first-child{color:var(--dsw-alias-label-secondary)}',
         '.kbmu-row b{font-variant-numeric:tabular-nums;font-weight:600;text-align:end}',
         '.kbmu-note{margin:12px 0 0;color:var(--dsw-alias-label-secondary)}',
+        // A refusal the person must act on (an update blocked by a running chat): framed in amber so it is not read as one more line of the description.
+        '.kbmu-note[data-tone="warn"]{padding:10px 12px;border-radius:12px;border:1px solid rgba(245,165,36,.55);background:rgba(245,165,36,.12);color:var(--dsw-alias-label-primary)}',
         '.kbmu-new{margin:6px 0 0;padding:0 0 0 18px;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-new li{margin:0 0 3px}.kbmu-more{margin:4px 0 0;padding-inline-start:18px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
         // The progress bar: native element, amber like the update dot; hidden until the click.
         '.kbmu-bar{display:block;appearance:none;-webkit-appearance:none;width:100%;height:6px;margin:14px 0 0;border:none;border-radius:99px;overflow:hidden;background:var(--dsw-alias-interactive-bg-hover);color:#f5a524}',
@@ -1008,6 +1010,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const rendre = () => { btn.disabled = false; btn.textContent = libelle }
       btn.disabled = true
       btn.textContent = kt('Mise à jour…', 'Updating…')
+      statut.removeAttribute('data-tone')
       statut.textContent = kt('Démarrage…', 'Starting…')
       let r = null
       try {
@@ -1050,13 +1053,23 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     }
 
     /** The words of a promoted copy's update, in plain language: what is happening, never a code. */
-    const motPromu = (cas, code) => {
+    const motPromu = (cas, code, chats, nombre) => {
       if (cas === 'encours') return kt('Mise à jour en cours : l’appli redémarre toute seule, ça prend une ou deux minutes. Cette page se recharge ensuite toute seule.', 'Updating: the app restarts by itself, which takes a minute or two. This page then reloads by itself.')
       if (cas === 'fini') return '✓ ' + kt('Ta copie est à jour. L’appli a redémarré : la page se recharge toute seule.', 'Your copy is up to date. The app restarted: the page reloads by itself.')
       if (cas === 'manuel') return '✓ ' + kt('La nouvelle version est en place. Redémarre l’appli pour la charger.', 'The new version is in place. Restart the app to finish.')
-      if (cas === 'occupe') return kt('Des conversations sont en cours. Attends qu’elles se terminent, puis réessaie.', 'Some chats are running. Wait for them to finish, then try again.')
+      if (cas === 'occupe') return kt('Mise à jour bloquée : des conversations sont en cours, et ton appli ne redémarre jamais au milieu d’une conversation. Attends qu’elles se terminent ou arrête-les, puis réessaie.', 'Update blocked: some chats are running, and your app never restarts in the middle of a chat. Wait for them to finish or stop them, then try again.')
       if (cas === 'echec') return kt('La mise à jour n’a pas abouti, et ton appli est comme avant. Réessaie dans un instant.', 'The update did not complete and your app is as it was. Try again in a moment.')
       if (cas === 'perdu') return kt('L’appli n’est pas revenue. Recharge la page ; si elle ne répond pas, relance Kybernos.', 'The app did not come back. Reload the page; if it does not answer, restart Kybernos.')
+      if (code === 'busy') {
+        // The host refused before starting: name what is running (its title, quoted as text), so the person knows which chat to finish or stop.
+        const noms = Array.isArray(chats) ? chats.filter((t) => typeof t === 'string' && t !== '').map((t) => '« ' + t + ' »') : []
+        const n = Number.isInteger(nombre) && nombre > 0 ? nombre : Math.max(1, noms.length)
+        const qui = noms.length > 0 ? ' : ' + noms.join(', ') + (n > noms.length ? kt(' et ' + (n - noms.length) + ' autre(s)', ' and ' + (n - noms.length) + ' more') : '') : ''
+        return n === 1
+          ? kt('Mise à jour bloquée : une conversation est en cours' + qui + '. Ton appli ne redémarre jamais au milieu d’une conversation. Attends qu’elle se termine ou arrête-la, puis réessaie.', 'Update blocked: a chat is running' + qui.replace(' : ', ': ') + '. Your app never restarts in the middle of a chat. Wait for it to finish or stop it, then try again.')
+          : kt('Mise à jour bloquée : ' + n + ' conversations sont en cours' + qui + '. Ton appli ne redémarre jamais au milieu d’une conversation. Attends qu’elles se terminent ou arrête-les, puis réessaie.', 'Update blocked: ' + n + ' chats are running' + qui.replace(' : ', ': ') + '. Your app never restarts in the middle of a chat. Wait for them to finish or stop them, then try again.')
+      }
+      if (code === 'busy-unknown') return kt('Mise à jour bloquée : impossible de savoir si une conversation est en cours, et ton appli ne redémarre jamais au milieu d’une conversation. Réessaie dans un instant.', 'Update blocked: there is no telling whether a chat is running, and your app never restarts in the middle of a chat. Try again in a moment.')
       if (code === 'already-running') return kt('Une mise à jour est déjà en cours : patiente une minute ou deux.', 'An update is already running: give it a minute or two.')
       if (code === 'up-to-date') return kt('Cette copie est déjà à jour.', 'This copy is already up to date.')
       if (code === 'not-promoted') return kt('Cette copie ne peut pas se mettre à jour d’ici.', 'This copy cannot be updated from here.')
@@ -1090,7 +1103,9 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         r = await x.json().catch(() => null)
       } catch (e) { r = null }
       if (r === null || typeof r !== 'object' || r.ok !== true) {
-        statut.textContent = motPromu('refus', r !== null && typeof r === 'object' && typeof r.error === 'string' ? r.error : '')
+        const objet = r !== null && typeof r === 'object'
+        statut.textContent = motPromu('refus', objet && typeof r.error === 'string' ? r.error : '', objet ? r.chats : undefined, objet ? r.count : undefined)
+        statut.setAttribute('data-tone', 'warn')
         rendre()
         return false
       }
@@ -1119,6 +1134,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           return true
         }
         statut.textContent = motPromu(run.why === 'busy' ? 'occupe' : 'echec')
+        if (run.why === 'busy') statut.setAttribute('data-tone', 'warn')
         rendre()
         return false
       }
@@ -1263,8 +1279,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (mode === 'ordinateur') {
           // A cloud computer is moved onto the newest version by the platform: one button, nothing to type, nothing to copy.
           viaOrdinateur = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Ton ordinateur cloud redémarre sur la nouvelle version. Tes conversations, tes fichiers et tes réglages sont gardés. Ça prend environ une minute, puis cette page se recharge toute seule.',
-            'Your cloud computer restarts on the new version. Your chats, files and settings are kept. It takes about a minute, then this page reloads by itself.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Le bouton fait redémarrer ton ordinateur cloud sur la nouvelle version, en une minute environ. Tes conversations, tes fichiers et tes réglages sont gardés, et cette page se recharge ensuite toute seule.',
+            'The button restarts your cloud computer on the new version, in about a minute. Your chats, files and settings are kept, and this page then reloads by itself.')))
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
         } else if (mode === 'promu') {
