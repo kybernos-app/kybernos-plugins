@@ -1,0 +1,22 @@
+{
+  "name": "@local/kybernos-vault",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Local vault: logins, API keys and cards sealed on this computer, never shown to the model. Core only (lot 1): sealing, key check, recovery kit, one-use ledger, activity log.",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test-vault.mjs && node test-host.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

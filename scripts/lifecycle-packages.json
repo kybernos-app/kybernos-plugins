@@ -222,6 +222,10 @@
       "nom": "@local/kybernos-guard"
     },
     {
+      "dir": "kybernos-vault",
+      "nom": "@local/kybernos-vault"
+    },
+    {
       "dir": "kybernos-knowledge",
       "nom": "@local/kybernos-knowledge"
     }

@@ -116,6 +116,12 @@
       "why": "Pass 1 deterministic security guard (secrets, destructive commands, prompt injections); host-only, 2 unit test files.",
       "unit": 2
     },
+    "kybernos-vault": {
+      "state": "off",
+      "call": "recommended",
+      "why": "Local vault core (lot 1): sealed logins, keys and cards, one-use ledger. No screen, route or tool yet, so nothing to test on a screen.",
+      "unit": 2
+    },
     "kybernos-hub": {
       "state": "on",
       "call": "recommended",
