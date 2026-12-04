@@ -142,7 +142,7 @@ try {
     async () => ({ kind: 'accept' })
   )
   check('post-execute attaches additionalContexts warning on untrusted injection',
-    postInj.kind === 'accept' && Array.isArray(postInj.additionalContexts) && postInj.additionalContexts[0].includes('kybernos-guard'))
+    postInj.kind === 'accept' && Array.isArray(postInj.additionalContexts) && postInj.additionalContexts[0].content[0].text.includes('kybernos-guard'))
 
   // Local read tool mentioning injection text (e.g., reading this test file) -> NOT flagged
   const postLocal = await post(
@@ -192,7 +192,10 @@ try {
     async () => ({ kind: 'accept' })
   )
   check('post-execute tags browser page snapshots as untrusted external data',
-    postBrowser.kind === 'accept' && Array.isArray(postBrowser.additionalContexts) && postBrowser.additionalContexts.some((c) => c.includes('browser-untrusted')))
+    postBrowser.kind === 'accept' && Array.isArray(postBrowser.additionalContexts) && postBrowser.additionalContexts.some((c) => c.content[0].text.includes('browser-untrusted')))
+  // the engine takes whole user messages there, never strings (DSH 0.2.3-alpha.3: a string ended the turn with « reading 'kind' »)
+  check('every additionalContexts entry is a user message the engine can splice (id, role, text block, source.kind)',
+    [...postInj.additionalContexts, ...postBrowser.additionalContexts].every((c) => typeof c === 'object' && typeof c.id === 'string' && c.id !== '' && c.role === 'user' && Array.isArray(c.content) && c.content[0].type === 'text' && typeof c.content[0].text === 'string' && typeof c.source.kind === 'string'))
 
   console.log('\n── browser MCP: code, cookies, storage, uploads, network details ──')
   const PW = 'mcp__playwright-mcp__'
