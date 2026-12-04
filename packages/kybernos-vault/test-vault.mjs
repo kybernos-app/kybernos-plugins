@@ -176,7 +176,7 @@ console.log('the entry model (lot 3): origins, note, 2FA seed, card summary')
   ok('a card saved without a code says so, asks each time and has no limit', noCode.hasCvv === false && noCode.payMode === 'ask' && noCode.autoLimit === undefined)
   const withCode = await vault.add({ kind: 'card', name: 'With code', secret: { ...CARD, cvv: '737' } })
   ok('a card may hold a 3-digit code: the summary says hasCvv and never shows it', withCode.hasCvv === true && withCode.payMode === 'ask' && !bare(JSON.stringify(withCode)).includes('737') && !bare(JSON.stringify(vault.list())).includes('737') && !('cvv' in withCode))
-  ok('the code is sealed: neither the vault file nor the activity log holds it', !bare(readFileSync(join(dir, 'vault.json'), 'utf8')).includes('737') && !readFileSync(join(dir, 'vault.json'), 'utf8').includes('cvv') && !bare(readFileSync(join(dir, 'activity.jsonl'), 'utf8')).includes('737'))
+  ok('the code is sealed: neither the vault file nor the activity log holds it', !bare(readFileSync(join(dir, 'vault.json'), 'utf8')).includes('737') && !bare(readFileSync(join(dir, 'vault.json'), 'utf8')).includes('cvv') && !bare(readFileSync(join(dir, 'activity.jsonl'), 'utf8')).includes('737'))
   ok('reveal and withSecret give the code back to the owner and to host code only', vault.reveal(withCode.id).cvv === '737' && await vault.withSecret(withCode.id, { purpose: 'card' }, (sec) => sec.cvv) === '737')
   ok('the log of a reveal holds no value', !bare(JSON.stringify(vault.activity({ limit: 500 }))).includes('737'))
   ok('a 4-digit code is accepted; 2, 5 digits and letters are not', (await vault.add({ kind: 'card', name: 'Amex', secret: { holder: 'A', number: '378282246310005', expiry: '09/30', cvv: '1234' } })).hasCvv === true
