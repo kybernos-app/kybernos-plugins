@@ -9590,6 +9590,48 @@ function boot(ctx) {
       } catch (e) { return { ok: false, error: errText(e) } }
     };
 
+    // Agent tool `kybernos_create_team` (skill `ai-team-creator`): the chat makes an Agent Team through the very function the « New team » screen uses (createKyber: the id
+    // rule, the person's default model for a role that names none, validation, the UI sidecar), written into the person's own folder (`home: true`). The route
+    // /kybernos/create stays the page's alone (strict origin + DSH's signed session), so an agent never reaches it by curl. Optional: no `harness`, no tool, and the
+    // skill says so.
+    try {
+      const kbTeamHarness = (typeof harness !== 'undefined' && harness !== null && typeof harness === 'object') ? harness : null
+      if (kbTeamHarness !== null && typeof kbTeamHarness.defineTool === 'function' && typeof kbTeamHarness.registerTool === 'function') {
+        kbTeamHarness.registerTool(kbTeamHarness.defineTool({
+          name: 'kybernos_create_team',
+          description: 'Creates an Agent Team (a kyber) in the person\'s own folder, as the « New team » screen does. Call it ONLY after the person said yes to the proposal (name, mission, roles). A role without provider and model runs on the person\'s default model: do not invent one.',
+          parameters: {
+            name: { type: 'string', required: true, description: 'The team\'s name, 60 characters at most.' },
+            mission: { type: 'string', required: true, description: 'What the team must produce, and when it is done.' },
+            roles: { type: 'array', required: true, items: { type: 'object' }, description: 'One object per role: { id, role (lead | doer | checker | …), prompt, provider?, model? }. A one-role team is a valid team.' },
+            category: { type: 'string', description: 'A category shown on the card (optional).' },
+            tags: { type: 'array', items: { type: 'string' }, description: 'Up to ten tags (optional).' },
+          },
+          output: {
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { ok: { type: 'boolean', required: true }, id: { type: 'string' }, path: { type: 'string' }, error: { type: 'string' } },
+            },
+            render: (_a, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && value.ok === true ? 'Agent Team created: ' + String(value.id) : 'Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error') }],
+          },
+          execute: async (toolArgs) => {
+            const a = toolArgs !== null && typeof toolArgs === 'object' ? toolArgs : {}
+            const made = await createKyber({
+              name: a.name,
+              mission: a.mission,
+              roles: a.roles,
+              home: true,
+              ui: { name: a.name, category: a.category, tags: a.tags },
+            })
+            return made.ok === true ? { ok: true, id: made.id, path: made.path } : { ok: false, error: String(made.error) }
+          },
+        }))
+      }
+    } catch (kbTeamToolError) {
+      try { console.error('[kybers] create_team tool unavailable', kbTeamToolError) } catch (e2) { /* console unavailable */ }
+    }
+
     const readIconCatalog = () => (iconsCatalog !== null && typeof iconsCatalog === 'object' ? iconsCatalog : {})
     const extForMime = (mime) => {
       const m = String(mime || '').toLowerCase()
@@ -14973,7 +15015,7 @@ const kbFeedbackRetireLegacySkill = (dsh) => {
  *  a skill that carries scripts, examples and references beside its SKILL.md; `data-feed` carries the script that turns a CSV, an Excel sheet or an API's JSON into the file
  *  the Tables tool `records_import` writes. Seeded by seed-skills.mjs (SKILL.md) and seed-skill-files.mjs (the files next to it),
  *  which never overwrite what the user wrote or edited. */
-const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed']
+const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed', 'ai-team-creator']
 const kbSeedShippedSkills = () => {
   const sourceDir = joinPath(dirname(fileURLToPath(import.meta.url)), 'skills')
   const results = seedSkills({ home: dshHomeSync(), sourceDir, names: KB_SHIPPED_SKILLS })
