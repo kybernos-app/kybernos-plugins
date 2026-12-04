@@ -1,0 +1,38 @@
+{
+  "name": "@local/kybernos-documents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Documents: what Kaby filed for you (photos, PDFs, notes you sent it), in folders, with previews and favourites. Read-only: Kaby does the filing.",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "routes.mjs",
+    "docs-host.mjs",
+    "session-guard.mjs",
+    "serve-user-file.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check client.js",
+    "test": "node test-documents.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

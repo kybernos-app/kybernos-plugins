@@ -1027,6 +1027,8 @@ window.__ModuleLoader__.load({
     // The artwork of a module: a 32px glyph in three tones (a / b translucent fills, l strokes, w solid, d shade), drawn on a
     // tile coloured by the module's family. The catalogue names the glyph (`glyphe`); an unknown name falls back to the cube.
     const GLYPHES = {
+      // A folder with a photo and a page sticking out: what Kaby filed for you (kybernos-documents).
+      files:'<path class="a" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="b" d="M3 13h26v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="l" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 13h26M9 18.5l3 3 3-2.5 4 4M20 17.5h4"/>',
       // An open book: local document knowledge base and Markdown wiki (kybernos-knowledge).
       book:'<path class="a" d="M4 6.5c3.5-1 8-1 12 1.5V26c-4-2-8.5-2-12-1z"/><path class="b" d="M28 6.5c-3.5-1-8-1-12 1.5V26c4-2 8.5-2 12-1z"/><path class="l" d="M4 6.5c3.5-1 8-1 12 1.5 4-2.5 8.5-2.5 12-1.5V25c-3.5-1-8-1-12 1-4-2-8.5-2-12-1zM16 8v18M8 12.5h4.5M8 16.5h4.5M19.5 12.5H24M19.5 16.5H24"/>',
       // A shield: deterministic security guard for tools and secrets (kybernos-guard).
