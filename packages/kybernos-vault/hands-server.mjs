@@ -13,12 +13,18 @@ import { createInterface } from 'node:readline'
 import { openUses } from './vault-uses.mjs'
 import { openVault } from './vault-store.mjs'
 import { join } from 'node:path'
+import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { recoveryKit } from './vault-crypto.mjs'
+import { DATA_OPS, makeDataOps } from './hands-ops-data.mjs'
+import { LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
 
 export const MAX_LINE = 1024 * 1024
 
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal']),
+  // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', ...DATA_OPS, ...TOOL_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -26,19 +32,21 @@ const fail = (code, message) => { const e = new Error(message); e.code = code; r
 
 /**
  * `keyStore`: `{ id, getKey(), unlock?(passphrase), lock?(), locked? }`; `dir`: the vault folder. Returns `handle(request, profile)`.
- * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens).
+ * The vault is opened on first use (a locked passphrase store answers `locked` and nothing else happens). `icons`: an icon store to use instead of the real one (tests).
  */
-export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
+export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icons }) {
   let vault = null
   let uses = null
+  let opening = null // one opening at a time: the long operations below run beside the others, and two first uses must not open the vault twice
   const ensure = async () => {
     if (vault === null) {
-      vault = await openVault({ dir, keyStore, now })
-      uses = openUses({ path: join(dir, 'uses.jsonl'), now })
+      opening ??= openVault({ dir, keyStore, now }).then((v) => { vault = v; uses = openUses({ path: join(dir, 'uses.jsonl'), now }) }).finally(() => { opening = null })
+      await opening
     }
     return vault
   }
   const reset = () => { vault = null; uses = null }
+  const ctx = { dir, now, icons, vault: ensure, uses: async () => { await ensure(); return uses } }
 
   const ops = {
     async status () {
@@ -60,7 +68,18 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
     async maskText ({ text }) { return { text: (await ensure()).masker()(text) } },
     async usesList (p) { await ensure(); return uses.list({ limit: p?.limit }) },
     async usesGet ({ id }) { await ensure(); return uses.get(id) },
-    async reveal ({ id, reason }) { return { secret: (await ensure()).reveal(id, { reason }) } }
+    async reveal ({ id, reason }) { return { secret: (await ensure()).reveal(id, { reason }) } },
+    // The recovery kit (KBV1-…): the key itself, as text to write down. Owner channel only; the activity log gets a `kit` line, never the kit.
+    async kit () {
+      const key = await keyStore.getKey()
+      const kit = recoveryKit(key)
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      const fd = openSync(join(dir, 'activity.jsonl'), 'a', 0o600)
+      try { appendFileSync(fd, JSON.stringify({ id: randomUUID(), at: now(), action: 'kit', itemId: null, kind: null, origin: null }) + '\n'); fsyncSync(fd) } finally { closeSync(fd) }
+      return { kit }
+    },
+    ...makeDataOps(ctx),
+    ...makeToolOps(ctx)
   }
 
   /** One request -> one response. Never throws; an error carries a code and a sentence, never a value. */
@@ -82,6 +101,9 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
 /** Serve JSON lines from `input` to `output`, one request at a time (the order of the mutations is the order of the lines). */
 export function serveStream (input, output, handle, profile = 'owner') {
   let queue = Promise.resolve()
+  // The operations that wait for a website or a process (`LONG_OPS`) run after the requests already queued but do not hold back the ones behind them: a command that takes a
+  // minute must not stop the masking of every other tool's result.
+  const inflight = new Set()
   const write = (obj) => { if (!output.destroyed && output.writable) output.write(JSON.stringify(obj) + '\n') }
   const rl = createInterface({ input, crlfDelay: Infinity })
   rl.on('line', (line) => {
@@ -89,7 +111,12 @@ export function serveStream (input, output, handle, profile = 'owner') {
     if (line.length > MAX_LINE) { write({ id: null, ok: false, error: { code: 'too_large', message: 'The request is too large.' } }); return }
     let request
     try { request = JSON.parse(line) } catch (e) { write({ id: null, ok: false, error: { code: 'bad_json', message: 'Not JSON.' } }); return }
+    if (LONG_OPS.includes(request.op)) {
+      const running = queue.then(() => handle(request, profile)).then(write).finally(() => inflight.delete(running))
+      inflight.add(running)
+      return
+    }
     queue = queue.then(() => handle(request, profile)).then(write)
   })
-  return { done: new Promise((resolve) => rl.on('close', () => { queue.then(resolve) })), close: () => rl.close() }
+  return { done: new Promise((resolve) => rl.on('close', () => { Promise.all([queue, ...inflight]).then(() => resolve()) })), close: () => rl.close() }
 }

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffre et paiements — maquette jouable (lot 3)</title>
+<!-- Playable maquette of lot 3. ONE new screen: Settings › Vault. Everything else happens INSIDE the conversation, as cards of the chat
+     (the engine's own approval card for a sign-in; a card of the composer dock, like the connector card, for a payment), and on the
+     phone the same page plus a notification. Text only: no image, no font, no network call, no storage. Fake data. Colours: tokens.css only.
+     Address: ?scene=vault|chat&scenario=signin&device=phone&lang=en&theme=dark -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+  [hidden] { display: none !important }
+  body { margin: 0; padding: 18px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: 13px -apple-system, "Segoe UI", Roboto, sans-serif }
+  .kbm-wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px }
+  .kbm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .kbm-title { font-size: 15px; font-weight: 600; margin: 0 }
+  .kbm-spacer { flex: 1 }
+  .kbm-pills { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
+  .kbm-pill { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
+  .kbm-pill[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary) }
+  .kbm-label { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin-inline-end: 4px }
+  .kbm-note { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
+  .kbm-stage { border: 1px dashed var(--dsw-alias-border-l2); border-radius: 18px; padding: 18px; background: var(--dsw-alias-bg-layer-2); min-height: 420px }
+
+  /* Copied from client.js: .kba-card, .kba-rowline, .kba-btn, badges. */
+  .kba-card { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden }
+  .kba-rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kba-rowline:first-child { border-top: 0 }
+  .kba-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kba-last { font-size: 12.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kba-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap }
+  .kba-btn:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kba-btn.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kba-btn.danger { color: var(--dsw-alias-state-error-primary) }
+  .kba-btn.sm { height: 28px; padding: 0 10px; border-radius: 12px }
+  .kba-btn[disabled] { opacity: .45; cursor: default }
+  .kbv-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap }
+  .kbv-badge.ok { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary) }
+  .kbv-badge.warn { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary) }
+  .kbv-badge.bad { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary) }
+
+  /* Settings › Vault: a list on the left, the item on the right (the layout of the Nod vault and of Proton Pass). */
+  .kbv-page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
+  .kbv-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .kbv-h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px }
+  .kbv-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; position: relative }
+  .kbv-banner { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12.5px; color: var(--dsw-alias-label-secondary); flex-wrap: wrap }
+  .kbv-banner.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbv-banner b { color: var(--dsw-alias-label-primary) }
+  .kbv-banner .grow { flex: 1; min-width: 200px }
+  .kbv-split { display: grid; grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.5fr); gap: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; min-height: 460px }
+  .kbv-left { border-inline-end: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; min-width: 0 }
+  .kbv-right { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  .kbv-searchrow { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px }
+  .kbv-searchbox { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary) }
+  .kbv-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
+  .kbv-chips { display: flex; gap: 4px; flex-wrap: wrap }
+  .kbv-list { overflow-y: auto; max-height: 520px; padding: 0 6px 8px }
+  .kbv-gt { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin: 8px 8px 2px }
+  .kbv-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px 8px; border: 0; border-radius: 10px; background: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer }
+  .kbv-item:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbv-item[aria-current='true'] { background: var(--dsw-alias-bg-layer-3); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2) }
+  .kbv-ico { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); display: inline-flex; align-items: center; justify-content: center; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2) }
+  .kbv-ico.big { width: 44px; height: 44px; border-radius: 12px }
+  .kbv-ico svg { width: 17px; height: 17px }
+  .kbv-ico.big svg { width: 24px; height: 24px }
+  .kbv-ico.fav, .kbv-ico.brand { border-color: transparent; color: var(--dsw-alias-label-primary); font-weight: 700; font-size: 13px }
+  .kbv-ico.big.fav { font-size: 19px }
+  .kbv-ico.t1 { background: var(--kbm-tint-1) } .kbv-ico.t2 { background: var(--kbm-tint-2) } .kbv-ico.t3 { background: var(--kbm-tint-3) }
+  .kbv-ico.t4 { background: var(--kbm-tint-4) } .kbv-ico.t5 { background: var(--kbm-tint-5) } .kbv-ico.t6 { background: var(--kbm-tint-6) }
+  .kbv-ico.brand { font-size: 9.5px; letter-spacing: .4px }
+  .kbv-ico.big.brand { font-size: 12px }
+  .kbv-ico.brand svg { width: 22px; height: 14px }
+  .kbv-ico.big.brand svg { width: 32px; height: 20px }
+  .kbv-c1 { fill: var(--kbm-tint-2) } .kbv-c2 { fill: var(--kbm-tint-6) }
+  .kbv-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap }
+  .kbv-live .kbv-ico { width: 22px; height: 22px; border-radius: 7px; font-size: 11px }
+  .kbv-i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; font-style: italic; font-family: Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+  .kbv-i:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary) }
+  .kbv-pop { position: absolute; top: 34px; inset-inline-start: 0; z-index: 6; width: min(380px, 86vw); padding: 14px 16px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 400 }
+  .kbv-pop h3 { margin: 0; font-size: 13.5px }
+  .kbv-pop ol { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12.5px }
+  .kbv-pop ol b { color: var(--dsw-alias-label-primary) }
+  .kbv-pop a, .kbv-doc a { color: var(--dsw-alias-label-primary); text-decoration: underline; cursor: pointer; font-size: 12.5px }
+  .kbv-doc { display: flex; flex-direction: column; gap: 10px }
+  .kbv-doc h3 { margin: 6px 0 0; font-size: 13.5px }
+  .kbv-doc p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); line-height: 1.5 }
+  .kbv-doc p b { color: var(--dsw-alias-label-primary) }
+  .kbv-doc table { border-collapse: collapse; font-size: 12.5px; width: 100% }
+  .kbv-doc td { padding: 6px 8px; border-top: 1px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary) }
+  .kbv-doc td:first-child { color: var(--dsw-alias-label-primary); font-weight: 600; white-space: nowrap }
+  .kbv-it-main { display: flex; flex-direction: column; min-width: 0 }
+  .kbv-it-t { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbv-it-s { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbv-dhead { display: flex; align-items: center; gap: 12px }
+  .kbv-dtitle { font-size: 18px; font-weight: 600; margin: 0 }
+  .kbv-dsub { font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-fcard { border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbv-f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbv-f:first-child { border-top: 0 }
+  .kbv-fl { font-size: 11.5px; color: var(--dsw-alias-label-secondary); grid-column: 1 }
+  .kbv-fv { font-size: 13.5px; grid-column: 1; overflow-wrap: anywhere; min-height: 18px }
+  .kbv-fa { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 2px }
+  .kbv-ib { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+  .kbv-ib:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary) }
+  .kbv-ib svg { width: 16px; height: 16px }
+  .kbv-mono { font-family: ui-monospace, Menlo, monospace }
+  .kbv-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-size: 12.5px }
+  .kbv-confirm .grow { flex: 1; min-width: 160px }
+  .kbv-act { display: flex; flex-direction: column; gap: 6px }
+  .kbv-act-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px }
+  .kbv-act-row small { display: block; font-size: 12px; color: var(--dsw-alias-label-secondary) }
+  .kbv-link-danger { align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-state-error-primary); cursor: pointer; padding: 2px 0 }
+  .kbv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 26px 20px; color: var(--dsw-alias-label-secondary) }
+  .kbv-empty p { margin: 0 }
+  .kbv-menu { position: absolute; top: 38px; inset-inline-end: 0; z-index: 4; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 2px }
+  .kbv-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: start }
+  .kbv-menu button:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbv-form-top { display: flex; align-items: center; gap: 8px }
+  .kbv-titlebox { border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; padding: 8px 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbv-titlebox.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbv-titlebox label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-titlebox input { display: block; width: 100%; border: 0; background: transparent; font: inherit; font-size: 20px; font-weight: 600; color: var(--dsw-alias-label-primary); outline: 0; padding: 2px 0 }
+  .kbv-ff { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbv-ff:first-child { border-top: 0 }
+  .kbv-ff label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbv-ff .row { display: flex; gap: 6px; align-items: center }
+  .kbv-ff input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--dsw-alias-label-primary); outline: 0; padding: 3px 0 }
+  .kbv-ff.bad { box-shadow: inset 3px 0 0 var(--dsw-alias-state-error-primary) }
+  .kbv-err { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); margin: 0 }
+  .kbv-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0 }
+  .kbv-secret { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-family: ui-monospace, Menlo, monospace; font-size: 13px }
+  .kbv-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap }
+  .kbv-toast { position: sticky; bottom: 8px; align-self: center; font-size: 12.5px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3) }
+  .kbv-back { display: none }
+  .kbv-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1) }
+  .kbv-lock p { margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbv-lock .in { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; width: min(360px, 100%) }
+
+  /* The conversation: the same bubbles as the chat, the engine's approval card, a card of the composer dock for a payment. */
+  .kbc-wrap { display: flex; justify-content: center }
+  .kbc-frame { width: 100%; max-width: 640px; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: 20px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; position: relative }
+  .kbc-frame.phone { width: 380px; max-width: 100%; border-radius: 34px; border: 6px solid var(--dsw-alias-border-l2) }
+  .kbc-top { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbc-top b { color: var(--dsw-alias-label-primary); font-weight: 600 }
+  .kbc-msgs { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-height: 360px; max-height: 560px; overflow-y: auto }
+  .kbc-me { align-self: flex-end; max-width: 82%; padding: 8px 12px; border-radius: 16px; background: var(--dsw-alias-bg-layer-3); border: 1px solid var(--dsw-alias-border-l2); font-size: 13px }
+  .kbc-ai { font-size: 13px; line-height: 1.45 }
+  .kbc-sys { align-self: center; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); padding: 2px 10px; border-radius: 999px; border: 1px dashed var(--dsw-alias-border-l2) }
+  .kbc-tool { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 12px; padding: 3px 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary) }
+  .kbc-composer { padding: 10px 16px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 12.5px; color: var(--dsw-alias-label-tertiary) }
+  .kbap { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: var(--dsw-alias-bg-layer-1) }
+  .kbap.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbap.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .kbap-title { font-size: 13px; font-weight: 600 }
+  .kbap-lines { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbap-lines b { color: var(--dsw-alias-label-primary); font-weight: 600 }
+  .kbap-acts { display: flex; gap: 6px; flex-wrap: wrap }
+  .kbap-fine { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
+  .kbap-done { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dsw-alias-label-secondary); padding: 0 2px }
+  .kbap-amount { font-size: 20px; font-weight: 600 }
+  .kbap-table { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; font-size: 12.5px; margin: 0 }
+  .kbap-table dt { color: var(--dsw-alias-label-secondary) }
+  .kbap-table dd { margin: 0; overflow-wrap: anywhere }
+  .kbap-items { list-style: none; margin: 0; padding: 6px 0 0; border-top: 1px dashed var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 2px; font-size: 12.5px }
+  .kbap-items li { display: flex; justify-content: space-between; gap: 8px }
+  .kbap-cvv { display: flex; flex-direction: column; gap: 4px }
+  .kbap-cvv .kbv-input { width: 90px; font-family: ui-monospace, Menlo, monospace; letter-spacing: 3px; text-align: center }
+
+  /* A notification on the phone (and a Telegram message): what reaches the owner away from the chat. */
+  .kbn { position: absolute; top: 8px; inset-inline: 10px; z-index: 5; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-size: 12.5px; cursor: pointer }
+  .kbn b { display: block; font-size: 12px }
+  .kbn span { color: var(--dsw-alias-label-secondary) }
+  .kbn small { margin-inline-start: auto; color: var(--dsw-alias-label-tertiary); font-size: 11px }
+
+  @media (max-width: 760px) {
+    body { padding: 10px }
+    .kbv-split { grid-template-columns: minmax(0, 1fr) }
+    .kbv-split.sel .kbv-left { display: none }
+    .kbv-split:not(.sel) .kbv-right { display: none }
+    .kbv-back { display: inline-flex }
+    .kbc-frame.phone { width: 100% }
+  }
+</style>
+</head>
+<body>
+<div class="kbm-wrap">
+  <div class="kbm-bar">
+    <h1 class="kbm-title" id="h1"></h1>
+    <span class="kbm-spacer"></span>
+    <button type="button" class="kbm-pill" id="b-lang"></button>
+    <button type="button" class="kbm-pill" id="b-dark"></button>
+  </div>
+  <div class="kbm-pills" id="p-scene"></div>
+  <div class="kbm-pills" id="p-opts"></div>
+  <div class="kbm-stage" id="stage"></div>
+  <p class="kbm-note" id="foot"></p>
+</div>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var L = q.get('lang') === 'en' ? 'en' : 'fr';
+  var t = function (fr, en) { return L === 'en' ? en : fr };
+  var S = { scene: q.get('scene') === 'chat' ? 'chat' : 'vault', keyMode: q.get('key') || 'keychain', device: q.get('device') === 'phone' ? 'phone' : 'desktop', scenario: q.get('scenario') || 'signin', dark: q.get('theme') === 'dark',
+            locked: false, search: '', toast: '', nextId: 10, err: {}, sel: 1, pane: 'detail', filter: 'all', form: null, import: null, confirm: null, menu: false, help: false };
+  var $ = function (s, r) { return (r || document).querySelector(s) };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) };
+
+  /* ───────── the vault (in memory, fake) ───────── */
+  var ICON = {
+    key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+    card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 11h18M7 15.5h3"/></svg>',
+    secret: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.2A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 7.6A16 16 0 002 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3"/></svg>'
+  };
+  var entries = [
+    { id: 1, kind: 'login', name: 'Rapports clients', origins: ['https://reports.example.com'], user: 'ada@example.com', pw: 'Tr0ub4dor&3-demo', totp: true, note: '', when: 0 },
+    { id: 2, kind: 'login', name: 'Banque pro', origins: ['https://pro.banque.example'], user: 'compta@example.com', pw: 'correct-horse-demo', note: '', when: 1 },
+    { id: 3, kind: 'login', name: 'Espace documents', origins: ['https://docs.example.com'], user: 'ada@example.com', pw: 'docs-demo-pass', note: '', when: 2 },
+    { id: 4, kind: 'apikey', name: 'Stripe — mode test', origins: ['https://api.stripe.com'], value: 'sk_test_51Hdemo0000009f2a', note: '', when: 1 },
+    { id: 5, kind: 'card', name: 'Visa pro', holder: 'Ada Martin', number: '4242424242424242', expiry: '08/29', version: 2, note: '', when: 0 },
+    { id: 6, kind: 'card', name: 'Mastercard équipe', holder: 'Ada Martin', number: '5555555555554444', expiry: '03/28', version: 1, note: '', when: 1 }
+  ];
+  var journal = [
+    { item: 1, day: 0, at: ['13:25', '13:25'], tx: ['Connexion à reports.example.com', 'Signed in to reports.example.com'], why: ['Récupérer le rapport de ventes', 'Get the sales report'], by: ['Tu l’as demandé', 'You asked'], tag: 'ok' },
+    { item: 5, day: 0, at: ['11:10', '11:10'], tx: ['Paiement envoyé à papeterie-nord.example', 'Payment sent to papeterie-nord.example'], why: ['Commande de cartouches · 38,90 €', 'Ink cartridge order · €38.90'], by: ['Tu l’as demandé', 'You asked'], tag: 'ok' },
+    { item: 2, day: 1, at: ['hier 08:00', 'yesterday 08:00'], tx: ['Connexion retenue : pro.banque.example', 'Sign-in held: pro.banque.example'], why: ['Relevé du matin', 'Morning statement'], by: ['Tâche planifiée', 'Scheduled task'], tag: 'warn' },
+    { item: 4, day: 1, at: ['hier 11:40', 'yesterday 11:40'], tx: ['Tu as affiché la clé', 'You revealed the key'], why: ['', ''], by: ['Toi', 'You'], tag: '' }
+  ];
+  var DAYS = [['Aujourd’hui', 'Today'], ['Cette semaine', 'This week'], ['Plus ancien', 'Older']];
+  var log = function (item, fr, en, tag, byfr, byen, whyfr, whyen) { journal.unshift({ item: item, day: 0, at: [t('à l’instant', 'just now'), 'just now'], tx: [fr, en], why: [whyfr || '', whyen || ''], by: [byfr || 'Toi', byen || 'You'], tag: tag || '' }) };
+  var toast = function (fr, en) { S.toast = t(fr, en); renderVault(); setTimeout(function () { S.toast = ''; if (S.scene === 'vault') renderVault() }, 2600) };
+  var luhn = function (n) { var s = 0, d = false; for (var i = n.length - 1; i >= 0; i--) { var x = +n[i]; if (d) { x *= 2; if (x > 9) x -= 9 } s += x; d = !d } return s % 10 === 0 };
+  var okOrigin = function (v) { return /^https:\/\/[^\s/]+$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(v) };
+  var KIND1 = { login: ['Identifiant', 'Login'], apikey: ['Clé d’API', 'API key'], secret: ['Secret', 'Secret'], card: ['Carte', 'Card'] };
+  var KICON = { login: 'globe', apikey: 'key', secret: 'secret', card: 'card' };
+  var host = function (o) { return String(o).replace(/^https?:\/\//, '') };
+  var byId = function (id) { return entries.filter(function (x) { return x.id === id })[0] };
+  var sub = function (e) { return e.kind === 'login' ? e.user : e.kind === 'apikey' ? host(e.origins[0]) : e.kind === 'card' ? (brandOf(e.number) ? brandOf(e.number)[1] : t('Carte', 'Card')) + ' •••• ' + e.number.slice(-4) + ' · ' + e.expiry : t('Secret', 'Secret') };
+  var shown = {}, genPw = function () { var c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_'; var o = ''; for (var i = 0; i < 20; i++) o += c[Math.floor(Math.random() * c.length)]; return o };
+  var totpNow = function () { var w = Math.floor(Date.now() / 30000); var n = (w * 2654435761) % 1000000; var d = String(n).padStart(6, '0'); return d.slice(0, 3) + ' ' + d.slice(3) + ' · ' + t('se renouvelle dans ', 'renews in ') + (30 - Math.floor(Date.now() / 1000) % 30) + ' s' };
+  setInterval(function () { var n = document.querySelector('.kbv-totp'); if (n) n.textContent = totpNow() }, 1000);
+
+  /* The icon of a site and the brand of a card are DETECTED, never typed. Site: the host asks the site itself for its icon, once, when the item is saved,
+     and keeps it on this computer (no third-party icon service: it would be told which sites you have an account on). Card: from the first digits. */
+  var KNOWN = ['reports.example.com', 'pro.banque.example', 'docs.example.com', 'api.stripe.com', 'github.com', 'www.notion.so', 'alan.com', 'gist.github.com'];
+  var hostOf = function (o) { return host(o || '').replace(/^www\./, '') };
+  var tintOf = function (h) { var n = 0; for (var i = 0; i < h.length; i++) n += h.charCodeAt(i); return 1 + n % 6 };
+  var hasIcon = function (o) { return o && KNOWN.indexOf(host(o)) >= 0 };
+  var BRANDS = [['amex', 'American Express', /^3[47]/, 'AMEX'], ['mc', 'Mastercard', /^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)/, ''], ['visa', 'Visa', /^4/, 'VISA'], ['diners', 'Diners Club', /^(36|30[0-5])/, 'DC'], ['jcb', 'JCB', /^35(2[89]|[3-8])/, 'JCB'], ['disc', 'Discover', /^(6011|65|64[4-9])/, 'DISC'], ['cup', 'UnionPay', /^62/, 'UP']];
+  var brandOf = function (num) { num = String(num || '').replace(/\s+/g, ''); for (var i = 0; i < BRANDS.length; i++) if (BRANDS[i][2].test(num)) return BRANDS[i]; return null };
+  var mcMark = '<svg viewBox="0 0 32 20"><circle class="kbv-c1" cx="12" cy="10" r="9"/><circle class="kbv-c2" cx="20" cy="10" r="9"/></svg>';
+  var tile = function (e, big, originOverride) {
+    var cls = 'kbv-ico' + (big ? ' big' : '');
+    if (e.kind === 'card') { var b = brandOf(e.number); return '<span class="' + cls + ' brand" title="' + (b ? b[1] : '') + '">' + (b ? (b[0] === 'mc' ? mcMark : b[3]) : ICON.card) + '</span>' }
+    var o = originOverride !== undefined ? originOverride : (e.origins || [])[0];
+    if (e.kind === 'secret' || !o) return '<span class="' + cls + '">' + ICON[KICON[e.kind]] + '</span>';
+    if (hasIcon(o)) return '<span class="' + cls + ' fav t' + tintOf(hostOf(o)) + '" title="' + esc(host(o)) + '">' + esc(hostOf(o).charAt(0).toUpperCase()) + '</span>';
+    return '<span class="' + cls + '">' + ICON.globe + '</span>';
+  };
+  var keyBanner = function () {
+    if (S.keyMode === 'file') return '<div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Protection limitée', 'Limited protection') + '</span><span class="grow">' + t('<b>La clé est dans un fichier de cet ordinateur.</b> Cela protège contre un disque volé ou un autre utilisateur, pas contre un programme qui tourne sous ton compte.', '<b>The key is in a file on this computer.</b> That protects against a stolen disk or another user, not against a program running as you.') + '</span><button type="button" class="kba-btn sm" data-act="mode" data-v="passphrase">' + t('Choisir une phrase secrète', 'Choose a passphrase') + '</button></div>';
+    if (S.keyMode === 'passphrase') return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Phrase secrète', 'Passphrase') + '</span><span class="grow">' + t('<b>La clé n’existe que dans la mémoire de Kybernos, coffre ouvert.</b> Rien n’est écrit sur le disque.', '<b>The key only exists in Kybernos’s memory while the vault is open.</b> Nothing is written to disk.') + '</span><button type="button" class="kba-btn sm" data-act="lock">' + t('Verrouiller', 'Lock') + '</button></div>';
+    return '<div class="kbv-banner"><span class="kbv-badge ok">' + t('Clé protégée', 'Key protected') + '</span><span class="grow">' + t('<b>La clé est dans le Trousseau de ce Mac.</b> Rien n’est copié chez Kybernos : sans la clé ni le kit de secours, le coffre est perdu.', '<b>The key is in this Mac’s Keychain.</b> Nothing is copied to Kybernos: without the key or the recovery kit, the vault is lost.') + '</span></div>';
+  };
+  var chip = function (k, label) { return '<button type="button" class="kbm-pill" aria-pressed="' + (S.filter === k) + '" data-act="filter" data-v="' + k + '">' + label + '</button>' };
+  var listHtml = function () {
+    var q = S.search.toLowerCase();
+    var rows = entries.filter(function (e) {
+      if (S.filter === 'recent' && e.when > 1) return false;
+      if (['login', 'apikey', 'card'].indexOf(S.filter) >= 0 && e.kind !== S.filter) return false;
+      return !q || (e.name + ' ' + (e.origins || []).join(' ') + ' ' + (e.user || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!entries.length) return '<div class="kbv-empty"><p>' + t('Le coffre est vide.', 'The vault is empty.') + '</p></div>';
+    if (!rows.length) return '<div class="kbv-empty"><p>' + t('Rien ne correspond.', 'Nothing matches.') + '</p></div>';
+    return rows.slice().sort(function (x, y) { return x.when - y.when }).map(function (e) { return '<button type="button" class="kbv-item" data-act="sel" data-id="' + e.id + '" aria-current="' + (S.sel === e.id && S.pane === 'detail') + '">' + tile(e) + '<span class="kbv-it-main"><span class="kbv-it-t">' + esc(e.name) + '</span><span class="kbv-it-s">' + esc(sub(e)) + '</span></span></button>' }).join('');
+  };
+  var fieldHtml = function (id, key, label, value, o) {
+    o = o || {}; var secret = !!o.secret, vis = shown[id + key], pend = S.confirm && S.confirm.id === id && S.confirm.field === key;
+    var v = secret && !vis ? '<span class="kbv-mono">' + (o.mask || '••••••••••') + '</span>' : (o.totp ? '<span class="kbv-mono kbv-totp">' + totpNow() + '</span>' : (o.mono ? '<span class="kbv-mono">' + esc(value) + '</span>' : esc(value)));
+    var acts = (secret ? '<button type="button" class="kbv-ib" data-act="eye" data-id="' + id + '" data-f="' + key + '" aria-label="' + t('Afficher', 'Reveal') + '">' + (vis ? ICON.eyeoff : ICON.eye) + '</button>' : '') + (o.nocopy ? '' : '<button type="button" class="kbv-ib" data-act="copy" data-id="' + id + '" data-f="' + key + '" data-secret="' + (secret ? 1 : 0) + '" aria-label="' + t('Copier', 'Copy') + '">' + ICON.copy + '</button>');
+    return '<div class="kbv-f"><span class="kbv-fl">' + label + '</span><span class="kbv-fv">' + v + '</span><span class="kbv-fa">' + acts + '</span></div>' + (pend ? '<div class="kbv-confirm"><span class="grow">' + t('Confirme que c’est bien toi (mot de passe du Mac ou Touch ID). C’est écrit dans le journal ; l’assistant ne voit pas cet écran.', 'Confirm it is you (Mac password or Touch ID). It is written to the log; the assistant does not see this screen.') + '</span><button type="button" class="kba-btn sm pri" data-act="confirm">' + t('Confirmer (Touch ID simulé)', 'Confirm (simulated Touch ID)') + '</button><button type="button" class="kba-btn sm" data-act="cancel-confirm">' + t('Annuler', 'Cancel') + '</button></div>' : '');
+  };
+  var activityHtml = function (items, withItem) {
+    if (!items.length) return '<p class="kbv-hint">' + t('Rien pour l’instant. Chaque usage par l’assistant, chaque affichage et chaque modification apparaîtront ici.', 'Nothing yet. Every use by the assistant, every reveal and every change will show here.') + '</p>';
+    return '<div class="kbv-act">' + items.map(function (j) { var it = byId(j.item); return '<div class="kbv-act-row"><span class="kbv-ico">' + ICON.key + '</span><span>' + esc(j.tx[L === 'en' ? 1 : 0]) + '<small>' + j.at[L === 'en' ? 1 : 0] + (j.why[0] ? ' · ' + esc(j.why[L === 'en' ? 1 : 0]) : '') + (withItem && it ? ' · ' + esc(it.name) : '') + '</small></span><span class="kbv-badge ' + j.tag + '">' + j.by[L === 'en' ? 1 : 0] + '</span></div>' }).join('') + '</div>';
+  };
+  var detailHtml = function () {
+    var e = byId(S.sel);
+    if (!e) return '<div class="kbv-empty"><p>' + t('Choisis un élément à gauche, ou ajoute-en un.', 'Pick an item on the left, or add one.') + '</p></div>';
+    var f = '';
+    if (e.kind === 'login') f = fieldHtml(e.id, 'user', t('Identifiant ou e-mail', 'Username or email'), e.user) + fieldHtml(e.id, 'pw', t('Mot de passe', 'Password'), e.pw, { secret: 1, mono: 1 }) + (e.totp ? fieldHtml(e.id, 'totp', t('Code à 6 chiffres (2FA)', '6-digit code (2FA)'), '', { secret: 1, totp: 1, nocopy: 0, mask: '••• •••' }) : '') + '<div class="kbv-f"><span class="kbv-fl">' + t('Sites autorisés', 'Allowed sites') + '</span><span class="kbv-fv">' + e.origins.map(function (o) { return esc(o) }).join('<br>') + '</span></div>';
+    if (e.kind === 'apikey') f = fieldHtml(e.id, 'value', t('Clé', 'Key'), e.value, { secret: 1, mono: 1, mask: e.value.slice(0, 8) + '••••••••' + e.value.slice(-4) }) + '<div class="kbv-f"><span class="kbv-fl">' + t('Service autorisé', 'Allowed service') + '</span><span class="kbv-fv">' + esc(e.origins.join(', ')) + '</span></div>';
+    if (e.kind === 'secret') f = fieldHtml(e.id, 'value', t('Valeur', 'Value'), e.value, { secret: 1, mono: 1 });
+    if (e.kind === 'card') f = '<div class="kbv-f"><span class="kbv-fl">' + t('Titulaire', 'Holder') + '</span><span class="kbv-fv">' + esc(e.holder) + '</span></div>' + fieldHtml(e.id, 'number', t('Numéro', 'Number'), e.number.replace(/(\d{4})(?=\d)/g, '$1 '), { secret: 1, mono: 1, mask: '•••• •••• •••• ' + e.number.slice(-4) }) + '<div class="kbv-f"><span class="kbv-fl">' + t('Expire', 'Expires') + '</span><span class="kbv-fv">' + esc(e.expiry) + ' <span class="kbv-badge" style="margin-inline-start:6px">' + t('version ', 'version ') + e.version + '</span></span></div><div class="kbv-f"><span class="kbv-fl">' + t('Code de sécurité', 'Security code') + '</span><span class="kbv-fv" style="color:var(--dsw-alias-label-secondary)">' + t('Jamais enregistré : tu le tapes à chaque paiement, dans la conversation.', 'Never saved: you type it for each payment, in the conversation.') + '</span></div>';
+    var mine = journal.filter(function (j) { return j.item === e.id });
+    var del = S.pane === 'del' ? '<div class="kbv-confirm"><span class="grow">' + t('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.') + '</span><button type="button" class="kba-btn sm danger" data-act="confirm-del">' + t('Supprimer', 'Delete') + '</button><button type="button" class="kba-btn sm" data-act="cancel-confirm">' + t('Annuler', 'Cancel') + '</button></div>' : '<button type="button" class="kbv-link-danger" data-act="del">' + t('Supprimer', 'Delete') + ' ' + KIND1[e.kind][L === 'en' ? 1 : 0].toLowerCase() + '</button>';
+    return '<button type="button" class="kba-btn sm kbv-back" data-act="back" style="align-self:flex-start">←&nbsp;' + t('Retour', 'Back') + '</button><div class="kbv-dhead">' + tile(e, true) + '<div style="flex:1;min-width:0"><h2 class="kbv-dtitle">' + esc(e.name) + '</h2><span class="kbv-dsub">' + KIND1[e.kind][L === 'en' ? 1 : 0] + (e.origins ? ' · ' + esc(host(e.origins[0])) : (e.kind === 'card' && brandOf(e.number) ? ' · ' + brandOf(e.number)[1] : '')) + '</span></div><button type="button" class="kba-btn" data-act="edit" data-id="' + e.id + '">' + t('Modifier', 'Edit') + '</button></div><div class="kbv-fcard">' + f + '</div>' + (e.note ? '<div class="kbv-fcard"><div class="kbv-f"><span class="kbv-fl">Note</span><span class="kbv-fv">' + esc(e.note) + '</span></div></div>' : '') + '<div><p class="kbv-gt" style="margin-inline:0">' + t('Activité de cet élément', 'Activity of this item') + '</p>' + activityHtml(mine, false) + '</div>' + del;
+  };
+  var ffield = function (id, label, val, o) {
+    o = o || {}; var E = S.form.err || {};
+    return '<div class="kbv-ff' + (E[id] ? ' bad' : '') + '"><label for="f-' + id + '">' + label + '</label><div class="row"><input id="f-' + id + '" type="' + (o.type || 'text') + '" value="' + esc(val || '') + '" placeholder="' + esc(o.ph || '') + '" autocomplete="off"' + (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') + '>' + (o.after || '') + (o.gen ? '<button type="button" class="kbv-ib" data-act="gen" aria-label="' + t('Générer', 'Generate') + '">' + ICON.gen + '</button>' : '') + '</div>' + (E[id] ? '<p class="kbv-err">' + E[id] + '</p>' : '') + '</div>';
+  };
+  var liveOrigin = function (o) { o = (o || '').trim().replace(/\/+$/, ''); if (!okOrigin(o)) return ''; return hasIcon(o) ? tile({ kind: 'login' }, false, o) + t('Icône trouvée', 'Icon found') : '<span class="kbv-ico">' + ICON.globe + '</span>' + t('Pas d’icône sur ce site', 'No icon on this site') };
+  var liveBrand = function (n) { var b = brandOf(n); return b ? tile({ kind: 'card', number: n }, false) + b[1] : '' };
+  var formHtml = function () {
+    var F = S.form, k = F.kind, v = F.values || {}, edit = F.id != null, E = F.err || {};
+    var origins = (v.origins && v.origins.length ? v.origins : ['']);
+    var oh = origins.map(function (o, i) { return ffield('origin' + i, i === 0 ? t('Sites autorisés (adresse exacte, sans le chemin)', 'Allowed sites (exact address, no path)') : t('Autre site autorisé', 'Another allowed site'), o, { ph: 'https://', after: i === 0 ? '<span class="kbv-live" id="live-origin">' + liveOrigin(o) + '</span>' : '' }) }).join('') + (origins.length < 3 ? '<div class="kbv-ff"><button type="button" class="kba-btn sm" style="align-self:flex-start" data-act="add-origin">' + ICON.plus + ' ' + t('Ajouter un site', 'Add a site') + '</button></div>' : '');
+    var body = '';
+    if (k === 'login') body = '<div class="kbv-fcard">' + ffield('user', t('Identifiant ou e-mail', 'Email or username'), v.user, { ph: t('Entre l’identifiant', 'Enter email or username') }) + ffield('pw', t('Mot de passe', 'Password'), v.pw, { type: 'text', gen: 1, ph: t('Entre le mot de passe', 'Enter password') }) + ffield('totp', t('Clé secrète 2FA (TOTP, facultatif)', '2FA secret key (TOTP, optional)'), v.totpKey, { ph: t('Colle la clé de l’application d’authentification', 'Paste the authenticator key') }) + '</div><div class="kbv-fcard">' + oh + '</div><p class="kbv-hint">' + t('Cet identifiant ne servira que sur ces sites : un autre sous-domaine, un autre port, ou http au lieu de https, sont refusés.', 'This login only works on these sites: another subdomain, another port, or http instead of https, is refused.') + '</p>';
+    if (k === 'apikey') body = '<div class="kbv-fcard">' + ffield('value', t('Clé', 'Key'), v.value, { ph: 'sk_…' }) + '</div><div class="kbv-fcard">' + oh + '</div>';
+    if (k === 'secret') body = '<div class="kbv-fcard">' + ffield('value', t('Valeur', 'Value'), v.value, {}) + '</div>';
+    if (k === 'card') body = '<div class="kbv-fcard">' + ffield('holder', t('Titulaire', 'Holder'), v.holder, {}) + ffield('number', t('Numéro', 'Number'), v.number, { ph: '4242 4242 4242 4242', inputmode: 'numeric', after: '<span class="kbv-live" id="live-brand">' + liveBrand(v.number) + '</span>' }) + ffield('expiry', t('Expire (MM/AA)', 'Expires (MM/YY)'), v.expiry, { ph: '08/29' }) + '</div><div class="kbv-banner"><span class="kbv-badge">' + t('Pas de code', 'No code') + '</span><span class="grow">' + t('<b>Le code de sécurité (CVV) n’est jamais enregistré.</b> Tu le tapes à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas.', '<b>The security code (CVV) is never saved.</b> You type it for each payment, in the conversation, in a field the assistant cannot see.') + '</span></div>' + (edit ? '<p class="kbv-hint">' + t('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.') + '</p>' : '');
+    return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" aria-label="' + t('Fermer', 'Close') + '" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + (edit ? t('Modifier', 'Edit') : t('Nouveau', 'New')) + ' · ' + KIND1[k][L === 'en' ? 1 : 0].toLowerCase() + '</span><button type="button" class="kba-btn pri" data-act="save">' + (edit ? t('Enregistrer', 'Save') : t('Créer', 'Create')) + '</button></div><div class="kbv-titlebox' + (E.name ? ' bad' : '') + '"><label for="f-name">' + t('Titre', 'Title') + '</label><input id="f-name" value="' + esc(v.name || '') + '" placeholder="' + t('Sans titre', 'Untitled') + '">' + (E.name ? '<p class="kbv-err">' + E.name + '</p>' : '') + '</div>' + body + '<div class="kbv-fcard">' + ffield('note', t('Note', 'Note'), v.note, { ph: t('Ajouter une note', 'Add note') }) + '</div>';
+  };
+  var importHtml = function () {
+    var d = S.import;
+    return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + t('Importer depuis un gestionnaire de mots de passe', 'Import from a password manager') + '</span></div><p class="kbv-hint">' + t('Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier. Les éléments archivés sont ignorés ; les clés d’authentification sont reprises quand elles y sont.', 'Chrome, 1Password or Bitwarden: export as CSV, then pick the file. Archived items are skipped; authenticator keys are taken when present.') + '</p>' + (d.picked ? '<div class="kbv-secret"><span>export-bitwarden.csv</span><span class="kbv-badge ok">' + t('3 éléments lus', '3 items read') + '</span><span class="kbv-badge">' + t('1 archivé ignoré', '1 archived skipped') + '</span></div><div class="kbv-banner warn"><span class="kbv-badge warn">' + t('Après l’import', 'After the import') + '</span><span class="grow">' + t('<b>Supprime le fichier CSV</b> et vide la corbeille : il contient tes mots de passe en clair.', '<b>Delete the CSV file</b> and empty the trash: it holds your passwords in clear text.') + '</span></div>' : '<div><button type="button" class="kba-btn" data-act="pick">' + t('Choisir un fichier (exemple)', 'Pick a file (example)') + '</button></div>') + '<div class="kbv-foot"><button type="button" class="kba-btn" data-act="close-form">' + t('Annuler', 'Cancel') + '</button><button type="button" class="kba-btn pri" data-act="do-import"' + (d.picked ? '' : ' disabled') + '>' + t('Importer 3 éléments', 'Import 3 items') + '</button></div>';
+  };
+  var kitHtml = function () { return '<div class="kbv-form-top"><button type="button" class="kbv-ib" data-act="close-form" style="border:1px solid var(--dsw-alias-border-l2);border-radius:50%">✕</button><span class="kbv-dsub" style="flex:1">' + t('Kit de secours', 'Recovery kit') + '</span></div><p class="kbv-hint">' + t('Ce code rouvre le coffre si tu perds la clé de ce Mac. Écris-le sur papier et garde-le ailleurs que sur cet ordinateur. Il ne s’affiche qu’ici, et c’est écrit dans le journal.', 'This code reopens the vault if you lose this Mac’s key. Write it on paper and keep it away from this computer. It only shows here, and it is written to the log.') + '</p><div class="kbv-secret">KBV1-7QXD-4M2P-9TLA-HC3R-8WEF-2KZN</div><div class="kbv-foot"><button type="button" class="kba-btn pri" data-act="close-form">' + t('C’est noté', 'I wrote it down') + '</button></div>' };
+
+  var helpHtml = function () { return '<div class="kbv-pop"><h3>' + t('Comment le coffre protège tes secrets', 'How the vault protects your secrets') + '</h3><ol><li>' + t('<b>Chiffré avant d’être écrit.</b> Chaque valeur est scellée (AES-256) avec une clé qui reste sur cet ordinateur.', '<b>Sealed before it is written.</b> Every value is encrypted (AES-256) with a key that stays on this computer.') + '</li><li>' + t('<b>Aucune copie ailleurs.</b> La clé est dans le Trousseau du Mac ou dérivée de ta phrase secrète : rien ne part chez Kybernos.', '<b>No copy anywhere else.</b> The key is in the Mac Keychain or derived from your passphrase: nothing goes to Kybernos.') + '</li><li>' + t('<b>L’assistant ne voit rien.</b> Il demande l’action, le coffre la fait : jamais un mot de passe ni un numéro de carte.', '<b>The assistant sees nothing.</b> It asks for the action, the vault does it: never a password or a card number.') + '</li><li>' + t('<b>Un identifiant, un site.</b> Il ne sert que sur son adresse exacte. Le code de sécurité d’une carte n’est jamais gardé.', '<b>One login, one site.</b> It only works on its exact address. A card’s security code is never kept.') + '</li></ol><a data-act="doc">' + t('Lire la documentation détaillée', 'Read the detailed documentation') + ' →</a></div>' };
+  var docHtml = function () {
+    var tr = function (a, b) { return '<tr><td>' + a + '</td><td>' + b + '</td></tr>' };
+    return '<button type="button" class="kba-btn sm kbv-back" data-act="back" style="align-self:flex-start">←&nbsp;' + t('Retour', 'Back') + '</button><div class="kbv-doc"><h2 class="kbv-dtitle">' + t('Comment le coffre protège tes secrets', 'How the vault protects your secrets') + '</h2>' +
+      '<h3>' + t('1. Le chiffrement', '1. Encryption') + '</h3><p>' + t('Chaque identifiant, clé ou carte est chiffré en <b>AES-256-GCM</b> avant d’être écrit sur le disque. La valeur est liée à son élément : copier un texte chiffré ailleurs dans le coffre ne l’ouvre pas. Un contrôle de clé vérifie la clé à l’ouverture : une mauvaise clé n’ouvre rien et <b>ne modifie rien</b>.', 'Every login, key or card is encrypted with <b>AES-256-GCM</b> before it is written to disk. The value is bound to its item: copying an encrypted text elsewhere in the vault does not open it. A key check runs on opening: a wrong key opens nothing and <b>changes nothing</b>.') + '</p>' +
+      '<h3>' + t('2. Où est la clé', '2. Where the key is') + '</h3><table>' + tr(t('Mac', 'Mac'), t('Dans le Trousseau, par un petit programme de Kybernos. Jamais par la commande <code>security</code> que tout programme de ton compte peut appeler.', 'In the Keychain, through a small Kybernos program. Never through the <code>security</code> command that any program of your account can call.')) + tr(t('Phrase secrète', 'Passphrase'), t('Dérivée de ta phrase, gardée en mémoire seulement, effacée au verrouillage. Rien sur le disque.', 'Derived from your phrase, kept in memory only, wiped when locked. Nothing on disk.')) + tr(t('Fichier', 'File'), t('Protège d’un disque volé ou d’un autre utilisateur, <b>pas</b> d’un programme qui tourne sous ton compte. Le coffre te le dit.', 'Protects against a stolen disk or another user, <b>not</b> against a program running as you. The vault tells you so.')) + '</table>' +
+      '<h3>' + t('3. Ce que voit l’assistant', '3. What the assistant sees') + '</h3><p>' + t('Jamais une valeur. Il demande « se connecter à ce site avec ce compte » ; un processus à part (<b>Hands</b>) tient la clé et fait l’action. Ce que l’assistant lit en retour est masqué. Une connexion ne part que sur le site exact enregistré, après ton accord pour la tâche.', 'Never a value. It asks to “sign in to this site with this account”; a separate process (<b>Hands</b>) holds the key and does the action. What the assistant reads back is masked. A sign-in only goes to the exact site saved, after your OK for the task.') + '</p>' +
+      '<h3>' + t('4. Ce qui sort de l’ordinateur', '4. What leaves the computer') + '</h3><p>' + t('<b>Rien.</b> Pas de copie chez Kybernos, pas de synchronisation. L’icône d’un site est demandée au site lui-même, une fois, sans aucun identifiant, et gardée ici (aucun service tiers ne sait quels comptes tu as).', '<b>Nothing.</b> No copy at Kybernos, no sync. A site’s icon is asked from the site itself, once, with no credential, and kept here (no third-party service learns which accounts you have).') + '</p>' +
+      '<h3>' + t('5. Les limites, dites franchement', '5. The limits, stated plainly') + '</h3><p>' + t('Une carte enregistrée ne permet pas à la banque de plafonner un paiement. Si tu perds la clé <b>et</b> le kit de secours, le coffre est perdu. Un programme malveillant qui tourne déjà sous ton compte reste un risque : c’est pourquoi la phrase secrète existe.', 'A stored card does not let the bank cap a payment. If you lose the key <b>and</b> the recovery kit, the vault is lost. A malicious program already running as you remains a risk: that is why the passphrase exists.') + '</p>' +
+      '<p class="kbm-note">' + t('Dans le produit, cette page est un document du dépôt ouvert, relié depuis l’aide (i) ; son adresse reste à fixer.', 'In the product this page is a document of the open repository, linked from the (i) help; its address is still to be set.') + '</p></div>';
+  };
+  function renderVault() {
+    var st = $('#stage');
+    if (S.keyMode === 'passphrase' && S.locked) {
+      st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><h1 class="kbv-h1">' + ICON.key.replace('<svg', '<svg width="22" height="22"') + t('Coffre', 'Vault') + '</h1></div><div class="kbv-lock"><span class="kbv-badge">' + t('Verrouillé', 'Locked') + '</span><p>' + t('Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée.', 'Enter your passphrase to open the vault. It never leaves this computer and is never saved.') + '</p><input class="in" id="f-pp" type="password" placeholder="correct horse battery">' + (S.err.pp ? '<p class="kbv-err">' + S.err.pp + '</p>' : '') + '<button type="button" class="kba-btn pri" data-act="unlock">' + t('Ouvrir le coffre', 'Unlock') + '</button><p class="kbm-note">' + t('Maquette : toute phrase d’au moins 10 caractères ouvre. Dans le vrai coffre, une mauvaise phrase n’ouvre rien et ne change rien.', 'Maquette: any phrase of 10+ characters opens it. In the real vault a wrong phrase opens nothing and changes nothing.') + '</p></div></div>';
+      return;
+    }
+    var right = S.pane === 'doc' ? docHtml() : S.pane === 'form' ? formHtml() : S.pane === 'import' ? importHtml() : S.pane === 'kit' ? kitHtml() : S.pane === 'journal' ? '<button type="button" class="kba-btn sm kbv-back" data-act="back" style="align-self:flex-start">←&nbsp;' + t('Retour', 'Back') + '</button><h2 class="kbv-dtitle">' + t('Journal', 'Activity') + '</h2><p class="kbv-hint">' + t('Chaque connexion, paiement, affichage, question et tentative retenue, avec la tâche et la raison.', 'Every sign-in, payment, reveal, question and held attempt, with the task and the reason.') + '</p>' + activityHtml(journal, true) : detailHtml();
+    var menu = S.menu ? '<div class="kbv-menu">' + ['login', 'apikey', 'secret', 'card'].map(function (k) { return '<button type="button" data-act="new" data-v="' + k + '"><span class="kbv-ico">' + ICON[KICON[k]] + '</span>' + KIND1[k][L === 'en' ? 1 : 0] + '</button>' }).join('') + '</div>' : '';
+    var hasRight = S.pane !== 'detail' || S.sel != null;
+    st.innerHTML = '<div class="kbv-page"><div class="kbv-head"><h1 class="kbv-h1" style="position:relative">' + ICON.key.replace('<svg', '<svg width="22" height="22"') + t('Coffre', 'Vault') + '<button type="button" class="kbv-i" data-act="help" aria-label="' + t('Comment ça marche', 'How it works') + '">i</button>' + (S.help ? helpHtml() : '') + '</h1><div class="kbv-acts"><button type="button" class="kba-btn" data-act="import">' + t('Importer un CSV', 'Import a CSV') + '</button>' + (S.keyMode === 'keychain' || S.keyMode === 'passphrase' ? '<button type="button" class="kba-btn" data-act="kit">' + t('Kit de secours', 'Recovery kit') + '</button>' : '') + '<button type="button" class="kba-btn pri" data-act="menu">' + ICON.plus + ' ' + t('Ajouter', 'Add') + '</button>' + menu + '</div></div>' + keyBanner() +
+      '<div class="kbv-split' + (hasRight ? ' sel' : '') + '"><div class="kbv-left"><div class="kbv-searchrow"><div class="kbv-searchbox">' + ICON.search + '<input id="f-search" placeholder="' + t('Rechercher dans le coffre…', 'Search the vault…') + '" value="' + esc(S.search) + '"></div><div class="kbv-chips">' + chip('all', t('Tout', 'All') + ' (' + entries.length + ')') + chip('recent', t('Récents', 'Recent')) + chip('login', t('Identifiants', 'Logins')) + chip('apikey', t('Clés', 'Keys')) + chip('card', t('Cartes', 'Cards')) + chip('journal', t('Journal', 'Activity')) + '</div></div><div class="kbv-list">' + listHtml() + '</div></div><div class="kbv-right">' + right + '</div></div>' + (S.toast ? '<div class="kbv-toast">' + esc(S.toast) + '</div>' : '') + '</div>';
+    var sr = $('#f-search'); if (sr && S._focusSearch) { sr.focus(); sr.setSelectionRange(sr.value.length, sr.value.length) }
+  }
+  var fv = function (id) { var n = $('#f-' + id); return n ? n.value : '' };
+  var snapshot = function () {
+    if (!S.form) return; var v = S.form.values || {}, o = [];
+    ['name', 'user', 'pw', 'totp', 'value', 'holder', 'number', 'expiry', 'note'].forEach(function (k) { var n = $('#f-' + k); if (n) v[k === 'totp' ? 'totpKey' : k] = n.value });
+    for (var i = 0; i < 3; i++) { var n = $('#f-origin' + i); if (n) o.push(n.value) } if (o.length) v.origins = o; S.form.values = v;
+  };
+  function save() {
+    snapshot(); var F = S.form, k = F.kind, v = F.values, E = {}, need = t('À remplir', 'Required');
+    var origins = (v.origins || []).map(function (x) { return x.trim().replace(/\/+$/, '') }).filter(Boolean);
+    if (!(v.name || '').trim()) E.name = t('Le titre est obligatoire', 'Title is required');
+    if (k === 'login' || k === 'apikey') { (v.origins || ['']).forEach(function (x, i) { var y = x.trim().replace(/\/+$/, ''); if (i === 0 && !okOrigin(y)) E['origin0'] = t('Une adresse https:// exacte (ou http://localhost). Pas de chemin.', 'An exact https:// address (or http://localhost). No path.'); else if (i > 0 && y && !okOrigin(y)) E['origin' + i] = t('Adresse invalide.', 'Invalid address.') }) }
+    if (k === 'login') { if (!(v.user || '').trim()) E.user = need; if (!v.pw) E.pw = need }
+    if (k === 'apikey' || k === 'secret') { if (!v.value) E.value = need }
+    if (k === 'card') {
+      var num = (v.number || '').replace(/\s+/g, ''); if (!(v.holder || '').trim()) E.holder = need;
+      if (!/^\d{13,19}$/.test(num) || !luhn(num)) E.number = t('Numéro de carte invalide.', 'Invalid card number.');
+      var m = /^(\d{2})\/(\d{2})$/.exec((v.expiry || '').trim()); if (!m || +m[1] < 1 || +m[1] > 12 || (2000 + +m[2]) * 12 + +m[1] < 2026 * 12 + 12) E.expiry = t('Date invalide ou passée.', 'Invalid or past date.');
+    }
+    F.err = E; if (Object.keys(E).length) return renderVault();
+    var base = { name: v.name.trim(), note: v.note || '' };
+    var extra = k === 'login' ? { origins: origins, user: v.user.trim(), pw: v.pw, totp: !!(v.totpKey || '').trim() } : k === 'apikey' ? { origins: origins, value: v.value } : k === 'secret' ? { value: v.value } : { holder: v.holder.trim(), number: v.number.replace(/\s+/g, ''), expiry: v.expiry.trim() };
+    var e;
+    if (F.id != null) { e = byId(F.id); Object.assign(e, base, extra); if (k === 'card') e.version += 1; log(e.id, 'Tu as modifié « ' + e.name + ' »' + (k === 'card' ? ' (version ' + e.version + ')' : ''), 'You edited “' + e.name + '”' + (k === 'card' ? ' (version ' + e.version + ')' : ''), '', 'Toi', 'You') }
+    else { e = Object.assign({ id: S.nextId++, kind: k, when: 0 }, base, extra); if (k === 'card') e.version = 1; entries.push(e); log(e.id, 'Tu as ajouté « ' + e.name + ' »', 'You added “' + e.name + '”', 'ok', 'Toi', 'You') }
+    S.sel = e.id; S.pane = 'detail'; S.form = null; toast('Enregistré dans le coffre.', 'Saved to the vault.');
+  }
+  function vaultClick(a, id, v, el) {
+    id = id == null ? null : +id;
+    if (a !== 'menu') S.menu = false;
+    if (a !== 'help' && a !== 'doc') S.help = false;
+    if (a === 'help') S.help = !S.help;
+    else if (a === 'doc') { S.pane = 'doc'; S.sel = null; S.help = false }
+    else if (a === 'menu') S.menu = !S.menu;
+    else if (a === 'new') { S.form = { kind: v, values: v === 'login' ? { origins: [''] } : { origins: [''] }, err: {} }; S.pane = 'form' }
+    else if (a === 'sel') { S.sel = id; S.pane = 'detail'; S.confirm = null; S.form = null }
+    else if (a === 'back') { S.sel = null; S.pane = 'detail'; S.form = null }
+    else if (a === 'filter') { S.filter = v; if (v === 'journal') S.pane = 'journal'; else if (S.pane === 'journal') S.pane = 'detail' }
+    else if (a === 'edit') { var e = byId(id); S.form = { kind: e.kind, id: e.id, values: { name: e.name, user: e.user, pw: e.pw, value: e.value, holder: e.holder, number: e.number, expiry: e.expiry, note: e.note, origins: (e.origins || ['']).slice(), totpKey: e.totp ? '••••••••' : '' }, err: {} }; S.pane = 'form' }
+    else if (a === 'close-form') { S.form = null; S.import = null; S.pane = 'detail' }
+    else if (a === 'save') return save();
+    else if (a === 'gen') { snapshot(); S.form.values.pw = genPw(); }
+    else if (a === 'add-origin') { snapshot(); S.form.values.origins = (S.form.values.origins || ['']).concat(['']) }
+    else if (a === 'eye') { var key = id + el.getAttribute('data-f'); if (shown[key]) { delete shown[key] } else S.confirm = { id: id, field: el.getAttribute('data-f'), then: 'show' } }
+    else if (a === 'copy') { var f = el.getAttribute('data-f'); if (el.getAttribute('data-secret') === '1') S.confirm = { id: id, field: f, then: 'copy' }; else toast('Copié.', 'Copied.') }
+    else if (a === 'confirm') { var c = S.confirm; S.confirm = null; var it = byId(c.id); log(c.id, (c.then === 'copy' ? 'Tu as copié ' : 'Tu as affiché ') + '« ' + it.name + ' »', (c.then === 'copy' ? 'You copied “' : 'You revealed “') + it.name + '”', '', 'Toi', 'You'); if (c.then === 'show') { shown[c.id + c.field] = true; setTimeout(function () { delete shown[c.id + c.field]; if (S.scene === 'vault') renderVault() }, 10000) } else { toast('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } }
+    else if (a === 'cancel-confirm') { S.confirm = null; if (S.pane === 'del') S.pane = 'detail' }
+    else if (a === 'del') { S.pane = 'del' }
+    else if (a === 'confirm-del') { var x = byId(S.sel); entries = entries.filter(function (z) { return z !== x }); log(0, 'Tu as supprimé « ' + x.name + ' »', 'You deleted “' + x.name + '”', 'warn', 'Toi', 'You'); S.sel = null; S.pane = 'detail' }
+    else if (a === 'import') { S.import = { picked: false }; S.pane = 'import'; S.sel = null }
+    else if (a === 'pick') S.import.picked = true;
+    else if (a === 'do-import') { [['Notion', 'https://www.notion.so', 'ada@example.com'], ['GitHub', 'https://github.com', 'ada-m'], ['Alan', 'https://alan.com', 'ada@example.com']].forEach(function (r) { entries.push({ id: S.nextId++, kind: 'login', name: r[0], origins: [r[1]], user: r[2], pw: 'imported-demo', note: '', when: 0 }) }); log(0, 'Import : 3 identifiants ajoutés (1 archivé ignoré)', 'Import: 3 logins added (1 archived skipped)', 'ok', 'Toi', 'You'); S.import = null; S.pane = 'detail'; toast('3 éléments importés. Pense à supprimer le fichier CSV.', '3 items imported. Remember to delete the CSV file.') }
+    else if (a === 'kit') { S.pane = 'kit'; S.sel = null; log(0, 'Tu as affiché le kit de secours', 'You showed the recovery kit', '', 'Toi', 'You') }
+    else if (a === 'mode') { S.keyMode = v; S.locked = false; syncOpts() }
+    else if (a === 'lock') { S.locked = true; S.pane = 'detail' }
+    else if (a === 'unlock') { var pp = $('#f-pp').value; if (pp.length < 10) S.err = { pp: t('Au moins 10 caractères.', 'At least 10 characters.') }; else { S.err = {}; S.locked = false } }
+    renderVault();
+  }
+
+  /* ───────── the conversation: cards of the chat, no panel ───────── */
+  var token = 0;
+  var FAST = q.get('fast') === '1'; // for automated checks only
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, FAST ? 5 : ms) }) };
+  var SC = {
+    signin: ['Connexion', 'Sign-in'], held: ['Tâche planifiée', 'Scheduled task'], wrong: ['Mauvais site', 'Wrong site'],
+    pay: ['Paiement', 'Payment'], amount: ['Montant changé', 'Amount changed'], uncertain: ['Paiement interrompu', 'Interrupted payment']
+  };
+  function chatShell() {
+    var ph = S.device === 'phone';
+    $('#stage').innerHTML = '<div class="kbc-wrap"><div class="kbc-frame' + (ph ? ' phone' : '') + '" id="frame"><div class="kbn" id="notif" hidden></div><div class="kbc-top"><b>Kybernos</b><span id="ctitle"></span></div><div class="kbc-msgs" id="msgs"></div><div class="kbc-composer">' + t('Écris à Kybernos…', 'Write to Kybernos…') + '</div></div></div>';
+  }
+  function play(name) {
+    var my = ++token; chatShell();
+    var msgs = $('#msgs'), alive = function () { return my === token };
+    var add = function (cls, html) { var d = document.createElement('div'); d.className = cls; d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d };
+    var me = function (h) { add('kbc-me', h) }, ai = function (h) { return add('kbc-ai', h) }, tool = function (h) { add('kbc-tool', h) }, sys = function (h) { add('kbc-sys', h) };
+    var ask = function (html, notifyArgs) { return new Promise(function (resolve) { var c = add('', html); if (notifyArgs) notif.apply(null, notifyArgs); c.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b || !alive()) return; var r = resolve; resolve = function () {}; hideNotif(); r({ v: b.getAttribute('data-v'), card: c }) }) }) };
+    var done = function (card, badge, cls, txt) { card.innerHTML = '<div class="kbap-done"><span class="kbv-badge ' + cls + '">' + badge + '</span><span>' + txt + '</span></div>' };
+    var notif = function (title, body, channel) {
+      var n = $('#notif'); if (S.device !== 'phone' || !n) return;
+      n.innerHTML = '<div><b>' + title + '</b><span>' + body + '</span></div><small>' + (channel === 'telegram' ? 'Telegram' : t('maintenant', 'now')) + '</small>'; n.hidden = false; n.onclick = hideNotif;
+    };
+    var hideNotif = function () { var n = $('#notif'); if (n) n.hidden = true };
+    var go = async function () {
+      var wait = function (ms) { return sleep(ms || 650) };
+      var host = 'reports.example.com';
+      var signCard = function (extraLines, title) { return '<div class="kbap"><div class="kbap-head"><span class="kbv-badge warn">' + t('À approuver', 'Needs your OK') + '</span><span class="kbap-title">' + title + '</span></div><div class="kbap-lines"><span>' + t('<b>Compte :</b> ada@example.com', '<b>Account:</b> ada@example.com') + '</span>' + extraLines + '<span>' + t('<b>Durée :</b> cette tâche seulement, ce site seulement', '<b>Lasts:</b> this task only, this site only') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="allow">' + t('Autoriser pour cette tâche', 'Allow for this task') + '</button><button type="button" class="kba-btn" data-v="no">' + t('Pas maintenant', 'Not now') + '</button><button type="button" class="kba-btn" data-v="me">' + t('Je me connecte moi-même', 'I’ll sign in myself') + '</button></div><p class="kbap-fine">' + t('L’assistant ne voit jamais le mot de passe : il demande la connexion, le coffre la fait.', 'The assistant never sees the password: it asks for the sign-in, the vault does it.') + '</p></div>' };
+      var report = async function () { await wait(); tool(t('Coffre · connexion à ' + host + ' (identifiants non montrés à l’assistant)', 'Vault · sign-in to ' + host + ' (credentials not shown to the assistant)')); await wait(900); if (!alive()) return; tool(t('Navigateur · télécharge le rapport', 'Browser · downloads the report')); await wait(900); if (!alive()) return; ai(t('Voilà le résumé : les ventes de la semaine sont à <b>+12 %</b> sur la précédente, portées par les abonnements annuels. Un pic de remboursements mardi (3 cas) mérite un coup d’œil.', 'Here is the summary: this week’s sales are <b>+12 %</b> on the previous one, led by annual plans. A refund spike on Tuesday (3 cases) is worth a look.')) };
+      if (name === 'signin') {
+        $('#ctitle').textContent = t('Rapport de ventes', 'Sales report');
+        me(t('Récupère le rapport de ventes sur ' + host + ' et résume-le.', 'Get the sales report from ' + host + ' and summarise it.')); await wait(); if (!alive()) return;
+        tool(t('Navigateur · ouvre ' + host, 'Browser · opens ' + host)); await wait(); if (!alive()) return;
+        ai(t('Le site demande une connexion. J’ai un identifiant enregistré pour ce site.', 'The site asks for a sign-in. I have a saved login for it.'));
+        var r = await ask(signCard('<span>' + t('<b>Pour :</b> la tâche en cours « récupérer le rapport de ventes »', '<b>For:</b> the current task “get the sales report”') + '</span>', t('Se connecter à ' + host + ' avec « Rapports clients » ?', 'Sign in to ' + host + ' with “Rapports clients”?')), [t('Kybernos — à approuver', 'Kybernos — needs your OK'), t('Se connecter à ' + host + ' ? Ouvre la conversation.', 'Sign in to ' + host + '? Open the conversation.')]);
+        if (!alive()) return;
+        if (r.v === 'allow') { done(r.card, t('Autorisé', 'Allowed'), 'ok', t('Connexion à ' + host + ' pour cette tâche.', 'Sign-in to ' + host + ' for this task.')); log('Connexion à ' + host + ' — tâche « récupérer le rapport de ventes »', 'Sign-in to ' + host + ' — task “get the sales report”', 'ok', 'envoyée', 'sent'); await report() }
+        else if (r.v === 'no') { done(r.card, t('Refusé', 'Declined'), '', t('Tu as refusé. L’assistant continue sans se connecter.', 'You declined. The assistant goes on without signing in.')); await wait(); ai(t('D’accord. Sans connexion je ne peux pas lire ce rapport. Dis-moi si tu veux que je réessaie.', 'Understood. Without a sign-in I cannot read this report. Tell me if you want me to try again.')) }
+        else { done(r.card, t('Toi', 'You'), '', t('Tu te connectes toi-même dans le navigateur.', 'You sign in yourself in the browser.')); await wait(); ai(t('Je te laisse la main sur la page. Dis-moi quand tu as fini : ce que tu tapes là est caché à l’assistant.', 'The page is yours. Tell me when you are done: what you type there is hidden from the assistant.')); await sleep(900); if (!alive()) return;
+          var s = await ask('<div class="kbap"><div class="kbap-head"><span class="kbv-badge">' + t('Nouveau', 'New') + '</span><span class="kbap-title">' + t('Enregistrer cette connexion dans le coffre ?', 'Save this login in the vault?') + '</span></div><div class="kbap-lines"><span>' + t('Tu viens de te connecter toi-même à <b>https://' + host + '</b>.', 'You just signed in yourself to <b>https://' + host + '</b>.') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="save">' + t('Enregistrer dans le coffre', 'Save to the vault') + '</button><button type="button" class="kba-btn" data-v="back">' + t('Retourner à Kybernos', 'Return to Kybernos') + '</button></div></div>');
+          if (!alive()) return; done(s.card, s.v === 'save' ? t('Enregistré', 'Saved') : t('Pas enregistré', 'Not saved'), s.v === 'save' ? 'ok' : '', s.v === 'save' ? t('« Rapports clients » est dans Réglages › Coffre.', '“Rapports clients” is in Settings › Vault.') : t('Rien n’a été gardé.', 'Nothing was kept.')); await report() }
+      }
+      if (name === 'held') {
+        $('#ctitle').textContent = t('Relevé du matin · tâche planifiée', 'Morning statement · scheduled task');
+        sys(t('Tâche planifiée « Relevé du matin » · 08:00', 'Scheduled task “Morning statement” · 08:00')); await wait(); if (!alive()) return;
+        tool(t('Navigateur · ouvre pro.banque.example', 'Browser · opens pro.banque.example')); await wait(); if (!alive()) return;
+        ai(t('La banque demande une connexion. Cette tâche tourne seule, sans toi : je ne me connecte pas sans ton accord.', 'The bank asks for a sign-in. This task runs on its own: I do not sign in without your OK.'));
+        var h = await ask('<div class="kbap warn"><div class="kbap-head"><span class="kbv-badge warn">' + t('Retenue', 'Held') + '</span><span class="kbap-title">' + t('Se connecter à pro.banque.example ?', 'Sign in to pro.banque.example?') + '</span></div><div class="kbap-lines"><span>' + t('<b>Compte :</b> compta@example.com', '<b>Account:</b> compta@example.com') + '</span><span>' + t('<b>Pour :</b> la tâche planifiée « Relevé du matin »', '<b>For:</b> the scheduled task “Morning statement”') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="allow">' + t('Autoriser cette fois', 'Allow this time') + '</button><button type="button" class="kba-btn" data-v="no">' + t('Pas maintenant', 'Not now') + '</button></div><p class="kbap-fine">' + t('Rien ne part tant que tu n’as pas répondu. La tâche attend, puis s’arrête d’elle-même.', 'Nothing goes out until you answer. The task waits, then stops by itself.') + '</p></div>', [t('Kybernos — tâche retenue', 'Kybernos — task held'), t('« Relevé du matin » attend ton accord pour se connecter à pro.banque.example.', '“Morning statement” waits for your OK to sign in to pro.banque.example.')]);
+        if (!alive()) return;
+        if (h.v === 'allow') { done(h.card, t('Autorisé', 'Allowed'), 'ok', t('Connexion à pro.banque.example, cette fois.', 'Sign-in to pro.banque.example, this time.')); log('Connexion à pro.banque.example — tâche « Relevé du matin »', 'Sign-in to pro.banque.example — task “Morning statement”', 'ok', 'envoyée', 'sent'); await wait(); tool(t('Coffre · connexion à pro.banque.example', 'Vault · sign-in to pro.banque.example')); await wait(900); if (!alive()) return; ai(t('Relevé téléchargé : 14 opérations, solde 12 480,20 €.', 'Statement downloaded: 14 transactions, balance €12,480.20.')) }
+        else { done(h.card, t('Retenu', 'Held'), 'warn', t('La tâche s’arrête sans se connecter.', 'The task stops without signing in.')); log('Connexion retenue : pro.banque.example', 'Sign-in held: pro.banque.example', 'warn', 'retenue', 'held') }
+      }
+      if (name === 'wrong') {
+        $('#ctitle').textContent = t('Rapport de ventes', 'Sales report');
+        me(t('Récupère le rapport de ventes, le lien est dans le mail de Paul.', 'Get the sales report, the link is in Paul’s email.')); await wait(); if (!alive()) return;
+        tool(t('Navigateur · ouvre reports-example.com.login-verif.net', 'Browser · opens reports-example.com.login-verif.net')); await wait(); if (!alive()) return;
+        ai(t('La page demande une connexion.', 'The page asks for a sign-in.')); await wait(); if (!alive()) return;
+        var w = await ask('<div class="kbap bad"><div class="kbap-head"><span class="kbv-badge bad">' + t('Refusé par le coffre', 'Refused by the vault') + '</span><span class="kbap-title">' + t('Cette page n’est pas reports.example.com', 'This page is not reports.example.com') + '</span></div><div class="kbap-lines"><span>' + t('La page est <b>reports-example.com.login-verif.net</b>. L’identifiant « Rapports clients » ne sert que sur <b>https://reports.example.com</b>. <b>Rien n’a été saisi.</b>', 'The page is <b>reports-example.com.login-verif.net</b>. The login “Rapports clients” only works on <b>https://reports.example.com</b>. <b>Nothing was typed.</b>') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn" data-v="ok">' + t('D’accord', 'OK') + '</button></div></div>', [t('Kybernos — connexion refusée', 'Kybernos — sign-in refused'), t('Une page qui ressemble à reports.example.com a été refusée.', 'A page that looks like reports.example.com was refused.')]);
+        if (!alive()) return; log('Connexion refusée : reports-example.com.login-verif.net', 'Sign-in refused: reports-example.com.login-verif.net', 'bad', 'refusée', 'refused'); done(w.card, t('Refusé', 'Refused'), 'bad', t('Aucune question, aucun mot de passe saisi.', 'No question, no password typed.')); await wait(); ai(t('Ce site n’est pas celui que tu as enregistré. Peux-tu vérifier le lien ?', 'This is not the site you saved. Can you check the link?'))
+      }
+      if (name === 'pay' || name === 'amount' || name === 'uncertain') {
+        $('#ctitle').textContent = t('Commande de cartouches', 'Ink cartridge order');
+        me(t('Commande les 2 cartouches d’encre sur papeterie-nord.example.', 'Order the 2 ink cartridges on papeterie-nord.example.')); await wait(); if (!alive()) return;
+        tool(t('Navigateur · remplit le panier et le formulaire de paiement', 'Browser · fills the basket and the payment form')); await wait(); if (!alive()) return;
+        ai(t('Le panier est prêt et le formulaire de paiement est rempli, sauf le code de sécurité. J’ai préparé la demande de paiement :', 'The basket is ready and the payment form is filled in, except the security code. I prepared the payment request:'));
+        var amt = t('38,90 €', '€38.90');
+        var payCard = '<div class="kbap warn"><div class="kbap-head"><span class="kbv-badge warn">' + t('À payer', 'To pay') + '</span><span class="kbap-title">' + t('Demande de paiement', 'Payment request') + '</span></div><div class="kbap-amount">' + amt + '</div><dl class="kbap-table"><dt>' + t('Boutique', 'Shop') + '</dt><dd>https://papeterie-nord.example</dd><dt>' + t('Page', 'Page') + '</dt><dd>/commande/paiement</dd><dt>' + t('Carte', 'Card') + '</dt><dd>Visa •••• 4242 (v2) · Ada Martin</dd><dt>' + t('Bouton', 'Button') + '</dt><dd>' + t('« Payer 38,90 € »', '“Pay €38.90”') + '</dd></dl><ul class="kbap-items"><li><span>' + t('2 × cartouche noire XL', '2 × black cartridge XL') + '</span><span>' + t('35,80 €', '€35.80') + '</span></li><li><span>' + t('Livraison', 'Delivery') + '</span><span>' + t('3,10 €', '€3.10') + '</span></li></ul><div class="kbap-cvv"><label class="kbv-gt" style="margin:0" for="cvv">' + t('Code de sécurité (au dos de la carte)', 'Security code (back of the card)') + '</label><input class="kbv-input" id="cvv" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><span class="kbm-note" id="cvv-err">' + t('Tapé ici, utilisé une fois, jamais enregistré, jamais vu par l’assistant.', 'Typed here, used once, never saved, never seen by the assistant.') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="pay">' + t('Payer ', 'Pay ') + amt + '</button><button type="button" class="kba-btn" data-v="cancel">' + t('Annuler', 'Cancel') + '</button></div><p class="kbap-fine">' + t('Limite : la carte enregistrée ne permet pas à la banque de plafonner ce montant ni cette boutique. Les montants dans un cadre de paiement ou une image ne sont pas lus.', 'Limit: a stored card does not let the bank cap this amount or this shop. Amounts inside a payment frame or an image are not read.') + '</p></div>';
+        var p;
+        for (;;) {
+          p = await ask(payCard, [t('Kybernos — paiement à valider', 'Kybernos — payment to approve'), t('38,90 € chez papeterie-nord.example. Ouvre Kybernos pour valider : le code de sécurité se tape là-bas.', '€38.90 at papeterie-nord.example. Open Kybernos to approve: the security code is typed there.'), 'telegram']);
+          if (!alive()) return;
+          if (p.v === 'cancel') break;
+          var c = p.card.querySelector('#cvv'); if (c && /^\d{3,4}$/.test(c.value)) break;
+          msgs.removeChild(p.card); ai(t('Il manque le code de sécurité (3 ou 4 chiffres).', 'The security code is missing (3 or 4 digits).'));
+        }
+        if (p.v === 'cancel') { done(p.card, t('Annulé', 'Cancelled'), '', t('Rien n’a été payé.', 'Nothing was paid.')); await wait(); ai(t('Demande de paiement annulée. La commande reste dans le panier.', 'Payment request cancelled. The order stays in the basket.')); return }
+        done(p.card, t('Autorisé', 'Approved'), 'ok', t('Paiement de 38,90 € autorisé. Le code n’a pas été gardé.', 'Payment of €38.90 approved. The code was not kept.'));
+        if (name === 'amount') {
+          await wait(); tool(t('Coffre · lit le montant affiché avant d’envoyer', 'Vault · reads the displayed amount before sending')); await wait(900); if (!alive()) return;
+          ai(t('Je n’ai rien envoyé : la page vient d’ajouter des frais.', 'I sent nothing: the page just added a fee.'));
+          var a = await ask('<div class="kbap bad"><div class="kbap-head"><span class="kbv-badge bad">' + t('Paiement non fait', 'Not paid') + '</span><span class="kbap-title">' + t('Le montant a changé', 'The amount changed') + '</span></div><div class="kbap-lines"><span>' + t('Tu avais accepté <b>38,90 €</b>. La page affiche maintenant <b>40,85 €</b> (« frais de carte 1,95 € »). <b>Rien n’a été payé.</b> Il faut une nouvelle demande.', 'You agreed to <b>€38.90</b>. The page now shows <b>€40.85</b> (“card fee €1.95”). <b>Nothing was paid.</b> A new request is needed.') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="new">' + t('Demander un nouveau paiement', 'Ask for a new payment') + '</button><button type="button" class="kba-btn" data-v="cancel">' + t('Annuler la commande', 'Cancel the order') + '</button></div></div>', [t('Kybernos — le montant a changé', 'Kybernos — the amount changed'), t('La boutique demande 40,85 € au lieu de 38,90 €. Rien n’a été payé.', 'The shop asks €40.85 instead of €38.90. Nothing was paid.')]);
+          if (!alive()) return; done(a.card, a.v === 'new' ? t('Nouvelle demande', 'New request') : t('Annulé', 'Cancelled'), a.v === 'new' ? '' : '', a.v === 'new' ? t('L’assistant prépare une demande à 40,85 €.', 'The assistant prepares a request for €40.85.') : t('Commande annulée, rien n’a été payé.', 'Order cancelled, nothing was paid.')); return
+        }
+        if (name === 'uncertain') {
+          await wait(); tool(t('Coffre · envoie le paiement…', 'Vault · sends the payment…')); await wait(700); if (!alive()) return; sys(t('Kybernos s’est arrêté et a redémarré', 'Kybernos stopped and restarted')); await wait(); if (!alive()) return;
+          var u = await ask('<div class="kbap warn"><div class="kbap-head"><span class="kbv-badge warn">' + t('Incertain', 'Uncertain') + '</span><span class="kbap-title">' + t('Le paiement a été interrompu', 'The payment was interrupted') + '</span></div><div class="kbap-lines"><span>' + t('Kybernos s’est arrêté pendant le paiement. <b>Vérifie ta commande et ta banque avant de repayer.</b> Ce paiement ne sera jamais renvoyé automatiquement.', 'Kybernos stopped during the payment. <b>Check your order and your bank before paying again.</b> This payment is never sent again automatically.') + '</span></div><div class="kbap-acts"><button type="button" class="kba-btn pri" data-v="shop">' + t('Ouvrir la boutique', 'Open the shop') + '</button><button type="button" class="kba-btn" data-v="unpaid">' + t('J’ai vérifié : pas payé', 'I checked: not paid') + '</button></div></div>', [t('Kybernos — paiement incertain', 'Kybernos — payment uncertain'), t('Vérifie ta commande avant de repayer.', 'Check your order before paying again.')]);
+          if (!alive()) return; log('Paiement interrompu : papeterie-nord.example, ' + amt, 'Payment interrupted: papeterie-nord.example, ' + amt, 'warn', 'incertain', 'uncertain'); done(u.card, u.v === 'shop' ? t('Boutique ouverte', 'Shop opened') : t('Vérifié', 'Checked'), '', u.v === 'shop' ? t('Regarde l’état de ta commande, puis dis-moi ce que tu vois.', 'Look at your order’s status, then tell me what you see.') : t('Tu confirmes que rien n’a été débité : une nouvelle demande peut être faite.', 'You confirm nothing was charged: a new request can be made.')); return
+        }
+        log('Paiement envoyé : papeterie-nord.example, ' + amt + ', carte v2', 'Payment sent: papeterie-nord.example, ' + amt + ', card v2', 'ok', 'envoyé', 'sent');
+        await wait(); tool(t('Coffre · envoie le paiement', 'Vault · sends the payment')); await wait(900); if (!alive()) return;
+        ai(t('Le paiement est parti. <b>« Envoyé » ne veut pas encore dire « payé »</b> : je lis la page de la boutique…', 'The payment went out. <b>“Sent” does not mean “paid” yet</b>: I’m reading the shop’s page…')); await wait(1100); if (!alive()) return;
+        tool(t('Navigateur · lit la page de confirmation', 'Browser · reads the confirmation page')); await wait(900); if (!alive()) return;
+        ai(t('Commande <b>n° 48213</b> confirmée, 38,90 €. Livraison estimée jeudi.', 'Order <b>no. 48213</b> confirmed, €38.90. Estimated delivery Thursday.'))
+      }
+    };
+    go();
+  }
+
+  /* ───────── the frame of the maquette ───────── */
+  function pill(txt, on, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'kbm-pill'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = txt; b.onclick = fn; return b }
+  function syncOpts() {
+    $('#h1').textContent = t('Coffre et paiements — maquette jouable (lot 3)', 'Vault and payments — playable maquette (lot 3)');
+    $('#b-lang').textContent = L === 'en' ? 'Français' : 'English'; $('#b-lang').setAttribute('aria-pressed', L === 'en');
+    $('#b-dark').textContent = t('Thème sombre', 'Dark theme'); $('#b-dark').setAttribute('aria-pressed', S.dark);
+    document.documentElement.lang = L; document.body.toggleAttribute('data-ds-dark-theme', S.dark);
+    var sp = $('#p-scene'); sp.innerHTML = '<span class="kbm-label">' + t('Écran', 'Screen') + '</span>';
+    sp.appendChild(pill(t('Réglages › Coffre (le seul écran nouveau)', 'Settings › Vault (the only new screen)'), S.scene === 'vault', function () { S.scene = 'vault'; draw() }));
+    sp.appendChild(pill(t('Dans la conversation (cartes du chat)', 'Inside the conversation (chat cards)'), S.scene === 'chat', function () { S.scene = 'chat'; draw() }));
+    var po = $('#p-opts'); po.innerHTML = '';
+    if (S.scene === 'vault') {
+      po.innerHTML = '<span class="kbm-label">' + t('Où est la clé', 'Where the key is') + '</span>';
+      [['keychain', 'Trousseau du Mac', 'Mac Keychain'], ['file', 'Fichier', 'File'], ['passphrase', 'Phrase secrète', 'Passphrase']].forEach(function (m) { po.appendChild(pill(t(m[1], m[2]), S.keyMode === m[0], function () { S.keyMode = m[0]; S.locked = m[0] === 'passphrase'; S.pane = 'detail'; S.form = null; syncOpts(); renderVault() })) });
+    } else {
+      po.innerHTML = '<span class="kbm-label">' + t('Scénario', 'Scenario') + '</span>';
+      Object.keys(SC).forEach(function (k) { po.appendChild(pill(SC[k][L === 'en' ? 1 : 0], S.scenario === k, function () { S.scenario = k; syncOpts(); play(k) })) });
+      var sep = document.createElement('span'); sep.className = 'kbm-label'; sep.style.marginInlineStart = '12px'; sep.textContent = t('Appareil', 'Device'); po.appendChild(sep);
+      po.appendChild(pill(t('Ordinateur', 'Computer'), S.device === 'desktop', function () { S.device = 'desktop'; syncOpts(); play(S.scenario) }));
+      po.appendChild(pill(t('Téléphone (avec notification)', 'Phone (with notification)'), S.device === 'phone', function () { S.device = 'phone'; syncOpts(); play(S.scenario) }));
+    }
+    $('#foot').textContent = S.scene === 'vault'
+      ? t('Maquette jouable : tout se passe en mémoire, rien n’est enregistré. Essaie Ajouter, l’œil (affiche un secret), Modifier la carte, Importer, Supprimer, le Journal.', 'Playable maquette: everything is in memory, nothing is saved. Try Add, the eye (reveals a secret), Edit the card, Import, Delete, Activity.')
+      : t('Pas de nouvel écran : la demande de connexion est la carte d’approbation du chat ; la demande de paiement est une carte du chat avec un champ pour le code. Sur téléphone, la même page, plus une notification (aujourd’hui : Telegram ou iMessage si branchés ; la notification push n’existe pas encore).', 'No new screen: the sign-in request is the chat’s approval card; the payment request is a chat card with a field for the code. On the phone, the same page plus a notification (today: Telegram or iMessage if connected; push notifications do not exist yet).');
+  }
+  function draw() { syncOpts(); if (S.scene === 'vault') { token++; renderVault() } else play(S.scenario) }
+  $('#b-lang').onclick = function () { L = L === 'en' ? 'fr' : 'en'; draw() };
+  $('#b-dark').onclick = function () { S.dark = !S.dark; syncOpts() };
+  $('#stage').addEventListener('click', function (e) { if (S.scene !== 'vault') return; var b = e.target.closest('[data-act]'); if (!b) return; vaultClick(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-v'), b) });
+  $('#stage').addEventListener('input', function (e) {
+    if (e.target.id === 'f-number' && $('#live-brand')) $('#live-brand').innerHTML = liveBrand(e.target.value);
+    if (e.target.id === 'f-origin0' && $('#live-origin')) $('#live-origin').innerHTML = liveOrigin(e.target.value); if (e.target.id === 'f-search') { S.search = e.target.value; S._focusSearch = true; renderVault(); S._focusSearch = false } });
+  if (!SC[S.scenario]) S.scenario = 'signin';
+  if (S.keyMode === 'passphrase') S.locked = true;
+  draw();
+})();
+</script>
+</body>
+</html>

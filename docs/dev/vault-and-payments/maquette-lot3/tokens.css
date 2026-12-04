@@ -1,0 +1,37 @@
+/* The design tokens of the vault maquette: the same 13 `--dsw-alias-*` values as docs/dev/kaby-proactive/maquettes/automations-gate/tokens.css
+ * (read from packages/kybernos-sessions/dsh-css.js, DSH_TOKENS_CSS). A maquette rule may use these variables and nothing else:
+ * no hex, rgb() or hsl() outside this file. */
+:root {
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #ffffff;
+  --dsw-alias-bg-layer-3: #ffffff;
+  --dsw-alias-border-l1: #0000000a;
+  --dsw-alias-border-l2: #0000001a;
+  --dsw-alias-label-primary: #0f1115;
+  --dsw-alias-label-secondary: #61666b;
+  --dsw-alias-label-tertiary: #81858c;
+  --dsw-alias-brand-primary: #0f1115;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #ec1313;
+  --dsw-alias-interactive-bg-hover: #2631480f;
+  /* Maquette only: stand-ins for the real favicons and card marks (the product draws the real ones from the site / in code). */
+  --kbm-tint-1: #dbeafe; --kbm-tint-2: #fde2e4; --kbm-tint-3: #d8f3dc; --kbm-tint-4: #fff1c9; --kbm-tint-5: #e9d8fd; --kbm-tint-6: #ffd9b3;
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-layer-1: #232324;
+  --dsw-alias-bg-layer-2: #2c2c2e;
+  --dsw-alias-bg-layer-3: #353638;
+  --dsw-alias-border-l1: #ffffff0f;
+  --dsw-alias-border-l2: #ffffff1f;
+  --dsw-alias-label-primary: #f9fafb;
+  --dsw-alias-label-secondary: #cfd3d6;
+  --dsw-alias-label-tertiary: #adb2b8;
+  --dsw-alias-brand-primary: #f9fafb;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #f25a5a;
+  --dsw-alias-interactive-bg-hover: #ffffff14;
+  --kbm-tint-1: #1e3a5f; --kbm-tint-2: #5c2330; --kbm-tint-3: #1f4d36; --kbm-tint-4: #5a4a1a; --kbm-tint-5: #3d2a63; --kbm-tint-6: #5c3a1a;
+}

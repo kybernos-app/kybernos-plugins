@@ -11,6 +11,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { connectHands, spawnHands } from './hands-client.mjs'
 import { HELPER } from './key-store-keychain.mjs'
+import { mountRoutes } from './host-routes.mjs'
+import { mountTools } from './host-tools.mjs'
 
 export const name = 'kybernos-vault'
 
@@ -53,6 +55,10 @@ export function apply (ctx) {
         current = null
         if (globalThis[Symbol.for('kybernos.vault')] === seam) delete globalThis[Symbol.for('kybernos.vault')]
       }, 'kybernos-vault: seam and Hands')
+    }
+    // Each half is mounted on its own: a failure in one never takes down the other, and never DSH itself.
+    for (const [label, mount] of [['routes', mountRoutes], ['tools', mountTools]]) {
+      try { mount(ctx, seam) } catch (e) { console.log('[kybernos-vault] ' + label + ' disabled: ' + String(e && e.message ? e.message : e)) }
     }
     return { seam }
   } catch (e) {

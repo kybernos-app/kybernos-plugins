@@ -5,22 +5,26 @@
   },
   "steps": [
     {
-      "fr": "Le coffre se crée sur cet ordinateur, avec une clé qui n’en sort pas. Garde le kit de récupération : sans la clé, il ne se rouvre pas.",
-      "en": "The vault is created on this computer with a key that never leaves it. Keep the recovery kit: without the key it cannot be reopened."
+      "fr": "Ouvre Réglages › Coffre. Il se crée sur cet ordinateur : garde le kit de secours, sans la clé il ne se rouvre pas.",
+      "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
     },
     {
-      "fr": "Ajoute un identifiant, une clé d’API ou une carte. Le code de sécurité d’une carte n’est jamais enregistré.",
-      "en": "Add a login, an API key or a card. A card’s security code is never saved."
+      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Le code de sécurité d’une carte n’est gardé que si tu le demandes.",
+      "en": "Add a login, an API key, a secret or a card. A card’s security code is only kept if you ask for it."
     },
     {
-      "fr": "Chaque usage est noté dans le journal : quoi, pour quelle tâche, et jamais la valeur.",
-      "en": "Every use is noted in the journal: what, for which task, and never the value."
+      "fr": "Pour voir ou copier un secret, confirme que c’est toi : 10 secondes à l’écran, 30 dans le presse-papiers.",
+      "en": "To show or copy a secret, confirm it is you: 10 seconds on screen, 30 on the clipboard."
+    },
+    {
+      "fr": "Chaque usage est noté dans Activité : quoi, pour quelle tâche, jamais la valeur.",
+      "en": "Every use is noted under Activity: what, for which task, never the value."
     }
   ],
   "where": {
-    "fr": "Pas encore d’écran : cette version ne contient que le cœur du coffre.",
-    "en": "No screen yet: this version holds only the core of the vault.",
-    "page": false
+    "fr": "Réglages › Coffre",
+    "en": "Settings › Vault",
+    "page": true
   },
   "good": {
     "fr": "Il n’y a aucune copie du coffre ni de sa clé sur un serveur Kybernos : si tu perds la clé et le kit, le contenu est perdu.",

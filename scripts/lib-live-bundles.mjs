@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 // read as a defect (W5-02: 17 of the 74 reds). Only checks whose WHOLE subject is an off bundle are listed; a check that merely meets
 // one on a page (a row of the menu, a Settings page) is read by hand. A package dir, as in plugins.json.
 export const LIVE_NEEDS = {
+  'check-vault-live.mjs': ['kybernos-vault'],
   'check-apps-live.mjs': ['kybernos-db'],
   'check-business-dashboards-live.mjs': ['kybernos-db'],
   'check-db-map-live.mjs': ['kybernos-db'],
