@@ -1,0 +1,50 @@
+// The card's host half (ADR 0071 § 5.4 of the server): what waits is passed through field by field, and an answer goes to the server with the person's token.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createOutboundApprovals, itemOf } from './outbound-approvals.mjs'
+
+const ID = '01a2f000-0000-7000-8000-000000000001'
+const state = { token: 'kyd_test' }
+
+const host = (answer) => {
+  const calls = []
+  const api = createOutboundApprovals({
+    readState: () => state,
+    isConnected: (s) => s !== null && typeof s.token === 'string',
+    apiCall: async (path, options) => { calls.push({ path, options }); return answer(path, options) },
+  })
+  return { api, calls }
+}
+
+test('a waiting request is shown word for word, anything else is dropped', () => {
+  const item = itemOf({ id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, expires_at: '2026-12-05T12:00:00Z' })
+  assert.deepEqual(item, { id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, expiresAt: '2026-12-05T12:00:00Z' })
+  assert.equal(itemOf({ id: 'x', kind: 'email', from: 'a', to: 'b' }), null)
+  assert.equal(itemOf({ id: ID, kind: 'sms', from: 'a', to: 'b' }), null)
+  assert.equal(itemOf({ id: ID, kind: 'call', from: '+33100000001', to: '' }), null)
+})
+
+test('lists with the person\'s token; a server without the route has nothing waiting', async () => {
+  const { api, calls } = host(() => ({ status: 200, body: { approvals: [{ id: ID, kind: 'call', from: '+33100000001', to: '+33612345678', subject: null, text: 'Confirm', language: 'fr', expires_at: 'x' }, { bad: true }] } }))
+  const out = await api.list()
+  assert.equal(out.ok, true)
+  assert.equal(out.approvals.length, 1)
+  assert.equal(calls[0].path, '/v1/me/approvals/outbound')
+  assert.equal(calls[0].options.token, 'kyd_test')
+  const old = host(() => ({ status: 404, body: { error: 'not_found' } }))
+  assert.deepEqual(await old.api.list(), { ok: true, approvals: [] })
+})
+
+test('an answer is carried once, checked first, and the server\'s refusal comes back as its code', async () => {
+  const { api, calls } = host((path) => (path.endsWith('/decision') ? { status: 200, body: { state: 'allowed' } } : { status: 500, body: null }))
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed' }), { ok: true, state: 'allowed' })
+  assert.equal(calls[0].path, '/v1/me/approvals/outbound/' + ID + '/decision')
+  assert.deepEqual(calls[0].options.body, { decision: 'allowed' })
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed_turn' }), { ok: false, error: 'invalid_request' })
+  assert.deepEqual(await api.decide({ id: 'nope', decision: 'denied' }), { ok: false, error: 'invalid_request' })
+  assert.equal(calls.length, 1)
+  const late = host(() => ({ status: 409, body: { error: 'late' } }))
+  assert.deepEqual(await late.api.decide({ id: ID, decision: 'denied' }), { ok: false, error: 'late', status: 409 })
+  const gone = host(() => ({ status: 404, body: { error: 'not_found' } }))
+  assert.deepEqual(await gone.api.decide({ id: ID, decision: 'denied' }), { ok: false, error: 'unknown' })
+})

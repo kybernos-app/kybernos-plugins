@@ -1,0 +1,55 @@
+// The e-mails, replies and calls Kaby asked to make and that wait for the person's « Allow » (the server's ADR 0071 § 5.4): the host half of the card above the message box.
+// The server sends nothing a device asked for until the person answers; this reads what waits (`GET /v1/me/approvals/outbound`) and carries the answer
+// (`POST /v1/me/approvals/outbound/{id}/decision`) with the person's own token. What the server says goes through field by field, as plain strings: the card shows the
+// recipient, the subject and the words exactly, so the person allows what will really be sent.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
+const KINDS = Object.freeze(['email', 'reply', 'call'])
+const DECISIONS = Object.freeze(['allowed', 'denied'])
+
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null)
+
+/** One waiting request as the card reads it, or null for anything that is not one. */
+export const itemOf = (a) => {
+  if (a === null || typeof a !== 'object' || typeof a.id !== 'string' || UUID.test(a.id) !== true || KINDS.indexOf(a.kind) < 0) return null
+  const to = str(a.to, 320)
+  const from = str(a.from, 320)
+  if (to === null || to === '' || from === null) return null
+  return {
+    id: a.id,
+    kind: a.kind,
+    from,
+    to,
+    subject: str(a.subject, 400),
+    text: str(a.text, 32000),
+    language: a.language === 'fr' || a.language === 'en' ? a.language : null,
+    expiresAt: str(a.expires_at, 40),
+  }
+}
+
+/** `{ readState, isConnected, apiCall }` → the two operations of the card's routes. */
+export function createOutboundApprovals ({ readState, isConnected, apiCall }) {
+  /** `{ ok: true, approvals }`; a server without the route is an empty list (it sends at once, as it always did). */
+  const list = async () => {
+    const state = readState()
+    if (!isConnected(state)) return { ok: true, approvals: [] }
+    const res = await apiCall('/v1/me/approvals/outbound', { method: 'GET', token: state.token, timeoutMs: 15000 })
+    if (res.status === 404) return { ok: true, approvals: [] }
+    if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || !Array.isArray(res.body.approvals)) return { ok: false, error: 'unreachable', status: res.status }
+    return { ok: true, approvals: res.body.approvals.map(itemOf).filter((x) => x !== null) }
+  }
+
+  /** `{ id, decision }` → `{ ok: true, state }`, or `{ ok: false, error }`: `late` (answered or ran out), `unknown`, or the code the server gave when it tried to send. */
+  const decide = async (body) => {
+    const state = readState()
+    if (!isConnected(state)) return { ok: false, error: 'not_connected' }
+    if (body === null || typeof body !== 'object' || typeof body.id !== 'string' || UUID.test(body.id) !== true || DECISIONS.indexOf(body.decision) < 0) return { ok: false, error: 'invalid_request' }
+    const res = await apiCall('/v1/me/approvals/outbound/' + encodeURIComponent(body.id) + '/decision', { method: 'POST', token: state.token, body: { decision: body.decision }, timeoutMs: 30000 })
+    if (res.status === 200) return { ok: true, state: body.decision }
+    const code = res.body !== null && typeof res.body === 'object' && typeof res.body.error === 'string' && /^[a-z_]{1,64}$/.test(res.body.error) ? res.body.error : 'refused'
+    if (res.status === 404) return { ok: false, error: 'unknown' }
+    return { ok: false, error: code, status: res.status }
+  }
+
+  return { list, decide }
+}

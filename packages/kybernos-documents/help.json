@@ -18,8 +18,8 @@
     }
   ],
   "where": {
-    "fr": "Menu › Documents",
-    "en": "Menu › Documents",
+    "fr": "La rangée « Documents » de la barre latérale",
+    "en": "The « Documents » row of the sidebar",
     "page": true
   },
   "good": {
