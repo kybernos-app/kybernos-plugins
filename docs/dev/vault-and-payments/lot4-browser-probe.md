@@ -4,6 +4,8 @@ A probe, not a build. Run on the sandbox of this worktree, on two local fixture 
 Scripts: `scripts/probe/lot4-*.mjs` (Node built-ins only; Playwright is read from the engine profile for the comparison tests, nothing was added to any `package.json`).
 Target design: [`../vault-and-payments-target.md`](../vault-and-payments-target.md), section 7 and section 12.
 
+**Status (2026-12-04 evening): the design of section 5 is built** in `packages/kybernos-vault/` (the probe's tables S3-S10, N1-N4 and R1-R4 are permanent tests: `test-browser-fill.mjs`, `test-browser-proxy.mjs`, `test-browser-relay.mjs`). One leak the probe did not cover was found and closed while building: the model's `Network` events carried the login POST body and cookies (`headersText` included); the relay now scrubs them, refuses `Network.getRequestPostData`, and hides Hands' isolated world (its name is random per Hands process, and Chrome hands an existing isolated world to anyone who asks for its name).
+
 ## Verdict
 
 **Hands can own the browser itself over raw CDP, and the model's existing Browser Use can attach to that same browser through a token-guarded relay.** Every property of section 7 passed on the fixture, with one honest limit (a login with no `<form>` cannot be done with the page's scripts paused). Lot 4 goes from "1-2 weeks with the biggest unknown" to **7-10 working days of AI time** with no unknown left on the browser side: the gain is mostly certainty (the driver question is answered and prototyped), not a short cut.

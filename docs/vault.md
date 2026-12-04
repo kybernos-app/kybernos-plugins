@@ -39,6 +39,18 @@ There is **no copy of the vault or of its key on any Kybernos server.**
 - A login is **bound to its sites** (protocol, host and port, never a path): it is only offered to those, not to a look-alike address.
 - The routes of this page are for **you**, not the assistant: they require the same origin and your signed Kybernos session. Through the phone tunnel, only reading is allowed; changing the vault is done on the computer.
 
+### Signing in for the assistant: its own browser
+
+When the assistant has to sign in to a website, it does not use your Chrome. The vault runs **a Chrome of its own** (the one already installed on this computer: nothing is downloaded), with its own folder under the vault's, and the assistant's browser tools are plugged into it.
+
+- **The assistant asks, you answer.** `vault_signin` shows the engine's own card: *Sign in to this site with this login? This task only, this site only.* The first use of a login on a site in a task asks; the assistant never sees the password, and never sees what the page shows while it is typed.
+- **How the password gets in.** Inside Hands (the process that holds the key), over a private pipe to the browser: the site of each field is read from the browser itself, the page's own scripts are paused while the value is written and the form is sent, and nothing happens if the page changed in between. A form that does not post to the same site, a page with several password fields, a button that stays disabled: refused, and nothing is typed. A site that asks for the user name first and the password after is done in two steps.
+- **Sign in yourself.** For a code, a check by the site, or a login with no plain form: the assistant asks, a window of that browser opens on the page, **you** type, and the assistant waits and sees nothing. In Settings › Vault › Browser you can save what you typed as a login (it is read inside Hands, never shown to the assistant) and press *I'm done*. The assistant is let back in by itself after 15 minutes.
+- **What the assistant's browser tools cannot do.** Read the browser's cookies (including by a script), read a request's POST body, close the browser, open `file:` or browser pages, see the window where you type, or reach your own computer: *localhost, your local network and the Kybernos app itself are refused by default* (a developer names the sites to allow in `KYBERNOS_BROWSER_ALLOW`, which the assistant cannot set).
+- **The browser stays open and stays signed in.** Logins that the site keeps (a normal « stay signed in » cookie) are still there tomorrow, also after Kybernos restarts. Logins the site keeps **only for the visit** (a *session* cookie) go when the browser restarts, and the assistant has to sign in again. *Forget the browser's sessions* in Settings › Vault › Browser closes it and deletes its folder.
+- **Browser Use is on only when a task needs it.** The sign-in switches it on (the card says so when it is off); Settings › Vault › Browser switches it off again.
+- The activity log records the sign-in (which login, which site, which task), your own window being opened and handed back, and the sessions being forgotten. Never a value.
+
 ### Showing and copying a secret
 
 - The eye and the copy button ask first: « Confirm it is you ». This is **not Touch ID and not your Mac password**: only your Kybernos session is checked, for now. The confirmation exists so that a click is deliberate, and the action is written to the activity log.
@@ -55,6 +67,13 @@ There is **no copy of the vault or of its key on any Kybernos server.**
 
 ## 5. The limits
 
+- **The dedicated browser is only as separate as the user it runs as.** A program on this computer that runs as you can read the browser's folder (cookies included), as it can read the vault's key file. The browser has no network port, so a program cannot simply connect to it, but it can read its files. The real boundary is a separate user, as for Hands.
+- **Cookies a site leaves readable by its own scripts** (not marked *HttpOnly*) and the page's local storage can be read by a script the assistant runs in the page it browses. Most sites mark the session cookie HttpOnly; some do not.
+- **A login that needs the page's own scripts** (no `<form>`, a single-page app that sends the password with a script) is refused at first, with a message: the scripts must stay paused while the value is typed. Sign in yourself.
+- **Session cookies are lost at a restart** of that browser (a crash, a switch between a hidden and a visible window, an update of Chrome).
+- **Real sites are not all alike.** The sign-in was proven on local test sites with two origins and on the cases of the probe (classic form, two steps, shadow DOM, a form that posts elsewhere, a disabled button); a given bank or shop can still ask for something it does not handle. It then stops and says so, and sends nothing it was not sure of.
+- Linux: Chromium from the distribution or a Flatpak/Snap build may not accept a debugging pipe the same way; Google Chrome is the tested one (`KYBERNOS_CHROME` names another program).
+- The proxy of this browser reaches **any public address** the pages ask for, like a browser does; it refuses addresses on this computer and its network.
 - A saved security code weakens a stolen, opened vault (see section 1). Automatic payment is only as safe as its limit and the shop pages the assistant can read: amounts in images or payment frames are not seen.
 - The default file key does not stop a program that runs as you (including a shell the assistant controls as you). A passphrase or the Keychain is stronger; a separate user for Hands is the real boundary and is described in the Linux deployment notes.
 - The confirmation before a reveal is a deliberate click on your session, **not** a biometric check.

@@ -3331,13 +3331,13 @@
       "glyphe": "lock",
       "famille": "base",
       "palier": "core",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "socle": false,
       "defaut": null,
       "poids_ko": 30,
       "promesse": {
-        "fr": "Garde tes identifiants, clés d’API et cartes chiffrés sur cet ordinateur, sans jamais les montrer à l’assistant.",
-        "en": "Keeps your logins, API keys and cards sealed on this computer, and never shows them to the assistant."
+        "fr": "Garde tes identifiants, clés d’API et cartes chiffrés sur cet ordinateur, sans jamais les montrer à l’assistant. Se connecte à sa place dans un navigateur à part.",
+        "en": "Keeps your logins, API keys and cards sealed on this computer, and never shows them to the assistant. Signs in for it in a browser of its own."
       },
       "aide": {
         "what": {
@@ -3350,16 +3350,16 @@
             "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
           },
           {
-            "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Le code de sécurité d’une carte n’est gardé que si tu le demandes.",
-            "en": "Add a login, an API key, a secret or a card. A card’s security code is only kept if you ask for it."
-          },
-          {
-            "fr": "Pour voir ou copier un secret, confirme que c’est toi : 10 secondes à l’écran, 30 dans le presse-papiers.",
-            "en": "To show or copy a secret, confirm it is you: 10 seconds on screen, 30 on the clipboard."
+            "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Voir ou copier un secret demande de confirmer que c’est toi.",
+            "en": "Add a login, an API key, a secret or a card. Showing or copying a secret asks you to confirm it is you."
           },
           {
             "fr": "Chaque usage est noté dans Activité : quoi, pour quelle tâche, jamais la valeur.",
             "en": "Every use is noted under Activity: what, for which task, never the value."
+          },
+          {
+            "fr": "Pour se connecter à ta place, l’assistant a son navigateur : il te demande, le coffre tape le mot de passe sans qu’il le voie.",
+            "en": "To sign in for you, the assistant has a browser of its own: it asks you, the vault types the password and it never sees it."
           }
         ],
         "where": {
@@ -3368,8 +3368,8 @@
           "page": true
         },
         "good": {
-          "fr": "Il n’y a aucune copie du coffre ni de sa clé sur un serveur Kybernos : si tu perds la clé et le kit, le contenu est perdu.",
-          "en": "There is no copy of the vault or its key on a Kybernos server: if you lose the key and the kit, the content is lost."
+          "fr": "Aucune copie du coffre ni de sa clé chez Kybernos : sans la clé ni le kit, le contenu est perdu. Les connexions du navigateur y restent jusqu’à ce que tu les oublies.",
+          "en": "No copy of the vault or its key at Kybernos: without the key and the kit, the content is lost. The browser's sign-ins stay until you forget them."
         }
       }
     },

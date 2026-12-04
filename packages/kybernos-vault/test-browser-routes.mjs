@@ -106,7 +106,7 @@ console.log('failures read as sentences')
   fail = Object.assign(new Error('The browser\'s folder is in use by another Chrome.'), { code: 'profile_in_use' })
   const p = await POST(routes, '/kybernos-vault/browser/owner-open', { url: 'https://shop.example.com/' })
   ok('profile in use: 409', p.status === 409 && p.json.error === 'profile_in_use')
-  fail = Object.assign(new Error('boom: /Users/someone/secret/path'), { code: 'weird' })
+  fail = Object.assign(new Error('boom: /srv/someone/secret/path'), { code: 'weird' })
   const w = await POST(routes, '/kybernos-vault/browser/connect')
   ok('an unknown failure is a generic sentence (no path leaks), never repeated', w.status === 500 && w.json.error === 'error' && !/someone/.test(w.text))
   fail = null

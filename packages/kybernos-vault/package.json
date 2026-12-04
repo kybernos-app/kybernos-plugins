@@ -1,8 +1,8 @@
 {
   "name": "@local/kybernos-vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
-  "description": "Local vault: logins, API keys and cards sealed on this computer, never shown to the model. Core only (lot 1): sealing, key check, recovery kit, one-use ledger, activity log.",
+  "description": "Local vault: logins, API keys and cards sealed on this computer, never shown to the model. Sealing, key check, recovery kit, one-use ledger, activity log, tools with approval, and the dedicated browser that signs in for the assistant (lot 4).",
   "private": true,
   "type": "module",
   "main": "index.js",
