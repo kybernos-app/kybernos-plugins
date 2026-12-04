@@ -34266,8 +34266,8 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
               : null),
           h('div', { style: { color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.45 } },
             kbToolsTxt({
-              fr: 'Utilise un profil navigateur dédié (~/.dsh/kybernos/browser-profile) : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
-              en: 'Uses a dedicated agent browser profile (~/.dsh/kybernos/browser-profile): blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
+              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
+              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser: blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
             })),
           bg.state === 'ok' ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 } },
             h('input', {

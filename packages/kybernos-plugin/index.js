@@ -13792,7 +13792,7 @@ function boot(ctx) {
         { id: 'browser-use', group: 'exp', label: 'Browser Use',
           registry: { id: 'browser-use', name: '@deepseek-ai/dsh-browser-use' },
           slot: 'browserUse', prefix: 'mcp__playwright-mcp__', toolCount: 24,
-          needs: 'Dedicated agent browser profile (~/.dsh/kybernos/browser-profile) guarded by kybernos-guard.',
+          needs: 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
           profileDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile'),
           drivers: [
             { id: 'browser-use-playwright', name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', label: 'Playwright MCP', def: true,
