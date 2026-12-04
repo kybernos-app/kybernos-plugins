@@ -30,7 +30,10 @@
     "fs.read:dsh-home",
     "fs.write:dsh-home",
     "exec:node",
-    "exec:kybernos-keychain"
+    "exec:kybernos-keychain",
+    "exec",
+    "net:localhost",
+    "agent.tools"
   ],
   "claims": {
     "routePrefixes": []

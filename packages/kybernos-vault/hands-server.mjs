@@ -14,7 +14,7 @@ import { openUses } from './vault-uses.mjs'
 import { openVault } from './vault-store.mjs'
 import { join } from 'node:path'
 import { DATA_OPS, makeDataOps } from './hands-ops-data.mjs'
-import { TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
+import { LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
 
 export const MAX_LINE = 1024 * 1024
 
@@ -34,10 +34,11 @@ const fail = (code, message) => { const e = new Error(message); e.code = code; r
 export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
   let vault = null
   let uses = null
+  let opening = null // one opening at a time: the long operations below run beside the others, and two first uses must not open the vault twice
   const ensure = async () => {
     if (vault === null) {
-      vault = await openVault({ dir, keyStore, now })
-      uses = openUses({ path: join(dir, 'uses.jsonl'), now })
+      opening ??= openVault({ dir, keyStore, now }).then((v) => { vault = v; uses = openUses({ path: join(dir, 'uses.jsonl'), now }) }).finally(() => { opening = null })
+      await opening
     }
     return vault
   }
@@ -88,6 +89,9 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
 /** Serve JSON lines from `input` to `output`, one request at a time (the order of the mutations is the order of the lines). */
 export function serveStream (input, output, handle, profile = 'owner') {
   let queue = Promise.resolve()
+  // The operations that wait for a website or a process (`LONG_OPS`) run after the requests already queued but do not hold back the ones behind them: a command that takes a
+  // minute must not stop the masking of every other tool's result.
+  const inflight = new Set()
   const write = (obj) => { if (!output.destroyed && output.writable) output.write(JSON.stringify(obj) + '\n') }
   const rl = createInterface({ input, crlfDelay: Infinity })
   rl.on('line', (line) => {
@@ -95,7 +99,12 @@ export function serveStream (input, output, handle, profile = 'owner') {
     if (line.length > MAX_LINE) { write({ id: null, ok: false, error: { code: 'too_large', message: 'The request is too large.' } }); return }
     let request
     try { request = JSON.parse(line) } catch (e) { write({ id: null, ok: false, error: { code: 'bad_json', message: 'Not JSON.' } }); return }
+    if (LONG_OPS.includes(request.op)) {
+      const running = queue.then(() => handle(request, profile)).then(write).finally(() => inflight.delete(running))
+      inflight.add(running)
+      return
+    }
     queue = queue.then(() => handle(request, profile)).then(write)
   })
-  return { done: new Promise((resolve) => rl.on('close', () => { queue.then(resolve) })), close: () => rl.close() }
+  return { done: new Promise((resolve) => rl.on('close', () => { Promise.all([queue, ...inflight]).then(() => resolve()) })), close: () => rl.close() }
 }
