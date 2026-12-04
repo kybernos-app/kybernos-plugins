@@ -785,12 +785,43 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   packs' keywords may offer one. A model that is too slow or unreadable leaves the general kit and the person's words: no answer
   is ever made up.
 - **Confidential fields** (`KB_OB_SENSITIVE`: law, health) on free models are warned right after the field, before any goal or task.
-- **Starter kit and first task:** the kit of the field and goal as pills, « See what I'll add » opens each row with a switch.
-  **Nothing is installed before the tap** on the task (or « Continue »). A skill goes through `/kybernos-skills/install` (or
-  `/kybernos/domain/skill`), a team through `kybers/create`, an automation is created off. What fails is named and can be tried
-  again, and the run does not end behind it. What is already there is marked, so a replay installs nothing twice. The tap runs
-  the task in a new chat (`window.__KB_SEND__`). Without a model the kit says the chat cannot answer yet and offers the free
-  models, another way, or « Continue ».
+- **The welcome, the dots, the foot, « Who is it for? »** (owner, 2026-12-03): a new person without a model first meets four
+  promises (does things, works while you're away, runs where you want, leaves you in charge) and « Start »; it no longer leaves by
+  itself. Where the rail of steps is not drawn (under 1100 px, the phone) the header shows the steps as dots. « Skip » moved from
+  the header to the foot as « Not now », beside « Back » once there is a question to go back to. The goal question starts with an
+  optional « For me / For my team » (`audience`, saved with the run and told in the field's memory; a team gets one line on how
+  colleagues are invited, nothing more).
+- **Your tools** (owner, 2026-12-03): after the goal, a step of its own when it has something to offer. With the account's
+  connected apps (`kybernos-cloud`'s `/kybernos-cloud/connections` and `…/apps`; nothing is asked when the server does not offer them),
+  Gmail, Outlook, Google Calendar and Calendly, those the catalogue lists and that need no key typed here, each with « Connect »: the
+  server starts it, the page it names opens in a new tab and the card asks `…/connections/item` every 5 s for 5 minutes. A plan
+  without connected apps is told so, with no button. « Add its key » opens the key page for another provider; a key saved from
+  here comes back to the step and never changes the default model. « Turn on notifications » asks the browser at the tap only
+  (shown while its answer is still `default`). « Continue » goes on; the reply pill names what was connected. No newsletter
+  opt-in: the server has no place to record it.
+- **After the first answer: the skill, then the automation** (owner, 2026-12-03): the field's skills are added in silence and
+  show when they serve: a line « I used the skill … » above the cards of the first-run chat, read from its `skill` tool calls
+  (`kbObSkillsUsed`: three at most, failed calls left out), with « See my skills ». No automation is made at the start: the kit's
+  first one is offered as the first card (« Shall I do it again on my own? », its name and schedule) and is created, turned on,
+  only by « Yes, turn it on »; « No thanks » makes nothing. Then « Tell Kaby about you » and the plans, as before.
+- **Kaby looks you up** (owner, 2026-12-03): with a model and a work address (the account's, or the one typed at the sign-in),
+  the field question first asks `POST /kybernos/onboarding/lookup` (`onboarding-lookup.mjs`): the domain's home page read by the
+  module's own bounded reader (https, one redirect inside the domain, 5 s, 400 KB; never `ctx.web.fetch`) and two searches through
+  the person's search engines, then one model call whose answer is checked against the packs. The screen shows name, role,
+  company and field with their sources; « Confirm » keeps it as « about you » and picks the field, « Correct it » puts it in the
+  description box, « That's not me » keeps nothing. A personal mailbox (`FREE_MAIL`) is not looked up: Kaby asks instead.
+- **« Write my answer »** with a model is a description of a few sentences (`about`, 600 characters): `suggest` also answers a
+  one-line summary and a short field name, shown for the person to confirm (« Yes, that's it » / « Not quite »). Without a model
+  it stays the few words the packs' keywords may match.
+- **The first request** (owner, 2026-12-03): no kit on screen. After the goal Kaby asks « What should I do for you first? » with a
+  free field and up to three ideas (`kbObTaskIdeas`: the person's own words, then the starters of their goals, then of the field's
+  other goals); an idea only fills the field. **Nothing is installed before the send** (or « Continue »). At the send the field's
+  skills and its agent team are added without a word (`kbObQuietTodo`: a skill through `/kybernos-skills/install` or
+  `/kybernos/domain/skill`, a team through `kybers/create`); **no automation is made at the start**, Kaby offers it in the chat,
+  switched off until the person says yes. What fails to install does not stop the run (it can be added from the Skills page), and
+  what is already there is never installed twice. The request goes to a new chat (`window.__KB_SEND__`). Without a model the turn
+  says the chat cannot answer yet and offers the sign-in, another way, or « Continue ». The kit card with its switches is now only
+  the kit opened on its own (`kitOnly`, « Add to my Kybernos »).
 - **Skip** (after the sign-in turn) ends the welcome and opens a new chat; nothing is installed. **The app does not change while the welcome runs:** a field's colour and shapes are applied only when it ends (Skip applies nothing), a field never renames the menu, and the person's light or dark and font stay theirs.
 - **Replay** is also a row under Settings › About (« Replay welcome »), found by a search for « replay »: About is the one page every display shows.
 - **After the first answer** (slot `conversation.input.dock`, `kybernos-first-answer`): « Tell Kaby about you » (all optional),
