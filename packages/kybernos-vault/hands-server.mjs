@@ -13,6 +13,9 @@ import { createInterface } from 'node:readline'
 import { openUses } from './vault-uses.mjs'
 import { openVault } from './vault-store.mjs'
 import { join } from 'node:path'
+import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { recoveryKit } from './vault-crypto.mjs'
 import { DATA_OPS, makeDataOps } from './hands-ops-data.mjs'
 import { TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
 
@@ -21,7 +24,7 @@ export const MAX_LINE = 1024 * 1024
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
   // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', ...DATA_OPS, ...TOOL_OPS]),
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', ...DATA_OPS, ...TOOL_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -65,6 +68,15 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now() }) {
     async usesList (p) { await ensure(); return uses.list({ limit: p?.limit }) },
     async usesGet ({ id }) { await ensure(); return uses.get(id) },
     async reveal ({ id, reason }) { return { secret: (await ensure()).reveal(id, { reason }) } },
+    // The recovery kit (KBV1-…): the key itself, as text to write down. Owner channel only; the activity log gets a `kit` line, never the kit.
+    async kit () {
+      const key = await keyStore.getKey()
+      const kit = recoveryKit(key)
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      const fd = openSync(join(dir, 'activity.jsonl'), 'a', 0o600)
+      try { appendFileSync(fd, JSON.stringify({ id: randomUUID(), at: now(), action: 'kit', itemId: null, kind: null, origin: null }) + '\n'); fsyncSync(fd) } finally { closeSync(fd) }
+      return { kit }
+    },
     ...makeDataOps(ctx),
     ...makeToolOps(ctx)
   }

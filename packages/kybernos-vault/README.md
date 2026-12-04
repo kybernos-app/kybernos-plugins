@@ -1,8 +1,8 @@
 # `@local/kybernos-vault`
 
-A **local vault**: logins, API keys and cards sealed on the computer that runs the DSH, and never shown to the model. This is **lots 1 and 2 of 6** of
-[`docs/dev/vault-and-payments-target.md`](../../docs/dev/vault-and-payments-target.md): the core and Hands, the process that holds the key. There is no screen, no route and no tool yet; the
-bundle is off by default (it must be switched on) and does nothing at start-up.
+A **local vault**: logins, API keys and cards sealed on the computer that runs the DSH, and never shown to the model. This is **lots 1 to 3 of 6** of
+[`docs/dev/vault-and-payments-target.md`](../../docs/dev/vault-and-payments-target.md): the core, Hands (the process that holds the key) and the **Vault page** of Settings. The bundle is off by
+default (it must be switched on) and does nothing at start-up: Hands is only started when a request comes. What the page does, and its limits, is in [`docs/vault.md`](../../docs/vault.md).
 
 ## What is in it
 
@@ -13,6 +13,8 @@ bundle is off by default (it must be switched on) and does nothing at start-up.
 | `key-store-keychain.mjs`, `keychain-macos/` | the key in the macOS Keychain through a small native helper (`build.sh` builds it); never through `/usr/bin/security` |
 | `hands.mjs`, `hands-server.mjs` | **Hands**: the one process that holds the unlocked key. Serves JSON lines on its stdin/stdout (nothing else can reach it) or on Unix sockets, each with a profile: `owner` (everything) or `agent` (summaries and masking, never a secret) |
 | `hands-client.mjs` | the host's side: `call(op, params)`; holds no key; a request whose answer did not come fails with `hands_gone` and is **never** sent again |
+| `vault-routes.mjs`, `host-routes.mjs`, `session-guard.mjs` | the routes under `/kybernos-vault/` (status, list, add, update, remove, reveal, totp, import, icon, activity, unlock, lock, kit): same origin and a signed session, no write from the phone tunnel, `{ ok, … }` answers whose errors never hold a value |
+| `client.js` | the Vault page (a Settings section): list, forms, the confirmation before a reveal, shown for 10 s, clipboard cleared after 30 s, Activity, documentation |
 | `deploy/linux/` | systemd unit and setup script for Hands as a service under its own user |
 | `credentials-plan.mjs` | dry run of moving the engine's `.credentials.yaml` into the vault: lists names only, writes nothing |
 | `vault-store.mjs` | the sealed entries (`login`, `apikey`, `secret`, `card`), the activity log, `withSecret` / `reveal`, the masker. **Fails closed**: a wrong or missing key stops the vault and writes nothing |
@@ -33,7 +35,7 @@ Kybernos server**. Losing the key and the recovery kit loses the vault.
 - A 0600 key file stops other users and a stolen disk, not an agent whose shell runs as the same user. Hands over stdio, with the key in the Keychain or a passphrase, is stronger; the Linux service is only a boundary if the model's shell runs as another user (`deploy/linux/README.md`).
 - Not verified on screen: whether macOS asks before another program reads the Keychain item the helper created.
 - The `kybernos-guard` rule that refuses tool calls naming the vault is a heuristic, not a boundary.
-- The bundle stays off for everybody until lot 3 gives it something to do.
+- The assistant's tools (lot 3, other pieces) are not part of the page.
 
 ## Seam
 

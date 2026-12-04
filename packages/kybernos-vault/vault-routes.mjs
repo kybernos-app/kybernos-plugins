@@ -1,0 +1,353 @@
+// kybernos-vault — the routes of the Vault page (Settings › Vault), under /kybernos-vault/. Host code: it holds no key and opens nothing by itself; every route asks
+// `seam.hands()` only when a request comes, and Hands does the work.
+//
+// Fences, every route (reads too: a list of names is private):
+//   1. the engine's Host fence (host-routes.mjs, before the handler);
+//   2. `writeGuard`: a strict same-origin request AND DSH's signed browser session (docs/dev/route-origin-rule.md). A GET carries no Origin, so for a read it is the
+//      session alone; a POST that came through the phone link is refused (`refused_on_phone`): a phone can look at the list, never reveal, add, change or unlock.
+//   3. a body of at most BODY_LIMIT bytes, JSON only; every field checked before Hands is asked.
+//
+// Answers are `{ ok: true, … }` or `{ ok: false, error: '<code>', message: '<sentence>', field?: '<form field>' }`. A message is a sentence: it never holds a value (a value the
+// caller sent is scrubbed from it), and a secret is in an answer only for `reveal` (one field, after a confirmation) and `totp` (a six-digit code). Hands that is gone
+// (`hands_gone`, `hands_timeout`) is reported as such and the call is NOT sent again: a mutation or a private operation may already have been done.
+import { writeGuard } from './session-guard.mjs'
+import { normalizeOrigin } from './vault-origin.mjs'
+
+export const BODY_LIMIT = 24 * 1024
+export const IMPORT_LIMIT = 900 * 1024 // Hands refuses a line of more than 1 MiB: the CSV, once in JSON, must fit in one
+export const KINDS = ['login', 'apikey', 'secret', 'card']
+export const FORMATS = ['chrome', '1password', 'bitwarden']
+
+// What each kind holds (vault-store.mjs). The 2FA seed travels as `authenticator` of a login: it is the field every version of the store reads.
+const SECRET_KEYS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: ['holder', 'number', 'expiry'] }
+// What `reveal` may return, and which of those need the owner's explicit confirmation (the page asks; the route refuses a secret without it).
+const REVEALABLE = new Set(['username', 'password', 'value', 'holder', 'number', 'expiry', 'note'])
+const CONFIRMED = new Set(['password', 'value', 'number'])
+const CVV = /^(cvv|cvc|csc|cid|security_?code)$/i
+const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder']
+const ACTIVITY_KEYS = ['id', 'at', 'action', 'itemId', 'kind', 'origin', 'purpose', 'task', 'reason', 'by']
+const MAX_NAME = 80
+const MAX_NOTE = 10000
+const MAX_VALUE = 4096
+
+const HTTP = {
+  bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
+  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
+  json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
+  not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
+}
+const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'number' }
+
+class Refusal extends Error {
+  constructor (code, message, field) { super(message); this.code = code; this.field = field }
+}
+const refuse = (code, message, field) => new Refusal(code, message, field ?? FIELD_OF[code])
+
+const send = (res, status, body) => {
+  try {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+    res.end(JSON.stringify(body))
+  } catch (e) { /* the connection is closed */ }
+}
+
+const isText = (v) => typeof v === 'string'
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const pick = (obj, keys) => { const out = {}; for (const k of keys) if (obj?.[k] !== undefined) out[k] = obj[k]; return out }
+
+/** Every string value of a request body, flattened, longest first: what must never come back inside a message. */
+const valuesOf = (body) => {
+  const out = []
+  const walk = (v) => { if (isText(v)) { if (v.length >= 4) out.push(v) } else if (Array.isArray(v)) v.forEach(walk); else if (isPlain(v)) Object.values(v).forEach(walk) }
+  walk(body)
+  return out.sort((a, b) => b.length - a.length)
+}
+const scrub = (text, secrets) => {
+  let out = String(text ?? '').replace(/\s+/g, ' ').slice(0, 240)
+  for (const s of secrets) if (out.includes(s)) out = out.split(s).join('[hidden]')
+  return out
+}
+
+/** One read of the request body, capped: more than `limit` bytes stops the read and answers 413 (the rest of the upload is dropped). */
+function readBody (req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    let done = false
+    req.on('data', (chunk) => {
+      if (done) return
+      size += chunk.length
+      if (size > limit) { done = true; chunks.length = 0; try { req.pause?.() } catch (e) { /* closed */ } reject(refuse('too_large', 'The request is too large.')); return }
+      chunks.push(chunk)
+    })
+    req.on('end', () => { if (!done) { done = true; resolve(Buffer.concat(chunks).toString('utf8')) } })
+    req.on('error', () => { if (!done) { done = true; reject(refuse('bad_request', 'The request could not be read.')) } })
+  })
+}
+
+// ── validation ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+function checkId (id) {
+  if (!isText(id) || !/^[A-Za-z0-9-]{8,64}$/.test(id)) throw refuse('bad_request', 'The item is missing.', 'id')
+  return id
+}
+function checkName (name) {
+  if (!isText(name) || name.trim() === '' || name.length > MAX_NAME) throw refuse('bad_name', 'The title must be 1 to ' + MAX_NAME + ' characters.')
+  return name.trim()
+}
+function checkOrigins (list, kind) {
+  if (!Array.isArray(list)) throw refuse('bad_origins', 'The allowed sites must be a list.')
+  const out = []
+  list.forEach((raw, i) => {
+    if (isText(raw) && raw.trim() === '') return // an empty line of the form
+    if (!isText(raw) || raw.length > 300) throw refuse('bad_origin', 'The website address is not valid.', 'origin' + i)
+    let n
+    try { n = normalizeOrigin(raw) } catch (e) { throw refuse('bad_origin', String(e.message).slice(0, 200), 'origin' + i) }
+    if (!out.includes(n)) out.push(n)
+  })
+  if (out.length > 3) throw refuse('too_many_origins', 'At most 3 websites can be allowed for one item.')
+  if (kind === 'login' && out.length === 0) throw refuse('bad_origin', 'A login needs a website.', 'origin0')
+  return out
+}
+/** The secret fields the caller sent: only the fields of this kind, only text; a card security code is refused here, before Hands is asked. */
+function checkSecret (kind, secret, { partial }) {
+  if (!isPlain(secret)) throw refuse('bad_secret', 'The secret is missing.')
+  const allowed = SECRET_KEYS[kind]
+  const out = {}
+  for (const [k, v] of Object.entries(secret)) {
+    if (CVV.test(k)) throw refuse('cvv_refused', 'A card security code is never saved: it is typed for each payment.')
+    if (!allowed.includes(k)) throw refuse('bad_secret', 'This kind of item has no field "' + String(k).slice(0, 30) + '".')
+    if (!isText(v) || v.length > MAX_VALUE) throw refuse('bad_secret', 'The field "' + k + '" must be text.', k)
+    if (v === '') { if (!partial) throw refuse('bad_secret', 'The field "' + k + '" is required.', k); continue } // an empty field of an edit keeps what is saved
+    out[k] = v
+  }
+  if (!partial) for (const k of allowed) if (out[k] === undefined) throw refuse('bad_secret', 'The field "' + k + '" is required.', k)
+  return out
+}
+function checkNote (note) {
+  if (!isText(note) || note.length > MAX_NOTE) throw refuse('bad_note', 'The note must be text of at most ' + MAX_NOTE + ' characters.')
+  return note
+}
+function checkSeed (seed) {
+  if (!isText(seed) || seed.length > 500) throw refuse('bad_totp', 'The 2FA key is not valid.')
+  const t = seed.trim()
+  if (t === '') return ''
+  if (/^otpauth:\/\/totp\//i.test(t)) return t
+  if (!/^[A-Za-z2-7\s-]{8,200}=*$/.test(t)) throw refuse('bad_totp', 'The 2FA key is not valid: it is letters and digits from the authenticator setup (or an otpauth:// link).')
+  return t
+}
+
+const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.code = 'hands_unavailable'; return e }
+
+/**
+ * `seam`: the object index.js publishes (`keySource()`, `hands()`). Returns `{ path: { methods, handle(req, res) } }`; nothing here starts Hands.
+ * `guard` is `writeGuard` unless a test passes another; `now` is for the status only.
+ */
+export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
+  const hands = async () => {
+    if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
+    try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
+  }
+  /** One call to Hands, never repeated. */
+  const call = async (op, params) => (await hands()).call(op, params)
+
+  const keySource = () => { try { return String(seam.keySource()) } catch (e) { return 'file' } }
+
+  /** Run `work(body)` behind every fence and turn what it throws into an answer. `secrets` of the body are scrubbed from any message. */
+  const route = (methods, { body: wantsBody = false, limit = BODY_LIMIT } = {}, work) => ({
+    methods,
+    async handle (req, res) {
+      let body = null
+      try {
+        const method = String(req.method ?? 'GET').toUpperCase()
+        if (!methods.includes(method)) throw refuse('method_not_allowed', 'This route does not answer ' + method + '.')
+        const refusal = guard(req)
+        if (refusal !== null) { send(res, refusal.status, { ok: false, error: refusal.error === 'refused_on_phone' ? 'refused_on_phone' : (refusal.status === 401 ? 'sign_in_required' : 'refused'), message: refusal.error === 'refused_on_phone' ? 'This is only done on the computer, not through the phone.' : 'This request is not allowed.' }); return }
+        if (wantsBody) {
+          if (!String(req.headers?.['content-type'] ?? '').toLowerCase().startsWith('application/json')) throw refuse('json_required', 'The request must be JSON.')
+          const text = await readBody(req, limit)
+          try { body = text.trim() === '' ? {} : JSON.parse(text) } catch (e) { throw refuse('bad_request', 'The request is not valid JSON.') }
+          if (!isPlain(body)) throw refuse('bad_request', 'The request must be a JSON object.')
+        }
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const out = await work({ body, query: url.searchParams, req })
+        send(res, 200, { ok: true, ...out })
+      } catch (e) {
+        const code = typeof e?.code === 'string' ? e.code : 'error'
+        const known = e instanceof Refusal || code in HTTP
+        const message = known ? scrub(e.message, valuesOf(body)) : 'The vault could not do this. Nothing was repeated.'
+        send(res, HTTP[code] ?? 500, { ok: false, error: known ? code : 'error', message, ...(FIELD_OF[code] !== undefined || e?.field !== undefined ? { field: e.field ?? FIELD_OF[code] } : {}) })
+      }
+    }
+  })
+
+  const summary = (row) => pick(row, SUMMARY_KEYS)
+  /** The kind of an item, from Hands (the page does not get to say). */
+  const kindOf = async (id) => {
+    const rows = await call('list', {})
+    const row = (Array.isArray(rows) ? rows : []).find((r) => r?.id === id)
+    if (row === undefined) throw refuse('not_found', 'No such item.')
+    return row
+  }
+  /** What the page is told after a save: the summary, and a warning when the store this host talks to does not keep what was sent (an older store keeps one site and no note). */
+  const warnings = (row, { origins, note }) => {
+    const out = []
+    const newModel = Array.isArray(row?.origins)
+    if (!newModel && origins !== undefined && origins.length > 1) out.push('origins_not_saved')
+    if (!newModel && isText(note) && note !== '') out.push('note_not_saved')
+    return out
+  }
+
+  const routes = {}
+
+  routes['/kybernos-vault/status'] = route(['GET'], {}, async () => {
+    const base = { keySource: keySource() }
+    try {
+      const s = await call('status', {})
+      return { ...base, available: true, locked: s?.locked === true, unlockable: s?.unlockable === true, entries: Number.isInteger(s?.entries) ? s.entries : null, open: s?.open === true }
+    } catch (e) {
+      return { ...base, available: false, locked: false, unlockable: false, entries: null, open: false, error: typeof e?.code === 'string' ? e.code : 'hands_unavailable', message: scrub(e?.message, []) }
+    }
+  })
+
+  routes['/kybernos-vault/list'] = route(['GET'], {}, async () => {
+    const rows = await call('list', {})
+    return { entries: (Array.isArray(rows) ? rows : []).map(summary) }
+  })
+
+  routes['/kybernos-vault/activity'] = route(['GET'], {}, async ({ query }) => {
+    const limit = Math.min(Math.max(parseInt(query.get('limit') ?? '100', 10) || 100, 1), 500)
+    const rows = await call('activity', { limit })
+    return { activity: (Array.isArray(rows) ? rows : []).map((r) => { const o = pick(r, ACTIVITY_KEYS); for (const k of ['purpose', 'task', 'reason', 'by']) if (isText(o[k])) o[k] = o[k].slice(0, 120); return o }) }
+  })
+
+  routes['/kybernos-vault/add'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (!KINDS.includes(body.kind)) throw refuse('bad_kind', 'Choose what to save: a login, an API key, a secret or a card.')
+    const kind = body.kind
+    const name = checkName(body.name)
+    const origins = kind === 'login' || kind === 'apikey' ? checkOrigins(body.origins ?? [], kind) : []
+    if (kind !== 'login' && kind !== 'apikey' && body.origins !== undefined && Array.isArray(body.origins) && body.origins.some((o) => isText(o) && o.trim() !== '')) throw refuse('bad_origins', 'Only a login or an API key has a website.')
+    const secret = checkSecret(kind, body.secret, { partial: false })
+    const note = body.note === undefined || body.note === '' ? undefined : checkNote(body.note)
+    const seed = body.totp === undefined ? '' : checkSeed(body.totp)
+    if (seed !== '' && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
+    if (seed !== '') secret.authenticator = seed
+    const row = await call('add', { kind, name, origin: origins[0] ?? null, origins, secret, ...(note !== undefined ? { note } : {}), ...(seed !== '' ? { totp: seed } : {}) })
+    return { entry: summary(row), warnings: warnings(row, { origins, note }) }
+  })
+
+  routes['/kybernos-vault/update'] = route(['POST'], { body: true }, async ({ body }) => {
+    const id = checkId(body.id)
+    const row = await kindOf(id)
+    const kind = row.kind
+    const params = { id }
+    if (body.name !== undefined) params.name = checkName(body.name)
+    let origins
+    if (body.origins !== undefined) {
+      if (kind !== 'login' && kind !== 'apikey') throw refuse('bad_origins', 'Only a login or an API key has a website.')
+      origins = checkOrigins(body.origins, kind)
+      params.origin = origins[0] ?? null
+      params.origins = origins
+    }
+    const note = body.note === undefined ? undefined : (body.note === '' ? '' : checkNote(body.note))
+    if (note !== undefined) params.note = note
+    const seed = body.totp === undefined ? undefined : checkSeed(body.totp)
+    if (seed !== undefined && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
+    const partial = body.secret === undefined ? {} : checkSecret(kind, body.secret, { partial: true })
+    const touchesSecret = Object.keys(partial).length > 0 || (seed !== undefined && seed !== '')
+    if (touchesSecret) {
+      // A change of one field needs the others: the store replaces the whole secret. They are read here, for this request only, and sent straight back.
+      const keys = SECRET_KEYS[kind]
+      let current = {}
+      if (keys.some((k) => partial[k] === undefined)) {
+        const revealed = (await call('reveal', { id, reason: 'owner:edit' }))?.secret
+        if (!isPlain(revealed)) throw refuse('cannot_be_opened', 'This item cannot be opened with the current key.')
+        current = revealed
+      }
+      const merged = {}
+      for (const k of keys) merged[k] = partial[k] ?? current[k]
+      if (kind === 'login') {
+        const kept = isText(current.totp) && current.totp !== '' ? current.totp : (isText(current.authenticator) ? current.authenticator : '')
+        const next = seed === undefined ? kept : seed
+        if (next !== '') merged.authenticator = next
+      }
+      params.secret = merged
+    }
+    if (seed !== undefined) params.totp = seed
+    if (Object.keys(params).length === 1) throw refuse('bad_request', 'Nothing to change.')
+    const updated = await call('update', params)
+    return { entry: summary(updated), warnings: warnings(updated, { origins, note }) }
+  })
+
+  routes['/kybernos-vault/remove'] = route(['POST'], { body: true }, async ({ body }) => {
+    await call('remove', { id: checkId(body.id) })
+    return {}
+  })
+
+  routes['/kybernos-vault/reveal'] = route(['POST'], { body: true }, async ({ body }) => {
+    const id = checkId(body.id)
+    if (!isText(body.field) || !REVEALABLE.has(body.field)) throw refuse('not_revealable', 'This field is not shown here.', 'field')
+    if (CONFIRMED.has(body.field) && body.confirm !== true) throw refuse('confirm_required', 'Confirm it is you first.', 'field')
+    const purpose = body.purpose === 'copy' ? 'copy' : (body.purpose === 'view' ? 'view' : 'show')
+    const secret = (await call('reveal', { id, reason: 'owner:' + purpose + ':' + body.field }))?.secret
+    const value = isPlain(secret) ? secret[body.field] : undefined
+    if (!isText(value)) {
+      if (body.field === 'note') return { field: 'note', value: '' }
+      throw refuse('not_found', 'This item has no such field.', 'field')
+    }
+    return { field: body.field, value }
+  })
+
+  routes['/kybernos-vault/totp'] = route(['POST'], { body: true }, async ({ body }) => {
+    const id = checkId(body.id)
+    if (body.confirm !== true) throw refuse('confirm_required', 'Confirm it is you first.')
+    const r = await call('totp', { id })
+    if (!isPlain(r) || !isText(r.code) || !/^\d{6,8}$/.test(r.code) || !Number.isInteger(r.expiresIn) || r.expiresIn < 0 || r.expiresIn > 3600) throw refuse('bad_totp', 'The vault gave no valid code.')
+    return { code: r.code, expiresIn: r.expiresIn }
+  })
+
+  routes['/kybernos-vault/import'] = route(['POST'], { body: true, limit: IMPORT_LIMIT + 4096 }, async ({ body }) => {
+    if (!isText(body.text) || body.text.trim() === '') throw refuse('bad_csv', 'The file is empty.')
+    if (body.text.length > IMPORT_LIMIT) throw refuse('too_large', 'This file is too large to import in one go (about 900 KB at most).')
+    if (body.format !== undefined && !FORMATS.includes(body.format)) throw refuse('bad_format', 'Choose Chrome, 1Password or Bitwarden, or let the vault detect it.')
+    const dryRun = body.dryRun !== false // a dry run unless the page says it is for real
+    const r = await call('importCsv', { text: body.text, ...(body.format !== undefined ? { format: body.format } : {}), dryRun })
+    const items = (Array.isArray(r?.items) ? r.items : []).slice(0, 5000).map((it) => ({
+      kind: KINDS.includes(it?.kind) ? it.kind : 'login', name: scrub(it?.name, []).slice(0, MAX_NAME), origins: (Array.isArray(it?.origins) ? it.origins : []).filter(isText).slice(0, 3).map((o) => o.slice(0, 300)), user: isText(it?.user) ? it.user.slice(0, 120) : ''
+    }))
+    const skipped = (Array.isArray(r?.skipped) ? r.skipped : []).slice(0, 500).map((s) => ({ line: Number.isInteger(s?.line) ? s.line : null, why: scrub(s?.why, []) }))
+    return { dryRun, format: isText(r?.format) ? r.format : null, items, skipped, added: Number.isInteger(r?.added) ? r.added : 0 }
+  })
+
+  routes['/kybernos-vault/icon'] = route(['POST'], { body: true }, async ({ body }) => {
+    const r = await call('icon', { id: checkId(body.id) })
+    return { found: r?.found === true }
+  })
+
+  routes['/kybernos-vault/iconget'] = route(['GET'], {}, async ({ query }) => {
+    let origin
+    try { origin = normalizeOrigin(query.get('origin') ?? '') } catch (e) { throw refuse('bad_origin', 'The website address is not valid.') }
+    const r = await call('iconGet', { origin })
+    const uri = r?.dataUri
+    const ok = isText(uri) && uri.length <= 24_000 && /^data:image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/.test(uri)
+    return { dataUri: ok ? uri : null }
+  })
+
+  routes['/kybernos-vault/unlock'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (!isText(body.passphrase) || body.passphrase.length < 10 || body.passphrase.length > 1024) throw refuse('bad_passphrase', 'The passphrase must be at least 10 characters.', 'passphrase')
+    await call('unlock', { passphrase: body.passphrase })
+    return { locked: false }
+  })
+
+  routes['/kybernos-vault/lock'] = route(['POST'], { body: true }, async () => {
+    await call('lock', {})
+    return { locked: true }
+  })
+
+  routes['/kybernos-vault/kit'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (body.confirm !== true) throw refuse('confirm_required', 'Confirm it is you first.')
+    const r = await call('kit', {})
+    if (!isText(r?.kit) || !/^KBV1-[A-Z2-7-]{20,120}$/.test(r.kit)) throw refuse('bad_request', 'The vault gave no recovery kit.')
+    return { kit: r.kit }
+  })
+
+  return routes
+}
