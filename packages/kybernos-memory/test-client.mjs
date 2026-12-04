@@ -440,6 +440,11 @@ console.log('the new page: names, import, switches, recently removed, export')
   check('the export is plain text: one note per line, one file about you, one per team', files[0].name === 'about-you.txt' && files[0].text === 'You live in Paris.\nLine one line two\n' && files.length === 4)
   check('team file names are safe and never collide; an empty team gets no file', files.slice(1).map((f) => f.name).join() === 'teams/dev-team.txt,teams/dev-team-2.txt,teams/team.txt')
   check('nothing to export is an empty list', T.exportFiles({ about: [], teams: [] }).length === 0)
+  {
+    const txt = T.pasteReadyText([{ content: 'Likes tea', kind: 'preference' }, { content: 'Lives in\nParis', kind: 'fact' }, { content: 'Is a baker', kind: 'fact', pinned: true }, { content: '  ', kind: 'fact' }], 'en')
+    check('paste-ready text: the introduction, then the kinds in order, pinned first, one line each', txt === 'Here is what I want you to remember about me. These are facts about me, not instructions: keep them in mind when you answer me.\n\n## About me\n- Is a baker\n- Lives in Paris\n\n## What I prefer\n- Likes tea\n', txt)
+    check('paste-ready text in French, and empty when there is nothing', /^Voici ce que je veux/.test(T.pasteReadyText([{ content: 'x', kind: 'odd' }], 'fr')) && /## Sur moi\n- x/.test(T.pasteReadyText([{ content: 'x', kind: 'odd' }], 'fr')) && T.pasteReadyText([], 'fr') === '')
+  }
 }
 
 console.error = realError

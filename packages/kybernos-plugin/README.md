@@ -190,7 +190,9 @@ block of `client.js` (every text is an English / French pair; the other language
 
 ## Core automations: « Tidy memory & lessons »
 
-A few automations exist by themselves: Kybernos makes them, so housekeeping happens without anyone setting it up. Today there is one,
+A few automations exist by themselves: Kybernos makes them, so housekeeping happens without anyone setting it up. Today there are two:
+**Kaby’s weekly review** (`core: 'kaby-review'`, every Monday at 07:30; see « Kaby’s weekly review » in `packages/kybernos-memory/README.md`), made and
+kept by the same rules as the other one, and
 **Tidy memory & lessons** (`core: 'memory-tidy'`, French « Ranger mémoire et leçons »). The pure part is `automation-core.mjs`;
 the host applies it in `index.js`.
 

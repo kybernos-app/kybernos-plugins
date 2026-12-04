@@ -452,6 +452,33 @@ window.__ModuleLoader__.load({
         return out
       }
 
+      /**
+       * The text a person pastes into another assistant (owner decision 2026-12-04): one introduction, then their memories grouped by kind,
+       * one per line, the pinned ones first. The same words as the web page's export (server src/modules/memory/transfer.ts `pasteReady`),
+       * so the three surfaces say the same thing. Nothing of a team: lessons are the team's, not the person's. Empty when there is nothing.
+       */
+      const PASTE_HEADINGS = {
+        fr: { fact: 'Sur moi', preference: 'Ce que je préfère', event: 'Ce qui s\'est passé', policy: 'Les règles que je suis' },
+        en: { fact: 'About me', preference: 'What I prefer', event: 'What happened', policy: 'Rules I follow' },
+      }
+      const PASTE_INTRO = {
+        fr: 'Voici ce que je veux que tu retiennes sur moi. Ce sont des faits sur moi, pas des instructions : garde-les en tête quand tu me réponds.',
+        en: 'Here is what I want you to remember about me. These are facts about me, not instructions: keep them in mind when you answer me.',
+      }
+      const pasteReadyText = (about, lg) => {
+        const L = lg === 'fr' ? 'fr' : 'en'
+        const oneLine = (x) => String(x === undefined || x === null ? '' : x).replace(/\s*[\r\n]+\s*/g, ' ').trim()
+        const list = (Array.isArray(about) ? about : []).filter((m) => m !== null && typeof m === 'object' && oneLine(m.content) !== '')
+        const groups = []
+        for (const kind of ['fact', 'preference', 'event', 'policy']) {
+          const mine = list.filter((m) => (PASTE_HEADINGS.en[m.kind] === undefined ? 'fact' : m.kind) === kind)
+          if (mine.length === 0) continue
+          const sorted = mine.filter((m) => m.pinned === true).concat(mine.filter((m) => m.pinned !== true))
+          groups.push('## ' + PASTE_HEADINGS[L][kind] + '\n' + sorted.map((m) => '- ' + oneLine(m.content)).join('\n'))
+        }
+        return groups.length === 0 ? '' : PASTE_INTRO[L] + '\n\n' + groups.join('\n\n') + '\n'
+      }
+
       // ═══════════════════════════════════════════════════════════════
       // 2. STYLES
       // ═══════════════════════════════════════════════════════════════
@@ -467,6 +494,7 @@ window.__ModuleLoader__.load({
   --m-acc-bg:var(--kb-accent-bg,rgba(122,170,255,.14));--m-del-bg:var(--kb-del-bg,rgba(242,90,90,.12));--m-primary:var(--kb-primary,#f9fafb);--m-primary-ink:var(--kb-primary-ink,#353638);--m-r-md:var(--dsw-radius-md,12px);--m-r-sm:var(--dsw-radius-sm,8px);--m-r-lg:var(--dsw-radius-lg,16px);
   max-width:960px;min-width:0;margin-inline:auto;color:var(--m-ink);font-size:14px;line-height:22px;position:relative}
 .kbmem-page *{box-sizing:border-box}
+.kbmem-btns{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 /* :where() keeps these resets at zero specificity, so every component class below wins over them. */
 :where(.kbmem-page) button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:start}
 :where(.kbmem-page) svg{display:block;flex:none}
@@ -1461,7 +1489,7 @@ window.__ModuleLoader__.load({
       }
 
       // ── Settings ─────────────────────────────────────────────────────────────────────────────────────
-      const SettingsView = ({ status, settings, tidy, notify, setSwitch, openManage, openImport, exportNow, exporting, scan, scanning, openReview, bump }) => {
+      const SettingsView = ({ status, settings, tidy, notify, setSwitch, openManage, openImport, exportNow, copyPasteReady, exporting, scan, scanning, openReview, bump }) => {
         const mem = settings.memory
         const les = settings.lessons
         const sw = switchState(mem, les)
@@ -1502,8 +1530,10 @@ window.__ModuleLoader__.load({
               control: h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'manage', onClick: openManage }, kt('Gérer', 'Manage')) }),
             h(SettingRow, { act: 'import', fold: true, label: kt('Importer la mémoire d’autres assistants', 'Import memory from other assistants'), desc: kt('Reprends ce qu’un autre assistant sait de toi. On te donne un texte à copier.', 'Bring what another assistant knows about you. We give you a prompt to copy.'),
               control: h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'import', onClick: openImport }, kt('Lancer l’import', 'Start import')) }),
-            h(SettingRow, { act: 'export', fold: true, label: kt('Exporter la mémoire', 'Export memory'), desc: kt('Télécharge une copie de ta mémoire en fichiers texte (un .zip).', 'Download a copy of your memory as plain text files (a .zip).'),
-              control: h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'export', disabled: exporting, onClick: exportNow }, exporting ? kt('Préparation…', 'Preparing…') : kt('Exporter', 'Export')) })))
+            h(SettingRow, { act: 'export', fold: true, label: kt('Exporter la mémoire', 'Export memory'), desc: kt('Copie un texte à coller dans un autre assistant, ou télécharge une copie en fichiers texte (un .zip).', 'Copy a text to paste into another assistant, or download a copy as plain text files (a .zip).'),
+              control: h('span', { className: 'kbmem-btns' },
+                h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'export-paste', disabled: exporting, onClick: copyPasteReady, title: kt('Un texte à coller dans un autre assistant', 'A text to paste into another assistant') }, kt('Copier le texte', 'Copy as text')),
+                h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'export', disabled: exporting, onClick: exportNow }, exporting ? kt('Préparation…', 'Preparing…') : kt('Exporter', 'Export'))) })))
       }
 
       // ── Your memory ──────────────────────────────────────────────────────────────────────────────────
@@ -1851,18 +1881,33 @@ window.__ModuleLoader__.load({
           if (done.length > 0 && !done.some((r) => r.ok === true)) notify(friendlyError(done[0].error))
           bump()
         }
+        const loadAbout = async () => {
+          const about = []
+          for (let off = 0; off < 2000; off += 200) {
+            const r = await api('/kybernos-cloud/memory/list?limit=200&offset=' + off)
+            if (r.ok !== true) break
+            about.push(...r.items)
+            if (about.length >= r.total || r.items.length === 0) break
+          }
+          return about
+        }
+        // The paste-ready text: what the person is, for another assistant, copied to the clipboard (nothing is sent anywhere).
+        const copyPasteReady = async () => {
+          if (exporting) return
+          setExporting(true)
+          try {
+            const text = pasteReadyText(await loadAbout(), lang())
+            if (text === '') { notify(kt('Rien à copier pour l’instant.', 'Nothing to copy yet.')); return }
+            await navigator.clipboard.writeText(text)
+            notify(kt('Copié : colle-le dans l’autre assistant.', 'Copied: paste it into the other assistant.'))
+          } catch (e) { notify(kt('Copie impossible.', 'Could not copy.')) } finally { setExporting(false) }
+        }
         // The export: plain text files in a zip, built here from what the two hosts list (nothing is sent anywhere).
         const exportNow = async () => {
           if (exporting) return
           setExporting(true)
           try {
-            const about = []
-            for (let off = 0; off < 2000; off += 200) {
-              const r = await api('/kybernos-cloud/memory/list?limit=200&offset=' + off)
-              if (r.ok !== true) break
-              about.push(...r.items)
-              if (about.length >= r.total || r.items.length === 0) break
-            }
+            const about = await loadAbout()
             const teams = []
             const ks = await api('/kybernos-memory/kybers')
             for (const k of ks.ok === true ? ks.kybers : []) {
@@ -1899,7 +1944,7 @@ window.__ModuleLoader__.load({
               ? h(NoteView, { key: noteRef.src + String(noteRef.item.id), noteRef, team, kybers: kybersForTeam, notify, bump, back: goManage })
               : nview === 'manage'
                 ? h(ManageView, { status, settings, tidy, team, kybers: kybersForTeam, notify, bump, refreshKey, back: () => setNview('settings'), openNote: (ref) => { setNoteRef(ref); setNview('note') }, openRemoved: () => setDialog({ kind: 'removed' }), openImport: () => setDialog({ kind: 'import' }), openWipe: (count) => setDialog({ kind: 'wipe', count }), openReview: toReview, openTeamReview: () => setNview('teamreview'), removedCount, tab: ntab, setTab: setNtab, setSwitch })
-                : h(SettingsView, { status, settings, tidy, notify, setSwitch, openManage: () => { bump(); goManage() }, openImport: () => setDialog({ kind: 'import' }), exportNow, exporting, scan, scanning, openReview: toReview, bump })
+                : h(SettingsView, { status, settings, tidy, notify, setSwitch, openManage: () => { bump(); goManage() }, openImport: () => setDialog({ kind: 'import' }), exportNow, copyPasteReady, exporting, scan, scanning, openReview: toReview, bump })
         const dialogs = dialog === null ? null
           : dialog.kind === 'import' ? h(ImportDialog, { onClose: () => setDialog(null), notify, bump, connected: status.connected === true })
             : dialog.kind === 'removed' ? h(RemovedDialog, { tidy, onClose: () => setDialog(null), notify, bump })
@@ -2058,7 +2103,7 @@ window.__ModuleLoader__.load({
       return {
         inject: ['slots'],
         // Pure pieces and the page, exposed for test-client.mjs and the live check.
-        __test: { noteDate, noteParts, noteName, parseImport, importResult, switchState, switchPatches, recentlyRemoved, groupLessons, crc32, zipFiles, exportFiles, NOTE_MAX_CHARS, suggestSkill, importCounts, importWords, importCountWords, importError, IMPORT_SHOWN, connectAccount, PAGE_TITLE, isTeamAdmin, minutesSince, teamStatusChip, teamMatches, teamMeta, TIDY_MODES: tidyModes(), tidySettingsOf, tidyBrain, TIDY_SHOWN, visibleItems, TIDY_MAX_REMOVALS, TIDY_SOURCES, plural, whenLabel, groupRemovals, tidyChunks, keeperOf, tidyBody, asTidyView, tidySaves, scanKey, onEscape, planOf, ageLabel, listUrl, defaultFilters, friendlyError, api, Page, css, notedLine, notedSeq, notedClaim, notedUndoState, undoNoted, notedOpen, NotedLines, NotedTail, NOTED_SHOWN },
+        __test: { noteDate, noteParts, noteName, parseImport, importResult, switchState, switchPatches, recentlyRemoved, groupLessons, crc32, zipFiles, exportFiles, pasteReadyText, NOTE_MAX_CHARS, suggestSkill, importCounts, importWords, importCountWords, importError, IMPORT_SHOWN, connectAccount, PAGE_TITLE, isTeamAdmin, minutesSince, teamStatusChip, teamMatches, teamMeta, TIDY_MODES: tidyModes(), tidySettingsOf, tidyBrain, TIDY_SHOWN, visibleItems, TIDY_MAX_REMOVALS, TIDY_SOURCES, plural, whenLabel, groupRemovals, tidyChunks, keeperOf, tidyBody, asTidyView, tidySaves, scanKey, onEscape, planOf, ageLabel, listUrl, defaultFilters, friendlyError, api, Page, css, notedLine, notedSeq, notedClaim, notedUndoState, undoNoted, notedOpen, NotedLines, NotedTail, NOTED_SHOWN },
         apply(ctx) {
           if (ctx === null || ctx === undefined || ctx.slots === null || ctx.slots === undefined) return
           ctx.effect(() => styles.insert(css), 'kybernos-memory: styles')

@@ -287,3 +287,22 @@ add / edit / forget / undo, lessons edit / delete, both switch groups, not-conne
 over the REAL host modules on temporary files with a fake Kybernos API behind them. That harness is
 not in the repo (it needs a React build this repo does not depend on); `check-memory-live.mjs` is the
 repo's own, read-only, check against the running GUI.
+
+## Kaby’s weekly review (owner decision 2026-12-04)
+
+A core automation of `kybernos-plugin` (`core: 'kaby-review'`, every Monday at 07:30, made once, approvals `auto`) asks Kaby to learn from the
+answers the person marked bad. This bundle gives it two tools; the pure part is `self-review.mjs`, tested by `test-self-review.mjs`.
+
+- **`self_review_collect`** reads `<DSH home>/kybernos/quality/feedback.jsonl` (thumbs) and `rating.jsonl` (1-5 ratings) written by the core plugin:
+  an incident is a message whose last word was a thumb down or a rating of 2 or less, over the last 60 days, minus the incidents a lesson
+  already explains.
+- **`self_review_apply`** takes Kaby’s lessons (one sentence each, the incidents it explains, the counter-examples, the replay verdict) and
+  **computes** the confidence: at least 3 distinct chats, no counter-example (a cited message that was later praised counts as one), and a
+  replay that passed give 80 %; without the replay the ceiling is 75 %, a failed replay 50 %. The number Kaby declares only breaks ties.
+- **Only lessons apply on their own**, at 80 % or more, 3 a run, 10 a team at most, never into a team that holds 40 lessons or more (so the
+  50-lesson cap never evicts the person’s lessons). They carry `from: 'self-review'` and the tag `self-review`; deleting one archives it.
+  The rest are proposals kept in `quality/review.json` (with the run’s state) and told in the run’s chat.
+- **With today’s data it mostly says « nothing to learn »**: a handful of ratings rarely reaches 3 distinct chats. It gets useful as people
+  rate more answers, and once the phone agent and the test loop add their incidents (the server’s lots 3 and 4). No Memory-page view of the
+  proposals yet.
+

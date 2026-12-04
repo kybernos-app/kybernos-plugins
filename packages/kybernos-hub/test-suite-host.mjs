@@ -58,9 +58,9 @@ console.log('── activation: same rule as the lifecycle robot ──')
 
 console.log('── payload ──')
 {
-  const p = charge({ catalogue, brut: { actives: [nomDe('kybernos-models')], desactives: [nomDe('kybernos-slides')] }, etatHub: { ok: true } })
+  const p = charge({ catalogue, brut: { actives: [nomDe('kybernos-models')], desactives: [nomDe('kybernos-modeleur')] }, etatHub: { ok: true } })
   ok('payload carries every module, and a card for each switch of the core in development', p.ok === true && p.modules.length === NB_CARTES)
-  ok('a switched-off module reads voulu=false', p.modules.find((m) => m.id === 'kybernos-slides').voulu === false)
+  ok('a switched-off module reads voulu=false', p.modules.find((m) => m.id === 'kybernos-modeleur').voulu === false)
   ok('the socle always reads voulu=true', p.modules.filter((m) => m.socle).every((m) => m.voulu === true))
   ok('catalogue source is labelled as embedded', p.catalogue.source === 'embarque')
 }
@@ -105,7 +105,7 @@ console.log('── in development: listed, locked, switched on by command only 
   ok('...they close the list, together, and no other card carries the mark', neuf.modules.slice(-cartes(neuf).length).every((m) => m.experimental === true))
   const gabarit = neuf.modules.find((m) => m.id === 'templates')
   ok('...the Templates card is a switch of the core with all a card draws', gabarit.fonction === true && gabarit.socle === false && gabarit.titre === 'More themes' && gabarit.version.length > 0 && gabarit.promesse.fr.length > 10 && gabarit.promesse.en.length > 10 && catalogue.familles.some((f) => f.id === gabarit.famille))
-  const ancien = charge({ catalogue, brut: { actives: [...DEV.map(nomDe), nomDe('kybernos-slides')] } })
+  const ancien = charge({ catalogue, brut: { actives: [...DEV.map(nomDe), nomDe('kybernos-modeleur')] } })
   ok('an old file that listed them does not switch them on', cartes(ancien).every((m) => m.voulu === false))
   // The signed release never lists them: under it, older or strictly newer, this copy's cards are added.
   for (const plusRecent of [false, true]) {
@@ -138,10 +138,10 @@ console.log('── in development: listed, locked, switched on by command only 
 
 console.log('── switching ──')
 {
-  const off = basculer({ catalogue, brut: null, id: 'kybernos-slides', actif: false })
-  ok('switching slides off writes it in desactives', off.ok && off.ecrit.desactives.includes(nomDe('kybernos-slides')) && !off.ecrit.actives.includes(nomDe('kybernos-slides')))
-  const on = basculer({ catalogue, brut: off.ecrit, id: 'kybernos-slides', actif: true })
-  ok('switching it back on clears it from desactives', on.ok && !on.ecrit.desactives.includes(nomDe('kybernos-slides')) && on.ecrit.actives.includes(nomDe('kybernos-slides')))
+  const off = basculer({ catalogue, brut: null, id: 'kybernos-modeleur', actif: false })
+  ok('switching a default-on module off (3D modeller) writes it in desactives', off.ok && off.ecrit.desactives.includes(nomDe('kybernos-modeleur')) && !off.ecrit.actives.includes(nomDe('kybernos-modeleur')))
+  const on = basculer({ catalogue, brut: off.ecrit, id: 'kybernos-modeleur', actif: true })
+  ok('switching it back on clears it from desactives', on.ok && !on.ecrit.desactives.includes(nomDe('kybernos-modeleur')) && on.ecrit.actives.includes(nomDe('kybernos-modeleur')))
   ok('the socle cannot be switched off', basculer({ catalogue, brut: null, id: 'kybernos-hub', actif: false }).error === 'socle-cannot-be-switched')
   ok('an unknown id is refused', basculer({ catalogue, brut: null, id: 'nope', actif: true }).error === 'unknown-module')
   ok('a hostile id (path, flag) is refused', ['../x', '--force', 'a b', '', null, 42].every((id) => basculer({ catalogue, brut: null, id, actif: true }).ok === false))
@@ -165,7 +165,7 @@ console.log('── install ──')
 // L3-95: the activation is written BEFORE the robot runs (the robot links what the file names); when the robot cannot start or refuses, the previous state is written back.
 console.log('── a failed install leaves the activation as it was ──')
 {
-  const avant = { actives: [nomDe('kybernos-slides')], desactives: [] }
+  const avant = { actives: [nomDe('kybernos-modeleur')], desactives: [] }
   const essai = async (brut, executer, id = 'dsh-mermaid') => {
     const ecrits = []
     const r = await installer({ catalogue, brut, id, ecrire: (o) => { ecrits.push(o) }, executer })
@@ -238,14 +238,14 @@ const appeler = async (chemin, methode, corps, entetes) => { const { req, res } 
   const s = await appeler('/kybernos-hub/suite', 'GET')
   ok('GET /suite answers 200 with the catalogue', s.code === 200 && s.body.modules.length === NB_CARTES)
   ok('POST on /suite is refused', (await appeler('/kybernos-hub/suite', 'POST', {})).code === 405)
-  ok('a foreign origin cannot switch a module', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'desactiver' }, { origin: 'http://evil.example' })).code === 403)
-  ok('a request with no origin cannot switch a module (strict)', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'desactiver' }, { origin: undefined, referer: undefined })).code === 403)
+  ok('a foreign origin cannot switch a module', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-modeleur', action: 'desactiver' }, { origin: 'http://evil.example' })).code === 403)
+  ok('a request with no origin cannot switch a module (strict)', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-modeleur', action: 'desactiver' }, { origin: undefined, referer: undefined })).code === 403)
   ok('a non-JSON body is refused', (await appeler('/kybernos-hub/module', 'POST', { id: 'x' }, { 'content-type': 'text/plain' })).code === 415)
-  const off = await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'desactiver' })
-  ok('desactiver writes the activation file', off.code === 200 && ecritures.length === 1 && ecritures[0].desactives.includes(nomDe('kybernos-slides')))
+  const off = await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-modeleur', action: 'desactiver' })
+  ok('desactiver writes the activation file', off.code === 200 && ecritures.length === 1 && ecritures[0].desactives.includes(nomDe('kybernos-modeleur')))
   ok('the socle answers 403', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-hub', action: 'desactiver' })).code === 403)
   ok('an unknown module answers 404', (await appeler('/kybernos-hub/module', 'POST', { id: 'nope', action: 'activer' })).code === 404)
-  ok('an unknown action answers 400', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-slides', action: 'rm' })).code === 400)
+  ok('an unknown action answers 400', (await appeler('/kybernos-hub/module', 'POST', { id: 'kybernos-modeleur', action: 'rm' })).code === 400)
   const inst = await appeler('/kybernos-hub/module', 'POST', { id: 'dsh-mermaid', action: 'installer' })
   ok('installer runs the robot once and asks for a relaunch', inst.code === 200 && inst.body.relanceRequise === true && robots.length === 1)
   // L3-95 through the route: the robot refuses, the page gets the refusal, and the activation file is written back (here: to « no file », since lireActivation reads none)

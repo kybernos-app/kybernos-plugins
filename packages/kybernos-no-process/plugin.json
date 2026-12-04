@@ -33,6 +33,7 @@
   ],
   "help": "help.json",
   "suite": {
-    "default": "off"
+    "default": "off",
+    "technical": true
   }
 }

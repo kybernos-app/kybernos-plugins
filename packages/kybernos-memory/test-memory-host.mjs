@@ -364,7 +364,7 @@ try {
   assert.equal(Number.isFinite(entry.order), true)
   assert.equal(typeof entry.text, 'function')
   assert.equal(typeof entry.text(ctxFor(SESSION_A)), 'string')
-  assert.deepEqual([...tools.keys()].sort(), ['lesson_forget', 'lesson_read', 'lesson_search', 'lesson_write', 'memory_tidy'])
+  assert.deepEqual([...tools.keys()].sort(), ['lesson_forget', 'lesson_read', 'lesson_search', 'lesson_write', 'memory_tidy', 'self_review_apply', 'self_review_collect'])
   const res = () => ({ status: 0, body: null, writeHead(s) { this.status = s }, end(p) { this.body = p === undefined ? null : JSON.parse(p) } })
   const hit = async (path, method, headers, body) => {
     const r = res()

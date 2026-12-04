@@ -194,7 +194,7 @@
         "nom": "@local/kybernos-slides",
         "tier": 2,
         "obligatoire": false,
-        "defaut": "actif",
+        "defaut": "inactif",
         "role": "Slides panel: decks written live by the chat, tool creer_slides",
         "poids_ko": 776,
         "lib_vendor": null

@@ -23,7 +23,7 @@ check('no list, or an odd entry, gives an empty set', inactifsParDefaut(undefine
 
 const manifest = JSON.parse(readFileSync(join(REPO, 'docs', 'beta', 'satellites.json'), 'utf8'))
 const inactive = manifest.satellites.bundles.filter((s) => s.defaut === 'inactif').map((s) => s.dir)
-check('the manifest marks exactly the bundles that start off inactif (the phone-only ones: the launcher swap and the small model of the phone; the local door, which opens a way into Kaby and is switched on by the person; and, since 2026-11-23, the Bricks POC, little used: a fresh profile does not switch it on, a profile that already has it keeps it; and, since 2026-12-04, the vault core, which has no screen yet and is switched on by the person)', JSON.stringify([...inactive].sort()) === '["kybernos-bricks","kybernos-door","kybernos-no-process","kybernos-phone-model","kybernos-vault"]', inactive.join(','))
+check('the manifest marks exactly the bundles that start off inactif (the phone-only ones: the launcher swap and the small model of the phone; the local door, which opens a way into Kaby and is switched on by the person; and, since 2026-11-23, the Bricks POC, little used: a fresh profile does not switch it on, a profile that already has it keeps it; and, since 2026-12-04, the vault core, which has no screen yet and is switched on by the person; and the same day the Slides POC, little used, like Bricks)', JSON.stringify([...inactive].sort()) === '["kybernos-bricks","kybernos-door","kybernos-no-process","kybernos-phone-model","kybernos-slides","kybernos-vault"]', inactive.join(','))
 
 const home = mkdtempSync(join(tmpdir(), 'kb-fresh-profile-'))
 try {

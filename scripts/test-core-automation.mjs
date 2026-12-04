@@ -26,6 +26,11 @@ const eq = (label, got, want) => {
   eq('the core input: English name, daily 03:30 in the given zone, active, approvals auto, one home chat', [input.name, input.schedule, input.active, input.approvals, input.sessionMode], ['Tidy memory & lessons', { mode: 'cron', cron: '30 3 * * *', tz: 'Europe/Paris' }, true, 'auto', 'home'])
   eq('without a zone the sanitizer will put the machine\'s own', core.coreTaskInput('memory-tidy').schedule, { mode: 'cron', cron: '30 3 * * *' })
   eq('an unknown core id has no input', core.coreTaskInput('other'), null)
+  const rv = core.coreTaskInput('kaby-review', { tz: 'Europe/Paris' })
+  eq('the weekly review: Monday 07:30 in the given zone, active, approvals auto, one home chat', [rv.name, rv.schedule, rv.active, rv.approvals, rv.sessionMode], ['Kaby\u2019s weekly review', { mode: 'cron', cron: '30 7 * * 1', tz: 'Europe/Paris' }, true, 'auto', 'home'])
+  const rp = core.kabyReviewPrompt()
+  eq('its prompt names both tools, forbids every other write and says what to do without them', [/self_review_collect/.test(rp), /self_review_apply/.test(rp), /Never write, delete or change/.test(rp), /not available on this computer/.test(rp)], [true, true, true, true])
+  eq('neither is made by itself on a phone', core.CORE_NOT_ON_PHONE, ['memory-tidy', 'kaby-review'])
   eq('the French name, written with escapes', core.MEMORY_TIDY_NAMES.fr, 'Ranger m\u00e9moire et le\u00e7ons')
   const p = core.memoryTidyPrompt()
   eq('the prompt calls memory_tidy once, no other tool, two lines, no deletion by hand, one line when the tool is absent', [/Call the memory_tidy tool once/.test(p), /Call no other tool/.test(p), /two plain lines/.test(p), /Never delete/.test(p), /not in your tool list, answer in one line/.test(p)], [true, true, true, true, true])
@@ -128,7 +133,7 @@ const machineTz = Intl.DateTimeFormat().resolvedOptions().timeZone
   eq('...it says where it came from', [t.origin.by, t.origin.recipe], ['kaby', 'memory-tidy'])
   eq('...it has no gate record (a core automation is not a draft to certify)', existsSync(join(home, 'kybernos', 'gates.json')) ? JSON.parse(readFileSync(join(home, 'kybernos', 'gates.json'), 'utf8')).records.filter((r) => r.automationId === t.id).length : 0, 0)
   eq('the ledger says it was made, and is private (0600)', [typeof ledgerOf(home)['memory-tidy'].seededAt, ledgerOf(home)['memory-tidy'].deletedAt, (statSync(join(home, 'kybernos', 'core-automations.json')).mode & 0o777).toString(8)], ['string', undefined, '600'])
-  eq('the list of the page shows it with its core mark', (await h.api({ action: 'list' })).tasks.map((x) => [x.core, x.name]), [['memory-tidy', 'Tidy memory & lessons']])
+  eq('the list of the page shows it with its core mark', (await h.api({ action: 'list' })).tasks.map((x) => [x.core, x.name]), [['memory-tidy', 'Tidy memory & lessons'], ['kaby-review', 'Kaby\u2019s weekly review']])
 
   // A run: the prompt goes out as is, and no "ask" preset is put on its session (approvals auto).
   const ran = await h.api({ action: 'run-now', id: t.id })
@@ -154,7 +159,7 @@ const machineTz = Intl.DateTimeFormat().resolvedOptions().timeZone
   eq('it can be deleted', [gone.ok, cores(home).length], [true, 0])
   eq('the ledger records the deletion', typeof ledgerOf(home)['memory-tidy'].deletedAt, 'string')
   await boot(home)
-  eq('a start after the deletion makes nothing', [cores(home).length, tasksOf(home).length], [0, 1])
+  eq('a start after the deletion makes nothing (the weekly review, another core automation, stays)', [cores(home).length, tasksOf(home).map((x) => x.core ?? null)], [0, ['kaby-review', null]])
 }
 {
   const home = newHome('parallel')

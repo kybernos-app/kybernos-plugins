@@ -85,13 +85,13 @@ const machine = (fichier = null) => {
 }
 const aucun = (ensemble) => DEV.every((n) => !ensemble.has(n))
 const tousLes = (ensemble) => DEV.every((n) => ensemble.has(n))
-const ANCIEN = { actives: [...DEV, '@local/kybernos-slides'], maj: 'written by an older robot' }
+const ANCIEN = { actives: [...DEV, '@local/kybernos-modeleur'], maj: 'written by an older robot' }
 
 console.log('── in development: off, whatever the machine had ──')
 {
   manifestes('developpement')
   const neuf = machine()
-  ok('fresh install: none of them is linked', aucun(neuf.aLUpdate()) && neuf.aLUpdate().has('@local/kybernos-slides'))
+  ok('fresh install: none of them is linked', aucun(neuf.aLUpdate()) && neuf.aLUpdate().has('@local/kybernos-modeleur'))
   ok('fresh install: Templates is off', neuf.fonction('templates') === false)
   const liste = neuf.robot('satellites', '--liste')
   ok('the list does not name them, nor Templates', liste.code === 0 && DEV.every((n) => !liste.out.includes(n + ' ')) && !/templates/i.test(liste.out), liste.out)
@@ -101,13 +101,13 @@ console.log('── in development: off, whatever the machine had ──')
 
   for (const [quoi, fichier] of [['a plain list of an old file', ANCIEN.actives], ['an old {actives} file', ANCIEN]]) {
     const vieux = machine(fichier)
-    ok(quoi + ' that lists them: the update leaves them out', aucun(vieux.aLUpdate()) && vieux.aLUpdate().has('@local/kybernos-slides'))
-    const r = vieux.robot('satellites', '--desactiver', 'kybernos-slides')
+    ok(quoi + ' that lists them: the update leaves them out', aucun(vieux.aLUpdate()) && vieux.aLUpdate().has('@local/kybernos-modeleur'))
+    const r = vieux.robot('satellites', '--desactiver', 'kybernos-modeleur')
     ok(quoi + ': the first order takes them out of the profile', r.code === 0 && aucun(vieux.charges()) && vieux.brut().developpement === undefined, r.out)
   }
 
   const tout = machine(ANCIEN)
-  ok('--tout switches everything on but them', tout.robot('satellites', '--tout').code === 0 && aucun(tout.charges()) && aucun(tout.aLUpdate()) && tout.charges().has('@local/kybernos-slides'))
+  ok('--tout switches everything on but them', tout.robot('satellites', '--tout').code === 0 && aucun(tout.charges()) && aucun(tout.aLUpdate()) && tout.charges().has('@local/kybernos-modeleur'))
   ok('--tout leaves Templates off', tout.fonction('templates') === false)
 
   // Safe mode saved the list BEFORE an update put them in development: coming back must not bring them.
@@ -116,7 +116,7 @@ console.log('── in development: off, whatever the machine had ──')
   refuge.robot('safe-mode', 'on')
   manifestes('developpement')
   const retour = refuge.robot('safe-mode', 'off')
-  ok('safe mode off, after they went into development: they stay off', retour.code === 0 && aucun(refuge.charges()) && aucun(refuge.aLUpdate()) && refuge.charges().has('@local/kybernos-slides'), retour.out)
+  ok('safe mode off, after they went into development: they stay off', retour.code === 0 && aucun(refuge.charges()) && aucun(refuge.aLUpdate()) && refuge.charges().has('@local/kybernos-modeleur'), retour.out)
 }
 
 console.log('── switched on by name: the developer\'s choice is kept ──')
@@ -128,7 +128,7 @@ console.log('── switched on by name: the developer\'s choice is kept ──'
   ok('the choice is written apart from the list', JSON.stringify(dev.brut().developpement) === JSON.stringify([AUTO]), dev.brut())
   ok('the next update keeps it on', dev.aLUpdate().has(AUTO))
   ok('the list shows it, still marked', /ACTIVE \(in development\)/.test(dev.ligne(AUTO)) && dev.ligne(KNOW) === '')
-  dev.robot('satellites', '--desactiver', 'kybernos-slides')
+  dev.robot('satellites', '--desactiver', 'kybernos-modeleur')
   ok('another switch keeps it', dev.aLUpdate().has(AUTO) && dev.charges().has(AUTO))
   dev.robot('satellites', '--tout')
   ok('--tout keeps it, and adds no other', dev.aLUpdate().has(AUTO) && !dev.aLUpdate().has(KNOW))
@@ -146,8 +146,8 @@ console.log('── a switch of the core (Templates) ──')
   const dev = machine()
   const r = dev.robot('satellites', '--activer', 'templates')
   ok('--activer templates switches it on', r.code === 0 && dev.fonction('templates') === true, r.out)
-  ok('without freezing the list of satellites: no file before means everything is still on', dev.brut().actives === undefined && dev.aLUpdate().has('@local/kybernos-slides') && aucun(dev.aLUpdate()), dev.brut())
-  dev.robot('satellites', '--desactiver', 'kybernos-slides')
+  ok('without freezing the list of satellites: no file before means everything is still on', dev.brut().actives === undefined && dev.aLUpdate().has('@local/kybernos-modeleur') && aucun(dev.aLUpdate()), dev.brut())
+  dev.robot('satellites', '--desactiver', 'kybernos-modeleur')
   dev.robot('safe-mode', 'on'); dev.robot('safe-mode', 'off'); dev.robot('satellites', '--tout')
   ok('switches of satellites, safe mode and --tout keep it', dev.fonction('templates') === true, dev.brut())
   ok('the list shows it', /ACTIVE \(in development\)/.test(dev.ligne('templates')), dev.ligne('templates'))
@@ -165,10 +165,10 @@ console.log('── back to « actif »: on at the next update, except where swi
   manifestes('developpement')
   const neuf = machine()
   const vieux = machine(ANCIEN)
-  const ecritPendant = machine(); ecritPendant.robot('satellites', '--desactiver', 'kybernos-slides'); ecritPendant.robot('safe-mode', 'on'); ecritPendant.robot('safe-mode', 'off')
-  const sansEux = machine({ actives: ['@local/kybernos-slides'] })
+  const ecritPendant = machine(); ecritPendant.robot('satellites', '--desactiver', 'kybernos-modeleur'); ecritPendant.robot('safe-mode', 'on'); ecritPendant.robot('safe-mode', 'off')
+  const sansEux = machine({ actives: ['@local/kybernos-modeleur'] })
   const refuse = machine(); refuse.robot('satellites', '--desactiver', 'kybernos-pulse', 'templates') // switched off by name while in development
-  choisiEteint.robot('satellites', '--desactiver', 'kybernos-slides') // a file written again while in development
+  choisiEteint.robot('satellites', '--desactiver', 'kybernos-modeleur') // a file written again while in development
   manifestes('actif')
   for (const [quoi, m] of [['no activation file', neuf], ['an old file that listed them', vieux], ['a file written while they were in development', ecritPendant], ['an old file that never listed them', sansEux]]) {
     ok(quoi + ': all on', tousLes(m.aLUpdate()) && m.fonction('templates') === true, [m.brut(), [...m.aLUpdate()].filter((n) => DEV.includes(n))])
@@ -196,9 +196,9 @@ console.log('── the Suite, the About page and the published release ──')
   ok('no file: the Suite does not count them as on', suite.lireActivation({ catalogue, brut: null }).actifs.every((n) => !nomsDev.includes(n)))
   ok('the panel cannot switch one on or install it', ['kybernos-auto', 'templates'].every((id) => suite.basculer({ catalogue, brut: null, id, actif: true }).error === 'in-development') &&
     (await suite.installer({ catalogue, brut: null, id: 'kybernos-auto', ecrire: () => { throw new Error('written') }, executer: () => { throw new Error('run') } })).error === 'in-development')
-  const autre = suite.basculer({ catalogue, brut: null, id: 'kybernos-slides', actif: false })
+  const autre = suite.basculer({ catalogue, brut: null, id: 'kybernos-modeleur', actif: false })
   ok('switching another module with no file does not list them', autre.ok === true && autre.ecrit.actives.every((n) => !nomsDev.includes(n)), autre.ecrit)
-  const garde = suite.basculer({ catalogue, brut: { actives: nomsDev, developpement: [AUTO, 'templates'] }, id: 'kybernos-slides', actif: false })
+  const garde = suite.basculer({ catalogue, brut: { actives: nomsDev, developpement: [AUTO, 'templates'] }, id: 'kybernos-modeleur', actif: false })
   ok('and keeps a developer\'s choices', garde.ecrit.actives.includes(AUTO) && !garde.ecrit.actives.includes(KNOW) && JSON.stringify(garde.ecrit.developpement) === JSON.stringify([AUTO, 'templates']), garde.ecrit)
 
   const noms = PAQUETS.map((p) => p.nom)
