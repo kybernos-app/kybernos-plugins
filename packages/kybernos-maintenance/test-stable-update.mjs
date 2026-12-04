@@ -81,7 +81,7 @@ const gitDouble = (rep = {}) => async (dir, args) => {
 // ── starting it ──────────────────────────────────────────────────────────────────────────────────────────────────
 {
   const lances = []
-  const d = (extra = {}) => ({ git: gitDouble(), maintenant: () => 1000, vivant: () => true, lancer: (cmd, args, opts) => { lances.push({ cmd, args, opts, ecrit: existsSync(join(root, 'app-promote.json')) }) }, ...extra })
+  const d = (extra = {}) => ({ git: gitDouble(), actifs: async () => [], maintenant: () => 1000, vivant: () => true, lancer: (cmd, args, opts) => { lances.push({ cmd, args, opts, ecrit: existsSync(join(root, 'app-promote.json')) }) }, ...extra })
   const r = await demarrerMiseAJour({ root, racine, port: 3080 }, d())
   assert.deepEqual({ ok: r.ok, startedAt: r.startedAt, from: r.from, to: r.to }, { ok: true, startedAt: 1000, from: 'abc123abc123', to: 'def456def456' })
   assert.equal(lances.length, 1)
@@ -109,11 +109,23 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   const casse = await demarrerMiseAJour({ root, racine, port: 3080 }, d({ lancer: () => { throw new Error('no node') } }))
   assert.equal(casse.ok, false); assert.equal(casse.error, 'launch-failed'); assert.equal(existsSync(join(root, 'app-promote.json')), false, 'no « running » left for a run that never started')
   ok('refused while a run goes, off a promoted copy, or with nothing newer; a launch that fails leaves nothing behind')
+
+  // a chat running refuses it HERE, before anything is written or launched, and names it
+  lances.length = 0
+  let demande = null
+  const occ = await demarrerMiseAJour({ root, racine, port: 3080 }, d({ actifs: async (r, p) => { demande = [r, p]; return ['Lecture seule : liste les', 'two\nlines', 'b', 'c', 'x'.repeat(200)] } }))
+  assert.equal(occ.ok, false); assert.equal(occ.error, 'busy'); assert.equal(occ.count, 5, 'every chat counted')
+  assert.deepEqual(occ.chats.slice(0, 3), ['Lecture seule : liste les', 'two lines', 'b'], 'three titles at most, each one line')
+  assert.equal(occ.chats.length, 3)
+  assert.deepEqual(demande, [racine, 3080], 'asked with THIS version and the page\'s port')
+  assert.equal((await demarrerMiseAJour({ root, racine, port: 3080 }, d({ actifs: async () => null }))).error, 'busy-unknown', 'cannot tell: refused, like stable.mjs')
+  assert.equal(lances.length, 0, 'nothing launched'); assert.equal(existsSync(join(root, 'app-promote.json')), false, 'and no file written')
+  ok('a running chat (or no way to tell) refuses the start at once, before any file or launch, with the titles of what runs')
 }
 
 // ── the route: what the page may ask ─────────────────────────────────────────────────────────────────────────────
 {
-  const d = (extra = {}) => ({ git: gitDouble(), maintenant: () => 5, vivant: () => true, lancer: () => {}, ...extra })
+  const d = (extra = {}) => ({ git: gitDouble(), actifs: async () => [], maintenant: () => 5, vivant: () => true, lancer: () => {}, ...extra })
   const lire = await traiterStable({ method: 'GET', root, racine, port: 3080 }, d())
   assert.equal(lire.status, 200); assert.equal(lire.body.ok, true); assert.equal(lire.body.promoted, true); assert.equal(lire.body.retard, 7); assert.equal(lire.body.run, null)
   const hors = await traiterStable({ method: 'GET', root: join(bac, 'none'), racine: join(bac, 'co'), port: 3080 }, d())
@@ -136,6 +148,8 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   rmSync(join(root, 'app-promote.json'))
   const nonPromue = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true }, root: join(bac, 'none'), racine: join(bac, 'co'), port: 3080 }, d())
   assert.equal(nonPromue.status, 409); assert.equal(nonPromue.body.error, 'not-promoted')
+  const occupe = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true }, root, racine, port: 3080 }, d({ actifs: async () => ['Une'] }))
+  assert.deepEqual(occupe, { status: 409, body: { ok: false, error: 'busy', chats: ['Une'], count: 1 } })
   ok('POST needs an Origin and the boolean confirmation, answers 202 once, 409 while it runs or off a promoted copy; PUT is 405')
 }
 
