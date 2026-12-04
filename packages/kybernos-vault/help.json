@@ -1,0 +1,29 @@
+{
+  "what": {
+    "fr": "Garde tes identifiants, clés d’API et cartes sur cet ordinateur, chiffrés, pour que l’assistant puisse s’en servir sans jamais les voir.",
+    "en": "Keeps your logins, API keys and cards on this computer, sealed, so the assistant can use them without ever seeing them."
+  },
+  "steps": [
+    {
+      "fr": "Le coffre se crée sur cet ordinateur, avec une clé qui n’en sort pas. Garde le kit de récupération : sans la clé, il ne se rouvre pas.",
+      "en": "The vault is created on this computer with a key that never leaves it. Keep the recovery kit: without the key it cannot be reopened."
+    },
+    {
+      "fr": "Ajoute un identifiant, une clé d’API ou une carte. Le code de sécurité d’une carte n’est jamais enregistré.",
+      "en": "Add a login, an API key or a card. A card’s security code is never saved."
+    },
+    {
+      "fr": "Chaque usage est noté dans le journal : quoi, pour quelle tâche, et jamais la valeur.",
+      "en": "Every use is noted in the journal: what, for which task, and never the value."
+    }
+  ],
+  "where": {
+    "fr": "Pas encore d’écran : cette version ne contient que le cœur du coffre.",
+    "en": "No screen yet: this version holds only the core of the vault.",
+    "page": false
+  },
+  "good": {
+    "fr": "Il n’y a aucune copie du coffre ni de sa clé sur un serveur Kybernos : si tu perds la clé et le kit, le contenu est perdu.",
+    "en": "There is no copy of the vault or its key on a Kybernos server: if you lose the key and the kit, the content is lost."
+  }
+}

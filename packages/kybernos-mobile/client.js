@@ -1922,6 +1922,8 @@ window.__ModuleLoader__.load({
         const introNode = () => (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Intro
           ? h(window.__KB_HELP__.Intro, {
             id: 'kybernos-mobile',
+            // Not opened by itself: the three steps are one tap away, behind the page's (i) (« Watch the animation »), so the page opens on its own switch.
+            auto: false,
             title: kt('Relier un téléphone en trois étapes', 'Link a phone in three steps'),
             caption: kt('Le code QR est affiché sur l’ordinateur, scanné avec le téléphone, puis autorisé sur l’ordinateur.', 'The QR code is shown on the computer, scanned with the phone, then allowed on the computer.'),
             steps: [

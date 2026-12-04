@@ -546,6 +546,16 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-vault",
+        "nom": "@local/kybernos-vault",
+        "tier": 2,
+        "obligatoire": false,
+        "defaut": "inactif",
+        "role": "local vault core (lot 1): logins, API keys and cards sealed on this computer with a key check and a recovery kit, a one-use ledger for private operations, and an activity log; no screen, route or tool yet",
+        "poids_ko": 30,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-knowledge",
         "nom": "@local/kybernos-knowledge",
         "tier": 2,
@@ -616,6 +626,7 @@
       "@local/kybernos-office",
       "@local/kybernos-door",
       "@local/kybernos-guard",
+      "@local/kybernos-vault",
       "@local/kybernos-knowledge"
     ]
   }

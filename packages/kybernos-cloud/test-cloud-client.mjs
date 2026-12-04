@@ -368,6 +368,7 @@ globalThis.window = {
   clearInterval: () => {},
   open: (url) => { opened.push(url); return null },
   addEventListener () {}, removeEventListener () {}, dispatchEvent: () => true,
+  __KB_ACCOUNT_DEVICES__: true,
 }
 // Node expose `navigator` en lecture seule : on le remplace par defineProperty.
 // The plugin keeps THIS object (it is a parameter of the factory below): a scene that changes the clipboard changes it here.
@@ -872,6 +873,13 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
   assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
   assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
+  // Off by default in the app: the section is only drawn where the flag is on.
+  globalThis.window.__KB_ACCOUNT_DEVICES__ = false
+  await act(async () => { await page.close(); page = await draw(MyAccount) })
+  assert.equal(page.get('acc-devices'), null, 'the Devices section is not drawn when the flag is off')
+  globalThis.window.__KB_ACCOUNT_DEVICES__ = true
+  await page.close()
+  page = await draw(MyAccount)
   assert.ok(htmlDe(page.get('acc-plan-open')).includes('See plans'), 'a free plan is offered « See plans »')
   world.calls.length = 0
   await click(page, 'acc-plan-open')
@@ -1105,6 +1113,7 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   assert.ok(i > 0 && comp.length > 0, 'the component exists and is mounted')
   assert.ok(/id: 'kybernos-cloud-run-on', order: 61/.test(comp) && comp.includes("slots.inject('conversation.input.left'"), 'it sits in the composer, right after the E2B menu (order 60)')
   assert.ok(/window\.__KB_ENV_SELECTOR__ === true \|\| list === null \|\| list\.length === 0\) return null/.test(comp), 'it draws nothing where the E2B menu is up, signed out, or with no computer: never two buttons')
+  assert.ok(/const RUNON_ALWAYS = false/.test(source) && /RUNON_ALWAYS !== true && target === null\) return null/.test(comp), 'it is off the composer unless a cloud computer is the target (then it lets the person go back to this one)')
   assert.ok(/'\/kybernos-cloud\/computers'/.test(comp) && /'\/kybernos-cloud\/computer\/target'/.test(comp), 'it reads the computers and the choice from the host')
   assert.ok(/'\/kybernos-cloud\/computer\/target\/set', 'POST', id === '' \? \{ computer_id: null \} : \{ computer_id: id, name: row\.name \}/.test(comp), '« This machine » forgets the choice, a row stores it')
   assert.ok(/disabled: key === 'off' \|\| key === 'waking'/.test(comp), 'a computer that is off or being set up cannot be chosen')

@@ -1,0 +1,40 @@
+{
+  "contract": 1,
+  "id": "kybernos/vault",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Vault",
+    "fr": "Coffre"
+  },
+  "description": {
+    "en": "Keeps your logins, API keys and cards sealed on this computer, and never shows them to the assistant.",
+    "fr": "Garde tes identifiants, clés d’API et cartes chiffrés sur cet ordinateur, sans jamais les montrer à l’assistant."
+  },
+  "icon": "lock",
+  "family": "base",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-vault",
+  "entry": {
+    "host": "index.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "permissions": [
+    "fs.read:dsh-home",
+    "fs.write:dsh-home"
+  ],
+  "claims": {
+    "routePrefixes": []
+  },
+  "help": "help.json",
+  "suite": {
+    "default": "off"
+  }
+}
