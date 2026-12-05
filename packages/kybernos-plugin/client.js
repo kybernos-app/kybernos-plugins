@@ -10814,6 +10814,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'new-kyber', onClick: () => { if (typeof p.onToggle === 'function') p.onToggle() } }, Icon('plus', 16), kbt('kbui.create'), Icon('chevronDown', 14)),
         (p.open === true ? h('div', { className: 'kb8-newmenu', onClick: (e) => e.stopPropagation() },
           item('chat', 'sparkles', kbt('kbui.create.kyber'), kbt('kbui.guidedchat'), () => call(p.onGuided)),
+          h('button', { type: 'button', key: 'spokes', className: 'kb8-newmenu-item', 'data-kb': 'new-spokesperson', onClick: () => call(p.onSpokes) },
+            Icon('phone', 16),
+            h('span', { style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, textAlign: 'left' } },
+              h('span', { style: { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbe('A spokesperson', 'Un porte-parole')),
+              h('span', { className: 'kb8-parent' }, kbe('Answers your clients on the phone and your website. See how it will be set.', 'Répond à tes clients au téléphone et sur ton site. Vois comment il se réglera.'))),
+            h('span', { className: 'kb8-soon' }, kbe('Preview', 'Aperçu'))),
           item('upload', 'upload', kbt('kbui.upload.manifest'), kbt('kbui.file.machine'), null, true),
           item('github', 'gitBranch', kbt('kbui.import.github'), kbt('kbui.from.repourl'), null, true),
           item('market', 'store', kbt('kbui.hire.kyber'), kbt('kbui.kybers.built'), () => call(p.onMarket))) : null))
@@ -12057,6 +12063,190 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
       h('p', null, text),
       (action !== null && action !== undefined ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: action.run }, action.label, ' ', Icon('chevronRight', 14)) : null))
+
+    // ── Lot C: what the mockup shows that is not built yet, drawn as it will look and said to be coming ─────────────────
+    // Every control here is disabled and nothing is saved or sent: the pages give the person the view of what they will
+    // set (the owner asked for that visibility), and say plainly that it is not working yet. No line to paste is shown for
+    // the widget: its host does not serve the script yet (KBW_PUBLIC_RUNTIME), so a snippet would be a promise it cannot keep.
+    const kbSoonChip = () => h('span', { className: 'kb8-sp-soon', 'data-kb': 'soon-chip' }, kbe('Coming soon', 'Bientôt'))
+    const kbSoonBanner = (text) => h('div', { className: 'kb8-sp-banner', 'data-kb': 'soon-banner' }, Icon('info', 16),
+      h('span', null, h('strong', null, kbe('Coming soon. ', 'Bientôt. ')), text))
+    const kbSoonCard = (title, sub, body, key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'soon-card' },
+      h('div', { className: 'kb8-sp-card-h' },
+        h('span', { className: 'kb8-sp-card-t' }, h('strong', null, title), (sub ? h('span', { className: 'kb8-sp-sub' }, sub) : null)),
+        kbSoonChip()),
+      body)
+    const kbSoonSwitch = (on, label) => h('button', { type: 'button', role: 'switch', className: 'kb8-sp-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': label, disabled: true })
+    const kbSoonSeg = (opts, val) => h('div', { className: 'kb8-sp-seg', role: 'radiogroup' },
+      opts.map((o) => h('button', { type: 'button', key: o[0], role: 'radio', 'aria-checked': o[0] === val ? 'true' : 'false', className: o[0] === val ? 'on' : '', disabled: true }, o[1])))
+    const kbSoonField = (label, value, placeholder, key) => h('label', { className: 'kb8-sp-field', key: key },
+      h('span', { className: 'kb8-sp-lbl' }, label),
+      h('input', { className: 'kb8-sp-in', value: value, placeholder: placeholder || '', readOnly: true, disabled: true }))
+    const kbSoonRow = (icon, title, sub, end, key) => h('div', { className: 'kb8-sp-row', key: key },
+      h('span', { className: 'kb8-sp-ic' }, Icon(icon, 16)),
+      h('span', { className: 'kb8-sp-tx' }, h('strong', null, title), (sub ? h('span', { className: 'kb8-sp-sub' }, sub) : null)),
+      end)
+
+    // The website widget as the mockup completes it: look, what a visitor can do, who may use it, legal, install help.
+    const KbWidgetSoon = (props) => {
+      const who = props.who === 'spokesperson' ? kbe('your spokesperson', 'ton porte-parole') : kbe('this team', 'cette équipe')
+      const tabPair = React.useState('look')
+      const tab = tabPair[0]
+      const setTab = tabPair[1]
+      const TABS5 = [['look', kbe('Appearance', 'Apparence')], ['caps', kbe('Capabilities', 'Capacités')], ['access', kbe('Access', 'Accès')], ['legal', kbe('Legal', 'Légal')], ['install', kbe('Install', 'Installer')]]
+      const launchers = [['messageCircle', kbe('Chat', 'Discussion')], ['phone', kbe('Phone', 'Téléphone')], ['sparkles', kbe('Sparkles', 'Étincelles')], ['fileText', kbe('Document', 'Document')], ['circleHelp', kbe('Help', 'Aide')]]
+      let body = null
+      if (tab === 'look') body = h('div', { className: 'kb8-sp-form' },
+        h('div', { className: 'kb8-sp-grid2' },
+          kbSoonField(kbe('Internal name', 'Nom interne'), '', kbe('Website home', 'Accueil du site'), 'n'),
+          kbSoonField(kbe('Slug, its public identity', 'Slug, son identité publique'), '', 'home', 's')),
+        kbSoonField(kbe('Title shown', 'Titre affiché'), '', kbe('Ask the front desk', 'L’accueil répond'), 't'),
+        kbSoonField(kbe('Greeting', 'Message d’accueil'), '', kbe('Hello! A question, a quote, an appointment?', 'Bonjour ! Une question, un devis, un rendez-vous ?'), 'g'),
+        h('div', { className: 'kb8-sp-grid2' },
+          h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Colour', 'Couleur')),
+            h('div', { className: 'kb8-sp-sw-row' }, KBW_COLORS.map((c, i) => h('span', { key: c, className: 'kb8-sp-swatch' + (i === 0 ? ' on' : ''), style: { background: c } })))),
+          h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Position', 'Position')), kbSoonSeg([['l', kbe('Bottom left', 'Bas gauche')], ['r', kbe('Bottom right', 'Bas droite')]], 'r'))),
+        h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Bubble icon', 'Icône de la bulle')),
+          h('div', { className: 'kb8-sp-sw-row' }, launchers.map((l, i) => h('span', { key: l[0], className: 'kb8-sp-launch' + (i === 0 ? ' on' : ''), title: l[1] }, Icon(l[0], 16))))))
+      if (tab === 'caps') body = h('div', null,
+        h('div', { className: 'kb8-sp-list' },
+          kbSoonRow('messageSquare', kbe('Write', 'Écrire'), kbe('A written conversation', 'Une discussion écrite'), kbSoonSwitch(true, kbe('Write', 'Écrire')), 'chat'),
+          kbSoonRow('phone', kbe('Call', 'Appeler'), kbe('A voice call in the browser, with its voice', 'Un appel vocal dans le navigateur, avec sa voix'), kbSoonSwitch(true, kbe('Call', 'Appeler')), 'voice'),
+          kbSoonRow('monitor', kbe('See its face', 'Voir son visage'), kbe('An animated face during the call, set in Face', 'Un visage animé pendant l’appel, réglé dans Visage'), kbSoonSwitch(false, kbe('See its face', 'Voir son visage')), 'face'),
+          kbSoonRow('upload', kbe('Send a file', 'Envoyer un fichier'), kbe('A photo or a PDF, 10 MB at most, filed on the contact’s record', 'Une photo ou un PDF, 10 Mo au plus, rangé sur la fiche du contact'), kbSoonSwitch(false, kbe('Send a file', 'Envoyer un fichier')), 'files')),
+        h('p', { className: 'kb8-sp-fine', style: { marginTop: '10px' } }, kbe('What it may do during the conversation is set in “What it can do”.', 'Ce qu’il a le droit de faire pendant l’échange se règle dans « Ce qu’il peut faire ».')))
+      if (tab === 'access') body = h('div', { className: 'kb8-sp-form' },
+        kbSoonField(kbe('Allowed websites', 'Sites autorisés'), '', 'example.com, www.example.com', 'd'),
+        h('p', { className: 'kb8-sp-fine' }, kbe('Anywhere else, the bubble does not show.', 'Ailleurs, la bulle ne s’affiche pas.')),
+        h('div', { className: 'kb8-sp-list' },
+          kbSoonRow('idBadge', kbe('Anonymous visitors', 'Visiteurs anonymes'), kbe('Without a Kybernos account. General answers only, never a customer file.', 'Sans compte Kybernos. Réponses générales seulement, jamais un dossier client.'), kbSoonSwitch(true, kbe('Anonymous visitors', 'Visiteurs anonymes')), 'anon'),
+          kbSoonRow('key', kbe('Daily cap for anonymous visitors', 'Plafond par jour pour les inconnus'), kbe('Taken from your budget. Past it, they are asked to leave a message.', 'Pris sur ton budget. Au-delà, on leur propose de laisser un message.'), h('span', { className: 'kb8-sp-cap' }, h('input', { className: 'kb8-sp-in sm', value: '', placeholder: '5.00', readOnly: true, disabled: true }), ' €'), 'cap'),
+          kbSoonRow('check', kbe('Widget on', 'Widget activé'), kbe('The bubble shows on the allowed websites.', 'La bulle s’affiche sur les sites autorisés.'), kbSoonSwitch(false, kbe('Widget on', 'Widget activé')), 'on')))
+      if (tab === 'legal') body = h('div', { className: 'kb8-sp-form' },
+        h('p', { className: 'kb8-sp-fine' }, kbe('A visitor with a Kybernos account accepts these terms before talking.', 'Un visiteur avec un compte Kybernos accepte ces conditions avant de discuter.')),
+        h('div', { className: 'kb8-sp-grid2' },
+          kbSoonField(kbe('Terms of service address', 'Adresse des conditions de service'), '', 'https://example.com/terms', 'tos'),
+          kbSoonField(kbe('Privacy policy address', 'Adresse de la politique de confidentialité'), '', 'https://example.com/privacy', 'pp')),
+        kbSoonField(kbe('Legal line, shown under the widget', 'Mention légale, affichée sous le widget'), '', kbe('Automated assistant · your messages are kept 30 days', 'Assistant automatisé · échanges conservés 30 jours'), 'f'))
+      if (tab === 'install') body = h('div', null,
+        h('p', { className: 'kb8-sp-fine' }, kbe('The line to paste on your website comes when the widget is live. Then, where it goes:', 'La ligne à coller sur ton site viendra quand le widget sera en service. Ensuite, où la mettre :')),
+        h('div', { className: 'kb8-sp-list' },
+          kbSoonRow('globe', 'WordPress', kbe('Plugins, then Insert code, in the footer', 'Extensions, puis Insérer un code, dans le pied de page'), null, 'wp'),
+          kbSoonRow('globe', 'Wix', kbe('Its custom code, at the end of Body', 'Son code personnalisé, à la fin du corps'), null, 'wix'),
+          kbSoonRow('globe', 'Shopify', kbe('Theme, then Edit code, in theme.liquid', 'Thème, puis Modifier le code, dans theme.liquid'), null, 'shop')),
+        h('button', { type: 'button', className: 'kb8-chip', disabled: true, style: { marginTop: '10px' } }, kbe('Check the installation', 'Vérifier l’installation')))
+      return h('div', { className: 'kb8-sp', 'data-kb': 'widget-soon' },
+        kbSoonBanner(kbe('A widget is a public door to ' , 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Here is what you will set; nothing works yet.', ', posée sur un site : discussion écrite, appel vocal, visage. Voici ce que tu régleras ; rien ne fonctionne encore.')),
+        h('div', { className: 'kb8-sp-wed' },
+          h('div', { className: 'kb8-sp-card' },
+            h('div', { className: 'kb8-sp-tabs', role: 'tablist' }, TABS5.map((t) => h('button', { type: 'button', key: t[0], role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', 'data-kb': 'widget-soon-tab', 'data-tab': t[0], className: tab === t[0] ? 'on' : '', onClick: () => setTab(t[0]) }, t[1]))),
+            body),
+          h('div', { className: 'kb8-sp-prev', 'aria-hidden': 'true' },
+            h('span', { className: 'kb8-sp-sub' }, kbe('Preview', 'Aperçu')),
+            h('div', { className: 'kb8-sp-site' },
+              h('span', { className: 'kb8-sp-sl' }), h('span', { className: 'kb8-sp-sl s' }), h('span', { className: 'kb8-sp-sl' }),
+              h('div', { className: 'kb8-sp-wbox' },
+                h('div', { className: 'kb8-sp-wh' }, h('strong', null, kbe('Ask the front desk', 'L’accueil répond')), Icon('phone', 14)),
+                h('div', { className: 'kb8-sp-wm' }, kbe('Hello! A question, a quote, an appointment?', 'Bonjour ! Une question, un devis, un rendez-vous ?')),
+                h('div', { className: 'kb8-sp-wi' }, kbe('Your message…', 'Votre message…'))),
+              h('span', { className: 'kb8-sp-wl', style: { background: KBW_COLORS[0] } }, Icon('messageCircle', 18))))))
+    }
+
+    // The spokesperson: one agent that answers your clients on the phone and on your website. Not built yet: its sheet
+    // is shown as the mockup draws it, every section marked coming, so the person sees what they will set.
+    const KB_SPOKES_SECTIONS = [
+      ['', ['overview']],
+      ['channels', ['phone', 'website']],
+      ['rules', ['can', 'who']],
+      ['presence', ['face']],
+    ]
+    const kbSpokesWord = (id) => ({
+      overview: kbe('Overview', 'Vue d’ensemble'), channels: kbe('Channels', 'Canaux'), rules: kbe('Rules', 'Règles'), presence: kbe('Presence', 'Présence'),
+      phone: kbe('Phone', 'Téléphone'), website: kbe('Website', 'Site web'), can: kbe('What it can do', 'Ce qu’il peut faire'), who: kbe('Who can reach it', 'Qui peut le joindre'), face: kbe('Face', 'Visage'),
+    })[id] || id
+    const KB_SPOKES_ICONS = { overview: 'grid', phone: 'phone', website: 'globe', can: 'check', who: 'lock', face: 'monitor' }
+    const kbSpokesRules = () => [
+      ['answer', 'fileText', kbe('Answer questions', 'Répondre aux questions'), kbe('with your documents: prices, opening hours, areas', 'avec tes documents : tarifs, horaires, zones'), 'yes'],
+      ['book', 'calendar', kbe('Book an appointment', 'Prendre un rendez-vous'), kbe('in your calendar, free slots only', 'dans ton agenda, créneaux libres seulement'), 'ask'],
+      ['sms', 'messageSquare', kbe('Send a summary by text', 'Envoyer un SMS récapitulatif'), kbe('to the person calling, never to another number', 'à la personne qui appelle, jamais à un autre numéro'), 'yes'],
+      ['transfer', 'phone', kbe('Pass the call to you', 'Te passer l’appel'), kbe('if the person asks, during your hours', 'si la personne le demande, pendant tes heures'), 'ask'],
+      ['file', 'folder', kbe('Talk about a customer file', 'Parler d’un dossier client'), kbe('only to that person, after a code sent by text', 'seulement à la personne elle-même, après un code par SMS'), 'own'],
+      ['price', 'key', kbe('Give a firm price', 'Donner un prix ferme'), kbe('otherwise it says you will call back, and notes it for you', 'sinon il dit que tu rappelles, et te le note'), 'no'],
+    ]
+    const kbSpokesPane = (section, go) => {
+      if (section === 'phone') return h('div', { className: 'kb8-sp' },
+        kbSoonBanner(kbe('It picks up when someone calls your number.', 'Il décroche quand on appelle ton numéro.')),
+        kbSoonCard(kbe('Number', 'Numéro'), kbe('A number of your space, linked to your spokesperson.', 'Un numéro de ton espace, relié à ton porte-parole.'),
+          h('div', { className: 'kb8-sp-list' }, kbSoonRow('phone', kbe('No number yet', 'Pas encore de numéro'), kbe('You will choose one here, then call it to test.', 'Tu en choisiras un ici, puis tu l’appelleras pour tester.'), h('button', { type: 'button', className: 'kb8-chip', disabled: true }, kbe('Call me to test', 'M’appeler pour tester')), 'n')), 'num'),
+        kbSoonCard(kbe('Greeting', 'Message d’accueil'), kbe('Said with its voice when it picks up.', 'Dit avec sa voix quand il décroche.'),
+          h('textarea', { className: 'kb8-sp-in kb8-sp-ta', readOnly: true, disabled: true, placeholder: kbe('Hello, this is the assistant of your business. How can I help?', 'Bonjour, ici l’assistant de l’entreprise. En quoi puis-je aider ?') }), 'greet'),
+        kbSoonCard(kbe('When does it pick up?', 'Quand décroche-t-il ?'), null,
+          kbSoonSeg([['always', kbe('Always', 'Toujours')], ['off', kbe('Outside my hours', 'Hors de mes heures')], ['busy', kbe('If I don’t answer', 'Si je ne réponds pas')]], 'always'), 'when'),
+        kbSoonCard(kbe('More options', 'Plus d’options'), null,
+          h('div', { className: 'kb8-sp-list' },
+            kbSoonRow('mic', kbe('Voicemail if the call drops', 'Messagerie si l’appel coupe'), null, kbSoonSwitch(true, kbe('Voicemail if the call drops', 'Messagerie si l’appel coupe')), 'vm'),
+            kbSoonRow('fileText', kbe('A summary of each call by e-mail', 'Un résumé de chaque appel par e-mail'), null, kbSoonSwitch(true, kbe('A summary of each call by e-mail', 'Un résumé de chaque appel par e-mail')), 'sum')), 'more'))
+      if (section === 'website') return h(KbWidgetSoon, { who: 'spokesperson' })
+      if (section === 'can') return h('div', { className: 'kb8-sp' },
+        kbSoonBanner(kbe('It does nothing but what you allow here. You will also be able to change it by asking Kaby.', 'Il ne fait rien d’autre que ce que tu autorises ici. Tu pourras aussi le changer en le demandant à Kaby.')),
+        kbSoonCard(kbe('What it can do', 'Ce qu’il peut faire'), null,
+          h('div', { className: 'kb8-sp-list' }, kbSpokesRules().map((r) => kbSoonRow(r[1], r[2], r[3],
+            kbSoonSeg(r[0] === 'file' ? [['own', kbe('Verified customer', 'Client vérifié')], ['no', kbe('No', 'Non')]] : [['yes', kbe('Yes', 'Oui')], ['ask', kbe('Asks you', 'Te demande')], ['no', kbe('No', 'Non')]], r[4]), r[0]))), 'rules'),
+        h('p', { className: 'kb8-sp-fine' }, kbe('“Asks you”: it tells you on your phone, you agree in one gesture, then it confirms to the person.', '« Te demande » : il te prévient sur ton téléphone, tu valides en un geste, puis il confirme à la personne.')))
+      if (section === 'who') return h('div', { className: 'kb8-sp' },
+        kbSoonBanner(kbe('Who can reach it, and how much it may spend on strangers.', 'Qui peut le joindre, et combien il peut dépenser pour les inconnus.')),
+        kbSoonCard(kbe('Who can reach it', 'Qui peut le joindre'), null,
+          h('div', { className: 'kb8-sp-list' },
+            kbSoonRow('lock', kbe('Your customers', 'Tes clients'), kbe('Recognised by a code sent to their number. Always served.', 'Reconnus par un code envoyé à leur numéro. Toujours servis.'), h('span', { className: 'kb8-sp-tag' }, kbe('Always', 'Toujours')), 'cust'),
+            kbSoonRow('idBadge', kbe('Strangers', 'Les inconnus'), kbe('General answers only, never a customer file.', 'Réponses générales seulement, jamais un dossier.'), kbSoonSwitch(true, kbe('Strangers', 'Les inconnus')), 'anon')), 'who'),
+        kbSoonCard(kbe('Daily cap for strangers', 'Plafond par jour pour les inconnus'), kbe('Taken from your budget. Past it, until midnight, they hear “Leave a message, we will call you back”; your verified customers are still served.', 'Pris sur ton budget. Au-delà, jusqu’à minuit, on leur propose de laisser un message pour être rappelés ; tes clients vérifiés sont toujours servis.'),
+          h('div', { className: 'kb8-sp-capbox' },
+            h('span', { className: 'kb8-sp-cap' }, h('input', { className: 'kb8-sp-in sm', value: '', placeholder: '5.00', readOnly: true, disabled: true }), ' €'),
+            h('div', { className: 'kb8-sp-meter' }, h('span', null)),
+            h('span', { className: 'kb8-sp-sub' }, kbe('Nothing used: not running yet.', 'Rien d’utilisé : pas encore en service.'))), 'cap'))
+      if (section === 'face') return h('div', { className: 'kb8-sp' },
+        kbSoonBanner(kbe('An animated face that speaks with its voice, on your website and in video calls.', 'Un visage animé qui parle avec sa voix, sur ton site et en visio.')),
+        kbSoonCard(kbe('Show a face', 'Montrer un visage'), kbe('Without one, it speaks with no image and the widget shows its still portrait.', 'Sans visage, il parle sans image et le widget montre son portrait fixe.'), kbSoonSwitch(false, kbe('Show a face', 'Montrer un visage')), 'on'),
+        kbSoonCard(kbe('Provider', 'Fournisseur'), kbe('As for Kaby’s models: you choose, and can change at any time.', 'Comme pour les modèles de Kaby : tu choisis, et tu peux changer à tout moment.'),
+          h('div', { className: 'kb8-sp-list' },
+            kbSoonRow('monitor', 'Kybernos', kbe('Included in your plan, no key to give. Smooth or high quality.', 'Inclus dans ton offre, sans clé à fournir. Fluide ou haute qualité.'), null, 'kb'),
+            kbSoonRow('key', 'Simli', kbe('Your Simli account. A key to add.', 'Ton compte Simli. Une clé à ajouter.'), null, 'simli'),
+            kbSoonRow('key', 'Anam', kbe('Your Anam account. More realistic, dearer.', 'Ton compte Anam. Plus réaliste, plus cher.'), null, 'anam')), 'prov'))
+      // overview
+      const tile = (id, sub) => h('button', { type: 'button', key: id, className: 'kb8-sp-tile', 'data-kb': 'spokes-tile', 'data-section': id, onClick: () => go(id) },
+        h('span', { className: 'kb8-sp-tile-h' }, Icon(KB_SPOKES_ICONS[id], 14), kbSpokesWord(id), Icon('chevronRight', 14)),
+        h('span', { className: 'kb8-sp-sub' }, sub))
+      return h('div', { className: 'kb8-sp' },
+        kbSoonBanner(kbe('A spokesperson is one agent that answers your clients on the phone and on your website, with one voice and one face. Here is how it will be set; it does not answer anyone yet.', 'Un porte-parole est un agent unique qui répond à tes clients au téléphone et sur ton site, avec une seule voix et un seul visage. Voici comment il se réglera ; il ne répond encore à personne.')),
+        h('div', { className: 'kb8-sp-tiles' },
+          tile('phone', kbe('It picks up when someone calls your number.', 'Il décroche quand on appelle ton numéro.')),
+          tile('website', kbe('A bubble on your website: chat, voice call, face.', 'Une bulle sur ton site : discussion, appel vocal, visage.')),
+          tile('can', kbe('Yes, asks you, or no, for each thing it may do.', 'Oui, te demande ou non, pour chaque chose qu’il peut faire.')),
+          tile('who', kbe('Your customers always; strangers within a daily cap.', 'Tes clients toujours ; les inconnus dans un plafond par jour.')),
+          tile('face', kbe('An animated face that speaks with its voice.', 'Un visage animé qui parle avec sa voix.'))))
+    }
+    const KbSpokesSheet = () => {
+      const s = useStore()
+      const all = KB_SPOKES_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
+      const section = all.indexOf(s.spokesSection) >= 0 ? s.spokesSection : 'overview'
+      const go = (id) => set({ spokesSection: id })
+      return h('div', { className: 'kb8-page', 'data-kb': 'spokes-sheet' },
+        h('button', { type: 'button', className: 'kb8-primary', style: { alignSelf: 'flex-start', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-primary)' }, onClick: () => set({ view: 'gallery' }) }, '‹ ' + kbe('Back to AI Agent Teams', 'Retour aux équipes d’agents IA')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } },
+          h('span', { className: 'kb8-sp-avatar', 'aria-hidden': 'true' }, Icon('phone', 24)),
+          h('span', { className: 'kb8-hd-txt' },
+            h('span', { className: 'kb8-kaby-l1' },
+              h('h1', { className: 'kb8-h1 kb8-hd-h1' }, kbe('Spokesperson', 'Porte-parole')),
+              kbSoonChip()),
+            h('span', { className: 'kb8-cf-sub' }, kbe('Answers your clients on the phone and on your website.', 'Répond à tes clients au téléphone et sur ton site.')))),
+        h('div', { className: 'kb8-te' },
+          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Spokesperson’s sections', 'Sections du porte-parole') },
+            KB_SPOKES_SECTIONS.map((g) => h('div', { key: g[0] || 'top', className: 'kb8-snav-g' },
+              (g[0] !== '' ? h('span', { className: 'kb8-snav-h' }, kbSpokesWord(g[0])) : null),
+              g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'spokes-section', 'data-section': id, onClick: () => go(id) },
+                Icon(KB_SPOKES_ICONS[id], 15), h('span', null, kbSpokesWord(id))))))),
+          h('div', { className: 'kb8-te-pane', 'data-kb': 'spokes-pane', 'data-section': section }, kbSpokesPane(section, go))))
+    }
     const KbKabyAgentSheet = () => {
       const s = useStore()
       const tickPair = React.useState(0)
@@ -12673,6 +12863,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         onToggle: () => setNewMenu(newMenu !== true),
         onClose: () => setNewMenu(false),
         onGuided: () => kbStartTeamChat(),
+        onSpokes: () => set({ view: 'spokesperson', spokesSection: null }),
         onMarket: () => { setHubTab('marketplace'); set({ view: 'marketplace' }) },
       })
       return h('div', { className: 'kb8-page' },
@@ -15186,9 +15377,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab === 'Overview') {
           const topo0 = wfData.etat === 'ok' ? wfData.topo : null
           const steps0 = topo0 !== null && topo0 !== undefined && Array.isArray(topo0.stages) ? topo0.stages.length : undefined
-          return h('div', { style: card }, h(KbAgentOverview, { agent: String(kyber.id), lead: (typeof kyber.mission === 'string' ? kyber.mission : ''), roles: Array.isArray(kyber.roles) ? kyber.roles : [], steps: steps0, goRoles: 'Roles', goWorkflow: 'Workflow', goConversations: 'Conversations', goMessaging: 'Messaging', goWidget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : undefined, onGo: (t) => setTab(t) }))
+          return h('div', { style: card }, h(KbAgentOverview, { agent: String(kyber.id), lead: (typeof kyber.mission === 'string' ? kyber.mission : ''), roles: Array.isArray(kyber.roles) ? kyber.roles : [], steps: steps0, goRoles: 'Roles', goWorkflow: 'Workflow', goConversations: 'Conversations', goMessaging: 'Messaging', goWidget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', onGo: (t) => setTab(t) }))
         }
         if (tab === 'Messaging') return h('div', { style: card }, h(KbMessaging, { agent: String(kyber.id) }))
+        if (tab === 'WidgetSoon') return h('div', { style: card }, h(KbWidgetSoon, { who: 'team' }))
         if (tab === 'Conversations') return h('div', { style: card }, h(KbConversations, { agent: String(kyber.id), name: String(kyber.name || kyber.id) }))
         if (tab === 'Workflow') {
           // Le graphe des étapes (le canvas commun, comme l'automatisation) au-dessus
@@ -15546,10 +15738,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
         h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
           h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
-            kbTeamSections(['Overview'].concat(TABS, ['Conversations', 'Messaging'])).map((g) => h('div', { key: g.label || 'top', className: 'kb8-snav-g' },
+            kbTeamSections(['Overview'].concat(TABS, ['Conversations', 'Messaging'], KBW_PUBLIC_RUNTIME === true ? [] : ['WidgetSoon'])).map((g) => h('div', { key: g.label || 'top', className: 'kb8-snav-g' },
               (g.label !== '' ? h('span', { className: 'kb8-snav-h' }, g.label) : null),
               g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
-                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : (t === 'Overview' ? kbe('Overview', 'Vue d’ensemble') : t)))))))),
+                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'WidgetSoon' ? kbt('kbw.tab') : t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : (t === 'Overview' ? kbe('Overview', 'Vue d’ensemble') : t)))))))),
           h('div', { className: 'kb8-te-pane' }, pane)))
     }
     // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
@@ -15565,6 +15757,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (t === kbt('kbui.quality')) return 'target'
       if (t === kbt('kbw.tab')) return 'messageCircle'
       if (t === 'Messaging') return 'messageSquare'
+      if (t === 'WidgetSoon') return 'messageCircle'
       if (t === 'Conversations') return 'list'
       if (t === 'Overview') return 'grid'
       return 'more'
@@ -15574,7 +15767,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         ['', ['Overview', 'Conversations']],
         [kbe('Team', 'Équipe'), ['Identity', 'Roles', 'Workflow']],
         [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
-        [kbe('Channels', 'Canaux'), ['Messaging', kbt('kbw.tab')]],
+        [kbe('Channels', 'Canaux'), ['Messaging', kbt('kbw.tab'), 'WidgetSoon']],
         [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
         [kbe('Settings', 'Réglages'), ['Settings', 'Danger Zone']],
       ]
@@ -15992,6 +16185,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // 'kybers' is the name Search everywhere gives the Agent Teams page (kybernos-search/sources.mjs): without it here a team result opened the old read-only panel below.
         if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
         if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
+        if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
         if (s.view === 'artifacts') return h(ArtifactsPage, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -30442,7 +30636,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -38417,6 +38611,65 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbm-pe-diff{margin:4px 0 0;max-height:260px;overflow:auto;border:1px solid #EEEEEE;border-radius:10px;padding:10px 12px;background:#FAFAFA;font-size:12px;line-height:1.5;white-space:pre-wrap}
 .kbm-pe-diff .a{color:var(--dsw-alias-state-success-primary)}.kbm-pe-diff .d{color:var(--dsw-alias-state-error-primary);text-decoration:line-through}
 .kbm-pe-saved.err{color:#B91C1C}
+.kb8-sp{display:flex;flex-direction:column;gap:14px}
+.kb8-sp-soon{flex:none;font-size:11px;font-weight:600;border-radius:999px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2)}
+.kb8-sp-banner{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--dsw-alias-border-l1);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-banner strong{color:var(--dsw-alias-label-primary)}
+.kb8-sp-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.kb8-sp-card-h{display:flex;align-items:flex-start;gap:10px}
+.kb8-sp-card-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.kb8-sp-card-t strong{font-size:14px;font-weight:600}
+.kb8-sp-sub{font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-fine{margin:0;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
+.kb8-sp-row{display:flex;align-items:center;gap:12px;padding:10px 12px;flex-wrap:wrap}
+.kb8-sp-row+.kb8-sp-row{border-top:1px solid var(--dsw-alias-border-l1)}
+.kb8-sp-ic{width:32px;height:32px;flex:none;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center}
+.kb8-sp-tx{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px}
+.kb8-sp-tx strong{font-size:13px;font-weight:600}
+.kb8-sp-sw{width:34px;height:20px;flex:none;border-radius:999px;border:none;padding:0;position:relative;background:var(--dsw-alias-border-l1);opacity:.7;cursor:not-allowed}
+.kb8-sp-sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-bg-layer-1)}
+.kb8-sp-sw.on{background:var(--dsw-alias-label-primary)}
+.kb8-sp-sw.on::after{left:16px}
+.kb8-sp-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:2px;gap:2px}
+.kb8-sp-seg button{border:none;background:none;border-radius:8px;padding:5px 10px;font-size:12.5px;color:var(--dsw-alias-label-secondary);cursor:not-allowed}
+.kb8-sp-seg button.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-sp-form{display:flex;flex-direction:column;gap:10px}
+.kb8-sp-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kb8-sp-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.kb8-sp-lbl{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-in{height:36px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:0 12px;font-size:13px;color:var(--dsw-alias-label-primary);cursor:not-allowed;min-width:0}
+.kb8-sp-in.sm{width:80px}
+.kb8-sp-ta{height:auto;min-height:64px;padding:8px 12px;resize:none;font-family:inherit}
+.kb8-sp-sw-row{display:flex;flex-wrap:wrap;gap:6px}
+.kb8-sp-swatch{width:22px;height:22px;border-radius:50%;opacity:.75}
+.kb8-sp-swatch.on{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px;opacity:1}
+.kb8-sp-launch{width:32px;height:32px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-launch.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary)}
+.kb8-sp-cap{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.kb8-sp-capbox{display:flex;flex-direction:column;gap:8px}
+.kb8-sp-meter{height:6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
+.kb8-sp-tag{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--dsw-alias-bg-layer-2)}
+.kb8-sp-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--dsw-alias-border-l1);padding-bottom:8px}
+.kb8-sp-tabs button{border:none;background:none;border-radius:8px;padding:6px 10px;font-size:13px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb8-sp-tabs button.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-sp-wed{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
+@media (max-width:820px){.kb8-sp-wed{grid-template-columns:minmax(0,1fr)}}
+.kb8-sp-prev{display:flex;flex-direction:column;gap:6px}
+.kb8-sp-site{position:relative;height:300px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.kb8-sp-sl{height:8px;border-radius:4px;background:var(--dsw-alias-bg-layer-2);width:80%}
+.kb8-sp-sl.s{width:55%}
+.kb8-sp-wbox{position:absolute;right:12px;bottom:60px;width:190px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);font-size:11.5px;overflow:hidden}
+.kb8-sp-wh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.kb8-sp-wm{margin:8px 10px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);line-height:1.4}
+.kb8-sp-wi{margin:8px 10px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;color:var(--dsw-alias-label-secondary)}
+.kb8-sp-wl{position:absolute;right:12px;bottom:12px;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-bg-layer-1)}
+.kb8-sp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.kb8-sp-tile{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px 14px;background:none;cursor:pointer;color:var(--dsw-alias-label-primary)}
+.kb8-sp-tile:hover{background:var(--dsw-alias-bg-layer-2)}
+.kb8-sp-tile-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.kb8-sp-tile-h svg:last-child{margin-left:auto}
+.kb8-sp-avatar{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
 .kb8-snav-g{display:flex;flex-direction:column;gap:2px}
 .kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
 .kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
