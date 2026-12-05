@@ -12,6 +12,7 @@ import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
+import { applyWorkflow, cleanStages } from './kyber-workflow.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
@@ -9441,6 +9442,19 @@ function boot(ctx) {
         // comme la lecture de `skillsDeclared`.
         const skillsReq = Array.isArray(req.skills) === true ? sanitizeSkillList(req.skills, 24) : null
         if (skillsReq !== null) working = applySkillsSection(working, skillsReq)
+        // `workflow`: the Workflow section's editor (topology + stages). Absent = untouched. A PATCH of the two keys (kyber-workflow.mjs):
+        // comments, unknown keys and the other sections stay as the person wrote them.
+        const wfReq = (req.workflow !== null && req.workflow !== undefined && typeof req.workflow === 'object') ? req.workflow : null
+        let wfDone = null
+        if (wfReq !== null) {
+          const roleIds = (Array.isArray(before.roles) ? before.roles : []).map((r) => (r !== null && r !== undefined && typeof r.id === 'string') ? r.id : '').filter((x) => x !== '')
+          const cleaned = cleanStages(wfReq.stages, roleIds)
+          if (cleaned.ok !== true) return { ok: false, error: cleaned.error }
+          wfDone = { topology: typeof wfReq.topology === 'string' ? wfReq.topology.trim() : '', stages: cleaned.stages }
+          const patched = applyWorkflow(working.join('\n'), wfDone)
+          if (patched.ok !== true) return { ok: false, error: patched.error }
+          working = patched.text.split('\n')
+        }
         for (const roleId of Object.keys(roles)) {
           const r = roles[roleId]
           if (r === null || r === undefined || typeof r !== 'object') continue
@@ -9484,6 +9498,11 @@ function boot(ctx) {
           if (rm !== '' && found.model !== rm) return { ok: false, error: 'validation: model of role ' + roleId + ' inconsistent' }
           if (rfb !== undefined && String(found.fallback === null || found.fallback === undefined ? '' : found.fallback) !== rfb) return { ok: false, error: 'validation: fallback of role ' + roleId + ' inconsistent' }
           if (rpr !== undefined && normPrompt(found.prompt) !== normPrompt(rpr)) return { ok: false, error: 'validation: prompt of role ' + roleId + ' inconsistent' }
+        }
+        if (wfDone !== null) {
+          // The patch is a fixed point: applied again to what it wrote, it changes nothing (a stage it could not find would be added twice).
+          const again = applyWorkflow(newText, wfDone)
+          if (again.ok !== true || again.text !== newText) return { ok: false, error: 'validation: workflow inconsistent after the edit, write refused' }
         }
         const stamp = nowIso().replace(/[^0-9A-Za-z-]/g, '')
         const bakPath = path + '.bak-' + stamp
