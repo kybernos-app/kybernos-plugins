@@ -36,6 +36,24 @@ export const profileLinks = (profileDir) => {
   return out
 }
 
+/**
+ * The version folders (`<versionsDir>/<hash>`) the profile still links into, by reading its `package.json` and its package links.
+ * A package linked into a version (the installer does it for `@local/kybernos-vault`) breaks when that version is pruned, so a
+ * promotion re-points these too. The folder need not exist any more: only the spelling of the path counts. Pure but for reads.
+ */
+export const versionRoots = (profileDir, versionsDir) => {
+  const found = new Set()
+  const note = (abs) => {
+    if (abs.startsWith(versionsDir + '/')) found.add(join(versionsDir, abs.slice(versionsDir.length + 1).split('/')[0]))
+  }
+  try {
+    const deps = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')).dependencies || {}
+    for (const spec of Object.values(deps)) if (typeof spec === 'string' && spec.startsWith('link:')) note(resolve(profileDir, spec.slice(5)))
+  } catch (e) { /* no readable package.json: the links below still tell */ }
+  for (const { path, target } of profileLinks(profileDir)) note(resolve(dirname(path), target))
+  return [...found]
+}
+
 /** What re-pointing the profile would change, computed without writing: `{ files: [{ path, next }], links: [{ path, was, next }] }`. */
 export const planRelink = ({ profileDir, fromRoots, toRoot }) => {
   const files = []

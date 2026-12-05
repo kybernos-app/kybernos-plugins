@@ -9,16 +9,16 @@
       "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
     },
     {
-      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Voir ou copier un secret demande de confirmer que c’est toi.",
-      "en": "Add a login, an API key, a secret or a card. Showing or copying a secret asks you to confirm it is you."
+      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Chaque usage est noté dans Activité, jamais la valeur.",
+      "en": "Add a login, an API key, a secret or a card. Every use is noted under Activity, never the value."
     },
     {
-      "fr": "Chaque usage est noté dans Activité : quoi, pour quelle tâche, jamais la valeur.",
-      "en": "Every use is noted under Activity: what, for which task, never the value."
+      "fr": "Pour se connecter à ta place, l’assistant a son navigateur : le coffre tape le mot de passe sans qu’il le voie.",
+      "en": "To sign in for you, the assistant has a browser of its own: the vault types the password and it never sees it."
     },
     {
-      "fr": "Pour se connecter à ta place, l’assistant a son navigateur : il te demande, le coffre tape le mot de passe sans qu’il le voie.",
-      "en": "To sign in for you, the assistant has a browser of its own: it asks you, the vault types the password and it never sees it."
+      "fr": "Pour payer, un panneau près de la conversation te montre le montant : tu approuves là, et le coffre remplit la carte.",
+      "en": "To pay, a panel beside the chat shows the amount: you approve there, and the vault fills in the card."
     }
   ],
   "where": {
@@ -27,7 +27,7 @@
     "page": true
   },
   "good": {
-    "fr": "Aucune copie du coffre ni de sa clé chez Kybernos : sans la clé ni le kit, le contenu est perdu. Les connexions du navigateur y restent jusqu’à ce que tu les oublies.",
-    "en": "No copy of the vault or its key at Kybernos: without the key and the kit, the content is lost. The browser's sign-ins stay until you forget them."
+    "fr": "Aucune copie du coffre chez Kybernos. « Envoyé » n’est pas « payé » ; ta banque n’impose ni montant ni boutique ; on approuve sur l’ordinateur seulement.",
+    "en": "No copy of the vault at Kybernos. “Sent” is not “paid”; your bank enforces no amount or shop; you only approve on the computer."
   }
 }

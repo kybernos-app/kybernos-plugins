@@ -59,7 +59,7 @@ console.log('── mounting: nothing starts, nothing throws ──')
   const paths = registered.map((r) => r.path).sort()
   ok('mounting registers the routes and does not call Hands', paths.length >= 14 && handsCalls === 0, { paths: paths.length, handsCalls })
   ok('every path is under /kybernos-vault/', paths.every((p) => p.startsWith('/kybernos-vault/')))
-  ok('the routes asked for are all there', ['status', 'list', 'add', 'update', 'remove', 'reveal', 'totp', 'import', 'icon', 'iconget', 'activity', 'unlock', 'lock', 'kit'].every((n) => paths.includes('/kybernos-vault/' + n)), paths)
+  ok('the routes asked for are all there', ['status', 'list', 'add', 'update', 'remove', 'reveal', 'totp', 'import', 'icon', 'iconget', 'activity', 'unlock', 'lock', 'kit', 'pay/pending', 'pay/approve', 'pay/cancel'].every((n) => paths.includes('/kybernos-vault/' + n)), paths)
   cleanups.forEach((off) => off())
   ok('unloading takes the routes off again', registered.length === 0)
   const late = []
@@ -83,9 +83,10 @@ console.log('── the fences: no header, foreign origin, no cookie, forged, ex
   const BODY = {
     '/kybernos-vault/add': { kind: 'secret', name: 'n', secret: { value: PW } }, '/kybernos-vault/update': { id: ROW.id, name: 'x' }, '/kybernos-vault/remove': { id: ROW.id },
     '/kybernos-vault/reveal': { id: ROW.id, field: 'password', confirm: true }, '/kybernos-vault/totp': { id: ROW.id, confirm: true }, '/kybernos-vault/import': { text: 'name,url\na,https://a.example', dryRun: false },
-    '/kybernos-vault/icon': { id: ROW.id }, '/kybernos-vault/unlock': { passphrase: 'correct horse battery' }, '/kybernos-vault/lock': {}, '/kybernos-vault/kit': { confirm: true }
+    '/kybernos-vault/icon': { id: ROW.id }, '/kybernos-vault/unlock': { passphrase: 'correct horse battery' }, '/kybernos-vault/lock': {}, '/kybernos-vault/kit': { confirm: true },
+    '/kybernos-vault/pay/approve': { requestId: 'pay-' + 'a1'.repeat(12), cvv: '4417' }, '/kybernos-vault/pay/cancel': { requestId: 'pay-' + 'a1'.repeat(12) }
   }
-  const READ = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/activity', '/kybernos-vault/iconget?origin=https%3A%2F%2Freports.example.com']
+  const READ = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/activity', '/kybernos-vault/pay/pending?session=chat-1', '/kybernos-vault/iconget?origin=https%3A%2F%2Freports.example.com']
   const all = [...Object.keys(BODY).map((p) => [p, 'POST']), ...READ.map((p) => [p, 'GET'])]
   const forged = sessionCookie(AUTHORITY, { secret: OTHER_SECRET })
   const expired = sessionCookie(AUTHORITY, { expiresAt: Date.now() - 1000 })
@@ -102,7 +103,7 @@ console.log('── the fences: no header, foreign origin, no cookie, forged, ex
   }
   for (const path of READ) {
     const r = await GET(withQuery(routes), path, { headers: {} })
-    ok(path.slice(15, 25) + ' GET: no cookie at all → 401', r.status === 401)
+    ok(path.slice(15, 35) + ' GET: no cookie at all → 401', r.status === 401)
   }
   ok('every refusal left Hands untouched', calls === 0, calls)
   for (const [path] of Object.entries(BODY)) {
@@ -114,6 +115,50 @@ console.log('── the fences: no header, foreign origin, no cookie, forged, ex
   ok('the wrong method is 405', (await POST(routes, '/kybernos-vault/list', {})).status === 405 && (await GET(routes, '/kybernos-vault/add')).status === 405)
   ok('a body that is not JSON is 415; broken JSON is 400; an array is 400', (await POST(routes, '/kybernos-vault/lock', {}, { contentType: 'text/plain' })).status === 415 && (await request(routes, '/kybernos-vault/lock', { method: 'POST', raw: '{nope' })).status === 400 && (await request(routes, '/kybernos-vault/lock', { method: 'POST', raw: '[]' })).status === 400)
   ok('a body over the cap is 413 and Hands is not asked', (await request(routes, '/kybernos-vault/add', { method: 'POST', raw: JSON.stringify({ kind: 'secret', name: 'n', secret: { value: 'x'.repeat(30_000) } }) })).status === 413 && calls === 1) // the one call above is the lock of the 'phone' GET list
+}
+
+console.log('── payments: the panel routes ──')
+{
+  const RID = 'pay-' + 'c3'.repeat(12)
+  const NUM = '4242424242424242'
+  const calls = []
+  let pending = []
+  let fail = null
+  const hands = { call: async (op, params) => { calls.push([op, params]); if (fail !== null) throw Object.assign(new Error('Hands says ' + fail + ' ' + (params?.cvv ?? '')), { code: fail }); if (op === 'payPending') return pending; if (op === 'payApprove') return { approved: true }; if (op === 'payCancel') return { cancelled: 1 }; return {} } }
+  const routes = createVaultRoutes({ seam: { keySource: () => 'file', hands: async () => hands } })
+  const row = { requestId: RID, expiresAt: Date.now() + 60000, needsCvv: true, amount: { value: 49.9, currency: 'EUR' }, card: { name: 'Test card', last4: '4242', brand: 'visa' }, shop: { origin: 'https://shop.test', url: 'https://shop.test/checkout' }, fields: [{ role: 'number', origin: 'https://shop.test' }], submit: { label: 'Pay' }, mode: { auto: false, reason: 'no_cvv' } }
+  pending = [row]
+  const p = await GET(withQuery(routes), '/kybernos-vault/pay/pending?session=chat-1')
+  ok('pending: asks Hands for this chat only and lists its requests with the words for the owner', p.status === 200 && calls[0][0] === 'payPending' && calls[0][1].chat === 'chat-1' && p.json.requests.length === 1 && p.json.requests[0].requestId === RID && p.json.requests[0].view.title.en === 'Pay 49.90 EUR to shop.test?' && p.json.requests[0].needsCvv === true, p.json)
+  ok('pending: no card number, no expiry, no code anywhere in the answer', !p.text.includes(NUM) && !/"(number|expiry|cvv|holder)"/.test(p.text))
+  pending = []
+  ok('pending: nothing waiting is an empty list, not an error', (await GET(withQuery(routes), '/kybernos-vault/pay/pending')).json.requests.length === 0)
+  calls.length = 0
+  const a = await POST(routes, '/kybernos-vault/pay/approve', { requestId: RID, cvv: '4417' })
+  ok('approve: the code goes to Hands in this one call and is in no answer', a.status === 200 && a.json.approved === true && calls.length === 1 && calls[0][0] === 'payApprove' && calls[0][1].cvv === '4417' && !a.text.includes('4417'))
+  calls.length = 0
+  const b = await POST(routes, '/kybernos-vault/pay/approve', { requestId: RID })
+  ok('approve: with no code sends none (a code is saved on that card)', b.status === 200 && Object.keys(calls[0][1]).join() === 'requestId')
+  calls.length = 0
+  for (const [why, body] of [['no id', {}], ['an id that is not one of ours', { requestId: '../../x' }], ['an id as a number', { requestId: 12 }], ['a code of two digits', { requestId: RID, cvv: '12' }], ['a code with letters', { requestId: RID, cvv: '12ab' }], ['a code as a number', { requestId: RID, cvv: 4417 }], ['a code of five digits', { requestId: RID, cvv: '12345' }]]) {
+    const r = await POST(routes, '/kybernos-vault/pay/approve', body)
+    ok('approve: ' + why + ' → 400 and Hands is not asked', r.status === 400 && r.json.ok === false && !bare(r.text).includes('4417'), r.json)
+  }
+  ok('approve: nothing reached Hands for those', calls.length === 0, calls)
+  const c = await POST(routes, '/kybernos-vault/pay/cancel', { requestId: RID })
+  ok('cancel: one call, as the owner, with the count back', c.status === 200 && c.json.cancelled === 1 && calls[0][0] === 'payCancel' && calls[0][1].reason === 'owner' && Object.keys(calls[0][1]).sort().join() === 'reason,requestId')
+  for (const [code, want] of [['unknown_request', 404], ['expired', 410], ['replaced', 409], ['cancelled', 409], ['already_used', 409], ['card_changed', 409], ['cvv_required', 400], ['bad_cvv', 400], ['not_approved', 409]]) {
+    fail = code
+    const r = await POST(routes, '/kybernos-vault/pay/approve', { requestId: RID, cvv: '4417' })
+    ok('approve: Hands says ' + code + ' → ' + want + ' with the code, and the typed code is not echoed', r.status === want && r.json.error === code && !r.text.includes('4417'), r.json)
+  }
+  fail = 'hands_gone'
+  ok('approve: Hands gone → 503, a sentence, no code', (await (async () => { const r = await POST(routes, '/kybernos-vault/pay/approve', { requestId: RID, cvv: '4417' }); return r.status === 503 && !r.text.includes('4417') })()))
+  fail = null
+  ok('the pay routes are all POST (approve, cancel) or GET (pending): the wrong method is 405', (await GET(routes, '/kybernos-vault/pay/approve')).status === 405 && (await POST(routes, '/kybernos-vault/pay/pending', {})).status === 405)
+  calls.length = 0
+  const phone = { headers: { ...browserHeaders(), 'x-kybernos-tunnel': '1' } }
+  ok('through the phone link: approve and cancel are refused and Hands never hears of it; the list may be read', (await POST(routes, '/kybernos-vault/pay/approve', { requestId: RID, cvv: '4417' }, phone)).status === 403 && (await POST(routes, '/kybernos-vault/pay/cancel', { requestId: RID }, phone)).status === 403 && calls.length === 0 && (await GET(withQuery(routes), '/kybernos-vault/pay/pending?session=chat-1', phone)).status === 200)
 }
 
 console.log('── status: the page can always start ──')

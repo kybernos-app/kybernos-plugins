@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/vault",
   "kind": "code",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "name": {
     "en": "Vault",
     "fr": "Coffre"
@@ -35,6 +35,7 @@
     "exec",
     "net:localhost",
     "agent.tools",
+    "ui.slot:conversation.composer.dock",
     "ui.slot:settings.section",
     "host.routes:/kybernos-vault:write",
     "host.routes:/kybernos-vault:read"

@@ -96,6 +96,8 @@ export function makeBrowserOps (ctx) {
     }
   }
 
+  ctx.browserInternals = { cdp: () => sup?.cdp ?? null, relay: () => relay, ensure } // what the payment operations (hands-ops-pay.mjs) need of this browser
+
   const need = (v, what) => { if (typeof v !== 'string' || v === '') throw fail('bad_params', what + ' is needed.') }
 
   async function minimise (targetId) {

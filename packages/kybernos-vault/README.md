@@ -1,7 +1,7 @@
 # `@local/kybernos-vault`
 
-A **local vault**: logins, API keys and cards sealed on the computer that runs the DSH, and never shown to the model. This is **lots 1 to 4 of 6** of
-[`docs/dev/vault-and-payments-target.md`](../../docs/dev/vault-and-payments-target.md): the core, Hands (the process that holds the key), the **Vault page** of Settings, the tools, and **the dedicated browser that signs in for the assistant** (lot 4). The bundle is off by
+A **local vault**: logins, API keys and cards sealed on the computer that runs the DSH, and never shown to the model. This is **lots 1 to 5 of 6** of
+[`docs/dev/vault-and-payments-target.md`](../../docs/dev/vault-and-payments-target.md): the core, Hands (the process that holds the key), the **Vault page** of Settings, the tools, and **the dedicated browser that signs in for the assistant** (lot 4) and **payments with a card**, approved in a panel beside the chat (lot 5). The bundle is off by
 default (it must be switched on) and does nothing at start-up: Hands is only started when a request comes. What the page does, and its limits, is in [`docs/vault.md`](../../docs/vault.md).
 
 ## What is in it
@@ -28,11 +28,13 @@ default (it must be switched on) and does nothing at start-up: Hands is only sta
 | `browser-relay.mjs`, `browser-ws.mjs` | the relay the model's Browser Use attaches to: loopback WebSocket, random token path (new at each browser start), no `Origin`, one driver, session ownership, deny-list (cookies, POST bodies, close, `file:`…), Hands' hidden world, scrubbed events, hold during private steps |
 | `browser-use-wiring.mjs`, `profile-patch.mjs` | points the profile's Browser Use row at the relay (`mode: attach`) and switches it on or off: dated backup, atomic write, read-back; `profile-patch.mjs` is byte-equal to `kybernos-plugin/tools-patch.mjs` (a test keeps them so) |
 | `hands-ops-browser.mjs`, `host-browser.mjs` | the Hands operations on the browser (sign in through the one-use ledger, the owner's own window, save what was typed, forget) and the host side (connect, disconnect, status) |
+| `vault-pay-amount.mjs`, `vault-pay-text.mjs` | pure: the amounts of a page and the rule for « may this go without asking » (`decideMode`), and the owner's words for a payment request |
+| `browser-pay.mjs`, `hands-ops-pay.mjs` | the card form found and filled in one step with the page's scripts paused; the request's life in Hands (`payPrepare`, `payPending`, `payApprove`, `payCancel`, `payExecute`) |
 | `lib-browser-fixtures.mjs` | not a test: two local fixture sites on two origins, for the browser tests and `scripts/check-vault-browser-live.mjs` |
 
 Rules that the tests pin: no method returns a secret by default; the activity log, the ledger and the summaries never hold a value; a card's security code is
 **optional** (sealed in the card only when the owner types it, refused on every other kind and under any other name, never in a summary, a tool result or the log;
-a card's `payMode` `ask` | `auto` and `autoLimit` are stored for the payment step to apply); a wrong key leaves every byte of the vault as it was.
+a card's `payMode` `ask` | `auto`, `autoLimit` and `currency` are stored sealed and applied by the payment step, which pays without the owner's yes only when the card says so); a wrong key leaves every byte of the vault as it was.
 
 ## Where it stores
 

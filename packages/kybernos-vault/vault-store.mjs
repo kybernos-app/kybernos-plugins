@@ -41,9 +41,9 @@ const SHAPES = {
   login: { required: ['username', 'password'], optional: ['authenticator', 'totp'] },
   apikey: { required: ['value'], optional: [] },
   secret: { required: ['value'], optional: [] },
-  card: { required: ['holder', 'number', 'expiry'], optional: ['cvv', 'payMode', 'autoLimit'] }
+  card: { required: ['holder', 'number', 'expiry'], optional: ['cvv', 'payMode', 'autoLimit', 'currency'] }
 }
-const CARD_EXTRAS = ['cvv', 'payMode', 'autoLimit']
+const CARD_EXTRAS = ['cvv', 'payMode', 'autoLimit', 'currency']
 export const PAY_MODES = Object.freeze(['ask', 'auto'])
 export const MAX_AUTO_LIMIT = 10_000_000
 // Another name for the security code is never accepted, on any kind; `cvv` itself only on a card.
@@ -65,6 +65,7 @@ function checkSecret (kind, secret) {
     if (!/^(0[1-9]|1[0-2])\/(\d{2}|\d{4})$/.test(secret.expiry)) throw new VaultError('The expiry date must look like 08/29.', 'bad_card_expiry')
     if (secret.cvv !== undefined && !/^\d{3,4}$/.test(secret.cvv)) throw new VaultError('The security code is 3 or 4 digits.', 'bad_cvv')
     if (secret.payMode !== undefined && !PAY_MODES.includes(secret.payMode)) throw new VaultError('The payment mode is "ask" or "auto".', 'bad_pay_mode')
+    if (secret.currency !== undefined && !/^[A-Z]{3}$/.test(secret.currency)) throw new VaultError('The currency is a three-letter code like EUR or USD.', 'bad_currency')
     if (secret.autoLimit !== undefined && !(typeof secret.autoLimit === 'number' && Number.isFinite(secret.autoLimit) && secret.autoLimit > 0 && secret.autoLimit <= MAX_AUTO_LIMIT)) throw new VaultError('The automatic limit is a number above 0 (at most ' + MAX_AUTO_LIMIT + ').', 'bad_auto_limit')
     if (secret.payMode === 'auto') {
       if (secret.cvv === undefined) throw new VaultError('Automatic payment needs the security code to be saved.', 'auto_needs_cvv')
@@ -149,7 +150,7 @@ function compose (kind, core0, { note, totp }, previous = {}) {
 }
 
 /** What `record` may write (no value ever goes with these). */
-export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget'])
+export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget', 'pay', 'pay_refused'])
 
 export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -205,6 +206,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       row.hasCvv = secret !== null && typeof secret.cvv === 'string'
       row.payMode = secret !== null && secret.payMode === 'auto' ? 'auto' : 'ask'
       if (row.payMode === 'auto') row.autoLimit = secret.autoLimit
+      if (secret !== null && typeof secret.currency === 'string') row.currency = secret.currency
     }
     return row
   }
@@ -243,7 +245,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       if (list !== undefined) { e.origins = list; e.origin = list[0] ?? null }
       if (secret !== undefined || note !== undefined || totp !== undefined) {
         const { note: oldNote, totp: oldTotp, authenticator: oldAuth, ...oldCore } = unseal(e)
-        const previous = { note: oldNote, totp: oldTotp ?? oldAuth, cvv: oldCore.cvv, payMode: oldCore.payMode, autoLimit: oldCore.autoLimit }
+        const previous = { note: oldNote, totp: oldTotp ?? oldAuth, cvv: oldCore.cvv, payMode: oldCore.payMode, autoLimit: oldCore.autoLimit, currency: oldCore.currency }
         // A card is patched field by field (the number never has to travel just to change the code or the payment mode); the other kinds replace the whole secret.
         const core = secret === undefined ? oldCore : (e.kind === 'card' && secret !== null && typeof secret === 'object' && !Array.isArray(secret) ? { ...oldCore, ...secret } : secret)
         const sealed = compose(e.kind, core, { note, totp }, previous)
@@ -320,7 +322,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       for (const e of doc.entries) {
         try {
           for (const [k, v] of Object.entries(secretOf(e))) {
-            if (typeof v !== 'string' || k === 'payMode' || (k === 'note' && v.length < 8)) continue // the payment mode is a word, not a secret: hiding « ask » would damage every text
+            if (typeof v !== 'string' || k === 'payMode' || k === 'currency' || (k === 'note' && v.length < 8)) continue // the payment mode is a word, not a secret: hiding « ask » would damage every text
             out.push(v)
             if (k === 'totp' && /secret=/i.test(v)) out.push(decodeURIComponent((/secret=([^&]*)/i.exec(v) ?? [])[1] ?? ''))
             if (k === 'number') { const d = v.replace(/[\s-]/g, ''); out.push(d, d.replace(/(\d{4})(?=\d)/g, '$1 '), d.replace(/(\d{4})(?=\d)/g, '$1-')) } // the digits, and the grouped forms a page may echo
