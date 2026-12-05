@@ -35,3 +35,34 @@ export function chunks (text) {
   if (rest.trim() !== '') out.push(rest)
   return out
 }
+
+/** What the agent is told with each message from a phone: answer like a chat, not like a document. Kept short: it is part of the conversation. */
+export const BRIEF = '[From {app} on the phone. Reply briefly, like a chat message: a few short lines, no headings, no tables.]'
+
+const BUBBLE = 350
+const BUBBLES_MAX = 6
+/** Markdown a phone shows as raw signs: bold and heading marks go, the words stay. Code fences are left as they are. */
+const plain = (p) => p.startsWith('```') ? p : p.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/^#{1,6}\s+/gm, '')
+/**
+ * An answer cut into a few short messages, the way a person writes in a chat: one paragraph per message, short neighbours joined up to about 350 characters, a code block
+ * never cut in two, at most six messages (the rest joined in the last one), none longer than Telegram's limit.
+ */
+export function bubbles (text) {
+  const paras = []
+  let cur = []
+  let fence = false
+  for (const line of String(text).replace(/\r\n/g, '\n').split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence
+    if (!fence && line.trim() === '' && !/^\s*```/.test(line)) { if (cur.length > 0) { paras.push(cur.join('\n')); cur = [] } continue }
+    cur.push(line)
+  }
+  if (cur.length > 0) paras.push(cur.join('\n'))
+  const joined = []
+  for (const p of paras.map((x) => plain(x.trim())).filter((x) => x !== '')) {
+    const last = joined.length - 1
+    if (last >= 0 && joined[last].length + p.length + 2 <= BUBBLE && !p.startsWith('```') && !joined[last].startsWith('```')) joined[last] += '\n\n' + p
+    else joined.push(p)
+  }
+  if (joined.length > BUBBLES_MAX) joined.splice(BUBBLES_MAX - 1, joined.length, joined.slice(BUBBLES_MAX - 1).join('\n\n'))
+  return joined.flatMap((b) => chunks(b))
+}

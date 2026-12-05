@@ -77,7 +77,7 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
     if (m.chat !== s.owner.chat && m.chat !== s.owner.alt && (m.alt === null || (m.alt !== s.owner.chat && m.alt !== s.owner.alt))) return
     const text = m.text.trim()
     if (/^\/new\b/i.test(text)) { store.patch({ session: null }); await send(m.chat, say('fresh', LANG)); return }
-    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => send(m.chat, t), typing: async () => tellChild({ t: 'typing', to: m.chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), sleep, now, pollMs, quietMs })
+    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => send(m.chat, t), typing: async () => tellChild({ t: 'typing', to: m.chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
   }
 
   const startChild = () => {

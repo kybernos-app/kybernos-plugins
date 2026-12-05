@@ -8,6 +8,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'kbky-local-'))
 process.env.DSH_HOME = join(TMP, 'dsh')
 const { createStore, TOKEN_RE } = await import('./local-store.mjs')
 const { createBot, chunks } = await import('./local-telegram.mjs')
+const { bubbles } = await import('./local-words.mjs')
 const { createLocalHandler, LOCAL_ROUTE } = await import('./local-routes.mjs')
 const { buildLocal, apply } = await import('./index.js')
 const { installSession, sessionCookie } = await import('./lib-session-test.mjs')
@@ -52,12 +53,15 @@ function fakeTelegram ({ refuse = false } = {}) {
 function fakeEngine ({ approval = false, askFirst = true } = {}) {
   const sessions = new Map()
   const asked = []
+  const prompts = []
   let n = 0
   const facade = {
     create: async () => { n += 1; const id = 'session-' + n; sessions.set(id, { events: [], running: false, pending: [] }); return id },
     exists: async (id) => sessions.has(id),
     askFirst: (id) => { asked.push(id); return askFirst ? { ok: true } : { ok: false, error: 'seam_missing' } },
-    prompt: async (id, text) => {
+    prompt: async (id, asked) => {
+      prompts.push(asked)
+      const text = asked.replace(/^\[From [^\]]*\]\n\n/, '')
       const s = sessions.get(id)
       s.running = true
       setTimeout(() => {
@@ -69,7 +73,7 @@ function fakeEngine ({ approval = false, askFirst = true } = {}) {
     events: async (id) => sessions.get(id)?.events ?? [],
   }
   const finish = (s, text) => { s.events.push({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Réponse à : ' + text }] } } }); s.running = false }
-  return { facade, sessions, asked }
+  return { facade, sessions, asked, prompts }
 }
 
 const fastBot = (store, tg, engine) => createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20 })
@@ -113,6 +117,7 @@ console.log('the bot: owner, answers, approvals')
   ok('a stranger never starts a turn', engine.sessions.size === 0)
   tg.say(500, 'quelle heure est-il ?')
   ok("the owner's message is answered by the local Kaby", await until(() => tg.sent.some((m) => m.chat === '500' && m.text === 'Réponse à : quelle heure est-il ?')))
+  ok('Kaby is asked to answer briefly, like a chat on the phone', /^\[From Telegram on the phone\. Reply briefly/.test(engine.prompts[0]) && engine.prompts[0].endsWith('\n\nquelle heure est-il ?'), engine.prompts[0])
   ok('in one conversation, put under « ask first » before the message', engine.sessions.size === 1 && engine.asked.length === 1 && store.read().session === 'session-1')
   tg.say(500, 'et demain ?')
   ok('the next message goes to the same conversation, asked first again', await until(() => tg.sent.some((m) => m.text === 'Réponse à : et demain ?')) && engine.sessions.size === 1 && engine.asked.length === 2)
@@ -167,6 +172,11 @@ console.log('long answers')
 {
   const parts = chunks('a'.repeat(9000))
   ok('a long answer is cut in Telegram-sized messages', parts.length === 3 && parts.every((p) => p.length <= 4000) && parts.join('').length === 9000)
+  const b = bubbles('**Salut** !\n\nDeux mots.\n\n## Plan\n' + 'x'.repeat(400) + '\n\n```js\na()\n\nb()\n```\n\n1\n\n' + 'y'.repeat(400) + '\n\n' + 'z'.repeat(400) + '\n\n' + 'w'.repeat(400) + '\n\nfin')
+  ok('an answer becomes a few short messages, short paragraphs joined', b[0] === 'Salut !\n\nDeux mots.', JSON.stringify(b))
+  ok('heading and bold marks go, a code block stays whole', b[1].startsWith('Plan\n') && b[2] === '```js\na()\n\nb()\n```', JSON.stringify(b))
+  ok('never more than six messages, nothing lost', b.length === 6 && b[5].endsWith('fin') && b.join('').includes('w'.repeat(400)), JSON.stringify(b))
+  ok('a short answer stays one message', JSON.stringify(bubbles('Il est 15 h.')) === '["Il est 15 h."]')
 }
 
 console.log("the page's route")
@@ -202,6 +212,10 @@ console.log("the page's route")
   ok('a good token is checked, kept and the bot started', linked.status === 200 && store.token() === TOKEN && linked.json.bot === 'MonKabyBot', linked.text)
   ok('the answer never carries the token', !linked.text.includes(TOKEN) && !(await call('GET', browser)).text.includes(TOKEN))
   ok('the bot comes up', await until(async () => (await call('GET', browser)).json.state === 'waiting_owner'))
+  const up = (await call('GET', browser)).json
+  ok('the page gets BotFather\'s link and its QR code', up.father === 'https://t.me/BotFather' && up.fatherQr !== null && Array.isArray(up.fatherQr.modules))
+  ok('and the bot\'s own link, whose Start sends /start, with its QR code', up.botUrl === 'https://t.me/MonKabyBot?start=kaby' && Array.isArray(up.botQr.modules))
+  ok('off, BotFather\'s link is there and no bot link', off.json.father === 'https://t.me/BotFather' && off.json.botUrl === undefined)
   const forgot = await call('POST', browser, { off: true })
   ok('{ off: true } stops the bot and forgets the token', forgot.json.state === 'off' && store.token() === null)
   server.close()

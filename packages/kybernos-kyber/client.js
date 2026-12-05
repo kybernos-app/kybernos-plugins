@@ -148,16 +148,21 @@ window.__ModuleLoader__.load({
         ownName: ['Ton bot Telegram, sur cet ordinateur', 'Your Telegram bot, on this computer'],
         ownOff: ['Sans compte ni serveur. Répond tant que cet ordinateur est allumé.', 'No account, no server. Answers while this computer is on.'],
         ownStarting: ['Connexion à Telegram…', 'Connecting to Telegram…'],
-        ownWaiting: ['Écris /start à @{bot} dans Telegram : il ne répondra qu’à toi.', 'Write /start to @{bot} in Telegram: it will answer only you.'],
+        ownWaiting: ['Plus qu’une étape : appuie sur Démarrer dans @{bot}.', 'One step left: tap Start in @{bot}.'],
         ownReady: ['@{bot} répond à {owner} tant que cet ordinateur est allumé.', '@{bot} answers {owner} while this computer is on.'],
         ownYou: ['toi', 'you'],
         ownRefused: ['Telegram refuse ce jeton. Crée-en un nouveau chez @BotFather.', 'Telegram refuses this token. Make a new one with @BotFather.'],
         ownNet: ['Telegram ne répond pas pour l’instant. Nouvel essai bientôt.', 'Telegram is not answering right now. Trying again soon.'],
         ownConflict: ['Un autre programme lit déjà ce bot. Arrête-le, ou crée un autre bot.', 'Another program already reads this bot. Stop it, or make another bot.'],
-        ownS1: ['Dans Telegram, écris à @BotFather et crée un bot avec /newbot.', 'In Telegram, write to @BotFather and make a bot with /newbot.'],
-        ownS2: ['Colle ici le jeton qu’il te donne.', 'Paste here the token it gives you.'],
-        ownS3: ['Écris /start à ton bot : il ne répondra qu’à toi.', 'Write /start to your bot: it will answer only you.'],
-        ownPh: ['Jeton du bot, par exemple 123456789:AA…', 'Bot token, for example 123456789:AA…'],
+        ownS1: ['Ouvre @BotFather, envoie /newbot et choisis un nom.', 'Open @BotFather, send /newbot and pick a name.'],
+        ownS2: ['Copie sa réponse et colle-la ici : le bot se relie tout seul.', 'Copy its answer and paste it here: the bot links by itself.'],
+        ownS3: ['Ouvre ton bot et appuie sur Démarrer : il ne répondra qu’à toi.', 'Open your bot and tap Start: it will answer only you.'],
+        ownFather: ['Ouvrir @BotFather', 'Open @BotFather'],
+        ownScan: ['Ou scanne ce code avec ton téléphone.', 'Or scan this code with your phone.'],
+        ownChecking: ['Vérification auprès de Telegram…', 'Checking with Telegram…'],
+        ownLast: ['Dernière étape : ouvre ton bot et appuie sur Démarrer. Il ne répondra qu’à toi.', 'Last step: open your bot and tap Start. It will answer only you.'],
+        ownOpenBot: ['Ouvrir @{bot}', 'Open @{bot}'],
+        ownPh: ['Colle ici la réponse de BotFather (ou le jeton seul)', 'Paste BotFather’s answer here (or the token alone)'],
         ownLink: ['Relier', 'Link'],
         ownKeep: ['Le jeton reste sur cet ordinateur, lisible par toi seul. {NAME} te demande ton accord sur cet écran avant d’agir.', 'The token stays on this computer, readable by you alone. {NAME} asks for your OK on this screen before it acts.'],
         ownBad: ['Ce n’est pas un jeton de bot : il ressemble à 123456789:AA… suivi de 35 caractères.', 'This is not a bot token: it looks like 123456789:AA… followed by 35 characters.'],
@@ -550,7 +555,7 @@ window.__ModuleLoader__.load({
         for (let y = 0; y < n; y += 1) { const row = q.modules[y]; for (let x = 0; x < n; x += 1) { if (row.charCodeAt(x) === 49) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' } }
         // A QR code is black on white whatever the theme: a reader needs the contrast, so these two colours are not tokens.
         return h('div', { className: 'kbky-qr' + (props.dim ? ' dim' : ''), 'data-kb': 'kybernos-kyber-qr' },
-          h('svg', { viewBox: '0 0 ' + (n + 8) + ' ' + (n + 8), shapeRendering: 'crispEdges', role: 'img', 'aria-label': L('s1') },
+          h('svg', { viewBox: '0 0 ' + (n + 8) + ' ' + (n + 8), shapeRendering: 'crispEdges', role: 'img', 'aria-label': typeof props.label === 'string' ? props.label : L('s1') },
             h('rect', { width: n + 8, height: n + 8, fill: '#FFFFFF' }), h('path', { d, fill: '#000000' })))
       }
 
@@ -629,6 +634,8 @@ window.__ModuleLoader__.load({
        */
       const OWN_ROUTE = '/kybernos-kyber/local/telegram'
       const OWN_TOKEN = /^[0-9]{5,12}:[A-Za-z0-9_-]{30,50}$/
+      /** The token inside whatever was pasted: BotFather's whole answer, or the token alone (a one-line field would glue its lines together, so a paste is read before it). */
+      const ownTokenIn = (text) => { const m = /(?:^|[^0-9A-Za-z_-])([0-9]{5,12}:[A-Za-z0-9_-]{30,50})(?![A-Za-z0-9_-])/.exec(String(text || '')); return m === null ? '' : m[1] }
       /** A POST whose refusal says why (the shared postJson keeps only « unreachable »). */
       const ownPost = async (body) => {
         try {
@@ -659,14 +666,15 @@ window.__ModuleLoader__.load({
             : st.state === 'waiting_owner' ? L('ownWaiting', { bot })
               : st.state === 'ready' ? L('ownReady', { bot, owner: typeof st.owner === 'string' && st.owner !== '' ? st.owner : L('ownYou') })
                 : L(st.error === 'token_refused' ? 'ownRefused' : st.error === 'conflict' ? 'ownConflict' : 'ownNet')
-        const link = async () => {
-          const t = token.trim()
+        const link = async (given) => {
+          const t = (typeof given === 'string' ? given : token).trim()
           if (!OWN_TOKEN.test(t)) { setErr('ownBad'); return }
           setBusy(true)
           setErr('')
           const j = await ownPost({ token: t })
           setBusy(false)
           if (j !== null && j.ok === true) { setSt(j); setToken(''); setOpen(false); return }
+          setToken('')
           setErr(j !== null && j.error === 'token_refused' ? 'ownRefused' : j !== null && j.error === 'bad_token' ? 'ownBad' : 'ownErr')
         }
         const forget = async () => {
@@ -679,14 +687,43 @@ window.__ModuleLoader__.load({
         }
         const row = h(ChanRow, { key: 'own', kb: 'kybernos-kyber-own-row', stateKey: on ? st.state : (open ? 'linking' : 'off'), mark: BRAND.telegram(20), name: L('ownName'), sub, warn: st.state === 'error',
           right: h(Switch, { on: on || open, disabled: busy, label: L('ownName'), kb: 'kybernos-kyber-own-switch', onClick: () => { if (on) setConfirm(!confirm); else { setOpen(!open); setErr('') } } }) })
+        const father = typeof st.father === 'string' ? st.father : 'https://t.me/BotFather'
+        // A paste carrying a token links at once (no button to find); a token typed by hand links as soon as it is whole.
+        const pasted = (e) => {
+          const raw = e.clipboardData !== undefined && e.clipboardData !== null ? e.clipboardData.getData('text') : ''
+          const t = ownTokenIn(raw)
+          if (t === '') return
+          e.preventDefault()
+          setToken(t)
+          setErr('')
+          if (!busy) void link(t)
+        }
+        const typed = (e) => {
+          const v = e.target.value
+          setToken(v)
+          setErr('')
+          if (!busy && OWN_TOKEN.test(v.trim())) void link(v)
+        }
         const panel = !on && open
           ? h('section', { key: 'own-panel', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-own-panel', 'data-state': 'linking' },
-            h('ol', { className: 'kbky-steps' }, h('li', null, L('ownS1')), h('li', null, L('ownS2')), h('li', null, L('ownS3'))),
+            h('div', { className: 'kbky-owaqr kbky-ownqr' },
+              h('div', { className: 'kbky-ownqrbox' }, h(Qr, { qr: st.fatherQr, label: L('ownFather') }), h('p', { className: 'kbky-note' }, L('ownScan'))),
+              h('div', { className: 'kbky-ownsteps' },
+                h('ol', { className: 'kbky-steps' }, h('li', null, L('ownS1')), h('li', null, L('ownS2')), h('li', null, L('ownS3'))),
+                h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-own-father', primary: true, href: father }, L('ownFather'))))),
             h('form', { className: 'kbky-ownform', onSubmit: (e) => { e.preventDefault(); void link() } },
-              h('input', { className: 'kbky-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token, placeholder: L('ownPh'), 'aria-label': L('ownPh'), 'data-kb': 'kybernos-kyber-own-token', onChange: (e) => { setToken(e.target.value); setErr('') } }),
-              h(Btn, { kb: 'kybernos-kyber-own-link', primary: true, disabled: busy || token.trim() === '', onClick: () => { void link() } }, L('ownLink'))),
+              h('input', { className: 'kbky-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token, placeholder: L('ownPh'), 'aria-label': L('ownPh'), 'data-kb': 'kybernos-kyber-own-token', disabled: busy, onPaste: pasted, onChange: typed }),
+              h(Btn, { kb: 'kybernos-kyber-own-link', disabled: busy || token.trim() === '', onClick: () => { void link() } }, L('ownLink'))),
+            busy ? h('p', { className: 'kbky-note', role: 'status', 'data-kb': 'kybernos-kyber-own-checking' }, L('ownChecking')) : null,
             err !== '' ? h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(err)) : null,
             h('p', { className: 'kbky-note' }, L('ownKeep')))
+          : on && !confirm && st.state === 'waiting_owner' && typeof st.botUrl === 'string'
+            ? h('section', { key: 'own-start', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-own-start', 'data-state': 'waiting_owner' },
+              h('div', { className: 'kbky-owaqr kbky-ownqr' },
+                h('div', { className: 'kbky-ownqrbox' }, h(Qr, { qr: st.botQr, label: L('ownOpenBot', { bot }) }), h('p', { className: 'kbky-note' }, L('ownScan'))),
+                h('div', { className: 'kbky-ownsteps' },
+                  h('p', { className: 'kbky-line' }, L('ownLast')),
+                  h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-own-open', primary: true, href: st.botUrl }, L('ownOpenBot', { bot }))))))
           : on && confirm
             ? h('section', { key: 'own-confirm', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-own-confirm', 'data-state': 'confirm' },
               h('p', { className: 'kbky-line' }, L('ownForgetQ')),
@@ -1311,6 +1348,10 @@ window.__ModuleLoader__.load({
         '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
         '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
         '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
+        '.kbky-ownqrbox{width:132px;flex:none;display:flex;flex-direction:column;gap:6px}',
+        '.kbky-ownqr .kbky-ownqrbox .kbky-qr{width:132px}',
+        '.kbky-ownqrbox .kbky-note{margin:0;text-align:center}',
+        '.kbky-ownsteps{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:10px}',
         '.kbky-owacode{margin:10px 0;font-size:28px;font-weight:650;letter-spacing:.18em;font-variant-numeric:tabular-nums}',
         '.kbky-input{flex:1 1 220px;min-width:0;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent);color:inherit;font:inherit}',
         '.kbky-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#d8323c);outline-offset:1px}',
@@ -1413,7 +1454,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { ownTokenIn, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { OwnBot, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's

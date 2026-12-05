@@ -1,6 +1,6 @@
 // The Kaby Connect page's routes for the person's own Telegram bot on this computer:
 //
-//   GET  /kybernos-kyber/local/telegram    where the bot stands: { state, error, bot, owner } (never the token)
+//   GET  /kybernos-kyber/local/telegram    where the bot stands: { state, error, bot, owner, father, fatherQr, botUrl, botQr } (never the token)
 //   POST /kybernos-kyber/local/telegram    { token } checks it with Telegram, keeps it and starts the bot; { off: true } stops the bot and forgets the token
 //   GET  /kybernos-kyber/local/whatsapp    where the person's own WhatsApp stands: { state, error, qr, code, me }
 //   POST /kybernos-kyber/local/whatsapp    { on: true } installs what is missing and links (the answer does not wait for it); { off: true } unlinks and erases the link's keys
@@ -9,6 +9,7 @@
 // comes through the phone link. Nothing here can throw out to DSH.
 import { writeGuard } from './session-guard.mjs'
 import { TOKEN_RE } from './local-store.mjs'
+import { encodeQr } from './qr.mjs'
 
 export const LOCAL_ROUTE = '/kybernos-kyber/local/telegram'
 export const WA_ROUTE = '/kybernos-kyber/local/whatsapp'
@@ -45,6 +46,24 @@ async function readJson (req) {
   return body
 }
 
+/** BotFather's address, and the person's own bot's: a click on the computer, a scan with the phone (the QR codes are drawn by the page). `?start=` makes « Start » send /start. */
+export const FATHER_URL = 'https://t.me/BotFather'
+const BOT_NAME = /^[A-Za-z0-9_]{5,32}$/
+let fatherQr = null
+const botQrs = new Map()
+const qrOf = (url) => { try { return encodeQr(url, { ecc: 'M' }) } catch (e) { return null } }
+export function withLinks (status) {
+  if (fatherQr === null) fatherQr = qrOf(FATHER_URL)
+  const out = { ...status, father: FATHER_URL, fatherQr }
+  if (typeof status.bot === 'string' && BOT_NAME.test(status.bot)) {
+    const url = 'https://t.me/' + status.bot + '?start=kaby'
+    if (!botQrs.has(url)) { if (botQrs.size > 8) botQrs.clear(); botQrs.set(url, qrOf(url)) }
+    out.botUrl = url
+    out.botQr = botQrs.get(url)
+  }
+  return out
+}
+
 /** The route's handler; `bot` is local-telegram.mjs's, `store` local-store.mjs's. */
 export function createLocalHandler ({ bot, store, log = () => {} }) {
   return async (req, res) => {
@@ -53,7 +72,7 @@ export function createLocalHandler ({ bot, store, log = () => {} }) {
       const refusal = writeGuard(req)
       if (refusal !== null) { send(res, refusal.status, { ok: false, error: refusal.error }); return }
       const method = String(req.method || 'GET').toUpperCase()
-      if (method === 'GET') { send(res, 200, { ok: true, ...bot.status() }); return }
+      if (method === 'GET') { send(res, 200, withLinks({ ok: true, ...bot.status() })); return }
       if (method !== 'POST') { send(res, 405, { ok: false, error: 'method' }); return }
       if (!String((req.headers && req.headers['content-type']) || '').toLowerCase().startsWith('application/json')) { send(res, 415, { ok: false, error: 'json_only' }); return }
       const body = await readJson(req)
@@ -61,7 +80,7 @@ export function createLocalHandler ({ bot, store, log = () => {} }) {
         await bot.stop()
         store.clear()
         log('own bot forgotten')
-        send(res, 200, { ok: true, ...bot.status() })
+        send(res, 200, withLinks({ ok: true, ...bot.status() }))
         return
       }
       const token = typeof body.token === 'string' ? body.token.trim() : ''
@@ -72,7 +91,7 @@ export function createLocalHandler ({ bot, store, log = () => {} }) {
       store.setBot(token, checked.bot)
       bot.start()
       log('own bot linked: @' + checked.bot.username)
-      send(res, 200, { ok: true, ...bot.status() })
+      send(res, 200, withLinks({ ok: true, ...bot.status() }))
     } catch (e) {
       const code = e && Number.isInteger(e.code) && e.code >= 400 && e.code < 500 ? e.code : (e instanceof SyntaxError ? 400 : 500)
       if (code === 500) log('route failed: ' + String((e && e.message) || e).slice(0, 200))

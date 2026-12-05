@@ -71,7 +71,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
     if (/^\/start\b/.test(text)) { await api.send(chatId, say('claimed', lang)); return }
     if (/^\/new\b/.test(text)) { store.patch({ session: null }); await api.send(chatId, say('fresh', lang)); return }
     if (text === '') { await api.send(chatId, say('textOnly', lang)); return }
-    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => api.send(chatId, t), typing: () => api.typing(chatId), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), sleep, now, pollMs, quietMs })
+    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => api.send(chatId, t), typing: () => api.typing(chatId), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
   }
 
   const loop = async (signal) => {
