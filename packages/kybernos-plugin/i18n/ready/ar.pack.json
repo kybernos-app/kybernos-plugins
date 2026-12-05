@@ -4507,6 +4507,7 @@
     "cloud.oaVoiceNote": "تحدّث من 15 إلى 30 ثانية بعد الصفارة. سيصبح صوتك صوت هذا الرقم في مكالماته القادمة.",
     "cloud.oaSpokes": "يريد Kaby تغيير ما يقوله رقمك",
     "cloud.oaGreeting": "الترحيب",
+    "cloud.oaDigits": "الأرقام المطلوبة",
     "cloud.oaBrief": "ما يعرفه",
     "cloud.oaFrom": "من",
     "cloud.oaTo": "إلى",

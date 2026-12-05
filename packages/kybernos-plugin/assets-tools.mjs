@@ -9,7 +9,7 @@ export const ASSETS_CHUNK_ORDER = 143
 export const ASSETS_PROMPT = [
   'Workspace Assets tools (Kybernos): use kaby_assets_list and kaby_assets_list_events to inspect the workspace\'s provisioned email addresses, phone lines, and recent inbound/outbound asset events.',
   'Outbound actions (kaby_assets_send_email, kaby_assets_reply_email, kaby_assets_call) send real external emails or place real phone calls. The server never sends them at once: it keeps each one, word for word, until the user taps Allow on the card above the message box (or in the app). After calling one, tell the user it waits for their Allow; never say it was sent.',
-  'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.',
+  'kaby_assets_call: write in `message` who is called and why (the voice agent knows nothing else about the call). To join a Teams or Google Meet meeting by phone, call the meeting\'s dial-in number and put its PIN in `digits` (start with wwww, end with #); the user\'s invitation gives both. Only the voice joins. To answer a received email, use kaby_assets_reply_email with its event id so the answer stays in the same conversation.',
   'kaby_assets_set_spokesperson: when the user wants their number to answer differently or to know about their business (hours, services, prices), write the full greeting and brief and call it; the user allows it on the card.',
   'kaby_assets_record_voice: when the user wants their number to speak with their own voice, it calls them (after their Allow) and records 15 to 30 seconds after the beep. Ask for their number if you do not have it. Never for someone else\'s voice without that person answering the call.'
 ].join('\n')
@@ -377,7 +377,8 @@ export function assetsToolDefinitions (options = {}) {
           asset_id: { type: 'string', description: 'Optional workspace phone asset id; defaults to the first active phone number.' },
           to: { type: 'string', description: 'Destination phone number in E.164 format (e.g. +33612345678).' },
           message: { type: 'string', description: 'The purpose of the call, written as a brief for the voice agent (who is called, why, what to obtain or say).' },
-          language: { type: 'string', enum: ['fr', 'en'], description: 'Optional language of the call (fr by default).' }
+          language: { type: 'string', enum: ['fr', 'en'], description: 'Optional language of the call (fr by default).' },
+          digits: { type: 'string', description: 'Optional keys pressed once the call is answered, before anyone speaks: a meeting\'s PIN when joining a Teams or Google Meet call by its dial-in number. Digits, * and #; w waits half a second (e.g. wwww123456789#).' }
         }
       },
       execute: async (args) => {
@@ -394,6 +395,11 @@ export function assetsToolDefinitions (options = {}) {
         const payload = { to, message }
         const language = cleanStr(args && args.language)
         if (language === 'fr' || language === 'en') payload.language = language
+        const digits = cleanStr(args && args.digits).replace(/[\s-]/g, '')
+        if (digits) {
+          if (!/^[0-9*#wW]{1,64}$/.test(digits)) return { ok: false, error: 'invalid_arguments', text: 'digits: only 0-9, * and #, with w (half a second) or W (a second) to wait.' }
+          payload.digits = digits
+        }
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: payload, fetchImpl })
         if (!res.ok) return res
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }

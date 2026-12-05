@@ -308,6 +308,12 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     const replyRes = await registered.get('kaby_assets_reply_email').execute({ event_id: 'ev_1', body: 'Thanks, here it is.' })
     assert.equal(replyRes.ok, true)
 
+    // Joining a meeting by phone: the PIN goes as `digits`, spaces taken out; anything a phone cannot press is refused before any request.
+    const meetRes = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33170000000', message: 'Join the meeting.', digits: 'wwww 123 456 789#' })
+    assert.equal(meetRes.ok, true)
+    const badDigits = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33170000000', message: 'Join.', digits: '12a' })
+    assert.equal(badDigits.ok, false)
+
     // A call without its purpose is refused before any request: the voice agent would not know why it calls.
     const noPurpose = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+13125550148' })
     assert.equal(noPurpose.ok, false)
@@ -327,11 +333,12 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.equal(spokesRes.ok, true)
     assert.match(spokesRes.text, /waiting for the user's Allow/)
 
-    assert.equal(requests.length, 7)
-    assert.equal(requests[6].url, '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson')
-    assert.deepEqual(requests[6].body, { greeting: 'Bonjour, ici l’assistante virtuelle de Miled.', brief: 'Électricien à Paris.' })
-    assert.equal(requests[5].url, '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call')
-    assert.deepEqual(requests[5].body, { to: '+33612345678', language: 'en', consent: true })
+    assert.equal(requests.length, 8)
+    assert.deepEqual(requests[5].body, { to: '+33170000000', message: 'Join the meeting.', digits: 'wwww123456789#' })
+    assert.equal(requests[7].url, '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson')
+    assert.deepEqual(requests[7].body, { greeting: 'Bonjour, ici l’assistante virtuelle de Miled.', brief: 'Électricien à Paris.' })
+    assert.equal(requests[6].url, '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call')
+    assert.deepEqual(requests[6].body, { to: '+33612345678', language: 'en', consent: true })
     assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))
     assert.equal(requests[1].url, '/v1/workspaces/ws_test/asset-events?limit=5&kind=email')
     assert.equal(requests[2].body.to, 'claire@apexlogistics.com')
