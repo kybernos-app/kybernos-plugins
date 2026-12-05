@@ -31,10 +31,13 @@ export function paymentCard (s) {
   const foreignHost = host(s?.fields?.[0]?.origin)
   const warn = []
   if (s?.foreign === true) {
-    warn.push({
-      en: 'The card is typed on ' + foreignHost + ', a different website from the shop’s page' + (s.formAction && host(s.formAction) !== foreignHost ? ', and the form sends it to ' + host(s.formAction) : '') + '. Approve only if you expect that.',
-      fr: 'La carte se saisit sur ' + foreignHost + ', un autre site que la page de la boutique' + (s.formAction && host(s.formAction) !== foreignHost ? ', et le formulaire l’envoie à ' + host(s.formAction) : '') + '. N’approuve que si tu t’y attends.'
-    })
+    const sendsTo = s.formAction && host(s.formAction) !== foreignHost ? host(s.formAction) : null
+    const parts = {
+      en: ['The card is typed on ', ', a different website from the shop’s page', ', and the form sends it to ', '. Approve only if you expect that.'],
+      fr: ['La carte se saisit sur ', ', un autre site que la page de la boutique', ', et le formulaire l’envoie à ', '. N’approuve que si tu t’y attends.']
+    }
+    const say = (l) => parts[l][0] + foreignHost + parts[l][1] + (sendsTo !== null ? parts[l][2] + sendsTo : '') + parts[l][3]
+    warn.push({ en: say('en'), fr: say('fr') })
   }
   const roles = new Set((s?.fields ?? []).map((f) => f.role))
   const codeRow = s?.needsCvv === true

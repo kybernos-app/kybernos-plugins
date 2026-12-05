@@ -145,9 +145,10 @@ window.__ModuleLoader__.load({
       /** A limit as it is written to the owner (no « .00 »). */
       const limitText = (n) => String(Number(n)).replace('.', lang() === 'fr' ? ',' : '.')
       /** What a `pay` journal line says after the card: « approved · 49.90 EUR · sent » in words. */
+      const PAY_HOW = { auto: { fr: 'automatique', en: 'automatic' }, approved: { fr: 'approuvé par toi', en: 'approved by you' } }
       const payHow = (reason, l) => {
         const parts = String(reason || '').split(' · ')
-        const how = parts[0] === 'auto' ? ((l || lang()) === 'fr' ? 'automatique' : 'automatic') : (parts[0] === 'approved' ? ((l || lang()) === 'fr' ? 'approuvé par toi' : 'approved by you') : '')
+        const how = PAY_HOW[parts[0]] === undefined ? '' : PAY_HOW[parts[0]][(l || lang()) === 'fr' ? 'fr' : 'en']
         return [how, parts[1] || ''].filter(Boolean).join(', ')
       }
       const PAY_WHY = { approval_needed: ['sans ton approbation', 'without your approval'], amount_changed: ['un montant nouveau ou répété est apparu', 'a new or repeated amount appeared'], page_changed: ['la page n’est plus celle préparée', 'the page is no longer the prepared one'], form_changed: ['le formulaire a changé', 'the form changed'], text_unreadable: ['le texte de la page est illisible', 'the page text could not be read'], card_changed: ['la carte a été modifiée', 'the card was edited'], card_expired: ['la carte est expirée', 'the card is expired'], expired: ['la demande a expiré', 'the request expired'], replaced: ['une demande plus récente l’a remplacée', 'a newer request replaced it'], cancelled: ['la demande a été annulée', 'the request was cancelled'], origin_changed: ['la page a changé de site', 'the page changed website'], cvv_needed: ['le code de sécurité manquait', 'the security code was missing'], no_browser: ['le navigateur n’était pas ouvert', 'the browser was not open'] }

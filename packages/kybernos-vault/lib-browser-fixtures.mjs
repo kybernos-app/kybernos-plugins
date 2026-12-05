@@ -83,7 +83,7 @@ export async function startFixtures (ports = {}) {
       ${cvv ? field('id=cv name=cvc autocomplete=cc-csc') : ''}${submit}</form>`
     const total = (t = '€49.90') => `<h1>Order</h1><p id=lines>Mug <b>€44.90</b> · Delivery <b>€5.00</b></p><p id=total>Total to pay: <b>${t}</b></p>`
     if (u.pathname === '/checkout') return html(page('Checkout', total() + cardForm('/pay-ok') + SPY))
-    if (u.pathname === '/checkout-fr') return html(page('Caisse', '<h1>Commande</h1><p id=total>Total à payer : <b>49,90 €</b></p>' + cardForm('/pay-ok') + SPY))
+    if (u.pathname === '/checkout-fr') return html(page('Caisse', '<h1>Commande</h1><p id=total>Total &agrave; payer : <b>49,90&nbsp;&euro;</b></p>' + cardForm('/pay-ok') + SPY))
     if (u.pathname === '/checkout-nocvv') return html(page('Checkout', total() + cardForm('/pay-ok', { cvv: false }) + SPY))
     if (u.pathname === '/checkout-select') return html(page('Checkout', total() + cardForm('/pay-ok', { exp: 'split' }) + SPY))
     if (u.pathname === '/checkout-stay') return html(page('Checkout', total() + cardForm('/pay-stay') + SPY))
