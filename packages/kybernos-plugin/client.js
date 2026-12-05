@@ -14573,6 +14573,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const wfDataPair = React.useState({ etat: 'init', yml: '', topo: null })
       const wfData = wfDataPair[0]
       const setWfData = wfDataPair[1]
+      const wfEditPair = React.useState(false)
+      const wfEditing = wfEditPair[0]
+      const setWfEditing = wfEditPair[1]
       const wfPickPair = React.useState(null)
       const wfPick = wfPickPair[0]
       const setWfPick = wfPickPair[1]
@@ -14591,6 +14594,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab !== 'Workflow' || kyber === null || kyber === undefined) return undefined
         let vivant = true
         setWfPick(null)
+        setWfEditing(false)
         setWfData({ etat: 'chargement', yml: '', topo: null })
         // Le chemin RÉSOLU (racine-conciente : installée, dépôt, session, atelier)
         // est la même source que l'onglet YAML (`kybers/yaml` sur s.detailPath).
@@ -14845,7 +14849,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           const verif = (topo !== null) ? kbWfTraducteur.valider(topo) : { erreurs: [], avertissements: [] }
           const graphe = (topo !== null && wfData.etat === 'ok') ? kbWfTraducteur.versGraphe(topo) : null
           const carte = (wfPick !== null && topo !== null) ? kbWfTraducteur.traduireEtape(topo, wfPick) : null
+          if (wfEditing === true && topo !== null && wfData.etat === 'ok') {
+            return h('div', { style: card },
+              h(KbWfEditor, {
+                topo: topo, roles: (kyber !== null && Array.isArray(kyber.roles) === true) ? kyber.roles : [], kyberId: kyber.id,
+                onSave: (wf) => host.call('kybers/save', { path: s.detailPath, workflow: wf }),
+                onSaved: () => { setWfEditing(false); setWfRev((n) => n + 1); try { load() } catch (e) { /* reload */ } },
+                onCancel: () => setWfEditing(false)
+              }))
+          }
           return h('div', { style: card },
+            (topo !== null && wfData.etat === 'ok' && typeof s.detailPath === 'string')
+              ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+                h('span', { className: 'kb8-sub', style: { flex: 1 } }, kbe('The steps this team works through, read from its team file.', 'Les étapes par lesquelles passe cette équipe, lues dans son fichier.')),
+                h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-edit-open', onClick: () => setWfEditing(true) }, Icon('pencil', 14), ' ' + kbe('Edit the steps', 'Modifier les étapes')))
+              : null,
             (wfData.etat === 'chargement' || wfData.etat === 'init') ? h('span', { className: 'kb8-sub' }, kbe('Reading the team file…')) : null,
             (wfData.etat === 'vide') ? h('span', { className: 'kb8-sub' }, kbt('ui.noyaml')) : null,
             (wfData.etat === 'vide' && wfData.err) ? h('div', { className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '12px', wordBreak: 'break-all' } }, String(wfData.err)) : null,
@@ -21378,6 +21396,134 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       h('rect', { className: 'nd', x: 4, y: 4.5, width: 13, height: 9, rx: 2.5 }),
       h('rect', { className: 'nd', x: 30, y: 15.5, width: 13, height: 9, rx: 2.5 }),
       h('path', { className: 'wr', d: s.wire === 'bez' ? 'M17 9 C26 9 21 20 30 20' : 'M17 9 H23 V20 H30', fill: 'none', strokeDasharray: s.dash }))
+    // ── The editor of a team's workflow ──────────────────────────────────────
+    // The Workflow section reads the team file; this draws the same graph from a DRAFT the person changes: the shape, the steps (who
+    // works in each, how, what it receives, whether it refutes), steps added, renamed, moved or removed. The plain-language reading and the
+    // engine's own check (kbWfTraducteur.valider) follow every change; "Save" sends the draft to `kybers/save`, which patches only
+    // `topology:` and `stages:` in kyber.yml (kyber-workflow.mjs: comments and other keys stay) and keeps a backup. Nothing here adds a
+    // key the engine does not read: several workflows per team, triggers and approval gates are not in the team file's format.
+    const KB_WF_SHAPES = [
+      ['pipeline', 'Pipeline', 'Pipeline'], ['pool', 'Pool', 'Pool'], ['adversarial', 'Adversarial', 'Contradictoire'],
+      ['mapreduce', 'Map-reduce', 'Map-reduce'], ['loop', 'Loop', 'Boucle']
+    ]
+    const KB_WF_MODE_WORDS = [['once', 'Once', 'Une fois'], ['forEach', 'Per item', 'Par élément'], ['untilConverged', 'Until agreement', 'Jusqu’à accord']]
+    const kbWfSlug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    const KbWfEditor = (props) => {
+      const roles = (Array.isArray(props.roles) ? props.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string')
+      const roleIds = roles.map((r) => r.id)
+      const init = () => ({
+        topology: typeof props.topo.topology === 'string' ? props.topo.topology : 'pipeline',
+        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true }))
+      })
+      const draftPair = React.useState(init)
+      const draft = draftPair[0]
+      const setDraft = draftPair[1]
+      const pickPair = React.useState(null)
+      const pick = pickPair[0]
+      const setPick = pickPair[1]
+      const savePair = React.useState(null)
+      const save = savePair[0]
+      const setSave = savePair[1]
+      const idText = React.useState('')
+      const topo = { topology: draft.topology, stages: draft.stages, roles: roleIds }
+      const check = kbWfTraducteur.valider(topo)
+      const noModel = []
+      for (const st of draft.stages) {
+        for (const rid of st.roles) {
+          const r = roles.find((x) => x.id === rid)
+          if (r !== undefined && (typeof r.model !== 'string' || r.model === '')) noModel.push(kbe('“{step}”: {role} has no model, this step will fail.', '« {step} » : {role} n’a pas de modèle, cette étape échouera.').replace('{step}', st.id).replace('{role}', rid))
+        }
+      }
+      const dirty = JSON.stringify(init()) !== JSON.stringify(draft)
+      const setStage = (id, patch) => setDraft((d) => Object.assign({}, d, { stages: d.stages.map((s) => (s.id === id ? Object.assign({}, s, patch) : s)) }))
+      const flip = (list, v) => (list.indexOf(v) >= 0 ? list.filter((x) => x !== v) : list.concat([v]))
+      const st = draft.stages.find((s) => s.id === pick) || null
+      const idx = st !== null ? draft.stages.indexOf(st) : -1
+      const rename = (oldId, raw) => {
+        const nid = kbWfSlug(raw)
+        idText[1](raw)
+        if (nid === '' || nid === oldId || draft.stages.some((s) => s.id === nid)) return
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.map((s) => Object.assign({}, s, { id: s.id === oldId ? nid : s.id, inputs: s.inputs.map((i) => (i === oldId ? nid : i)) })) }))
+        setPick(nid)
+      }
+      const add = () => {
+        let n = draft.stages.length + 1
+        while (draft.stages.some((s) => s.id === 'step-' + String(n))) n += 1
+        const id = 'step-' + String(n)
+        const last = draft.stages.length > 0 ? draft.stages[draft.stages.length - 1].id : null
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.concat([{ id: id, roles: roleIds.length > 0 ? [roleIds[0]] : [], mode: 'once', inputs: last !== null ? [last] : [], maxRounds: null, adversarial: false }]) }))
+        setPick(id)
+        idText[1](id)
+      }
+      const remove = (id) => {
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.filter((s) => s.id !== id).map((s) => Object.assign({}, s, { inputs: s.inputs.filter((i) => i !== id) })) }))
+        setPick(null)
+      }
+      const move = (id, by) => setDraft((d) => {
+        const a = d.stages.slice()
+        const i = a.findIndex((s) => s.id === id)
+        const j = i + by
+        if (i < 0 || j < 0 || j >= a.length) return d
+        const t = a[i]; a[i] = a[j]; a[j] = t
+        return Object.assign({}, d, { stages: a })
+      })
+      const doSave = async () => {
+        if (check.erreurs.length > 0 || dirty !== true) return
+        setSave({ state: 'saving' })
+        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial }))
+        let res = null
+        try { res = await props.onSave({ topology: draft.topology, stages: stages }) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
+        if (res !== null && res !== undefined && res.ok === true) { setSave({ state: 'ok', backup: res.backup }); props.onSaved() }
+        else setSave({ state: 'err', error: (res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('write refused', 'écriture refusée') })
+      }
+      const graphe = kbWfTraducteur.versGraphe(topo)
+      const seg = (items, cur, onPick, kb) => h('div', { className: 'kb8-wfe-seg', role: 'group' }, items.map((x) => h('button', { type: 'button', key: x[0], className: cur === x[0] ? 'on' : '', 'aria-pressed': String(cur === x[0]), 'data-kb': kb, 'data-v': x[0], onClick: () => onPick(x[0]) }, kbe(x[1], x[2]))))
+      const row = (label, body) => h('div', { className: 'kb8-wfe-row' }, h('span', { className: 'kb8-wfe-k' }, label), h('div', { className: 'kb8-wfe-v' }, body))
+      const form = st === null
+        ? h('p', { className: 'kb8-sub' }, kbe('Click a step in the graph to change it, or add one.', 'Clique une étape du graphe pour la changer, ou ajoutes-en une.'))
+        : h('div', { className: 'kb8-wfe-form', 'data-kb': 'team-wf-step', 'data-step': st.id },
+          h('div', { className: 'kb8-wfe-head' },
+            h('strong', null, kbe('Step {n}', 'Étape {n}').replace('{n}', String(idx + 1))),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'kb8-chip', disabled: idx <= 0, 'aria-label': kbe('Move up', 'Monter'), onClick: () => move(st.id, -1) }, '↑'),
+            h('button', { type: 'button', className: 'kb8-chip', disabled: idx >= draft.stages.length - 1, 'aria-label': kbe('Move down', 'Descendre'), onClick: () => move(st.id, 1) }, '↓'),
+            h('button', { type: 'button', className: 'kb8-chip', 'aria-label': kbe('Close', 'Fermer'), onClick: () => setPick(null) }, Icon('x', 14))),
+          row(kbe('Name', 'Nom'), h('input', { className: 'kb8-wfe-in', 'data-kb': 'team-wf-step-id', value: idText[0] !== '' && kbWfSlug(idText[0]) === st.id ? idText[0] : st.id, onChange: (e) => rename(st.id, e.target.value), 'aria-label': kbe('Step name', 'Nom de l’étape') })),
+          row(kbe('Roles', 'Rôles'), h('div', { className: 'kb8-chips' }, roleIds.map((r) => h('button', { type: 'button', key: r, className: 'kb8-chip' + (st.roles.indexOf(r) >= 0 ? ' on' : ''), 'aria-pressed': String(st.roles.indexOf(r) >= 0), 'data-kb': 'team-wf-role', 'data-role': r, onClick: () => setStage(st.id, { roles: flip(st.roles, r) }) }, r)))),
+          row(kbe('How', 'Comment'), seg(KB_WF_MODE_WORDS, st.mode, (m) => setStage(st.id, { mode: m, maxRounds: m === 'untilConverged' ? (st.maxRounds || 3) : null }), 'team-wf-mode')),
+          (st.mode === 'untilConverged' ? row(kbe('At most', 'Au plus'), h('span', { className: 'kb8-wfe-inl' }, h('input', { className: 'kb8-wfe-in kb8-wfe-num', type: 'number', min: 1, max: 50, value: st.maxRounds === null ? '' : String(st.maxRounds), 'data-kb': 'team-wf-rounds', onChange: (e) => { const n = parseInt(e.target.value, 10); setStage(st.id, { maxRounds: Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : null }) } }), h('span', { className: 'kb8-sub' }, kbe('rounds', 'tours')))) : null),
+          (draft.stages.length > 1 ? row(kbe('Receives', 'Reçoit'), h('div', { className: 'kb8-chips' }, draft.stages.filter((p) => p.id !== st.id).map((p) => h('button', { type: 'button', key: p.id, className: 'kb8-chip' + (st.inputs.indexOf(p.id) >= 0 ? ' on' : ''), 'aria-pressed': String(st.inputs.indexOf(p.id) >= 0), 'data-kb': 'team-wf-input', 'data-input': p.id, onClick: () => setStage(st.id, { inputs: flip(st.inputs, p.id) }) }, p.id)))) : null),
+          row(kbe('Refutes', 'Réfute'), h('label', { className: 'kb8-wfe-inl' }, h('input', { type: 'checkbox', checked: st.adversarial, 'data-kb': 'team-wf-adv', onChange: (e) => setStage(st.id, { adversarial: e.target.checked }) }), h('span', { className: 'kb8-sub' }, kbe('This step tries to break what the step it receives produced.', 'Cette étape cherche à casser ce qu’a produit l’étape qu’elle reçoit.')))),
+          h('div', { className: 'kb8-wfe-foot' }, h('button', { type: 'button', className: 'kb8-chip kb8-wfe-del', 'data-kb': 'team-wf-remove', onClick: () => remove(st.id) }, Icon('trash', 14), ' ' + kbe('Remove step', 'Retirer l’étape'))))
+      const issues = check.erreurs.map((x) => ['bad', x]).concat(noModel.map((x) => ['bad', x]), check.avertissements.map((x) => ['warn', x]))
+      return h('div', { className: 'kb8-wfe', 'data-kb': 'team-wf-editor' },
+        h('div', { className: 'kb8-wfe-bar' },
+          h('span', { className: 'kb8-wfe-k' }, kbe('Shape', 'Forme')),
+          seg(KB_WF_SHAPES, draft.topology, (t) => setDraft((d) => Object.assign({}, d, { topology: t })), 'team-wf-shape'),
+          h('span', { style: { flex: 1 } }),
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-add', onClick: add }, Icon('plus', 14), ' ' + kbe('Add a step', 'Ajouter une étape'))),
+        h(KbFlowCanvas, {
+          nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })),
+          selId: pick, onSelect: (id) => { const v = String(id); setPick(pick === v ? null : v); idText[1]('') },
+          storeKey: 'team.' + String(props.kyberId), fitHeight: 420 }),
+        h('div', { className: 'kb8-wfe-cols' },
+          h('div', null, form),
+          h('div', { className: 'kb8-wfe-side' },
+            h('span', { className: 'kb8-parent' }, kbe('To check', 'À vérifier')),
+            (issues.length === 0
+              ? h('div', { className: 'kb8-wfe-lint ok' }, Icon('check', 14), h('span', null, kbe('Nothing to report.', 'Rien à signaler.')))
+              : issues.map((x, i) => h('div', { key: i, className: 'kb8-wfe-lint ' + x[0] }, Icon('triangleAlert', 14), h('span', null, x[1])))),
+            h('span', { className: 'kb8-parent' }, kbe('In plain words', 'En clair')),
+            h('pre', { className: 'kb8-wfe-read' }, kbWfTraducteur.traduire(topo)))),
+        h('div', { className: 'kb8-wfe-actions' },
+          h('span', { className: 'kb8-sub' },
+            save !== null && save.state === 'err' ? h('span', { className: 'kb8-wfe-err' }, '✗ ' + save.error)
+              : kbe('Saving changes only the shape and the steps in the team file; a backup is kept.', 'Enregistrer ne change que la forme et les étapes du fichier de l’équipe ; une copie est gardée.')),
+          h('span', { style: { flex: 1 } }),
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-cancel', onClick: props.onCancel }, kbe('Cancel', 'Annuler')),
+          h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'team-wf-save', disabled: dirty !== true || check.erreurs.length > 0 || (save !== null && save.state === 'saving'), onClick: doSave },
+            save !== null && save.state === 'saving' ? kbe('Saving…', 'Enregistrement…') : kbe('Save', 'Enregistrer'))))
+    }
     // props: nodes [{ id, trg, kind, icon, title, kindLabel, sub, chips[], st, desc, cells[[label, value]], tip }], links [{ from, to, label, tone }],
     // selId, onSelect(id), storeKey (what the arrangement is kept under), height (CSS), extra (more buttons, after the style button).
     const KbFlowCanvas = (props) => {
@@ -37574,6 +37720,31 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-te{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
 .kb8-te-pane{min-width:0;display:flex;flex-direction:column;gap:14px}
 .kb8-snav{position:sticky;top:0;display:flex;flex-direction:column;gap:14px;padding:4px 0}
+.kb8-wfe{display:flex;flex-direction:column;gap:12px}
+.kb8-wfe-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kb8-wfe-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;overflow:hidden}
+.kb8-wfe-seg button{border:0;background:none;color:var(--dsw-alias-label-secondary);font-size:12.5px;padding:5px 10px;cursor:pointer;font-family:inherit}
+.kb8-wfe-seg button+button{border-left:1px solid var(--dsw-alias-border-l1)}
+.kb8-wfe-seg button.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-wfe-cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
+.kb8-wfe-form,.kb8-wfe-side{display:flex;flex-direction:column;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px}
+.kb8-wfe-head{display:flex;align-items:center;gap:6px}
+.kb8-wfe-row{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center}
+.kb8-wfe-k{font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
+.kb8-wfe-v{min-width:0}
+.kb8-wfe-in{width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 8px;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;font-family:inherit}
+.kb8-wfe-num{width:72px}
+.kb8-wfe-inl{display:inline-flex;align-items:center;gap:8px}
+.kb8-wfe-foot{display:flex;justify-content:flex-end}
+.kb8-wfe-del{color:var(--dsw-alias-state-error-primary)}
+.kb8-wfe-lint{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.kb8-wfe-lint.bad{color:var(--dsw-alias-state-error-primary)}
+.kb8-wfe-lint.warn{color:var(--dsw-alias-state-warn-primary)}
+.kb8-wfe-lint svg{flex:none;margin-top:2px}
+.kb8-wfe-read{margin:0;white-space:pre-wrap;font-family:var(--dsw-font-markdown-code-font-family);font-size:12px;color:var(--dsw-alias-label-secondary);max-height:260px;overflow:auto}
+.kb8-wfe-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kb8-wfe-err{color:var(--dsw-alias-state-error-primary)}
+@media (max-width:760px){.kb8-wfe-cols{grid-template-columns:minmax(0,1fr)}.kb8-wfe-row{grid-template-columns:minmax(0,1fr);gap:4px}}
 .kb8-snav-g{display:flex;flex-direction:column;gap:2px}
 .kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
 .kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
