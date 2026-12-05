@@ -144,6 +144,25 @@ window.__ModuleLoader__.load({
         waDown: ['Le numéro WhatsApp n’est pas joignable pour l’instant : réessaie dans quelques minutes.', 'The WhatsApp number is not reachable right now: try again in a few minutes.'],
         waCodeIntro: ['Dans WhatsApp, écris au +{number} :', 'In WhatsApp, write to +{number}:'],
         imMac: ['Réservé aux Mac', 'Mac only'],
+        // The person's own Telegram bot, answered by THIS computer (host: local-telegram.mjs): no account, no server, while the computer is on and Kybernos open.
+        ownName: ['Ton bot Telegram, sur cet ordinateur', 'Your Telegram bot, on this computer'],
+        ownOff: ['Sans compte ni serveur. Répond tant que cet ordinateur est allumé.', 'No account, no server. Answers while this computer is on.'],
+        ownStarting: ['Connexion à Telegram…', 'Connecting to Telegram…'],
+        ownWaiting: ['Écris /start à @{bot} dans Telegram : il ne répondra qu’à toi.', 'Write /start to @{bot} in Telegram: it will answer only you.'],
+        ownReady: ['@{bot} répond à {owner} tant que cet ordinateur est allumé.', '@{bot} answers {owner} while this computer is on.'],
+        ownYou: ['toi', 'you'],
+        ownRefused: ['Telegram refuse ce jeton. Crée-en un nouveau chez @BotFather.', 'Telegram refuses this token. Make a new one with @BotFather.'],
+        ownNet: ['Telegram ne répond pas pour l’instant. Nouvel essai bientôt.', 'Telegram is not answering right now. Trying again soon.'],
+        ownConflict: ['Un autre programme lit déjà ce bot. Arrête-le, ou crée un autre bot.', 'Another program already reads this bot. Stop it, or make another bot.'],
+        ownS1: ['Dans Telegram, écris à @BotFather et crée un bot avec /newbot.', 'In Telegram, write to @BotFather and make a bot with /newbot.'],
+        ownS2: ['Colle ici le jeton qu’il te donne.', 'Paste here the token it gives you.'],
+        ownS3: ['Écris /start à ton bot : il ne répondra qu’à toi.', 'Write /start to your bot: it will answer only you.'],
+        ownPh: ['Jeton du bot, par exemple 123456789:AA…', 'Bot token, for example 123456789:AA…'],
+        ownLink: ['Relier', 'Link'],
+        ownKeep: ['Le jeton reste sur cet ordinateur, lisible par toi seul. {NAME} te demande ton accord sur cet écran avant d’agir.', 'The token stays on this computer, readable by you alone. {NAME} asks for your OK on this screen before it acts.'],
+        ownBad: ['Ce n’est pas un jeton de bot : il ressemble à 123456789:AA… suivi de 35 caractères.', 'This is not a bot token: it looks like 123456789:AA… followed by 35 characters.'],
+        ownErr: ['Le bot n’a pas pu être relié. Réessaie.', 'The bot could not be linked. Try again.'],
+        ownForgetQ: ['Déconnecter ce bot ? Le jeton est effacé de cet ordinateur.', 'Disconnect this bot? The token is erased from this computer.'],
         // computer
         compH: ['Ordinateur de {NAME}', '{NAME}’s computer'], compLead: ['La machine sur laquelle {NAME} travaille.', 'The machine {NAME} works on.'],
         // « This computer » is the machine that runs Kybernos: a choice that needs no server and no account.
@@ -582,6 +601,80 @@ window.__ModuleLoader__.load({
         const on = w.state === 'linked' || state.wa.starting || pairLive('whatsapp')
         return h(ChanRow, { key: 'whatsapp', kb: 'kybernos-kyber-chan-whatsapp', stateKey: row.key, mark: BRAND.whatsapp(20), name: 'WhatsApp', sub: L('beta') + ' · ' + row.sub, warn: row.warn === true,
           right: h(Switch, { on, disabled: w.state === 'off' || w.state === 'closed', label: 'WhatsApp', kb: 'kybernos-kyber-whatsapp-switch', onClick: whatsappSwitch }) })
+      }
+
+      /**
+       * The person's own Telegram bot, answered by THIS computer (no account, no server): its row and, while it is being linked, the panel with the three steps and the token field.
+       * It reads and writes `/kybernos-kyber/local/telegram` (this bundle's host); the token goes in once and never comes back to the page.
+       */
+      const OWN_ROUTE = '/kybernos-kyber/local/telegram'
+      const OWN_TOKEN = /^[0-9]{5,12}:[A-Za-z0-9_-]{30,50}$/
+      /** A POST whose refusal says why (the shared postJson keeps only « unreachable »). */
+      const ownPost = async (body) => {
+        try {
+          const r = await fetch(OWN_ROUTE, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          const j = await r.json().catch(() => null)
+          return j !== null && typeof j === 'object' ? j : { ok: false, error: 'unreachable' }
+        } catch (e) { return { ok: false, error: 'unreachable' } }
+      }
+      const OwnBot = () => {
+        const [st, setSt] = React.useState(null)
+        const [open, setOpen] = React.useState(false)
+        const [confirm, setConfirm] = React.useState(false)
+        const [token, setToken] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const [err, setErr] = React.useState('')
+        const read = async () => { const j = await readJson(OWN_ROUTE); if (j !== null && j.ok === true) setSt(j) }
+        React.useEffect(() => {
+          void read()
+          // Quicker while the bot is coming up or waits for its owner's /start: the row then says it as soon as it happens.
+          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void read() }, 5000)
+          return () => clearInterval(id)
+        }, [])
+        if (st === null) return null
+        const on = st.state !== 'off'
+        const bot = typeof st.bot === 'string' && st.bot !== '' ? st.bot : '…'
+        const sub = !on ? L('ownOff')
+          : st.state === 'starting' ? L('ownStarting')
+            : st.state === 'waiting_owner' ? L('ownWaiting', { bot })
+              : st.state === 'ready' ? L('ownReady', { bot, owner: typeof st.owner === 'string' && st.owner !== '' ? st.owner : L('ownYou') })
+                : L(st.error === 'token_refused' ? 'ownRefused' : st.error === 'conflict' ? 'ownConflict' : 'ownNet')
+        const link = async () => {
+          const t = token.trim()
+          if (!OWN_TOKEN.test(t)) { setErr('ownBad'); return }
+          setBusy(true)
+          setErr('')
+          const j = await ownPost({ token: t })
+          setBusy(false)
+          if (j !== null && j.ok === true) { setSt(j); setToken(''); setOpen(false); return }
+          setErr(j !== null && j.error === 'token_refused' ? 'ownRefused' : j !== null && j.error === 'bad_token' ? 'ownBad' : 'ownErr')
+        }
+        const forget = async () => {
+          setBusy(true)
+          const j = await ownPost({ off: true })
+          setBusy(false)
+          setConfirm(false)
+          if (j !== null && j.ok === true) setSt(j)
+          else void read()
+        }
+        const row = h(ChanRow, { key: 'own', kb: 'kybernos-kyber-own-row', stateKey: on ? st.state : (open ? 'linking' : 'off'), mark: BRAND.telegram(20), name: L('ownName'), sub, warn: st.state === 'error',
+          right: h(Switch, { on: on || open, disabled: busy, label: L('ownName'), kb: 'kybernos-kyber-own-switch', onClick: () => { if (on) setConfirm(!confirm); else { setOpen(!open); setErr('') } } }) })
+        const panel = !on && open
+          ? h('section', { key: 'own-panel', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-own-panel', 'data-state': 'linking' },
+            h('ol', { className: 'kbky-steps' }, h('li', null, L('ownS1')), h('li', null, L('ownS2')), h('li', null, L('ownS3'))),
+            h('form', { className: 'kbky-ownform', onSubmit: (e) => { e.preventDefault(); void link() } },
+              h('input', { className: 'kbky-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token, placeholder: L('ownPh'), 'aria-label': L('ownPh'), 'data-kb': 'kybernos-kyber-own-token', onChange: (e) => { setToken(e.target.value); setErr('') } }),
+              h(Btn, { kb: 'kybernos-kyber-own-link', primary: true, disabled: busy || token.trim() === '', onClick: () => { void link() } }, L('ownLink'))),
+            err !== '' ? h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(err)) : null,
+            h('p', { className: 'kbky-note' }, L('ownKeep')))
+          : on && confirm
+            ? h('section', { key: 'own-confirm', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-own-confirm', 'data-state': 'confirm' },
+              h('p', { className: 'kbky-line' }, L('ownForgetQ')),
+              h('div', { className: 'kbky-actions' },
+                h(Btn, { kb: 'kybernos-kyber-own-forget', danger: true, disabled: busy, onClick: () => { void forget() } }, L('unlinkBtn')),
+                h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
+            : null
+        return h(React.Fragment, null, row, panel)
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1052,7 +1145,12 @@ window.__ModuleLoader__.load({
           h('b', null, L('neverK')), h('span', null, L('msgNever')))
         if (v === null) return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note' }, L('loading')))
         // No account or no readable server: the doors cannot be shown, and « this computer » still can (it needs neither).
-        if (v.kind !== 'ok') return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)), h(ComputerBlock, { view: v }), doesNever)
+        // Except the person's own bot, which needs neither either.
+        if (v.kind !== 'ok') {
+          return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
+            h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' }, h('h3', { className: 'kbky-glabel' }, L('msgH')), h('div', { className: 'kbky-chlist kbky-collist' }, h(OwnBot))),
+            h(ComputerBlock, { view: v }), doesNever)
+        }
         return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' },
           head,
           h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' },
@@ -1062,6 +1160,7 @@ window.__ModuleLoader__.load({
               h(TelegramPanel, { view: v }),
               whatsappChanRow(v),
               h(ChannelPanel, { view: v, channel: 'whatsapp' }),
+              h(OwnBot),
               later('wechat', 'WeChat', L('soon')),
               later('imessage', 'iMessage', L('soon') + ' · ' + L('imMac')))),
           h(ComputerBlock, { view: v }),
@@ -1120,6 +1219,9 @@ window.__ModuleLoader__.load({
         '.kbky-warn{margin:0;color:var(--dsw-alias-state-warn-label,#a8530a)}',
         '.kbky-err{margin:0;color:var(--dsw-alias-state-error-primary,#b91c1c)}',
         '.kbky-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+        '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
+        '.kbky-input{flex:1 1 220px;min-width:0;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent);color:inherit;font:inherit}',
+        '.kbky-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#d8323c);outline-offset:1px}',
         '.kbky-btn{display:inline-flex;align-items:center;gap:8px;min-height:34px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:9px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit;text-decoration:none;background:var(--dsw-alias-bg-base,rgba(127,127,127,.1))}',
         '.kbky-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.22))}',
         '.kbky-btn.pri{background:var(--dsw-alias-button-primary-fill,#0f1115);border-color:var(--dsw-alias-button-primary-fill,#0f1115);color:var(--dsw-alias-label-primary-foreground,#fff);font-weight:600}',
