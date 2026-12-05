@@ -8,6 +8,8 @@ import { fetchAssetEvents } from './assets-tools.mjs'
 
 export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Customer'])
 export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'task', 'note'])
+// An agent's id on an activity: 'kaby' or a team's id (the shape the AI Agent Teams seam lists).
+export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 export const CRM_CHUNK_NAME = 'kybernos:crm'
 export const CRM_CHUNK_ORDER = 142
 export const CRM_PROMPT = [
@@ -152,6 +154,14 @@ function normalizeActivity (raw, fallbackId) {
     act.recordingUrl = rawRecUrl.trim().slice(0, 500)
   }
   if (raw.unmatched === true) act.unmatched = true
+  // The agent that handled it: 'kaby' (the default agent) or a team's id (AI Agent Teams), and its name as it was then, so the
+  // conversation still reads after the team is renamed or deleted. An id that is not of that shape is left out, never guessed.
+  const agentId = typeof raw.agentId === 'string' ? raw.agentId.trim() : ''
+  if (AGENT_ID_RE.test(agentId)) {
+    act.agentId = agentId
+    const agentName = cleanStr(raw.agentName, 80)
+    if (agentName) act.agentName = agentName
+  }
   return act
 }
 
@@ -1168,6 +1178,7 @@ export function crmToolDefinitions (filePath) {
           type: { type: 'string', enum: ['call', 'sms', 'email', 'task', 'note'], description: 'Only this type.' },
           unhandled: { type: 'boolean', description: 'true: only what the user still has to review (the Inbox). false: only what is handled.' },
           query: { type: 'string', description: 'Optional case-insensitive substring match against subject, body, summary or address.' },
+          agentId: { type: 'string', description: 'Only what this agent handled: kaby, or a team\'s id.' },
           limit: { type: 'number', description: 'How many to return (default 20, at most 100).' }
         }
       },
@@ -1183,6 +1194,7 @@ export function crmToolDefinitions (filePath) {
           (typeof a.companyId !== 'string' || a.companyId === '' || x.companyId === a.companyId.trim()) &&
           (typeof a.type !== 'string' || a.type === '' || x.type === a.type) &&
           (typeof a.unhandled !== 'boolean' || x.unhandled === a.unhandled) &&
+          (typeof a.agentId !== 'string' || a.agentId === '' || x.agentId === a.agentId.trim()) &&
           (!q || [x.subject, x.body, x.summary, x.remoteAddress].join(' ').toLowerCase().includes(q))
         ).sort((x, y) => time(y) - time(x))
         const activities = all.slice(0, limit).map((x) => ({ ...x, body: cut(x.body, 500) }))
@@ -1205,6 +1217,8 @@ export function crmToolDefinitions (filePath) {
           direction: { type: 'string', enum: ['Inbound', 'Outbound', 'Internal'], description: 'Inbound: the contact reached out to us. Outbound: we reached out to them. Internal: a note for the team. Defaults to Internal for a note, Outbound otherwise.' },
           body: { type: 'string', description: 'Activity details or message summary.' },
           summary: { type: 'string', description: 'Optional Kaby summary or draft note.' },
+          agentId: { type: 'string', description: 'The agent that handled it: kaby, or the id of the team that answered (AI Agent Teams). Leave it out when no agent did.' },
+          agentName: { type: 'string', description: 'That agent\'s name, kept so the conversation still reads if the team is renamed or deleted.' },
           unhandled: { type: 'boolean', description: 'true only for an inbound message the user still has to answer or review: it raises the contact\'s needs-action flag and shows in the Inbox. false (the default) for anything already dealt with, notes included.' }
         }
       },

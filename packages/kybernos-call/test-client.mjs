@@ -718,6 +718,21 @@ console.log('kybernos-call: nobody comes to the call')
   ok('an assistant already in the room when we connect is not waited for')
 }
 
+console.log('kybernos-call: a member\'s own face')
+{
+  for (const [face, sent] of [['anam', 'anam'], ['none', 'none'], ['liveavatar', 'liveavatar'], ['simli', null], [42, null]]) {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push({ ok: true, secrets: 'posee', avatar: 'wayne' })
+    e.responses.push({ ok: true, url: 'wss://lk.example.test', token: 'JWT', room: 'room-1', agent: { running: true, dispatched: true } })
+    await t.open({ sessionId: 'session-aaaaaaaa', kyberId: 'team-1', roleId: 'm1', name: 'Alice', mode: 'video', face: face })
+    const body = JSON.parse(e.requests[1].init.body)
+    if (sent === null) assert.equal(Object.prototype.hasOwnProperty.call(body, 'avatarProvider'), false)
+    else assert.equal(body.avatarProvider, sent)
+  }
+  ok('a face the surface chose (none, anam, liveavatar) goes to the host as avatarProvider; anything else is left out and Settings › Calls decides')
+}
+
 console.log('kybernos-call: the panel and the language')
 {
   const draw = (lang, mode) => {
