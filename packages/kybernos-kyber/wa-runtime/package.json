@@ -1,0 +1,10 @@
+{
+  "name": "kybernos-kyber-whatsapp-runtime",
+  "private": true,
+  "description": "What the person's own WhatsApp on this computer needs, installed on their computer when they link it (never shipped with Kybernos): Baileys, an unofficial WhatsApp Web client.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14"
+  }
+}

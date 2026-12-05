@@ -214,7 +214,7 @@ console.log('the host half')
   const routes = []
   const effects = []
   apply({ get: (s) => (s === 'webServer' ? { register: (r) => { routes.push(r); return () => {} } } : undefined), inject () {}, effect: (fn) => { effects.push(fn()) } })
-  ok('apply mounts the one route, behind the browser session (not anonymous)', routes.length === 1 && routes[0].path === LOCAL_ROUTE && routes[0].auth === undefined)
+  ok('apply mounts its two routes (Telegram, WhatsApp), behind the browser session (not anonymous)', routes.length === 2 && routes[0].path === LOCAL_ROUTE && routes[1].path === '/kybernos-kyber/local/whatsapp' && routes.every((r) => r.auth === undefined))
   ok('and stops the bot when the plugin goes', effects.some((e) => typeof e === 'function'))
   const built = buildLocal(() => undefined, { home: () => join(TMP, 'built') })
   ok('with no token, the bot stays off', (built.bot.start(), built.bot.status().state === 'off'))

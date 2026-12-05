@@ -5,6 +5,8 @@
 // The few calls below are the door's (kybernos-door/index.js `sessionsFacade`), kept apart because bundles import nothing from one another.
 import { mkdirSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { answerOf } from './answer.mjs'
+import { chunks } from './local-words.mjs'
 
 export const TURN_SPACE = 'Kaby Telegram'
 export const turnDir = (home) => join(home, 'kybernos', 'kaby-telegram')
@@ -93,4 +95,58 @@ export function turnsFacade (get, { folder, log = () => {} }) {
       },
     }
   }
+}
+
+/** How long a turn may go before the person is told it is long (it keeps going). */
+export const TURN_MAX_MS = 15 * 60 * 1000
+
+/**
+ * One message of the owner, from start to answer, for any of their own bots. `session` keeps the conversation's id (`get()`, `set(id)`); `send(text)` and `typing()` reach the
+ * person; `say(key)` gives the bot's words in their language. The conversation is opened once, then put under « ask first » before EVERY message (a restarted Kybernos forgets
+ * which conversations ask first, and one from outside never runs without asking). A step waiting for a yes is said once, the answer is what was said since this message.
+ */
+export async function runTurn ({ facade, session, send, typing = async () => {}, say, text, sleep, now = Date.now, pollMs = 1000, quietMs = 1500 }) {
+  const f = facade()
+  if (f === null) { await send(say('unavailable')); return }
+  let id = session.get()
+  if (id !== null && !(await f.exists(id))) id = null
+  if (id === null) {
+    id = await f.create()
+    if (id === null) { await send(say('unavailable')); return }
+    session.set(id)
+  }
+  const asking = f.askFirst(id)
+  if (asking.ok !== true) { await send(say('unavailable')); return }
+  let before = 0
+  try { before = (await f.events(id)).length } catch (e) { before = 0 }
+  let queued = false
+  try { queued = await f.prompt(id, text) } catch (e) { queued = false }
+  if (!queued) { await send(say('failed', { why: 'prompt' })); return }
+  const t0 = now()
+  let told = ''
+  let longTold = false
+  let typingAt = 0
+  let seen = false
+  for (;;) {
+    const st = await f.state(id)
+    const waiting = st === null || st.pendingInput.length === 0 ? '' : (st.pendingInput.includes('approval') ? 'approval' : 'question')
+    const busy = st !== null && (st.running || st.queue.length > 0)
+    if (busy || waiting !== '') seen = true
+    if (waiting !== '' && told !== waiting) { told = waiting; await send(say(waiting)) }
+    if (waiting === '') told = ''
+    if (!busy && waiting === '' && (seen || now() - t0 > 5000)) {
+      await sleep(quietMs)
+      const later = await f.state(id)
+      if (later === null || (!later.running && later.queue.length === 0 && later.pendingInput.length === 0)) break
+      continue
+    }
+    if (!longTold && now() - t0 > TURN_MAX_MS) { longTold = true; await send(say('long')) }
+    if (busy && now() - typingAt > 5000) { typingAt = now(); await typing() }
+    await sleep(pollMs)
+  }
+  let events = []
+  try { events = (await f.events(id)).slice(before) } catch (e) { events = [] }
+  const a = answerOf(events)
+  if (a.text === '') { await send(say('failed', { why: a.failure !== '' ? a.failure : 'no_answer' })); return }
+  for (const part of chunks(a.text)) await send(part)
 }
