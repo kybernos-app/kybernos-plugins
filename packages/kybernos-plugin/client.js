@@ -11695,6 +11695,28 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'kbsp-card kbpb-card', ref: cardRef, role: 'dialog', 'aria-label': title, tabIndex: -1, style: styleCarte, 'data-kb': 'publish-card', 'data-view': view, onMouseDown: (e) => e.stopPropagation() }, head, body, foot))
       return kbPortalDe(fiche)
     }
+    // Kaby's own card at the head of AI Agent Teams. Kaby is not a team file: its face, name and settings are those of Settings › Kaby
+    // (kybernos-kaby-customisation, read through `__KB_KABY__` and `__KB_KABY_FACE__`), so the card says only what those hold and opens that page.
+    const kbKabyCardName = () => { const me = kbKabyMe(); return me !== null ? String(me.name) : 'Kaby' }
+    const KbKabyAgentCard = () => {
+      const name = kbKabyCardName()
+      let face = null
+      try {
+        const f = window.__KB_KABY_FACE__
+        if (f !== undefined && f !== null && typeof f.svg === 'function') face = h('span', { className: 'kb8-kaby-face', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: f.svg(document, f.who(), 48).outerHTML } })
+      } catch (e) { face = null }
+      if (face === null) face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-x', 'aria-hidden': 'true' }, Icon('kbBot', 22))
+      const openKaby = () => kbOpenSettingsPage(['kybernos-kaby-customisation'])
+      return h('div', { className: 'kb8-kaby', role: 'button', tabIndex: 0, 'data-kb': 'kaby-agent-card', onClick: openKaby, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKaby() } } },
+        face,
+        h('span', { className: 'kb8-kaby-txt' },
+          h('span', { className: 'kb8-kaby-l1' },
+            h('span', { className: 'kb8-name' }, name),
+            h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
+            h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé'), 'aria-label': kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
+          h('span', { className: 'kb8-cf-sub' }, kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend'))),
+        h('span', { className: 'kb8-kaby-go' }, kbe('Settings', 'Réglages'), Icon('chevronRight', 14)))
+    }
 
 
     const TeamsHub = () => {
@@ -12335,6 +12357,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                     h('div', { className: 'kb8-pills', style: { height: 26, alignItems: 'center' } }, kbBone(64, 22, 'pill'), kbBone(72, 22, 'pill'), kbBone(52, 22, 'pill'))))))))
             : h(React.Fragment, null,
               h('p', { className: 'kb8-sub', 'data-kb': 'kybers-sub' }, kbt('kbui.teams.sub')),
+              // Kaby is the default agent: always first, never deleted, opened like the others (mockup « Agent Teams v5.3 », 2026-12-05).
+              // It hides only behind a search that does not name it or the favourites filter.
+              ((tbTeams[0].fav === true || (q !== '' && kbKabyCardName().toLowerCase().indexOf(q.toLowerCase()) < 0 && 'kaby default assistant'.indexOf(q.toLowerCase()) < 0)) ? null : h(KbKabyAgentCard, null)),
               (shown.length === 0 ? h('div', { className: 'kb9-empty' }, kbt('kbui.no.kyber')) : null),
               // L'en-tete de racine etait un ENFANT de la grille : il occupait
               // donc une cellule, se placait dans un trou de la ligne precedente
@@ -15097,10 +15122,48 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('span', { style: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '10px' } },
             h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
             h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveNow() }, kbt('kbui.save.now')))),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } }, [
-          h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), onClick: () => setTab(t) }, t))),
-        ]),
-        pane)
+        // The sections are a second menu beside the page, grouped as the mockup of 2026-12-05 drew them (« Agent Teams v5 »): what the team is,
+        // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
+        h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
+          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
+            kbTeamSections(TABS).map((g) => h('div', { key: g.label, className: 'kb8-snav-g' },
+              h('span', { className: 'kb8-snav-h' }, g.label),
+              g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
+                Icon(kbTeamSectionIcon(t), 15), h('span', null, t)))))),
+          h('div', { className: 'kb8-te-pane' }, pane)))
+    }
+    // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
+    const kbTeamSectionIcon = (t) => {
+      if (t === 'Identity') return 'idBadge'
+      if (t === 'Roles') return 'users'
+      if (t === 'Workflow') return 'waypoints'
+      if (t === 'Settings') return 'settings'
+      if (t === 'Danger Zone') return 'triangleAlert'
+      if (t === kbt('kbui.skills')) return 'sparkles'
+      if (t === kbt('kbui.connecteurs')) return 'plug'
+      if (t === kbt('kbui.insight')) return 'chart'
+      if (t === kbt('kbui.quality')) return 'target'
+      if (t === kbt('kbw.tab')) return 'messageCircle'
+      return 'more'
+    }
+    const kbTeamSections = (tabs) => {
+      const groups = [
+        [kbe('Team', 'Équipe'), ['Identity', 'Roles', 'Workflow']],
+        [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
+        [kbe('Channels', 'Canaux'), [kbt('kbw.tab')]],
+        [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
+        [kbe('Settings', 'Réglages'), ['Settings', 'Danger Zone']],
+      ]
+      const placed = []
+      const out = []
+      for (const g of groups) {
+        const mine = g[1].filter((t) => tabs.indexOf(t) >= 0 && placed.indexOf(t) < 0)
+        for (const t of mine) placed.push(t)
+        if (mine.length > 0) out.push({ label: g[0], tabs: mine })
+      }
+      const rest = tabs.filter((t) => placed.indexOf(t) < 0)
+      if (rest.length > 0) out.push({ label: kbe('More', 'Plus'), tabs: rest })
+      return out
     }
     // ── onglet Skills de la fiche AI Team ─────────────────────────────────
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
@@ -37233,6 +37296,28 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-newmenu-item.soon:hover{background:transparent}
 .kb8-soon{margin-left:auto;flex:0 0 auto;font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.06em;border-radius:999px;padding:3px 8px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
 .kb8-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.kb8-kaby{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-1));cursor:pointer;margin-bottom:14px}
+.kb8-kaby:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1))}
+.kb8-kaby:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kb8-kaby-face{flex:none;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
+.kb8-kaby-face svg{width:48px;height:48px}
+.kb8-kaby-face-x{background:var(--dsw-alias-brand-primary);color:#fff}
+.kb8-kaby-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.kb8-kaby-l1{display:flex;align-items:center;gap:8px;min-width:0}
+.kb8-kaby-chip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+.kb8-kaby-lock{display:inline-flex;color:var(--dsw-alias-label-tertiary)}
+.kb8-kaby-go{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--dsw-alias-label-secondary);flex:none}
+@media (max-width: 760px){.kb8-kaby-go{font-size:0}}
+.kb8-te{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.kb8-te-pane{min-width:0;display:flex;flex-direction:column;gap:14px}
+.kb8-snav{position:sticky;top:0;display:flex;flex-direction:column;gap:14px;padding:4px 0}
+.kb8-snav-g{display:flex;flex-direction:column;gap:2px}
+.kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
+.kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb8-snav-i:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kb8-snav-i.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-snav-i:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+@media (max-width: 760px){.kb8-te{grid-template-columns:minmax(0,1fr);gap:12px}.kb8-snav{position:static;flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:none}.kb8-snav-g{flex-direction:row;gap:4px}.kb8-snav-h{display:none}.kb8-snav-i{width:auto;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1)}}
 .kb8-tab{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:13.5px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .kb8-tab.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .kb8-iconpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:8px}
