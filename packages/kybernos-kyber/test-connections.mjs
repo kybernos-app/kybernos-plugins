@@ -81,6 +81,9 @@ console.log('several bots and numbers side by side')
   ok('two numbers linked at once share one install of WhatsApp', installs === 1 && kids.length === 2, String(installs))
   ok('each number has its own keys, the client is shared', kids[0].args[2] !== kids[1].args[2] && kids[0].args[1] === kids[1].args[1])
   ok('Agent Team can say who answers', conns.setAgent('tg-n2', 'support').ok && conns.status('tg-n2').agent === 'support' && conns.status('tg-n1').agent === 'kaby')
+  globalThis[Symbol.for('kybernos.agentTeams')] = { version: 1, list: () => [{ id: 'support', name: 'Équipe support' }] }
+  ok('the page gets the agent\'s name from Agent Team when it has one', conns.status('tg-n2').agentName === 'Équipe support' && conns.status('tg-n1').agentName === undefined)
+  delete globalThis[Symbol.for('kybernos.agentTeams')]
   ok('a bad agent name or connection is refused', conns.setAgent('tg-n2', '../x').ok === false && conns.setAgent('tg-zz', 'kaby').ok === false)
   const before = folderOf(home, 'tg-n1')
   await conns.remove('tg-n1')

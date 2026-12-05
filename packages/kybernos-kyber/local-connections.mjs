@@ -19,6 +19,16 @@ export const AGENT_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 export const DEFAULT_AGENT = 'kaby'
 const MAX = 20
 export const SEAM = Symbol.for('kybernos.connect')
+/** Agent Team's own seam (another bundle): the agents' names, for the page to say who answers. Absent, the agent's id is said. */
+const TEAMS = Symbol.for('kybernos.agentTeams')
+const teamName = (agent) => {
+  try {
+    const t = globalThis[TEAMS]
+    if (t === null || t === undefined || typeof t.list !== 'function') return ''
+    const a = t.list().find((x) => x !== null && typeof x === 'object' && x.id === agent)
+    return a !== undefined && typeof a.name === 'string' ? a.name.slice(0, 64) : ''
+  } catch (e) { return '' }
+}
 
 const listFile = (home) => join(connectDir(home), 'connections.json')
 /** A connection's folder: kaby-connect itself for the first two (made before the list), kaby-connect/c/<id> for the others. */
@@ -85,7 +95,8 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
   const find = (id) => list().find((c) => c.id === id) ?? null
   const status = (c) => {
     const r = runner(c)
-    return { id: c.id, kind: c.kind, agent: c.agent, ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()) }
+    const agentName = c.agent === DEFAULT_AGENT ? '' : teamName(c.agent)
+    return { id: c.id, kind: c.kind, agent: c.agent, ...(agentName !== '' ? { agentName } : {}), ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()) }
   }
   const api = {
     list,
