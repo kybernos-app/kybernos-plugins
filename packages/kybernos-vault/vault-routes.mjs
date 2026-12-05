@@ -40,7 +40,7 @@ const HTTP = {
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
   no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
-  unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409,
+  unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
 const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
