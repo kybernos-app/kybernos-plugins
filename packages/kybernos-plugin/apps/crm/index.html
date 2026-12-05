@@ -210,6 +210,9 @@ a:hover { text-decoration: underline; }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
 
+.tl-agent { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-3); }
+.agent-bar { align-items: center; gap: 10px; }
+.agent-bar-l { font-size: 12px; color: var(--ink-3); flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
@@ -924,6 +927,7 @@ body { font-size: 15px; overflow: hidden; }
     companyFilter: 'All',
     activitySearch: '',
     activityFilter: 'All',
+    activityAgent: 'All', // 'All', 'none' (no agent named) or an agent's id: 'kaby' or a team's
     inboxSearch: '',
     inboxFilter: 'All',
     expandedTranscripts: new Set(),
@@ -1592,6 +1596,19 @@ body { font-size: 15px; overflow: hidden; }
     return '';
   }
 
+  // The agent an activity names (Kaby or a team of AI Agent Teams), by its name as it was then.
+  function agentLabel(a) {
+    if (!a || !a.agentId) return '';
+    if (a.agentName) return a.agentName;
+    return a.agentId === 'kaby' ? 'Kaby' : a.agentId;
+  }
+  // Every agent named on the timeline, newest name first, Kaby first.
+  function agentsOnTimeline() {
+    const seen = new Map();
+    for (const a of db.activities) { if (a.agentId && !seen.has(a.agentId)) seen.set(a.agentId, agentLabel(a)); }
+    return Array.from(seen.entries()).sort((x, y) => (x[0] === 'kaby' ? -1 : y[0] === 'kaby' ? 1 : x[1].localeCompare(y[1])));
+  }
+
   function renderTimelineItems(items, opts) {
     const showActions = Boolean(opts && opts.showActions);
     // On a contact's own record the person and the company are already the page: they are not repeated on every event.
@@ -1617,6 +1634,7 @@ body { font-size: 15px; overflow: hidden; }
               ${ct && !hideContact ? `<a href="#" data-open-contact="${esc(ct.id)}" style="font-weight:600">${esc(ct.name)}</a>` : ''}
               ${co && !hideCompany ? `<span style="color:var(--ink-3);font-size:12px">· ${esc(co.name)}</span>` : ''}
               ${isUnmatched ? '<span class="badge unmatched">Unmatched</span>' : ''}
+              ${a.agentId ? `<span class="tl-agent" title="The agent that handled it">${ic('users', 'sm')}${esc(agentLabel(a))}</span>` : ''}
             </div>
             <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
           </div>
@@ -1648,7 +1666,11 @@ body { font-size: 15px; overflow: hidden; }
     const liveCount = db.activities.filter((a) => a.source === 'asset_event').length;
     const unmatchedCount = db.activities.filter((a) => a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId)).length;
 
+    const agents = agentsOnTimeline();
+    if (ui.activityAgent !== 'All' && ui.activityAgent !== 'none' && !agents.some((x) => x[0] === ui.activityAgent)) ui.activityAgent = 'All';
     const items = db.activities.filter((a) => {
+      if (ui.activityAgent === 'none' && a.agentId) return false;
+      if (ui.activityAgent !== 'All' && ui.activityAgent !== 'none' && a.agentId !== ui.activityAgent) return false;
       if (ui.activityFilter === 'unmatched') {
         if (!(a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId))) return false;
       } else if (ui.activityFilter !== 'All' && a.type !== ui.activityFilter) {
@@ -1669,6 +1691,13 @@ body { font-size: 15px; overflow: hidden; }
           ${filters.map((f) => `<button type="button" class="chip ${ui.activityFilter === f.id ? 'active' : ''}" data-afilter="${esc(f.id)}">${f.label}${f.id === 'unmatched' && unmatchedCount > 0 ? ' (' + unmatchedCount + ')' : ''}</button>`).join('')}
         </div>
       </div>
+      ${agents.length ? `
+      <div class="toolbar agent-bar">
+        <span class="agent-bar-l">Agent</span>
+        <div class="chips">
+          ${[['All', 'All agents']].concat(agents, [['none', 'No agent named']]).map((x) => `<button type="button" class="chip ${ui.activityAgent === x[0] ? 'active' : ''}" data-aagent="${esc(x[0])}">${esc(x[1])}</button>`).join('')}
+        </div>
+      </div>` : ''}
       <div class="sect-h">${ui.activityFilter === 'unmatched' ? 'Unmatched / inbound calls &amp; emails' : 'Timeline'} <span style="font-weight:500">${items.length} shown · ${liveCount} synced</span></div>
       ${renderTimelineItems(items, { showActions: true })}
     `;
@@ -2214,6 +2243,8 @@ body { font-size: 15px; overflow: hidden; }
 
     const afilter = e.target.closest('[data-afilter]');
     if (afilter) { ui.activityFilter = afilter.dataset.afilter; render(); return; }
+    const aagent = e.target.closest('[data-aagent]');
+    if (aagent) { ui.activityAgent = aagent.dataset.aagent; render(); return; }
 
     const chfilter = e.target.closest('[data-chfilter]');
     if (chfilter) { ui.changes.filter = chfilter.dataset.chfilter; void loadChanges(false); return; }
