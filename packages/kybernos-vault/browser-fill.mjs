@@ -23,7 +23,7 @@ import { CdpError } from './browser-cdp.mjs'
 /** The name of the isolated world Hands works in. Chrome gives a world with an existing name to whoever asks for it, so the name is random for each Hands process (the relay hides it from the model). */
 export const HANDS_WORLD_PREFIX = 'kb-hands-'
 export const HANDS_WORLD = HANDS_WORLD_PREFIX + randomBytes(8).toString('hex')
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const fail = (reason, message, extra = {}) => ({ ok: false, reason, message, ...extra })
 
 /** The plain sentence of each refusal (the model reads it; the owner sees it in the journal). */
@@ -133,18 +133,18 @@ export async function reloadByNavigation (pg) {
 
 // ── what runs inside the page, in our isolated world ────────────────────────────────────────────────────────────────────────────────────
 
-async function isolatedWorld (pg, f) {
+export async function isolatedWorld (pg, f) {
   const { executionContextId } = await pg.cdp.send('Page.createIsolatedWorld', { frameId: f.id, worldName: HANDS_WORLD }, f.sessionId)
   return executionContextId
 }
-const evalIn = async (pg, f, contextId, expression) => {
+export const evalIn = async (pg, f, contextId, expression) => {
   const r = await pg.cdp.send('Runtime.evaluate', { contextId, expression, returnByValue: true }, f.sessionId)
   if (r.exceptionDetails) throw new CdpError('The page script failed: ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text), 'page_error')
   return r.result.value
 }
 
 // The helpers are plain text because they are run in the page's isolated world. The page's own (main world) scripts and prototypes are not reachable from here.
-const PAGE_LIB = `
+export const PAGE_LIB = `
 const deepAll = (root, sel, out = []) => { for (const e of root.querySelectorAll(sel)) out.push(e); for (const h of root.querySelectorAll('*')) if (h.shadowRoot) deepAll(h.shadowRoot, sel, out); return out };
 const visible = (e) => { if (e.disabled || e.readOnly || e.type === 'hidden') return false; if (!e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' };
 const attr = (e, n) => Element.prototype.getAttribute.call(e, n);

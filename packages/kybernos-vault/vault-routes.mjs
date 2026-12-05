@@ -22,13 +22,13 @@ export const FORMATS = ['chrome', '1password', 'bitwarden']
 // What each kind holds (vault-store.mjs). The 2FA seed travels as `authenticator` of a login: it is the field every version of the store reads.
 const SECRET_KEYS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: ['holder', 'number', 'expiry'] }
 // A card may also carry its security code, its payment mode and the limit of the automatic one (decision 2026-12-04). Optional; an edit can remove the code or the limit with null.
-const OPTIONAL_KEYS = { card: ['cvv', 'payMode', 'autoLimit'] }
+const OPTIONAL_KEYS = { card: ['cvv', 'payMode', 'autoLimit', 'currency'] }
 // What `reveal` may return, and which of those need the owner's explicit confirmation (the page asks; the route refuses a secret without it).
 const REVEALABLE = new Set(['username', 'password', 'value', 'holder', 'number', 'expiry', 'cvv', 'note'])
 const CONFIRMED = new Set(['password', 'value', 'number', 'cvv'])
 const CODE_ALIAS = /^(cvc|csc|cid|security_?code)$/i // another name for the security code: refused whatever the kind
 const MAX_AUTO_LIMIT = 10_000_000
-const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder', 'hasCvv', 'payMode', 'autoLimit']
+const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder', 'hasCvv', 'payMode', 'autoLimit', 'currency']
 const ACTIVITY_KEYS = ['id', 'at', 'action', 'itemId', 'kind', 'origin', 'purpose', 'task', 'reason', 'by']
 const MAX_NAME = 80
 const MAX_NOTE = 10000
@@ -36,12 +36,12 @@ const MAX_VALUE = 4096
 
 const HTTP = {
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
-  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
+  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
   no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
-const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
+const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
 
 class Refusal extends Error {
   constructor (code, message, field) { super(message); this.code = code; this.field = field }
@@ -130,9 +130,11 @@ function checkSecret (kind, secret, { partial }) {
       continue
     }
     if (k === 'cvv' && v === null && partial) { out.cvv = null; continue } // an edit removes the saved code
+    if (k === 'currency' && v === null && partial) { out.currency = null; continue } // an edit removes the currency
     if (!isText(v) || v.length > MAX_VALUE) throw refuse('bad_secret', 'The field "' + k + '" must be text.', k)
     if (v === '') { if (!partial) { if (required.includes(k)) throw refuse('bad_secret', 'The field "' + k + '" is required.', k) } continue } // an empty field of an edit keeps what is saved
     if (k === 'cvv' && !/^\d{3,4}$/.test(v)) throw refuse('bad_cvv', 'The security code is 3 or 4 digits.')
+    if (k === 'currency') { const c = v.trim().toUpperCase(); if (!/^[A-Z]{3}$/.test(c)) throw refuse('bad_currency', 'The currency is a three-letter code like EUR or USD.'); out.currency = c; continue }
     if (k === 'payMode' && v !== 'ask' && v !== 'auto') throw refuse('bad_pay_mode', 'Choose “ask me each time” or “automatic”.')
     out[k] = v
   }
