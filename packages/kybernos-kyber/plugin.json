@@ -2,14 +2,14 @@
   "contract": 1,
   "id": "kybernos/kyber",
   "kind": "code",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": {
     "en": "Kaby",
     "fr": "Kaby"
   },
   "description": {
-    "en": "Kaby, your assistant: a real DSH chat with your account's memory, Telegram connected in one move by QR code or link, your own Telegram bot answered by this computer, and the cloud computer it works on.",
-    "fr": "Kaby, ton assistant : une vraie conversation DSH avec la mémoire de ton compte, Telegram connecté d'un geste par QR code ou lien, ton propre bot Telegram auquel répond cet ordinateur, et l'ordinateur cloud sur lequel il travaille."
+    "en": "Kaby, your assistant: your account's memory, Telegram linked by QR code, your own Telegram bot and WhatsApp answered by this computer, and the cloud computer it works on.",
+    "fr": "Kaby, ton assistant : la mémoire de ton compte, Telegram relié par QR code, ton bot Telegram et ton WhatsApp auxquels répond cet ordinateur, et l'ordinateur cloud où il travaille."
   },
   "icon": "kyber",
   "family": "base",
@@ -36,7 +36,10 @@
     "fs.write:dsh-home",
     "net:api.telegram.org",
     "secrets.own",
-    "sessions.read"
+    "sessions.read",
+    "exec",
+    "net:web.whatsapp.com",
+    "net:registry.npmjs.org"
   ],
   "claims": {
     "routePrefixes": [

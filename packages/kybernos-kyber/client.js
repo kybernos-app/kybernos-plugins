@@ -163,6 +163,26 @@ window.__ModuleLoader__.load({
         ownBad: ['Ce n’est pas un jeton de bot : il ressemble à 123456789:AA… suivi de 35 caractères.', 'This is not a bot token: it looks like 123456789:AA… followed by 35 characters.'],
         ownErr: ['Le bot n’a pas pu être relié. Réessaie.', 'The bot could not be linked. Try again.'],
         ownForgetQ: ['Déconnecter ce bot ? Le jeton est effacé de cet ordinateur.', 'Disconnect this bot? The token is erased from this computer.'],
+        // The person's own WhatsApp, answered by THIS computer (host: local-whatsapp.mjs).
+        owaName: ['Ton WhatsApp, sur cet ordinateur', 'Your WhatsApp, on this computer'],
+        owaOff: ['Sans compte ni serveur. Avec un deuxième numéro. Répond tant que cet ordinateur est allumé.', 'No account, no server. With a second number. Answers while this computer is on.'],
+        owaWarn: ['Utilise un deuxième numéro, jamais ton numéro principal : WhatsApp peut bloquer un numéro relié ainsi, sans prévenir.', 'Use a second number, never your main one: WhatsApp can block a number linked this way, without notice.'],
+        owaWhat: ['WhatsApp est installé sur cet ordinateur au premier lien (une à deux minutes). Puis tu scannes un code avec le téléphone du numéro à relier.', 'WhatsApp is installed on this computer at the first link (one or two minutes). Then you scan a code with the phone of the number to link.'],
+        owaGo: ['Relier un numéro', 'Link a number'],
+        owaInstalling: ['Installation de WhatsApp sur cet ordinateur… une à deux minutes.', 'Installing WhatsApp on this computer… one or two minutes.'],
+        owaStarting: ['Connexion à WhatsApp…', 'Connecting to WhatsApp…'],
+        owaQr: ['Scanne le code avec le téléphone du numéro à relier.', 'Scan the code with the phone of the number to link.'],
+        owaQ1: ['Sur ce téléphone, ouvre WhatsApp.', 'On that phone, open WhatsApp.'],
+        owaQ2: ['Réglages, puis Appareils connectés, puis Connecter un appareil.', 'Settings, then Linked devices, then Link a device.'],
+        owaQ3: ['Scanne ce code.', 'Scan this code.'],
+        owaWaiting: ['{me} est relié. Dernière étape : depuis ton numéro habituel, envoie ce code à {me}.', '{me} is linked. Last step: from your usual number, send this code to {me}.'],
+        owaReady: ['{me} te répond, à toi seul, tant que cet ordinateur est allumé.', '{me} answers you, and only you, while this computer is on.'],
+        owaStrangers: ['Tes contacts qui écrivent à ce numéro ne reçoivent aucune réponse de {NAME}.', 'Your contacts who write to this number get no answer from {NAME}.'],
+        owaErr_npm_missing: ['npm est introuvable sur cet ordinateur : installe Node.js, puis réessaie.', 'npm cannot be found on this computer: install Node.js, then try again.'],
+        owaErr_install_failed: ['L’installation de WhatsApp a échoué (connexion à Internet ?). Réessaie.', 'Installing WhatsApp failed (Internet connection?). Try again.'],
+        owaErr_logged_out: ['Ce numéro a été déconnecté depuis le téléphone. Relie-le de nouveau.', 'This number was disconnected from the phone. Link it again.'],
+        owaErr_other: ['WhatsApp ne répond pas pour l’instant. Éteins puis rallume pour réessayer.', 'WhatsApp is not answering right now. Switch off and on to try again.'],
+        owaForgetQ: ['Délier ce numéro ? L’appareil est retiré de WhatsApp et ses clés effacées de cet ordinateur.', 'Unlink this number? The device is removed from WhatsApp and its keys erased from this computer.'],
         // computer
         compH: ['Ordinateur de {NAME}', '{NAME}’s computer'], compLead: ['La machine sur laquelle {NAME} travaille.', 'The machine {NAME} works on.'],
         // « This computer » is the machine that runs Kybernos: a choice that needs no server and no account.
@@ -677,6 +697,74 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null, row, panel)
       }
 
+      /**
+       * The person's own WhatsApp, answered by THIS computer (no account, no server): its row and, while it is being linked, the panel (install, scan, the code to send).
+       * It reads and writes `/kybernos-kyber/local/whatsapp` (this bundle's host).
+       */
+      const OWA_ROUTE = '/kybernos-kyber/local/whatsapp'
+      const OWA_MOVING = ['installing', 'starting', 'qr', 'waiting_owner']
+      const OwnWhatsApp = () => {
+        const [st, setSt] = React.useState(null)
+        const [open, setOpen] = React.useState(false)
+        const [confirm, setConfirm] = React.useState(false)
+        const [busy, setBusy] = React.useState(false)
+        const read = async () => { const j = await readJson(OWA_ROUTE); if (j !== null && j.ok === true) setSt(j) }
+        const moving = st !== null && OWA_MOVING.indexOf(st.state) >= 0
+        React.useEffect(() => {
+          void read()
+          // Every 2 s while it moves (the scan code changes every 20 s or so), every 10 s otherwise.
+          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void read() }, moving ? 2000 : 10000)
+          return () => clearInterval(id)
+        }, [moving])
+        if (st === null) return null
+        const on = st.state !== 'off'
+        const me = typeof st.me === 'string' && st.me !== '' ? st.me : ''
+        const sub = !on ? L('owaOff')
+          : st.state === 'installing' ? L('owaInstalling')
+            : st.state === 'starting' ? L('owaStarting')
+              : st.state === 'qr' ? L('owaQr')
+                : st.state === 'waiting_owner' ? L('owaWaiting', { me })
+                  : st.state === 'ready' ? L('owaReady', { me })
+                    : (S['owaErr_' + st.error] !== undefined ? L('owaErr_' + st.error) : L('owaErr_other'))
+        const post = async (body) => {
+          setBusy(true)
+          try {
+            const r = await fetch(OWA_ROUTE, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json().catch(() => null)
+            if (j !== null && j.ok === true) setSt(j)
+          } catch (e) { /* read again below */ }
+          setBusy(false)
+          void read()
+        }
+        const row = h(ChanRow, { key: 'owa', kb: 'kybernos-kyber-owa-row', stateKey: on ? st.state : (open ? 'linking' : 'off'), mark: BRAND.whatsapp(20), name: L('owaName'), badge: L('beta'), sub, warn: st.state === 'error',
+          right: h(Switch, { on: on || open, disabled: busy, label: L('owaName'), kb: 'kybernos-kyber-owa-switch', onClick: () => { if (on) setConfirm(!confirm); else setOpen(!open) } }) })
+        let panel = null
+        if (!on && open) {
+          panel = h('section', { key: 'owa-panel', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-owa-panel', 'data-state': 'linking' },
+            h('p', { className: 'kbky-err', role: 'note' }, L('owaWarn')),
+            h('p', { className: 'kbky-line' }, L('owaWhat')),
+            h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-owa-go', primary: true, disabled: busy, onClick: () => { setOpen(false); void post({ on: true }) } }, L('owaGo'))))
+        } else if (on && confirm) {
+          panel = h('section', { key: 'owa-confirm', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-owa-confirm', 'data-state': 'confirm' },
+            h('p', { className: 'kbky-line' }, L('owaForgetQ')),
+            h('div', { className: 'kbky-actions' },
+              h(Btn, { kb: 'kybernos-kyber-owa-forget', danger: true, disabled: busy, onClick: () => { setConfirm(false); void post({ off: true }) } }, L('unlinkBtn')),
+              h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
+        } else if (st.state === 'qr' && st.qr !== null) {
+          panel = h('section', { key: 'owa-qr', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-owa-qr', 'data-state': 'qr' },
+            h('div', { className: 'kbky-owaqr' },
+              h(Qr, { qr: st.qr }),
+              h('ol', { className: 'kbky-steps' }, h('li', null, L('owaQ1')), h('li', null, L('owaQ2')), h('li', null, L('owaQ3')))),
+            h('p', { className: 'kbky-note' }, L('owaWarn')))
+        } else if (st.state === 'waiting_owner' && typeof st.code === 'string') {
+          panel = h('section', { key: 'owa-code', className: 'kbky-panel', 'data-kb': 'kybernos-kyber-owa-code', 'data-state': 'waiting_owner' },
+            h('p', { className: 'kbky-line' }, L('owaWaiting', { me })),
+            h('p', { className: 'kbky-owacode', 'data-kb': 'kybernos-kyber-owa-code-value' }, st.code),
+            h('p', { className: 'kbky-note' }, L('owaStrangers')))
+        }
+        return h(React.Fragment, null, row, panel)
+      }
+
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
       const computerChip = (hm, kb) => {
         if (hm === null) return h('span', { className: 'kbky-chip', 'data-kb': kb }, L('onRequest'))
@@ -1148,7 +1236,7 @@ window.__ModuleLoader__.load({
         // Except the person's own bot, which needs neither either.
         if (v.kind !== 'ok') {
           return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
-            h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' }, h('h3', { className: 'kbky-glabel' }, L('msgH')), h('div', { className: 'kbky-chlist kbky-collist' }, h(OwnBot))),
+            h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' }, h('h3', { className: 'kbky-glabel' }, L('msgH')), h('div', { className: 'kbky-chlist kbky-collist' }, h(OwnBot), h(OwnWhatsApp))),
             h(ComputerBlock, { view: v }), doesNever)
         }
         return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' },
@@ -1161,6 +1249,7 @@ window.__ModuleLoader__.load({
               whatsappChanRow(v),
               h(ChannelPanel, { view: v, channel: 'whatsapp' }),
               h(OwnBot),
+              h(OwnWhatsApp),
               later('wechat', 'WeChat', L('soon')),
               later('imessage', 'iMessage', L('soon') + ' · ' + L('imMac')))),
           h(ComputerBlock, { view: v }),
@@ -1220,6 +1309,9 @@ window.__ModuleLoader__.load({
         '.kbky-err{margin:0;color:var(--dsw-alias-state-error-primary,#b91c1c)}',
         '.kbky-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
         '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
+        '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
+        '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
+        '.kbky-owacode{margin:10px 0;font-size:28px;font-weight:650;letter-spacing:.18em;font-variant-numeric:tabular-nums}',
         '.kbky-input{flex:1 1 220px;min-width:0;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent);color:inherit;font:inherit}',
         '.kbky-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#d8323c);outline-offset:1px}',
         '.kbky-btn{display:inline-flex;align-items:center;gap:8px;min-height:34px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:9px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit;text-decoration:none;background:var(--dsw-alias-bg-base,rgba(127,127,127,.1))}',

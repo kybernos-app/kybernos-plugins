@@ -5,13 +5,12 @@
 // person on the Kybernos screen, and the bot says so. It works while this computer is on and Kybernos is open, and says so on the page.
 //
 // Pure where it can be: Telegram is reached through `fetchImpl`, the engine through `facade()`, time through `sleep` and `now`. Never throws out of `start`.
-import { answerOf } from './answer.mjs'
+import { runTurn } from './local-turns.mjs'
+import { say } from './local-words.mjs'
 
 export const API = 'https://api.telegram.org'
 export const POLL_SECONDS = 25
-export const TURN_MAX_MS = 15 * 60 * 1000
 export const TEXT_MAX = 8000
-const CHUNK = 4000
 
 /** The few Bot API calls the bot needs. Throws an Error whose `code` is Telegram's (401 = a token Telegram refuses). The token is never in a message. */
 export function createApi ({ token, fetchImpl = globalThis.fetch, signal = null }) {
@@ -39,39 +38,7 @@ export function createApi ({ token, fetchImpl = globalThis.fetch, signal = null 
   }
 }
 
-/** The bot's words, French for a French-speaking sender, English otherwise. */
-const WORDS = {
-  claimed: ['C’est relié. Je suis Kaby, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am Kaby, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
-  notOwner: ['Ce bot répond seulement à son propriétaire.', 'This bot only answers its owner.'],
-  needStart: ['Écris /start pour relier ce bot à ton Kaby.', 'Write /start to link this bot to your Kaby.'],
-  fresh: ['Nouvelle conversation.', 'New conversation.'],
-  approval: ['J’attends ton accord sur l’écran de Kybernos, sur ton ordinateur.', 'I am waiting for your OK on the Kybernos screen, on your computer.'],
-  question: ['J’ai une question pour toi sur l’écran de Kybernos, sur ton ordinateur.', 'I have a question for you on the Kybernos screen, on your computer.'],
-  long: ['C’est long : je continue, et je t’écris quand c’est fini.', 'This is taking a while: I keep going and will write when it is done.'],
-  failed: ['Je n’ai pas pu répondre ({why}). Réessaie dans un moment.', 'I could not answer ({why}). Try again in a moment.'],
-  unavailable: ['Kybernos n’est pas prêt sur ton ordinateur. Réessaie dans un moment.', 'Kybernos is not ready on your computer. Try again in a moment.'],
-  textOnly: ['Pour l’instant, je ne lis que le texte.', 'For now I only read text.'],
-}
-const say = (key, lang, vars) => {
-  const pair = WORDS[key]
-  let s = /^fr/i.test(String(lang || '')) ? pair[0] : pair[1]
-  for (const k of Object.keys(vars || {})) s = s.split('{' + k + '}').join(String(vars[k]))
-  return s
-}
-
-/** Splits a long answer into Telegram-sized messages, on a line break when one is near. */
-export function chunks (text) {
-  const out = []
-  let rest = String(text)
-  while (rest.length > CHUNK) {
-    let cut = rest.lastIndexOf('\n', CHUNK)
-    if (cut < CHUNK / 2) cut = CHUNK
-    out.push(rest.slice(0, cut))
-    rest = rest.slice(cut).replace(/^\n+/, '')
-  }
-  if (rest.trim() !== '') out.push(rest)
-  return out
-}
+export { chunks } from './local-words.mjs'
 
 /**
  * The bot. `store` is local-store.mjs; `facade()` gives local-turns.mjs's calls (or null). `status()` says where it stands for the page:
@@ -82,54 +49,6 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
   let phase = 'off'
   let error = ''
   let lastSeen = 0
-
-  /** One message of the owner, from start to answer. */
-  const turn = async (api, chatId, lang, text) => {
-    const f = facade()
-    if (f === null) { await api.send(chatId, say('unavailable', lang)); return }
-    let session = store.read().session
-    if (session !== null && !(await f.exists(session))) session = null
-    if (session === null) {
-      session = await f.create()
-      if (session === null) { await api.send(chatId, say('unavailable', lang)); return }
-      store.patch({ session })
-    }
-    // Before EVERY message: a restarted Kybernos forgets which conversations ask first, and one from outside never runs without asking.
-    const asking = f.askFirst(session)
-    if (asking.ok !== true) { log('turn refused: ask-first unavailable (' + asking.error + ')'); await api.send(chatId, say('unavailable', lang)); return }
-    let before = 0
-    try { before = (await f.events(session)).length } catch (e) { before = 0 }
-    let queued = false
-    try { queued = await f.prompt(session, text) } catch (e) { queued = false }
-    if (!queued) { await api.send(chatId, say('failed', lang, { why: 'prompt' })); return }
-    const t0 = now()
-    let told = ''
-    let longTold = false
-    let typingAt = 0
-    let seen = false
-    for (;;) {
-      const st = await f.state(session)
-      const waiting = st === null || st.pendingInput.length === 0 ? '' : (st.pendingInput.includes('approval') ? 'approval' : 'question')
-      const busy = st !== null && (st.running || st.queue.length > 0)
-      if (busy || waiting !== '') seen = true
-      if (waiting !== '' && told !== waiting) { told = waiting; await api.send(chatId, say(waiting, lang)) }
-      if (waiting === '') told = ''
-      if (!busy && waiting === '' && (seen || now() - t0 > 5000)) {
-        await sleep(quietMs)
-        const later = await f.state(session)
-        if (later === null || (!later.running && later.queue.length === 0 && later.pendingInput.length === 0)) break
-        continue
-      }
-      if (!longTold && now() - t0 > TURN_MAX_MS) { longTold = true; await api.send(chatId, say('long', lang)) }
-      if (busy && now() - typingAt > 5000) { typingAt = now(); await api.typing(chatId) }
-      await sleep(pollMs)
-    }
-    let events = []
-    try { events = (await f.events(session)).slice(before) } catch (e) { events = [] }
-    const a = answerOf(events)
-    if (a.text === '') { await api.send(chatId, say('failed', lang, { why: a.failure !== '' ? a.failure : 'no_answer' })); return }
-    for (const part of chunks(a.text)) await api.send(chatId, part)
-  }
 
   /** One update. Only private chats are read: a bot added to a group stays silent there. */
   const handle = async (api, u) => {
@@ -152,7 +71,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
     if (/^\/start\b/.test(text)) { await api.send(chatId, say('claimed', lang)); return }
     if (/^\/new\b/.test(text)) { store.patch({ session: null }); await api.send(chatId, say('fresh', lang)); return }
     if (text === '') { await api.send(chatId, say('textOnly', lang)); return }
-    await turn(api, chatId, lang, text.slice(0, TEXT_MAX))
+    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => api.send(chatId, t), typing: () => api.typing(chatId), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), sleep, now, pollMs, quietMs })
   }
 
   const loop = async (signal) => {

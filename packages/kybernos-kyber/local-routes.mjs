@@ -2,6 +2,8 @@
 //
 //   GET  /kybernos-kyber/local/telegram    where the bot stands: { state, error, bot, owner } (never the token)
 //   POST /kybernos-kyber/local/telegram    { token } checks it with Telegram, keeps it and starts the bot; { off: true } stops the bot and forgets the token
+//   GET  /kybernos-kyber/local/whatsapp    where the person's own WhatsApp stands: { state, error, qr, code, me }
+//   POST /kybernos-kyber/local/whatsapp    { on: true } installs what is missing and links (the answer does not wait for it); { off: true } unlinks and erases the link's keys
 //
 // Both need this listener's own Host, the right Origin and DSH's signed browser session (session-guard.mjs, the rule of every write in this repository), and a change never
 // comes through the phone link. Nothing here can throw out to DSH.
@@ -9,6 +11,7 @@ import { writeGuard } from './session-guard.mjs'
 import { TOKEN_RE } from './local-store.mjs'
 
 export const LOCAL_ROUTE = '/kybernos-kyber/local/telegram'
+export const WA_ROUTE = '/kybernos-kyber/local/whatsapp'
 const BODY_MAX = 4 * 1024
 
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -70,6 +73,29 @@ export function createLocalHandler ({ bot, store, log = () => {} }) {
       bot.start()
       log('own bot linked: @' + checked.bot.username)
       send(res, 200, { ok: true, ...bot.status() })
+    } catch (e) {
+      const code = e && Number.isInteger(e.code) && e.code >= 400 && e.code < 500 ? e.code : (e instanceof SyntaxError ? 400 : 500)
+      if (code === 500) log('route failed: ' + String((e && e.message) || e).slice(0, 200))
+      send(res, code, { ok: false, error: code === 413 ? 'too_big' : code === 400 ? 'bad_json' : 'error' })
+    }
+  }
+}
+
+/** The WhatsApp route's handler; `wa` is local-whatsapp.mjs's. */
+export function createWaHandler ({ wa, log = () => {} }) {
+  return async (req, res) => {
+    try {
+      if (!hostOk(req)) { send(res, 403, { ok: false, error: 'origin refused' }); return }
+      const refusal = writeGuard(req)
+      if (refusal !== null) { send(res, refusal.status, { ok: false, error: refusal.error }); return }
+      const method = String(req.method || 'GET').toUpperCase()
+      if (method === 'GET') { send(res, 200, { ok: true, ...wa.status() }); return }
+      if (method !== 'POST') { send(res, 405, { ok: false, error: 'method' }); return }
+      if (!String((req.headers && req.headers['content-type']) || '').toLowerCase().startsWith('application/json')) { send(res, 415, { ok: false, error: 'json_only' }); return }
+      const body = await readJson(req)
+      if (body.off === true) { await wa.forget(); log('own WhatsApp unlinked'); send(res, 200, { ok: true, ...wa.status() }); return }
+      if (body.on === true) { wa.start().catch((e) => log('own WhatsApp not started: ' + String(e?.message ?? e).slice(0, 160))); send(res, 200, { ok: true, ...wa.status() }); return }
+      send(res, 400, { ok: false, error: 'bad_request' })
     } catch (e) {
       const code = e && Number.isInteger(e.code) && e.code >= 400 && e.code < 500 ? e.code : (e instanceof SyntaxError ? 400 : 500)
       if (code === 500) log('route failed: ' + String((e && e.message) || e).slice(0, 200))

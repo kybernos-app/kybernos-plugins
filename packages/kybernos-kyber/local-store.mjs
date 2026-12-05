@@ -74,3 +74,35 @@ export function createStore ({ home }) {
     },
   }
 }
+
+/**
+ * The person's own WhatsApp on this computer: <dsh home>/kybernos/kaby-connect/whatsapp.json (on or off, the linked number, the owner's chat, the one-time code that claims it,
+ * the conversation). The link's keys are not here: they are in the `auth` folder beside it, written by WhatsApp's client (wa-child.mjs).
+ */
+const JID = /^[0-9]{5,20}(:[0-9]+)?@(s\.whatsapp\.net|lid)$/
+export function createWaStore ({ home }) {
+  const file = () => join(connectDir(home()), 'whatsapp.json')
+  const read = () => {
+    const j = readJson(file())
+    const owner = j.owner !== null && typeof j.owner === 'object' && JID.test(String(j.owner.chat)) ? { chat: j.owner.chat, alt: JID.test(String(j.owner.alt)) ? j.owner.alt : null } : null
+    return {
+      on: j.on === true,
+      me: typeof j.me === 'string' && JID.test(j.me) ? j.me : null,
+      owner,
+      code: typeof j.code === 'string' && /^[0-9]{6}$/.test(j.code) ? j.code : null,
+      session: typeof j.session === 'string' && SESSION.test(j.session) ? j.session : null,
+    }
+  }
+  const patch = (changes) => {
+    const next = { ...read(), ...changes }
+    writeAtomic(file(), next)
+    return next
+  }
+  return {
+    read,
+    patch,
+    authDir: () => join(connectDir(home()), 'whatsapp', 'auth'),
+    runtimeDir: () => join(connectDir(home()), 'whatsapp', 'runtime'),
+    clear: () => writeAtomic(file(), { on: false, me: null, owner: null, code: null, session: null }),
+  }
+}
