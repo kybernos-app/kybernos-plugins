@@ -20,7 +20,10 @@ const pnpm = SRC.slice(SRC.indexOf('async function assurerPnpm'), SRC.indexOf('/
 check('it first asks whether pnpm answers, and does nothing when it does', /execReel\(\['pnpm', '--version'\][^)]*\)\s*\n\s*if \(present\.code === 0\) return/.test(pnpm))
 check('otherwise it installs pnpm with npm in the installer\'s own tree and links it where dsh is linked', pnpm.includes("['npm', 'install'") && pnpm.includes("lierDansLePrefixe(vrai, 'pnpm'"))
 check('a pnpm that cannot be provided stops with a sentence that says what to do', pnpm.includes('npm install -g pnpm'))
-check('the engine and pnpm share one way to link into the global prefix', SRC.includes('async function lierDansLePrefixe') && (SRC.match(/await lierDansLePrefixe\(/g) || []).length === 2)
+// Three callers, one way: the engine install, pnpm, and the rollback that puts the photo's engine back before pnpm (2026-12-05).
+check('the engine, pnpm and the rollback share one way to link into the global prefix', SRC.includes('async function lierDansLePrefixe') && (SRC.match(/await lierDansLePrefixe\(/g) || []).length === 3)
+const rollback = SRC.slice(SRC.indexOf("if (ordre === 'rollback') {"), SRC.indexOf('// ── UNINSTALL'))
+check('the rollback relinks the photo\'s engine before it asks pnpm for the profile', rollback.indexOf('await lierDansLePrefixe(') >= 0 && rollback.indexOf('await lierDansLePrefixe(') < rollback.indexOf('await installerProfil()'))
 
 console.log(`\n${pass} ✓  ${fail} ✗`)
 process.exit(fail === 0 ? 0 : 1)
