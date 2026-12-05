@@ -1349,7 +1349,7 @@ window.__ModuleLoader__.load({
         '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
         '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
         '.kbky-ownqrbox{width:132px;flex:none;display:flex;flex-direction:column;gap:6px}',
-        '.kbky-ownqr .kbky-ownqrbox .kbky-qr{width:132px}',
+        '.kbky-ownqr .kbky-ownqrbox .kbky-qr{width:132px;height:132px}',
         '.kbky-ownqrbox .kbky-note{margin:0;text-align:center}',
         '.kbky-ownsteps{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:10px}',
         '.kbky-owacode{margin:10px 0;font-size:28px;font-weight:650;letter-spacing:.18em;font-variant-numeric:tabular-nums}',
