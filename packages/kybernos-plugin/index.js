@@ -13,6 +13,7 @@ import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages } from './kyber-workflow.mjs'
+import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
@@ -9497,7 +9498,12 @@ function boot(ctx) {
           if (rp !== '' && found.provider !== rp) return { ok: false, error: 'validation: provider of role ' + roleId + ' inconsistent' }
           if (rm !== '' && found.model !== rm) return { ok: false, error: 'validation: model of role ' + roleId + ' inconsistent' }
           if (rfb !== undefined && String(found.fallback === null || found.fallback === undefined ? '' : found.fallback) !== rfb) return { ok: false, error: 'validation: fallback of role ' + roleId + ' inconsistent' }
-          if (rpr !== undefined && normPrompt(found.prompt) !== normPrompt(rpr)) return { ok: false, error: 'validation: prompt of role ' + roleId + ' inconsistent' }
+          if (rpr !== undefined) {
+            // A block of several lines is read back exactly (parseKyber keeps a one-line summary of it); a one-line value by parseKyber.
+            const exact = readRolePromptBlock(newText, roleId)
+            const got = exact !== null ? exact : found.prompt
+            if (normPrompt(got) !== normPrompt(rpr)) return { ok: false, error: 'validation: prompt of role ' + roleId + ' inconsistent' }
+          }
         }
         if (wfDone !== null) {
           // The patch is a fixed point: applied again to what it wrote, it changes nothing (a stage it could not find would be added twice).
