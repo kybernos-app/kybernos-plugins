@@ -37,6 +37,8 @@ window.__ModuleLoader__.load({
     /** The drawn characters, in the order shown: the host's list (kaby-host.mjs KABY_FACES) and the drawings (kybernos-plugin KB_KABY_FACES) are the same; a test keeps the three equal. */
     const FACE_IDS = ['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar']
     const TAB_IDS = ['identity', 'voice', 'face', 'work', 'permissions']
+    // The parts the Kaby sheet of AI Agent Teams draws one at a time (« work » is two there: where it works, and its wake-ups).
+    const EMBED_SECTIONS = ['identity', 'voice', 'face', 'where', 'wake', 'permissions']
 
     const lang = () => {
       try {
@@ -346,6 +348,15 @@ const readWake = async () => {
       const cells = Array.from(document.querySelectorAll('[class*="navCell"]'))
       return cells.find((e) => navKeyOf(e) === SECTION_ID) || cells.find((e) => String(e.textContent || '').trim() === 'Kaby')
     }
+    // The Panel the Settings section builds, lent to AI Agent Teams (`__KB_KABY__.panel()`); null until the slots mount it.
+    const lent = { Panel: null }
+    /** Kaby's settings are its sheet in AI Agent Teams where that page exists (kybernos-plugin's `__KB_OPEN__.kaby`), else this Settings section. */
+    const agentTeamsDoor = () => { try { const o = window.__KB_OPEN__; return o !== undefined && o !== null && typeof o.kaby === 'function' ? o : null } catch (e) { return null } }
+    const openKaby = async (section) => {
+      const door = agentTeamsDoor()
+      if (door !== null) { try { if (door.kaby(EMBED_SECTIONS.indexOf(section) >= 0 ? section : null) === true) return true } catch (e) { /* the section below */ } }
+      return openSettings()
+    }
     const openSettings = async () => {
       if (typeof document === 'undefined' || document === null || typeof document.querySelector !== 'function') return false
       try {
@@ -374,6 +385,7 @@ const readWake = async () => {
       '.kbkc{box-sizing:border-box;padding:0 0 24px;color:var(--dsw-alias-label-primary,#222);font-size:var(--dsh-content-font-size-secondary,13.5px);line-height:1.45}',
       '.kbkc *{box-sizing:border-box}',
       '.kbkc-page{display:flex;flex-direction:column;gap:16px;max-width:880px}',
+      '.kbkc-moved .kbkc-btn{align-self:flex-start}',
       '.kbkc-lead{margin:4px 0 0;color:var(--dsw-alias-label-secondary,#666);max-width:62ch}',
       '.kbkc-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));overflow-x:auto;scrollbar-width:none}',
       '.kbkc-tab{appearance:none;flex:none;height:40px;padding:0 14px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}',
@@ -775,7 +787,10 @@ const readWake = async () => {
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
       const { WhereCard, MandateCard, WakeCard } = buildCards(React)
 
-      const Panel = () => {
+      // `props.section` (one of EMBED_SECTIONS) draws that part alone, with no title and no tab bar: the Kaby sheet of AI Agent Teams
+      // (kybernos-plugin) lays the parts out in its own second menu. Without it the page is the Settings section it always was.
+      const Panel = (props) => {
+        const section = props !== null && props !== undefined && EMBED_SECTIONS.indexOf(props.section) >= 0 ? props.section : null
         const [profile, setProfile] = useState(store.profile)
         const [failed, setFailed] = useState(store.failed)
         const [engines, setEngines] = useState(null)
@@ -1095,6 +1110,17 @@ const readWake = async () => {
 
         // The page's description lives in the « ? » card of the Suite's Help (its `lead`); it is drawn under the title only where that Help does not exist (no Suite).
         const lead = kt('Comment ton assistant est et parle, où il travaille, ce qu’il peut faire sans te demander et quand il se réveille. Ses règles et sa mémoire ne changent pas ici.', 'How your assistant looks and sounds, where it works, what it may do without asking and when it wakes up. Its rules and its memory do not change here.')
+        if (section !== null) {
+          const part = {
+            identity: [identity],
+            voice: [voiceBlock, ownVoiceBlock],
+            face: [faceBlock],
+            where: [h(WhereCard, { key: 'where' })],
+            wake: [h(WakeCard, { key: 'wake' })],
+            permissions: [h(MandateCard, { key: 'mandate' })]
+          }[section]
+          return h('div', { className: 'kbkc kbkc-embed', 'data-kb': 'kaby-custom-embed', 'data-section': section }, h('div', { className: 'kbkc-page' }, part.concat([customWindow])))
+        }
         return h('div', { className: 'kbkc', 'data-kb': 'kaby-custom-page' }, h('div', { className: 'kbkc-page' }, [
           h('div', { key: 'hd' },
             pageHead({ id: 'kybernos-kaby-customisation', page: 'kaby', lead: lead, title: 'Kaby' }),
@@ -1123,16 +1149,30 @@ const readWake = async () => {
         if (React == null) return
         ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-kaby-customisation'; s.textContent = CSS; document.head.appendChild(s); return () => s.remove() }, 'kybernos-kaby-customisation: styles')
         const Panel = buildPanel(React)
+        // Settings › Kaby points to Kaby's sheet in AI Agent Teams, where its settings now live (decided 2026-12-05). Where that page does not exist
+        // (no kybernos-plugin), the section stays the whole page it was.
+        const Moved = (props) => {
+          const door = agentTeamsDoor()
+          if (door === null) return React.createElement(props.Panel)
+          const e = React.createElement
+          return e('div', { className: 'kbkc', 'data-kb': 'kaby-custom-moved' }, e('div', { className: 'kbkc-page' },
+            (() => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return e(window.__KB_HELP__.Title, { key: 't', id: SECTION_ID, page: 'kaby', title: 'Kaby' }) } catch (err) { /* the bare title below */ } return e('h2', { key: 't', className: 'kbhp-title' }, 'Kaby') })(),
+            e('div', { key: 'c', className: 'kbkc-card kbkc-moved' },
+              e('p', { key: 'p', className: 'kbkc-lead' }, kt('Les réglages de Kaby sont dans Équipes d’agents IA : Kaby y est ton agent par défaut, réglé comme les autres (identité, voix, où il travaille, autorisations, réveils).', 'Kaby’s settings are in AI Agent Teams: Kaby is your default agent there, set like the others (identity, voice, where it works, permissions, wake-ups).')),
+              e('button', { key: 'b', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-agent', onClick: () => { try { door.kaby(null) } catch (err) { /* the person opens it from the menu */ } } }, kt('Ouvrir Kaby dans Équipes d’agents IA', 'Open Kaby in AI Agent Teams')))))
+        }
+        // Lent to the Kaby sheet of AI Agent Teams, which draws its parts (`section`) in its own menu.
+        ctx.effect(() => { lent.Panel = Panel; announce(); return () => { lent.Panel = null; announce() } }, 'kybernos-kaby-customisation: panel lent')
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
           { name: 'settings.section', id: SECTION_ID, order: 31, label: 'Kaby' },
-          () => React.createElement(Panel))), 'kybernos-kaby-customisation: section')
+          () => React.createElement(Moved, { Panel }))), 'kybernos-kaby-customisation: section')
       } catch (e) { /* the section is optional */ }
     }
 
     const start = (ctx) => {
       try {
         ctx.effect(() => {
-          const seam = { profile: () => store.profile, subscribe: (fn) => { store.listeners.add(fn); return () => store.listeners.delete(fn) }, refresh: refresh, open: openSettings }
+          const seam = { profile: () => store.profile, subscribe: (fn) => { store.listeners.add(fn); return () => store.listeners.delete(fn) }, refresh: refresh, open: openKaby, panel: () => lent.Panel, sections: () => EMBED_SECTIONS.slice() }
           window.__KB_KABY__ = seam
           announce()
           refresh()
@@ -1146,7 +1186,7 @@ const readWake = async () => {
       name: NAME,
       inject: [],
       apply: start,
-      __test: { buildPanel, buildCards, fill, draftOf, draftPreset, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
+      __test: { buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
     }
   }
 })

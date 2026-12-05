@@ -589,12 +589,30 @@ console.log('── permissions and where Kaby works: the cards, rendered once �
   delete globalThis.window.__KB_OPEN__
 }
 
+console.log('── Kaby in AI Agent Teams ──')
+{
+  const Panel = T.buildPanel(React)
+  resolved = 'en'
+  T.store.profile = publicProfile(emptyProfile())
+  const part = (section) => Panel({ section })
+  ok('a section alone draws its part with no title and no tab bar', byKb(part('identity'), 'kaby-custom-embed').length === 1 && byKb(part('identity'), 'kaby-custom-identity').length === 1 && byKb(part('identity'), 'kaby-custom-tabs').length === 0 && byKb(part('identity'), 'kaby-custom-voice').length === 0)
+  ok('« where » and « wake » are two parts there (one tab, « work », in Settings)', byKb(part('where'), 'kaby-custom-wake').length === 0 && byKb(part('wake'), 'kaby-custom-where').length === 0)
+  ok('an unknown section is the whole page, as before', byKb(Panel({ section: 'nope' }), 'kaby-custom-page').length === 1 && byKb(Panel({ section: 'nope' }), 'kaby-custom-tabs').length === 1)
+  const opened = []
+  globalThis.window.__KB_OPEN__ = { kaby: (sec) => { opened.push(sec); return true } }
+  const res = await T.openKaby('voice')
+  const res2 = await T.openKaby('nonsense')
+  ok('open() goes to Kaby’s sheet in AI Agent Teams where that page exists, with the part asked for', res === true && res2 === true && opened.join() === 'voice,', opened.join())
+  delete globalThis.window.__KB_OPEN__
+  T.store.profile = null
+}
+
 console.log('── the plugin ──')
 {
   const effects = []
   const injected = []
   const slots = []
-  const ctx = { effect: (fn, label) => { const off = fn(); effects.push({ label, off }) }, inject: (names, fn) => { injected.push(names); fn({ slots: { inject: (name, f) => { slots.push(name); return f() }, register: (spec) => { slots.push(spec) ; return () => {} } } }) } }
+  const ctx = { effect: (fn, label) => { const off = fn(); effects.push({ label, off }) }, inject: (names, fn) => { injected.push(names); fn({ slots: { inject: (name, f) => { slots.push(name); return f() }, register: (spec, comp) => { slots.push(spec); if (typeof comp === 'function') slots.push(comp); return () => {} } } }) } }
   globalThis.document = { createElement: () => ({ dataset: {}, remove() {} }), head: { appendChild() {} } }
   globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, profile: publicProfile(emptyProfile()) }) })
   plugin.apply(ctx)
@@ -603,7 +621,16 @@ console.log('── the plugin ──')
   ok('it registers one Settings section, « Kaby », after Workers', section !== undefined && section.id === 'kybernos-kaby-customisation' && section.label === 'Kaby' && section.order === 31)
   ok('it publishes the seam and removes it on cleanup', typeof globalThis.window.__KB_KABY__?.profile === 'function' && typeof globalThis.window.__KB_KABY__.open === 'function')
   const labels = effects.map((e) => e.label)
-  ok('styles, section and seam are three effects', labels.length === 3, labels.join(' | '))
+  ok('styles, the lent panel, section and seam are four effects', labels.length === 4 && labels.includes('kybernos-kaby-customisation: panel lent'), labels.join(' | '))
+  ok('the seam lends the panel to AI Agent Teams once the slots mounted it, and the parts it may draw', typeof globalThis.window.__KB_KABY__.panel() === 'function' && globalThis.window.__KB_KABY__.sections().join() === 'identity,voice,face,where,wake,permissions')
+  const sectionComp = slots.find((x) => typeof x === 'function')
+  globalThis.window.__KB_OPEN__ = { kaby: () => true }
+  const movedTree = sectionComp === undefined ? null : sectionComp()
+  const movedEl = movedTree === null ? null : movedTree.type(movedTree.props)
+  ok('with AI Agent Teams there, Settings › Kaby says where the settings went and opens them', movedEl !== null && byKb(movedEl, 'kaby-custom-moved').length === 1 && byKb(movedEl, 'kaby-custom-open-agent').length === 1)
+  delete globalThis.window.__KB_OPEN__
+  const fullEl = movedTree === null ? null : movedTree.type(movedTree.props)
+  ok('without it, Settings › Kaby stays the whole page', fullEl !== null && fullEl.type === movedTree.props.Panel)
   effects.forEach((e) => { if (typeof e.off === 'function') e.off() })
   ok('after cleanup the seam is gone', globalThis.window.__KB_KABY__ === undefined)
   const seenBefore = []

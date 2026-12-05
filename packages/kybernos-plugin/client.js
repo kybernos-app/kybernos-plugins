@@ -11706,7 +11706,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (f !== undefined && f !== null && typeof f.svg === 'function') face = h('span', { className: 'kb8-kaby-face', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: f.svg(document, f.who(), 48).outerHTML } })
       } catch (e) { face = null }
       if (face === null) face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-x', 'aria-hidden': 'true' }, Icon('kbBot', 22))
-      const openKaby = () => kbOpenSettingsPage(['kybernos-kaby-customisation'])
+      const openKaby = () => set({ nav: 'kybers', view: 'kaby', kabySection: null })
       return h('div', { className: 'kb8-kaby', role: 'button', tabIndex: 0, 'data-kb': 'kaby-agent-card', onClick: openKaby, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKaby() } } },
         face,
         h('span', { className: 'kb8-kaby-txt' },
@@ -11715,7 +11715,60 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
             h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé'), 'aria-label': kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
           h('span', { className: 'kb8-cf-sub' }, kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend'))),
-        h('span', { className: 'kb8-kaby-go' }, kbe('Settings', 'Réglages'), Icon('chevronRight', 14)))
+        h('span', { className: 'kb8-kaby-go' }, kbe('Open', 'Ouvrir'), Icon('chevronRight', 14)))
+    }
+    // Kaby's sheet: the default agent, set like any AI Agent Team, in the same frame (a second menu beside the page). Its settings are the
+    // parts of kybernos-kaby-customisation, drawn one at a time through `__KB_KABY__.panel()`; Settings › Kaby now points here (2026-12-05).
+    const KB_KABY_SECTIONS = [
+      ['presence', ['identity', 'voice', 'face']],
+      ['work', ['where', 'permissions', 'wake']],
+    ]
+    const kbKabySectionWord = (id) => ({
+      presence: kbe('Presence', 'Présence'), work: kbe('Work', 'Travail'),
+      identity: kbe('Identity', 'Identité'), voice: kbe('Voice', 'Voix'), face: kbe('Face on video calls', 'Visage en appel vidéo'),
+      where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'),
+    })[id] || id
+    const KB_KABY_SECTION_ICONS = { identity: 'idBadge', voice: 'mic', face: 'monitor', where: 'cpu', permissions: 'lock', wake: 'bell' }
+    const KbKabyAgentSheet = () => {
+      const s = useStore()
+      const tickPair = React.useState(0)
+      const setTick = tickPair[1]
+      React.useEffect(() => {
+        const on = () => setTick((n) => n + 1)
+        try { window.addEventListener('kb-kaby-profile', on) } catch (e) { /* no window */ }
+        return () => { try { window.removeEventListener('kb-kaby-profile', on) } catch (e) { /* gone */ } }
+      }, [])
+      const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
+      const section = all.indexOf(s.kabySection) >= 0 ? s.kabySection : 'identity'
+      let Panel = null
+      try { const k = window.__KB_KABY__; Panel = k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { Panel = null }
+      const name = kbKabyCardName()
+      let face = null
+      try {
+        const f = window.__KB_KABY_FACE__
+        if (f !== undefined && f !== null && typeof f.svg === 'function') face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-lg', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: f.svg(document, f.who(), 56).outerHTML } })
+      } catch (e) { face = null }
+      if (face === null) face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-lg kb8-kaby-face-x', 'aria-hidden': 'true' }, Icon('kbBot', 26))
+      return h('div', { className: 'kb8-page', 'data-kb': 'kaby-agent-sheet' },
+        h('button', { type: 'button', className: 'kb8-primary', style: { alignSelf: 'flex-start', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-primary)' }, onClick: () => set({ view: 'gallery' }) }, '‹ ' + kbe('Back to AI Agent Teams', 'Retour aux équipes d’agents IA')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } },
+          face,
+          h('span', { className: 'kb8-hd-txt' },
+            h('span', { className: 'kb8-kaby-l1' },
+              h('h1', { className: 'kb8-h1 kb8-hd-h1' }, name),
+              h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
+              h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
+            h('span', { className: 'kb8-cf-sub' }, kbe('Your default agent: it answers whatever no other agent holds.', 'Ton agent par défaut : il répond à tout ce qu’aucun autre agent ne prend.')))),
+        h('div', { className: 'kb8-te' },
+          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Kaby’s sections', 'Sections de Kaby') },
+            KB_KABY_SECTIONS.map((g) => h('div', { key: g[0], className: 'kb8-snav-g' },
+              h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])),
+              g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
+                Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
+          h('div', { className: 'kb8-te-pane' },
+            Panel === null
+              ? h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
+              : h(Panel, { key: section, section: section }))))
     }
 
 
@@ -15567,6 +15620,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const inner = (() => {
         // 'kybers' is the name Search everywhere gives the Agent Teams page (kybernos-search/sources.mjs): without it here a team result opened the old read-only panel below.
         if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
+        if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'artifacts') return h(ArtifactsPage, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -29447,7 +29501,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -29815,6 +29869,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         return true
       } catch (e) { return false }
     }
+    // window.__KB_OPEN__.kaby(section): Kaby's sheet in AI Agent Teams, on one of its parts (« voice », « wake »…) or its first. Settings › Kaby and
+    // `__KB_KABY__.open()` (kybernos-kaby-customisation) lead here.
+    kbOpenPage.kaby = (section) => kbOpenPage({ nav: 'kybers', view: 'kaby', kabySection: typeof section === 'string' ? section : null, detailPath: null, detailRoot: null })
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows
@@ -30246,7 +30303,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         tasks: () => rowOf('tasks', (KB_TASKS_COUNT !== null && KB_TASKS_COUNT !== undefined) ? KB_TASKS_COUNT : 0, shown === 'tasks', () => openPage({ view: 'tasks' }), h(KbRowState, { k: 'tasks' })),
         connectors: () => rowOf('connectors', 0, shown === 'connectors', () => openPage({ view: 'connectors' }), h(KbRowState, { k: 'connectors' })),
         skills: () => rowOf('skills', c.skills, shown === 'skills', () => openPage({ view: 'skills' }), h(KbLearnedDot)),
-        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
+        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
         // The states of the rows Creations took over (Kaby's suggestions waiting on Dashboards, an app that needs a connection) show on this row now.
         deliverables: () => rowOf('deliverables', arts.length > 0 ? kbArtCountLabel(arts.length, artsCut) : 0, shown === 'artifacts' || shown === 'artview' || (typeof shown === 'string' && kbCreationSources.folds(shown) === true), () => openPage({ view: 'artifacts' }),
           kbCreationSources.list().filter((sx) => sx.foldsRow !== null).map((sx) => h(KbRowState, { key: sx.id, k: sx.foldsRow, source: sx, onOpen: (view) => openPage({ view }) }))),
@@ -37301,6 +37358,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kb8-kaby-face{flex:none;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
 .kb8-kaby-face svg{width:48px;height:48px}
+.kb8-kaby-face-lg,.kb8-kaby-face-lg svg{width:56px;height:56px}
 .kb8-kaby-face-x{background:var(--dsw-alias-brand-primary);color:#fff}
 .kb8-kaby-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .kb8-kaby-l1{display:flex;align-items:center;gap:8px;min-width:0}
