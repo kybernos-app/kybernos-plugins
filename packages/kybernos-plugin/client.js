@@ -4421,6 +4421,55 @@ const kbWfCards = (graphe) => graphe.noeuds.map((d) => {
   return { id: String(d.id), trg: false, kind: adv === true ? KB_WF_ADV.k : nt.k, icon: adv === true ? KB_WF_ADV.g : nt.g, title: String(d.label === undefined ? '?' : d.label), kindLabel: label, sub: roles, chips: [roles !== '' ? roles : mode], st: null, desc: mode, cells: [], tip: roles + (roles !== '' ? ' · ' : '') + mode }
 })
 
+// ── The AI Agent Teams seam (`kybernos.agentTeams`) ─────────────────────────
+// What another plugin (Kybernos Connect, which routes a messaging connection to an agent) may know of the person's teams: their ids,
+// names, look and, for one team, its mission and its roles' routes. Filled from the teams the page last loaded (`kybers/load`); nothing
+// is fetched for a caller. `kaby` is reserved for the default agent and is never a team: `resolve('kaby')` is null.
+let kbAgentTeamsNow = []
+const kbAgentTeamsFill = (data) => {
+  try {
+    const out = []
+    const seen = {}
+    const roots = (data !== null && data !== undefined && Array.isArray(data.roots)) ? data.roots : []
+    for (const root of roots) {
+      for (const k of (root !== null && root !== undefined && Array.isArray(root.kybers) ? root.kybers : [])) {
+        if (k === null || k === undefined || typeof k.id !== 'string' || k.id === '' || k.id === 'kaby' || seen[k.id] === true) continue
+        if (/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(k.id) !== true) continue
+        seen[k.id] = true
+        out.push(Object.assign({}, k, { rootId: typeof k.rootId === 'string' ? k.rootId : (root !== null && typeof root.id === 'string' ? root.id : null) }))
+      }
+    }
+    kbAgentTeamsNow = out
+  } catch (e) { /* the seam keeps what it had */ }
+}
+const kbAgentTeamsSeam = Object.freeze({
+  version: 1,
+  list: () => kbAgentTeamsNow.map((k) => ({ id: k.id, name: typeof k.name === 'string' && k.name !== '' ? k.name : k.id, icon: typeof k.icon === 'string' ? k.icon : null, color: typeof k.color === 'string' ? k.color : null, rootId: typeof k.rootId === 'string' ? k.rootId : null })),
+  resolve: (id) => {
+    if (typeof id !== 'string' || id === 'kaby') return null
+    const k = kbAgentTeamsNow.find((x) => x.id === id)
+    if (k === undefined) return null
+    return {
+      id: k.id,
+      name: typeof k.name === 'string' && k.name !== '' ? k.name : k.id,
+      mission: typeof k.mission === 'string' ? k.mission : '',
+      roles: (Array.isArray(k.roles) ? k.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').map((r) => ({
+        id: r.id, kind: typeof r.role === 'string' ? r.role : (typeof r.kind === 'string' ? r.kind : null),
+        provider: typeof r.provider === 'string' ? r.provider : null, model: typeof r.model === 'string' ? r.model : null,
+        prompt: typeof r.prompt === 'string' ? r.prompt : ''
+      }))
+    }
+  }
+})
+try { globalThis[Symbol.for('kybernos.agentTeams')] = kbAgentTeamsSeam } catch (e) { /* outside a browser */ }
+// Kybernos Connect's own seam, when it is installed: the connections and which agent answers each.
+const kbConnectSeam = () => {
+  try {
+    const c = globalThis[Symbol.for('kybernos.connect')]
+    return (c !== null && c !== undefined && typeof c.list === 'function' && typeof c.setAgent === 'function') ? c : null
+  } catch (e) { return null }
+}
+
 const kbCollect = async (args) => {
   console.log('[kybers] collect: start', { sid: (args !== null && args !== undefined) ? args.sessionId : null, kbSid: kbSid })
   const out = { ok: true, roots: [], team: null, artifacts: [], pricing: null, warnings: [], goal: null, usage: null, summary: null, catalogErrors: [] }
@@ -10019,6 +10068,7 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
             res.artifacts = (Array.isArray(res.artifacts) ? res.artifacts : []).concat(storeArts)
           }
           set({ loading: false, data: res, loadedSid: sid, error: null })
+          kbAgentTeamsFill(res)
         } else {
           const message = res !== null && res !== undefined && res.error ? String(res.error) : kbt('ui.hostresponse')
           // On CONSERVE la dernière charge utile valide. La jeter (`data: null`)
@@ -11719,16 +11769,104 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // Kaby's sheet: the default agent, set like any AI Agent Team, in the same frame (a second menu beside the page). Its settings are the
     // parts of kybernos-kaby-customisation, drawn one at a time through `__KB_KABY__.panel()`; Settings › Kaby now points here (2026-12-05).
+    // ── Messaging: the Kybernos Connect connections an agent answers on ──────
+    // One connection has one agent at a time; an agent may have several. A connection no team holds is Kaby's (the default agent). This
+    // page only reads and writes through Connect's own seam (`kybernos.connect`: list, setAgent): the numbers, the bots and their sign-in
+    // are Connect's. `agent` is the team's id, or 'kaby'. Ticking a connection another agent holds moves it here; unticking gives it back
+    // to Kaby. On Kaby's own page a connection is unticked only by giving it to a team, from that team's page.
+    const KB_CONNECT_KINDS = { telegram: ['Telegram', 'messageSquare'], whatsapp: ['WhatsApp', 'phone'] }
+    const KbMessaging = (props) => {
+      const me = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
+      const isKaby = me === 'kaby'
+      const seam = kbConnectSeam()
+      const pair = React.useState({ state: seam === null ? 'absent' : 'loading', list: [], error: '', busy: '' })
+      const st = pair[0]
+      const setSt = pair[1]
+      const read = async () => {
+        const c = kbConnectSeam()
+        if (c === null) { setSt({ state: 'absent', list: [], error: '', busy: '' }); return }
+        try {
+          const got = await Promise.resolve(c.list())
+          const list = (Array.isArray(got) ? got : []).filter((x) => x !== null && x !== undefined && typeof x.id === 'string')
+          setSt({ state: 'ready', list: list, error: '', busy: '' })
+        } catch (e) { setSt({ state: 'error', list: [], error: String(e && e.message ? e.message : e), busy: '' }) }
+      }
+      React.useEffect(() => { read(); return undefined }, [me])
+      const holder = (c) => (typeof c.agent === 'string' && c.agent !== '' ? c.agent : 'kaby')
+      const teamName = (id) => {
+        if (id === 'kaby') return kbKabyCardName()
+        const t = kbAgentTeamsSeam.resolve(id)
+        return t !== null ? t.name : id
+      }
+      const toggle = async (c) => {
+        const mine = holder(c) === me
+        if (mine === true && isKaby === true) return
+        const next = mine === true ? 'kaby' : me
+        setSt((old) => Object.assign({}, old, { busy: c.id, error: '' }))
+        let res = null
+        try { res = await Promise.resolve(kbConnectSeam().setAgent(c.id, next)) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
+        if (res === null || res === undefined || res.ok !== true) {
+          setSt((old) => Object.assign({}, old, { busy: '', error: (res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('Kybernos Connect refused the change.', 'Kybernos Connect a refusé le changement.') }))
+          return
+        }
+        await read()
+      }
+      const lead = isKaby
+        ? kbe('Kaby answers every Kybernos Connect connection no team holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucune équipe ne tient.')
+        : kbe('The Kybernos Connect connections this team answers on.', 'Les connexions Kybernos Connect sur lesquelles cette équipe répond.')
+      const foot = isKaby
+        ? kbe('Ticking a connection a team holds gives it back to Kaby. To take one from Kaby, tick it on that team’s Messaging page.', 'Cocher une connexion tenue par une équipe la rend à Kaby. Pour en retirer une à Kaby, coche-la sur la page Messagerie de l’équipe.')
+        : kbe('A connection has one agent at a time: ticking one another agent holds moves it here. Unticking gives it back to Kaby. New numbers and bots are added in Kybernos Connect.', 'Une connexion a un seul agent à la fois : cocher une connexion tenue par un autre agent la déplace ici. La décocher la rend à Kaby. Les nouveaux numéros et bots s’ajoutent dans Kybernos Connect.')
+      return h('div', { className: 'kb8-msg', 'data-kb': 'agent-messaging', 'data-agent': me },
+        h('span', { className: 'kb8-sub' }, lead),
+        (st.state === 'absent'
+          ? h('div', { className: 'kb8-msg-empty', 'data-kb': 'agent-messaging-absent' }, kbe('Kybernos Connect is not installed, or is too old to share its connections. Once it is, its Telegram and WhatsApp connections appear here.', 'Kybernos Connect n’est pas installé, ou trop ancien pour partager ses connexions. Une fois en place, ses connexions Telegram et WhatsApp apparaissent ici.'))
+          : st.state === 'loading' ? h('span', { className: 'kb8-sub' }, kbe('Reading the connections…', 'Lecture des connexions…'))
+            : st.state === 'error' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + st.error)
+              : st.list.length === 0 ? h('div', { className: 'kb8-msg-empty' }, kbe('No connection yet. Add a Telegram bot or a WhatsApp number in Kybernos Connect.', 'Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp dans Kybernos Connect.'))
+                : h('div', { className: 'kb8-msg-list' }, st.list.map((c) => {
+                  const kind = KB_CONNECT_KINDS[c.kind] || [String(c.kind || kbe('Connection', 'Connexion')), 'plug']
+                  const who = holder(c)
+                  const mine = who === me
+                  const label = typeof c.label === 'string' && c.label !== '' ? c.label : (typeof c.name === 'string' && c.name !== '' ? c.name : c.id)
+                  const sub = mine === true
+                    ? (isKaby ? kbe('Kaby answers', 'Kaby répond') : kbe('This team answers', 'Cette équipe répond'))
+                    : kbe('Answered by {who}', 'Répondu par {who}').replace('{who}', teamName(who))
+                  const locked = mine === true && isKaby === true
+                  return h('div', { key: c.id, className: 'kb8-msg-it', 'data-kb': 'agent-messaging-row', 'data-id': c.id },
+                    h('span', { className: 'kb8-msg-ic' }, Icon(kind[1], 16)),
+                    h('span', { className: 'kb8-msg-tx' }, h('strong', null, kind[0] + ' · ' + label), h('span', { className: 'kb8-sub' }, sub)),
+                    h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(mine), className: 'kb8-msg-cb' + (mine ? ' on' : ''), 'data-kb': 'agent-messaging-toggle', disabled: st.busy !== '' || locked, title: locked ? kbe('Give it to a team from that team’s page.', 'Donne-la à une équipe depuis la page de cette équipe.') : '', 'aria-label': (isKaby ? kbe('Kaby answers on {c}', 'Kaby répond sur {c}') : kbe('This team answers on {c}', 'Cette équipe répond sur {c}')).replace('{c}', kind[0] + ' ' + label), onClick: () => toggle(c) },
+                      mine ? Icon('check', 14) : null))
+                }))),
+        (st.error !== '' && st.state === 'ready' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + st.error) : null),
+        (st.state !== 'absent' ? h('p', { className: 'kb8-sub kb8-msg-foot' }, foot) : null))
+    }
     const KB_KABY_SECTIONS = [
-      ['presence', ['identity', 'voice', 'face']],
-      ['work', ['where', 'permissions', 'wake']],
+      ['team', ['identity', 'roles', 'workflow']],
+      ['capabilities', ['skills', 'apps']],
+      ['channels', ['messaging', 'widget']],
+      ['monitoring', ['insight', 'quality']],
+      ['settings', ['settings', 'danger']],
     ]
+    // The parts of "Kaby, yours" each section holds, and the section an older address (a part's own id) lands on.
+    const KB_KABY_PARTS = { identity: ['identity', 'voice', 'face'], settings: ['where', 'permissions', 'wake'] }
+    const kbKabySectionOf = (id) => {
+      if (typeof id !== 'string') return null
+      for (const k of Object.keys(KB_KABY_PARTS)) if (KB_KABY_PARTS[k].indexOf(id) >= 0) return k
+      return id
+    }
+    // The words are the team sheet's own (its tab names and its group names), so the two menus read the same.
     const kbKabySectionWord = (id) => ({
-      presence: kbe('Presence', 'Présence'), work: kbe('Work', 'Travail'),
-      identity: kbe('Identity', 'Identité'), voice: kbe('Voice', 'Voix'), face: kbe('Face on video calls', 'Visage en appel vidéo'),
-      where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'),
+      team: kbe('Team', 'Équipe'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: 'Settings',
+      identity: 'Identity', roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
+      messaging: kbe('Messaging', 'Messagerie'), widget: kbt('kbw.tab'), insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), danger: 'Danger Zone'
     })[id] || id
-    const KB_KABY_SECTION_ICONS = { identity: 'idBadge', voice: 'mic', face: 'monitor', where: 'cpu', permissions: 'lock', wake: 'bell' }
+    const KB_KABY_SECTION_ICONS = { identity: 'idBadge', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
+    // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
+    const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
+      h('p', null, text),
+      (action !== null && action !== undefined ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: action.run }, action.label, ' ', Icon('chevronRight', 14)) : null))
     const KbKabyAgentSheet = () => {
       const s = useStore()
       const tickPair = React.useState(0)
@@ -11739,7 +11877,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return () => { try { window.removeEventListener('kb-kaby-profile', on) } catch (e) { /* gone */ } }
       }, [])
       const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
-      const section = all.indexOf(s.kabySection) >= 0 ? s.kabySection : 'identity'
+      const asked = kbKabySectionOf(s.kabySection)
+      const section = all.indexOf(asked) >= 0 ? asked : 'identity'
       let Panel = null
       try { const k = window.__KB_KABY__; Panel = k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { Panel = null }
       const name = kbKabyCardName()
@@ -11765,10 +11904,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])),
               g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
                 Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
-          h('div', { className: 'kb8-te-pane' },
-            Panel === null
-              ? h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
-              : h(Panel, { key: section, section: section }))))
+          h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
+            kbKabyPane(section, Panel))))
+    }
+    const kbKabyPane = (section, Panel) => {
+      if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
+      if (section === 'roles') return kbKabyNote(kbe('Kaby is one agent, not a crew: it has no roles to share the work. It talks with the model you pick in the chat’s model selector, and hands a request to a team when one fits.', 'Kaby est un seul agent, pas une équipe : il n’a pas de rôles entre lesquels partager le travail. Il parle avec le modèle que tu choisis dans le sélecteur de modèle du chat, et confie une demande à une équipe quand l’une convient.'), null)
+      if (section === 'workflow') return kbKabyNote(kbe('Kaby answers directly: it has no steps to run. A request that needs steps goes to a team, which has its own workflow.', 'Kaby répond directement : il n’a pas d’étapes à dérouler. Une demande qui en demande va à une équipe, qui a son propre workflow.'), null)
+      if (section === 'skills') return kbKabyNote(kbe('Kaby uses every skill turned on in the app.', 'Kaby utilise toutes les skills activées dans l’app.'), { label: kbe('Open Skills', 'Ouvrir les Skills'), run: () => set({ view: 'skills' }) })
+      if (section === 'apps') return kbKabyNote(kbe('Kaby uses every app you connected.', 'Kaby utilise toutes les apps que tu as connectées.'), { label: kbe('Open Apps', 'Ouvrir les Apps'), run: () => set({ view: 'connectors' }) })
+      if (section === 'widget') return kbKabyNote(kbe('A website widget answers with a team, not with Kaby: Kaby holds your own account. Give the widget to a team, in that team’s Widget section.', 'Un widget de site répond avec une équipe, pas avec Kaby : Kaby tient ton propre compte. Donne le widget à une équipe, dans sa section Widget.'), null)
+      if (section === 'insight' || section === 'quality') return kbKabyNote(kbe('Not measured for Kaby yet: these figures come from a team’s runs.', 'Pas encore mesuré pour Kaby : ces chiffres viennent des exécutions d’une équipe.'), null)
+      if (section === 'danger') return kbKabyNote(kbe('Kaby cannot be deleted: it is your default agent, the one that answers whatever no team holds.', 'Kaby ne peut pas être supprimé : c’est ton agent par défaut, celui qui répond à tout ce qu’aucune équipe ne tient.'), null)
+      if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
+      const parts = KB_KABY_PARTS[section] || [section]
+      return h('div', { className: 'kb8-kaby-parts' }, parts.map((part) => h(Panel, { key: part, section: part })))
     }
 
 
@@ -14841,6 +14991,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         } catch (err) { setSaving('err') }
       }
       const pane = (() => {
+        if (tab === 'Messaging') return h('div', { style: card }, h(KbMessaging, { agent: String(kyber.id) }))
         if (tab === 'Workflow') {
           // Le graphe des étapes (le canvas commun, comme l'automatisation) au-dessus
           // de la traduction en clair du kyber.yml. Aucune donnée de démo : le
@@ -15197,10 +15348,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
         h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
           h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
-            kbTeamSections(TABS).map((g) => h('div', { key: g.label, className: 'kb8-snav-g' },
+            kbTeamSections(TABS.concat(['Messaging'])).map((g) => h('div', { key: g.label, className: 'kb8-snav-g' },
               h('span', { className: 'kb8-snav-h' }, g.label),
               g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
-                Icon(kbTeamSectionIcon(t), 15), h('span', null, t)))))),
+                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'Messaging' ? kbe('Messaging', 'Messagerie') : t)))))),
           h('div', { className: 'kb8-te-pane' }, pane)))
     }
     // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
@@ -15215,13 +15366,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (t === kbt('kbui.insight')) return 'chart'
       if (t === kbt('kbui.quality')) return 'target'
       if (t === kbt('kbw.tab')) return 'messageCircle'
+      if (t === 'Messaging') return 'messageSquare'
       return 'more'
     }
     const kbTeamSections = (tabs) => {
       const groups = [
         [kbe('Team', 'Équipe'), ['Identity', 'Roles', 'Workflow']],
         [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
-        [kbe('Channels', 'Canaux'), [kbt('kbw.tab')]],
+        [kbe('Channels', 'Canaux'), ['Messaging', kbt('kbw.tab')]],
         [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
         [kbe('Settings', 'Réglages'), ['Settings', 'Danger Zone']],
       ]
@@ -37745,6 +37897,22 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-wfe-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kb8-wfe-err{color:var(--dsw-alias-state-error-primary)}
 @media (max-width:760px){.kb8-wfe-cols{grid-template-columns:minmax(0,1fr)}.kb8-wfe-row{grid-template-columns:minmax(0,1fr);gap:4px}}
+.kb8-msg{display:flex;flex-direction:column;gap:12px}
+.kb8-msg-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
+.kb8-msg-it{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.kb8-msg-it+.kb8-msg-it{border-top:1px solid var(--dsw-alias-border-l1)}
+.kb8-msg-ic{width:32px;height:32px;flex:none;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center}
+.kb8-msg-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kb8-msg-tx strong{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb8-msg-cb{width:22px;height:22px;flex:none;border:1.5px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:6px;background:none;color:var(--dsw-alias-bg-layer-1);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.kb8-msg-cb.on{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary)}
+.kb8-msg-cb:disabled{cursor:default;opacity:.6}
+.kb8-msg-empty{font-size:13px;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:12px;padding:14px}
+.kb8-msg-err{font-size:12.5px;color:var(--dsw-alias-state-error-primary)}
+.kb8-msg-foot{margin:0}
+.kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
+.kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
+.kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
 .kb8-snav-g{display:flex;flex-direction:column;gap:2px}
 .kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
 .kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
