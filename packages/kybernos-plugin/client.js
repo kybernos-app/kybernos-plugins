@@ -11853,9 +11853,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     const KbConversations = (props) => {
       const me = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
-      const pair = React.useState({ state: 'loading', acts: [], contacts: {}, error: '', kind: 'all' })
+      const pair = React.useState({ state: 'loading', acts: [], contacts: {}, all: [], error: '', kind: 'all', sel: '' })
       const st = pair[0]
       const setSt = pair[1]
+      const revPair = React.useState(0)
+      const setRev = revPair[1]
       React.useEffect(() => {
         let alive = true
         // sync=0: a read for this view, which does not pull the phone line's events in (the CRM app does that when it opens).
@@ -11867,13 +11869,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             const contacts = {}
             for (const c of (data !== null && data !== undefined && Array.isArray(data.contacts) ? data.contacts : [])) { if (c !== null && typeof c.id === 'string') contacts[c.id] = c }
             const time = (x) => Date.parse(x.createdAt) || 0
-            const acts = (data !== null && data !== undefined && Array.isArray(data.activities) ? data.activities : [])
-              .filter((a) => a !== null && a !== undefined && a.agentId === me).sort((x, y) => time(y) - time(x))
-            setSt((old) => Object.assign({}, old, { state: 'ready', acts: acts, contacts: contacts, error: '' }))
+            const all = (data !== null && data !== undefined && Array.isArray(data.activities) ? data.activities : []).filter((a) => a !== null && a !== undefined && typeof a.id === 'string')
+            const acts = all.filter((a) => a.agentId === me).sort((x, y) => time(y) - time(x))
+            setSt((old) => Object.assign({}, old, { state: 'ready', acts: acts, contacts: contacts, all: all, error: '' }))
           })
           .catch((e) => { if (alive) setSt((old) => Object.assign({}, old, { state: 'error', error: String(e && e.message ? e.message : e) })) })
         return () => { alive = false }
-      }, [me])
+      }, [me, revPair[0]])
+      const selAct = st.sel !== '' ? (st.acts.find((a) => a.id === st.sel) || null) : null
       const shown = st.acts.filter((a) => st.kind === 'all' || (st.kind === 'todo' ? a.unhandled === true : a.type === st.kind))
       const todo = st.acts.filter((a) => a.unhandled === true).length
       const crm = kbCrmApp()
@@ -11890,11 +11893,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   KB_CONV_KINDS.map((k) => h('button', { key: k[0], type: 'button', role: 'radio', 'aria-checked': String(st.kind === k[0]), className: 'kb8-conv-kind' + (st.kind === k[0] ? ' on' : ''), 'data-kb': 'agent-conversations-kind', 'data-kind': k[0], onClick: () => setSt((old) => Object.assign({}, old, { kind: k[0] })) },
                     kbe(k[1], k[2]) + (k[0] === 'todo' && todo > 0 ? ' · ' + String(todo) : '')))),
                 (shown.length === 0 ? h('div', { className: 'kb8-msg-empty' }, kbe('Nothing of this kind.', 'Rien de ce type.'))
-                  : h('div', { className: 'kb8-msg-list' }, shown.slice(0, 50).map((a) => {
+                  : h('div', { className: 'kb8-conv-split' + (selAct !== null ? ' open' : '') }, h('div', { className: 'kb8-msg-list' }, shown.slice(0, 50).map((a) => {
                     const ct = st.contacts[a.contactId]
                     const title = ct !== undefined ? ct.name : (typeof a.remoteAddress === 'string' && a.remoteAddress !== '' ? a.remoteAddress : kbe('No record', 'Sans fiche'))
                     const text = String(a.subject || a.body || '')
-                    return h('div', { key: a.id, className: 'kb8-msg-it', 'data-kb': 'agent-conversations-row', 'data-id': a.id },
+                    return h('button', { type: 'button', key: a.id, className: 'kb8-msg-it kb8-conv-row' + (st.sel === a.id ? ' on' : ''), 'aria-pressed': String(st.sel === a.id), 'data-kb': 'agent-conversations-row', 'data-id': a.id, onClick: () => setSt((old) => Object.assign({}, old, { sel: old.sel === a.id ? '' : a.id })) },
                       h('span', { className: 'kb8-msg-ic' }, Icon(KB_CONV_ICONS[a.type] || 'fileText', 16)),
                       h('span', { className: 'kb8-msg-tx' },
                         h('strong', null, title),
@@ -11902,14 +11905,137 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                       h('span', { className: 'kb8-conv-end' },
                         h('span', { className: 'kb8-sub' }, String(a.time || '')),
                         (a.unhandled === true ? h('span', { className: 'kb8-conv-todo' }, kbe('To handle', 'À traiter')) : null)))
-                  }))),
+                  })), (selAct !== null ? h(KbConvDetail, { key: selAct.id, act: selAct, contacts: st.contacts, all: st.all, onChanged: () => setRev((n) => n + 1), onClose: () => setSt((old) => Object.assign({}, old, { sel: '' })) }) : null))),
                 (shown.length > 50 ? h('p', { className: 'kb8-sub kb8-msg-foot' }, kbe('The 50 most recent. The CRM has them all.', 'Les 50 plus récents. Le CRM les a tous.')) : null))))
     }
 
+    // ── One conversation: its full text, its recording, and the CRM record it belongs to ──
+    // Every change goes through the CRM's own routes (PATCH/POST /kybernos/crm/…), so it is in the CRM's journal and can be undone there.
+    const KB_CRM_STAGE_WORDS = { Lead: ['Lead', 'Prospect'], Qualified: ['Qualified', 'Qualifié'], Proposal: ['Proposal', 'Proposition'], Customer: ['Customer', 'Client'] }
+    const kbCrmWrite = async (method, path, body) => {
+      try {
+        const r = await fetch(path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        let d = null
+        try { d = await r.json() } catch (e) { d = null }
+        if (r.ok && d !== null && d.ok === true) return { ok: true, data: d }
+        return { ok: false, error: d !== null && typeof d.error === 'string' ? d.error : 'HTTP ' + String(r.status) }
+      } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) } }
+    }
+    const KbConvDetail = (props) => {
+      const a = props.act
+      const ct = props.contacts[a.contactId]
+      const pair = React.useState({ busy: '', error: '', listen: false, linking: false, pick: '' })
+      const st = pair[0]
+      const setSt = pair[1]
+      const run = async (key, method, path, body, after) => {
+        setSt((o) => Object.assign({}, o, { busy: key, error: '' }))
+        const res = await kbCrmWrite(method, path, body)
+        if (res.ok !== true) { setSt((o) => Object.assign({}, o, { busy: '', error: res.error })); return null }
+        if (typeof after === 'function') {
+          const more = await after(res.data)
+          if (more !== null && more !== undefined && more.ok !== true) { setSt((o) => Object.assign({}, o, { busy: '', error: more.error })); return null }
+        }
+        setSt((o) => Object.assign({}, o, { busy: '', linking: false }))
+        props.onChanged()
+        return res.data
+      }
+      const actPath = '/kybernos/crm/activities/' + encodeURIComponent(a.id)
+      const eventId = typeof a.assetEventId === 'string' && a.assetEventId !== '' ? a.assetEventId : ''
+      const recSrc = eventId !== '' ? '/kybernos/crm/recording/' + encodeURIComponent(eventId) : (typeof a.recordingUrl === 'string' && a.recordingUrl.indexOf('/kybernos/crm/recording/') === 0 ? a.recordingUrl : '')
+      const others = ct !== undefined ? props.all.filter((x) => x.contactId === ct.id && x.id !== a.id).sort((x, y) => (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0)) : []
+      const contactList = Object.keys(props.contacts).map((k) => props.contacts[k]).sort((x, y) => String(x.name).localeCompare(String(y.name)))
+      const remote = typeof a.remoteAddress === 'string' ? a.remoteAddress : ''
+      const createRecord = () => run('create', 'POST', '/kybernos/crm/contacts', {
+        name: remote !== '' ? remote : kbe('New contact', 'Nouveau contact'),
+        phone: /^[+0-9][0-9 .()-]{4,}$/.test(remote) ? remote : '',
+        email: remote.indexOf('@') > 0 ? remote : '',
+        needsAction: a.unhandled === true,
+        source: 'agent-teams'
+      }, (d) => (d.contact !== undefined && d.contact !== null ? kbCrmWrite('PATCH', actPath, { contactId: d.contact.id }) : { ok: false, error: 'no contact' }))
+      return h('div', { className: 'kb8-convd', 'data-kb': 'agent-conversation-detail', 'data-id': a.id },
+        h('div', { className: 'kb8-convd-hd' },
+          h('span', { className: 'kb8-msg-ic' }, Icon(KB_CONV_ICONS[a.type] || 'fileText', 16)),
+          h('span', { className: 'kb8-msg-tx' },
+            h('strong', null, ct !== undefined ? ct.name : (remote !== '' ? remote : kbe('No record', 'Sans fiche'))),
+            h('span', { className: 'kb8-sub' }, [String(a.direction || ''), String(a.time || ''), (typeof a.duration === 'string' ? a.duration : '')].filter((x) => x !== '').join(' · '))),
+          h('button', { type: 'button', className: 'kb8-convd-x', 'aria-label': kbe('Close', 'Fermer'), 'data-kb': 'agent-conversation-close', onClick: props.onClose }, Icon('x', 15))),
+        (typeof a.summary === 'string' && a.summary !== '' ? h('p', { className: 'kb8-convd-sum' }, a.summary) : null),
+        h('div', { className: 'kb8-convd-body', 'data-kb': 'agent-conversation-text' }, String(a.body || a.subject || '')),
+        h('div', { className: 'kb8-convd-acts' },
+          (recSrc !== '' ? (st.listen === true
+            ? h('audio', { controls: true, autoPlay: true, preload: 'none', src: recSrc, className: 'kb8-convd-audio', 'data-kb': 'agent-conversation-audio' })
+            : h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'agent-conversation-listen', onClick: () => setSt((o) => Object.assign({}, o, { listen: true })) }, Icon('play', 13), ' ', kbe('Listen', 'Écouter'))) : null),
+          (a.unhandled === true ? h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-handled', onClick: () => run('handled', 'PATCH', actPath, { unhandled: false }) }, Icon('check', 13), ' ', kbe('Mark as handled', 'Marquer traité')) : null)),
+        h('div', { className: 'kb8-convd-card', 'data-kb': 'agent-conversation-contact' },
+          (ct !== undefined
+            ? h(React.Fragment, null,
+              h('div', { className: 'kb8-convd-ct' },
+                h('strong', null, ct.name),
+                h('span', { className: 'kb8-sub' }, [ct.role, ct.phone, ct.email].filter((x) => typeof x === 'string' && x !== '').join(' · '))),
+              h('div', { className: 'kb8-convd-stages', role: 'radiogroup', 'aria-label': kbe('Stage in the CRM', 'Étape dans le CRM') },
+                Object.keys(KB_CRM_STAGE_WORDS).map((k) => h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(ct.stage === k), disabled: st.busy !== '', className: 'kb8-conv-kind' + (ct.stage === k ? ' on' : ''), 'data-kb': 'agent-conversation-stage', 'data-stage': k, onClick: () => { if (ct.stage !== k) run('stage', 'PATCH', '/kybernos/crm/contacts/' + encodeURIComponent(ct.id), { stage: k }) } }, kbe(KB_CRM_STAGE_WORDS[k][0], KB_CRM_STAGE_WORDS[k][1])))),
+              (others.length > 0 ? h('div', { className: 'kb8-convd-others' },
+                h('span', { className: 'kb8-snav-h' }, kbe('Also with this contact', 'Aussi avec ce contact')),
+                others.slice(0, 5).map((x) => h('span', { key: x.id, className: 'kb8-sub kb8-conv-line' }, Icon(KB_CONV_ICONS[x.type] || 'fileText', 12), ' ', String(x.time || ''), ' · ', String(x.subject || x.body || '').slice(0, 90)))) : null),
+              h('p', { className: 'kb8-sub kb8-msg-foot' }, kbe('Changes are written to the CRM’s journal and can be undone there.', 'Les changements vont dans le journal du CRM et s’y annulent.')))
+            : h(React.Fragment, null,
+              h('span', { className: 'kb8-sub' }, kbe('This conversation has no record in the CRM yet.', 'Cette conversation n’a pas encore de fiche dans le CRM.')),
+              h('div', { className: 'kb8-convd-acts' },
+                h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-create', onClick: createRecord }, Icon('plus', 13), ' ', kbe('Create the record', 'Créer la fiche')),
+                (contactList.length > 0 ? h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-link', onClick: () => setSt((o) => Object.assign({}, o, { linking: !o.linking })) }, Icon('link', 13), ' ', kbe('Link to a contact', 'Lier à un contact')) : null)),
+              (st.linking === true ? h('div', { className: 'kb8-convd-acts' },
+                h('select', { className: 'kb8-convd-sel', 'aria-label': kbe('Contact', 'Contact'), 'data-kb': 'agent-conversation-pick', value: st.pick, onChange: (e) => { const v = e.target.value; setSt((o) => Object.assign({}, o, { pick: v })) } },
+                  h('option', { value: '' }, kbe('Choose a contact…', 'Choisir un contact…')),
+                  contactList.map((c) => h('option', { key: c.id, value: c.id }, c.name))),
+                h('button', { type: 'button', className: 'kb8-chip', disabled: st.pick === '' || st.busy !== '', 'data-kb': 'agent-conversation-link-go', onClick: () => run('link', 'PATCH', actPath, { contactId: st.pick }) }, kbe('Link', 'Lier'))) : null)))),
+        (st.error !== '' ? h('div', { className: 'kb8-msg-err', role: 'alert' }, '✗ ' + st.error) : null))
+    }
+    // ── Overview: a tile per part of the agent, each leading to its section ──
+    const KbAgentOverview = (props) => {
+      const me = props.agent
+      const pair = React.useState({ todo: null, total: null, conns: null })
+      const st = pair[0]
+      const setSt = pair[1]
+      React.useEffect(() => {
+        let alive = true
+        fetch('/kybernos/crm/data?sync=0', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+          if (!alive || d === null) return
+          const data = d.data !== undefined ? d.data : d
+          const mine = (Array.isArray(data.activities) ? data.activities : []).filter((x) => x !== null && x !== undefined && x.agentId === me)
+          setSt((o) => Object.assign({}, o, { todo: mine.filter((x) => x.unhandled === true).length, total: mine.length }))
+        }).catch(() => { /* the tile says nothing it does not know */ })
+        const c = kbConnectSeam()
+        if (c !== null) {
+          Promise.resolve(c.list()).then((got) => {
+            if (!alive) return
+            const list = Array.isArray(got) ? got : []
+            setSt((o) => Object.assign({}, o, { conns: list.filter((x) => x !== null && x !== undefined && (typeof x.agent === 'string' && x.agent !== '' ? x.agent : 'kaby') === me).length }))
+          }).catch(() => { /* idem */ })
+        }
+        return () => { alive = false }
+      }, [me])
+      const tile = (key, icon, title, value, go, extra) => h('button', { type: 'button', key: key, className: 'kb8-ov-tile' + (extra === 'wide' ? ' wide' : ''), 'data-kb': 'agent-overview-tile', 'data-go': go, onClick: () => props.onGo(go) },
+        h('span', { className: 'kb8-ov-h' }, Icon(icon, 14), h('span', null, title), Icon('chevronRight', 14)),
+        h('span', { className: 'kb8-ov-v' }, value))
+      const tiles = []
+      if (Array.isArray(props.roles)) {
+        const bad = props.roles.filter((r) => r === null || r === undefined || typeof r.model !== 'string' || r.model === '').length
+        tiles.push(tile('roles', 'users', 'Roles', h(React.Fragment, null, h('span', null, kbPlural(props.roles.length, 'role')), (bad > 0 ? h('span', { className: 'kb8-ov-bad' }, kbe('{n} without a model', '{n} sans modèle').replace('{n}', String(bad))) : null)), props.goRoles))
+      }
+      if (typeof props.steps === 'number') tiles.push(tile('workflow', 'waypoints', 'Workflow', props.steps > 0 ? kbPlural(props.steps, 'step') : kbe('No steps', 'Aucune étape'), props.goWorkflow))
+      tiles.push(tile('convs', 'list', 'Conversations', st.total === null ? '—' : (st.total === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(st.total)).replace('{n}', String(st.todo))), props.goConversations))
+      tiles.push(tile('msg', 'messageSquare', kbe('Messaging', 'Messagerie'), st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'), props.goMessaging))
+      if (typeof props.goWidget === 'string') tiles.push(tile('widget', 'messageCircle', kbt('kbw.tab'), kbe('On your website', 'Sur ton site'), props.goWidget, 'wide'))
+      return h('div', { className: 'kb8-ov', 'data-kb': 'agent-overview', 'data-agent': me },
+        (typeof props.lead === 'string' && props.lead !== '' ? h('span', { className: 'kb8-sub kb8-ov-lead' }, props.lead) : null),
+        tiles)
+    }
+
     const KB_KABY_SECTIONS = [
+      ['', ['overview', 'conversations']],
       ['team', ['identity', 'roles', 'workflow']],
       ['capabilities', ['skills', 'apps']],
-      ['channels', ['conversations', 'messaging', 'widget']],
+      ['channels', ['messaging', 'widget']],
       ['monitoring', ['insight', 'quality']],
       ['settings', ['settings', 'danger']],
     ]
@@ -11923,10 +12049,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // The words are the team sheet's own (its tab names and its group names), so the two menus read the same.
     const kbKabySectionWord = (id) => ({
       team: kbe('Team', 'Équipe'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: 'Settings',
-      identity: 'Identity', roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
+      overview: kbe('Overview', 'Vue d’ensemble'), identity: 'Identity', roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
       conversations: kbe('Conversations', 'Conversations'), messaging: kbe('Messaging', 'Messagerie'), widget: kbt('kbw.tab'), insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), danger: 'Danger Zone'
     })[id] || id
-    const KB_KABY_SECTION_ICONS = { identity: 'idBadge', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
+    const KB_KABY_SECTION_ICONS = { overview: 'grid', identity: 'idBadge', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
     // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
     const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
       h('p', null, text),
@@ -11964,14 +12090,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-cf-sub' }, kbe('Your default agent: it answers whatever no other agent holds.', 'Ton agent par défaut : il répond à tout ce qu’aucun autre agent ne prend.')))),
         h('div', { className: 'kb8-te' },
           h('nav', { className: 'kb8-snav', 'aria-label': kbe('Kaby’s sections', 'Sections de Kaby') },
-            KB_KABY_SECTIONS.map((g) => h('div', { key: g[0], className: 'kb8-snav-g' },
-              h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])),
+            KB_KABY_SECTIONS.map((g) => h('div', { key: g[0] || 'top', className: 'kb8-snav-g' },
+              (g[0] !== '' ? h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])) : null),
               g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
                 Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
           h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
             kbKabyPane(section, Panel))))
     }
     const kbKabyPane = (section, Panel) => {
+      if (section === 'overview') return h(KbAgentOverview, { key: 'overview', agent: 'kaby', goConversations: 'conversations', goMessaging: 'messaging', onGo: (id) => set({ kabySection: id }) })
       if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
       if (section === 'roles') return kbKabyNote(kbe('Kaby is one agent, not a crew: it has no roles to share the work. It talks with the model you pick in the chat’s model selector, and hands a request to a team when one fits.', 'Kaby est un seul agent, pas une équipe : il n’a pas de rôles entre lesquels partager le travail. Il parle avec le modèle que tu choisis dans le sélecteur de modèle du chat, et confie une demande à une équipe quand l’une convient.'), null)
@@ -15056,6 +15183,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         } catch (err) { setSaving('err') }
       }
       const pane = (() => {
+        if (tab === 'Overview') {
+          const topo0 = wfData.etat === 'ok' ? wfData.topo : null
+          const steps0 = topo0 !== null && topo0 !== undefined && Array.isArray(topo0.stages) ? topo0.stages.length : undefined
+          return h('div', { style: card }, h(KbAgentOverview, { agent: String(kyber.id), lead: (typeof kyber.mission === 'string' ? kyber.mission : ''), roles: Array.isArray(kyber.roles) ? kyber.roles : [], steps: steps0, goRoles: 'Roles', goWorkflow: 'Workflow', goConversations: 'Conversations', goMessaging: 'Messaging', goWidget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : undefined, onGo: (t) => setTab(t) }))
+        }
         if (tab === 'Messaging') return h('div', { style: card }, h(KbMessaging, { agent: String(kyber.id) }))
         if (tab === 'Conversations') return h('div', { style: card }, h(KbConversations, { agent: String(kyber.id), name: String(kyber.name || kyber.id) }))
         if (tab === 'Workflow') {
@@ -15414,10 +15546,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
         h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
           h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
-            kbTeamSections(TABS.concat(['Conversations', 'Messaging'])).map((g) => h('div', { key: g.label, className: 'kb8-snav-g' },
-              h('span', { className: 'kb8-snav-h' }, g.label),
+            kbTeamSections(['Overview'].concat(TABS, ['Conversations', 'Messaging'])).map((g) => h('div', { key: g.label || 'top', className: 'kb8-snav-g' },
+              (g.label !== '' ? h('span', { className: 'kb8-snav-h' }, g.label) : null),
               g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
-                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : t))))))),
+                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : (t === 'Overview' ? kbe('Overview', 'Vue d’ensemble') : t)))))))),
           h('div', { className: 'kb8-te-pane' }, pane)))
     }
     // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
@@ -15434,13 +15566,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (t === kbt('kbw.tab')) return 'messageCircle'
       if (t === 'Messaging') return 'messageSquare'
       if (t === 'Conversations') return 'list'
+      if (t === 'Overview') return 'grid'
       return 'more'
     }
     const kbTeamSections = (tabs) => {
       const groups = [
+        ['', ['Overview', 'Conversations']],
         [kbe('Team', 'Équipe'), ['Identity', 'Roles', 'Workflow']],
         [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
-        [kbe('Channels', 'Canaux'), ['Conversations', 'Messaging', kbt('kbw.tab')]],
+        [kbe('Channels', 'Canaux'), ['Messaging', kbt('kbw.tab')]],
         [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
         [kbe('Settings', 'Réglages'), ['Settings', 'Danger Zone']],
       ]
@@ -38032,6 +38166,35 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
 .kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
 .kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
+.kb8-conv-split{display:grid;grid-template-columns:1fr;gap:12px}
+.kb8-conv-split.open{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+@media (max-width:820px){.kb8-conv-split.open{grid-template-columns:1fr}}
+.kb8-conv-row{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.kb8-conv-row:hover{background:var(--dsw-alias-bg-layer-2)}
+.kb8-conv-row.on{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 3px 0 0 var(--dsw-alias-label-primary)}
+.kb8-convd{display:flex;flex-direction:column;gap:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;min-width:0;align-self:start}
+.kb8-convd-hd{display:flex;align-items:center;gap:12px}
+.kb8-convd-x{margin-left:auto;width:28px;height:28px;border-radius:8px;border:0;background:none;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.kb8-convd-x:hover{background:var(--dsw-alias-bg-layer-2)}
+.kb8-convd-sum{margin:0;font-size:13px;font-weight:600}
+.kb8-convd-body{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--dsw-alias-bg-layer-2);border-radius:10px;padding:10px 12px}
+.kb8-convd-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kb8-convd-audio{width:100%;max-width:360px;height:34px}
+.kb8-convd-card{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
+.kb8-convd-ct{display:flex;flex-direction:column;gap:2px}
+.kb8-convd-stages{display:flex;flex-wrap:wrap;gap:6px}
+.kb8-convd-others{display:flex;flex-direction:column;gap:4px}
+.kb8-convd-others .kb8-snav-h{padding:0}
+.kb8-convd-sel{height:30px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;padding:0 8px;max-width:260px}
+.kb8-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.kb8-ov-lead{grid-column:1/-1}
+.kb8-ov-tile{display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:left;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;background:none;font:inherit;color:inherit;cursor:pointer;min-height:84px}
+.kb8-ov-tile:hover{border-color:var(--dsw-alias-border-l2,var(--dsw-alias-label-tertiary))}
+.kb8-ov-tile.wide{grid-column:1/-1}
+.kb8-ov-h{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.kb8-ov-h span{flex:1}
+.kb8-ov-v{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;font-weight:600}
+.kb8-ov-bad{font-size:12px;font-weight:600;color:var(--dsw-alias-state-error-primary)}
 .kb8-snav-g{display:flex;flex-direction:column;gap:2px}
 .kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
 .kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
