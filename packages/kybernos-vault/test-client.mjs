@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { createVaultRoutes } from './vault-routes.mjs'
+import { paymentCard } from './vault-pay-text.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { AUTHORITY, SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
 import { createHandsServer, serveStream } from './hands-server.mjs'
@@ -148,8 +149,8 @@ const T = plugin.__test
   const effects = []
   const ctx = { inject: (_l, cb) => cb({ slots: { inject: (name, fn) => { fn(); return () => {} }, register: (meta, comp) => { registered.push(meta); return () => {} } } }), effect: (fn, why) => { effects.push(why); fn() } }
   plugin.apply(ctx)
-  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language', registered.length === 1 && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
-  ok('every effect has a name and a cleanup path (style and section)', effects.length === 2)
+  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language, and the payment panel in the composer\'s dock', registered.length === 2 && registered[1].name === 'conversation.composer.dock' && registered[1].id === 'kybernos-vault-pay' && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
+  ok('every effect has a name and a cleanup path (style, section and payment panel)', effects.length === 3 && effects.every((e) => /^kybernos-vault: /.test(e)))
   ok('apply with no slots service or a ctx that throws never throws', (() => { try { plugin.apply({ inject: () => { throw new Error('x') } }); plugin.apply({ inject: (_l, cb) => cb({}), effect: () => {} }); return true } catch (e) { return false } })())
   resolvedLang = 'fr'
   ok('the section label is French when the language is', registered[0].label() === 'Coffre')
@@ -191,7 +192,7 @@ console.log('── pure parts ──')
   ok('validate: a second site that is not an address is refused on its own field; the first is the only required one', T.validate('login', v({ origins: ['https://a.example.com', 'nope'] }), false).origin1 !== undefined && Object.keys(T.validate('login', v({ origins: ['https://a.example.com', ''] }), false)).length === 0)
   ok('validate: a 2FA key that is not a key is refused', T.validate('login', v({ totp: '!!' }), false).totp !== undefined && !T.validate('login', v({ totp: 'JBSW Y3DP EHPK 3PXP' }), false).totp)
   ok('validate: no code is fine; 3 or 4 digits are fine; 2, 5 and letters are not', !('cvv' in T.validate('card', v({}), false)) && !('cvv' in T.validate('card', v({ cvv: '123' }), false)) && !('cvv' in T.validate('card', v({ cvv: '1234' }), false)) && ['12', '12345', '12a'].every((c) => T.validate('card', v({ cvv: c }), false).cvv !== undefined))
-  ok('validate: automatic needs a code (typed, or saved and kept) and a limit; ask needs neither', T.validate('card', v({ payMode: 'auto', autoLimit: '50' }), false).payMode !== undefined && T.validate('card', v({ payMode: 'auto', cvv: '123' }), false).autoLimit !== undefined && Object.keys(T.validate('card', v({ payMode: 'auto', cvv: '123', autoLimit: '49,90' }), false)).length === 0 && Object.keys(T.validate('card', v({ payMode: 'auto', autoLimit: '50', hasCvv: true, number: '' }), true)).length === 0 && T.validate('card', v({ payMode: 'auto', autoLimit: '50', hasCvv: true, removeCvv: true, number: '' }), true).payMode !== undefined && Object.keys(T.validate('card', v({ payMode: 'ask' }), false)).length === 0)
+  ok('validate: automatic needs a code (typed, or saved and kept), a limit and the card\'s currency; ask needs none', T.validate('card', v({ payMode: 'auto', autoLimit: '50' }), false).payMode !== undefined && T.validate('card', v({ payMode: 'auto', cvv: '123', currency: 'EUR' }), false).autoLimit !== undefined && Object.keys(T.validate('card', v({ payMode: 'auto', cvv: '123', autoLimit: '49,90', currency: 'EUR' }), false)).length === 0 && Object.keys(T.validate('card', v({ payMode: 'auto', autoLimit: '50', currency: 'usd', hasCvv: true, number: '' }), true)).length === 0 && T.validate('card', v({ payMode: 'auto', autoLimit: '50', currency: 'EUR', hasCvv: true, removeCvv: true, number: '' }), true).payMode !== undefined && T.validate('card', v({ payMode: 'auto', cvv: '123', autoLimit: '50' }), false).currency !== undefined && T.validate('card', v({ payMode: 'auto', cvv: '123', autoLimit: '50', currency: 'EURO' }), false).currency !== undefined && Object.keys(T.validate('card', v({ payMode: 'ask' }), false)).length === 0)
   ok('parseLimit: 50, 49,90 and 49.90 are numbers; 0, negatives, text and absurd amounts are not', T.parseLimit('50') === 50 && T.parseLimit('49,90') === 49.9 && T.parseLimit(' 49.9 ') === 49.9 && [T.parseLimit('0'), T.parseLimit('-5'), T.parseLimit('abc'), T.parseLimit(''), T.parseLimit('1e3'), T.parseLimit('999999999999'), T.parseLimit('5.123')].every((x) => x === null))
   ok('cleanCode keeps the digits, at most four', T.cleanCode('12 a3') === '123' && T.cleanCode('123456') === '1234' && T.cleanCode(undefined) === '')
 
@@ -240,6 +241,8 @@ console.log('── pure parts ──')
   resolvedLang = 'en'
   ok('activity: a copy, an edit, an add, a delete, the kit', d({ action: 'reveal', reason: 'owner:copy:number' }).text.startsWith('You copied the number') && d({ action: 'reveal', reason: 'owner:edit' }).text === 'You opened “Reports” to edit it' && d({ action: 'add' }).tag === 'ok' && d({ action: 'delete' }).tag === 'warn' && d({ action: 'kit', itemId: null }).text === 'You showed the recovery kit')
   ok('activity: a use by the assistant says « Assistant », a scheduled one « Scheduled task », with the task and purpose', d({ action: 'use', task: 'Get the report', purpose: 'http' }).by === 'Assistant' && d({ action: 'use', task: 'scheduled: morning statement' }).by === 'Scheduled task' && d({ action: 'use', task: 'Get the report', purpose: 'http' }).why === 'Get the report · http')
+  ok('activity: a payment by the assistant names the card, the shop, how it went and never a value; a refusal says why; both are the assistant\'s', (() => { const a = d({ action: 'pay', origin: 'https://shop.test', reason: 'approved · 49.90 EUR · sent', task: 'chat#1' }); const b = d({ action: 'pay_refused', origin: 'https://shop.test', reason: 'amount_changed' }); return a.by === 'Assistant' && /^Payment sent with .*Reports.* to shop\.test \(approved by you, 49\.90 EUR/.test(a.text) && /^Payment refused with .*shop\.test: a new or repeated amount appeared$/.test(b.text) && b.by === 'Assistant' })(), [d({ action: 'pay', origin: 'https://shop.test', reason: 'approved · 49.90 EUR · sent' }), d({ action: 'pay_refused', origin: 'https://shop.test', reason: 'amount_changed' })])
+  resolvedLang = 'fr'; ok('activity: payments in French, with « tu »', /Paiement envoyé avec/.test(d({ action: 'pay', origin: 'https://shop.test', reason: 'auto · 5.00 EUR · sent' }).text) && /un montant nouveau ou répété/.test(d({ action: 'pay_refused', reason: 'amount_changed' }).text)); resolvedLang = 'en'
   ok('activity: a deleted item has no name and says « an item »; an unknown action is shown as it is', d({ action: 'add', itemId: 'gone' }).text === 'You added an item' && d({ action: 'weird' }).text === 'weird')
   resolvedLang = 'fr'; ok('activity: in French, with « tu »', d({ action: 'reveal', reason: 'owner:show:password' }).text === 'Tu as affiché le mot de passe de « Reports »' && d({ action: 'use', task: 'x' }).by === 'Assistant'); resolvedLang = 'en'
 
@@ -401,11 +404,16 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
   await click(root, { 'data-act': 'save' })
   ok('automatic without a limit is refused on the field, nothing is sent', by(root, { 'data-kb': 'vault-in-autoLimit' }).length === 1 && visible(root, 'Enter the largest amount') && !requests.some((r) => r.url.endsWith('/update') && /737/.test(r.body || '')))
   await type(root, 'vault-in-autoLimit', '49,90')
+  ok('automatic also asks for the card\'s currency', by(root, { 'data-kb': 'vault-in-currency' }).length === 1 && visible(root, 'Card’s currency'))
+  requests.length = 0
+  await click(root, { 'data-act': 'save' })
+  ok('automatic without a currency is refused on the field, nothing is sent', visible(root, 'three letters') && !requests.some((r) => r.url.endsWith('/update')))
+  await type(root, 'vault-in-currency', 'eur1')
   requests.length = 0
   await click(root, { 'data-act': 'save' })
   const upc = JSON.parse(requests.find((r) => r.url.endsWith('/update')).body)
-  ok('the code, the mode and the limit are sent alone (no number, no holder): the limit as a number', Object.keys(upc.secret).sort().join() === 'autoLimit,cvv,payMode' && upc.secret.cvv === '737' && upc.secret.payMode === 'auto' && upc.secret.autoLimit === 49.9, upc)
-  ok('the detail now shows a masked code row and the automatic limit, and not the code', by(root, { 'data-field': 'cvv' }).length >= 1 && visible(root, 'Automatic, up to 49.9 per payment') && !visible(root, '737') && visible(root, '•••'))
+  ok('the code, the mode, the limit and the currency are sent alone (no number, no holder): the limit as a number, the currency in capitals', Object.keys(upc.secret).sort().join() === 'autoLimit,currency,cvv,payMode' && upc.secret.cvv === '737' && upc.secret.payMode === 'auto' && upc.secret.autoLimit === 49.9 && upc.secret.currency === 'EUR', upc)
+  ok('the detail now shows a masked code row and the automatic limit, and not the code', by(root, { 'data-field': 'cvv' }).length >= 1 && visible(root, 'Automatic, up to 49.9 EUR per payment') && !visible(root, '737') && visible(root, '•••'))
   ok('and neither the list nor the page text hold the code', !pageText(root).includes('737'))
   await click(root, { 'data-act': 'eye', 'data-field': 'cvv' })
   ok('showing the code asks for the explicit confirmation first', by(root, { 'data-kb': 'vault-confirm' }).length === 1 && !visible(root, '737'))
@@ -644,6 +652,85 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   ok('a wide page shows both halves (no « narrow » class, no back button)', !by(wide, { 'data-kb': 'vault-split' })[0].props.className.includes('narrow') && by(wide, { 'data-act': 'back' }).length === 0)
   wide.unmount()
 })
+
+console.log('── the payment panel beside the chat ──')
+{
+  const ptext = (r) => (r.tree === null ? '' : pageText(r))
+  const vis = (r, t) => ptext(r).includes(t)
+  const summary = (extra = {}) => ({ card: { name: 'Test card', last4: '4242' }, shop: { origin: 'https://shop.test', url: 'https://shop.test/checkout' }, fields: [{ role: 'number', origin: 'https://shop.test' }, { role: 'cvv', origin: 'https://shop.test' }], submit: { label: 'Pay now' }, amount: { value: 49.9, currency: 'EUR' }, mode: { auto: false, reason: 'no_cvv' }, needsCvv: true, ...extra })
+  const pend = (id, extra) => ({ requestId: id, needsCvv: extra?.needsCvv ?? true, amount: { value: 49.9, currency: 'EUR' }, view: paymentCard(summary(extra)) })
+  const PayPanel = T.buildPayPanel(React)
+  let waiting = [pend('req-1')]
+  const posted = []
+  const seenUrls = []
+  overrides['pay/pending'] = () => ({ status: 200, json: { ok: true, requests: waiting } })
+  overrides['pay/approve'] = (b) => { posted.push(['approve', b]); return approveAnswer(b) }
+  overrides['pay/cancel'] = (b) => { posted.push(['cancel', b]); return { status: 200, json: { ok: true } } }
+  let approveAnswer = () => ({ status: 200, json: { ok: true } })
+  const before = requests.length
+  const mounted = mountRoot(() => React.createElement(PayPanel, { sessionId: 'chat-1' }))
+  await settle()
+  ok('the panel asks the pending route for this chat only', requests.slice(before).some((r) => r.url.includes('/pay/pending?session=chat-1') && r.method === 'GET'))
+  ok('a waiting request shows the amount, the shop, the card and the button', vis(mounted, 'Pay 49.90 EUR to shop.test?') && vis(mounted, 'Test card •••• 4242') && by(mounted, { 'data-kb': 'vault-pay-yes' }).length === 1 && by(mounted, { 'data-kb': 'vault-pay-no' }).length === 1 && vis(mounted, 'A payment is waiting for your approval'))
+  ok('it says why the owner is asked, and the limits (bank cannot enforce, frames and images, no PCI)', by(mounted, { 'data-kb': 'vault-pay-why' }).length === 1 && vis(mounted, 'No security code is saved') && vis(mounted, 'bank enforce the amount') && vis(mounted, 'payment frame or an image') && vis(mounted, 'not a PCI certification') && vis(mounted, 'Telegram and WhatsApp cannot approve'))
+  const input = by(mounted, { 'data-kb': 'vault-pay-code' })[0]
+  ok('when no code is saved, a password-type code field is offered (never a text field, no autofill)', input !== undefined && input.props.type === 'password' && input.props.autoComplete === 'off' && input.props.maxLength === 4)
+  await click(mounted, { 'data-kb': 'vault-pay-yes' })
+  ok('approving without a code is refused on the panel: nothing is sent', vis(mounted, 'security code') && !posted.some((p) => p[0] === 'approve') && by(mounted, { 'data-kb': 'vault-pay-error' }).length === 1)
+  await type(mounted, 'vault-pay-code', '44a1 7')
+  ok('the field keeps digits only, four at most', by(mounted, { 'data-kb': 'vault-pay-code' })[0].props.value === '4417')
+  ok('the code is in no text of the panel, only in the field', !ptext(mounted).includes('4417'))
+  ok('the code is not in any request URL so far', !requests.some((r) => r.url.includes('4417')))
+  approveAnswer = () => ({ status: 400, json: { ok: false, error: 'bad_cvv' } })
+  await click(mounted, { 'data-kb': 'vault-pay-yes' })
+  ok('a wrong code is said, the request stays and the typed code is kept to correct', posted.length === 1 && by(mounted, { 'data-kb': 'vault-pay-error' }).length === 1 && by(mounted, { 'data-kb': 'vault-pay-yes' }).length === 1 && by(mounted, { 'data-kb': 'vault-pay-code' })[0].props.value === '4417')
+  approveAnswer = () => ({ status: 200, json: { ok: true } })
+  await click(mounted, { 'data-kb': 'vault-pay-yes' })
+  const sent = posted[posted.length - 1]
+  ok('approving sends the request id and the code once, in the body of a POST', sent[0] === 'approve' && sent[1].requestId === 'req-1' && sent[1].cvv === '4417' && Object.keys(sent[1]).sort().join() === 'cvv,requestId')
+  ok('then the panel closes and holds no code any more', by(mounted, { 'data-kb': 'vault-pay' }).length === 0 && !JSON.stringify(mounted.hooks.map((x) => x && x[0])).includes('4417'))
+  ok('the code never went into a URL, a log line of the page or the page text', !requests.some((r) => r.url.includes('4417')) && !ptext(mounted).includes('4417'))
+  waiting = []
+  await advance(1100)
+  ok('nothing waiting: the panel draws nothing', by(mounted, { 'data-kb': 'vault-pay' }).length === 0)
+
+  waiting = [pend('req-2', { needsCvv: false, mode: { auto: false, reason: 'mode_ask' } })]
+  await advance(1100)
+  ok('a card with a saved code shows no code field and says the saved code is used', by(mounted, { 'data-kb': 'vault-pay' }).length === 1 && by(mounted, { 'data-kb': 'vault-pay-code' }).length === 0 && vis(mounted, 'The saved code is used.'))
+  await click(mounted, { 'data-kb': 'vault-pay-no' })
+  ok('« Do not pay » cancels that request, without a code', posted[posted.length - 1][0] === 'cancel' && posted[posted.length - 1][1].requestId === 'req-2' && Object.keys(posted[posted.length - 1][1]).join() === 'requestId')
+
+  waiting = [pend('req-3')]
+  await advance(1100)
+  await type(mounted, 'vault-pay-code', '9999')
+  waiting = [pend('req-4')]
+  await advance(1100)
+  ok('a code typed for one request is wiped when another request replaces it', by(mounted, { 'data-kb': 'vault-pay-code' })[0].props.value === '')
+  approveAnswer = () => ({ status: 410, json: { ok: false, error: 'expired' } })
+  await type(mounted, 'vault-pay-code', '1234')
+  await click(mounted, { 'data-kb': 'vault-pay-yes' })
+  ok('an expired request is said and goes away, the code with it', by(mounted, { 'data-kb': 'vault-pay' }).length === 0 || (vis(mounted, 'expired') && by(mounted, { 'data-kb': 'vault-pay-code' })[0].props.value === ''))
+  approveAnswer = () => ({ status: 403, json: { ok: false, error: 'refused_on_phone' } })
+  waiting = [pend('req-5')]
+  await advance(1100)
+  await type(mounted, 'vault-pay-code', '1234')
+  await click(mounted, { 'data-kb': 'vault-pay-yes' })
+  ok('the phone link refused: the owner is sent to the computer and nothing is kept', vis(mounted, 'computer, not from the phone') && by(mounted, { 'data-kb': 'vault-pay-code' })[0].props.value === '')
+
+  const fr = (() => { resolvedLang = 'fr'; return true })()
+  waiting = [pend('req-6'), pend('req-7')]
+  await advance(1100)
+  ok('in French the panel speaks « tu », and says there is more than one request', fr && vis(mounted, 'Un paiement attend ton accord') && vis(mounted, '(1/2)') && vis(mounted, 'Payer 49.90 EUR à shop.test ?') && vis(mounted, 'Telegram et WhatsApp ne peuvent pas l’approuver') && !/\b(vous|votre|vos)\b/i.test(ptext(mounted)))
+  resolvedLang = 'en'
+
+  waiting = [{ requestId: 'req-8', needsCvv: false, amount: null, view: paymentCard(summary({ foreign: true, formAction: 'https://pay.other.test/x', fields: [{ role: 'number', origin: 'https://pay.other.test' }], needsCvv: false, mode: { auto: false, reason: 'foreign_form' } })) }]
+  await advance(1100)
+  ok('a card typed on another site than the shop is a warning in the panel', by(mounted, { 'data-kb': 'vault-pay-warn' }).length === 1 && vis(mounted, 'pay.other.test'))
+  ok('the panel stores nothing in the page storage and reads nothing from the URL', !/localStorage|sessionStorage|location\.(search|hash)/.test(source.slice(source.indexOf('const buildPayPanel'), source.indexOf('const mount = '))))
+  mounted.unmount()
+  delete overrides['pay/pending']; delete overrides['pay/approve']; delete overrides['pay/cancel']
+  void seenUrls
+}
 
 console.log('── the pairs seen while the page ran ──')
 ok('every pair met has a French and an English text, and they differ', Object.keys(T.kt.pack).length > 120 && Object.values(T.kt.pack).every((p) => p.fr !== '' && p.en !== '' && p.fr !== undefined && p.en !== undefined), Object.keys(T.kt.pack).length)

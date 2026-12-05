@@ -144,6 +144,14 @@ window.__ModuleLoader__.load({
       const parseLimit = (x) => { const t = String(x == null ? '' : x).trim(); if (!/^\d{1,8}([.,]\d{1,2})?$/.test(t)) return null; const n = Number(t.replace(',', '.')); return n > 0 && n <= 10000000 ? n : null }
       /** A limit as it is written to the owner (no « .00 »). */
       const limitText = (n) => String(Number(n)).replace('.', lang() === 'fr' ? ',' : '.')
+      /** What a `pay` journal line says after the card: « approved · 49.90 EUR · sent » in words. */
+      const payHow = (reason, l) => {
+        const parts = String(reason || '').split(' · ')
+        const how = parts[0] === 'auto' ? ((l || lang()) === 'fr' ? 'automatique' : 'automatic') : (parts[0] === 'approved' ? ((l || lang()) === 'fr' ? 'approuvé par toi' : 'approved by you') : '')
+        return [how, parts[1] || ''].filter(Boolean).join(', ')
+      }
+      const PAY_WHY = { approval_needed: ['sans ton approbation', 'without your approval'], amount_changed: ['un montant nouveau ou répété est apparu', 'a new or repeated amount appeared'], page_changed: ['la page n’est plus celle préparée', 'the page is no longer the prepared one'], form_changed: ['le formulaire a changé', 'the form changed'], text_unreadable: ['le texte de la page est illisible', 'the page text could not be read'], card_changed: ['la carte a été modifiée', 'the card was edited'], card_expired: ['la carte est expirée', 'the card is expired'], expired: ['la demande a expiré', 'the request expired'], replaced: ['une demande plus récente l’a remplacée', 'a newer request replaced it'], cancelled: ['la demande a été annulée', 'the request was cancelled'], origin_changed: ['la page a changé de site', 'the page changed website'], cvv_needed: ['le code de sécurité manquait', 'the security code was missing'], no_browser: ['le navigateur n’était pas ouvert', 'the browser was not open'] }
+      const payWhy = (code, l) => { const w = PAY_WHY[String(code || '')]; return w === undefined ? String(code || '') : ((l || lang()) === 'fr' ? w[0] : w[1]) }
 
       /** The password generator: 20 characters from an alphabet without look-alikes, drawn without bias from `random(n)` (an integer below n). */
       const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_'
@@ -187,6 +195,7 @@ window.__ModuleLoader__.load({
             const hasCode = code !== '' || (editing && v.hasCvv === true && v.removeCvv !== true)
             if (!hasCode) E.payMode = kt('Le paiement automatique demande que le code de sécurité soit enregistré.', 'Automatic payment needs the security code to be saved.')
             if (parseLimit(v.autoLimit) === null) E.autoLimit = kt('Indique le montant maximum par paiement, par exemple 50.', 'Enter the largest amount per payment, for example 50.')
+            if (!/^[A-Za-z]{3}$/.test(t(v.currency).trim())) E.currency = kt('Indique la devise de la carte en trois lettres, par exemple EUR.', 'Enter the card’s currency as three letters, for example EUR.')
           }
         }
         if (t(v.note).length > 10000) E.note = kt('10 000 caractères au plus', '10,000 characters at most')
@@ -245,7 +254,9 @@ window.__ModuleLoader__.load({
           signin: [kt('Connexion faite par l’assistant avec ' + q + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'The assistant signed in with ' + quoted + (row.origin ? ' at ' + hostOf(row.origin) : '')), 'ok'],
           signin_self: [kt('Tu t’es connecté toi-même' + (row.origin ? ' sur ' + hostOf(row.origin) : '') + ', dans le navigateur de l’assistant', 'You signed in yourself' + (row.origin ? ' at ' + hostOf(row.origin) : '') + ', in the assistant’s browser'), ''],
           signin_self_done: [kt('Tu as rendu la main à l’assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : ''), 'You handed the browser back to the assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : '')), ''],
-          browser_forget: [kt('Tu as oublié les sessions du navigateur de l’assistant', 'You forgot the sessions of the assistant’s browser'), 'warn']
+          browser_forget: [kt('Tu as oublié les sessions du navigateur de l’assistant', 'You forgot the sessions of the assistant’s browser'), 'warn'],
+          pay: [kt('Paiement envoyé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + (payHow(reason) === '' ? '' : ' (' + payHow(reason) + ')'), 'Payment sent with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + (payHow(reason, 'en') === '' ? '' : ' (' + payHow(reason, 'en') + ')')), 'ok'],
+          pay_refused: [kt('Paiement refusé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + ' : ' + payWhy(reason, 'fr'), 'Payment refused with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + ': ' + payWhy(reason, 'en')), 'warn']
         }
         let line = lines[row.action]
         if (row.action === 'reveal') {
@@ -257,7 +268,7 @@ window.__ModuleLoader__.load({
         }
         if (line === undefined) line = [String(row.action || ''), '']
         const scheduled = /sched|cron|planif/i.test(String(row.by || '') + ' ' + String(row.task || ''))
-        const byAssistant = row.action === 'use' || row.action === 'signin'
+        const byAssistant = row.action === 'use' || row.action === 'signin' || row.action === 'pay' || row.action === 'pay_refused'
         const by = byAssistant ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
         const why = byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
         return { text: line[0], tag: line[1], by, why }
@@ -463,6 +474,23 @@ window.__ModuleLoader__.load({
   .kbvlt-split:not(.narrow) .kbvlt-back { display: none }
   .kbvlt-back { align-self: flex-start }
   .kbvlt-page.narrow .kbvlt-acts { margin-inline-start: 0; width: 100% }
+  /* the payment panel beside the chat (lot 5): drawn in the composer's dock, outside the page above */
+  [data-composer-dock]:has([data-kb='vault-pay']) { flex-wrap: wrap }
+  .kbvpay { flex: 1 1 100%; min-width: 0; box-sizing: border-box; margin: 8px auto; width: 100%; max-width: var(--dsh-chat-content-width, 720px); padding: 14px 16px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); display: flex; flex-direction: column; gap: 10px; font-size: 12.5px }
+  .kbvpay h3 { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary) }
+  .kbvpay dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px }
+  .kbvpay dt { color: var(--dsw-alias-label-tertiary) }
+  .kbvpay dd { margin: 0; overflow-wrap: anywhere; color: var(--dsw-alias-label-primary) }
+  .kbvpay p { margin: 0 }
+  .kbvpay .warn { color: var(--dsw-alias-state-warn-primary) }
+  .kbvpay .err { color: var(--dsw-alias-state-error-primary) }
+  .kbvpay .fine { font-size: 11.5px; color: var(--dsw-alias-label-tertiary) }
+  .kbvpay input { font: inherit; font-size: 14px; letter-spacing: .2em; width: 8em; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary) }
+  .kbvpay .acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
+  .kbvpay button { font: inherit; height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: inherit; cursor: pointer }
+  .kbvpay button.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvpay button:disabled { opacity: .5; cursor: default }
+  .kbvpay input:focus-visible, .kbvpay button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px }
 
       `
 
@@ -658,9 +686,9 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
-            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
             setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -688,7 +716,7 @@ window.__ModuleLoader__.load({
             let body
             if (!editing) {
               const secret = f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value })
-              if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit) } }
+              if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } }
               body = { kind: f.kind, name: v.name.trim(), secret }
               if (f.kind === 'login' || f.kind === 'apikey') body.origins = origins
               if (v.note !== '') body.note = v.note
@@ -706,7 +734,7 @@ window.__ModuleLoader__.load({
                 if (d.holder) secret.holder = v.holder.trim(); if (d.number && v.number !== '') secret.number = v.number.replace(/[\s-]/g, ''); if (d.expiry) secret.expiry = v.expiry.trim()
                 const code = cleanCode(v.cvv)
                 if (v.removeCvv === true) { secret.cvv = null; secret.payMode = 'ask' } else if (d.cvv && code !== '') secret.cvv = code
-                if (v.removeCvv !== true && (d.payMode || d.autoLimit || (d.cvv && code !== '' && v.payMode === 'auto'))) { secret.payMode = v.payMode === 'auto' ? 'auto' : 'ask'; if (v.payMode === 'auto') secret.autoLimit = parseLimit(v.autoLimit) }
+                if (v.removeCvv !== true && (d.payMode || d.autoLimit || d.currency || (d.cvv && code !== '' && v.payMode === 'auto'))) { secret.payMode = v.payMode === 'auto' ? 'auto' : 'ask'; if (v.payMode === 'auto') { secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } else secret.currency = null }
               }
               if (f.kind === 'apikey' || f.kind === 'secret') { if (d.value && v.value !== '') secret.value = v.value }
               if (Object.keys(secret).length > 0) body.secret = secret
@@ -917,7 +945,7 @@ window.__ModuleLoader__.load({
                 ? Row({ key: 'c', e, field: 'cvv', label: kt('Code de sécurité', 'Security code'), masked: '•••', kind: 'secret', mono: true })
                 : Static({ key: 'c', label: kt('Code de sécurité', 'Security code'), mute: true }, kt('Non enregistré : il te sera demandé à chaque paiement.', 'Not saved: you will be asked for it for each payment.')))
               rows.push(Static({ key: 'm', label: kt('Paiement avec cette carte', 'Paying with this card'), mute: e.payMode !== 'auto' }, e.payMode === 'auto'
-                ? kt('Automatique, jusqu’à ' + limitText(e.autoLimit) + ' par paiement. Au-dessus, la demande d’approbation s’affiche.', 'Automatic, up to ' + limitText(e.autoLimit) + ' per payment. Above that, the approval request shows.')
+                ? kt('Automatique, jusqu’à ' + limitText(e.autoLimit) + (e.currency ? ' ' + e.currency : '') + ' par paiement' + (e.currency ? '' : ' (devise non indiquée : je te demande toujours)') + '. Au-dessus, la demande d’approbation s’affiche.', 'Automatic, up to ' + limitText(e.autoLimit) + (e.currency ? ' ' + e.currency : '') + ' per payment' + (e.currency ? '' : ' (no currency set: I always ask)') + '. Above that, the approval request shows.')
                 : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
             }
             rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
@@ -1002,7 +1030,8 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'ask', 'aria-pressed': mode !== 'auto', onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'ask' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined, autoLimit: undefined }) })) }, kt('Me demander à chaque fois', 'Ask me each time')),
                       h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'auto', 'aria-pressed': mode === 'auto', disabled: !hasCode, onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'auto' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined }) })) }, kt('Automatique', 'Automatic'))),
                     form.err.payMode ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.payMode) : h('p', { className: 'kbvlt-hint' }, hasCode ? kt('« Me demander » affiche une demande d’approbation à chaque paiement : c’est le réglage par défaut.', '“Ask me” shows an approval request for each payment: this is the default.') : kt('Le paiement automatique n’est possible qu’avec le code enregistré.', 'Automatic payment is only possible with the code saved.'))),
-                  mode === 'auto' ? FF({ id: 'autoLimit', label: kt('Montant maximum par paiement', 'Largest amount per payment'), value: v.autoLimit, onChange: (x) => setField('autoLimit', x), inputmode: 'decimal', ph: '50', hint: kt('Un nombre, dans la devise de la carte (par exemple 50). C’est ton garde-fou : au-dessus de ce montant, la demande d’approbation s’affiche quand même.', 'A plain number, in the card’s own currency (for example 50). This is your safeguard: above this amount, the approval request still shows.') }) : null),
+                  mode === 'auto' ? FF({ id: 'autoLimit', label: kt('Montant maximum par paiement', 'Largest amount per payment'), value: v.autoLimit, onChange: (x) => setField('autoLimit', x), inputmode: 'decimal', ph: '50', hint: kt('Un nombre, dans la devise de la carte (par exemple 50). C’est ton garde-fou : au-dessus de ce montant, la demande d’approbation s’affiche quand même.', 'A plain number, in the card’s own currency (for example 50). This is your safeguard: above this amount, the approval request still shows.') }) : null,
+                  mode === 'auto' ? FF({ id: 'currency', label: kt('Devise de la carte', 'Card’s currency'), value: v.currency, onChange: (x) => setField('currency', String(x).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()), ph: 'EUR', maxlength: 3, hint: kt('Trois lettres, comme EUR ou USD. Un montant dans une autre devise demande toujours ton approbation.', 'Three letters, like EUR or USD. An amount in another currency always asks for your approval.') }) : null),
                 editing ? h('p', { className: 'kbvlt-hint' }, kt('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.')) : null)
             }
             return h(React.Fragment, null,
@@ -1164,6 +1193,90 @@ window.__ModuleLoader__.load({
         return Vault
       }
 
+      // ── the payment panel (lot 5) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+      // Drawn in the composer's dock of the chat, asked for what waits for THIS chat once a second (like the card of a connected app). The host words the request (vault-pay-text.mjs): this only
+      // draws it. When no security code is saved the owner types it here: it goes to /kybernos-vault/pay/approve and nowhere else (no storage, no URL, no model, no log), and is wiped from the page
+      // after the answer. An approval is only possible on this computer (the route refuses the phone link): the panel says so.
+      const PAY_ERR = {
+        cvv_required: ['Saisis le code de sécurité (3 ou 4 chiffres) pour payer.', 'Type the security code (3 or 4 digits) to pay.'],
+        bad_cvv: ['Le code de sécurité fait 3 ou 4 chiffres.', 'The security code is 3 or 4 digits.'],
+        expired: ['Cette demande a expiré. L’assistant peut la préparer à nouveau.', 'This request expired. The assistant can prepare it again.'],
+        replaced: ['Une demande plus récente a pris sa place.', 'A newer request replaced this one.'],
+        cancelled: ['Cette demande a été annulée.', 'This request was cancelled.'],
+        already_used: ['Cette demande a déjà servi.', 'This request was already used.'],
+        card_changed: ['La carte a été modifiée : la demande est annulée.', 'The card was edited: the request is cancelled.'],
+        unknown_request: ['Cette demande n’existe plus.', 'This request no longer exists.'],
+        refused_on_phone: ['Un paiement s’approuve sur l’ordinateur, pas depuis le téléphone.', 'A payment is approved on the computer, not from the phone.'],
+        sign_in_required: ['Reconnecte-toi à Kybernos pour approuver.', 'Sign in to Kybernos to approve.'],
+        network: ['Kybernos ne répond pas. Rien n’a été payé.', 'Kybernos is not answering. Nothing was paid.']
+      }
+      const payError = (r) => { const m = PAY_ERR[r && r.error]; return m === undefined ? kt('La demande n’a pas pu être traitée. Rien n’a été payé.', 'The request could not be handled. Nothing was paid.') : kt(m[0], m[1]) }
+      const buildPayPanel = (React) => {
+        const h = React.createElement
+        const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
+        const call = async (path, body) => {
+          try {
+            const r = await fetch('/kybernos-vault/' + path, body === undefined
+              ? { credentials: 'same-origin', cache: 'no-store' }
+              : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            let j = null
+            try { j = await r.json() } catch (e) { j = null }
+            return j !== null && typeof j === 'object' ? j : { ok: false, error: 'bad_answer' }
+          } catch (e) { return { ok: false, error: 'network' } }
+        }
+        return function PayPanel (props) {
+          const sessionId = props !== null && props !== undefined && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const [reqs, setReqs] = React.useState([])
+          const [code, setCode] = React.useState('')
+          const [err, setErr] = React.useState('')
+          const [busy, setBusy] = React.useState(false)
+          React.useEffect(() => {
+            let alive = true
+            const look = async () => {
+              try { if (typeof document !== 'undefined' && document.hidden === true) return } catch (e) { /* no document */ }
+              const r = await call('pay/pending?session=' + encodeURIComponent(sessionId))
+              if (alive && r.ok === true && Array.isArray(r.requests)) setReqs((prev) => (JSON.stringify(prev) === JSON.stringify(r.requests) ? prev : r.requests))
+            }
+            look()
+            const timer = setInterval(look, 1000)
+            return () => { alive = false; clearInterval(timer) }
+          }, [sessionId])
+          const first = reqs[0]
+          const id = first === undefined ? '' : first.requestId
+          React.useEffect(() => { setCode(''); setErr('') }, [id]) // a code typed for one request is never carried to the next
+          if (first === undefined || first === null || first.view === undefined || first.view === null) return null
+          const v = first.view
+          const answer = async (kind) => {
+            if (busy) return
+            if (kind === 'approve' && first.needsCvv === true && cleanCode(code).length < 3) { setErr(kt(PAY_ERR.cvv_required[0], PAY_ERR.cvv_required[1])); return }
+            setBusy(true); setErr('')
+            const r = kind === 'approve' ? await call('pay/approve', { requestId: id, ...(first.needsCvv === true ? { cvv: cleanCode(code) } : {}) }) : await call('pay/cancel', { requestId: id })
+            setBusy(false)
+            if (r.ok === true) { setCode(''); setReqs((prev) => prev.filter((x) => x.requestId !== id)); return }
+            if (r.error !== 'bad_cvv' && r.error !== 'cvv_required') setCode('')
+            setErr(payError(r))
+            if (r.error === 'expired' || r.error === 'replaced' || r.error === 'cancelled' || r.error === 'unknown_request' || r.error === 'card_changed' || r.error === 'already_used') setReqs((prev) => prev.filter((x) => x.requestId !== id))
+          }
+          const more = reqs.length > 1 ? ' (1/' + reqs.length + ')' : ''
+          return h('div', { 'data-kb': 'vault-pay', role: 'alertdialog', 'aria-label': tx(v.title), className: 'kbvpay' },
+            h('div', { className: 'warn', 'data-kb': 'vault-pay-waiting' }, kt('Un paiement attend ton accord', 'A payment is waiting for your approval') + more),
+            h('h3', { 'data-kb': 'vault-pay-title' }, tx(v.title)),
+            h('dl', null, v.rows.map((r) => [h('dt', { key: r.key + 't' }, tx(r.label)), h('dd', { key: r.key + 'd', 'data-row': r.key }, tx(r.value))])),
+            v.why ? h('p', { 'data-kb': 'vault-pay-why' }, h('b', null, kt('Pourquoi on te demande : ', 'Why you are asked: ')), tx(v.why)) : null,
+            v.warn.map((w, i) => h('p', { key: 'w' + i, className: 'warn', 'data-kb': 'vault-pay-warn' }, tx(w))),
+            first.needsCvv === true
+              ? h('div', { 'data-kb': 'vault-pay-codebox' },
+                h('label', { className: 'fine', htmlFor: 'kbvpay-code' }, kt('Code de sécurité de la carte', 'Card security code')), ' ',
+                h('input', { id: 'kbvpay-code', 'data-kb': 'vault-pay-code', type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 4, name: 'kb-pay-code', value: code, 'aria-label': kt('Code de sécurité', 'Security code'), onChange: (ev) => { setCode(cleanCode(ev.target.value)); setErr('') }, onKeyDown: (ev) => { if (ev.key === 'Enter') answer('approve') } }))
+              : null,
+            err ? h('p', { className: 'err', role: 'alert', 'data-kb': 'vault-pay-error' }, err) : null,
+            h('div', { className: 'acts' },
+              h('button', { type: 'button', 'data-kb': 'vault-pay-no', disabled: busy, onClick: () => answer('cancel') }, kt('Ne pas payer', 'Do not pay')),
+              h('button', { type: 'button', className: 'pri', 'data-kb': 'vault-pay-yes', disabled: busy, onClick: () => answer('approve') }, kt('Payer ', 'Pay ') + (first.amount ? Number(first.amount.value).toFixed(2) + ' ' + first.amount.currency : ''))),
+            v.notes.map((n, i) => h('p', { key: 'n' + i, className: 'fine', 'data-kb': 'vault-pay-note' }, tx(n))))
+        }
+      }
+
       const mount = (ctx, scope) => {
         try {
           const slots = scope.slots
@@ -1175,6 +1288,13 @@ window.__ModuleLoader__.load({
           ctx.effect(() => slots.inject('settings.section', () => slots.register(
             { name: 'settings.section', id: 'kybernos-vault', order: 33, label: () => kt('Coffre', 'Vault') },
             () => React.createElement(Page))), 'kybernos-vault: section')
+          // The payment panel: its own try/catch, so that a dock that is not there never takes the Settings section down with it.
+          try {
+            const PayPanel = buildPayPanel(React)
+            ctx.effect(() => slots.inject('conversation.composer.dock', () => slots.register(
+              { name: 'conversation.composer.dock', id: 'kybernos-vault-pay', order: 2 },
+              (props) => { try { return React.createElement(PayPanel, props) } catch (e) { return null } })), 'kybernos-vault: payment panel')
+          } catch (e) { /* the panel is optional: a payment then waits in the tool until it times out */ }
         } catch (e) { /* the section is optional */ }
       }
 
@@ -1182,7 +1302,7 @@ window.__ModuleLoader__.load({
         try { ctx.inject(['slots'], (scope) => { mount(ctx, scope || {}) }) } catch (e) { /* optional */ }
       }
 
-      return { name: NAME, inject: [], apply: start, __test: { kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
+      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
     } catch (e) {
       console.warn('[kybernos-vault] disabled:', e)
       return { apply () {} }
