@@ -836,7 +836,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       reset(); T.state.view = { kind }
       const ch = ui(T.views.ChannelsColumn)
       const sel = one(ch, 'kybernos-kyber-pick')
-      ok(kind + ': the note and the computer sub-block with this computer only, and no messaging app', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 0 && sel !== undefined && nodes([sel]).filter((n) => n.props.role === 'radio').length === 1 && calls.length === 0)
+      ok(kind + ': the note, the computer sub-block with this computer only, and of the messaging apps only the own bot on this computer (it needs no account)', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 1 && byKb(ch, 'kybernos-kyber-tg-row').length === 0 && byKb(ch, 'kybernos-kyber-chan-whatsapp').length === 0 && sel !== undefined && nodes([sel]).filter((n) => n.props.role === 'radio').length === 1 && calls.length === 0)
     }
   }
 

@@ -2734,13 +2734,13 @@
       "glyphe": "kyber",
       "famille": "base",
       "palier": "core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "socle": false,
       "defaut": "actif",
       "poids_ko": 12,
       "promesse": {
-        "fr": "Kaby, ton assistant : une vraie conversation DSH avec la mémoire de ton compte, Telegram connecté d'un geste par QR code ou lien, et l'ordinateur cloud sur lequel il travaille.",
-        "en": "Kaby, your assistant: a real DSH chat with your account's memory, Telegram connected in one move by QR code or link, and the cloud computer it works on."
+        "fr": "Kaby, ton assistant : une vraie conversation DSH avec la mémoire de ton compte, Telegram connecté d'un geste par QR code ou lien, ton propre bot Telegram auquel répond cet ordinateur, et l'ordinateur cloud sur lequel il travaille.",
+        "en": "Kaby, your assistant: a real DSH chat with your account's memory, Telegram connected in one move by QR code or link, your own Telegram bot answered by this computer, and the cloud computer it works on."
       },
       "aide": {
         "what": {
