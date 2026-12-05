@@ -30,10 +30,10 @@ const writeAtomic = (file, value) => {
 
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null)
 
-/** `home()` is read at each use (the profile can move). */
-export function createStore ({ home }) {
-  const file = () => join(connectDir(home()), 'telegram.json')
-  const secretsFile = () => join(connectDir(home()), 'secrets.json')
+/** `home()` is read at each use (the profile can move). `dir(home)` is the connection's folder: the first bot lived in kaby-connect itself, later ones in kaby-connect/c/<id>. */
+export function createStore ({ home, dir = connectDir }) {
+  const file = () => join(dir(home()), 'telegram.json')
+  const secretsFile = () => join(dir(home()), 'secrets.json')
 
   /** The state, cleaned: unknown or malformed fields are dropped. */
   const read = () => {
@@ -80,8 +80,8 @@ export function createStore ({ home }) {
  * the conversation). The link's keys are not here: they are in the `auth` folder beside it, written by WhatsApp's client (wa-child.mjs).
  */
 const JID = /^[0-9]{5,20}(:[0-9]+)?@(s\.whatsapp\.net|lid)$/
-export function createWaStore ({ home }) {
-  const file = () => join(connectDir(home()), 'whatsapp.json')
+export function createWaStore ({ home, dir = connectDir }) {
+  const file = () => join(dir(home()), 'whatsapp.json')
   const read = () => {
     const j = readJson(file())
     const owner = j.owner !== null && typeof j.owner === 'object' && JID.test(String(j.owner.chat)) ? { chat: j.owner.chat, alt: JID.test(String(j.owner.alt)) ? j.owner.alt : null } : null
@@ -101,7 +101,8 @@ export function createWaStore ({ home }) {
   return {
     read,
     patch,
-    authDir: () => join(connectDir(home()), 'whatsapp', 'auth'),
+    authDir: () => join(dir(home()), 'whatsapp', 'auth'),
+    // WhatsApp's client is installed once for every number of this computer.
     runtimeDir: () => join(connectDir(home()), 'whatsapp', 'runtime'),
     clear: () => writeAtomic(file(), { on: false, me: null, owner: null, code: null, session: null }),
   }

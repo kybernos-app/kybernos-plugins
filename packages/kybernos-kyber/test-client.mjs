@@ -145,7 +145,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   ok('WhatsApp and WeChat have a mark', typeof T.BRAND.whatsapp === 'function' && typeof T.BRAND.wechat === 'function' && typeof T.BRAND.telegram === 'function')
   ok('the assistant has one name, said through a token, in both languages, and no « Kyber » or « Kyby » is spelt out', T.NAME === 'Kaby' && T.L('title') === 'Kaby' && T.kt('{NAME}', '{NAME}') === '{NAME}' && !Object.values(T.S).some((p) => /\b(Kyber|Kyby|Kaby)\b/.test(p[0] + ' ' + p[1])) && /\{NAME\}/.test(JSON.stringify(T.S)))
   ok('the channels that are not there yet say « soon » in both languages', T.L('soon') === 'Bientôt' && T.kt('Bientôt', 'Soon') === 'Bientôt')
-  ok('a channel that is not there yet says « Soon » once, as the line under its name (iMessage adds that it is for Macs)', /later\('wechat', 'WeChat', L\('soon'\)\)/.test(src) && /later\('imessage', 'iMessage', L\('soon'\) \+ ' · ' \+ L\('imMac'\)\)/.test(src))
+  ok('the apps that are not there yet are listed under « Soon » on this computer\'s list (iMessage adds that it is for Macs), and offered greyed when adding', /BRAND\.wechat\(18\), h\('span', null, 'WeChat'\), BRAND\.imessage\(18\), h\('span', null, 'iMessage · ' \+ L\('imMac'\)\)/.test(src) && /\['wechat', 'WeChat', true\], \['imessage', 'iMessage', true\]/.test(src))
 }
 
 {
@@ -392,15 +392,14 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('the body opens on the tag « always asks first » and says in two lines what the messaging apps do (Kaby answers, computer off or not) and never do (control the computer)',
       textOf(one(col, 'kybernos-kyber-column-tag')) === 'Demande toujours d’abord' && /Ce que ça fait/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /même quand cet ordinateur est éteint/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /Jamais/.test(textOf(one(col, 'kybernos-kyber-column-rights'))))
     ok('the page carries the title « Kaby Connect » and the one sentence about it', (() => { const page = ui(T.views.ConnectPage); return textOf(one(page, 'kybernos-kyber-connect')).startsWith('Kaby Connect') && byKb(page, 'kybernos-kyber-column').length === 1 })())
-    ok('four rows in this order: Telegram, WhatsApp, WeChat, iMessage',
-      (() => { const order = nodes(col).map((n) => n.props['data-kb']).filter((k) => ['kybernos-kyber-tg-row', 'kybernos-kyber-chan-whatsapp', 'kybernos-kyber-chan-wechat', 'kybernos-kyber-chan-imessage'].includes(k)); return order.join() === 'kybernos-kyber-tg-row,kybernos-kyber-chan-whatsapp,kybernos-kyber-chan-wechat,kybernos-kyber-chan-imessage' })())
+    ok('the account\'s doors: two rows in this order, Telegram then WhatsApp (WeChat and iMessage are on this computer\'s list)',
+      (() => { const order = nodes(col).map((n) => n.props['data-kb']).filter((k) => ['kybernos-kyber-tg-row', 'kybernos-kyber-chan-whatsapp', 'kybernos-kyber-chan-wechat', 'kybernos-kyber-chan-imessage'].includes(k)); return order.join() === 'kybernos-kyber-tg-row,kybernos-kyber-chan-whatsapp' })())
     ok('WhatsApp is a beta, and says it is not available on this server (no server announces it)', /WhatsApp/.test(textOf(rowOf('chan-whatsapp'))) && /Bêta/.test(textOf(rowOf('chan-whatsapp'))) && /Pas encore disponible sur ce serveur/.test(textOf(rowOf('chan-whatsapp'))) && rowOf('chan-whatsapp').props['data-state'] === 'off')
-    ok('WeChat and iMessage say « Bientôt »; iMessage says it is for Macs', /Bientôt/.test(textOf(rowOf('chan-wechat'))) && /Bientôt/.test(textOf(rowOf('chan-imessage'))) && /Réservé aux Mac/.test(textOf(rowOf('chan-imessage'))))
-    ok('the three rows have a switch that is off, greyed and named; WeChat and iMessage have nothing behind it', ['whatsapp', 'wechat', 'imessage'].every((id) => { const sw = one(col, 'kybernos-kyber-' + id + '-switch'); return sw !== undefined && sw.props.role === 'switch' && sw.props['aria-checked'] === 'false' && sw.props.disabled === true && (id === 'whatsapp' || typeof sw.props.onClick !== 'function') }))
+    ok('WhatsApp\'s row has a switch that is off, greyed and named', ['whatsapp'].every((id) => { const sw = one(col, 'kybernos-kyber-' + id + '-switch'); return sw !== undefined && sw.props.role === 'switch' && sw.props['aria-checked'] === 'false' && sw.props.disabled === true && (id === 'whatsapp' || typeof sw.props.onClick !== 'function') }))
     calls.length = 0
     await press(col, 'kybernos-kyber-whatsapp-switch')
     ok('and WhatsApp\'s greyed switch asks for nothing even if it is pressed', calls.length === 0 && T.state.wa.pairing === null && T.state.wa.starting === false)
-    ok('and nothing to press or follow on those rows: no button, no link', ['chan-whatsapp', 'chan-wechat', 'chan-imessage'].every((k) => walk(rowOf(k)).every((n) => (n.tag !== 'a') && (n.tag !== 'button' || n.props.role === 'switch'))))
+    ok('and nothing to press or follow on that row: no button, no link', ['chan-whatsapp'].every((k) => walk(rowOf(k)).every((n) => (n.tag !== 'a') && (n.tag !== 'button' || n.props.role === 'switch'))))
     ok('« It does » says that several apps share one conversation and one memory', /une seule conversation et une seule mémoire/.test(textOf(one(col, 'kybernos-kyber-column-rights'))))
     ok('Telegram has its row and its working switch', one(col, 'kybernos-kyber-tg-switch').props['aria-checked'] === 'false' && one(col, 'kybernos-kyber-tg-switch').props.disabled === false)
     // a server that has the door but whose bridge is not open: the row says so and stays greyed
@@ -558,7 +557,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       ok('the steps say to send the typed message and to answer 1', /message déjà écrit/.test(textOf(panel)) && /Réponds 1/.test(textOf(panel)) && !/Telegram/.test(textOf(panel)))
       ok('the row says what is expected and the switch is on', textOf(one(col, 'kybernos-kyber-chan-whatsapp')).includes('Code à scanner') && one(col, 'kybernos-kyber-whatsapp-switch').props['aria-checked'] === 'true' && one(col, 'kybernos-kyber-tg-switch').props['aria-checked'] === 'false')
       const order = nodes(col).map((n) => n.props['data-kb'])
-      ok('the panel sits between WhatsApp\'s row and WeChat\'s', order.indexOf('kybernos-kyber-whatsapp') > order.indexOf('kybernos-kyber-chan-whatsapp') && order.indexOf('kybernos-kyber-whatsapp') < order.indexOf('kybernos-kyber-chan-wechat'))
+      ok('the panel sits right under WhatsApp\'s row', order.indexOf('kybernos-kyber-whatsapp') > order.indexOf('kybernos-kyber-chan-whatsapp') && order.indexOf('kybernos-kyber-whatsapp') >= 0)
       // the poll reads WhatsApp's own state route (a poll runs only while a view listens)
       T.listeners.add(() => {})
       calls.length = 0
@@ -836,7 +835,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
       reset(); T.state.view = { kind }
       const ch = ui(T.views.ChannelsColumn)
       const sel = one(ch, 'kybernos-kyber-pick')
-      ok(kind + ': the note, the computer sub-block with this computer only, and of the messaging apps only the own bot on this computer (it needs no account)', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 1 && byKb(ch, 'kybernos-kyber-tg-row').length === 0 && byKb(ch, 'kybernos-kyber-chan-whatsapp').length === 0 && sel !== undefined && nodes([sel]).filter((n) => n.props.role === 'radio').length === 1 && calls.length === 0)
+      ok(kind + ': the note, the computer sub-block with this computer only, and of the messaging apps only this computer\'s connections (they need no account)', byKb(ch, 'kybernos-kyber-column-note').length === 1 && byKb(ch, 'kybernos-kyber-messaging').length === 0 && /L\(v\.kind\)\),\n\s+h\(LocalConnect\),/.test(src) && byKb(ch, 'kybernos-kyber-tg-row').length === 0 && byKb(ch, 'kybernos-kyber-chan-whatsapp').length === 0 && sel !== undefined && nodes([sel]).filter((n) => n.props.role === 'radio').length === 1 && calls.length === 0)
     }
   }
 
@@ -1040,7 +1039,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
 // the amber of a warning LINE must not win over the chip in the title (UJ-49: « Beta » read 2.44:1): the line is a direct child of the text block, the chip is not
 ok('the warning line colour only reaches the line under the name, not a chip inside the title', /\.kbky-ta>span\.warn\{color:var\(--dsw-alias-state-warn-label/.test(src) && !/\.kbky-ta span\.warn\{/.test(src))
 
-// ── the own Telegram bot on this computer: BotFather one click (or one scan) away, a paste links by itself, then the bot one tap away ──
+// ── Kybernos Connect, « on this computer »: a list by app on the left, the chosen one's settings on the right; BotFather a click or a scan away, a paste that links ──
 {
   const expand = (n) => {
     if (n === null || n === undefined || n === false || n === true) return []
@@ -1051,20 +1050,40 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
     return [{ tag: n.type, props: n.props || {}, kids: n.kids.flatMap(expand) }]
   }
   const walk = (n, out = []) => { if (typeof n === 'string') return out; out.push(n); n.kids.forEach((k) => walk(k, out)); return out }
-  const one = (tree, kb) => tree.flatMap((n) => walk(n)).find((n) => n.props['data-kb'] === kb)
+  const all = (tree) => tree.flatMap((n) => walk(n))
+  const one = (tree, kb) => all(tree).find((n) => n.props['data-kb'] === kb)
+  const textOf = (n) => (typeof n === 'string' ? n : n.kids.map(textOf).join(' ')).replace(/\s+/g, ' ').trim()
   const QR = { size: 21, modules: Array.from({ length: 21 }, () => '101010101010101010101') }
-  // OwnBot's state, in the order it asks for it: st, open, confirm, token, busy, err.
+  // LocalConnect's state, in the order it asks for it: list, sel, adding, busy, err, token, confirm.
   const render = (vals) => {
     const real = React.useState
     let i = 0
     React.useState = (v) => [i < vals.length ? vals[i++] : v, () => {}]
-    try { return expand(T.views.OwnBot({})) } finally { React.useState = real }
+    try { return expand(T.views.LocalConnect({})) } finally { React.useState = real }
   }
-  const linking = render([{ ok: true, state: 'off', error: '', bot: null, owner: null, father: 'https://t.me/BotFather', fatherQr: QR }, true, false, '', false, ''])
-  const father = one(linking, 'kybernos-kyber-own-father')
-  ok('linking: BotFather is one click away (a link, in a new tab)', father !== undefined && father.tag === 'a' && father.props.href === 'https://t.me/BotFather' && father.props.target === '_blank')
-  ok('and one scan away (its QR code beside the steps)', one(linking, 'kybernos-kyber-own-panel') !== undefined && linking.flatMap((n) => walk(n)).some((n) => n.props['data-kb'] === 'kybernos-kyber-qr'))
-  const field = one(linking, 'kybernos-kyber-own-token')
+  const TG_NEW = { id: 'tg-a', kind: 'telegram', agent: 'kaby', state: 'off', error: '', bot: null, owner: null, father: 'https://t.me/BotFather', fatherQr: QR }
+  const TG_WAIT = { id: 'tg-b', kind: 'telegram', agent: 'support', state: 'waiting_owner', error: '', bot: 'ShopBot', owner: null, father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/ShopBot?start=kaby', botQr: QR }
+  const WA_READY = { id: 'wa-c', kind: 'whatsapp', agent: 'kaby', state: 'ready', error: '', me: '+33733333333', qr: null, code: null }
+
+  const empty = render([[], '', false, false, '', '', false])
+  ok('no connection yet: the block says what one is, and offers to add one', /sans compte ni serveur/.test(textOf(one(empty, 'kybernos-kyber-lc-empty'))) && one(empty, 'kybernos-kyber-lc-new') !== undefined)
+  const picking = render([[], '', true, false, '', '', false])
+  const pick = (k) => one(picking, 'kybernos-kyber-lc-add-' + k)
+  ok('adding asks which app, each with its logo; WeChat and iMessage are greyed « soon »', pick('telegram').props.disabled === false && pick('whatsapp').props.disabled === false && pick('wechat').props.disabled === true && pick('imessage').props.disabled === true && all([pick('telegram')]).some((n) => n.tag === 'svg'))
+
+  const list = [TG_NEW, TG_WAIT, WA_READY]
+  const view = render([list, 'tg-a', false, false, '', '', false])
+  const items = all(view).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item')
+  ok('the list is by app: Telegram (2) then WhatsApp (1), each row with its logo and name', items.length === 3 && /Telegram \(2\)/.test(textOf(view[0])) && /WhatsApp \(1\)/.test(textOf(view[0])) && textOf(items[1]).startsWith('@ShopBot') && textOf(items[2]).startsWith('+33733333333') && items.every((b) => all([b]).some((n) => n.tag === 'svg')))
+  ok('the chosen one is marked', items[0].props['aria-current'] === 'true' && items[1].props['aria-current'] === undefined)
+  const father = one(view, 'kybernos-kyber-own-father')
+  ok('a new bot: BotFather is one click away (a link, in a new tab) and one scan away', father !== undefined && father.tag === 'a' && father.props.href === 'https://t.me/BotFather' && father.props.target === '_blank' && one(view, 'kybernos-kyber-qr') !== undefined)
+  ok('the linked agent is said, and where it is chosen', /Agent relié : Kaby · se choisit dans Agent Team/.test(textOf(one(view, 'kybernos-kyber-lc-agent'))))
+  const adv = all(view).find((n) => n.tag === 'details')
+  const fs = adv && all([adv]).find((n) => n.tag === 'fieldset')
+  ok('« Where it runs » is folded under Advanced, greyed, on « this computer »', adv !== undefined && fs.props.disabled === true && all([fs]).filter((n) => n.tag === 'input' && n.props.checked === true).length === 1 && /Sur cet ordinateur/.test(textOf(fs)))
+
+  const field = one(view, 'kybernos-kyber-own-token')
   ok('the token field reads a paste before the field glues its lines together', field !== undefined && typeof field.props.onPaste === 'function')
   const TOK = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw1'
   const answer = 'Done! Congratulations on your new bot. You will find it at t.me/MonKabyBot.\nUse this token to access the HTTP API:\n' + TOK + '\nKeep your token secure and store it safely'
@@ -1072,22 +1091,30 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('the token alone too, and nothing from a text with no token', T.ownTokenIn(' ' + TOK + ' ') === TOK && T.ownTokenIn('hello t.me/MonKabyBot 12:ab') === '')
   const sent = []
   const realFetch = globalThis.fetch
-  globalThis.fetch = async (url, opts) => { sent.push({ url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => ({ ok: true, state: 'starting' }) } }
+  globalThis.fetch = async (url, opts) => { sent.push({ url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => ({ ok: true, list }) } }
   let prevented = false
   field.props.onPaste({ clipboardData: { getData: () => answer }, preventDefault: () => { prevented = true } })
   await new Promise((r) => setImmediate(r))
-  ok('pasting BotFather\'s answer links the bot at once, with the token only', prevented && sent.length === 1 && sent[0].url === '/kybernos-kyber/local/telegram' && sent[0].body.token === TOK, sent)
+  ok('pasting BotFather\'s answer links this bot at once, with the token only', prevented && sent.length === 1 && sent[0].url === '/kybernos-kyber/local/connections' && sent[0].body.token === TOK && sent[0].body.id === 'tg-a', JSON.stringify(sent))
   sent.length = 0
   let kept = false
   field.props.onPaste({ clipboardData: { getData: () => 'just some words' }, preventDefault: () => { kept = true } })
   await new Promise((r) => setImmediate(r))
   ok('a paste with no token is left to the field, nothing sent', !kept && sent.length === 0)
+  await one(picking, 'kybernos-kyber-lc-add-whatsapp').props.onClick()
+  ok('adding a WhatsApp number asks the host for one', sent.length === 1 && sent[0].body.add === 'whatsapp')
   globalThis.fetch = realFetch
-  const waiting = render([{ ok: true, state: 'waiting_owner', error: '', bot: 'MonKabyBot', owner: null, father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/MonKabyBot?start=kaby', botQr: QR }, false, false, '', false, ''])
+
+  const waiting = render([list, 'tg-b', false, false, '', '', false])
   const open = one(waiting, 'kybernos-kyber-own-open')
-  ok('linked, waiting for its owner: the bot is one tap away, Start sends /start', open !== undefined && open.tag === 'a' && open.props.href === 'https://t.me/MonKabyBot?start=kaby' && one(waiting, 'kybernos-kyber-own-start') !== undefined)
-  const ready = render([{ ok: true, state: 'ready', error: '', bot: 'MonKabyBot', owner: 'Amina', father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/MonKabyBot?start=kaby', botQr: QR }, false, false, '', false, ''])
-  ok('once it answers its owner, no panel is left open', one(ready, 'kybernos-kyber-own-start') === undefined && one(ready, 'kybernos-kyber-own-panel') === undefined)
+  ok('linked, waiting for its owner: the bot is one tap away, Start sends /start', open !== undefined && open.tag === 'a' && open.props.href === 'https://t.me/ShopBot?start=kaby')
+  ok('another agent answering is said by its id until Agent Team names it', /Agent relié : support/.test(textOf(one(waiting, 'kybernos-kyber-lc-agent'))))
+  const wa = render([list, 'wa-c', false, false, '', '', false])
+  ok('a linked number says who it answers, and can be disconnected', /répond, à toi seul/.test(textOf(one(wa, 'kybernos-kyber-lc-detail'))) && one(wa, 'kybernos-kyber-lc-off') !== undefined)
+  const confirming = render([list, 'wa-c', false, false, '', '', true])
+  ok('removing asks first, saying what is erased', /effacés de cet ordinateur/.test(textOf(one(confirming, 'kybernos-kyber-lc-confirm'))) && one(confirming, 'kybernos-kyber-lc-remove-yes') !== undefined)
+  ok('the row names: a bot by its @, a new one by what it will be', T.lcName(TG_NEW) === 'Nouveau bot Telegram' && T.lcName(TG_WAIT) === '@ShopBot' && T.lcName({ kind: 'whatsapp', me: null }) === 'Nouveau numéro WhatsApp')
+  ok('the dots: answering, waiting, not set, broken', T.lcDot(WA_READY) === 'ok' && T.lcDot(TG_WAIT) === 'wait' && T.lcDot(TG_NEW) === 'off' && T.lcDot({ state: 'error' }) === 'err')
 }
 
 process.exit(fail > 0 ? 1 : 0)
