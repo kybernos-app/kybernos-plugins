@@ -57,7 +57,7 @@ function fakeEngine () {
     create: async () => { n += 1; const id = 'session-' + n; sessions.set(id, { events: [], running: false }); return id },
     exists: async (id) => sessions.has(id),
     askFirst: () => ({ ok: true }),
-    prompt: async (id, text) => { const s = sessions.get(id); s.running = true; setTimeout(() => { s.events.push({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Réponse : ' + text }] } } }); s.running = false }, 20); return true },
+    prompt: async (id, asked) => { const text = asked.replace(/^\[From WhatsApp on the phone[^\]]*\]\n\n/, ''); const s = sessions.get(id); s.running = true; setTimeout(() => { s.events.push({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Réponse : ' + text }] } } }); s.running = false }, 20); return true },
     state: async (id) => { const s = sessions.get(id); return s === undefined ? null : { running: s.running, queue: [], pendingInput: [] } },
     events: async (id) => sessions.get(id)?.events ?? [],
   }

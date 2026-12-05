@@ -1040,4 +1040,54 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
 // the amber of a warning LINE must not win over the chip in the title (UJ-49: « Beta » read 2.44:1): the line is a direct child of the text block, the chip is not
 ok('the warning line colour only reaches the line under the name, not a chip inside the title', /\.kbky-ta>span\.warn\{color:var\(--dsw-alias-state-warn-label/.test(src) && !/\.kbky-ta span\.warn\{/.test(src))
 
+// ── the own Telegram bot on this computer: BotFather one click (or one scan) away, a paste links by itself, then the bot one tap away ──
+{
+  const expand = (n) => {
+    if (n === null || n === undefined || n === false || n === true) return []
+    if (Array.isArray(n)) return n.flatMap(expand)
+    if (typeof n === 'string' || typeof n === 'number') return [String(n)]
+    if (typeof n.type === 'function') return expand(n.type(Object.assign({}, n.props, { children: n.kids.length === 1 ? n.kids[0] : n.kids })))
+    if (n.type === 'fragment') return n.kids.flatMap(expand)
+    return [{ tag: n.type, props: n.props || {}, kids: n.kids.flatMap(expand) }]
+  }
+  const walk = (n, out = []) => { if (typeof n === 'string') return out; out.push(n); n.kids.forEach((k) => walk(k, out)); return out }
+  const one = (tree, kb) => tree.flatMap((n) => walk(n)).find((n) => n.props['data-kb'] === kb)
+  const QR = { size: 21, modules: Array.from({ length: 21 }, () => '101010101010101010101') }
+  // OwnBot's state, in the order it asks for it: st, open, confirm, token, busy, err.
+  const render = (vals) => {
+    const real = React.useState
+    let i = 0
+    React.useState = (v) => [i < vals.length ? vals[i++] : v, () => {}]
+    try { return expand(T.views.OwnBot({})) } finally { React.useState = real }
+  }
+  const linking = render([{ ok: true, state: 'off', error: '', bot: null, owner: null, father: 'https://t.me/BotFather', fatherQr: QR }, true, false, '', false, ''])
+  const father = one(linking, 'kybernos-kyber-own-father')
+  ok('linking: BotFather is one click away (a link, in a new tab)', father !== undefined && father.tag === 'a' && father.props.href === 'https://t.me/BotFather' && father.props.target === '_blank')
+  ok('and one scan away (its QR code beside the steps)', one(linking, 'kybernos-kyber-own-panel') !== undefined && linking.flatMap((n) => walk(n)).some((n) => n.props['data-kb'] === 'kybernos-kyber-qr'))
+  const field = one(linking, 'kybernos-kyber-own-token')
+  ok('the token field reads a paste before the field glues its lines together', field !== undefined && typeof field.props.onPaste === 'function')
+  const TOK = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw1'
+  const answer = 'Done! Congratulations on your new bot. You will find it at t.me/MonKabyBot.\nUse this token to access the HTTP API:\n' + TOK + '\nKeep your token secure and store it safely'
+  ok('BotFather\'s whole answer gives its token', T.ownTokenIn(answer) === TOK)
+  ok('the token alone too, and nothing from a text with no token', T.ownTokenIn(' ' + TOK + ' ') === TOK && T.ownTokenIn('hello t.me/MonKabyBot 12:ab') === '')
+  const sent = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, opts) => { sent.push({ url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => ({ ok: true, state: 'starting' }) } }
+  let prevented = false
+  field.props.onPaste({ clipboardData: { getData: () => answer }, preventDefault: () => { prevented = true } })
+  await new Promise((r) => setImmediate(r))
+  ok('pasting BotFather\'s answer links the bot at once, with the token only', prevented && sent.length === 1 && sent[0].url === '/kybernos-kyber/local/telegram' && sent[0].body.token === TOK, sent)
+  sent.length = 0
+  let kept = false
+  field.props.onPaste({ clipboardData: { getData: () => 'just some words' }, preventDefault: () => { kept = true } })
+  await new Promise((r) => setImmediate(r))
+  ok('a paste with no token is left to the field, nothing sent', !kept && sent.length === 0)
+  globalThis.fetch = realFetch
+  const waiting = render([{ ok: true, state: 'waiting_owner', error: '', bot: 'MonKabyBot', owner: null, father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/MonKabyBot?start=kaby', botQr: QR }, false, false, '', false, ''])
+  const open = one(waiting, 'kybernos-kyber-own-open')
+  ok('linked, waiting for its owner: the bot is one tap away, Start sends /start', open !== undefined && open.tag === 'a' && open.props.href === 'https://t.me/MonKabyBot?start=kaby' && one(waiting, 'kybernos-kyber-own-start') !== undefined)
+  const ready = render([{ ok: true, state: 'ready', error: '', bot: 'MonKabyBot', owner: 'Amina', father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/MonKabyBot?start=kaby', botQr: QR }, false, false, '', false, ''])
+  ok('once it answers its owner, no panel is left open', one(ready, 'kybernos-kyber-own-start') === undefined && one(ready, 'kybernos-kyber-own-panel') === undefined)
+}
+
 process.exit(fail > 0 ? 1 : 0)

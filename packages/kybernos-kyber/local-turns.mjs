@@ -6,7 +6,7 @@
 import { mkdirSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { answerOf } from './answer.mjs'
-import { chunks } from './local-words.mjs'
+import { BRIEF, bubbles } from './local-words.mjs'
 
 export const TURN_SPACE = 'Kaby Telegram'
 export const turnDir = (home) => join(home, 'kybernos', 'kaby-telegram')
@@ -105,7 +105,7 @@ export const TURN_MAX_MS = 15 * 60 * 1000
  * person; `say(key)` gives the bot's words in their language. The conversation is opened once, then put under « ask first » before EVERY message (a restarted Kybernos forgets
  * which conversations ask first, and one from outside never runs without asking). A step waiting for a yes is said once, the answer is what was said since this message.
  */
-export async function runTurn ({ facade, session, send, typing = async () => {}, say, text, sleep, now = Date.now, pollMs = 1000, quietMs = 1500 }) {
+export async function runTurn ({ facade, session, send, typing = async () => {}, say, text, app = '', sleep, now = Date.now, pollMs = 1000, quietMs = 1500, gapMs = 1100 }) {
   const f = facade()
   if (f === null) { await send(say('unavailable')); return }
   let id = session.get()
@@ -120,7 +120,9 @@ export async function runTurn ({ facade, session, send, typing = async () => {},
   let before = 0
   try { before = (await f.events(id)).length } catch (e) { before = 0 }
   let queued = false
-  try { queued = await f.prompt(id, text) } catch (e) { queued = false }
+  // A phone wants a chat, not a document: the agent is told so with each message (a restarted conversation, or a long one, would forget it).
+  const asked = app !== '' ? BRIEF.split('{app}').join(app) + '\n\n' + text : text
+  try { queued = await f.prompt(id, asked) } catch (e) { queued = false }
   if (!queued) { await send(say('failed', { why: 'prompt' })); return }
   const t0 = now()
   let told = ''
@@ -148,5 +150,10 @@ export async function runTurn ({ facade, session, send, typing = async () => {},
   try { events = (await f.events(id)).slice(before) } catch (e) { events = [] }
   const a = answerOf(events)
   if (a.text === '') { await send(say('failed', { why: a.failure !== '' ? a.failure : 'no_answer' })); return }
-  for (const part of chunks(a.text)) await send(part)
+  // Several short messages, with « typing… » and a short pause between them, as a person would write (and under Telegram's one message a second to a chat).
+  const parts = bubbles(a.text)
+  for (let i = 0; i < parts.length; i++) {
+    if (i > 0) { try { await typing() } catch (e) { /* only a hint */ } await sleep(gapMs) }
+    await send(parts[i])
+  }
 }
