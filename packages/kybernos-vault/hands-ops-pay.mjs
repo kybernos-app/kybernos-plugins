@@ -163,7 +163,7 @@ export function makePayOps (ctx) {
     async payState ({ requestId } = {}) {
       const r = requests.get(requestId)
       if (r === undefined) return { state: 'unknown' }
-      return { state: stateOf(r), mode: r.mode, expiresAt: r.expiresAt, needsCvv: r.needsCvv }
+      return { state: stateOf(r), mode: r.mode, expiresAt: r.expiresAt, needsCvv: r.needsCvv, ...(r.why !== undefined ? { why: r.why } : {}) }
     },
 
     async payPending ({ chat } = {}) {

@@ -177,6 +177,12 @@ export function mountTools (ctx, seam, options = {}) {
     // What a task is, and which turns nobody answers.
     hook('session/event', (session, event) => {
       try {
+        // Stop: a payment request of this chat ends with the turn the owner stopped.
+        if (isObj(event) && event.type === 'turn/end' && isObj(event.data) && isObj(event.data.reason) && event.data.reason.kind === 'aborted') {
+          const stopped = chatRootOf(ctx, session && session.id)
+          if (stopped !== '') vault.cancelPayments(stopped, 'stopped')
+          return
+        }
         if (!isObj(event) || event.type !== 'user/message' || !isObj(event.data) || !isObj(event.data.source) || event.data.source.kind !== 'user') return
         const chat = chatRootOf(ctx, session && session.id)
         if (chat !== '' && chat === session.id) vault.tasks.begin(chat)
