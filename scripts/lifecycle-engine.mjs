@@ -324,7 +324,17 @@ export async function restaurerPhoto ({ fs, photosDir, photoDossier, profilDir }
       recopies.push(f)
     } catch (e) { /* absent from the photo: do not overwrite what exists */ }
   }
-  return { dossier, recopies }
+  return { dossier, recopies, moteur: moteurDeLaPhoto({ fs, dossier }) }
+}
+
+/** The engine version a photo was taken on (its versions.txt `engine` line), or null when the photo does not say. The rollback puts
+ *  that engine back BEFORE pnpm: measured on 2026-12-05 (rehearsal of 0.2.3-alpha.4), the newer engine still linked refuses every
+ *  restored @deepseek-ai pin as incompatible and `dsh plugin install` fails, so the profile came back but pnpm did not. */
+export function moteurDeLaPhoto ({ fs, dossier }) {
+  try {
+    const m = /^engine ([0-9][^\s]*)\s*$/m.exec(fs.lire(join(dossier, 'versions.txt')))
+    return m === null ? null : m[1]
+  } catch (e) { return null }
 }
 
 export function photoLaPlusRecente ({ fs, photosDir }) {
