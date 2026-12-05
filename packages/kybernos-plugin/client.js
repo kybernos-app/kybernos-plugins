@@ -25555,7 +25555,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // percuter le thème de l'app) — règles reprises telles quelles.
     const KBM_CSS = `
 .kbm-root{--kbm-text:light-dark(#16161A,#ECECEF);--kbm-text-2:light-dark(#3F3F46,#C9CCD2);--kbm-text-3:light-dark(#55555A,#ADB0B7);--kbm-text-4:light-dark(#77777B,#979AA1);--kbm-text-5:light-dark(#9A9A9E,#8A8D94);--kbm-text-6:light-dark(#B0B0B3,#6E7178);--kbm-disabled:light-dark(#D6D6D8,#4A4E56);--kbm-on-strong:light-dark(#FFFFFF,#141519);--kbm-bg:light-dark(#FFFFFF,#1B1D22);--kbm-bg-2:light-dark(#FAFAFA,#23262C);--kbm-bg-3:light-dark(#F3F3F4,#262930);--kbm-bg-4:light-dark(#F7F7F8,#202329);--kbm-strong:light-dark(#16161A,#E8E9EC);--kbm-track:light-dark(#D6D6D8,#33363D);--kbm-border:light-dark(#E4E4E4,#2C2F36);--kbm-border-2:light-dark(#EEEEEE,#2E3138);--kbm-border-3:light-dark(#C7C7C9,#3A3E46);--kbm-line:light-dark(#F3F3F4,#24262C);--kbm-accent:light-dark(#C33543,#E2596A);--kbm-accent-soft:light-dark(#FDF4F5,#2A1C21);--kbm-amber:light-dark(#B45309,#E0A458);--kbm-amber-bg:light-dark(#FFFBEB,#2A2312);--kbm-violet:light-dark(#7C3AED,#A78BFA);--kbm-violet-bg:light-dark(#F5F3FF,#221D33);--kbm-panel-dark:light-dark(#1F1F22,#232529);--kbm-panel-text:light-dark(#F4F4F5,#ECECEF);--kbm-tip-bg:light-dark(#16161A,#33363D);--kbm-tip-text:light-dark(#FFFFFF,#ECECEF);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--kbm-text);background:var(--kbm-bg)}
-.kbm-root button:not(.kb8-primary):not(.kb6-tb-ghost):not(.kb6-tb-vbtn):not(.kb6-pgbtn):not(.kb-favbtn):not(.kbm-upd-apply):not(.kbm-pill-strong){font-family:inherit;color:var(--kbm-text)}
+.kbm-root button:not(.kb8-primary):not(.kb6-tb-ghost):not(.kb6-tb-vbtn):not(.kb6-pgbtn):not(.kb-favbtn):not(.kbm-upd-apply):not(.kbm-pill-strong):not(.kbm-pk-use){font-family:inherit;color:var(--kbm-text)}
 .kbm-root .kbm-upd-apply,.kbm-root .kbm-pill-strong{font-family:inherit}
 .kbm-root button:focus-visible,.kbm-root input:focus-visible{outline:2px solid var(--kbm-accent);outline-offset:1px}
 .kbm-root input::placeholder{color:var(--kbm-text-5)}
@@ -25739,6 +25739,56 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-root .kbm-faces .kbm-cb{flex:0 0 auto}
 .kbm-root .kbm-mm-stats{margin:0;width:100%;display:flex;flex-wrap:wrap;gap:6px 8px;font-size:12px;color:var(--kbm-text-4)}
 .kbm-root .kbm-mm-chip{padding:2px 9px;border-radius:999px;border:1px solid var(--kbm-border);background:var(--kbm-bg-2);white-space:nowrap}
+.kbm-root .kbm-mf-browse{flex:none}
+.kbm-pk-back{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;padding:16px}
+.kbm-pk{width:min(1040px,100%);height:min(680px,calc(100vh - 32px));display:flex;flex-direction:column;background:var(--kbm-bg);color:var(--kbm-text);border:1px solid var(--kbm-border);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.24);overflow:hidden}
+.kbm-pk-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--kbm-border)}
+.kbm-pk-head strong{font-size:15px;font-weight:600}
+.kbm-pk-sub{font-size:12px;color:var(--kbm-text-4)}
+.kbm-pk-x{border:0;background:none;color:var(--kbm-text-3);cursor:pointer;padding:4px;border-radius:6px;display:inline-flex}
+.kbm-pk-x:hover{background:var(--kbm-bg-3)}
+.kbm-pk-body{flex:1;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr) minmax(0,300px)}
+.kbm-pk-rail{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px 6px;border-right:1px solid var(--kbm-border);overflow-y:auto;background:var(--kbm-bg-2)}
+.kbm-pk-r{height:32px;flex:none;border:1px solid transparent;border-radius:8px;background:none;color:var(--kbm-text-3);cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 8px;font-size:13px;text-align:left}
+.kbm-pk-rl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbm-pk-rc{font-size:12px;color:var(--kbm-text-5)}
+.kbm-pk-prov{font-size:12px;color:var(--kbm-text-4);margin-right:4px}
+.kbm-pk-r:hover{background:var(--kbm-bg-3)}
+.kbm-pk-r.on{background:var(--kbm-bg);border-color:var(--kbm-border-3);color:var(--kbm-text)}
+.kbm-pk-sep{height:1px;background:var(--kbm-border);margin:4px 4px}
+.kbm-pk-tile.sm{width:18px;height:18px;font-size:11px}
+.kbm-pk-tile{width:22px;height:22px;flex:none;border-radius:6px;background:var(--kbm-bg-3);color:var(--kbm-text-2);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.kbm-pk-mid{display:flex;flex-direction:column;min-width:0;min-height:0}
+.kbm-pk-search{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:0 10px;height:34px;border:1px solid var(--kbm-border);border-radius:8px;color:var(--kbm-text-4)}
+.kbm-pk-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--kbm-text);font-size:13px}
+.kbm-root .kbm-pk-search input:focus-visible{outline:0}
+.kbm-pk-search:focus-within{border-color:var(--kbm-accent)}
+.kbm-pk-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+.kbm-pk-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--kbm-border);border-radius:999px;background:var(--kbm-bg);color:var(--kbm-text-3);font-size:12px;cursor:pointer}
+.kbm-pk-chip.on{border-color:var(--kbm-strong);color:var(--kbm-text);background:var(--kbm-bg-3)}
+.kbm-pk-req{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-size:13px;color:var(--kbm-text-2);cursor:pointer}
+.kbm-pk-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px 6px}
+.kbm-pk-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.kbm-pk-row:hover{background:var(--kbm-bg-4)}
+.kbm-pk-row.pick{background:var(--kbm-bg-3);border-color:var(--kbm-border-3)}
+.kbm-pk-row.dis{opacity:.55}
+.kbm-pk-rn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kbm-pk-id{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbm-pk-caps{display:flex;gap:4px}
+.kbm-pk-meta{font-size:12px;color:var(--kbm-text-4);white-space:nowrap}
+.kbm-pk-cur{color:var(--kbm-text);display:inline-flex}
+.kbm-pk-star{border:0;background:none;color:var(--kbm-text-6);cursor:pointer;padding:2px;display:inline-flex}
+.kbm-pk-star.on{color:var(--kbm-amber)}
+.kbm-pk-star.on svg{fill:currentColor}
+.kbm-pk-kbd{font-size:11px;color:var(--kbm-text-5);border:1px solid var(--kbm-border);border-radius:4px;padding:0 4px;font-family:inherit}
+.kbm-pk-empty{padding:14px 10px;font-size:13px;color:var(--kbm-text-3);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.kbm-pk-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:12px 14px;border-left:1px solid var(--kbm-border);background:var(--kbm-bg-2)}
+.kbm-pk-p{margin:0;font-size:13px;color:var(--kbm-text-3)}
+.kbm-pk-warn{margin:0;font-size:12px;color:var(--kbm-amber);background:var(--kbm-amber-bg);border-radius:6px;padding:6px 8px}
+.kbm-pk-act{margin-top:auto;padding-top:8px}
+.kbm-pk-use{width:100%;height:34px;border:0;border-radius:8px;background:var(--kbm-strong);color:var(--kbm-on-strong);font-size:13px;font-weight:600;cursor:pointer}
+.kbm-pk-use:disabled{opacity:.45;cursor:default}
+@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.kbm-pk-rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--kbm-border)}.kbm-pk-r{flex:none}.kbm-pk-sep{width:1px;height:auto;margin:4px 2px}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:42vh}.kbm-pk-kbd{display:none}.kbm-pk-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.kbm-pk-chip{flex:none}}
 `
     // ── Model field: one searchable line instead of a list ───────────────────
     // A model is one line (health dot, id, provider, short price). Typing filters, ↑ ↓ ⏎ picks, Esc closes. Price and
@@ -25923,16 +25973,171 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('span', { className: 'kbm-cb-chev', 'aria-hidden': 'true' }, kbmSvg(KBM_I.chevronD, 'currentColor', 14))),
         popover)
     }
+    // ── The full model picker of a role ──────────────────────────────────────
+    // The field lists and searches; this dialog browses: a rail of providers (favourites, every model, each provider),
+    // filters by what goes in and what the model can do, "only what this role needs", and the details of the model
+    // looked at, with "use as primary" / "use as fallback". Picking goes through the role's own handlers (`f`), so a rule
+    // the field applies (no fallback equal to the primary, Kybernos picks) applies here too. Favourites are the chat's own
+    // (`kb.model.favorites.v1`, the chat selector's `llm|<provider>|<model>` form): a model starred in either place is a favourite here.
+    const KBM_FAV_KEY = 'kb.model.favorites.v1'
+    const kbmFavsRead = () => {
+      try { const a = JSON.parse(window.localStorage.getItem(KBM_FAV_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [] } catch (e) { return [] }
+    }
+    const kbmIsFav = (favs, id) => favs.some((k) => k === id || k.endsWith('|' + id))
+    const kbmFavToggle = (favs, m) => {
+      const next = kbmIsFav(favs, m.id) ? favs.filter((k) => !(k === m.id || k.endsWith('|' + m.id))) : favs.concat(['llm|' + m.provider + '|' + m.id])
+      try { window.localStorage.setItem(KBM_FAV_KEY, JSON.stringify(next.slice(0, 64))) } catch (e) { /* storage optional */ }
+      return next
+    }
+    const KBM_PICK_IO = ['vision', 'audio', 'video']
+    const KbmPicker = (props) => {
+      const f = props.f
+      const which = props.which === 'fallback' ? 'fallback' : 'primary'
+      const pool = Array.isArray(f.pool) ? f.pool : []
+      const curId = which === 'fallback' ? f.fallbackId : f.primaryId
+      const cur = pool.find((m) => m.id === curId && (which === 'fallback' || !f.primaryProvider || m.provider === f.primaryProvider)) || pool.find((m) => m.id === curId) || null
+      const matchFn = typeof f.matchFn === 'function' ? f.matchFn : null
+      const nMatch = matchFn === null ? pool.length : pool.filter(matchFn).length
+      const pair = React.useState(() => ({ rail: 'all', q: '', io: [], caps: [], req: matchFn !== null && nMatch > 0, sel: cur, none: which === 'fallback' && cur === null }))
+      const st = pair[0]
+      const setSt = pair[1]
+      const favPair = React.useState(kbmFavsRead)
+      const favs = favPair[0]
+      const setFavs = favPair[1]
+      const qRef = React.useRef(null)
+      const set = (patch) => setSt((old) => Object.assign({}, old, patch))
+      const flip = (key, k) => setSt((old) => { const a = old[key].slice(); const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); return Object.assign({}, old, { [key]: a }) })
+      const providers = []
+      for (const m of pool) if (providers.indexOf(m.provider) < 0) providers.push(m.provider)
+      providers.sort()
+      const q = st.q.trim().toLowerCase()
+      const shown = pool.filter((m) => {
+        if (st.rail === 'fav' && !kbmIsFav(favs, m.id)) return false
+        if (st.rail !== 'all' && st.rail !== 'fav' && m.provider !== st.rail) return false
+        if (q !== '' && (m.id + ' ' + m.provider).toLowerCase().indexOf(q) < 0) return false
+        if (st.io.some((k) => m.in.indexOf(k) < 0)) return false
+        if (st.caps.some((k) => m.caps.indexOf(k) < 0)) return false
+        if (st.req && matchFn !== null && !matchFn(m)) return false
+        return true
+      })
+      const why = (m) => (which === 'fallback' && typeof f.fallbackWhy === 'function') ? f.fallbackWhy(m) : ''
+      const use = (m, none) => {
+        if (f.isAuto === true) return
+        if (none === true) { if (typeof f.clearFallback === 'function') f.clearFallback() } else if (m !== null && why(m) === '') {
+          if (which === 'fallback') f.pickFallback(m); else f.pickPrimary(m)
+        } else return
+        props.onClose()
+      }
+      const order = []
+      const groups = KBM_ROUTE_GROUPS.map((g) => ({ g: g, list: shown.filter((m) => kbmRouteKind(m.provider) === g.k) })).filter((x) => x.list.length > 0)
+      for (const x of groups) for (const m of x.list) order.push(m)
+      React.useEffect(() => { if (qRef.current !== null) { try { qRef.current.focus() } catch (e) { /* detached */ } } }, [])
+      const onKey = (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); props.onClose(); return }
+        if ((ev.metaKey === true || ev.ctrlKey === true) && /^[1-9]$/.test(ev.key)) {
+          const m = order[Number(ev.key) - 1]
+          if (m !== undefined) { ev.preventDefault(); use(m, false) }
+        }
+      }
+      const tile = (p, cls) => h('span', { className: 'kbm-pk-tile' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }, String(p || '?').charAt(0).toUpperCase())
+      const railBtn = (key, label, icon, count) => h('button', { type: 'button', key: key, className: 'kbm-pk-r' + (st.rail === key ? ' on' : ''), 'data-kb': 'model-picker-rail', 'data-rail': key, title: label, 'aria-pressed': String(st.rail === key), onClick: () => set({ rail: key }) }, icon, h('span', { className: 'kbm-pk-rl' }, label), (count !== undefined ? h('span', { className: 'kbm-pk-rc' }, String(count)) : null))
+      const chip = (key, k, label, d, color) => h('button', { type: 'button', key: key + k, className: 'kbm-pk-chip' + (st[key].indexOf(k) >= 0 ? ' on' : ''), 'data-kb': 'model-picker-filter', 'data-filter': k, 'aria-pressed': String(st[key].indexOf(k) >= 0), onClick: () => flip(key, k) }, kbmSvg(d, color, 13), label)
+      let n = 0
+      const row = (m) => {
+        const i = n
+        n += 1
+        const w = why(m)
+        const isCur = cur !== null && cur === m
+        const fav = kbmIsFav(favs, m.id)
+        return h('div', { key: m.provider + '|' + m.id, role: 'option', 'aria-selected': String(st.sel === m), 'aria-disabled': String(w !== ''), className: 'kbm-pk-row' + (st.sel === m ? ' pick' : '') + (w !== '' ? ' dis' : ''), 'data-kb': 'model-picker-row', 'data-model': m.id, title: w, onClick: () => set({ sel: m, none: false }), onDoubleClick: () => use(m, false) },
+          tile(m.provider),
+          h('span', { className: 'kbm-pk-rn' },
+            h('span', { className: 'kbm-mono kbm-pk-id' }, m.id),
+            h('span', { className: 'kbm-pk-caps' }, h('span', { className: 'kbm-pk-prov' }, m.provider), KBM_DEF_CAPS.filter((c) => m.caps.indexOf(c.k) >= 0).map((c) => h('span', { key: c.k, title: c.label }, kbmSvg(c.d, c.c, 13))))),
+          h('span', { className: 'kbm-mono kbm-pk-meta' }, w !== '' ? w : m.short),
+          (isCur ? h('span', { className: 'kbm-pk-cur', title: kbe('In use', 'Utilisé') }, Icon('check', 14)) : null),
+          h('button', { type: 'button', className: 'kbm-pk-star' + (fav ? ' on' : ''), 'data-kb': 'model-picker-fav', 'aria-label': fav ? kbe('Remove from favourites', 'Retirer des favoris') : kbe('Add to favourites', 'Ajouter aux favoris'), 'aria-pressed': String(fav), onClick: (ev) => { ev.stopPropagation(); setFavs((old) => kbmFavToggle(old, m)) } }, Icon('star', 14)),
+          (i < 9 ? h('kbd', { className: 'kbm-pk-kbd' }, '⌘' + String(i + 1)) : null))
+      }
+      const sel = st.none === true ? null : st.sel
+      const side = (st.none === true)
+        ? h('div', { className: 'kbm-pk-side' },
+          h('p', { className: 'kbm-pk-p' }, kbe('No fallback: if the primary model fails, this role stops.', 'Pas de secours : si le modèle principal échoue, ce rôle s’arrête.')),
+          h('div', { className: 'kbm-pk-act' }, h('button', { type: 'button', className: 'kbm-pk-use', 'data-kb': 'model-picker-use', onClick: () => use(null, true) }, kbe('Use no fallback', 'Aucun secours'))))
+        : (sel === null)
+            ? h('div', { className: 'kbm-pk-side' }, h('p', { className: 'kbm-pk-p' }, kbe('Pick a model in the list to see what it does.', 'Choisis un modèle dans la liste pour voir ce qu’il fait.')))
+            : h('div', { className: 'kbm-pk-side', 'data-kb': 'model-picker-details' },
+              kbmCardBody(sel),
+              (matchFn !== null && !matchFn(sel) ? h('p', { className: 'kbm-pk-warn' }, kbe('Does not meet this role’s requirements.', 'Ne répond pas aux besoins de ce rôle.')) : null),
+              h('div', { className: 'kbm-pk-act' },
+                h('button', { type: 'button', className: 'kbm-pk-use', 'data-kb': 'model-picker-use', disabled: f.isAuto === true || why(sel) !== '', title: why(sel), onClick: () => use(sel, false) },
+                  which === 'fallback' ? kbe('Use as fallback', 'Utiliser en secours') : kbe('Use as primary', 'Utiliser comme principal'))))
+      const title = which === 'fallback' ? kbe('Fallback model', 'Modèle de secours') : kbe('Primary model', 'Modèle principal')
+      return h('div', { className: 'kbm-pk-back', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) props.onClose() } },
+        h('div', { className: 'kbm-pk', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-kb': 'model-picker', 'data-which': which, onKeyDown: onKey },
+          h('div', { className: 'kbm-pk-head' },
+            h('strong', null, title),
+            (props.role ? h('span', { className: 'kbm-pk-sub' }, props.role) : null),
+            h('span', { className: 'kbm-cb-fill' }),
+            h('button', { type: 'button', className: 'kbm-pk-x', 'aria-label': kbe('Close', 'Fermer'), onClick: props.onClose }, Icon('x', 16))),
+          h('div', { className: 'kbm-pk-body' },
+            h('nav', { className: 'kbm-pk-rail', 'aria-label': kbe('Providers', 'Fournisseurs') },
+              railBtn('fav', kbe('Favourites', 'Favoris'), Icon('star', 14), pool.filter((m) => kbmIsFav(favs, m.id)).length),
+              railBtn('all', kbe('Every model', 'Tous les modèles'), kbmSvg(KBM_I.layers, 'currentColor', 14), pool.length),
+              h('span', { className: 'kbm-pk-sep' }),
+              providers.map((p) => railBtn(p, p, tile(p, 'sm'), pool.filter((m) => m.provider === p).length))),
+            h('div', { className: 'kbm-pk-mid' },
+              h('div', { className: 'kbm-pk-search' }, kbmSvg(KBM_I.search, 'currentColor', 14),
+                h('input', { ref: qRef, type: 'text', value: st.q, 'data-kb': 'model-picker-search', placeholder: kbe('Search models…', 'Rechercher un modèle…'), 'aria-label': kbe('Search models', 'Rechercher un modèle'), autoComplete: 'off', spellCheck: false, onChange: (ev) => set({ q: ev.target.value }) })),
+              h('div', { className: 'kbm-pk-chips' },
+                KBM_DEF_INPUTS.filter((x) => KBM_PICK_IO.indexOf(x.k) >= 0).map((x) => chip('io', x.k, x.label, x.d, x.c)),
+                KBM_DEF_CAPS.map((x) => chip('caps', x.k, x.label, x.d, x.c))),
+              (matchFn !== null
+                ? h('label', { className: 'kbm-pk-req' },
+                  h('input', { type: 'checkbox', checked: st.req, 'data-kb': 'model-picker-req', onChange: (ev) => set({ req: ev.target.checked }) }),
+                  h('span', null, kbe('Only models that meet this role’s requirements', 'Seulement les modèles qui répondent aux besoins de ce rôle')),
+                  h('span', { className: 'kbm-pk-sub' }, kbe('{n} of {all}', '{n} sur {all}').replace('{n}', String(nMatch)).replace('{all}', String(pool.length))))
+                : null),
+              h('div', { className: 'kbm-pk-list', role: 'listbox', 'aria-label': title },
+                (which === 'fallback'
+                  ? h('div', { role: 'option', 'aria-selected': String(st.none === true), className: 'kbm-pk-row' + (st.none === true ? ' pick' : ''), 'data-kb': 'model-picker-row', 'data-model': '', onClick: () => set({ none: true }), onDoubleClick: () => use(null, true) },
+                    h('span', { className: 'kbm-pk-tile' }, Icon('x', 13)),
+                    h('span', { className: 'kbm-pk-rn' }, h('span', { className: 'kbm-pk-id' }, kbe('No fallback', 'Pas de secours'))),
+                    (cur === null ? h('span', { className: 'kbm-pk-cur' }, Icon('check', 14)) : null))
+                  : null),
+                groups.map((x) => [h('div', { key: 'g' + x.g.k, className: 'kbm-cb-grp', role: 'presentation' }, h('span', null, x.g.label), h('span', null, String(x.list.length)))].concat(x.list.map(row))),
+                (shown.length === 0
+                  ? h('div', { className: 'kbm-pk-empty' },
+                    kbe('No model matches these filters.', 'Aucun modèle ne correspond à ces filtres.'),
+                    (st.req ? h('button', { type: 'button', className: 'kbm-cb-link', onClick: () => set({ req: false }) }, kbe('Show models outside the requirements', 'Voir les modèles hors besoins')) : null))
+                  : null)),
+              h('div', { className: 'kbm-cb-foot' },
+                h('span', null, kbe('{n} models', '{n} modèles').replace('{n}', String(shown.length))),
+                h('span', { className: 'kbm-cb-keys' }, kbe('click to look · double-click or ⌘1–9 to use · esc close', 'clic pour voir · double-clic ou ⌘1–9 pour choisir · échap fermer')))),
+            side)))
+    }
+    // The button beside a model field that opens the full picker.
+    const KbmBrowse = (props) => {
+      const pair = React.useState(false)
+      const open = pair[0]
+      const setOpen = pair[1]
+      const label = props.which === 'fallback' ? kbe('Browse fallback models', 'Parcourir les modèles de secours') : kbe('Browse models', 'Parcourir les modèles')
+      return h(React.Fragment, null,
+        h('button', { type: 'button', className: 'kbm-pill kbm-mf-browse', 'data-kb': 'model-picker-open', 'data-which': props.which, disabled: props.f.isAuto === true, title: label, 'aria-label': label, onClick: () => setOpen(true) }, kbmSvg(KBM_I.layers, 'currentColor', 12), kbe('Browse', 'Parcourir')),
+        (open ? h(KbmPicker, { f: props.f, which: props.which, role: props.f.roleName, onClose: () => setOpen(false) }) : null))
+    }
     // The two model fields of a role (primary, fallback) with the probe button, from the role's view-model `f`.
     const kbmRoleFields = (f) => h('div', { className: 'kbm-mf' },
       h('div', { className: 'kbm-mf-row' },
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Primary'),
         h(KbmCombo, { cid: f.cid + '-p', label: 'Primary model', pool: f.pool, searchPool: f.searchPool, value: f.primaryId, valueProvider: f.primaryProvider, matchFn: f.matchFn, typeOf: f.type, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickPrimary, noneText: 'No model' }),
+        h(KbmBrowse, { f: f, which: 'primary' }),
         h('button', { type: 'button', className: 'kbm-pill kbm-mf-probe', onClick: f.runCheck, title: 'Run a real health probe on the models of this role' },
           kbmSvg(KBM_I.pulse, '#16A34A', 12), ' Probe all')),
       h('div', { className: 'kbm-mf-row' },
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'),
-        h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' })))
+        h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' }),
+        h(KbmBrowse, { f: f, which: 'fallback' })))
     // Sections of the role editor that are built but not shown for now. Voice: no synthesis engine speaks a role's voice yet. Set the flag to false to bring it back.
     const KBM_HIDDEN_SECTIONS = { voice: true }
     // One foldable section of the role editor: a header line (title + what is inside, in one line) and the body when open.
@@ -26770,7 +26975,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }))
         // The two model fields of the role: what they list, what picking does, what the side panel follows.
         const mf = {
-          cid: 'kbm-mf-' + id, type: rs.type, pool: all, searchPool: flat,
+          cid: 'kbm-mf-' + id, roleName: (typeof r.name === 'string' && r.name !== '') ? r.name : id, type: rs.type, pool: all, searchPool: flat,
           matchFn: (m) => kbmMatches(m, rs.req),
           isAuto: isAuto,
           primaryId: (primary !== null) ? primary.id : rs.model,
