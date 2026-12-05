@@ -83,7 +83,8 @@ console.log('linking, the code, who is answered')
   const kids = fakeChildren()
   const engine = fakeEngine()
   let installs = 0
-  const wa = createWhatsApp({ store, facade: () => engine.facade, spawn: kids.spawn, install: async () => { installs += 1; makeRuntime(store); return { ok: true } }, pollMs: 10, quietMs: 20, newCode: () => '482913' })
+  let turns = 0
+  const wa = createWhatsApp({ store, facade: () => engine.facade, onTurn: () => { turns += 1 }, spawn: kids.spawn, install: async () => { installs += 1; makeRuntime(store); return { ok: true } }, pollMs: 10, quietMs: 20, newCode: () => '482913' })
   ok('off at first', wa.status().state === 'off')
   await wa.start()
   ok('the runtime is installed once, then the child starts', installs === 1 && kids.made.length === 1 && wa.status().state === 'starting')
@@ -110,6 +111,8 @@ console.log('linking, the code, who is answered')
   ok('a contact who writes gets no answer at all, and our own sends are not read', kids.last().sent.length === before && engine.sessions.size === 1)
   kids.last().say({ t: 'text', id: '7', chat: '99999@lid', alt: OWNER, text: 'par lid', fromMe: false })
   ok('the owner writing from their other address is still the owner', await until(() => kids.last().sent.some((m) => m.text === 'Réponse : par lid')))
+
+  ok('only the owner\'s messages are counted (not the code, a contact, our own sends)', turns === 2, String(turns))
 
   // A crash: the child is started again.
   const first = kids.last()

@@ -51,7 +51,7 @@ export const runtimeReady = (dir) => existsSync(join(dir, 'node_modules', '@whis
  * `status()` for the page: `{ state, error, qr, code, me }` where state is `off` | `installing` | `starting` | `qr` | `waiting_owner` | `ready` | `error`.
  * `error`: `npm_missing`, `install_failed`, `install_folder`, `runtime_missing`, `logged_out`, `open_failed`, `stopped`.
  */
-export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
+export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
   let child = null
   let phase = 'off'
   let error = ''
@@ -77,6 +77,7 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
     if (m.chat !== s.owner.chat && m.chat !== s.owner.alt && (m.alt === null || (m.alt !== s.owner.chat && m.alt !== s.owner.alt))) return
     const text = m.text.trim()
     if (/^\/new\b/i.test(text)) { store.patch({ session: null }); await send(m.chat, say('fresh', LANG)); return }
+    try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
     await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => send(m.chat, t), typing: async () => tellChild({ t: 'typing', to: m.chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
   }
 

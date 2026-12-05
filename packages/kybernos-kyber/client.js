@@ -167,6 +167,29 @@ window.__ModuleLoader__.load({
         lcRemove: ['Supprimer cette connexion', 'Remove this connection'],
         lcRemoveQ: ['Supprimer cette connexion ? Son jeton ou ses clés sont effacés de cet ordinateur.', 'Remove this connection? Its token or keys are erased from this computer.'],
         lcTwin: ['Ce bot est déjà relié dans une autre connexion.', 'This bot is already linked in another connection.'],
+        lcTileConn: ['Connexions', 'Connections'],
+        lcTileConnSub: ['{ok} reliées · {todo} à régler', '{ok} linked · {todo} to set up'],
+        lcTileAgents: ['Agents reliés', 'Linked agents'],
+        lcTileMsgs7: ['Échanges · 7 jours', 'Messages · 7 days'],
+        lcTileMsgs28: ['Échanges · 4 semaines', 'Messages · 4 weeks'],
+        lcTileToday: ['{n} aujourd’hui', '{n} today'],
+        lcChart: ['Échanges', 'Messages'],
+        lcP7: ['7 jours', '7 days'],
+        lcP28: ['4 semaines', '4 weeks'],
+        lcPeriod: ['Période', 'Period'],
+        lcDays: ['dim.,lun.,mar.,mer.,jeu.,ven.,sam.', 'Sun,Mon,Tue,Wed,Thu,Fri,Sat'],
+        lcWeek: ['Sem. {n}', 'Wk {n}'],
+        lcWeekLong: ['Semaine du {d}', 'Week of {d}'],
+        lcTotal: ['{n} échanges', '{n} messages'],
+        lcNoMsg: ['Les échanges apparaîtront ici dès le premier message.', 'Messages show up here from the first one.'],
+        lcByAgent: ['Par agent', 'By agent'],
+        lcSearch: ['Rechercher un bot, un numéro, un agent', 'Search a bot, a number, an agent'],
+        lcFilter: ['Filtrer', 'Filter'],
+        lcAll: ['Toutes', 'All'],
+        lcNone: ['Aucune connexion ne correspond.', 'No connection matches.'],
+        lcRange: ['{a}–{b} sur {n}', '{a}–{b} of {n}'],
+        lcPrev: ['Page précédente', 'Previous page'],
+        lcNext: ['Page suivante', 'Next page'],
         // The person's own Telegram bot, answered by THIS computer (host: local-telegram.mjs): no account, no server, while the computer is on and Kybernos open.
         ownStarting: ['Connexion à Telegram…', 'Connecting to Telegram…'],
         ownWaiting: ['Plus qu’une étape : appuie sur Démarrer dans @{bot}.', 'One step left: tap Start in @{bot}.'],
@@ -749,6 +772,93 @@ window.__ModuleLoader__.load({
           c.state === 'error' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-owa-go', primary: true, disabled: ui.busy, onClick: () => { void ui.act({ on: true }) } }, L('lcRetry'))) : null)
       }
 
+      // ═══ Kybernos Connect's dashboard and list: pure, tested without a browser ═══════════════════════════════════
+      const LC_KINDS = ['telegram', 'whatsapp']
+      const LC_COLOR = { telegram: '#229ED9', whatsapp: '#25D366' }
+      const LC_PER = 6
+      const lcDay = (t) => new Date(t).toISOString().slice(0, 10)
+      /** The chart's buckets: the last 7 days, or the last 4 weeks (7 days each, the newest ending today). Each one: its label, its counts by kind, its total. */
+      const lcSeries = (list, period, now) => {
+        const span = period === 'm' ? 7 : 1
+        const n = period === 'm' ? 4 : 7
+        const names = L('lcDays').split(',')
+        const out = []
+        for (let b = n - 1; b >= 0; b--) {
+          const parts = { telegram: 0, whatsapp: 0 }
+          const days = []
+          for (let k = 0; k < span; k++) days.push(lcDay(now - (b * span + k) * 86400000))
+          for (const c of list) {
+            const counts = asObj(c.counts) || {}
+            for (const d of days) { const v = counts[d]; if (Number.isInteger(v) && v > 0 && parts[c.kind] !== undefined) parts[c.kind] += v }
+          }
+          const first = days[days.length - 1]
+          const total = parts.telegram + parts.whatsapp
+          const label = period === 'm' ? L('lcWeek', { n: String(n - b) }) : names[new Date(now - b * 86400000).getUTCDay()]
+          const long = period === 'm' ? L('lcWeekLong', { d: first.slice(8, 10) + '/' + first.slice(5, 7) }) : label + ' ' + days[0].slice(8, 10) + '/' + days[0].slice(5, 7)
+          out.push({ label, long, parts, total })
+        }
+        return out
+      }
+      /** Who answered how much over the period, biggest first (connections with nothing counted are left out). */
+      const lcByAgent = (list, period, now) => {
+        const span = period === 'm' ? 28 : 7
+        const days = new Set()
+        for (let k = 0; k < span; k++) days.add(lcDay(now - k * 86400000))
+        const by = new Map()
+        for (const c of list) {
+          const counts = asObj(c.counts) || {}
+          let n = 0
+          for (const [d, v] of Object.entries(counts)) if (days.has(d) && Number.isInteger(v) && v > 0) n += v
+          if (n > 0) { const a = lcAgent(c); by.set(a, (by.get(a) || 0) + n) }
+        }
+        return [...by.entries()].map(([name, n]) => ({ name, n })).sort((x, y) => y.n - x.n)
+      }
+      /** The rows the list shows: the chosen kind (or those to set up), whose name, number or agent holds the search. */
+      const lcMatch = (c, filter) => filter === 'all' || (filter === 'todo' ? c.state !== 'ready' : c.kind === filter)
+      const lcFilter = (list, filter, query) => {
+        const q = String(query || '').trim().toLowerCase()
+        return list.filter((c) => lcMatch(c, filter) && (q === '' || (lcName(c) + ' ' + lcAgent(c) + ' ' + (c.kind === 'telegram' ? 'Telegram' : 'WhatsApp')).toLowerCase().includes(q)))
+      }
+
+      /** The top of the page: three figures, the messages answered by day (or week) stacked by app with the numbers under the pointer, and who answered them. */
+      const LcDash = ({ list }) => {
+        const [period, setPeriod] = React.useState('w')
+        const [hover, setHover] = React.useState(-1)
+        const [agentHover, setAgentHover] = React.useState(-1)
+        const now = Date.now()
+        const series = lcSeries(list, period, now)
+        const total = series.reduce((a, b) => a + b.total, 0)
+        const peak = Math.max(1, ...series.map((b) => b.total))
+        const today = series[series.length - 1]
+        const agents = [...new Set(list.map(lcAgent))]
+        const by = lcByAgent(list, period, now)
+        const ok = list.filter((c) => c.state === 'ready').length
+        const tile = (kb, label, value, sub) => h('div', { className: 'kbky-lctile', 'data-kb': kb }, h('span', { className: 'kbky-lctl' }, label), h('span', { className: 'kbky-lctv' }, value), h('span', { className: 'kbky-lcts' }, sub))
+        return h('section', { className: 'kbky-lcdash', 'data-kb': 'kybernos-kyber-lc-dash', 'aria-label': L('lcChart') },
+          h('div', { className: 'kbky-lctiles' },
+            tile('kybernos-kyber-lc-tile-conn', L('lcTileConn'), String(list.length), L('lcTileConnSub', { ok: String(ok), todo: String(list.length - ok) })),
+            tile('kybernos-kyber-lc-tile-agents', L('lcTileAgents'), String(agents.length), agents.join(', ')),
+            tile('kybernos-kyber-lc-tile-msgs', L(period === 'm' ? 'lcTileMsgs28' : 'lcTileMsgs7'), String(total), L('lcTileToday', { n: String(period === 'm' ? lcSeries(list, 'w', now)[6].total : today.total) }))),
+          h('div', { className: 'kbky-lccharts' },
+            h('div', { className: 'kbky-lcchart' },
+              h('div', { className: 'kbky-lcchead' },
+                h('span', { className: 'kbky-lclegend' }, h('b', null, L('lcChart')),
+                  LC_KINDS.map((k) => h('span', { key: k }, h('i', { style: { background: LC_COLOR[k] } }), k === 'telegram' ? 'Telegram' : 'WhatsApp'))),
+                h('span', { className: 'kbky-lcperiods', role: 'group', 'aria-label': L('lcPeriod') },
+                  [['w', 'lcP7'], ['m', 'lcP28']].map(([id, key]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (period === id ? ' on' : ''), 'aria-pressed': period === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-period-' + id, onClick: () => { setPeriod(id); setHover(-1) } }, L(key))))),
+              h('div', { className: 'kbky-lcbars', key: period, onMouseLeave: () => setHover(-1) },
+                series.map((b, i) => h('div', { key: i, className: 'kbky-lcbar' + (hover >= 0 && hover !== i ? ' dim' : ''), tabIndex: 0, role: 'img', 'aria-label': b.long + ' : ' + L('lcTotal', { n: String(b.total) }), 'data-kb': 'kybernos-kyber-lc-bar', onMouseEnter: () => setHover(i), onFocus: () => setHover(i), onBlur: () => setHover(-1) },
+                  LC_KINDS.map((k, j) => b.parts[k] > 0 ? h('span', { key: k, style: { height: Math.max(2, Math.round(b.parts[k] / peak * 64)) + 'px', background: LC_COLOR[k], animationDelay: (i * 40 + j * 25) + 'ms' } }) : null),
+                  hover === i ? h('div', { className: 'kbky-lctip', role: 'tooltip', 'data-kb': 'kybernos-kyber-lc-tip' },
+                    h('span', { className: 'kbky-lctiprow' }, h('b', null, b.long), h('b', null, String(b.total))),
+                    LC_KINDS.map((k) => h('span', { key: k, className: 'kbky-lctiprow' }, h('span', null, h('i', { style: { background: LC_COLOR[k] } }), k === 'telegram' ? 'Telegram' : 'WhatsApp'), h('span', null, String(b.parts[k]))))) : null))),
+              h('div', { className: 'kbky-lcaxis' }, series.map((b, i) => h('span', { key: i, className: hover === i ? 'on' : '' }, b.label))),
+              total === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-nomsg' }, L('lcNoMsg')) : null),
+            by.length > 0 ? h('div', { className: 'kbky-lcagents', 'data-kb': 'kybernos-kyber-lc-agents' }, h('b', null, L('lcByAgent')),
+              by.map((a, i) => { const pct = Math.round(a.n / total * 100); return h('div', { key: a.name, className: 'kbky-lcagentrow' + (agentHover === i ? ' on' : ''), onMouseEnter: () => setAgentHover(i), onMouseLeave: () => setAgentHover(-1) },
+                h('span', { className: 'kbky-lcagentname' }, a.name), h('span', { className: 'kbky-lcagentbar' }, h('i', { style: { width: pct + '%' } })), h('span', { className: 'kbky-lcagentn' }, agentHover === i ? pct + ' %' : String(a.n))) })) : null))
+      }
+
       const LocalConnect = () => {
         const [list, setList] = React.useState(null)
         const [sel, setSel] = React.useState('')
@@ -757,6 +867,9 @@ window.__ModuleLoader__.load({
         const [err, setErr] = React.useState('')
         const [token, setToken] = React.useState('')
         const [confirm, setConfirm] = React.useState(false)
+        const [query, setQuery] = React.useState('')
+        const [filter, setFilter] = React.useState('all')
+        const [page, setPage] = React.useState(0)
         const read = async () => { const j = await readJson(LC_ROUTE); if (j !== null && j.ok === true && Array.isArray(j.list)) setList(j.list) }
         const moving = Array.isArray(list) && list.some((c) => LC_MOVING.indexOf(c.state) >= 0)
         React.useEffect(() => {
@@ -808,14 +921,29 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,
             adding ? null : h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
         }
-        const groups = ['telegram', 'whatsapp'].map((k) => ({ k, items: list.filter((c) => c.kind === k) })).filter((g) => g.items.length > 0)
+        const hit = lcFilter(list, filter, query)
+        const pages = Math.max(1, Math.ceil(hit.length / LC_PER))
+        const pg = Math.min(page, pages - 1)
+        const shown = hit.slice(pg * LC_PER, pg * LC_PER + LC_PER)
+        const groups = LC_KINDS.map((k) => ({ k, n: hit.filter((c) => c.kind === k).length, items: shown.filter((c) => c.kind === k) })).filter((g) => g.items.length > 0)
+        const chips = [['all', L('lcAll')], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['todo', L('lcToSet')]]
         const nav = h('nav', { className: 'kbky-lclist', 'aria-label': L('lcH') },
+          list.length > LC_PER ? h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => { setQuery(e.target.value); setPage(0) } }) : null,
+          list.length > LC_PER ? h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
+            chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (filter === id ? ' on' : ''), 'aria-pressed': filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => { setFilter(id); setPage(0) } }, label + ' · ' + list.filter((c) => lcMatch(c, id)).length))) : null,
+          hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone')) : null,
           groups.map((g) => h('div', { key: g.k, className: 'kbky-lcgroup' },
-            h('span', { className: 'kbky-lcglabel' }, (g.k === 'telegram' ? 'Telegram' : 'WhatsApp') + ' (' + g.items.length + ')'),
+            h('span', { className: 'kbky-lcglabel' }, (g.k === 'telegram' ? 'Telegram' : 'WhatsApp') + ' (' + g.n + ')'),
             g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken('') } },
               BRAND[lcBrand(c.kind)](26),
               h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, L('lcHere'))),
               h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
+          pages > 1 ? h('div', { className: 'kbky-lcpager', 'data-kb': 'kybernos-kyber-lc-pager' },
+            h('span', null, L('lcRange', { a: String(pg * LC_PER + 1), b: String(pg * LC_PER + shown.length), n: String(hit.length) })),
+            h('span', { className: 'kbky-lcpagebtns' },
+              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcPrev'), disabled: pg === 0, 'data-kb': 'kybernos-kyber-lc-prev', onClick: () => setPage(pg - 1) }, '‹'),
+              h('span', null, (pg + 1) + ' / ' + pages),
+              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcNext'), disabled: pg >= pages - 1, 'data-kb': 'kybernos-kyber-lc-next', onClick: () => setPage(pg + 1) }, '›'))) : null,
           h('div', { className: 'kbky-lcgroup' }, h('span', { className: 'kbky-lcglabel' }, L('soon')),
             h('div', { className: 'kbky-lcsoon' }, BRAND.wechat(18), h('span', null, 'WeChat'), BRAND.imessage(18), h('span', null, 'iMessage · ' + L('imMac')))))
         const detail = cur === null ? null : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
@@ -836,7 +964,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
                 h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
             : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
-        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, h('div', { className: 'kbky-lc' }, nav, detail))
+        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, h(LcDash, { list }), picker, h('div', { className: 'kbky-lc' }, nav, detail))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1379,6 +1507,35 @@ window.__ModuleLoader__.load({
         '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
         '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
         '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
+        '.kbky-lcdash{display:flex;flex-direction:column;gap:10px}',
+        '.kbky-lctiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
+        '.kbky-lctile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '.kbky-lctl{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lctv{font-size:22px;font-weight:700;letter-spacing:-.01em}',
+        '.kbky-lcts{font-size:12px;color:var(--dsw-alias-label-tertiary,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lccharts{display:flex;flex-wrap:wrap;gap:10px}',
+        '.kbky-lcchart,.kbky-lcagents{min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '.kbky-lcchart{flex:999 1 380px}.kbky-lcagents{flex:1 1 220px;font-size:13px}',
+        '.kbky-lcchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+        '.kbky-lclegend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lclegend b{font-size:13px;color:var(--dsw-alias-label-primary,inherit)}',
+        '.kbky-lclegend span,.kbky-lctiprow>span{display:flex;align-items:center;gap:5px}.kbky-lclegend i,.kbky-lctip i{display:inline-block;width:8px;height:8px;border-radius:2px}',
+        '.kbky-lcperiods,.kbky-lcchips{display:flex;gap:4px;flex-wrap:wrap}',
+        '.kbky-lcchipbtn{min-height:28px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}',
+        '.kbky-lcchipbtn.on{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.7));font-weight:600}',
+        '.kbky-lcbars{display:flex;align-items:flex-end;gap:10px;height:70px;padding:0 2px;border-bottom:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
+        '.kbky-lcbar{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;gap:1px;outline:none;transition:opacity .15s}.kbky-lcbar.dim{opacity:.45}',
+        '.kbky-lcbar>span{border-radius:2px;transform-origin:bottom;animation:kbkyGrow .5s cubic-bezier(.2,.8,.2,1) both}',
+        '.kbky-lcbar:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-border-focus,#3b82f6);border-radius:3px}',
+        '@keyframes kbkyGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}',
+        '.kbky-lctip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;min-width:150px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-l1,#1d1d1c);color:var(--dsw-alias-label-primary,#eee);border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));box-shadow:0 6px 20px var(--dsw-alias-shadow-l2,rgba(0,0,0,.25));font-size:12px;display:flex;flex-direction:column;gap:3px;pointer-events:none}',
+        '.kbky-lctiprow{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}',
+        '.kbky-lcaxis{display:flex;gap:10px;padding:0 2px;font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}.kbky-lcaxis span{flex:1;text-align:center}.kbky-lcaxis span.on{color:var(--dsw-alias-label-primary,inherit)}',
+        '.kbky-lcagentrow{display:flex;align-items:center;gap:8px}.kbky-lcagentname{width:80px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lcagentbar{flex:1;height:6px;border-radius:3px;background:var(--dsw-alias-bg-l3,rgba(127,127,127,.2));overflow:hidden;display:flex}.kbky-lcagentbar i{background:var(--dsw-alias-brand-primary,#f07a2a);border-radius:3px;transform-origin:left;animation:kbkyGrow .5s ease-out both}',
+        '.kbky-lcagentn{width:52px;flex:none;text-align:right;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcagentrow.on .kbky-lcagentn{color:var(--dsw-alias-label-primary,inherit);font-weight:600}',
+        '.kbky-input.kbky-lcsearch{flex:none;width:100%;box-sizing:border-box}',
+        '.kbky-lcpager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcpagebtns{display:flex;align-items:center;gap:6px}',
+        '.kbky-lcpage{min-width:32px;min-height:30px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;cursor:pointer}.kbky-lcpage:disabled{opacity:.4;cursor:default}',
+        '@media (prefers-reduced-motion:reduce){.kbky-lcbar>span,.kbky-lcagentbar i{animation:none}}',
         '.kbky-lchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
         '.kbky-lcadd{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:10px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent)}',
         '.kbky-lckind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
@@ -1510,7 +1667,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { ownTokenIn, lcName, lcSub, lcDot, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { ownTokenIn, lcName, lcSub, lcDot, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, LcDash, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's

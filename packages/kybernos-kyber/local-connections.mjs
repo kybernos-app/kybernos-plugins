@@ -3,6 +3,7 @@
 //
 //   <dsh home>/kybernos/kaby-connect/connections.json    the list: { list: [{ id, kind, agent }] } — nothing secret
 //   <dsh home>/kybernos/kaby-connect/c/<id>/              each connection's own files (local-store.mjs): its state, its token or its WhatsApp keys
+//   <that folder>/counts.json                             how many messages it answered each day, the last DAYS days (the page's chart): { days: { 'YYYY-MM-DD': n } }
 //
 // The first bot and the first number, made before there was a list, keep their files where they were (kaby-connect itself): the list adopts them as `tg-1` and `wa-1`,
 // nothing is moved. Other bundles (Agent Team) read the list and set an agent through `globalThis[Symbol.for('kybernos.connect')]`; bundles import nothing from each other.
@@ -18,6 +19,31 @@ export const ID_RE = /^(tg|wa)-[a-z0-9]{1,12}$/
 export const AGENT_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 export const DEFAULT_AGENT = 'kaby'
 const MAX = 20
+/** Days of counts kept for the chart (four weeks). */
+export const DAYS = 28
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10)
+const countsFile = (home, id) => join(folderOf(home, id), 'counts.json')
+/** The counts of one connection, the last DAYS days only (older ones are dropped on the next write). */
+export const readCounts = (home, id, now = Date.now()) => {
+  const out = {}
+  try {
+    const j = JSON.parse(readFileSync(countsFile(home, id), 'utf8'))
+    const days = j !== null && typeof j === 'object' && j.days !== null && typeof j.days === 'object' ? j.days : {}
+    const oldest = dayOf(now - (DAYS - 1) * 86400000)
+    for (const [d, n] of Object.entries(days)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= oldest && Number.isInteger(n) && n > 0) out[d] = Math.min(n, 1e6)
+  } catch (e) { /* none yet */ }
+  return out
+}
+/** One more message answered today on this connection. */
+export const countTurn = (home, id, now = Date.now()) => {
+  const days = readCounts(home, id, now)
+  const d = dayOf(now)
+  days[d] = (days[d] ?? 0) + 1
+  const file = countsFile(home, id)
+  mkdirSync(folderOf(home, id), { recursive: true, mode: 0o700 })
+  writeFileSync(file + '.tmp', JSON.stringify({ days }) + '\n', { mode: 0o600 })
+  renameSync(file + '.tmp', file)
+}
 export const SEAM = Symbol.for('kybernos.connect')
 /** Agent Team's own seam (another bundle): the agents' names, for the page to say who answers. Absent, the agent's id is said. */
 const TEAMS = Symbol.for('kybernos.agentTeams')
@@ -64,7 +90,7 @@ const firstList = (home) => {
  * The connections and what runs them. `facade` is local-turns.mjs's (shared: one engine). Tests give `fetchImpl`, `spawn`, `install` and the timings.
  * Nothing here throws out: a connection that cannot start says so in its own status.
  */
-export function createConnections ({ home, facade, log = () => {}, fetchImpl, spawn, install = installRuntime, newId = () => randomBytes(4).toString('hex'), timing = {} }) {
+export function createConnections ({ home, facade, log = () => {}, fetchImpl, spawn, install = installRuntime, newId = () => randomBytes(4).toString('hex'), timing = {}, now = Date.now }) {
   const running = new Map() // id -> { store, bot } | { store, wa }
   // WhatsApp's client is installed once for all numbers: two numbers linked at once wait for the same install.
   let installing = null
@@ -82,12 +108,13 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
     let r = running.get(c.id)
     if (r !== undefined) return r
     const dir = (h) => folderOf(h, c.id)
+    const onTurn = () => { try { countTurn(home(), c.id, now()) } catch (e) { log(c.id + ': count not saved: ' + String(e?.message ?? e)) } }
     if (c.kind === 'telegram') {
       const store = createStore({ home, dir })
-      r = { kind: 'telegram', store, bot: createBot({ store, facade, log: (m) => log(c.id + ': ' + m), ...(fetchImpl ? { fetchImpl } : {}), ...timing }) }
+      r = { kind: 'telegram', store, bot: createBot({ store, facade, onTurn, log: (m) => log(c.id + ': ' + m), ...(fetchImpl ? { fetchImpl } : {}), ...timing }) }
     } else {
       const store = createWaStore({ home, dir })
-      r = { kind: 'whatsapp', store, wa: createWhatsApp({ store, facade, log: (m) => log(c.id + ': ' + m), install: installOnce, ...(spawn ? { spawn } : {}), ...timing }) }
+      r = { kind: 'whatsapp', store, wa: createWhatsApp({ store, facade, onTurn, log: (m) => log(c.id + ': ' + m), install: installOnce, ...(spawn ? { spawn } : {}), ...timing }) }
     }
     running.set(c.id, r)
     return r
@@ -96,7 +123,7 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
   const status = (c) => {
     const r = runner(c)
     const agentName = c.agent === DEFAULT_AGENT ? '' : teamName(c.agent)
-    return { id: c.id, kind: c.kind, agent: c.agent, ...(agentName !== '' ? { agentName } : {}), ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()) }
+    return { id: c.id, kind: c.kind, agent: c.agent, ...(agentName !== '' ? { agentName } : {}), ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()), counts: readCounts(home(), c.id, now()) }
   }
   const api = {
     list,
@@ -126,6 +153,7 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
       } catch (e) { log(id + ': not cleanly stopped: ' + String(e?.message ?? e)) }
       running.delete(id)
       if (id !== 'tg-1' && id !== 'wa-1') { try { rmSync(folderOf(home(), id), { recursive: true, force: true }) } catch (e) { /* left behind, harmless */ } }
+      else { try { rmSync(countsFile(home(), id), { force: true }) } catch (e) { /* left behind, harmless */ } }
       writeList(home(), list().filter((x) => x.id !== id))
       return { ok: true }
     },
@@ -154,11 +182,13 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
   return api
 }
 
+const labelOf = (c) => (c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : '') : (typeof c.me === 'string' ? c.me : ''))
 /** What other bundles see: the list (no secret, no state) and the one change they may make. */
 export function publishSeam (conns, log = () => {}) {
   const seam = {
     version: 1,
-    list: () => { try { return conns.list().map((c) => ({ id: c.id, kind: c.kind, agent: c.agent })) } catch (e) { return [] } },
+    /** `label` is what the person knows it by: the bot's @name or the number, '' while it is not linked yet. */
+    list: () => { try { return conns.statuses().map((c) => ({ id: c.id, kind: c.kind, label: labelOf(c), agent: c.agent })) } catch (e) { return [] } },
     setAgent: (id, agent) => { try { return conns.setAgent(id, agent) } catch (e) { log('agent not set: ' + String(e?.message ?? e)); return { ok: false, error: 'failed' } } },
   }
   try { globalThis[SEAM] = seam } catch (e) { /* another bundle owns it */ }

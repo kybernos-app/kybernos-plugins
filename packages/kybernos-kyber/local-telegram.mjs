@@ -44,7 +44,7 @@ export { chunks } from './local-words.mjs'
  * The bot. `store` is local-store.mjs; `facade()` gives local-turns.mjs's calls (or null). `status()` says where it stands for the page:
  * `off` | `starting` | `waiting_owner` | `ready` | `error` (with `error`: `token_refused`, `network`).
  */
-export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, pollMs = 1000, quietMs = 1500 }) {
+export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, pollMs = 1000, quietMs = 1500 }) {
   let run = null
   let phase = 'off'
   let error = ''
@@ -71,6 +71,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
     if (/^\/start\b/.test(text)) { await api.send(chatId, say('claimed', lang)); return }
     if (/^\/new\b/.test(text)) { store.patch({ session: null }); await api.send(chatId, say('fresh', lang)); return }
     if (text === '') { await api.send(chatId, say('textOnly', lang)); return }
+    try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
     await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => api.send(chatId, t), typing: () => api.typing(chatId), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
   }
 

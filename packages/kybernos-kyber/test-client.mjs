@@ -1115,6 +1115,41 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('removing asks first, saying what is erased', /effacés de cet ordinateur/.test(textOf(one(confirming, 'kybernos-kyber-lc-confirm'))) && one(confirming, 'kybernos-kyber-lc-remove-yes') !== undefined)
   ok('the row names: a bot by its @, a new one by what it will be', T.lcName(TG_NEW) === 'Nouveau bot Telegram' && T.lcName(TG_WAIT) === '@ShopBot' && T.lcName({ kind: 'whatsapp', me: null }) === 'Nouveau numéro WhatsApp')
   ok('the dots: answering, waiting, not set, broken', T.lcDot(WA_READY) === 'ok' && T.lcDot(TG_WAIT) === 'wait' && T.lcDot(TG_NEW) === 'off' && T.lcDot({ state: 'error' }) === 'err')
+
+  // The dashboard: three figures, the chart by day or week, by agent; then search, filters and pages once the list is long.
+  const day = (k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10)
+  const counted = [
+    Object.assign({}, WA_READY, { counts: { [day(0)]: 4, [day(1)]: 2, [day(10)]: 7 } }),
+    Object.assign({}, TG_WAIT, { counts: { [day(0)]: 1, [day(6)]: 3 } }),
+    Object.assign({}, TG_NEW, { counts: {} }),
+  ]
+  const week = T.lcSeries(counted, 'w', Date.now())
+  ok('7 days: one bar a day, today last, stacked by app', week.length === 7 && week[6].total === 5 && week[6].parts.whatsapp === 4 && week[6].parts.telegram === 1 && week[5].total === 2 && week[0].total === 3, JSON.stringify(week.map((b) => b.total)))
+  const month = T.lcSeries(counted, 'm', Date.now())
+  ok('4 weeks: one bar a week, the newest ends today', month.length === 4 && month[3].total === 10 && month[2].total === 7 && month[0].total === 0, JSON.stringify(month.map((b) => b.total)))
+  const by = T.lcByAgent(counted, 'w', Date.now())
+  ok('by agent: who answered how much, biggest first, the silent ones left out', by.length === 2 && by[0].name === 'Kaby' && by[0].n === 6 && by[1].name === 'support' && by[1].n === 4, JSON.stringify(by))
+  const dash = render([counted, 'wa-c', false, false, '', '', false])
+  const tiles = ['conn', 'agents', 'msgs'].map((k) => textOf(one(dash, 'kybernos-kyber-lc-tile-' + k)))
+  ok('the three figures: connections, agents, messages over 7 days with today', /^Connexions 3 1 reliées · 2 à régler$/.test(tiles[0]) && /^Agents reliés 2 Kaby, support$/.test(tiles[1]) && /^Échanges · 7 jours 10 5 aujourd’hui$/.test(tiles[2]), JSON.stringify(tiles))
+  const bars = all(dash).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-bar')
+  ok('seven bars, each focusable and saying its total', bars.length === 7 && bars.every((b) => b.props.tabIndex === 0 && /échanges$/.test(b.props['aria-label'])) && one(dash, 'kybernos-kyber-lc-tip') === undefined)
+  ok('no figure until the pointer is on a bar', one(dash, 'kybernos-kyber-lc-tip') === undefined && typeof bars[6].props.onMouseEnter === 'function')
+  // LcDash's own state comes after LocalConnect's ten: period, hover, agentHover.
+  const hovered = render([counted, 'wa-c', false, false, '', '', false, '', 'all', 0, 'w', 6, -1])
+  const tip = one(hovered, 'kybernos-kyber-lc-tip')
+  ok('on a bar: its day, its total and each app\'s number', tip !== undefined && /5/.test(textOf(tip)) && /Telegram 1/.test(textOf(tip)) && /WhatsApp 4/.test(textOf(tip)), tip && textOf(tip))
+  const quiet = render([[TG_NEW], 'tg-a', false, false, '', '', false])
+  ok('nothing counted yet: the chart says when it will fill', one(quiet, 'kybernos-kyber-lc-nomsg') !== undefined && one(quiet, 'kybernos-kyber-lc-agents') === undefined)
+  ok('a short list has no search, filter or pages', one(view, 'kybernos-kyber-lc-search') === undefined && one(view, 'kybernos-kyber-lc-pager') === undefined)
+  const many = Array.from({ length: 9 }, (_, i) => Object.assign({}, i % 3 === 0 ? WA_READY : TG_WAIT, { id: (i % 3 === 0 ? 'wa-' : 'tg-') + i, me: '+3361111111' + i, bot: 'Bot' + i, agent: i === 4 ? 'compta' : 'kaby' }))
+  const long = render([many, 'tg-1', false, false, '', '', false])
+  ok('a long list: a search, a filter per app with its count, and pages of ' + T.LC_PER, one(long, 'kybernos-kyber-lc-search') !== undefined && /WhatsApp · 3/.test(textOf(one(long, 'kybernos-kyber-lc-filter-whatsapp'))) && /Telegram · 6/.test(textOf(one(long, 'kybernos-kyber-lc-filter-telegram'))) && /1–6 sur 9/.test(textOf(one(long, 'kybernos-kyber-lc-pager'))) && all(long).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 6)
+  const page2 = render([many, 'tg-1', false, false, '', '', false, '', 'all', 1])
+  ok('page 2 shows the rest, and « next » is greyed', all(page2).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 3 && one(page2, 'kybernos-kyber-lc-next').props.disabled === true && one(page2, 'kybernos-kyber-lc-prev').props.disabled === false)
+  ok('the search reads names, numbers and agents', T.lcFilter(many, 'all', 'compta').length === 1 && T.lcFilter(many, 'all', 'bot1').length === 1 && T.lcFilter(many, 'whatsapp', '+33611').length === 3 && T.lcFilter(many, 'todo', '').length === 6)
+  const nothing = render([many, 'tg-1', false, false, '', '', false, 'zzz', 'all', 0])
+  ok('a search with no answer says so', one(nothing, 'kybernos-kyber-lc-none') !== undefined && one(nothing, 'kybernos-kyber-lc-pager') === undefined)
 }
 
 process.exit(fail > 0 ? 1 : 0)

@@ -73,7 +73,7 @@ function fakeEngine ({ approval = false, askFirst = true } = {}) {
   return { facade, sessions, asked, prompts }
 }
 
-const fastBot = (store, tg, engine) => createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20 })
+const fastBot = (store, tg, engine, onTurn) => createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20, ...(onTurn ? { onTurn } : {}) })
 
 console.log('the store')
 {
@@ -99,7 +99,8 @@ console.log('the bot: owner, answers, approvals')
   store.setBot(TOKEN, { id: 4242, username: 'MonKabyBot' })
   const tg = fakeTelegram()
   const engine = fakeEngine()
-  const bot = fastBot(store, tg, engine)
+  let turns = 0
+  const bot = fastBot(store, tg, engine, () => { turns += 1 })
   bot.start()
   ok('it comes up waiting for its owner', await until(() => bot.status().state === 'waiting_owner'), JSON.stringify(bot.status()))
   tg.say(500, 'bonjour')
@@ -126,6 +127,7 @@ console.log('the bot: owner, answers, approvals')
   tg.say(-100123, 'group')
   await wait(100)
   ok('a group chat is ignored', !tg.sent.some((m) => m.chat === '-100123'))
+  ok('only the owner\'s real messages are counted (not /start, /new, a stranger, a photo)', turns === 2, String(turns))
   await bot.stop()
   ok('stopped, it says off', bot.status().state === 'off')
 }

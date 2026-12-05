@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 const TMP = mkdtempSync(join(tmpdir(), 'kbky-conn-'))
 process.env.DSH_HOME = join(TMP, 'dsh')
-const { createConnections, publishSeam, folderOf, SEAM } = await import('./local-connections.mjs')
+const { createConnections, publishSeam, folderOf, SEAM, countTurn, readCounts, DAYS } = await import('./local-connections.mjs')
 const { connectDir } = await import('./local-store.mjs')
 const { createConnectionsHandler, CONNECT_ROUTE } = await import('./local-routes.mjs')
 const { installSession, sessionCookie } = await import('./lib-session-test.mjs')
@@ -90,7 +90,8 @@ console.log('several bots and numbers side by side')
   ok('removing one stops it, erases its folder and takes it off the list; the others run on', !existsSync(before) && conns.find('tg-n1') === null && conns.status('tg-n2').state === 'waiting_owner')
   const unpublish = publishSeam(conns)
   const seam = globalThis[SEAM]
-  ok('the seam lists the connections, nothing secret', seam.list().length === 3 && seam.list().every((c) => Object.keys(c).join() === 'id,kind,agent'))
+  ok('the seam lists the connections, nothing secret', seam.list().length === 3 && seam.list().every((c) => Object.keys(c).join() === 'id,kind,label,agent'))
+  ok('each with the name the person knows it by: the bot\'s @name, empty until linked', /^@/.test(seam.list().find((c) => c.id === 'tg-n2').label) && seam.list().filter((c) => c.kind === 'whatsapp').every((c) => typeof c.label === 'string'), JSON.stringify(seam.list()))
   ok('and sets an agent', seam.setAgent('wa-n3', 'compta').ok && conns.status('wa-n3').agent === 'compta')
   unpublish()
   ok('and goes with the plugin', globalThis[SEAM] === undefined)
@@ -141,6 +142,29 @@ console.log("the page's route")
   ok('an unknown body is refused', (await call('POST', browser, { id: other, hello: 1 })).status === 400)
   await conns.stopAll()
   server.close()
+}
+
+console.log('counts for the chart')
+{
+  const home = join(TMP, 'counts')
+  const day = (s) => Date.parse(s + 'T12:00:00Z')
+  ok('nothing counted yet, nothing read', Object.keys(readCounts(home, 'tg-a', day('2026-12-05'))).length === 0)
+  countTurn(home, 'tg-a', day('2026-12-05'))
+  countTurn(home, 'tg-a', day('2026-12-05'))
+  countTurn(home, 'tg-a', day('2026-12-04'))
+  countTurn(home, 'wa-1', day('2026-12-05'))
+  const c = readCounts(home, 'tg-a', day('2026-12-05'))
+  ok('each answered message adds one to its day, per connection', c['2026-12-05'] === 2 && c['2026-12-04'] === 1 && readCounts(home, 'wa-1', day('2026-12-05'))['2026-12-05'] === 1, JSON.stringify(c))
+  ok('the first number keeps its counts beside its files', existsSync(join(folderOf(home, 'wa-1'), 'counts.json')))
+  const later = readCounts(home, 'tg-a', day('2026-12-05') + DAYS * 86400000)
+  ok('only the last ' + DAYS + ' days are read', later['2026-12-05'] === undefined && Object.keys(later).length === 0, JSON.stringify(later))
+  writeFileSync(join(folderOf(home, 'tg-a'), 'counts.json'), '{"days":{"nope":3,"2026-12-05":-1,"2026-12-04":"9"}}')
+  ok('a damaged file gives nothing, never a throw', Object.keys(readCounts(home, 'tg-a', day('2026-12-05'))).length === 0)
+  const conns = createConnections({ home: () => home, facade: () => null, fetchImpl, spawn, install, now: () => day('2026-12-05'), timing: { sleep: () => wait(5) } })
+  const id = conns.add('telegram').id
+  countTurn(home, id, day('2026-12-05'))
+  ok('a connection\'s status carries its counts', conns.status(id).counts['2026-12-05'] === 1)
+  await conns.stopAll()
 }
 
 rmSync(TMP, { recursive: true, force: true })
