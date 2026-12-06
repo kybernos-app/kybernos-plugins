@@ -100,8 +100,9 @@ const swatches = [...(/const KB_SWATCHES = \[([^\]]+)\]/.exec(src)[1]).matchAll(
   assert.ok(/kyFavToggle\(rootPath \+ '\/' \+ k\.id\)/.test(kyRow), 'the star of an Agent Teams row toggles by id (it used to be handed the entry)')
   assert.ok(!src.includes('const projectTile =') && !src.includes('const cloudTile =') && !src.includes('tileStyle'), 'the solid-tile helpers are gone (dead code)')
   // headers, avatar preview
-  assert.ok(/kbCfIcon\(draft\.color, draft\.icon \|\| KB_DEFAULT_ICON, avatarImg\(\), false, 44\)/.test(src), 'Agent Team page header: tile 44 with the team picture (the mockup header)')
-  assert.ok(/kbCfIcon\(draft\.color, draft\.icon \|\| KB_DEFAULT_ICON, idtPic, false, 64\)/.test(src) && /const idtPic = avatarImg\(\)/.test(src), 'Identity: the appearance preview is the same tile at 64, with the team picture')
+  // Mockup v9 (2026-12-06): the header tile (`.tile`) and Identity's tiles (`.tile4`) carry the icon in the team colour and the team picture over it.
+  assert.ok(/'data-kb': 'team-tile'[^\n]*\n\s*h\(KbDynIcon, \{ name: draft\.icon \|\| KB_DEFAULT_ICON, size: 22 \}\), avatarImg\(\)/.test(src), 'Agent Team page header: the tile with the team picture (the mockup header)')
+  assert.ok(/idtTile\(56, idtColor, draft\.icon, idtPic\)/.test(src) && /const idtPic = avatarImg\(\)/.test(src), 'Identity: the appearance preview is the tile at 56, with the team picture')
   assert.ok(/kbCfIcon\(editing \? colorDraft : \(typeof wsUi\.color === 'string' \? wsUi\.color : ''\), editing \? \(iconDraft \|\| 'folder'\) : \(typeof wsUi\.icon === 'string'/.test(src) && !/kbCfIcon\(colorDraft, iconDraft \|\| 'folder'/.test(src), 'the project page carries the tile at 56 once, in its header: the saved icon, the draft while an edit is not saved (the Details tab no longer repeats it)')
   assert.ok(!/kbOnColor\((draft\.color|wsUi\.color|colorDraft|preview\.color|it\.color)/.test(src), 'no solid colour block (colour + readable text on it) is left on a team, project or Marketplace tile')
   assert.ok(/icon: draft\.icon, color: draft\.color,/.test(src) && /icon: iconDraft, color: colorDraft,/.test(src) && /' on' \+ \(kbCfVars\(o\.color\) !== null \? ' col' : ''\)/.test(src), 'the icon pickers of a team and a project show the chosen icon in the chosen colour')

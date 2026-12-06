@@ -42,7 +42,7 @@ const ownHead = ['members', 'workflows', 'calls', 'connect', 'model', 'widget']
 check('every page has a head: in the sheet\'s heads, or drawn by its own v9 page', heads.length > 0 && ids.every((id) => ownHead.includes(id) || new RegExp('\\b' + id + ':\\s*\\[').test(heads)), ids.filter((id) => !ownHead.includes(id) && !new RegExp('\\b' + id + ':\\s*\\[').test(heads)))
 check('the menu word of every page exists', ids.every((id) => new RegExp('\\b' + id + ':\\s*(kb[et]\\(|\')').test(cut(src, 'const kbV9Word', 'const KB_V9_ALIASES'))))
 check('Kaby\'s sheet draws the shared menu', /h\(KbV9Nav, \{ current: section, counts: kabyCounts/.test(src))
-check('a team\'s sheet draws the same menu', /h\(KbV9Nav, \{ current: v9Cur,/.test(src) && /hook: 'team-section'/.test(src))
+check('a team\'s sheet draws the same menu', /h\(KbV9Nav, \{ current: roleOn \? 'members' : v9Cur,/.test(src) && /hook: 'team-section'/.test(src))
 
 console.log('old addresses and parts')
 check('every old address lands on a page of the menu', Object.values(ALIASES).every((id) => ids.includes(id)), ALIASES)
