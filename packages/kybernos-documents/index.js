@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createDocsHost } from './docs-host.mjs'
 import { mountRoutes } from './routes.mjs'
+import { createKnowledgeLink } from './knowledge-link.mjs'
 
 export const name = 'kybernos-documents'
 
@@ -21,8 +22,9 @@ export function apply (ctx) {
   try {
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => retirer, 'kybernos-documents: routes')
     const host = createDocsHost({ fs: fsp, home: DSH_HOME, log: dire })
+    const link = createKnowledgeLink({ root: host.root, log: dire })
     const start = (webServer) => {
-      try { mountRoutes(suivi(webServer), host, { log: dire }) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
+      try { mountRoutes(suivi(webServer), host, { log: dire, link }) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
     }
     const direct = ctx.get('webServer')
     if (direct !== undefined) start(direct)
