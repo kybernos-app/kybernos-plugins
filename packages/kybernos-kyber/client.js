@@ -954,7 +954,7 @@ window.__ModuleLoader__.load({
               BRAND[k](30), h('span', null, label + (how === 'soon' ? ' · ' + L('soon').toLowerCase() : '')), how === 'order' ? h('span', { className: 'kbky-note' }, L('lcOrderTag')) : null))),
           ordering !== '' ? h('div', { className: 'kbky-lcorder', role: 'status', 'data-kb': 'kybernos-kyber-lc-order' },
             h('span', null, L(ordering === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
-            h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount('plan') } }, L('lcOrderGo'))) : null)
+            h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount(ordering === 'mail' ? 'email' : 'phone') } }, L('lcOrderGo'))) : null)
         const head = h('div', { className: 'kbky-lchead' }, h('h3', { className: 'kbky-glabel' }, L('lcTileConn')))
         if (every.length === 0) {
           return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,

@@ -1077,6 +1077,14 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('E-mail and Phone say where they are ordered, and show nothing more until one is picked', /Mon compte|My account/.test(textOf(pick0('mail'))) && /Mon compte|My account/.test(textOf(pick0('phone'))) && one(empty, 'kybernos-kyber-lc-order') === undefined)
   const ordering = render([[], '', 'mail', false, '', '', false])
   ok('picking E-mail shows the line that says it is ordered in My account, with the button that goes there', /@kaby\.app/.test(textOf(one(ordering, 'kybernos-kyber-lc-order'))) && typeof one(ordering, 'kybernos-kyber-lc-order-go').props.onClick === 'function' && one(ordering, 'kybernos-kyber-lc-add-mail').props['aria-pressed'] === 'true')
+  const posted = []
+  const realFetch0 = globalThis.fetch
+  globalThis.fetch = async (url, opts) => { posted.push({ url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => ({ ok: true, opened: true }) } }
+  await one(ordering, 'kybernos-kyber-lc-order-go').props.onClick()
+  const orderingTel = render([[], '', 'phone', false, '', '', false])
+  await one(orderingTel, 'kybernos-kyber-lc-order-go').props.onClick()
+  globalThis.fetch = realFetch0
+  ok('the button opens the account on its own page: E-mail on « email », Phone on « phone » (the server\'s sections)', posted.length === 2 && posted[0].url === '/kybernos-cloud/console/link' && posted[0].body.section === 'email' && posted[1].body.section === 'phone', JSON.stringify(posted))
   const picking = empty
   const pick = (k) => one(picking, 'kybernos-kyber-lc-add-' + k)
   const list = [TG_NEW, TG_WAIT, WA_READY]
