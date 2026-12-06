@@ -56,6 +56,7 @@ const PLACES = {
   automations: ['automatisations'],
   'free llms': [],
   'kaby mcp': [],
+  vault: ['coffre'],
   'kybernos suite': [],
   tools: ['outils', 'herramientas'],
   workers: [],

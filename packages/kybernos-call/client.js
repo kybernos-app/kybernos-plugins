@@ -6,7 +6,8 @@
 // the session as a real turn (see call-host.mjs). The browser never sees a secret: it receives a
 // room-join token only.
 //
-// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode })`, called by any
+// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice, face })` (`face`: 'none', 'anam' or
+// 'liveavatar', a member's own choice; absent = Settings › Calls), called by any
 // surface that wants a call (today: the Call / Video buttons of a team member in @local/kybernos).
 // Without this bundle the seam does not exist and those buttons stay hidden.
 //
@@ -299,6 +300,8 @@ window.__ModuleLoader__.load({
         const body = Object.assign({ sessionId: o.sessionId ?? null, kyberId: o.kyberId ?? null, roleId: o.roleId ?? null, name: String(o.name ?? '') },
           (o.mode === 'video' || o.mode === 'voice') ? { mode: o.mode } : {},
           (typeof o.language === 'string' && o.language !== '') ? { language: o.language } : {},
+          // The face the surface chose for this caller (a team member's own), when it chose one: the host checks it is offered and set up.
+          (o.face === 'none' || o.face === 'anam' || o.face === 'liveavatar') ? { avatarProvider: o.face } : {},
           { voice: voice, identity: 'moi' })
         const token = await post('/token', body)
         if (token === null || token.ok !== true) {
@@ -1228,7 +1231,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       }
 
       // ── the seam ──
-      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null }
+      // `openSettings`: Settings › Calls, for a surface that offers a call and has to say where it is set up.
+      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null) }
 
       return {
         name: 'kybernos-call',

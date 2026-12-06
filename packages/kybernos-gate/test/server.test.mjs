@@ -11,6 +11,7 @@ import { loadConfig } from '../core/config.mjs'
 import { createGate } from '../core/server.mjs'
 import { createLimiter } from '../core/limiter.mjs'
 import { pageKey } from '../core/page-link.mjs'
+import { signSession } from '../core/session.mjs'
 
 const PASSWORD = 'correct horse battery'
 const CHEAP = { N: 1024, r: 8, p: 1 }
@@ -386,6 +387,49 @@ test('Secure is set only when the proxy says https and is trusted', async () => 
   await trusted.gate.close(); await plain.gate.close()
 })
 
+test('over HTTPS the gate cookie is __Host- prefixed, the old name is deleted and never read', async () => {
+  const { gate, port, config } = await startGate({ KYBERNOS_GATE_TRUST_PROXY: '1' })
+  const https = { 'x-forwarded-proto': 'https', 'x-forwarded-host': `127.0.0.1:${port}` }
+  const r = await post(port, loginBody('kybernos', PASSWORD), https)
+  assert.equal(r.status, 200)
+  const set = [].concat(r.headers['set-cookie'])
+  const host = set.find((c) => c.startsWith('__Host-kybernos_gate='))
+  assert.ok(host, 'the __Host- cookie is set')
+  assert.match(host, /; Path=\/; HttpOnly; SameSite=Strict; Secure$/)
+  assert.doesNotMatch(host, /Domain/i)
+  assert.ok(set.some((c) => /^kybernos_gate=; Max-Age=0;/.test(c)), 'the cookie of the old name is deleted')
+  assert.ok(!set.some((c) => /^kybernos_gate=[^;]/.test(c)), 'and no new one of the old name is handed out')
+  const real = cookiePair(set, '__Host-kybernos_gate')
+  const dsh = set.map((c) => c.split(';')[0]).find((c) => c.startsWith('dsh-auth-'))
+  // A valid session of the old name (one signed in before the prefix, or one a sibling host tossed) opens nothing over HTTPS:
+  // the person is sent to sign in again, never locked out.
+  const old = 'kybernos_gate=' + signSession(config.secret, { ttlMs: 60000 })
+  const migrated = await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: old } })
+  assert.equal(migrated.status, 303)
+  assert.ok(migrated.headers.location.startsWith('/__gate/login'))
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: real } })).status, 200)
+  // Over plain HTTP the __Host- cookie is not the one read (the prefix is impossible there).
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, cookie: real } })).status, 303)
+  // Hostile: a tossed cookie of the old name beside the real one, in either order. The real one decides, and neither reaches DSH.
+  const tossed = 'kybernos_gate=v1.forged.forged'
+  for (const jar of [`${tossed}; ${real}; ${dsh}`, `${real}; ${tossed}; ${dsh}`]) {
+    const echo = await request(port, 'POST', '/echo', { headers: { ...https, cookie: jar, 'content-type': 'text/plain' }, body: 'x' })
+    assert.equal(echo.status, 200)
+    const got = JSON.parse(echo.text)
+    assert.ok(!/kybernos_gate/.test(got.headers.cookie), 'no gate cookie of either name reaches DSH')
+    assert.ok(/dsh-auth-/.test(got.headers.cookie))
+  }
+  // A tossed cookie alone, even a validly signed one of the old name, does not sign anyone in.
+  assert.equal((await request(port, 'GET', '/', { headers: { ...NAV, ...https, cookie: `${old}; ${dsh}` } })).status, 303)
+  // Logout deletes both names.
+  const out = await request(port, 'POST', '/__gate/logout', { headers: { ...https, origin: `https://127.0.0.1:${port}`, cookie: real } })
+  assert.equal(out.status, 200)
+  const cleared = [].concat(out.headers['set-cookie'])
+  assert.ok(cleared.some((c) => /^__Host-kybernos_gate=; Max-Age=0; Path=\/; HttpOnly; SameSite=Strict; Secure$/.test(c)))
+  assert.ok(cleared.some((c) => /^kybernos_gate=; Max-Age=0;/.test(c)))
+  await gate.close()
+})
+
 test('behind a proxy the Origin is checked against the public host it forwards', async () => {
   const { gate, port } = await startGate({ KYBERNOS_GATE_TRUST_PROXY: '1' })
   const ok = await post(port, loginBody('kybernos', PASSWORD), { origin: 'https://dsh.example.com', 'x-forwarded-host': 'dsh.example.com', 'x-forwarded-proto': 'https' })
@@ -413,6 +457,41 @@ test('a WebSocket upgrade needs a session, then tunnels bytes both ways', async 
   const gatePath = await rawUpgrade(port, { Cookie: cookies }, '/__gate/login')
   assert.equal(gatePath.status, 404, 'the gate prefix is never proxied')
   gatePath.socket.destroy()
+  await gate.close()
+})
+
+test('a sibling host of the same site cannot change anything or open a WebSocket with our cookie', async () => {
+  const { gate, port } = await startGate()
+  const { cookies } = await signedIn(port)
+  const ours = `http://127.0.0.1:${port}`
+  const write = (headers) => request(port, 'POST', '/echo', { headers: { cookie: cookies, 'content-type': 'text/plain', ...headers }, body: 'x' })
+  const before = seen.length
+  for (const headers of [
+    { origin: 'https://neighbour.kybernos.dev', 'sec-fetch-site': 'same-site' },
+    { 'sec-fetch-site': 'same-site' },
+    { 'sec-fetch-site': 'cross-site' },
+    { origin: 'https://neighbour.kybernos.dev' },
+    { origin: 'null' },
+    { origin: 'not a url' }
+  ]) {
+    const r = await write(headers)
+    assert.equal(r.status, 403, JSON.stringify(headers))
+    assert.deepEqual(JSON.parse(r.text), { error: 'origin' })
+  }
+  assert.equal(seen.slice(before).filter((s) => s.url === '/echo').length, 0, 'nothing refused reached DSH')
+  assert.equal((await write({ origin: ours, 'sec-fetch-site': 'same-origin' })).status, 200, 'our own page writes')
+  assert.equal((await write({})).status, 200, 'a client that is not a browser sends neither header')
+  const read = await request(port, 'GET', '/echo', { headers: { cookie: cookies, 'sec-fetch-site': 'same-site', origin: 'https://neighbour.kybernos.dev' } })
+  assert.equal(read.status, 200, 'a read is not refused: the browser does not let the neighbour see the answer')
+  const ws = await rawUpgrade(port, { Cookie: cookies, Origin: 'https://neighbour.kybernos.dev' })
+  assert.equal(ws.status, 403)
+  ws.socket.destroy()
+  const wsSite = await rawUpgrade(port, { Cookie: cookies, 'Sec-Fetch-Site': 'same-site' })
+  assert.equal(wsSite.status, 403)
+  wsSite.socket.destroy()
+  const wsOurs = await rawUpgrade(port, { Cookie: cookies, Origin: ours })
+  assert.equal(wsOurs.status, 101)
+  wsOurs.socket.destroy()
   await gate.close()
 })
 
@@ -505,12 +584,12 @@ async function startTicketGate (extra = {}) {
     server.closeAllConnections?.()
     await new Promise((r) => server.close(() => r()))
   }
-  return { ...started, platform, close }
+  return { ...started, platform, close, platformPort: server.address().port }
 }
 const noPassword = { KYBERNOS_GATE_PASSWORD: '' }
 
 test('a gate with a ticket service and no password signs a browser in with a good link, once, and has no password sign-in', async () => {
-  const { port, platform, close } = await startTicketGate(noPassword)
+  const { port, platform, close, platformPort } = await startTicketGate(noPassword)
   try {
     const ok = await request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
     assert.equal(ok.status, 200)
@@ -529,10 +608,14 @@ test('a gate with a ticket service and no password signs a browser in with a goo
     const again = await request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
     assert.equal(again.status, 403)
     assert.equal(again.headers['set-cookie'], undefined)
-    // No password sign-in exists, and a visitor with no session is told where to come from, not sent to a form.
+    // No password sign-in exists, and a visitor with no session is sent to the platform's opening page (beside the ticket service), which
+    // signs them in there and comes back with a new link; never to a form of this computer.
     assert.equal((await post(port, loginBody('kybernos', PASSWORD))).status, 403)
-    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 403)
-    assert.equal((await request(port, 'GET', '/__gate/login', { headers: NAV })).status, 403)
+    for (const path of ['/', '/some/page?token=x', '/__gate/login']) {
+      const r = await request(port, 'GET', path, { headers: NAV })
+      assert.equal(r.status, 303, path)
+      assert.equal(r.headers.location, `http://127.0.0.1:${platformPort}/opening`, path)
+    }
   } finally { await close() }
 })
 
@@ -604,8 +687,8 @@ test('a page link shows that one page with no sign-in and gives none; everything
     assert.equal(head.text, '')
     // Still open a second time within its minutes (it is a link, not a ticket)
     assert.equal((await request(port, 'GET', path)).status, 200)
-    // Nothing else is reachable with it: no cookie was given, so DSH is still behind the gate.
-    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 403)
+    // Nothing else is reachable with it: no cookie was given, so DSH is still behind the gate (a page is sent to the platform to be opened).
+    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 303)
     assert.equal((await request(port, 'GET', '/echo')).status, 401)
     assert.equal((await request(port, 'POST', path, { headers: { origin: `http://127.0.0.1:${port}` }, body: '{}' })).status, 405)
     assert.equal((await request(port, 'GET', path + '/more')).status, 404, 'another path under it is not the page')

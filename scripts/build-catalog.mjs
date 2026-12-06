@@ -178,6 +178,8 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides, 
       promesse: { fr: mf.description.fr, en: mf.description.en },
       // `maturite` is the module's `suite.stage` ('alpha' | 'beta'); a stable module carries no field at all, so adding the tag moves no other byte of the file.
       ...(mf.suite?.stage === 'alpha' || mf.suite?.stage === 'beta' ? { maturite: mf.suite.stage } : {}),
+      // `technique` is the module's `suite.technical`: plumbing a person never acts on (the Suite list hides it behind « Show technical modules »). Absent otherwise.
+      ...(mf.suite?.technical === true ? { technique: true } : {}),
       ...(aides === undefined ? {} : { aide: validerAide(p.dir, aides[p.dir]) }),
       ...(v === undefined ? {} : { vedette: Object.keys(VEDETTES).indexOf(p.dir) + 1, accroche: v.accroche, description: v.description, points: v.points })
     }

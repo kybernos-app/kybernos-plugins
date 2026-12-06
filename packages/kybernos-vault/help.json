@@ -5,25 +5,29 @@
   },
   "steps": [
     {
-      "fr": "Le coffre se crée sur cet ordinateur, avec une clé qui n’en sort pas. Garde le kit de récupération : sans la clé, il ne se rouvre pas.",
-      "en": "The vault is created on this computer with a key that never leaves it. Keep the recovery kit: without the key it cannot be reopened."
+      "fr": "Ouvre Réglages › Coffre. Il se crée sur cet ordinateur : garde le kit de secours, sans la clé il ne se rouvre pas.",
+      "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
     },
     {
-      "fr": "Ajoute un identifiant, une clé d’API ou une carte. Le code de sécurité d’une carte n’est jamais enregistré.",
-      "en": "Add a login, an API key or a card. A card’s security code is never saved."
+      "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Chaque usage est noté dans Activité, jamais la valeur.",
+      "en": "Add a login, an API key, a secret or a card. Every use is noted under Activity, never the value."
     },
     {
-      "fr": "Chaque usage est noté dans le journal : quoi, pour quelle tâche, et jamais la valeur.",
-      "en": "Every use is noted in the journal: what, for which task, and never the value."
+      "fr": "Pour se connecter à ta place, l’assistant a son navigateur : le coffre tape le mot de passe sans qu’il le voie.",
+      "en": "To sign in for you, the assistant has a browser of its own: the vault types the password and it never sees it."
+    },
+    {
+      "fr": "Pour payer, un panneau près de la conversation te montre le montant : tu approuves là, et le coffre remplit la carte.",
+      "en": "To pay, a panel beside the chat shows the amount: you approve there, and the vault fills in the card."
     }
   ],
   "where": {
-    "fr": "Pas encore d’écran : cette version ne contient que le cœur du coffre.",
-    "en": "No screen yet: this version holds only the core of the vault.",
-    "page": false
+    "fr": "Réglages › Coffre",
+    "en": "Settings › Vault",
+    "page": true
   },
   "good": {
-    "fr": "Il n’y a aucune copie du coffre ni de sa clé sur un serveur Kybernos : si tu perds la clé et le kit, le contenu est perdu.",
-    "en": "There is no copy of the vault or its key on a Kybernos server: if you lose the key and the kit, the content is lost."
+    "fr": "Aucune copie du coffre chez Kybernos. « Envoyé » n’est pas « payé » ; ta banque n’impose ni montant ni boutique ; on approuve sur l’ordinateur seulement.",
+    "en": "No copy of the vault at Kybernos. “Sent” is not “paid”; your bank enforces no amount or shop; you only approve on the computer."
   }
 }

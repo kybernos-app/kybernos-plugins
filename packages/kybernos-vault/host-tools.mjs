@@ -1,0 +1,229 @@
+// kybernos-vault — the tools the model can call (`vault_list`, `vault_http`, `vault_run`), the approval of a use, and the masking of every tool result.
+// Owned by the « tools » lot-3 work. `mountTools(ctx, seam)` never throws, never starts Hands at start-up, and logs one line for each engine seam that is missing.
+//
+// What it mounts, each on its own so that a missing seam takes down only its own half:
+//   · the three tools on the engine's tool registry (`tools.register`), only once the approval gate is in place (a tool nobody can approve is not offered);
+//   · `tools/pre-execute`: the approval gate of vault_http and vault_run (the engine's native `ask` card, vault-tools.mjs);
+//   · `tools/post-execute`: the masking of the result of ANY tool (below);
+//   · `session/event`, `agent/inbox/claimed`, `agent/disposed`: what a task is (the owner's message starts one) and which turns an automation started (nobody to answer).
+//
+// Masking of every tool result. The values come from the vault itself, so the search is exact (vault-mask.mjs: plain, URL-encoded, base64, JSON-escaped). It costs one stat
+// of the vault file for every result, and one round trip to Hands only when the vault has entries on disk and the result has text of at least MIN_LENGTH characters. Hands is
+// started by the first such result, never at start-up. A locked key store or a Hands that does not answer leaves the result untouched and writes one line to the log (at most
+// one a minute): there is nothing to hide with, or nothing that can be asked. This hook never throws into a turn.
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { MIN_LENGTH } from './vault-mask.mjs'
+import { createRuns, createVaultTools, NAMES } from './vault-tools.mjs'
+
+export const MAX_MASK_CHARS = 400_000 // Hands reads one line of at most 1 MiB; past this the rest of a text is not shown (it is not checked, so it is not shown)
+const OMITTED = '\n[kybernos-vault: the rest of this result was not shown: it is too large to be checked for secrets]'
+const WARN_EVERY_MS = 60_000
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const why = (e) => String(e && e.message ? e.message : e)
+
+// ── tool registration (the recipe of the other tool-carrying bundles) ─────────────────────────────────────────────────────────────────────
+const dshHome = () => process.env.DSH_HOME || join(homedir(), '.dsh')
+const candidates = (home) => [
+  join(home, 'profiles', 'web', 'node_modules', '@deepseek-ai', 'dsh-tools', 'lib', 'index.js'),
+  '/opt/homebrew/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js',
+  '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js'
+]
+async function loadDefineTool (say) {
+  for (const file of candidates(dshHome())) {
+    if (!existsSync(file)) continue
+    try {
+      const m = await import(file)
+      if (typeof m?.defineTool === 'function') return m.defineTool
+    } catch (e) { say('defineTool unreadable from ' + file + ': ' + why(e)) }
+  }
+  return undefined
+}
+
+/** `required: true` on a property of the spec becomes the `required` list of a plain JSON schema (what the registry reads when dsh-tools cannot be imported). */
+export function literalDefinition (o) {
+  const properties = {}
+  const required = []
+  for (const [k, v] of Object.entries(o.parameters)) {
+    const { required: r, ...rest } = v
+    properties[k] = rest
+    if (r === true) required.push(k)
+  }
+  return { name: o.name, description: o.description, parameters: { type: 'object', properties, ...(required.length > 0 ? { required } : {}) }, output: { schema: {}, render: (args, value) => o.render(args, value) }, execute: o.execute }
+}
+export const specDefinition = (o) => ({ name: o.name, description: o.description, parameters: o.parameters, output: { schema: { type: 'json' }, render: (args, value) => o.render(args, value) }, execute: o.execute })
+
+// ── the masking of a result ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** `entriesOnDisk()`: does the vault file hold at least one sealed entry (a stat per call, a parse only when the file changed). */
+function createEntriesProbe (dir) {
+  const file = join(dir, 'vault.json')
+  let seen = null
+  return function entriesOnDisk () {
+    try {
+      const st = statSync(file)
+      if (seen !== null && seen.mtimeMs === st.mtimeMs && seen.size === st.size) return seen.n > 0
+      const doc = JSON.parse(readFileSync(file, 'utf8'))
+      seen = { mtimeMs: st.mtimeMs, size: st.size, n: Array.isArray(doc.entries) ? doc.entries.length : 0 }
+      return seen.n > 0
+    } catch (e) { return false } // no file, no vault, nothing to hide
+  }
+}
+
+/** `(text) -> text`, hiding what the vault holds. Never throws. `stats` counts, for the tests and for anyone who wants to see the cost. */
+export function createResultMasker ({ seam, log, now = () => Date.now() }) {
+  const entriesOnDisk = createEntriesProbe(seam.dir)
+  const stats = { results: 0, skipped: 0, asked: 0, changed: 0, failed: 0, ms: 0 }
+  let lastWarn = 0
+  const warn = (line) => { if (now() - lastWarn >= WARN_EVERY_MS) { lastWarn = now(); try { log(line) } catch (e) { /* a log line is never worth a result */ } } }
+
+  async function maskText (text) {
+    if (typeof text !== 'string' || text.length < MIN_LENGTH) return text
+    if (!entriesOnDisk()) { stats.skipped += 1; return text }
+    const started = Date.now()
+    try {
+      const head = text.length > MAX_MASK_CHARS ? text.slice(0, MAX_MASK_CHARS) : text
+      stats.asked += 1
+      const client = await seam.hands()
+      const masked = (await client.call('maskText', { text: head }, { timeoutMs: 8000 })).text
+      if (typeof masked !== 'string') throw new Error('Hands answered with no text.')
+      const out = head.length < text.length ? masked + OMITTED : masked
+      if (out !== text) stats.changed += 1
+      return out
+    } catch (e) {
+      stats.failed += 1
+      warn('results not masked: ' + (e && e.code === 'locked' ? 'the vault is locked (nothing to hide with yet)' : 'Hands did not answer (' + String(e && e.code ? e.code : 'error') + ')'))
+      return text
+    } finally { stats.ms += Date.now() - started }
+  }
+
+  /** The post-execute decision for a result, or null when nothing changed. `upstream` is what the hooks after ours decided. */
+  async function decide (result, upstream) {
+    stats.results += 1
+    if (isObj(upstream) && Object.hasOwn(upstream, 'value')) return null // a replaced value is rendered by the engine: not ours to cut
+    const blocking = isObj(upstream) && upstream.kind === 'block'
+    const blocks = blocking ? upstream.feedback : (isObj(upstream) && Array.isArray(upstream.content) ? upstream.content : (isObj(result) ? result.content : undefined))
+    if (!Array.isArray(blocks) || !blocks.some((b) => isObj(b) && typeof b.text === 'string' && b.text.length >= MIN_LENGTH)) { stats.skipped += 1; return null }
+    let changed = false
+    const next = []
+    for (const b of blocks) {
+      if (isObj(b) && typeof b.text === 'string') {
+        const t = await maskText(b.text)
+        if (t !== b.text) { changed = true; next.push({ ...b, text: t }); continue }
+      }
+      next.push(b)
+    }
+    if (!changed) return null
+    return blocking ? { ...upstream, feedback: next } : { ...(isObj(upstream) ? upstream : {}), kind: 'accept', content: next }
+  }
+
+  return { maskText, decide, stats }
+}
+
+// ── the mount ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent works inside its parent's task), or '' when it cannot be told. */
+const chatRootOf = (ctx, id) => {
+  let current = id
+  let root = ''
+  for (let depth = 0; depth < 8 && typeof current === 'string' && current !== ''; depth += 1) {
+    root = current
+    let sessions
+    try { sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined } catch (e) { sessions = undefined }
+    const live = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(current) : undefined
+    const parent = live && live.header ? live.header.parentSession : undefined
+    current = typeof parent === 'string' && parent !== '' ? parent : undefined
+  }
+  return root
+}
+const agentId = (agent) => { try { return typeof agent.id === 'string' ? agent.id : agent.session.id } catch (e) { return undefined } }
+
+/**
+ * `options`: `{ log, defineTool }` for the tests (`defineTool: null` means « do not look for dsh-tools »). Returns what was mounted:
+ * `{ gate, mask, tools, masker, vault }` (booleans and the objects the tests look at). Never throws.
+ */
+export function mountTools (ctx, seam, options = {}) {
+  const say = typeof options.log === 'function' ? options.log : (line) => console.log('[kybernos-vault] ' + line)
+  const out = { gate: false, mask: false, tools: false, masker: null, vault: null }
+  try {
+    if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') { say('tools not mounted: the engine has no hook seam (ctx.on)'); return out }
+    if (seam === null || seam === undefined || typeof seam.hands !== 'function') { say('tools not mounted: the vault seam is not there'); return out }
+    const own = (off, label) => { if (typeof off === 'function' && typeof ctx.effect === 'function') ctx.effect(() => off, 'kybernos-vault: ' + label) }
+    const hook = (event, fn, opts, label) => {
+      try { own(opts === undefined ? ctx.on(event, fn) : ctx.on(event, fn, opts), label); return true } catch (e) { say(label + ' not mounted: ' + why(e)); return false }
+    }
+
+    const runs = createRuns()
+    const automationRun = (agent) => { try { const r = globalThis[Symbol.for('kybernos.automationRuns')]; return r !== null && typeof r === 'object' && typeof r.local === 'function' && r.local(agent) === true } catch (e) { return false } }
+    const chatOf = (exec) => chatRootOf(ctx, agentId(exec && exec.agent))
+    const vault = createVaultTools({
+      hands: () => seam.hands(),
+      browser: seam.browser ?? null,
+      chatOf,
+      isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
+      neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
+      log: say
+    })
+    out.vault = vault
+
+    // The approval gate: the engine's own `ask` card for the first use in a task.
+    out.gate = hook('tools/pre-execute', async (exec, next) => {
+      const g = await vault.gate(exec)
+      return g === null ? (typeof next === 'function' ? next() : { kind: 'allow' }) : g
+    }, undefined, 'approval gate')
+
+    // What a task is, and which turns nobody answers.
+    hook('session/event', (session, event) => {
+      try {
+        // Stop: a payment request of this chat ends with the turn the owner stopped.
+        if (isObj(event) && event.type === 'turn/end' && isObj(event.data) && isObj(event.data.reason) && event.data.reason.kind === 'aborted') {
+          const stopped = chatRootOf(ctx, session && session.id)
+          if (stopped !== '') vault.cancelPayments(stopped, 'stopped')
+          return
+        }
+        if (!isObj(event) || event.type !== 'user/message' || !isObj(event.data) || !isObj(event.data.source) || event.data.source.kind !== 'user') return
+        const chat = chatRootOf(ctx, session && session.id)
+        if (chat !== '' && chat === session.id) vault.tasks.begin(chat)
+      } catch (e) { /* a message is not held up by this */ }
+    }, undefined, 'task tracking')
+    hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => { try { runs.noteClaim(agentId(agent), turn, message) } catch (e) { /* never break a turn */ } }, undefined, 'run tracking')
+    hook('agent/disposed', ({ agent } = {}) => { try { const id = agentId(agent); vault.tasks.forget(id); runs.forget(id) } catch (e) { /* gone */ } }, undefined, 'tracking clean-up')
+
+    // The masking of every result, outermost: it sees what the other hooks decided, and has the last word.
+    const masker = createResultMasker({ seam, log: say })
+    out.masker = masker
+    out.mask = hook('tools/post-execute', async (exec, result, next) => {
+      const upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
+      try { return (await masker.decide(result, upstream)) ?? upstream } catch (e) { return upstream }
+    }, { prepend: true }, 'result masking')
+
+    // The tools, only when someone can approve them.
+    if (out.gate) {
+      const register = (c) => {
+        try {
+          const registry = c !== undefined && c !== null && typeof c.get === 'function' ? c.get('tools') : undefined
+          if (registry === undefined || registry === null || typeof registry.register !== 'function') { say('tools not registered: the engine has no tool registry'); return }
+          const load = options.defineTool === undefined ? loadDefineTool(say) : Promise.resolve(options.defineTool === null ? undefined : options.defineTool)
+          out.registered = load.then((defineTool) => {
+            for (const def of Object.values(vault.definitions)) {
+              const off = registry.register(defineTool !== undefined ? defineTool(specDefinition(def)) : literalDefinition(def))
+              own(off, 'tool ' + def.name)
+            }
+            out.tools = true
+            say('tools registered: ' + [...NAMES].join(', '))
+          }).catch((e) => say('tools not registered: ' + why(e)))
+        } catch (e) { say('tools not registered: ' + why(e)) }
+      }
+      let present
+      try { present = typeof ctx.get === 'function' ? ctx.get('tools') : undefined } catch (e) { present = undefined }
+      if (present !== undefined && present !== null) register(ctx)
+      else if (typeof ctx.inject === 'function') ctx.inject(['tools'], register)
+      else say('tools not registered: the engine has no tool registry')
+    } else say('tools not registered: no approval gate')
+  } catch (e) {
+    say('tools disabled: ' + why(e))
+  }
+  return out
+}

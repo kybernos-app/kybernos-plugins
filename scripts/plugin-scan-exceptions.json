@@ -12,5 +12,8 @@
   "kybernos-webapp-creator": [
     { "file": "templates/tables/public/js/api.mjs", "categories": ["net"], "why": "Browser code of the hosted team space: the `fetch(` calls run in the person's browser against the app's own origin (connect-src falls back to default-src 'self'). The host code makes no request." },
     { "file": "templates/tables/lib/mailer.mjs", "categories": ["net"], "why": "Code of the hosted team space, a template that is copied to the server: its one `fetch(` posts an invitation to the mail provider from that server's process, when the operator sets a provider key in the space's own environment. It never runs inside DSH, which makes no request here." }
+  ],
+  "kybernos-vault": [
+    { "file": "vault-favicon.mjs", "categories": ["net"], "why": "The icon of a site the person saved: one GET to that site's own /favicon.ico or declared icon link, once, no cookie, no credential, public addresses only (SSRF guard), https only, 16 KiB at most. The host is named by the person's data at run time, so no `net:` word can say it (`net:*` is refused by the contract and the catalog schema; `net:configured` is only a candidate). The `net:` words of the vault's other features, when they land, say what they can." }
   ]
 }

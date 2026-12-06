@@ -49,6 +49,7 @@
   "help": "help.json",
   "suite": {
     "core": true,
-    "default": "on"
+    "default": "on",
+    "technical": true
   }
 }

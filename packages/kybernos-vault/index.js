@@ -3,14 +3,17 @@
 // The sign-in tools, the Vault page and the payment panel come in later lots of docs/dev/vault-and-payments-target.md.
 //
 // It publishes one read-only seam for peer bundles: `globalThis[Symbol.for('kybernos.vault')]` =
-//   { version: 2, dir, keySource(), hands() }
+//   { version: 2, dir, keySource(), hands(), browser }   (`browser`: host-browser.mjs, the dedicated browser; for this bundle's own tools and routes)
 // `hands()` starts Hands on first use (a child on stdio, or the socket named by KYBERNOS_HANDS_SOCKET) and gives its client:
 // `client.call(op, params)`. A client whose Hands died is replaced by a new one on the next `hands()`; a request in flight is never replayed.
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { createBrowserHost } from './host-browser.mjs'
 import { connectHands, spawnHands } from './hands-client.mjs'
 import { HELPER } from './key-store-keychain.mjs'
+import { mountRoutes } from './host-routes.mjs'
+import { mountTools } from './host-tools.mjs'
 
 export const name = 'kybernos-vault'
 
@@ -23,6 +26,15 @@ export function pickKeySource (env = process.env, platform = process.platform, h
   const wanted = env.KYBERNOS_VAULT_KEY_SOURCE
   if (typeof wanted === 'string' && KEY_SOURCES.has(wanted)) return wanted
   return platform === 'darwin' && helperBuilt ? 'keychain' : 'file'
+}
+
+/** What Hands needs from the host's environment to run the dedicated browser: where Chrome is (the owner's override), the allowances of the owner's own sites, and the display (a window the owner types in). Never a secret. */
+export const HANDS_BROWSER_ENV = ['KYBERNOS_CHROME', 'KYBERNOS_BROWSER_ALLOW', 'LANG', 'LC_ALL', 'TMPDIR', 'TZ', 'USER', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME']
+export const handsEnv = (source = process.env) => {
+  const env = {}
+  for (const k of HANDS_BROWSER_ENV) if (typeof source[k] === 'string' && source[k] !== '') env[k] = source[k]
+  if (source.KYBERNOS_VAULT_KEY_SOURCE === 'env' && source.KYBERNOS_VAULT_KEY) env.KYBERNOS_VAULT_KEY = source.KYBERNOS_VAULT_KEY
+  return env
 }
 
 export function apply (ctx) {
@@ -38,14 +50,15 @@ export function apply (ctx) {
         if (typeof socket === 'string' && socket !== '') {
           current = { client: await connectHands(socket), stop: () => {} }
         } else {
-          const h = spawnHands({ dir, keySource: pickKeySource(), env: process.env.KYBERNOS_VAULT_KEY_SOURCE === 'env' && process.env.KYBERNOS_VAULT_KEY ? { KYBERNOS_VAULT_KEY: process.env.KYBERNOS_VAULT_KEY } : {} })
+          const h = spawnHands({ dir, keySource: pickKeySource(), env: handsEnv() })
           current = { client: h.client, stop: h.stop }
         }
         return current.client
       })().finally(() => { starting = null })
       return starting
     }
-    const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands })
+    const browser = createBrowserHost({ hands, log: (line) => console.log('[kybernos-vault] ' + line) })
+    const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands, browser })
     globalThis[Symbol.for('kybernos.vault')] = seam
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
       ctx.effect(() => () => {
@@ -53,6 +66,10 @@ export function apply (ctx) {
         current = null
         if (globalThis[Symbol.for('kybernos.vault')] === seam) delete globalThis[Symbol.for('kybernos.vault')]
       }, 'kybernos-vault: seam and Hands')
+    }
+    // Each half is mounted on its own: a failure in one never takes down the other, and never DSH itself.
+    for (const [label, mount] of [['routes', mountRoutes], ['tools', mountTools]]) {
+      try { mount(ctx, seam) } catch (e) { console.log('[kybernos-vault] ' + label + ' disabled: ' + String(e && e.message ? e.message : e)) }
     }
     return { seam }
   } catch (e) {

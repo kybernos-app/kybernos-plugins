@@ -1,0 +1,1312 @@
+// ═══════════════════════════════════════════════════════
+// kybernos-vault — client half: the Settings section "Vault".
+//
+// A flat list on the left (search, filters All · Recent · Logins · Keys · Cards · Activity; a site icon or a card brand on every item), the item on the right
+// (fields with an eye and a copy button, the allowed sites, who asked for it), Add (Login, API key, Secret, Card) in a full-pane form, CSV import, the recovery kit,
+// the key banner and the passphrase lock. It is the validated maquette (docs/dev/vault-and-payments/maquette-lot3) on the real routes of /kybernos-vault/.
+//
+// What this page does NOT do, and says: it does not ask Touch ID or the Mac password. Showing or copying a secret needs one explicit click on « Confirm it is you »,
+// the signed session of this browser, and it is written to the activity log. A shown secret leaves the page after 10 seconds and on any navigation; a copied one
+// leaves the clipboard after 30 seconds where the browser allows it. A card's security code is OPTIONAL (decision 2026-12-04): it is only saved when the owner types it, it is shown or copied like the number (one explicit confirmation), and the list never carries it. The card number and the expiry are typed in groups (4242 4242 4242 4242, 12/34). The page makes no request but to this
+// host: the icon of a site comes from the host (which asked the site itself, once), never from an icon service; the card brand is drawn here, in code.
+//
+// Everything is wrapped in try/catch: this section is optional, never the reason a page fails to load.
+// ═══════════════════════════════════════════════════════
+
+window.__ModuleLoader__.load({
+  id: '@local/kybernos-vault',
+  factory: (require) => {
+    try {
+      const NAME = 'kybernos-vault'
+
+      const lang = () => {
+        try {
+          const s = String((window.__KB_LANG_RESOLVE__ && window.__KB_LANG_RESOLVE__()) || '')
+          // French only when the resolved language IS French (the 'kybernos' default or a fr base); every other language gets English.
+          return (s === 'kybernos' || s.split(/[-_]/)[0] === 'fr') ? 'fr' : 'en'
+        } catch (e) { return 'en' }
+      }
+      const kt = (fr, en) => {
+        const pack = kt.pack || (kt.pack = {})
+        if (pack[fr] === undefined) pack[fr] = { fr, en }
+        return (lang() === 'fr' ? fr : en)
+      }
+
+      // ── pure parts (tested without a browser) ─────────────────────────────────────────────────────────────────────────────────
+      const SHOW_MS = 10_000 // a shown secret leaves the page after this
+      const CLIP_MS = 30_000 // a copied secret leaves the clipboard after this
+      const KINDS = ['login', 'apikey', 'secret', 'card']
+      const ICON_PATHS = {
+        key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>',
+        globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+        card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 11h18M7 15.5h3"/></svg>',
+        secret: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+        eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+        eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.2A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 7.6A16 16 0 002 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"/></svg>',
+        copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>',
+        search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+        gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3"/></svg>'
+      }
+      const KIND_ICON = { login: 'globe', apikey: 'key', secret: 'secret', card: 'card' }
+      const kindLabel = (k) => ({ login: kt('Identifiant', 'Login'), apikey: kt('Clé d’API', 'API key'), secret: kt('Secret', 'Secret'), card: kt('Carte', 'Card') })[k] || String(k)
+
+      /** `https://www.example.com/path` → `www.example.com`. */
+      const hostOf = (origin) => String(origin || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+      const bareHost = (origin) => hostOf(origin).replace(/^www\./, '')
+      /** The tint of a site's letter tile: a stable number 1..6 from its name. */
+      const tintOf = (name) => { let n = 0; for (let i = 0; i < String(name).length; i++) n += String(name).charCodeAt(i); return 1 + (n % 6) }
+
+      /** The origin the host would keep for what was typed, or null: the client's reading of vault-origin.mjs (https, or http on this computer; no user name; a full domain). */
+      const readOrigin = (input) => {
+        const raw = String(input == null ? '' : input).trim()
+        if (raw === '') return null
+        let url
+        try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : 'https://' + raw) } catch (e) { return null }
+        const host = url.hostname.toLowerCase()
+        const loopback = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+        if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null
+        if (url.username !== '' || url.password !== '') return null
+        if (!loopback && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && !host.startsWith('[') && !host.includes('.')) return null
+        return url.origin
+      }
+
+      const luhn = (digits) => { let sum = 0; for (let i = 0; i < digits.length; i++) { let d = Number(digits[digits.length - 1 - i]); if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9 } sum += d } return sum % 10 === 0 }
+      // The same rules as vault-brand.mjs: the brand is DETECTED from the first digits, never typed.
+      const BRANDS = [
+        { id: 'amex', name: 'American Express', test: /^3[47]/, mark: 'AMEX' },
+        { id: 'mastercard', name: 'Mastercard', test: /^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)/, mark: '' },
+        { id: 'visa', name: 'Visa', test: /^4/, mark: 'VISA' },
+        { id: 'diners', name: 'Diners Club', test: /^(36|30[0-5])/, mark: 'DC' },
+        { id: 'jcb', name: 'JCB', test: /^35(2[89]|[3-8])/, mark: 'JCB' },
+        { id: 'discover', name: 'Discover', test: /^(6011|65|64[4-9])/, mark: 'DISC' },
+        { id: 'unionpay', name: 'UnionPay', test: /^62/, mark: 'UP' }
+      ]
+      const brandById = (id) => BRANDS.filter((b) => b.id === id)[0] || null
+      const brandOfNumber = (number) => { const d = String(number || '').replace(/[\s-]/g, ''); if (!/^\d+$/.test(d)) return null; return BRANDS.filter((b) => b.test.test(d))[0] || null }
+      const brandOfEntry = (e) => (e && e.brand ? brandById(e.brand) : null)
+      const last4Of = (e) => { const t = String((e && (e.last4 || e.hint)) || ''); const m = /(\d{4})\D*$/.exec(t); return m === null ? '' : m[1] }
+
+      // ── typing a card number and an expiry: digits only, grouped as they are typed, the caret kept where the owner is ─────────────────────────────
+      const isAmex = (digits) => /^3[47]/.test(digits)
+      /** `4242424242424242` → `4242 4242 4242 4242`; American Express in 4-6-5. Fewer digits give fewer groups, never a trailing space. */
+      const groupNumber = (digits) => {
+        const d = String(digits == null ? '' : digits).replace(/\D/g, '')
+        const out = []
+        let i = 0
+        for (const size of (isAmex(d) ? [4, 6, 5] : [4, 4, 4, 4, 4])) { if (i >= d.length) break; out.push(d.slice(i, i + size)); i += size }
+        if (i < d.length) out.push(d.slice(i))
+        return out.join(' ')
+      }
+      /** The caret after the `n`-th digit of `out` (0 = start, all of them = the very end, so a trailing « / » is passed). */
+      const caretAfterDigits = (out, n, total) => { if (n <= 0) return 0; if (n >= total) return out.length; let seen = 0; let pos = 0; while (pos < out.length && seen < n) { if (/\d/.test(out[pos])) seen++; pos++ } return pos }
+      /**
+       * What the number field holds after a keystroke: `text` as the browser has it, `caret` where it is, `prev` the text before, `inputType` the browser's name for the edit.
+       * Digits only (a paste with spaces or dashes is fine), at most 15 for American Express and 19 for the rest. Deleting a space in the middle deletes the digit before it
+       * (otherwise nothing would seem to happen). Returns `{ text, caret }`.
+       */
+      const reformatNumber = (text, caret, prev, inputType) => {
+        const s0 = String(text == null ? '' : text)
+        const c = caret == null ? s0.length : Math.max(0, Math.min(caret, s0.length))
+        let digits = s0.replace(/\D/g, '')
+        let before = s0.slice(0, c).replace(/\D/g, '').length
+        const same = digits.length === String(prev == null ? '' : prev).replace(/\D/g, '').length
+        if (/^deleteContentBackward/.test(inputType || '') && same && before > 0 && before < digits.length) { digits = digits.slice(0, before - 1) + digits.slice(before); before -= 1 }
+        else if (/^deleteContentForward/.test(inputType || '') && same && before < digits.length) digits = digits.slice(0, before) + digits.slice(before + 1)
+        digits = digits.slice(0, isAmex(digits) ? 15 : 19)
+        const out = groupNumber(digits)
+        return { text: out, caret: caretAfterDigits(out, before, digits.length) }
+      }
+      /**
+       * The same for the expiry: `1234` → `12/34`. A first digit above 1 is a month with a leading zero (`2` → `02/`). The « / » appears after the second digit while typing and
+       * goes away with the digit that justified it when deleting. Returns `{ text, caret }`.
+       */
+      const reformatExpiry = (text, caret, prev, inputType) => {
+        const s0 = String(text == null ? '' : text)
+        const c = caret == null ? s0.length : Math.max(0, Math.min(caret, s0.length))
+        let digits = s0.replace(/\D/g, '')
+        let before = s0.slice(0, c).replace(/\D/g, '').length
+        const deleting = /^deleteContent/.test(inputType || '')
+        const same = digits.length === String(prev == null ? '' : prev).replace(/\D/g, '').length
+        if (/^deleteContentBackward/.test(inputType || '') && same && before > 0 && before < digits.length) { digits = digits.slice(0, before - 1) + digits.slice(before); before -= 1 }
+        else if (/^deleteContentForward/.test(inputType || '') && same && before < digits.length) digits = digits.slice(0, before) + digits.slice(before + 1)
+        if (!deleting && digits.length > 0 && digits.charAt(0) > '1') { digits = '0' + digits; before += 1 }
+        digits = digits.slice(0, 4)
+        before = Math.min(before, digits.length)
+        const out = digits.length > 2 || (digits.length === 2 && !deleting) ? digits.slice(0, 2) + '/' + digits.slice(2) : digits
+        return { text: out, caret: caretAfterDigits(out, before, digits.length) }
+      }
+      /** A number typed or saved, masked the way the card shows it: `•••• •••• •••• 4242` (American Express `•••• •••••• •0005`). */
+      const maskedNumber = (e) => (e && e.brand === 'amex' ? '•••• •••••• •' : '•••• •••• •••• ') + last4Of(e)
+      /** The code of a card: nothing, or 3 to 4 digits. */
+      const cleanCode = (x) => String(x == null ? '' : x).replace(/\D/g, '').slice(0, 4)
+      /** « 50 », « 49,90 » or « 49.90 » → 49.9 ; anything else (or 0, or a negative, or absurd) → null. */
+      const parseLimit = (x) => { const t = String(x == null ? '' : x).trim(); if (!/^\d{1,8}([.,]\d{1,2})?$/.test(t)) return null; const n = Number(t.replace(',', '.')); return n > 0 && n <= 10000000 ? n : null }
+      /** A limit as it is written to the owner (no « .00 »). */
+      const limitText = (n) => String(Number(n)).replace('.', lang() === 'fr' ? ',' : '.')
+      /** What a `pay` journal line says after the card: « approved · 49.90 EUR · sent » in words. */
+      const PAY_HOW = { auto: { fr: 'automatique', en: 'automatic' }, approved: { fr: 'approuvé par toi', en: 'approved by you' } }
+      const payHow = (reason, l) => {
+        const parts = String(reason || '').split(' · ')
+        const how = PAY_HOW[parts[0]] === undefined ? '' : PAY_HOW[parts[0]][(l || lang()) === 'fr' ? 'fr' : 'en']
+        return [how, parts[1] || ''].filter(Boolean).join(', ')
+      }
+      const PAY_WHY = { approval_needed: ['sans ton approbation', 'without your approval'], amount_changed: ['un montant nouveau ou répété est apparu', 'a new or repeated amount appeared'], page_changed: ['la page n’est plus celle préparée', 'the page is no longer the prepared one'], form_changed: ['le formulaire a changé', 'the form changed'], text_unreadable: ['le texte de la page est illisible', 'the page text could not be read'], card_changed: ['la carte a été modifiée', 'the card was edited'], card_expired: ['la carte est expirée', 'the card is expired'], expired: ['la demande a expiré', 'the request expired'], replaced: ['une demande plus récente l’a remplacée', 'a newer request replaced it'], cancelled: ['la demande a été annulée', 'the request was cancelled'], origin_changed: ['la page a changé de site', 'the page changed website'], cvv_needed: ['le code de sécurité manquait', 'the security code was missing'], no_browser: ['le navigateur n’était pas ouvert', 'the browser was not open'] }
+      const payWhy = (code, l) => { const w = PAY_WHY[String(code || '')]; return w === undefined ? String(code || '') : ((l || lang()) === 'fr' ? w[0] : w[1]) }
+
+      /** The password generator: 20 characters from an alphabet without look-alikes, drawn without bias from `random(n)` (an integer below n). */
+      const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_'
+      const cryptoRandom = (n) => {
+        const limit = Math.floor(4294967296 / n) * n
+        const buf = new Uint32Array(1)
+        for (;;) { window.crypto.getRandomValues(buf); if (buf[0] < limit) return buf[0] % n }
+      }
+      const genPassword = (random = cryptoRandom, length = 20) => { let out = ''; for (let i = 0; i < length; i++) out += ALPHABET[random(ALPHABET.length)]; return out }
+
+      /** The first rule of a form: what is wrong with these values (a map of field → sentence), for a new item or an edit (an empty secret field of an edit keeps the saved one). */
+      const validate = (kind, v, editing, now = new Date()) => {
+        const E = {}
+        const need = kt('À remplir', 'Required')
+        const t = (x) => String(x == null ? '' : x)
+        if (t(v.name).trim() === '') E.name = kt('Le titre est obligatoire', 'Title is required')
+        else if (t(v.name).length > 80) E.name = kt('80 caractères au plus', '80 characters at most')
+        if (kind === 'login' || kind === 'apikey') {
+          const list = (v.origins && v.origins.length ? v.origins : [''])
+          list.forEach((o, i) => {
+            if (t(o).trim() === '') { if (i === 0) E.origin0 = kt('Une adresse https:// exacte (ou http://localhost). Pas de chemin.', 'An exact https:// address (or http://localhost). No path.'); return }
+            if (readOrigin(o) === null) E['origin' + i] = i === 0 ? kt('Une adresse https:// exacte (ou http://localhost). Pas de chemin.', 'An exact https:// address (or http://localhost). No path.') : kt('Adresse invalide.', 'Invalid address.')
+          })
+        }
+        if (kind === 'login') {
+          if (t(v.user).trim() === '') E.user = need
+          if (!editing && t(v.pw) === '') E.pw = need
+          if (t(v.totp).trim() !== '' && !/^(otpauth:\/\/totp\/.+|[A-Za-z2-7\s-]{8,200}=*)$/i.test(t(v.totp).trim())) E.totp = kt('Clé non valide : lettres et chiffres de l’application d’authentification.', 'Not a valid key: letters and digits from the authenticator setup.')
+        }
+        if ((kind === 'apikey' || kind === 'secret') && !editing && t(v.value) === '') E.value = need
+        if (kind === 'card') {
+          if (t(v.holder).trim() === '') E.holder = need
+          const num = t(v.number).replace(/[\s-]/g, '')
+          if (!(editing && num === '') && (!/^\d{12,19}$/.test(num) || !luhn(num))) E.number = kt('Numéro de carte invalide.', 'Invalid card number.')
+          const m = /^(\d{2})\/(\d{2}|\d{4})$/.exec(t(v.expiry).trim())
+          const year = m === null ? 0 : (m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]))
+          if (m === null || Number(m[1]) < 1 || Number(m[1]) > 12 || year * 12 + Number(m[1]) < now.getFullYear() * 12 + now.getMonth() + 1) E.expiry = kt('Date invalide ou passée.', 'Invalid or past date.')
+          const code = t(v.cvv).replace(/\s/g, '')
+          if (code !== '' && !/^\d{3,4}$/.test(code)) E.cvv = kt('3 ou 4 chiffres.', '3 or 4 digits.')
+          if (v.payMode === 'auto') {
+            const hasCode = code !== '' || (editing && v.hasCvv === true && v.removeCvv !== true)
+            if (!hasCode) E.payMode = kt('Le paiement automatique demande que le code de sécurité soit enregistré.', 'Automatic payment needs the security code to be saved.')
+            if (parseLimit(v.autoLimit) === null) E.autoLimit = kt('Indique le montant maximum par paiement, par exemple 50.', 'Enter the largest amount per payment, for example 50.')
+            if (!/^[A-Za-z]{3}$/.test(t(v.currency).trim())) E.currency = kt('Indique la devise de la carte en trois lettres, par exemple EUR.', 'Enter the card’s currency as three letters, for example EUR.')
+          }
+        }
+        if (t(v.note).length > 10000) E.note = kt('10 000 caractères au plus', '10,000 characters at most')
+        return E
+      }
+
+      /** The text a 2FA code shows: « 482 913 » and the seconds left of what was shown. */
+      const totpView = (info, now) => {
+        if (info === null || info === undefined) return null
+        const left = Math.max(0, Math.ceil((info.until - now) / 1000))
+        const c = String(info.code)
+        return { text: c.length === 6 ? c.slice(0, 3) + ' ' + c.slice(3) : c, left, renews: Math.max(0, Math.ceil(info.expiresIn - (now - info.at) / 1000)) }
+      }
+
+      /** Clear the clipboard `ms` after a copy. Where the browser lets the page read it, only if it still holds what was copied; otherwise it is emptied anyway. */
+      const clearClipboardLater = (clip, value, ms = CLIP_MS, setTimer = setTimeout) => {
+        let held = value
+        return setTimer(async () => {
+          try {
+            let same = true
+            if (clip && typeof clip.readText === 'function') { try { same = (await clip.readText()) === held } catch (e) { same = true } }
+            if (same && clip && typeof clip.writeText === 'function') await clip.writeText('')
+          } catch (e) { /* the browser does not allow it */ }
+          held = null
+        }, ms)
+      }
+
+      /** Put text on the clipboard; true when it worked. The text is not kept anywhere by this function. */
+      const toClipboard = async (text) => {
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true } } catch (e) { /* the fallback below */ }
+        try {
+          const ta = document.createElement('textarea')
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0'
+          document.body.appendChild(ta); ta.select()
+          const done = document.execCommand('copy')
+          ta.remove()
+          return done === true
+        } catch (e) { return false }
+      }
+
+      /** One line of the activity log, in words: who, what, and the tag of its badge. `nameOf(itemId)` gives the item's title (or '' once it is deleted). */
+      const describeActivity = (row, nameOf) => {
+        const name = nameOf(row.itemId)
+        const q = name === '' ? kt('un élément', 'an item') : '« ' + name + ' »'
+        const reason = String(row.reason || '')
+        const field = reason.split(':')[2] || ''
+        const what = ({ password: kt('le mot de passe', 'the password'), username: kt('l’identifiant', 'the login'), value: kt('la valeur', 'the value'), number: kt('le numéro', 'the number'), cvv: kt('le code de sécurité', 'the security code'), holder: kt('le titulaire', 'the holder'), expiry: kt('la date d’expiration', 'the expiry date'), note: kt('la note', 'the note') })[field] || ''
+        const quoted = name === '' ? kt('un élément', 'an item') : '“' + name + '”'
+        const lines = {
+          add: [kt('Tu as ajouté ' + q, 'You added ' + quoted), 'ok'],
+          update: [kt('Tu as modifié ' + q, 'You edited ' + quoted), ''],
+          delete: [kt('Tu as supprimé ' + q, 'You deleted ' + quoted), 'warn'],
+          totp: [kt('Tu as affiché un code à 6 chiffres de ' + q, 'You showed a 6-digit code of ' + quoted), ''],
+          kit: [kt('Tu as affiché le kit de secours', 'You showed the recovery kit'), ''],
+          use: [kt('Utilisé par l’assistant : ' + q, 'Used by the assistant: ' + quoted), 'ok'],
+          signin: [kt('Connexion faite par l’assistant avec ' + q + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'The assistant signed in with ' + quoted + (row.origin ? ' at ' + hostOf(row.origin) : '')), 'ok'],
+          signin_self: [kt('Tu t’es connecté toi-même' + (row.origin ? ' sur ' + hostOf(row.origin) : '') + ', dans le navigateur de l’assistant', 'You signed in yourself' + (row.origin ? ' at ' + hostOf(row.origin) : '') + ', in the assistant’s browser'), ''],
+          signin_self_done: [kt('Tu as rendu la main à l’assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : ''), 'You handed the browser back to the assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : '')), ''],
+          browser_forget: [kt('Tu as oublié les sessions du navigateur de l’assistant', 'You forgot the sessions of the assistant’s browser'), 'warn'],
+          pay: [kt('Paiement envoyé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + (payHow(reason) === '' ? '' : ' (' + payHow(reason) + ')'), 'Payment sent with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + (payHow(reason, 'en') === '' ? '' : ' (' + payHow(reason, 'en') + ')')), 'ok'],
+          pay_refused: [kt('Paiement refusé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + ' : ' + payWhy(reason, 'fr'), 'Payment refused with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + ': ' + payWhy(reason, 'en')), 'warn']
+        }
+        let line = lines[row.action]
+        if (row.action === 'reveal') {
+          const verb = reason.startsWith('owner:copy') ? 'copy' : (reason.startsWith('owner:edit') ? 'edit' : 'show')
+          const t = verb === 'copy' ? kt('Tu as copié ' + (what === '' ? '' : what + ' de ') + q, 'You copied ' + (what === '' ? '' : what + ' of ') + quoted)
+            : verb === 'edit' ? kt('Tu as ouvert ' + q + ' pour le modifier', 'You opened ' + quoted + ' to edit it')
+              : kt('Tu as affiché ' + (what === '' ? '' : what + ' de ') + q, 'You showed ' + (what === '' ? '' : what + ' of ') + quoted)
+          line = [t, '']
+        }
+        if (line === undefined) line = [String(row.action || ''), '']
+        const scheduled = /sched|cron|planif/i.test(String(row.by || '') + ' ' + String(row.task || ''))
+        const byAssistant = row.action === 'use' || row.action === 'signin' || row.action === 'pay' || row.action === 'pay_refused'
+        const by = byAssistant ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
+        const why = byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
+        return { text: line[0], tag: line[1], by, why }
+      }
+
+      /** « just now », « 4 min ago », « 13:25 », « yesterday 08:00 », a date. */
+      const when = (at, now = Date.now()) => {
+        const d = new Date(at)
+        const ago = Math.round((now - at) / 1000)
+        if (ago < 60) return kt('à l’instant', 'just now')
+        if (ago < 3600) return kt('il y a ' + Math.round(ago / 60) + ' min', Math.round(ago / 60) + ' min ago')
+        const loc = lang() === 'fr' ? 'fr' : 'en'
+        const hm = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })
+        const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+        if (sameDay(d, new Date(now))) return hm
+        if (sameDay(d, new Date(now - 86400000))) return kt('hier ', 'yesterday ') + hm
+        return d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ' ' + hm
+      }
+
+      /** The sentence for an answer that is not ok. Known codes are said in the language of the page; the rest keeps the host's own sentence. */
+      const say = (r) => {
+        const code = r && r.error
+        const known = {
+          locked: kt('Le coffre est verrouillé : entre ta phrase secrète.', 'The vault is locked: enter your passphrase.'),
+          wrong_key: kt('Cette phrase ne rouvre pas ce coffre. Rien n’a été modifié.', 'That phrase does not open this vault. Nothing was changed.'),
+          hands_gone: kt('Le coffre s’est arrêté avant de répondre. Vérifie le résultat avant de réessayer : rien n’a été renvoyé.', 'The vault stopped before it answered. Check the result before trying again: nothing was sent a second time.'),
+          hands_timeout: kt('Le coffre n’a pas répondu à temps. Vérifie le résultat avant de réessayer.', 'The vault did not answer in time. Check the result before trying again.'),
+          hands_unavailable: kt('Le coffre n’a pas pu démarrer.', 'The vault could not start.'),
+          not_implemented: kt('Cette fonction n’est pas encore disponible dans cette version.', 'This is not available in this version yet.'),
+          refused_on_phone: kt('Cela se fait sur l’ordinateur, pas depuis le téléphone.', 'This is only done on the computer, not from the phone.'),
+          sign_in_required: kt('Ta session Kybernos a expiré : recharge la page.', 'Your Kybernos session has expired: reload the page.'),
+          refused: kt('Demande refusée.', 'Request refused.'),
+          not_found: kt('Cet élément n’existe plus.', 'This item no longer exists.'),
+          cannot_be_opened: kt('Cet élément ne s’ouvre pas avec la clé actuelle.', 'This item cannot be opened with the current key.'),
+          too_large: kt('Ce fichier est trop gros pour être importé d’un coup (environ 900 Ko au plus).', 'This file is too large to import in one go (about 900 KB at most).'),
+          not_supported: kt('Ce coffre n’a pas de phrase secrète.', 'This vault has no passphrase.'),
+          network: kt('Kybernos est injoignable pour l’instant.', 'Kybernos cannot be reached right now.')
+        }
+        if (code !== undefined && known[code] !== undefined) return known[code]
+        return String((r && r.message) || kt('Le coffre n’a pas pu faire cela.', 'The vault could not do this.'))
+      }
+
+      const FILTERS = [['all', () => kt('Tout', 'All')], ['recent', () => kt('Récents', 'Recent')], ['login', () => kt('Identifiants', 'Logins')], ['apikey', () => kt('Clés', 'Keys')], ['card', () => kt('Cartes', 'Cards')], ['journal', () => kt('Journal', 'Activity')]]
+      /** The items the list shows: the filter, then the search (title, site, hint); the most recently changed first. */
+      const visibleEntries = (entries, filter, search, now = Date.now()) => {
+        const q = String(search || '').trim().toLowerCase()
+        const recentFrom = now - 7 * 86400000
+        return entries.filter((e) => {
+          if (filter === 'recent' && !(Number(e.updatedAt) >= recentFrom)) return false
+          if (['login', 'apikey', 'card'].indexOf(filter) >= 0 && e.kind !== filter) return false
+          if (q === '') return true
+          return [e.name, (e.origins || []).join(' '), e.origin || '', e.hint || '', e.holder || ''].join(' ').toLowerCase().indexOf(q) >= 0
+        }).slice().sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+      }
+      /** The grey line under an item's title. */
+      const subtitleOf = (e) => {
+        if (e.kind === 'login' || e.kind === 'apikey') return hostOf((e.origins && e.origins[0]) || e.origin) || kindLabel(e.kind)
+        if (e.kind === 'card') { const b = brandOfEntry(e); return (b ? b.name : kt('Carte', 'Card')) + (last4Of(e) === '' ? '' : ' •••• ' + last4Of(e)) + (e.expiry ? ' · ' + e.expiry : '') }
+        return kt('Secret', 'Secret')
+      }
+
+      const CSS = `
+  .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
+  .kbvlt-chip { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
+  .kbvlt-chip[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary) }
+  .kbvlt-note { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
+  .kbvlt-card { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden }
+  .kbvlt-rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-rowline:first-child { border-top: 0 }
+  .kbvlt-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbvlt-last { font-size: 12.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbvlt-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap }
+  .kbvlt-btn:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbvlt-btn.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvlt-btn.danger { color: var(--dsw-alias-state-error-primary) }
+  .kbvlt-btn.sm { height: 28px; padding: 0 10px; border-radius: 12px }
+  .kbvlt-btn[disabled] { opacity: .45; cursor: default }
+  .kbvlt-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap }
+  .kbvlt-badge.ok { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary) }
+  .kbvlt-badge.warn { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary) }
+  .kbvlt-badge.bad { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary) }
+  .kbvlt-page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
+  .kbvlt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .kbvlt-h1 { display: flex; align-items: center; gap: 8px }
+  .kbvlt-h1f { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px }
+  .kbvlt-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; position: relative }
+  .kbvlt-banner { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 12.5px; color: var(--dsw-alias-label-secondary); flex-wrap: wrap }
+  .kbvlt-banner.warn { border-color: var(--dsw-alias-state-warn-primary) }
+  .kbvlt-banner b { color: var(--dsw-alias-label-primary) }
+  .kbvlt-banner .grow { flex: 1; min-width: 200px }
+  .kbvlt-split { display: grid; grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.5fr); gap: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; min-height: 460px }
+  .kbvlt-left { border-inline-end: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; min-width: 0 }
+  .kbvlt-right { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  .kbvlt-searchrow { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px }
+  .kbvlt-searchbox { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary) }
+  .kbvlt-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
+  .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap }
+  .kbvlt-list { overflow-y: auto; max-height: 520px; padding: 0 6px 8px }
+  .kbvlt-gt { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin: 8px 8px 2px }
+  .kbvlt-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px 8px; border: 0; border-radius: 10px; background: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer }
+  .kbvlt-item:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbvlt-item[aria-current='true'] { background: var(--dsw-alias-bg-layer-3); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2) }
+  .kbvlt-ico { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); display: inline-flex; align-items: center; justify-content: center; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2) }
+  .kbvlt-ico.big { width: 44px; height: 44px; border-radius: 12px }
+  .kbvlt-ico svg { width: 17px; height: 17px }
+  .kbvlt-ico.big svg { width: 24px; height: 24px }
+  .kbvlt-ico.fav, .kbvlt-ico.brand { border-color: transparent; color: var(--dsw-alias-label-primary); font-weight: 700; font-size: 13px }
+  .kbvlt-ico.big.fav { font-size: 19px }
+  .kbvlt-ico.t1 { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-2)) } .kbvlt-ico.t2 { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, var(--dsw-alias-bg-layer-2)) } .kbvlt-ico.t3 { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 20%, var(--dsw-alias-bg-layer-2)) } .kbvlt-ico.t4 { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 22%, var(--dsw-alias-bg-layer-2)) } .kbvlt-ico.t5 { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-2))) } .kbvlt-ico.t6 { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-2))) }
+  .kbvlt-ico.brand { font-size: 9.5px; letter-spacing: .4px }
+  .kbvlt-ico.big.brand { font-size: 12px }
+  .kbvlt-ico.brand svg { width: 22px; height: 14px }
+  .kbvlt-ico.big.brand svg { width: 32px; height: 20px }
+  .kbvlt-c1 { fill: var(--dsw-alias-state-error-primary) } .kbvlt-c2 { fill: var(--dsw-alias-state-warn-primary); fill-opacity: .85 }
+  .kbvlt-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap }
+  .kbvlt-live .kbvlt-ico { width: 22px; height: 22px; border-radius: 7px; font-size: 11px }
+  .kbvlt-i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; font-style: italic; font-family: Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+  .kbvlt-i:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary) }
+  .kbvlt-pop { position: absolute; top: 34px; inset-inline-start: 0; z-index: 6; width: min(380px, 86vw); padding: 14px 16px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 400 }
+  .kbvlt-pop h3 { margin: 0; font-size: 13.5px }
+  .kbvlt-pop ol { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12.5px }
+  .kbvlt-pop ol b { color: var(--dsw-alias-label-primary) }
+  .kbvlt-pop a, .kbvlt-doc a { color: var(--dsw-alias-label-primary); text-decoration: underline; cursor: pointer; font-size: 12.5px }
+  .kbvlt-doc { display: flex; flex-direction: column; gap: 10px }
+  .kbvlt-doc h3 { margin: 6px 0 0; font-size: 13.5px }
+  .kbvlt-doc p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); line-height: 1.5 }
+  .kbvlt-doc p b { color: var(--dsw-alias-label-primary) }
+  .kbvlt-doc table { border-collapse: collapse; font-size: 12.5px; width: 100% }
+  .kbvlt-doc td { padding: 6px 8px; border-top: 1px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-doc td:first-child { color: var(--dsw-alias-label-primary); font-weight: 600; white-space: nowrap }
+  .kbvlt-it-main { display: flex; flex-direction: column; min-width: 0 }
+  .kbvlt-it-t { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbvlt-it-s { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .kbvlt-dhead { display: flex; align-items: center; gap: 12px }
+  .kbvlt-dtitle { font-size: 18px; font-weight: 600; margin: 0 }
+  .kbvlt-dsub { font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-fcard { border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbvlt-f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-f:first-child { border-top: 0 }
+  .kbvlt-fl { font-size: 11.5px; color: var(--dsw-alias-label-secondary); grid-column: 1 }
+  .kbvlt-fv { font-size: 13.5px; grid-column: 1; overflow-wrap: anywhere; min-height: 18px }
+  .kbvlt-fa { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 2px }
+  .kbvlt-ib { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+  .kbvlt-ib:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary) }
+  .kbvlt-ib svg { width: 16px; height: 16px }
+  .kbvlt-mono { font-family: ui-monospace, Menlo, monospace }
+  .kbvlt-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-size: 12.5px }
+  .kbvlt-confirm .grow { flex: 1; min-width: 160px }
+  .kbvlt-act { display: flex; flex-direction: column; gap: 6px }
+  .kbvlt-act-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px }
+  .kbvlt-act-row small { display: block; font-size: 12px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-link-danger { align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-state-error-primary); cursor: pointer; padding: 2px 0 }
+  .kbvlt-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 26px 20px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-empty p { margin: 0 }
+  .kbvlt-menu { position: absolute; top: 38px; inset-inline-end: 0; z-index: 4; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 2px }
+  .kbvlt-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: start }
+  .kbvlt-menu button:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbvlt-form-top { display: flex; align-items: center; gap: 8px }
+  .kbvlt-titlebox { border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; padding: 8px 14px; background: var(--dsw-alias-bg-layer-1) }
+  .kbvlt-titlebox.bad { border-color: var(--dsw-alias-state-error-primary) }
+  .kbvlt-titlebox label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-titlebox input { display: block; width: 100%; border: 0; background: transparent; font: inherit; font-size: 20px; font-weight: 600; color: var(--dsw-alias-label-primary); outline: 0; padding: 2px 0 }
+  .kbvlt-ff { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-ff:first-child { border-top: 0 }
+  .kbvlt-ff label { font-size: 11.5px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-ff .row { display: flex; gap: 6px; align-items: center }
+  .kbvlt-ff input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--dsw-alias-label-primary); outline: 0; padding: 3px 0 }
+  .kbvlt-ff.bad { box-shadow: inset 3px 0 0 var(--dsw-alias-state-error-primary) }
+  .kbvlt-err { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); margin: 0 }
+  .kbvlt-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0 }
+  .kbvlt-doclink { margin-top: 10px }
+  .kbvlt-doclink a { cursor: pointer; text-decoration: underline }
+  .kbvlt-secret { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); font-family: ui-monospace, Menlo, monospace; font-size: 13px }
+  .kbvlt-foot { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap }
+  .kbvlt-toast { position: sticky; bottom: 8px; align-self: center; font-size: 12.5px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3) }
+  .kbvlt-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1) }
+  .kbvlt-lock p { margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-lock .in { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; width: min(360px, 100%) }
+    .kbvlt-back { display: inline-flex }
+
+  .kbvlt-page { max-width: 980px; display: flex; flex-direction: column; gap: 12px; position: relative }
+  .kbvlt-page [hidden] { display: none !important }
+  .kbvlt-h1 { display: flex; align-items: center; gap: 8px; position: relative }
+  .kbvlt-h1f { position: relative }
+  .kbvlt-svg { display: inline-flex; width: 17px; height: 17px }
+  .kbvlt-svg > svg { width: 100%; height: 100% }
+  .kbvlt-h1ico { width: 22px; height: 22px }
+  .kbvlt-ico .kbvlt-svg { width: 17px; height: 17px }
+  .kbvlt-ico.big .kbvlt-svg { width: 24px; height: 24px }
+  .kbvlt-ib .kbvlt-svg { width: 16px; height: 16px }
+  .kbvlt-ico img { display: block; border-radius: 5px }
+  .kbvlt-round { border: 1px solid var(--dsw-alias-border-l2); border-radius: 50% }
+  .kbvlt-frow { display: flex; flex-direction: column; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-frow:first-child { border-top: 0 }
+  .kbvlt-frow > .kbvlt-f { border-top: 0 }
+  .kbvlt-frow > .kbvlt-confirm { margin: 0 10px 10px }
+  .kbvlt-act-row .kbvlt-ico { width: 30px; height: 30px }
+  .kbvlt-secret .kbvlt-mono { overflow-wrap: anywhere }
+  .kbvlt-page input:focus-visible, .kbvlt-page button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px }
+  .kbvlt-split.narrow { grid-template-columns: minmax(0, 1fr) }
+  .kbvlt-split.narrow.sel .kbvlt-left { display: none }
+  .kbvlt-split.narrow:not(.sel) .kbvlt-right { display: none }
+  .kbvlt-split:not(.narrow) .kbvlt-back { display: none }
+  .kbvlt-back { align-self: flex-start }
+  .kbvlt-page.narrow .kbvlt-acts { margin-inline-start: 0; width: 100% }
+  /* the payment panel beside the chat (lot 5): drawn in the composer's dock, outside the page above */
+  [data-composer-dock]:has([data-kb='vault-pay']) { flex-wrap: wrap }
+  .kbvpay { flex: 1 1 100%; min-width: 0; box-sizing: border-box; margin: 8px auto; width: 100%; max-width: var(--dsh-chat-content-width, 720px); padding: 14px 16px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); display: flex; flex-direction: column; gap: 10px; font-size: 12.5px }
+  .kbvpay h3 { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary) }
+  .kbvpay dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px }
+  .kbvpay dt { color: var(--dsw-alias-label-tertiary) }
+  .kbvpay dd { margin: 0; overflow-wrap: anywhere; color: var(--dsw-alias-label-primary) }
+  .kbvpay p { margin: 0 }
+  .kbvpay .warn { color: var(--dsw-alias-state-warn-primary) }
+  .kbvpay .err { color: var(--dsw-alias-state-error-primary) }
+  .kbvpay .fine { font-size: 11.5px; color: var(--dsw-alias-label-tertiary) }
+  .kbvpay input { font: inherit; font-size: 14px; letter-spacing: .2em; width: 8em; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary) }
+  .kbvpay .acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
+  .kbvpay button { font: inherit; height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: inherit; cursor: pointer }
+  .kbvpay button.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvpay button:disabled { opacity: .5; cursor: default }
+  .kbvpay input:focus-visible, .kbvpay button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px }
+
+      `
+
+      // ── the page ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+      const buildPage = (React) => {
+        const h = React.createElement
+        const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
+        const { useState, useEffect, useRef, useCallback } = React
+        const svg = (name, cls) => h('span', { className: 'kbvlt-svg' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: ICON_PATHS[name] } })
+
+        const api = async (path, body) => {
+          try {
+            const r = await fetch('/kybernos-vault/' + path, body === undefined
+              ? { credentials: 'same-origin', cache: 'no-store' }
+              : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            let j = null
+            try { j = await r.json() } catch (e) { j = null }
+            if (j !== null && typeof j === 'object') return j
+            return { ok: false, error: 'bad_answer', message: kt('Réponse inattendue.', 'Unexpected answer.') }
+          } catch (e) { return { ok: false, error: 'network' } }
+        }
+
+        // The mark of a card brand, drawn here: two circles for Mastercard, letters for the rest. No image, no file.
+        const BrandMark = ({ brand }) => (brand === null ? svg('card') : (brand.id === 'mastercard'
+          ? h('svg', { viewBox: '0 0 32 20', 'aria-hidden': 'true' }, h('circle', { className: 'kbvlt-c1', cx: 12, cy: 10, r: 9 }), h('circle', { className: 'kbvlt-c2', cx: 20, cy: 10, r: 9 }))
+          : brand.mark))
+
+        /** The tile of an item: a card brand, the icon the host kept for the site, a letter or the globe, or the kind's own glyph. */
+        const Tile = ({ entry, big, icons, origin }) => {
+          const cls = 'kbvlt-ico' + (big ? ' big' : '')
+          if (entry.kind === 'card') { const b = brandOfEntry(entry); return h('span', { className: cls + ' brand', title: b ? b.name : '' }, h(BrandMark, { brand: b })) }
+          const o = origin !== undefined ? origin : ((entry.origins && entry.origins[0]) || entry.origin)
+          if (entry.kind === 'secret' || !o) return h('span', { className: cls }, svg(KIND_ICON[entry.kind] || 'secret'))
+          const uri = icons[o]
+          if (typeof uri === 'string') return h('span', { className: cls + ' fav', title: hostOf(o) }, h('img', { src: uri, alt: '', width: big ? 28 : 18, height: big ? 28 : 18, referrerPolicy: 'no-referrer' }))
+          if (uri === null) return h('span', { className: cls + ' fav t' + tintOf(bareHost(o)), title: hostOf(o) }, bareHost(o).charAt(0).toUpperCase())
+          return h('span', { className: cls }, svg('globe'))
+        }
+
+        const Badge = ({ tone, children }) => h('span', { className: 'kbvlt-badge' + (tone ? ' ' + tone : '') }, children)
+
+        function Vault () {
+          const [status, setStatus] = useState(null) // the answer of /status, null until it came
+          const [entries, setEntries] = useState([])
+          const [activity, setActivity] = useState([])
+          const [filter, setFilter] = useState('all')
+          const [search, setSearch] = useState('')
+          const [sel, setSel] = useState(null)
+          const [pane, setPane] = useState('detail') // detail | form | import | kit | journal | doc
+          const [form, setForm] = useState(null)
+          const [menu, setMenu] = useState(false)
+          const [help, setHelp] = useState(false)
+          const [confirm, setConfirm] = useState(null) // { id, field, then } — the explicit click before a secret is shown or copied
+          const [shown, setShown] = useState({}) // key → value, for SHOW_MS only
+          const [delAsk, setDelAsk] = useState(false)
+          const [toast, setToast] = useState('')
+          const [icons, setIcons] = useState({}) // origin → data URI | null (asked, none) ; absent = not asked yet
+          const [caps, setCaps] = useState({ totp: true, importCsv: true, icons: true })
+          const [imp, setImp] = useState(null)
+          const [kit, setKit] = useState(null) // { value, until } while shown
+          const [busy, setBusy] = useState(false)
+          const [br, setBr] = useState(null) // the answer of /browser/status while the browser pane is open
+          const [brUrl, setBrUrl] = useState('')
+          const [brName, setBrName] = useState('')
+          const [brForget, setBrForget] = useState(false)
+          const [lockErr, setLockErr] = useState('')
+          const [narrow, setNarrow] = useState(false)
+          const [tick, setTick] = useState(0)
+          const timers = useRef({})
+          const iconAsked = useRef({})
+          const iconQueue = useRef(Promise.resolve()) // the asks to the sites go one at a time: a list of fifty logins does not open fifty connections
+          const caretWant = useRef(null) // where to put the caret after the number or the expiry was reformatted
+          const importText = useRef(null)
+          const passRef = useRef(null)
+          const rootRef = useRef(null)
+          const alive = useRef(true)
+
+          const say2 = (fr, en) => { setToast(kt(fr, en)); try { clearTimeout(timers.current.toast) } catch (e) { /* none */ } timers.current.toast = setTimeout(() => { if (alive.current) setToast('') }, 3200) }
+          const sayText = (text) => { setToast(text); try { clearTimeout(timers.current.toast) } catch (e) { /* none */ } timers.current.toast = setTimeout(() => { if (alive.current) setToast('') }, 4200) }
+
+          // ── what leaves the page: shown secrets after SHOW_MS or on any navigation ─────────────────────────────────────────────
+          const hideKey = (key) => { clearTimeout(timers.current['s' + key]); delete timers.current['s' + key]; setShown((s) => { if (s[key] === undefined) return s; const n = Object.assign({}, s); delete n[key]; return n }) }
+          const hideAll = () => {
+            for (const k of Object.keys(timers.current)) if (k.charAt(0) === 's' || k === 'kit') clearTimeout(timers.current[k])
+            for (const k of Object.keys(timers.current)) if (k.charAt(0) === 's' || k === 'kit') delete timers.current[k]
+            setShown({}); setKit(null)
+          }
+          const display = (key, value, ms) => {
+            setShown((s) => Object.assign({}, s, { [key]: value }))
+            clearTimeout(timers.current['s' + key])
+            timers.current['s' + key] = setTimeout(() => hideKey(key), ms || SHOW_MS)
+          }
+          useEffect(() => { hideAll(); setConfirm((c) => (c !== null && c.field === 'kit' && pane === 'kit' ? c : null)); setDelAsk(false) }, [sel, pane]) // eslint-disable-line
+          useEffect(() => () => { alive.current = false; for (const k of Object.keys(timers.current)) clearTimeout(timers.current[k]); importText.current = null }, [])
+          // the countdown of a shown 2FA code and of the kit
+          const anyTimed = Object.keys(shown).some((k) => /\/totp$/.test(k)) || kit !== null
+          useEffect(() => { if (!anyTimed) return undefined; const i = setInterval(() => setTick((t) => t + 1), 500); return () => clearInterval(i) }, [anyTimed])
+
+          // ── loading ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          const load = useCallback(async () => {
+            const st = await api('status')
+            if (!alive.current) return null
+            setStatus(st)
+            if (st.ok !== true || st.available !== true || st.locked === true) { setEntries([]); setActivity([]); return st }
+            const [l, a] = await Promise.all([api('list'), api('activity?limit=300')])
+            if (!alive.current) return st
+            if (l.ok === true) setEntries(Array.isArray(l.entries) ? l.entries : [])
+            else if (l.error === 'locked') setStatus(Object.assign({}, st, { locked: true }))
+            if (a.ok === true) setActivity(Array.isArray(a.activity) ? a.activity : [])
+            return st
+          }, [])
+          useEffect(() => { load() }, [load])
+          const reloadActivity = async () => { const a = await api('activity?limit=300'); if (alive.current && a.ok === true) setActivity(a.activity || []) }
+
+          // the width of the page decides whether the list and the item take turns (the Settings frame, not the window, is what matters)
+          useEffect(() => {
+            const el = rootRef.current
+            if (el === null) return undefined
+            const measure = () => setNarrow(el.getBoundingClientRect().width < 640)
+            measure()
+            let ro = null
+            try { ro = new ResizeObserver(measure); ro.observe(el) } catch (e) { window.addEventListener('resize', measure) }
+            return () => { try { if (ro !== null) ro.disconnect(); else window.removeEventListener('resize', measure) } catch (e) { /* gone */ } }
+          }, [status === null])
+
+          // menus close on a click elsewhere or Escape
+          useEffect(() => {
+            if (!menu && !help) return undefined
+            const off = (e) => { try { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('[data-kb-pop]')) { setMenu(false); setHelp(false) } } catch (x) { /* gone */ } }
+            document.addEventListener('mousedown', off); document.addEventListener('keydown', off)
+            return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', off) }
+          }, [menu, help])
+
+          // ── icons: asked of the host, lazily, once per site; none for an engine that does not have them ────────────────────────────
+          const wantIcon = useCallback(async (origin, id) => {
+            if (typeof origin !== 'string' || iconAsked.current[origin] !== undefined || caps.icons === false) return
+            iconAsked.current[origin] = true
+            const keep = (uri) => { if (alive.current) setIcons((m) => Object.assign({}, m, { [origin]: uri })) }
+            const get = async () => api('iconget?origin=' + encodeURIComponent(origin))
+            const r = await get()
+            if (!alive.current) return
+            if (r.ok !== true) { if (r.error === 'not_implemented') setCaps((c) => Object.assign({}, c, { icons: false })); else keep(null); return }
+            if (typeof r.dataUri === 'string') { keep(r.dataUri); return }
+            // Nothing kept yet (an item saved before icons existed, or a first look): the host asks the site itself, once, and remembers a miss for 7 days.
+            if (typeof id !== 'string' || id === '') { keep(null); return }
+            iconQueue.current = iconQueue.current.then(async () => {
+              if (!alive.current) return
+              const f = await api('icon', { id })
+              if (!alive.current) return
+              if (f.ok === true && f.found === true) { const again = await get(); keep(again.ok === true && typeof again.dataUri === 'string' ? again.dataUri : null) } else keep(null)
+            }).catch(() => { keep(null) })
+          }, [caps.icons])
+          useEffect(() => { for (const e of entries) { const o = (e.origins && e.origins[0]) || e.origin; if (e.kind !== 'card' && e.kind !== 'secret' && o) wantIcon(o, e.id) } }, [entries, wantIcon])
+          // the caret goes back where the owner was typing once a number or an expiry has been regrouped
+          useEffect(() => { const w = caretWant.current; if (w === null) return; caretWant.current = null; try { const el = document.getElementById('kbvlt-f-' + w.id); if (el && document.activeElement === el) el.setSelectionRange(w.pos, w.pos) } catch (e) { /* no caret to move */ } })
+
+          // ── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          const keyed = (id, field) => id + '/' + field
+          const needConfirm = (field) => field === 'password' || field === 'value' || field === 'number' || field === 'cvv' || field === 'totp'
+          const reveal = (id, field, purpose, confirmed) => api('reveal', { id, field, purpose, confirm: confirmed === true })
+
+          const onEye = async (e, field) => {
+            const key = keyed(e.id, field)
+            if (shown[key] !== undefined) { hideKey(key); return }
+            if (needConfirm(field)) { setConfirm({ id: e.id, field, then: 'show' }); return }
+            const r = await reveal(e.id, field, 'show', false)
+            if (r.ok === true) { display(key, r.value); reloadActivity() } else sayText(say(r))
+          }
+          const onCopy = async (e, field) => {
+            if (needConfirm(field)) { setConfirm({ id: e.id, field, then: 'copy' }); return }
+            const r = await reveal(e.id, field, 'copy', false)
+            if (r.ok !== true) { sayText(say(r)); return }
+            if (await toClipboard(r.value)) { clearClipboardLater(navigator.clipboard, r.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } else say2('Copie impossible : sélectionne le texte à la main.', 'Copy failed: select the text by hand.')
+            reloadActivity()
+          }
+          const runConfirmed = async () => {
+            const c = confirm
+            if (c === null) return
+            setConfirm(null)
+            if (c.field === 'totp') {
+              const r = await api('totp', { id: c.id, confirm: true })
+              if (r.ok !== true) { if (r.error === 'not_implemented') { setCaps((x) => Object.assign({}, x, { totp: false })); say2('Les codes 2FA ne sont pas encore disponibles dans cette version.', '2FA codes are not available in this version yet.') } else sayText(say(r)); return }
+              if (c.then === 'copy') { if (await toClipboard(r.code)) { clearClipboardLater(navigator.clipboard, r.code); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } } else display(keyed(c.id, 'totp'), { code: r.code, expiresIn: r.expiresIn, at: Date.now(), until: Date.now() + Math.min(SHOW_MS, r.expiresIn * 1000) }, Math.min(SHOW_MS, r.expiresIn * 1000))
+              reloadActivity(); return
+            }
+            const r = await reveal(c.id, c.field, c.then === 'copy' ? 'copy' : 'show', true)
+            if (r.ok !== true) { sayText(say(r)); return }
+            if (c.then === 'copy') { if (await toClipboard(r.value)) { clearClipboardLater(navigator.clipboard, r.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } else say2('Copie impossible : sélectionne le texte à la main.', 'Copy failed: select the text by hand.') } else display(keyed(c.id, c.field), r.value)
+            reloadActivity()
+          }
+
+          const select = (id) => { setSel(id); setPane('detail'); setForm(null); setImp(null); if (filter === 'journal') setFilter('all') }
+          const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
+          const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
+
+          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const openEdit = async (e) => {
+            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
+            // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
+            const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
+            const got = await Promise.all(wanted.map((p) => reveal(e.id, p[0], 'view', false)))
+            if (!alive.current) return
+            const failed = got.filter((r) => r.ok !== true)[0]
+            if (failed !== undefined) { sayText(say(failed)); setForm(null); setPane('detail'); return }
+            const values = Object.assign({}, base)
+            wanted.forEach((p, i) => { values[p[1]] = got[i].value })
+            setForm((f) => (f === null || f.id !== e.id ? f : Object.assign({}, f, { values, loading: false })))
+            reloadActivity()
+          }
+          const setField = (k, v) => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { [k]: v }), dirty: Object.assign({}, f.dirty, { [k]: true }), err: Object.assign({}, f.err, { [k]: undefined }) }))
+          const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
+          const addOrigin = () => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { origins: (f.values.origins || ['']).concat(['']) }), dirty: Object.assign({}, f.dirty, { origins: true }) }))
+
+          const submit = async () => {
+            const f = form
+            if (f === null || f.busy || f.loading) return
+            const editing = f.id !== null
+            const E = validate(f.kind, f.values, editing)
+            if (Object.keys(E).length > 0) { setForm(Object.assign({}, f, { err: E })); return }
+            const v = f.values
+            const origins = (v.origins || []).map((o) => String(o).trim()).filter(Boolean)
+            let body
+            if (!editing) {
+              const secret = f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value })
+              if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } }
+              body = { kind: f.kind, name: v.name.trim(), secret }
+              if (f.kind === 'login' || f.kind === 'apikey') body.origins = origins
+              if (v.note !== '') body.note = v.note
+              if (f.kind === 'login' && v.totp.trim() !== '') body.totp = v.totp.trim()
+            } else {
+              body = { id: f.id }
+              const d = f.dirty
+              if (d.name) body.name = v.name.trim()
+              if (d.origins) body.origins = origins
+              if (d.note) body.note = v.note
+              if (f.kind === 'login' && d.totp) body.totp = v.totp.trim()
+              const secret = {}
+              if (f.kind === 'login') { if (d.user) secret.username = v.user.trim(); if (d.pw && v.pw !== '') secret.password = v.pw }
+              if (f.kind === 'card') {
+                if (d.holder) secret.holder = v.holder.trim(); if (d.number && v.number !== '') secret.number = v.number.replace(/[\s-]/g, ''); if (d.expiry) secret.expiry = v.expiry.trim()
+                const code = cleanCode(v.cvv)
+                if (v.removeCvv === true) { secret.cvv = null; secret.payMode = 'ask' } else if (d.cvv && code !== '') secret.cvv = code
+                if (v.removeCvv !== true && (d.payMode || d.autoLimit || d.currency || (d.cvv && code !== '' && v.payMode === 'auto'))) { secret.payMode = v.payMode === 'auto' ? 'auto' : 'ask'; if (v.payMode === 'auto') { secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } else secret.currency = null }
+              }
+              if (f.kind === 'apikey' || f.kind === 'secret') { if (d.value && v.value !== '') secret.value = v.value }
+              if (Object.keys(secret).length > 0) body.secret = secret
+              if (Object.keys(body).length === 1) { setForm(null); setPane('detail'); return }
+            }
+            setForm(Object.assign({}, f, { busy: true }))
+            const r = await api(editing ? 'update' : 'add', body)
+            if (!alive.current) return
+            if (r.ok !== true) {
+              setForm((cur) => (cur === null ? cur : Object.assign({}, cur, { busy: false, err: r.field ? { [r.field]: say(r) } : { _top: say(r) } })))
+              return
+            }
+            const id = r.entry && r.entry.id
+            setForm(null); setPane('detail'); setSel(id || null)
+            // A login or a key was saved: its site is asked for its icon (once, by the host) when the list comes back. The page asks again for this site even if it asked before.
+            const savedOrigin = origins.length > 0 ? readOrigin(origins[0]) : null
+            if (id && savedOrigin !== null && caps.icons !== false) { iconAsked.current[savedOrigin] = undefined; setIcons((m) => { if (m[savedOrigin] !== null) return m; const n = Object.assign({}, m); delete n[savedOrigin]; return n }) }
+            await load()
+            if (Array.isArray(r.warnings) && r.warnings.length > 0) say2('Enregistré, mais cette version du coffre ne garde ni les sites en plus ni la note.', 'Saved, but this version of the vault does not keep the extra sites or the note.')
+            else say2('Enregistré dans le coffre.', 'Saved to the vault.')
+            if (id && savedOrigin !== null && caps.icons !== false) wantIcon(savedOrigin, id) // the same answer the list's own look gets: kept icon, or the site is asked once
+          }
+
+          const doDelete = async () => {
+            const e = entries.filter((x) => x.id === sel)[0]
+            if (e === undefined) return
+            setBusy(true)
+            const r = await api('remove', { id: e.id })
+            setBusy(false)
+            if (r.ok !== true) { sayText(say(r)); return }
+            setDelAsk(false); setSel(null); await load(); say2('Supprimé.', 'Deleted.')
+          }
+
+          // ── import ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          const startImport = () => { setMenu(false); setSel(null); setForm(null); setImp({ fileName: '', format: undefined, preview: null, busy: false, error: '' }); setPane('import'); importText.current = null }
+          const previewImport = async (format) => {
+            if (importText.current === null) return
+            setImp((i) => Object.assign({}, i, { busy: true, error: '', format }))
+            const r = await api('import', Object.assign({ text: importText.current, dryRun: true }, format === undefined ? {} : { format }))
+            if (!alive.current) return
+            if (r.ok !== true) {
+              if (r.error === 'not_implemented') setCaps((c) => Object.assign({}, c, { importCsv: false }))
+              setImp((i) => Object.assign({}, i, { busy: false, preview: null, error: r.error === 'not_implemented' ? kt('L’import n’est pas encore disponible dans cette version.', 'Import is not available in this version yet.') : say(r) }))
+              return
+            }
+            setImp((i) => Object.assign({}, i, { busy: false, preview: r }))
+          }
+          const pickFile = async (file) => {
+            if (!file) return
+            if (file.size > 900 * 1024) { setImp((i) => Object.assign({}, i, { error: say({ error: 'too_large' }), preview: null })); return }
+            let text = ''
+            try { text = await file.text() } catch (e) { setImp((i) => Object.assign({}, i, { error: kt('Ce fichier n’a pas pu être lu.', 'This file could not be read.') })); return }
+            importText.current = text
+            setImp((i) => Object.assign({}, i, { fileName: file.name, preview: null, error: '' }))
+            await previewImport(imp ? imp.format : undefined)
+          }
+          const doImport = async () => {
+            if (importText.current === null || imp === null || imp.preview === null) return
+            setImp((i) => Object.assign({}, i, { busy: true, error: '' }))
+            const r = await api('import', Object.assign({ text: importText.current, dryRun: false }, imp.format === undefined ? {} : { format: imp.format }))
+            if (!alive.current) return
+            if (r.ok !== true) { setImp((i) => Object.assign({}, i, { busy: false, error: say(r) })); return }
+            importText.current = null
+            setImp(null); setPane('detail')
+            await load()
+            sayText(kt(r.added + ' élément' + (r.added > 1 ? 's' : '') + ' importé' + (r.added > 1 ? 's' : '') + '. Pense à supprimer le fichier CSV.', r.added + ' item' + (r.added === 1 ? '' : 's') + ' imported. Remember to delete the CSV file.'))
+          }
+
+          // ── kit, lock, unlock ───────────────────────────────────────────────────────────────────────────────────────────────────
+          // ── the assistant's own browser ────────────────────────────────────────────────────────────
+          const loadBrowser = useCallback(async () => { const r = await api('browser/status'); if (alive.current) setBr(r) }, [])
+          useEffect(() => {
+            if (pane !== 'browser') return undefined
+            loadBrowser()
+            const i = setInterval(loadBrowser, 4000)
+            return () => clearInterval(i)
+          }, [pane, loadBrowser])
+          const openBrowser = () => { setMenu(false); setSel(null); setForm(null); setImp(null); setBrForget(false); setPane('browser') }
+          /** One press of a button of the browser pane: one request, never repeated; the answer is a sentence on error, a line of thanks on success. */
+          const brAct = async (path, body, thanks) => {
+            if (busy) return null
+            setBusy(true)
+            const r = await api('browser/' + path, body || {})
+            if (!alive.current) return r
+            setBusy(false)
+            if (r.ok !== true) sayText(say(r))
+            else if (thanks) say2(thanks[0], thanks[1])
+            loadBrowser()
+            reloadActivity()
+            return r
+          }
+          const brOwnerOpen = async () => { const r = await brAct('owner-open', { url: brUrl.trim() }); if (r !== null && r.ok === true) setBrUrl('') }
+          const brOwnerSave = async () => {
+            const r = await brAct('owner-save', { name: brName.trim() })
+            if (r === null || r.ok !== true) return
+            if (r.saved === true) { setBrName(''); say2('Compte enregistré dans le coffre.', 'Login saved in the vault.'); load() } else sayText(kt('Ce compte est déjà dans le coffre.', 'This login is already in the vault.'))
+          }
+          const brOwnerDone = async () => { await brAct('owner-done', {}, ['L’assistant reprend la main. Tu restes connecté dans ce navigateur.', 'The assistant has the browser back. You stay signed in there.']) }
+          const brForgetNow = async () => { setBrForget(false); await brAct('forget', { confirm: true }, ['Les sessions du navigateur sont oubliées.', 'The browser’s sessions are forgotten.']) }
+          const openKit = () => { setMenu(false); setSel(null); setForm(null); setPane('kit'); setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }
+          const showKit = async () => {
+            setConfirm(null)
+            const r = await api('kit', { confirm: true })
+            if (r.ok !== true) { sayText(say(r)); return }
+            setKit({ value: r.kit, until: Date.now() + SHOW_MS })
+            clearTimeout(timers.current.kit); timers.current.kit = setTimeout(() => { if (alive.current) setKit(null) }, SHOW_MS)
+            reloadActivity()
+          }
+          const doLock = async () => { const r = await api('lock', {}); if (r.ok === true) { hideAll(); setSel(null); setPane('detail'); await load() } else sayText(say(r)) }
+          const doUnlock = async () => {
+            const input = passRef.current
+            const phrase = input ? input.value : ''
+            if (phrase.length < 10) { setLockErr(kt('Au moins 10 caractères.', 'At least 10 characters.')); return }
+            setBusy(true)
+            const r = await api('unlock', { passphrase: phrase })
+            setBusy(false)
+            if (input) input.value = ''
+            if (r.ok !== true) { setLockErr(say(r)); return }
+            setLockErr(''); await load()
+          }
+
+          // ── drawing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          const openDoc = () => { setHelp(false); setSel(null); setForm(null); setImp(null); setPane('doc') }
+          const helpTitle = () => {
+            const T = window.__KB_HELP__ && window.__KB_HELP__.Title
+            const action = { label: kt('Lire la documentation détaillée', 'Read the detailed documentation'), onClick: openDoc }
+            if (T) return pageHead({ as: 'h1', className: 'kbvlt-h1', title: kt('Coffre', 'Vault'), id: 'kybernos-vault', action })
+            return h('h1', { className: 'kbvlt-h1f', 'data-kb-pop': '1' }, svg('key', 'kbvlt-h1ico'), kt('Coffre', 'Vault'),
+              h('button', { type: 'button', className: 'kbvlt-i', 'data-kb': 'vault-help', 'aria-label': kt('Comment ça marche', 'How it works'), 'aria-expanded': help, onClick: () => setHelp(!help) }, 'i'),
+              help ? h('div', { className: 'kbvlt-pop', 'data-kb': 'vault-help-card' },
+                h('h3', null, kt('Comment le coffre protège tes secrets', 'How the vault protects your secrets')),
+                h('ol', null,
+                  h('li', null, h('b', null, kt('Chiffré avant d’être écrit.', 'Sealed before it is written.')), ' ', kt('Chaque valeur est scellée (AES-256) avec une clé qui reste sur cet ordinateur.', 'Every value is encrypted (AES-256) with a key that stays on this computer.')),
+                  h('li', null, h('b', null, kt('Aucune copie ailleurs.', 'No copy anywhere else.')), ' ', kt('La clé est dans le Trousseau du Mac, dans un fichier ou dérivée de ta phrase secrète : rien ne part chez Kybernos.', 'The key is in the Mac Keychain, in a file or derived from your passphrase: nothing goes to Kybernos.')),
+                  h('li', null, h('b', null, kt('L’assistant ne voit pas les valeurs.', 'The assistant does not see the values.')), ' ', kt('Il demande l’action, le coffre la fait : jamais un mot de passe ni un numéro de carte.', 'It asks for the action, the vault does it: never a password or a card number.')),
+                  h('li', null, h('b', null, kt('Un identifiant, un site.', 'One login, one site.')), ' ', kt('Il ne sert que sur son adresse exacte. Le code de sécurité d’une carte n’est gardé que si tu le demandes.', 'It only works on its exact address. A card’s security code is only kept if you ask for it.'))),
+                h('a', { role: 'button', tabIndex: 0, 'data-act': 'doc', onClick: action.onClick, onKeyDown: (ev) => { if (ev.key === 'Enter') action.onClick() } }, action.label + ' →')) : null)
+          }
+
+          const KeyBanner = () => {
+            const src = status && status.keySource
+            if (status !== null && status.available === false) return h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-banner' }, h(Badge, { tone: 'warn' }, kt('Indisponible', 'Unavailable')), h('span', { className: 'grow' }, h('b', null, kt('Le coffre n’a pas pu démarrer.', 'The vault could not start.')), ' ', say(status)), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'retry', onClick: () => { setStatus(null); load() } }, kt('Réessayer', 'Try again')))
+            if (src === 'keychain') return h('div', { className: 'kbvlt-banner', 'data-kb': 'vault-banner' }, h(Badge, { tone: 'ok' }, kt('Clé protégée', 'Key protected')), h('span', { className: 'grow' }, h('b', null, kt('La clé est dans le Trousseau de ce Mac.', 'The key is in this Mac’s Keychain.')), ' ', kt('Rien n’est copié chez Kybernos : sans la clé ni le kit de secours, le coffre est perdu.', 'Nothing is copied to Kybernos: without the key or the recovery kit, the vault is lost.')))
+            if (src === 'passphrase') return h('div', { className: 'kbvlt-banner', 'data-kb': 'vault-banner' }, h(Badge, { tone: 'ok' }, kt('Phrase secrète', 'Passphrase')), h('span', { className: 'grow' }, h('b', null, kt('La clé n’existe que dans la mémoire du coffre, quand il est ouvert.', 'The key only exists in the vault’s memory while it is open.')), ' ', kt('Rien n’est écrit sur le disque.', 'Nothing is written to disk.')), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'lock', onClick: doLock }, kt('Verrouiller', 'Lock')))
+            if (src === 'env') return h('div', { className: 'kbvlt-banner', 'data-kb': 'vault-banner' }, h(Badge, null, kt('Clé fournie', 'Key provided')), h('span', { className: 'grow' }, h('b', null, kt('La clé est fournie par l’environnement de ce serveur.', 'The key is given by this server’s environment.')), ' ', kt('Elle n’est pas écrite par Kybernos.', 'Kybernos does not write it anywhere.')))
+            return h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-banner' }, h(Badge, { tone: 'warn' }, kt('Protection limitée', 'Limited protection')), h('span', { className: 'grow' }, h('b', null, kt('La clé est dans un fichier de cet ordinateur.', 'The key is in a file on this computer.')), ' ', kt('Cela protège contre un disque volé ou un autre utilisateur, pas contre un programme qui tourne sous ton compte.', 'That protects against a stolen disk or another user, not against a program running as you.')))
+          }
+
+          const ConfirmBar = ({ onYes, onNo, danger, text, yes }) => h('div', { key: 'confirm', className: 'kbvlt-confirm', role: 'group', 'data-kb': 'vault-confirm' },
+            h('span', { className: 'grow' }, text),
+            h('button', { type: 'button', className: 'kbvlt-btn sm ' + (danger ? 'danger' : 'pri'), 'data-act': 'confirm', disabled: busy, onClick: onYes }, yes),
+            h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'cancel-confirm', onClick: onNo }, kt('Annuler', 'Cancel')))
+          const confirmText = () => kt('Confirme que c’est toi. Ce n’est pas Touch ID ni le mot de passe du Mac : seule ta session Kybernos est vérifiée, pour l’instant. C’est écrit dans le journal ; l’assistant ne voit pas cet écran.', 'Confirm it is you. This is not Touch ID or the Mac password: only your Kybernos session is checked, for now. It is written to the log; the assistant does not see this screen.')
+
+          /** A line of the item: a label, a value (masked until the eye), an eye and a copy button. `kind`: 'secret' (confirmation), 'plain' (a detail of the item), 'static' (already known: no button). */
+          const Row = ({ key: rowKey, e, field, label, masked, kind, mono }) => {
+            const key = keyed(e.id, field)
+            const v = shown[key]
+            const pending = confirm !== null && confirm.id === e.id && confirm.field === field
+            let body
+            if (field === 'totp') { const view = totpView(v === undefined ? null : v, Date.now()); body = view === null ? h('span', { className: 'kbvlt-mono' }, masked) : h('span', { className: 'kbvlt-mono', 'data-kb': 'vault-totp' }, view.text, ' ', h('span', { className: 'kbvlt-dsub' }, '· ' + kt('se renouvelle dans ', 'renews in ') + view.renews + ' s')) }
+            else body = v === undefined ? h('span', { className: 'kbvlt-mono' }, masked) : h('span', { className: mono ? 'kbvlt-mono' : '', 'data-kb': 'vault-shown' }, v === '' ? kt('Rien d’enregistré.', 'Nothing saved.') : (field === 'number' ? groupNumber(v) : v))
+            return h('div', { key: rowKey, className: 'kbvlt-frow' },
+              h('div', { className: 'kbvlt-f', 'data-kb': 'vault-field', 'data-field': field },
+                h('span', { className: 'kbvlt-fl' }, label),
+                h('span', { className: 'kbvlt-fv' }, body),
+                h('span', { className: 'kbvlt-fa' },
+                  h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'eye', 'data-field': field, 'aria-label': v === undefined ? kt('Afficher', 'Show') : kt('Masquer', 'Hide'), onClick: () => onEye(e, field) }, svg(v === undefined ? 'eye' : 'eyeoff')),
+                  kind === 'note' ? null : h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'copy', 'data-field': field, 'aria-label': kt('Copier', 'Copy'), onClick: () => onCopy(e, field) }, svg('copy')))),
+              pending ? ConfirmBar({ text: confirmText(), yes: kt('Confirmer', 'Confirm'), onYes: runConfirmed, onNo: () => setConfirm(null) }) : null)
+          }
+          const Static = ({ key, label, mute }, children) => h('div', { key, className: 'kbvlt-f' }, h('span', { className: 'kbvlt-fl' }, label), h('span', { className: 'kbvlt-fv', style: mute ? { color: 'var(--dsw-alias-label-secondary)' } : undefined }, children))
+
+          const ActivityList = ({ rows, withItem }) => {
+            if (rows.length === 0) return h('p', { className: 'kbvlt-hint' }, kt('Rien pour l’instant. Chaque usage par l’assistant, chaque affichage et chaque modification apparaîtront ici.', 'Nothing yet. Every use by the assistant, every reveal and every change will show here.'))
+            const nameOf = (id) => { const x = entries.filter((y) => y.id === id)[0]; return x ? x.name : '' }
+            return h('div', { className: 'kbvlt-act', 'data-kb': 'vault-activity' }, rows.map((r) => {
+              const d = describeActivity(r, nameOf)
+              return h('div', { className: 'kbvlt-act-row', key: r.id },
+                svg('key', 'kbvlt-ico'),
+                h('span', null, d.text, h('small', null, when(r.at) + (d.why !== '' ? ' · ' + d.why : ''))),
+                h(Badge, { tone: d.tag }, d.by))
+            }))
+          }
+
+          const Detail = () => {
+            const e = entries.filter((x) => x.id === sel)[0]
+            if (e === undefined) {
+              if (entries.length === 0) return h('div', { className: 'kbvlt-empty', 'data-kb': 'vault-empty' }, h('p', null, h('b', null, kt('Le coffre est vide.', 'The vault is empty.'))), h('p', null, kt('Ajoute un identifiant, une clé d’API, un secret ou une carte. Ils sont chiffrés sur cet ordinateur et l’assistant ne voit jamais leurs valeurs.', 'Add a login, an API key, a secret or a card. They are encrypted on this computer and the assistant never sees their values.')), h('div', { className: 'kbvlt-chips' }, KINDS.map((k) => h('button', { type: 'button', key: k, className: 'kbvlt-btn sm', 'data-act': 'new', 'data-v': k, onClick: () => newForm(k) }, kindLabel(k)))))
+              return h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Choisis un élément à gauche, ou ajoute-en un.', 'Pick an item on the left, or add one.')))
+            }
+            const origins = (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : []))
+            const mine = activity.filter((r) => r.itemId === e.id).slice(0, 12)
+            const rows = []
+            if (e.kind === 'login') {
+              rows.push(Row({ key: 'u', e, field: 'username', label: kt('Identifiant ou e-mail', 'Username or email'), masked: (e.hint || '') + '••••••', kind: 'plain' }))
+              rows.push(Row({ key: 'p', e, field: 'password', label: kt('Mot de passe', 'Password'), masked: '••••••••••', kind: 'secret', mono: true }))
+              if (e.hasTotp === true && caps.totp !== false) rows.push(Row({ key: 't', e, field: 'totp', label: kt('Code à 6 chiffres (2FA)', '6-digit code (2FA)'), masked: '••• •••', kind: 'secret', mono: true }))
+              rows.push(Static({ key: 'o', label: kt('Sites autorisés', 'Allowed sites') }, origins.map((o, i) => h('div', { key: i }, o))))
+            }
+            if (e.kind === 'apikey') { rows.push(Row({ key: 'v', e, field: 'value', label: kt('Clé', 'Key'), masked: '••••••••••••', kind: 'secret', mono: true })); rows.push(Static({ key: 'o', label: kt('Service autorisé', 'Allowed service') }, origins.length > 0 ? origins.map((o, i) => h('div', { key: i }, o)) : kt('Aucun site : elle ne sert nulle part.', 'No site: it cannot be used anywhere.'))) }
+            if (e.kind === 'secret') rows.push(Row({ key: 'v', e, field: 'value', label: kt('Valeur', 'Value'), masked: '••••••••••••', kind: 'secret', mono: true }))
+            if (e.kind === 'card') {
+              rows.push(e.holder ? Static({ key: 'h', label: kt('Titulaire', 'Holder') }, e.holder) : Row({ key: 'h', e, field: 'holder', label: kt('Titulaire', 'Holder'), masked: '••••••', kind: 'plain' }))
+              rows.push(Row({ key: 'n', e, field: 'number', label: kt('Numéro', 'Number'), masked: maskedNumber(e), kind: 'secret', mono: true }))
+              rows.push(e.expiry ? Static({ key: 'x', label: kt('Expire', 'Expires') }, e.expiry) : Row({ key: 'x', e, field: 'expiry', label: kt('Expire', 'Expires'), masked: '••/••', kind: 'plain' }))
+              rows.push(e.hasCvv === true
+                ? Row({ key: 'c', e, field: 'cvv', label: kt('Code de sécurité', 'Security code'), masked: '•••', kind: 'secret', mono: true })
+                : Static({ key: 'c', label: kt('Code de sécurité', 'Security code'), mute: true }, kt('Non enregistré : il te sera demandé à chaque paiement.', 'Not saved: you will be asked for it for each payment.')))
+              rows.push(Static({ key: 'm', label: kt('Paiement avec cette carte', 'Paying with this card'), mute: e.payMode !== 'auto' }, e.payMode === 'auto'
+                ? kt('Automatique, jusqu’à ' + limitText(e.autoLimit) + (e.currency ? ' ' + e.currency : '') + ' par paiement' + (e.currency ? '' : ' (devise non indiquée : je te demande toujours)') + '. Au-dessus, la demande d’approbation s’affiche.', 'Automatic, up to ' + limitText(e.autoLimit) + (e.currency ? ' ' + e.currency : '') + ' per payment' + (e.currency ? '' : ' (no currency set: I always ask)') + '. Above that, the approval request shows.')
+                : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
+            }
+            rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
+            const b = brandOfEntry(e)
+            return h(React.Fragment, null,
+              narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')) : null,
+              h('div', { className: 'kbvlt-dhead' }, h(Tile, { entry: e, big: true, icons }), h('div', { style: { flex: 1, minWidth: 0 } }, h('h2', { className: 'kbvlt-dtitle', 'data-kb': 'vault-title' }, e.name), h('span', { className: 'kbvlt-dsub' }, kindLabel(e.kind) + (origins[0] ? ' · ' + hostOf(origins[0]) : (e.kind === 'card' && b ? ' · ' + b.name : '')))), h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'edit', onClick: () => openEdit(e) }, kt('Modifier', 'Edit'))),
+              e.status === 'cannot_be_opened' ? h('div', { className: 'kbvlt-banner warn' }, h(Badge, { tone: 'bad' }, kt('Fermé', 'Locked out')), h('span', { className: 'grow' }, kt('Cet élément ne s’ouvre pas avec la clé actuelle.', 'This item cannot be opened with the current key.'))) : null,
+              h('div', { className: 'kbvlt-fcard' }, rows),
+              h('div', null, h('p', { className: 'kbvlt-gt', style: { marginInline: 0 } }, kt('Activité de cet élément', 'Activity of this item')), ActivityList({ rows: mine, withItem: false })),
+              delAsk
+                ? ConfirmBar({ danger: true, text: kt('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.'), yes: kt('Supprimer', 'Delete'), onYes: doDelete, onNo: () => setDelAsk(false) })
+                : h('button', { type: 'button', className: 'kbvlt-link-danger', 'data-act': 'del', onClick: () => setDelAsk(true) }, kt('Supprimer', 'Delete') + ' ' + kindLabel(e.kind).toLowerCase()))
+          }
+
+          const FF = ({ key, id, label, value, onChange, type, ph, after, gen, toggle, inputmode, autoFocus, maxlength, hint }) => {
+            const err = form.err[id]
+            return h('div', { key, className: 'kbvlt-ff' + (err ? ' bad' : '') },
+              h('label', { htmlFor: 'kbvlt-f-' + id }, label),
+              h('div', { className: 'row' },
+                h('input', { id: 'kbvlt-f-' + id, 'data-kb': 'vault-in-' + id, type: type || 'text', value: value || '', placeholder: ph || '', autoComplete: 'off', spellCheck: false, inputMode: inputmode, 'data-1p-ignore': 'true', onChange: (ev) => onChange(ev.target.value, ev), autoFocus: autoFocus === true, maxLength: maxlength }),
+                after || null,
+                toggle ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'toggle-pw', 'aria-label': form.pwVisible ? kt('Masquer', 'Hide') : kt('Afficher', 'Show'), onClick: () => setForm(Object.assign({}, form, { pwVisible: !form.pwVisible })) }, svg(form.pwVisible ? 'eyeoff' : 'eye')) : null,
+                gen ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'gen', 'aria-label': kt('Générer un mot de passe', 'Generate a password'), onClick: () => { const p = genPassword(); setForm(Object.assign({}, form, { values: Object.assign({}, form.values, { pw: p }), dirty: Object.assign({}, form.dirty, { pw: true }), pwVisible: true, err: Object.assign({}, form.err, { pw: undefined }) })) } }, svg('gen')) : null),
+              err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : (hint ? h('p', { className: 'kbvlt-hint' }, hint) : null))
+          }
+
+          /** A keystroke in the number or the expiry: regroup it and remember where the caret goes (an effect puts it back once React has drawn the new text). */
+          const typeFormatted = (id, reformat) => (value, ev) => {
+            const el = ev && ev.target
+            const prev = form && form.values && form.values[id]
+            const r = reformat(value, el && typeof el.selectionStart === 'number' ? el.selectionStart : null, prev, ev && ev.nativeEvent ? ev.nativeEvent.inputType : '')
+            caretWant.current = { id, pos: r.caret }
+            setField(id, r.text)
+          }
+
+          const Form = () => {
+            const k = form.kind
+            const v = form.values
+            const editing = form.id !== null
+            const origins = v.origins && v.origins.length ? v.origins : ['']
+            const liveOrigin = (o) => {
+              const n = readOrigin(o)
+              if (n === null) return null
+              const uri = icons[n]
+              return h('span', { className: 'kbvlt-live', 'data-kb': 'vault-live-origin' }, typeof uri === 'string' ? h(Tile, { entry: { kind: 'login' }, icons, origin: n }) : h('span', { className: 'kbvlt-ico' }, svg('globe')), typeof uri === 'string' ? kt('Icône trouvée', 'Icon found') : kt('L’icône est demandée au site à l’enregistrement', 'The icon is asked from the site when you save'))
+            }
+            const originRows = origins.map((o, i) => FF({ key: 'o' + i, id: 'origin' + i, label: i === 0 ? kt('Sites autorisés (adresse exacte, sans le chemin)', 'Allowed sites (exact address, no path)') : kt('Autre site autorisé', 'Another allowed site'), value: o, onChange: (x) => setOrigin(i, x), ph: 'https://', after: liveOrigin(o) }))
+            const addSite = origins.length < 3 ? h('div', { className: 'kbvlt-ff' }, h('button', { type: 'button', className: 'kbvlt-btn sm', style: { alignSelf: 'flex-start' }, 'data-act': 'add-origin', onClick: addOrigin }, svg('plus'), ' ' + kt('Ajouter un site', 'Add a site'))) : null
+            const keep = editing ? kt('Laisse vide pour garder l’actuel', 'Leave empty to keep the current one') : ''
+            let body = null
+            if (k === 'login') body = h(React.Fragment, null,
+              h('div', { className: 'kbvlt-fcard' },
+                FF({ id: 'user', label: kt('Identifiant ou e-mail', 'Email or username'), value: v.user, onChange: (x) => setField('user', x), ph: kt('Entre l’identifiant', 'Enter email or username') }),
+                FF({ id: 'pw', label: kt('Mot de passe', 'Password'), value: v.pw, onChange: (x) => setField('pw', x), type: form.pwVisible ? 'text' : 'password', gen: true, toggle: true, ph: editing ? keep : kt('Entre le mot de passe', 'Enter password') }),
+                FF({ id: 'totp', label: kt('Clé secrète 2FA (TOTP, facultatif)', '2FA secret key (TOTP, optional)'), value: v.totp, onChange: (x) => setField('totp', x), type: 'password', ph: editing && form.hasTotp ? kt('Une clé est enregistrée : laisse vide pour la garder', 'A key is saved: leave empty to keep it') : kt('Colle la clé de l’application d’authentification', 'Paste the authenticator key') })),
+              h('div', { className: 'kbvlt-fcard' }, originRows, addSite),
+              h('p', { className: 'kbvlt-hint' }, kt('Cet identifiant ne servira que sur ces sites : un autre sous-domaine, un autre port, ou http au lieu de https, sont refusés.', 'This login only works on these sites: another subdomain, another port, or http instead of https, is refused.')))
+            if (k === 'apikey') body = h(React.Fragment, null, h('div', { className: 'kbvlt-fcard' }, FF({ id: 'value', label: kt('Clé', 'Key'), value: v.value, onChange: (x) => setField('value', x), type: form.pwVisible ? 'text' : 'password', toggle: true, ph: editing ? keep : 'sk_…' })), h('div', { className: 'kbvlt-fcard' }, originRows, addSite))
+            if (k === 'secret') body = h('div', { className: 'kbvlt-fcard' }, FF({ id: 'value', label: kt('Valeur', 'Value'), value: v.value, onChange: (x) => setField('value', x), type: form.pwVisible ? 'text' : 'password', toggle: true, ph: editing ? keep : '' }))
+            if (k === 'card') {
+              const live = brandOfNumber(v.number)
+              const savedRow = editing ? entries.filter((x) => x.id === form.id)[0] : undefined
+              const keepCode = editing && v.hasCvv === true && v.removeCvv !== true
+              const hasCode = cleanCode(v.cvv) !== '' || keepCode
+              const mode = hasCode ? v.payMode : 'ask'
+              body = h(React.Fragment, null,
+                h('div', { className: 'kbvlt-fcard' },
+                  FF({ id: 'holder', label: kt('Titulaire', 'Holder'), value: v.holder, onChange: (x) => setField('holder', x) }),
+                  FF({ id: 'number', label: kt('Numéro', 'Number'), value: v.number, onChange: typeFormatted('number', reformatNumber), ph: editing ? kt('•••• ' + last4Of(savedRow) + ' : laisse vide pour le garder', '•••• ' + last4Of(savedRow) + ': leave empty to keep it') : '4242 4242 4242 4242', inputmode: 'numeric', after: live ? h('span', { className: 'kbvlt-live', 'data-kb': 'vault-live-brand' }, h('span', { className: 'kbvlt-ico brand' }, h(BrandMark, { brand: live })), live.name) : null }),
+                  FF({ id: 'expiry', label: kt('Expire (MM/AA)', 'Expires (MM/YY)'), value: v.expiry, onChange: typeFormatted('expiry', reformatExpiry), ph: '08/29', inputmode: 'numeric' }),
+                  FF({ id: 'cvv', label: kt('Code de sécurité (CVV, facultatif)', 'Security code (CVV, optional)'), value: v.cvv, onChange: (x) => { setField('cvv', cleanCode(x)) }, type: form.pwVisible ? 'text' : 'password', toggle: true, inputmode: 'numeric', maxlength: 4,
+                    ph: keepCode ? kt('Un code est enregistré : laisse vide pour le garder', 'A code is saved: leave empty to keep it') : (editing && v.hasCvv && v.removeCvv ? kt('Le code enregistré sera supprimé', 'The saved code will be removed') : '123'),
+                    after: editing && v.hasCvv === true ? h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'toggle-cvv', onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, form.values, { removeCvv: !v.removeCvv, payMode: !v.removeCvv ? 'ask' : v.payMode, cvv: '' }), dirty: Object.assign({}, form.dirty, { cvv: true, payMode: true }) })) }, v.removeCvv ? kt('Garder le code', 'Keep the code') : kt('Supprimer le code', 'Remove the code')) : null })),
+                hasCode
+                  ? h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-cvv-banner' }, h(Badge, { tone: 'warn' }, kt('Code enregistré', 'Code saved')), h('span', { className: 'grow' }, h('b', null, kt('Le code sera gardé à côté du numéro.', 'The code will be kept next to the number.')), ' ', kt('Il est chiffré comme lui, mais quiconque ouvre ce coffre obtient les deux : c’est pourquoi c’est facultatif. L’assistant ne le voit jamais.', 'It is encrypted like the number, but anyone who gets into this vault gets both: that is why it is optional. The assistant never sees it.')))
+                  : h('div', { className: 'kbvlt-banner', 'data-kb': 'vault-cvv-banner' }, h(Badge, null, kt('Pas de code', 'No code')), h('span', { className: 'grow' }, h('b', null, kt('Le code de sécurité (CVV) n’est pas enregistré.', 'The security code (CVV) is not saved.')), ' ', kt('Il te sera demandé à chaque paiement, dans la conversation, dans un champ que l’assistant ne voit pas. Tu peux aussi l’enregistrer ci-dessus pour ne plus le taper.', 'It will be asked for each payment, in the conversation, in a field the assistant cannot see. You can also save it above so you never type it again.'))),
+                h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-paymode' },
+                  h('div', { className: 'kbvlt-ff' + (form.err.payMode ? ' bad' : '') },
+                    h('label', null, kt('Quand l’assistant paie avec cette carte', 'When the assistant pays with this card')),
+                    h('div', { className: 'kbvlt-chips', role: 'group' },
+                      h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'ask', 'aria-pressed': mode !== 'auto', onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'ask' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined, autoLimit: undefined }) })) }, kt('Me demander à chaque fois', 'Ask me each time')),
+                      h('button', { type: 'button', className: 'kbvlt-chip', 'data-act': 'pay-mode', 'data-v': 'auto', 'aria-pressed': mode === 'auto', disabled: !hasCode, onClick: () => setForm(Object.assign({}, form, { values: Object.assign({}, v, { payMode: 'auto' }), dirty: Object.assign({}, form.dirty, { payMode: true }), err: Object.assign({}, form.err, { payMode: undefined }) })) }, kt('Automatique', 'Automatic'))),
+                    form.err.payMode ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.payMode) : h('p', { className: 'kbvlt-hint' }, hasCode ? kt('« Me demander » affiche une demande d’approbation à chaque paiement : c’est le réglage par défaut.', '“Ask me” shows an approval request for each payment: this is the default.') : kt('Le paiement automatique n’est possible qu’avec le code enregistré.', 'Automatic payment is only possible with the code saved.'))),
+                  mode === 'auto' ? FF({ id: 'autoLimit', label: kt('Montant maximum par paiement', 'Largest amount per payment'), value: v.autoLimit, onChange: (x) => setField('autoLimit', x), inputmode: 'decimal', ph: '50', hint: kt('Un nombre, dans la devise de la carte (par exemple 50). C’est ton garde-fou : au-dessus de ce montant, la demande d’approbation s’affiche quand même.', 'A plain number, in the card’s own currency (for example 50). This is your safeguard: above this amount, the approval request still shows.') }) : null,
+                  mode === 'auto' ? FF({ id: 'currency', label: kt('Devise de la carte', 'Card’s currency'), value: v.currency, onChange: (x) => setField('currency', String(x).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()), ph: 'EUR', maxlength: 3, hint: kt('Trois lettres, comme EUR ou USD. Un montant dans une autre devise demande toujours ton approbation.', 'Three letters, like EUR or USD. An amount in another currency always asks for your approval.') }) : null),
+                editing ? h('p', { className: 'kbvlt-hint' }, kt('Modifier la carte change sa version : toute demande de paiement en attente est annulée.', 'Editing the card changes its version: any payment request that is waiting is cancelled.')) : null)
+            }
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-form-top' },
+                h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'),
+                h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, (editing ? kt('Modifier', 'Edit') : kt('Nouveau', 'New')) + ' · ' + kindLabel(k).toLowerCase()),
+                h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'save', disabled: form.busy || form.loading, onClick: submit }, form.loading ? kt('Chargement…', 'Loading…') : (editing ? kt('Enregistrer', 'Save') : kt('Créer', 'Create')))),
+              form.err._top ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-form-error' }, form.err._top) : null,
+              h('div', { className: 'kbvlt-titlebox' + (form.err.name ? ' bad' : '') }, h('label', { htmlFor: 'kbvlt-f-name' }, kt('Titre', 'Title')), h('input', { id: 'kbvlt-f-name', 'data-kb': 'vault-in-name', value: v.name, placeholder: kt('Sans titre', 'Untitled'), autoComplete: 'off', autoFocus: !editing, onChange: (ev) => setField('name', ev.target.value) }), form.err.name ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.name) : null),
+              body,
+              h('div', { className: 'kbvlt-fcard' }, FF({ id: 'note', label: 'Note', value: v.note, onChange: (x) => setField('note', x), ph: kt('Ajouter une note', 'Add note') })))
+          }
+
+          const ImportPane = () => {
+            const i = imp
+            const fmts = [[undefined, kt('Détecter', 'Detect')], ['chrome', 'Chrome'], ['1password', '1Password'], ['bitwarden', 'Bitwarden']]
+            const p = i.preview
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-form-top' }, h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'), h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, kt('Importer depuis un gestionnaire de mots de passe', 'Import from a password manager'))),
+              h('p', { className: 'kbvlt-hint' }, kt('Chrome, 1Password ou Bitwarden : exporte en CSV, puis choisis le fichier. Les éléments archivés sont ignorés ; les clés d’authentification sont reprises quand elles y sont.', 'Chrome, 1Password or Bitwarden: export as CSV, then pick the file. Archived items are skipped; authenticator keys are taken when present.')),
+              h('div', { className: 'kbvlt-chips' }, fmts.map((f) => h('button', { type: 'button', key: String(f[0]), className: 'kbvlt-chip', 'aria-pressed': i.format === f[0], 'data-act': 'format', 'data-v': String(f[0]), disabled: i.busy, onClick: () => previewImport(f[0]) }, f[1]))),
+              h('div', null, h('input', { type: 'file', accept: '.csv,text/csv', 'data-kb': 'vault-file', style: { display: 'none' }, id: 'kbvlt-file', onChange: (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; pickFile(f) } }),
+                h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'pick', disabled: i.busy || caps.importCsv === false, onClick: () => { const n = document.getElementById('kbvlt-file'); if (n) n.click() } }, caps.importCsv === false ? kt('Import indisponible dans cette version', 'Import is not available in this version') : (i.fileName === '' ? kt('Choisir un fichier CSV', 'Pick a CSV file') : kt('Choisir un autre fichier', 'Pick another file')))),
+              i.error ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-import-error' }, i.error) : null,
+              p ? h('div', { className: 'kbvlt-secret', 'data-kb': 'vault-import-preview' }, h('span', null, i.fileName), h(Badge, { tone: 'ok' }, p.items.length + ' ' + kt('éléments lus', 'items read')), p.skipped.length > 0 ? h(Badge, null, p.skipped.length + ' ' + kt('ignoré(s)', 'skipped')) : null, p.format ? h(Badge, null, p.format) : null) : null,
+              p && p.skipped.length > 0 ? h('p', { className: 'kbvlt-hint' }, p.skipped.slice(0, 5).map((s) => kt('Ligne ', 'Line ') + s.line + ' : ' + s.why).join(' · ')) : null,
+              p ? h('div', { className: 'kbvlt-banner warn' }, h(Badge, { tone: 'warn' }, kt('Après l’import', 'After the import')), h('span', { className: 'grow' }, h('b', null, kt('Supprime le fichier CSV', 'Delete the CSV file')), ' ', kt('et vide la corbeille : il contient tes mots de passe en clair.', 'and empty the trash: it holds your passwords in clear text.'))) : null,
+              h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'close-form', onClick: back }, kt('Annuler', 'Cancel')), h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'do-import', disabled: !p || p.items.length === 0 || i.busy, onClick: doImport }, p ? kt('Importer ' + p.items.length + ' élément' + (p.items.length > 1 ? 's' : ''), 'Import ' + p.items.length + ' item' + (p.items.length === 1 ? '' : 's')) : kt('Importer', 'Import'))))
+          }
+
+          const KitPane = () => {
+            const view = kit === null ? null : Math.max(0, Math.ceil((kit.until - Date.now()) / 1000))
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-form-top' }, h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'), h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, kt('Kit de secours', 'Recovery kit'))),
+              h('p', { className: 'kbvlt-hint' }, kt('Ce code est la clé du coffre : il le rouvre si tu perds la clé de cet ordinateur. Écris-le sur papier et garde-le ailleurs que sur cet ordinateur. Il ne s’affiche que 10 secondes, et c’est écrit dans le journal.', 'This code is the vault’s key: it reopens the vault if you lose this computer’s key. Write it on paper and keep it away from this computer. It only shows for 10 seconds, and it is written to the log.')),
+              confirm !== null && confirm.field === 'kit' ? ConfirmBar({ text: confirmText(), yes: kt('Confirmer', 'Confirm'), onYes: showKit, onNo: () => setConfirm(null) }) : null,
+              kit !== null ? h('div', { className: 'kbvlt-secret', 'data-kb': 'vault-kit' }, h('span', { className: 'kbvlt-mono' }, kit.value), h('span', { className: 'kbvlt-dsub' }, kt('masqué dans ', 'hidden in ') + view + ' s'), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'copy-kit', onClick: async () => { if (await toClipboard(kit.value)) { clearClipboardLater(navigator.clipboard, kit.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } } }, kt('Copier', 'Copy'))) : null,
+              kit === null && confirm === null ? h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit-again', onClick: () => setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }, kt('Afficher à nouveau', 'Show again')), h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'close-form', onClick: back }, kt('C’est noté', 'I wrote it down'))) : null,
+              h('p', { className: 'kbvlt-hint' }, kt('Retrouver un coffre avec ce kit n’est pas encore un bouton de cette page : le kit est la clé elle-même, et la documentation dit comment l’utiliser.', 'Reopening a vault with this kit is not a button of this page yet: the kit is the key itself, and the documentation says how to use it.')))
+          }
+
+          const BrowserPane = () => {
+            const ok = br !== null && br.ok === true
+            const b = ok ? br.browser : null
+            const use = ok ? br.browserUse : null
+            const running = b !== null && b.state === 'running'
+            const ownerOn = b !== null && b.ownerWindow === true
+            const noChrome = b !== null && b.chromeFound === false
+            const state = !ok ? kt('Indisponible', 'Unavailable') : running ? kt('Ouvert', 'Open') : noChrome ? kt('Chrome introuvable', 'Chrome not found') : kt('Fermé', 'Closed')
+            const tone = running ? 'ok' : (!ok || noChrome ? 'warn' : '')
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-form-top' }, h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'), h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, kt('Navigateur de l’assistant', 'The assistant’s browser'))),
+              h('div', { className: 'kbvlt-doc', 'data-kb': 'vault-browser' },
+                h('h2', { className: 'kbvlt-dtitle' }, kt('Navigateur de l’assistant', 'The assistant’s browser'), ' ', h(Badge, { tone }, state)),
+                h('p', null, kt('Un Chrome à part, qui n’est pas le tien : l’assistant s’y connecte à tes sites avec les identifiants du coffre, sans jamais voir un mot de passe. Il ne voit jamais non plus ce que tu tapes dans sa fenêtre.', 'A Chrome of its own, not yours: the assistant signs in to your sites there with the vault’s logins, without ever seeing a password. It never sees what you type in its window either.')),
+                !ok ? h('p', { className: 'kbvlt-err', role: 'alert' }, say(br || { error: 'network' })) : null,
+                noChrome ? h('p', { className: 'kbvlt-hint' }, kt('Installe Google Chrome sur cet ordinateur : le coffre n’en télécharge pas.', 'Install Google Chrome on this computer: the vault does not download one.')) : null,
+                h('h3', null, kt('1. Laisser l’assistant s’en servir', '1. Let the assistant use it')),
+                h('p', null, use !== null && use.on === true ? kt('Les outils navigateur de l’assistant sont branchés sur ce navigateur.', 'The assistant’s browser tools are plugged into this browser.')
+                  : kt('Éteint. Il s’allume tout seul quand l’assistant doit se connecter quelque part (et tu es prévenu avant), ou ici.', 'Off. It switches on by itself when the assistant has to sign in somewhere (you are asked first), or here.')),
+                use !== null && use.installed === false ? h('p', { className: 'kbvlt-hint' }, kt('Les outils navigateur ne sont pas installés : Réglages › Outils.', 'The browser tools are not installed: Settings › Tools.')) : null,
+                h('div', { className: 'kbvlt-foot', style: { justifyContent: 'flex-start' } },
+                  use !== null && use.on === true
+                    ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser-disconnect', disabled: busy, onClick: () => brAct('disconnect', {}, ['Outils navigateur éteints.', 'Browser tools switched off.']) }, kt('Éteindre', 'Switch off'))
+                    : h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-connect', disabled: busy || noChrome || !ok || (use !== null && use.installed === false), onClick: () => brAct('connect', {}, ['Outils navigateur allumés.', 'Browser tools switched on.']) }, kt('Allumer', 'Switch on'))),
+                h('h3', null, kt('2. Me connecter moi-même', '2. Sign in myself')),
+                ownerOn
+                  ? h('div', { 'data-kb': 'vault-owner' },
+                    h('p', null, kt('Une fenêtre est ouverte : saisis ton identifiant et ton mot de passe dedans. L’assistant attend et ne voit rien. Quand c’est fait, tu peux enregistrer ce compte dans le coffre, puis rendre la main.', 'A window is open: type your user name and password in it. The assistant waits and sees nothing. When it is done you can save this login in the vault, then hand the browser back.')),
+                    h('div', { className: 'kbvlt-ff' }, h('label', { htmlFor: 'kbvlt-brname' }, kt('Nom du compte à enregistrer', 'Name for the saved login')), h('div', { className: 'row' }, h('input', { id: 'kbvlt-brname', 'data-kb': 'vault-browser-name', value: brName, maxLength: 80, placeholder: kt('ex. Boutique', 'e.g. Shop'), onChange: (ev) => setBrName(ev.target.value) }))),
+                    h('div', { className: 'kbvlt-foot' },
+                      h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser-save', disabled: busy || brName.trim() === '', onClick: brOwnerSave }, kt('Enregistrer ce compte', 'Save this login')),
+                      h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-done', disabled: busy, onClick: brOwnerDone }, kt('J’ai terminé', 'I’m done'))),
+                    h('p', { className: 'kbvlt-hint' }, kt('Sans « J’ai terminé », l’assistant est remis en route tout seul après 15 minutes.', 'Without “I’m done”, the assistant is let back in by itself after 15 minutes.')))
+                  : h('div', null,
+                    h('p', null, kt('Pour un site que l’assistant ne sait pas remplir (un code, une vérification) : une fenêtre s’ouvre sur la page, tu te connectes, et tu restes connecté ensuite.', 'For a site the assistant cannot fill in (a code, a check): a window opens on the page, you sign in, and you stay signed in afterwards.')),
+                    h('div', { className: 'kbvlt-ff' }, h('label', { htmlFor: 'kbvlt-brurl' }, kt('Adresse de la page de connexion', 'Address of the sign-in page')), h('div', { className: 'row' }, h('input', { id: 'kbvlt-brurl', 'data-kb': 'vault-browser-url', value: brUrl, placeholder: 'https://', autoComplete: 'off', spellCheck: false, onChange: (ev) => setBrUrl(ev.target.value), onKeyDown: (ev) => { if (ev.key === 'Enter' && brUrl.trim() !== '') brOwnerOpen() } }))),
+                    h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'browser-owner-open', disabled: busy || brUrl.trim() === '' || noChrome || !ok, onClick: brOwnerOpen }, kt('Ouvrir la fenêtre', 'Open the window')))),
+                h('h3', null, kt('3. Oublier les sessions', '3. Forget the sessions')),
+                h('p', null, kt('Les connexions faites dans ce navigateur y restent, même quand tu fermes Kybernos, sauf celles que le site n’a pas voulu garder au-delà de la visite : elles disparaissent quand le navigateur redémarre, et l’assistant doit se reconnecter.', 'The sign-ins made in this browser stay there, even when you close Kybernos, except those the site did not want kept beyond the visit: they go when the browser restarts, and the assistant has to sign in again.')),
+                brForget
+                  ? ConfirmBar({ danger: true, text: kt('Fermer ce navigateur et effacer toutes ses connexions ? C’est écrit dans le journal.', 'Close this browser and erase all its sign-ins? It is written in the journal.'), yes: kt('Oublier', 'Forget'), onYes: brForgetNow, onNo: () => setBrForget(false) })
+                  : h('div', { className: 'kbvlt-foot', style: { justifyContent: 'flex-start' } }, h('button', { type: 'button', className: 'kbvlt-btn danger', 'data-act': 'browser-forget', disabled: busy || !ok || b.profile !== true, onClick: () => setBrForget(true) }, kt('Oublier les sessions du navigateur', 'Forget the browser’s sessions'))),
+                h('h3', null, kt('Les limites, dites franchement', 'The limits, stated plainly')),
+                h('p', { className: 'kbvlt-hint' }, kt('Un programme lancé sous ton compte sur cet ordinateur peut lire les fichiers de ce navigateur, comme ceux du coffre. Une connexion qui demande les scripts de la page (sans formulaire) est refusée : connecte-toi toi-même. Les cookies que le site laisse lisibles par ses scripts peuvent être lus par les outils navigateur de l’assistant. Les sites de ton propre ordinateur (localhost, réseau local) lui sont fermés.', 'A program running under your account on this computer can read this browser’s files, as it can the vault’s. A sign-in that needs the page’s own scripts (no form) is refused: sign in yourself. Cookies the site leaves readable by its scripts can be read by the assistant’s browser tools. The sites of your own computer (localhost, local network) are closed to it.')))
+            )
+          }
+
+          const DocPane = () => {
+            const tr = (a, b) => h('tr', null, h('td', null, a), h('td', null, b))
+            return h(React.Fragment, null,
+              h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', style: { display: 'inline-flex', alignSelf: 'flex-start' }, 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')),
+              h('div', { className: 'kbvlt-doc', 'data-kb': 'vault-doc' },
+                h('h2', { className: 'kbvlt-dtitle' }, kt('Comment le coffre protège tes secrets', 'How the vault protects your secrets')),
+                h('h3', null, kt('1. Le chiffrement', '1. Encryption')),
+                h('p', null, kt('Chaque identifiant, clé ou carte est chiffré en AES-256-GCM avant d’être écrit sur le disque. La valeur est liée à son élément : copier un texte chiffré ailleurs dans le coffre ne l’ouvre pas. Un contrôle de clé vérifie la clé à l’ouverture : une mauvaise clé n’ouvre rien et ne modifie rien.', 'Every login, key or card is encrypted with AES-256-GCM before it is written to disk. The value is bound to its item: copying an encrypted text elsewhere in the vault does not open it. A key check runs on opening: a wrong key opens nothing and changes nothing.')),
+                h('h3', null, kt('2. Où est la clé', '2. Where the key is')),
+                h('table', null, h('tbody', null,
+                  tr(kt('Mac', 'Mac'), kt('Dans le Trousseau, par un petit programme de Kybernos, jamais par la commande security que tout programme de ton compte peut appeler.', 'In the Keychain, through a small Kybernos program, never through the security command that any program of your account can call.')),
+                  tr(kt('Phrase secrète', 'Passphrase'), kt('Dérivée de ta phrase, gardée en mémoire seulement, effacée au verrouillage. Rien sur le disque.', 'Derived from your phrase, kept in memory only, wiped when locked. Nothing on disk.')),
+                  tr(kt('Fichier', 'File'), kt('Protège d’un disque volé ou d’un autre utilisateur, pas d’un programme qui tourne sous ton compte. Le coffre te le dit.', 'Protects against a stolen disk or another user, not against a program running as you. The vault tells you so.')))),
+                h('h3', null, kt('3. Ce que voit l’assistant', '3. What the assistant sees')),
+                h('p', null, kt('Jamais une valeur. Un processus à part (Hands) tient la clé et fait l’action ; ce que l’assistant lit en retour est masqué. L’assistant peut lister les noms et les sites, et se servir d’un identifiant ou d’une clé dans une requête ou une commande, sur le site exact enregistré. Se connecter à une page web et payer ne sont pas encore construits.', 'Never a value. A separate process (Hands) holds the key and does the action; what the assistant reads back is masked. The assistant can list names and sites, and use a login or a key in a request or a command, on the exact site saved. Signing in on a web page and paying are not built yet.')),
+                h('h3', null, kt('4. Ce qui sort de l’ordinateur', '4. What leaves the computer')),
+                h('p', null, kt('Rien du coffre. Pas de copie chez Kybernos, pas de synchronisation. L’icône d’un site est demandée au site lui-même, une fois, sans aucun identifiant, et gardée ici : aucun service tiers ne sait quels comptes tu as.', 'Nothing from the vault. No copy at Kybernos, no sync. A site’s icon is asked from the site itself, once, with no credential, and kept here: no third-party service learns which accounts you have.')),
+                h('h3', null, kt('5. Les limites, dites franchement', '5. The limits, stated plainly')),
+                h('p', null, kt('Afficher ou copier un secret demande un clic de confirmation et ta session Kybernos : pas Touch ID ni le mot de passe du Mac, pas encore. Une carte enregistrée ne permet pas à la banque de plafonner un paiement ; le plafond du paiement automatique est le tien, pas celui de la banque. Le code de sécurité est facultatif : enregistré, il est chiffré à côté du numéro, et un coffre volé et ouvert donne les deux. Si tu perds la clé et le kit de secours, le coffre est perdu. Un programme malveillant qui tourne déjà sous ton compte reste un risque : c’est pourquoi la phrase secrète existe.', 'Showing or copying a secret needs a confirmation click and your Kybernos session: not Touch ID or the Mac password, not yet. A stored card does not let the bank cap a payment; the automatic-payment limit is yours, not the bank’s. The security code is optional: saved, it is encrypted next to the number, and a stolen and opened vault gives both. If you lose the key and the recovery kit, the vault is lost. A malicious program already running as you remains a risk: that is why the passphrase exists.')),
+                h('p', { className: 'kbvlt-note' }, kt('La version complète de ce texte est le fichier docs/vault.md du dépôt ouvert.', 'The full version of this text is the file docs/vault.md of the open repository.'))))
+          }
+
+          // ── the page ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          const addMenu = menu ? h('div', { className: 'kbvlt-menu', 'data-kb': 'vault-add-menu' }, KINDS.map((k) => h('button', { type: 'button', key: k, 'data-act': 'new', 'data-v': k, onClick: () => newForm(k) }, h('span', { className: 'kbvlt-ico' }, svg(KIND_ICON[k])), kindLabel(k)))) : null
+          let content
+          if (status === null) content = h('div', { className: 'kbvlt-empty', 'data-kb': 'vault-loading' }, h('p', null, kt('Chargement…', 'Loading…')))
+          else if (status.ok === true && status.locked === true) {
+            content = h('div', { className: 'kbvlt-lock', 'data-kb': 'vault-locked' },
+              h(Badge, null, kt('Verrouillé', 'Locked')),
+              h('p', null, kt('Entre ta phrase secrète pour ouvrir le coffre. Elle ne quitte pas cet ordinateur et n’est jamais enregistrée.', 'Enter your passphrase to open the vault. It never leaves this computer and is never saved.')),
+              h('input', { className: 'in', ref: passRef, 'data-kb': 'vault-passphrase', type: 'password', autoComplete: 'off', 'aria-label': kt('Phrase secrète', 'Passphrase'), onKeyDown: (ev) => { if (ev.key === 'Enter') doUnlock() } }),
+              lockErr ? h('p', { className: 'kbvlt-err', role: 'alert' }, lockErr) : null,
+              h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'unlock', disabled: busy, onClick: doUnlock }, kt('Ouvrir le coffre', 'Unlock')),
+              h('p', { className: 'kbvlt-note' }, kt('Première fois ? La phrase que tu tapes crée le coffre. Personne ne peut la retrouver : note-la, ou garde le kit de secours.', 'First time? The phrase you type now creates the vault. Nobody can recover it: write it down, or keep the recovery kit.')))
+          } else {
+            const rows = visibleEntries(entries, filter, search)
+            const hasRight = pane !== 'detail' || sel !== null
+            const right = pane === 'doc' ? DocPane() : pane === 'browser' ? BrowserPane() : pane === 'form' && form !== null ? Form() : pane === 'import' && imp !== null ? ImportPane() : pane === 'kit' ? KitPane()
+              : pane === 'journal' ? h(React.Fragment, null, narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: () => { setFilterTo('all'); back() } }, '← ', kt('Retour', 'Back')) : null, h('h2', { className: 'kbvlt-dtitle' }, kt('Journal', 'Activity')), h('p', { className: 'kbvlt-hint' }, kt('Chaque usage, affichage, modification et suppression, avec qui l’a demandé. Jamais une valeur.', 'Every use, reveal, change and deletion, with who asked. Never a value.')), ActivityList({ rows: activity, withItem: true }))
+                : Detail()
+            content = h(React.Fragment, null,
+              h('div', { className: 'kbvlt-split' + (narrow ? ' narrow' : '') + (narrow && hasRight ? ' sel' : ''), 'data-kb': 'vault-split' },
+                h('div', { className: 'kbvlt-left' },
+                  h('div', { className: 'kbvlt-searchrow' },
+                    h('div', { className: 'kbvlt-searchbox' }, svg('search'), h('input', { 'data-kb': 'vault-search', value: search, placeholder: kt('Rechercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Rechercher dans le coffre', 'Search the vault'), onChange: (ev) => setSearch(ev.target.value) })),
+                    h('div', { className: 'kbvlt-chips' }, FILTERS.map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-act': 'filter', 'data-v': f[0], onClick: () => setFilterTo(f[0]) }, f[1]() + (f[0] === 'all' ? ' (' + entries.length + ')' : ''))))),
+                  h('div', { className: 'kbvlt-list', 'data-kb': 'vault-list' },
+                    entries.length === 0 ? h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Le coffre est vide.', 'The vault is empty.')))
+                      : rows.length === 0 ? h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Rien ne correspond.', 'Nothing matches.')))
+                        : rows.map((e) => h('button', { type: 'button', key: e.id, className: 'kbvlt-item', 'data-kb': 'vault-item', 'data-id': e.id, 'aria-current': sel === e.id && pane === 'detail', onClick: () => select(e.id) }, h(Tile, { entry: e, icons }), h('span', { className: 'kbvlt-it-main' }, h('span', { className: 'kbvlt-it-t' }, e.name), h('span', { className: 'kbvlt-it-s' }, subtitleOf(e))))))),
+                h('div', { className: 'kbvlt-right' }, right)),
+              // Always there, even where the Suite's « ? » has no card for this page yet (a catalogue published before the Vault).
+              h('p', { className: 'kbvlt-hint kbvlt-doclink', 'data-kb': 'vault-doclink' }, h('a', { role: 'button', tabIndex: 0, 'data-act': 'doc', onClick: openDoc, onKeyDown: (ev) => { if (ev.key === 'Enter') openDoc() } }, kt('Comment le coffre protège tes secrets', 'How the vault protects your secrets') + ' →')),
+              toast ? h('div', { className: 'kbvlt-toast', role: 'status', 'data-kb': 'vault-toast' }, toast) : null,
+              h('span', { style: { display: 'none' } }, tick))
+          }
+
+          const unlockedUi = status !== null && !(status.ok === true && status.locked === true)
+          return h('div', { className: 'kbvlt-page' + (narrow ? ' narrow' : ''), ref: rootRef, 'data-kb': 'vault-page' },
+            h('div', { className: 'kbvlt-head' },
+              helpTitle(),
+              unlockedUi ? h('div', { className: 'kbvlt-acts', 'data-kb-pop': '1' },
+                h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'import', disabled: status.available !== true || caps.importCsv === false, title: caps.importCsv === false ? kt('L’import n’est pas encore disponible dans cette version.', 'Import is not available in this version yet.') : '', onClick: startImport }, caps.importCsv === false ? kt('Import indisponible', 'Import not available') : kt('Importer un CSV', 'Import a CSV')),
+                h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser', disabled: status.available !== true, onClick: openBrowser }, kt('Navigateur', 'Browser')),
+                status.available === true && status.keySource !== 'env' ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit', onClick: openKit }, kt('Kit de secours', 'Recovery kit')) : null,
+                h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'menu', 'aria-expanded': menu, disabled: status.available !== true, onClick: () => setMenu(!menu) }, svg('plus'), ' ' + kt('Ajouter', 'Add')),
+                addMenu) : null),
+            status !== null ? KeyBanner() : null,
+            content)
+        }
+        return Vault
+      }
+
+      // ── the payment panel (lot 5) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+      // Drawn in the composer's dock of the chat, asked for what waits for THIS chat once a second (like the card of a connected app). The host words the request (vault-pay-text.mjs): this only
+      // draws it. When no security code is saved the owner types it here: it goes to /kybernos-vault/pay/approve and nowhere else (no storage, no URL, no model, no log), and is wiped from the page
+      // after the answer. An approval is only possible on this computer (the route refuses the phone link): the panel says so.
+      const PAY_ERR = {
+        cvv_required: ['Saisis le code de sécurité (3 ou 4 chiffres) pour payer.', 'Type the security code (3 or 4 digits) to pay.'],
+        bad_cvv: ['Le code de sécurité fait 3 ou 4 chiffres.', 'The security code is 3 or 4 digits.'],
+        expired: ['Cette demande a expiré. L’assistant peut la préparer à nouveau.', 'This request expired. The assistant can prepare it again.'],
+        replaced: ['Une demande plus récente a pris sa place.', 'A newer request replaced this one.'],
+        cancelled: ['Cette demande a été annulée.', 'This request was cancelled.'],
+        already_used: ['Cette demande a déjà servi.', 'This request was already used.'],
+        card_changed: ['La carte a été modifiée : la demande est annulée.', 'The card was edited: the request is cancelled.'],
+        unknown_request: ['Cette demande n’existe plus.', 'This request no longer exists.'],
+        refused_on_phone: ['Un paiement s’approuve sur l’ordinateur, pas depuis le téléphone.', 'A payment is approved on the computer, not from the phone.'],
+        sign_in_required: ['Reconnecte-toi à Kybernos pour approuver.', 'Sign in to Kybernos to approve.'],
+        network: ['Kybernos ne répond pas. Rien n’a été payé.', 'Kybernos is not answering. Nothing was paid.']
+      }
+      const payError = (r) => { const m = PAY_ERR[r && r.error]; return m === undefined ? kt('La demande n’a pas pu être traitée. Rien n’a été payé.', 'The request could not be handled. Nothing was paid.') : kt(m[0], m[1]) }
+      const buildPayPanel = (React) => {
+        const h = React.createElement
+        const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
+        const call = async (path, body) => {
+          try {
+            const r = await fetch('/kybernos-vault/' + path, body === undefined
+              ? { credentials: 'same-origin', cache: 'no-store' }
+              : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            let j = null
+            try { j = await r.json() } catch (e) { j = null }
+            return j !== null && typeof j === 'object' ? j : { ok: false, error: 'bad_answer' }
+          } catch (e) { return { ok: false, error: 'network' } }
+        }
+        return function PayPanel (props) {
+          const sessionId = props !== null && props !== undefined && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const [reqs, setReqs] = React.useState([])
+          const [code, setCode] = React.useState('')
+          const [err, setErr] = React.useState('')
+          const [busy, setBusy] = React.useState(false)
+          React.useEffect(() => {
+            let alive = true
+            const look = async () => {
+              try { if (typeof document !== 'undefined' && document.hidden === true) return } catch (e) { /* no document */ }
+              const r = await call('pay/pending?session=' + encodeURIComponent(sessionId))
+              if (alive && r.ok === true && Array.isArray(r.requests)) setReqs((prev) => (JSON.stringify(prev) === JSON.stringify(r.requests) ? prev : r.requests))
+            }
+            look()
+            const timer = setInterval(look, 1000)
+            return () => { alive = false; clearInterval(timer) }
+          }, [sessionId])
+          const first = reqs[0]
+          const id = first === undefined ? '' : first.requestId
+          React.useEffect(() => { setCode(''); setErr('') }, [id]) // a code typed for one request is never carried to the next
+          if (first === undefined || first === null || first.view === undefined || first.view === null) return null
+          const v = first.view
+          const answer = async (kind) => {
+            if (busy) return
+            if (kind === 'approve' && first.needsCvv === true && cleanCode(code).length < 3) { setErr(kt(PAY_ERR.cvv_required[0], PAY_ERR.cvv_required[1])); return }
+            setBusy(true); setErr('')
+            const r = kind === 'approve' ? await call('pay/approve', { requestId: id, ...(first.needsCvv === true ? { cvv: cleanCode(code) } : {}) }) : await call('pay/cancel', { requestId: id })
+            setBusy(false)
+            if (r.ok === true) { setCode(''); setReqs((prev) => prev.filter((x) => x.requestId !== id)); return }
+            if (r.error !== 'bad_cvv' && r.error !== 'cvv_required') setCode('')
+            setErr(payError(r))
+            if (r.error === 'expired' || r.error === 'replaced' || r.error === 'cancelled' || r.error === 'unknown_request' || r.error === 'card_changed' || r.error === 'already_used') setReqs((prev) => prev.filter((x) => x.requestId !== id))
+          }
+          const more = reqs.length > 1 ? ' (1/' + reqs.length + ')' : ''
+          return h('div', { 'data-kb': 'vault-pay', role: 'alertdialog', 'aria-label': tx(v.title), className: 'kbvpay' },
+            h('div', { className: 'warn', 'data-kb': 'vault-pay-waiting' }, kt('Un paiement attend ton accord', 'A payment is waiting for your approval') + more),
+            h('h3', { 'data-kb': 'vault-pay-title' }, tx(v.title)),
+            h('dl', null, v.rows.map((r) => [h('dt', { key: r.key + 't' }, tx(r.label)), h('dd', { key: r.key + 'd', 'data-row': r.key }, tx(r.value))])),
+            v.why ? h('p', { 'data-kb': 'vault-pay-why' }, h('b', null, kt('Pourquoi on te demande : ', 'Why you are asked: ')), tx(v.why)) : null,
+            v.warn.map((w, i) => h('p', { key: 'w' + i, className: 'warn', 'data-kb': 'vault-pay-warn' }, tx(w))),
+            first.needsCvv === true
+              ? h('div', { 'data-kb': 'vault-pay-codebox' },
+                h('label', { className: 'fine', htmlFor: 'kbvpay-code' }, kt('Code de sécurité de la carte', 'Card security code')), ' ',
+                h('input', { id: 'kbvpay-code', 'data-kb': 'vault-pay-code', type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 4, name: 'kb-pay-code', value: code, 'aria-label': kt('Code de sécurité', 'Security code'), onChange: (ev) => { setCode(cleanCode(ev.target.value)); setErr('') }, onKeyDown: (ev) => { if (ev.key === 'Enter') answer('approve') } }))
+              : null,
+            err ? h('p', { className: 'err', role: 'alert', 'data-kb': 'vault-pay-error' }, err) : null,
+            h('div', { className: 'acts' },
+              h('button', { type: 'button', 'data-kb': 'vault-pay-no', disabled: busy, onClick: () => answer('cancel') }, kt('Ne pas payer', 'Do not pay')),
+              h('button', { type: 'button', className: 'pri', 'data-kb': 'vault-pay-yes', disabled: busy, onClick: () => answer('approve') }, kt('Payer ', 'Pay ') + (first.amount ? Number(first.amount.value).toFixed(2) + ' ' + first.amount.currency : ''))),
+            v.notes.map((n, i) => h('p', { key: 'n' + i, className: 'fine', 'data-kb': 'vault-pay-note' }, tx(n))))
+        }
+      }
+
+      const mount = (ctx, scope) => {
+        try {
+          const slots = scope.slots
+          if (slots == null || typeof slots.inject !== 'function') return
+          const React = typeof require === 'function' ? require('react') : null
+          if (React == null) return
+          ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-vault'; s.textContent = CSS; document.head.appendChild(s); return () => s.remove() }, 'kybernos-vault: styles')
+          const Page = buildPage(React)
+          ctx.effect(() => slots.inject('settings.section', () => slots.register(
+            { name: 'settings.section', id: 'kybernos-vault', order: 33, label: () => kt('Coffre', 'Vault') },
+            () => React.createElement(Page))), 'kybernos-vault: section')
+          // The payment panel: its own try/catch, so that a dock that is not there never takes the Settings section down with it.
+          try {
+            const PayPanel = buildPayPanel(React)
+            ctx.effect(() => slots.inject('conversation.composer.dock', () => slots.register(
+              { name: 'conversation.composer.dock', id: 'kybernos-vault-pay', order: 2 },
+              (props) => { try { return React.createElement(PayPanel, props) } catch (e) { return null } })), 'kybernos-vault: payment panel')
+          } catch (e) { /* the panel is optional: a payment then waits in the tool until it times out */ }
+        } catch (e) { /* the section is optional */ }
+      }
+
+      const start = (ctx) => {
+        try { ctx.inject(['slots'], (scope) => { mount(ctx, scope || {}) }) } catch (e) { /* optional */ }
+      }
+
+      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
+    } catch (e) {
+      console.warn('[kybernos-vault] disabled:', e)
+      return { apply () {} }
+    }
+  }
+})

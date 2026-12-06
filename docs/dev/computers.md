@@ -26,6 +26,8 @@ docker buildx build --platform linux/amd64 -t kybernos-computer:<tag> \
 `KB_REF` is a release tag (never `dev`), and `DSH_VER` is inside the range of `dsh-compat.json` (the tag's own file must list it: the
 `v1.0.0-beta.6` tag stops at `0.2.0-rc.2`). 563 MB, and the plugins are cloned at build time: nothing in the machine fetches code later.
 
+**Published by itself since 2026-12-04**: `.github/workflows/computer-image.yml` builds the image of every push of `dev` (the backup repository, where `dev` is pushed) from that commit, pushes `registry.fly.io/kb-img-d3a2e2cfab:dev-<sha>` and sets the development server's `COMPUTERS_FLY_IMAGE` to it (a restart of that server). A computer there is moved onto it when it next goes to sleep (server ADR 0052, 2026-12-04) or at once by its owner's press. It needs the repository secrets `FLY_REGISTRY_TOKEN` and `FLY_DEV_TOKEN`, and says SKIPPED without them. Production is never touched by it.
+
 ## What the platform gives it
 
 | Variable | What it is |
@@ -36,6 +38,10 @@ docker buildx build --platform linux/amd64 -t kybernos-computer:<tag> \
 | `KYBERNOS_EGRESS_MODE`, `KYBERNOS_EGRESS_ALLOW` | the network policy of the computer. held **by the machine itself** (`egress.sh`, nftables, for every process in it): `closed` lets out the platform's address only, `list` adds the named hosts, `public` any public address. Fly offers no control of outbound traffic and its kernel has no `owner` match, so the rules are the whole machine's. DNS (UDP and TCP, port 53) goes to the machine's resolver only (the `nameserver` lines of resolv.conf read once at the start, else Fly's `fdaa::3`), and the private, link-local (metadata) and loopback ranges are refused in all three modes, the platform's address and the resolver excepted (`services/computer-image/egress.test.mjs` reads the generated rules of each mode; they were NOT loaded into nftables on a Linux machine when this was written). It fails closed: a policy that cannot be applied stops the start. `KYBERNOS_EGRESS_GUARD=off` is for a development machine and the log says so |
 | `KYBERNOS_COMPUTER_MODEL` (optional, default `auto`) | the model the profile asks the platform's route for: `render-profile.sh` writes the `kybernos` provider (`$KYBERNOS_API/v1`, the computer's token as the key) and the default model before DSH starts |
 | `DSH_HOME`, `KYBERNOS_WORKSPACE` | set by the entrypoint to `/data/dsh` and `/data/work` on the volume, so that sessions, memory, skills and automations survive a restart, a cold start and a wake |
+
+## The gate's cookie between computers of one domain
+
+Under `<app>.fly.dev` every computer is its own site (`fly.dev` is on the Public Suffix List). Under `<name>.kybernos.dev` they are siblings of ONE site until that domain is listed: code a model wrote, running on one computer, could set a cookie with `Domain=kybernos.dev` that the browser then sends to every other person's computer (cookie tossing, session fixation), and `SameSite=Strict` does not separate same-site siblings. So over HTTPS the gate's session cookie is `__Host-kybernos_gate` (`Secure`, `Path=/`, no `Domain`: a browser refuses such a cookie from anyone but the host itself), the plain `kybernos_gate` is never read there (a person signed in before the change is just sent to sign in again, and that sign-in deletes the old cookie), and neither name is forwarded to DSH. The plain name stays for plain-HTTP local use, where the prefix is impossible. **Limit:** DSH's own cookie (`dsh-auth-<digest of the host>`) is named and read by the engine, so it cannot carry the prefix without an engine patch. A sibling cannot forge it (it is signed with this computer's DSH secret and bound to its host), and nothing reaches DSH without the gate's `__Host-` cookie, but a tossed copy of that name could shadow the real one and make DSH answer « sign in » (a nuisance, not an entry).
 
 ## Signed in to its owner's account
 
@@ -172,6 +178,20 @@ mutation check is part of the method: after a change to the stop, play the scrip
 the context; `DSH_VER=0.2.2-alpha.2` for the engine the computers run). Not played: a deployed Fly computer.
 Tests: `scripts/test-computer-approvals.mjs` (the two real plugins and a stand-in platform), `packages/kybernos-cloud/test-automation-approvals.mjs` (the rules),
 `test-computers-publish.mjs`, `test-computers-view.mjs`, `packages/kybernos-plugin/test-where-it-runs.mjs`, `services/computer-image/reporter.test.mjs`.
+
+## A person's own WhatsApp number (server ADR 0082)
+
+A person may link a WhatsApp number of their own; the bridge (an unofficial WhatsApp Web client, Baileys) runs on **their** always-on computer, never on the platform's servers.
+`services/computer-image/whatsapp-own.mjs` (started by `post-claim.sh`) is its supervisor:
+
+- every 15 s, and at boot, `GET $KYBERNOS_API/v1/computer/whatsapp/own` with the computer's token;
+- `run: true`: starts `node --import loopback-listen.mjs /opt/kybernos-whatsapp-bridge/src/main.mjs` with `WHATSAPP_BRIDGE_MODE=own`, the link's `kwo_` token **in its environment only** (built from nothing: the computer's own token never reaches it), `WHATSAPP_AUTH_DIR=/data/whatsapp-own/<connection_id>`, `WHATSAPP_AUTH_KEY` from `/data/whatsapp-own/auth.key` (32 random bytes made once, 0600) and a free loopback port; `loopback-listen.mjs` keeps the bridge's `/health` on 127.0.0.1;
+- `run: false`: SIGTERM (the folder is kept); an answer that is not a 200 changes nothing;
+- exit 4 (the link is over): the folder is deleted and that link is never started again (kept in `status.json`, across restarts); exit 2 or 3: not started again until the supervisor restarts, said in `status.json`; any other exit: started again after 1 s doubling to 60 s, only while the server still says run.
+
+The bridge is the private server repository's `services/whatsapp-bridge` (one dependency, libsignal, is GPL-3.0): it is **never in this repository**, only in the image. `services/computer-image/whatsapp-bridge.pin.json` names the commit and the folder's tree hash; `fetch-whatsapp-bridge.sh <server clone> <empty folder>` exports exactly that tree, and the build takes it as a named context (`--build-context whatsapp-bridge=<folder>`), installs its `node_modules` from its own lockfile (`npm ci --omit=dev --ignore-scripts`) and refuses a folder from another commit. Without the context the image carries no bridge and the supervisor ends at once. CI takes it with the optional secret `SERVER_READ_TOKEN`. To move the bridge: change the pin (commit and `git rev-parse <commit>:services/whatsapp-bridge`) in its own commit.
+
+Limits: the bridge runs as `node`, as the agent does, so the agent can read its folder and key (the machine is the person's own); a computer in egress mode `closed` or `list` without WhatsApp's hosts cannot reach WhatsApp; the server's beat has no field for the bridge's state yet (`/data/whatsapp-own/status.json` and the log say it). Tests: `services/computer-image/whatsapp-own.test.mjs` (a stand-in platform and a stand-in bridge).
 
 ## What it was checked to do
 

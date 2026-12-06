@@ -410,11 +410,11 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   ok('the click starts the run, ignores an older run\'s « done », waits through the restart, and reloads once the new run is done')
 
   // failures are words, the button comes back, nothing reloads
-  for (const [corps, re] of [[run('failed', { why: 'busy' }), /Some chats are running/], [run('failed', { why: 'failed' }), /did not complete and your app is as it was/], [run('failed', { why: 'interrupted' }), /did not complete/]]) {
+  for (const [corps, re] of [[run('failed', { why: 'busy' }), /Update blocked: some chats are running/], [run('failed', { why: 'failed' }), /did not complete and your app is as it was/], [run('failed', { why: 'interrupted' }), /did not complete/]]) {
     m = monde([corps], [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0; btn.textContent = 'Update and restart'
     assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
     assert.match(st.textContent, re); assert.equal(btn.disabled, false); assert.equal(btn.textContent, 'Update and restart', 'with its own words'); assert.equal(dep.rechargee, 0)
-    assert.ok(!/busy|failed|interrupted|undefined/.test(st.textContent.replace(/did not complete|Some chats are running/g, '')), 'a code is never shown')
+    assert.ok(!/busy|failed|interrupted|undefined/.test(st.textContent.replace(/did not complete|some chats are running/g, '')), 'a code is never shown')
   }
   m = monde([run('done', { why: 'restart-needed' })], [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0
   assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
@@ -427,6 +427,24 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
     assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
     assert.match(st.textContent, re); assert.equal(btn.disabled, false); assert.equal(btn.textContent, 'Update and restart'); assert.equal(m.appels.length, 1, 'nothing is polled after a refusal')
   }
+  // a running chat refuses it before anything starts: the dialog says it is blocked, names the chat, and frames it so it is seen
+  for (const [corps, re] of [
+    [{ ok: false, error: 'busy', chats: ['Read only: list the'], count: 1 }, /^Update blocked: a chat is running: « Read only: list the »\. Your app never restarts in the middle of a chat\. Wait for it to finish or stop it, then try again\.$/],
+    [{ ok: false, error: 'busy', chats: ['A', 'B', 'C'], count: 5 }, /^Update blocked: 5 chats are running: « A », « B », « C » and 2 more\./],
+    [{ ok: false, error: 'busy', chats: [''], count: 1 }, /^Update blocked: a chat is running\. /],
+    [{ ok: false, error: 'busy-unknown' }, /^Update blocked: there is no telling whether a chat is running/]
+  ]) {
+    m = monde([], [reply(409, corps)]); btn = mk(); st = mk(); b = new El('progress'); btn.textContent = 'Update and restart'
+    assert.equal(await T.updPromuRun(btn, st, () => {}, dep(m, b)), false)
+    assert.match(st.textContent, re); assert.equal(st.attrs['data-tone'], 'warn', 'framed as a refusal'); assert.equal(btn.disabled, false); assert.equal(m.appels.length, 1)
+  }
+  lang = 'fr'
+  m = monde([], [reply(409, { ok: false, error: 'busy', chats: ['Lecture seule : liste les'], count: 1 })]); btn = mk(); st = mk(); b = new El('progress')
+  await T.updPromuRun(btn, st, () => {}, dep(m, b))
+  assert.match(st.textContent, /^Mise à jour bloquée : une conversation est en cours : « Lecture seule : liste les »\./)
+  lang = 'en'
+  ok('a chat running refuses the update at once: « Update blocked », the chats by name, framed in amber')
+
   // the app never comes back
   horloge = 0
   m = monde(Array.from({ length: 400 }, () => new Error('down')), [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0

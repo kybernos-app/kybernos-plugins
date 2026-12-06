@@ -874,6 +874,8 @@ const KB_NAV_KEYS = {
   'kybernos-my-account': 'my account', 'kybernos-referral': 'referral',
   // The Kaby MCP page (kybernos-door): connects an assistant on this computer to Kaby.
   'kybernos-door': 'kaby mcp',
+  // The local vault of logins, API keys and cards (kybernos-vault).
+  'kybernos-vault': 'vault',
   // The local document knowledge base and Markdown wiki (kybernos-knowledge).
   'kybernos-knowledge': 'knowledge base',
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
@@ -972,6 +974,7 @@ const KB_SS_INDEX = [
   ['auto routing', '', 'Models Auto may use', 'Only the models you pick below. The list order is the fallback order.', 'all models free models my list', 'secours fallback liste modeles autorises'],
   ['free llms', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
+  ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
   ['ollama local models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
   ['ollama local models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
   ['ollama local models', '', 'Local engine', '', '', 'moteur ollama local hors ligne offline'],
@@ -1038,7 +1041,7 @@ const KB_SS_INDEX = [
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
   'ai provider and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter', 'auto routing': 'routage routeur choix modele secours router fallback failover',
-  'free llms': 'gratuit gratis', 'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', 'ollama local models': 'local hors ligne offline gpu on device',
+  'free llms': 'gratuit gratis', 'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login', 'ollama local models': 'local hors ligne offline gpu on device',
   usage: 'consommation quota forfait cout cost price spend spending money bill billing dollars tokens', 'agent presets': 'agent mode persona',
   workers: 'assistants code delegation cli codex claude gemini', automations: 'planification taches cron schedule scheduler tasks timer recurring reminders',
   commands: 'slash raccourcis prompts saved', skills: 'competences habilidades abilities library',
@@ -1102,6 +1105,7 @@ const KB_SS_FR = {
   'auto routing|Models Auto may use': ['Modèles qu’Auto peut utiliser', 'Seulement les modèles que tu choisis ci-dessous. L’ordre de la liste est l’ordre de repli.'],
   'free llms|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
+  'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
   'knowledge base|Indexed collections': ['Collections indexées', 'Documents locaux indexés en passages citables et wiki Markdown pour Kaby et l’Accueil client.'],
   'ollama local models|Machine': ['Machine', '', 'Machine · mesurée'],
   'ollama local models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
@@ -4417,6 +4421,55 @@ const kbWfCards = (graphe) => graphe.noeuds.map((d) => {
   return { id: String(d.id), trg: false, kind: adv === true ? KB_WF_ADV.k : nt.k, icon: adv === true ? KB_WF_ADV.g : nt.g, title: String(d.label === undefined ? '?' : d.label), kindLabel: label, sub: roles, chips: [roles !== '' ? roles : mode], st: null, desc: mode, cells: [], tip: roles + (roles !== '' ? ' · ' : '') + mode }
 })
 
+// ── The AI Agent Teams seam (`kybernos.agentTeams`) ─────────────────────────
+// What another plugin (Kybernos Connect, which routes a messaging connection to an agent) may know of the person's teams: their ids,
+// names, look and, for one team, its mission and its roles' routes. Filled from the teams the page last loaded (`kybers/load`); nothing
+// is fetched for a caller. `kaby` is reserved for the default agent and is never a team: `resolve('kaby')` is null.
+let kbAgentTeamsNow = []
+const kbAgentTeamsFill = (data) => {
+  try {
+    const out = []
+    const seen = {}
+    const roots = (data !== null && data !== undefined && Array.isArray(data.roots)) ? data.roots : []
+    for (const root of roots) {
+      for (const k of (root !== null && root !== undefined && Array.isArray(root.kybers) ? root.kybers : [])) {
+        if (k === null || k === undefined || typeof k.id !== 'string' || k.id === '' || k.id === 'kaby' || seen[k.id] === true) continue
+        if (/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(k.id) !== true) continue
+        seen[k.id] = true
+        out.push(Object.assign({}, k, { rootId: typeof k.rootId === 'string' ? k.rootId : (root !== null && typeof root.id === 'string' ? root.id : null) }))
+      }
+    }
+    kbAgentTeamsNow = out
+  } catch (e) { /* the seam keeps what it had */ }
+}
+const kbAgentTeamsSeam = Object.freeze({
+  version: 1,
+  list: () => kbAgentTeamsNow.map((k) => ({ id: k.id, name: typeof k.name === 'string' && k.name !== '' ? k.name : k.id, icon: typeof k.icon === 'string' ? k.icon : null, color: typeof k.color === 'string' ? k.color : null, rootId: typeof k.rootId === 'string' ? k.rootId : null })),
+  resolve: (id) => {
+    if (typeof id !== 'string' || id === 'kaby') return null
+    const k = kbAgentTeamsNow.find((x) => x.id === id)
+    if (k === undefined) return null
+    return {
+      id: k.id,
+      name: typeof k.name === 'string' && k.name !== '' ? k.name : k.id,
+      mission: typeof k.mission === 'string' ? k.mission : '',
+      roles: (Array.isArray(k.roles) ? k.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').map((r) => ({
+        id: r.id, kind: typeof r.role === 'string' ? r.role : (typeof r.kind === 'string' ? r.kind : null),
+        provider: typeof r.provider === 'string' ? r.provider : null, model: typeof r.model === 'string' ? r.model : null,
+        prompt: typeof r.prompt === 'string' ? r.prompt : ''
+      }))
+    }
+  }
+})
+try { globalThis[Symbol.for('kybernos.agentTeams')] = kbAgentTeamsSeam } catch (e) { /* outside a browser */ }
+// Kybernos Connect's own seam, when it is installed: the connections and which agent answers each.
+const kbConnectSeam = () => {
+  try {
+    const c = globalThis[Symbol.for('kybernos.connect')]
+    return (c !== null && c !== undefined && typeof c.list === 'function' && typeof c.setAgent === 'function') ? c : null
+  } catch (e) { return null }
+}
+
 const kbCollect = async (args) => {
   console.log('[kybers] collect: start', { sid: (args !== null && args !== undefined) ? args.sessionId : null, kbSid: kbSid })
   const out = { ok: true, roots: [], team: null, artifacts: [], pricing: null, warnings: [], goal: null, usage: null, summary: null, catalogErrors: [] }
@@ -6508,7 +6561,7 @@ const kbFlowScale = (w, h, cw, ch) => {
 // Every text is a pair [English, French]; `pick(pair)` chooses (the page passes its own language rule).
 // The core automations (automation-core.mjs on the host): made by Kybernos itself, marked « Core » in the list. The host stores the
 // English name (it does not know the page's language); while the stored name is still one of the pair, the page shows it in its own.
-const KB_CORE_AUTOS = { 'memory-tidy': { title: ['Tidy memory & lessons', 'Ranger m\u00e9moire et le\u00e7ons'] } }
+const KB_CORE_AUTOS = { 'memory-tidy': { title: ['Tidy memory & lessons', 'Ranger m\u00e9moire et le\u00e7ons'] }, 'kaby-review': { title: ['Kaby\u2019s weekly review', 'Bilan de la semaine de Kaby'] } }
 /** The core id a task carries (`core`), or null. */
 const kbCoreOf = (task) => (task !== null && typeof task === 'object' && typeof task.core === 'string' && Object.prototype.hasOwnProperty.call(KB_CORE_AUTOS, task.core) === true ? task.core : null)
 /** The name to show for a task: a core automation that still has its own name is shown in the page's language, any other name as it is. */
@@ -10015,6 +10068,7 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
             res.artifacts = (Array.isArray(res.artifacts) ? res.artifacts : []).concat(storeArts)
           }
           set({ loading: false, data: res, loadedSid: sid, error: null })
+          kbAgentTeamsFill(res)
         } else {
           const message = res !== null && res !== undefined && res.error ? String(res.error) : kbt('ui.hostresponse')
           // On CONSERVE la dernière charge utile valide. La jeter (`data: null`)
@@ -11691,6 +11745,246 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'kbsp-card kbpb-card', ref: cardRef, role: 'dialog', 'aria-label': title, tabIndex: -1, style: styleCarte, 'data-kb': 'publish-card', 'data-view': view, onMouseDown: (e) => e.stopPropagation() }, head, body, foot))
       return kbPortalDe(fiche)
     }
+    // Kaby's own card at the head of AI Agent Teams. Kaby is not a team file: its face, name and settings are those of Settings › Kaby
+    // (kybernos-kaby-customisation, read through `__KB_KABY__` and `__KB_KABY_FACE__`), so the card says only what those hold and opens that page.
+    const kbKabyCardName = () => { const me = kbKabyMe(); return me !== null ? String(me.name) : 'Kaby' }
+    const KbKabyAgentCard = () => {
+      const name = kbKabyCardName()
+      let face = null
+      try {
+        const f = window.__KB_KABY_FACE__
+        if (f !== undefined && f !== null && typeof f.svg === 'function') face = h('span', { className: 'kb8-kaby-face', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: f.svg(document, f.who(), 48).outerHTML } })
+      } catch (e) { face = null }
+      if (face === null) face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-x', 'aria-hidden': 'true' }, Icon('kbBot', 22))
+      const openKaby = () => set({ nav: 'kybers', view: 'kaby', kabySection: null })
+      return h('div', { className: 'kb8-kaby', role: 'button', tabIndex: 0, 'data-kb': 'kaby-agent-card', onClick: openKaby, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKaby() } } },
+        face,
+        h('span', { className: 'kb8-kaby-txt' },
+          h('span', { className: 'kb8-kaby-l1' },
+            h('span', { className: 'kb8-name' }, name),
+            h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
+            h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé'), 'aria-label': kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
+          h('span', { className: 'kb8-cf-sub' }, kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend'))),
+        h('span', { className: 'kb8-kaby-go' }, kbe('Open', 'Ouvrir'), Icon('chevronRight', 14)))
+    }
+    // Kaby's sheet: the default agent, set like any AI Agent Team, in the same frame (a second menu beside the page). Its settings are the
+    // parts of kybernos-kaby-customisation, drawn one at a time through `__KB_KABY__.panel()`; Settings › Kaby now points here (2026-12-05).
+    // ── Messaging: the Kybernos Connect connections an agent answers on ──────
+    // One connection has one agent at a time; an agent may have several. A connection no team holds is Kaby's (the default agent). This
+    // page only reads and writes through Connect's own seam (`kybernos.connect`: list, setAgent): the numbers, the bots and their sign-in
+    // are Connect's. `agent` is the team's id, or 'kaby'. Ticking a connection another agent holds moves it here; unticking gives it back
+    // to Kaby. On Kaby's own page a connection is unticked only by giving it to a team, from that team's page.
+    const KB_CONNECT_KINDS = { telegram: ['Telegram', 'messageSquare'], whatsapp: ['WhatsApp', 'phone'] }
+    const KbMessaging = (props) => {
+      const me = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
+      const isKaby = me === 'kaby'
+      const seam = kbConnectSeam()
+      const pair = React.useState({ state: seam === null ? 'absent' : 'loading', list: [], error: '', busy: '' })
+      const st = pair[0]
+      const setSt = pair[1]
+      const read = async () => {
+        const c = kbConnectSeam()
+        if (c === null) { setSt({ state: 'absent', list: [], error: '', busy: '' }); return }
+        try {
+          const got = await Promise.resolve(c.list())
+          const list = (Array.isArray(got) ? got : []).filter((x) => x !== null && x !== undefined && typeof x.id === 'string')
+          setSt({ state: 'ready', list: list, error: '', busy: '' })
+        } catch (e) { setSt({ state: 'error', list: [], error: String(e && e.message ? e.message : e), busy: '' }) }
+      }
+      React.useEffect(() => { read(); return undefined }, [me])
+      const holder = (c) => (typeof c.agent === 'string' && c.agent !== '' ? c.agent : 'kaby')
+      const teamName = (id) => {
+        if (id === 'kaby') return kbKabyCardName()
+        const t = kbAgentTeamsSeam.resolve(id)
+        return t !== null ? t.name : id
+      }
+      const toggle = async (c) => {
+        const mine = holder(c) === me
+        if (mine === true && isKaby === true) return
+        const next = mine === true ? 'kaby' : me
+        setSt((old) => Object.assign({}, old, { busy: c.id, error: '' }))
+        let res = null
+        try { res = await Promise.resolve(kbConnectSeam().setAgent(c.id, next)) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
+        if (res === null || res === undefined || res.ok !== true) {
+          setSt((old) => Object.assign({}, old, { busy: '', error: (res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('Kybernos Connect refused the change.', 'Kybernos Connect a refusé le changement.') }))
+          return
+        }
+        await read()
+      }
+      const lead = isKaby
+        ? kbe('Kaby answers every Kybernos Connect connection no team holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucune équipe ne tient.')
+        : kbe('The Kybernos Connect connections this team answers on.', 'Les connexions Kybernos Connect sur lesquelles cette équipe répond.')
+      const foot = isKaby
+        ? kbe('Ticking a connection a team holds gives it back to Kaby. To take one from Kaby, tick it on that team’s Messaging page.', 'Cocher une connexion tenue par une équipe la rend à Kaby. Pour en retirer une à Kaby, coche-la sur la page Messagerie de l’équipe.')
+        : kbe('A connection has one agent at a time: ticking one another agent holds moves it here. Unticking gives it back to Kaby. New numbers and bots are added in Kybernos Connect.', 'Une connexion a un seul agent à la fois : cocher une connexion tenue par un autre agent la déplace ici. La décocher la rend à Kaby. Les nouveaux numéros et bots s’ajoutent dans Kybernos Connect.')
+      return h('div', { className: 'kb8-msg', 'data-kb': 'agent-messaging', 'data-agent': me },
+        h('span', { className: 'kb8-sub' }, lead),
+        (st.state === 'absent'
+          ? h('div', { className: 'kb8-msg-empty', 'data-kb': 'agent-messaging-absent' }, kbe('Kybernos Connect is not installed, or is too old to share its connections. Once it is, its Telegram and WhatsApp connections appear here.', 'Kybernos Connect n’est pas installé, ou trop ancien pour partager ses connexions. Une fois en place, ses connexions Telegram et WhatsApp apparaissent ici.'))
+          : st.state === 'loading' ? h('span', { className: 'kb8-sub' }, kbe('Reading the connections…', 'Lecture des connexions…'))
+            : st.state === 'error' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + st.error)
+              : st.list.length === 0 ? h('div', { className: 'kb8-msg-empty' }, kbe('No connection yet. Add a Telegram bot or a WhatsApp number in Kybernos Connect.', 'Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp dans Kybernos Connect.'))
+                : h('div', { className: 'kb8-msg-list' }, st.list.map((c) => {
+                  const kind = KB_CONNECT_KINDS[c.kind] || [String(c.kind || kbe('Connection', 'Connexion')), 'plug']
+                  const who = holder(c)
+                  const mine = who === me
+                  const label = typeof c.label === 'string' && c.label !== '' ? c.label : (typeof c.name === 'string' && c.name !== '' ? c.name : c.id)
+                  const sub = mine === true
+                    ? (isKaby ? kbe('Kaby answers', 'Kaby répond') : kbe('This team answers', 'Cette équipe répond'))
+                    : kbe('Answered by {who}', 'Répondu par {who}').replace('{who}', teamName(who))
+                  const locked = mine === true && isKaby === true
+                  return h('div', { key: c.id, className: 'kb8-msg-it', 'data-kb': 'agent-messaging-row', 'data-id': c.id },
+                    h('span', { className: 'kb8-msg-ic' }, Icon(kind[1], 16)),
+                    h('span', { className: 'kb8-msg-tx' }, h('strong', null, kind[0] + ' · ' + label), h('span', { className: 'kb8-sub' }, sub)),
+                    h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(mine), className: 'kb8-msg-cb' + (mine ? ' on' : ''), 'data-kb': 'agent-messaging-toggle', disabled: st.busy !== '' || locked, title: locked ? kbe('Give it to a team from that team’s page.', 'Donne-la à une équipe depuis la page de cette équipe.') : '', 'aria-label': (isKaby ? kbe('Kaby answers on {c}', 'Kaby répond sur {c}') : kbe('This team answers on {c}', 'Cette équipe répond sur {c}')).replace('{c}', kind[0] + ' ' + label), onClick: () => toggle(c) },
+                      mine ? Icon('check', 14) : null))
+                }))),
+        (st.error !== '' && st.state === 'ready' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + st.error) : null),
+        (st.state !== 'absent' ? h('p', { className: 'kb8-sub kb8-msg-foot' }, foot) : null))
+    }
+    // ── Conversations: what the CRM filed under an agent ─────────────────────
+    // The CRM (the Agentic Workspace's records) keeps every call, SMS, e-mail and note on its timeline; an activity may name the agent
+    // that handled it (`agentId`: 'kaby' or a team's id, crm-store.mjs). This section reads that timeline and shows this agent's part.
+    // It is a view of the CRM, not a store of its own: deleting a team deletes none of it.
+    const KB_CONV_KINDS = [['all', 'All', 'Tout'], ['call', 'Calls', 'Appels'], ['sms', 'SMS', 'SMS'], ['email', 'E-mails', 'E-mails'], ['note', 'Notes', 'Notes'], ['todo', 'To handle', 'À traiter']]
+    const KB_CONV_ICONS = { call: 'phone', sms: 'messageSquare', email: 'mail', note: 'fileText', task: 'check' }
+    const kbCrmApp = () => {
+      try { return (kbPinnedAppsState.apps || []).find((a) => a !== null && a !== undefined && typeof a.url === 'string' && a.url.indexOf('/kybernos/apps/crm') >= 0) || null } catch (e) { return null }
+    }
+    const KbConversations = (props) => {
+      const me = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
+      const pair = React.useState({ state: 'loading', acts: [], contacts: {}, error: '', kind: 'all' })
+      const st = pair[0]
+      const setSt = pair[1]
+      React.useEffect(() => {
+        let alive = true
+        // sync=0: a read for this view, which does not pull the phone line's events in (the CRM app does that when it opens).
+        fetch('/kybernos/crm/data?sync=0', { credentials: 'same-origin' })
+          .then((r) => { if (!r.ok) throw new Error('HTTP ' + String(r.status)); return r.json() })
+          .then((d) => {
+            if (!alive) return
+            const data = (d !== null && d !== undefined && d.data !== undefined) ? d.data : d
+            const contacts = {}
+            for (const c of (data !== null && data !== undefined && Array.isArray(data.contacts) ? data.contacts : [])) { if (c !== null && typeof c.id === 'string') contacts[c.id] = c }
+            const time = (x) => Date.parse(x.createdAt) || 0
+            const acts = (data !== null && data !== undefined && Array.isArray(data.activities) ? data.activities : [])
+              .filter((a) => a !== null && a !== undefined && a.agentId === me).sort((x, y) => time(y) - time(x))
+            setSt((old) => Object.assign({}, old, { state: 'ready', acts: acts, contacts: contacts, error: '' }))
+          })
+          .catch((e) => { if (alive) setSt((old) => Object.assign({}, old, { state: 'error', error: String(e && e.message ? e.message : e) })) })
+        return () => { alive = false }
+      }, [me])
+      const shown = st.acts.filter((a) => st.kind === 'all' || (st.kind === 'todo' ? a.unhandled === true : a.type === st.kind))
+      const todo = st.acts.filter((a) => a.unhandled === true).length
+      const crm = kbCrmApp()
+      const who = me === 'kaby' ? 'Kaby' : (typeof props.name === 'string' && props.name !== '' ? props.name : me)
+      return h('div', { className: 'kb8-conv', 'data-kb': 'agent-conversations', 'data-agent': me },
+        h('div', { className: 'kb8-conv-head' },
+          h('span', { className: 'kb8-sub' }, kbe('What the CRM filed under {who}: calls, SMS, e-mails and notes. They live in the CRM, so deleting a team deletes none of them.', 'Ce que le CRM a classé sous {who} : appels, SMS, e-mails et notes. Ils vivent dans le CRM : supprimer une équipe n’en supprime aucun.').replace('{who}', who)),
+          (crm !== null ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'agent-conversations-crm', onClick: () => set({ view: 'pinned-app', pinnedAppId: crm.id }) }, kbe('Open the CRM', 'Ouvrir le CRM'), ' ', Icon('chevronRight', 14)) : null)),
+        (st.state === 'loading' ? h('span', { className: 'kb8-sub' }, kbe('Reading the CRM…', 'Lecture du CRM…'))
+          : st.state === 'error' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + kbe('The CRM could not be read: ', 'Le CRM n’a pas pu être lu : ') + st.error)
+            : st.acts.length === 0 ? h('div', { className: 'kb8-msg-empty', 'data-kb': 'agent-conversations-empty' }, kbe('Nothing in the CRM names {who} yet. A call, an SMS or an e-mail is filed under the agent that handled it when that agent names itself.', 'Rien dans le CRM ne nomme encore {who}. Un appel, un SMS ou un e-mail est classé sous l’agent qui l’a traité quand cet agent se nomme.').replace('{who}', who))
+              : h(React.Fragment, null,
+                h('div', { className: 'kb8-conv-kinds', role: 'radiogroup', 'aria-label': kbe('Show', 'Afficher') },
+                  KB_CONV_KINDS.map((k) => h('button', { key: k[0], type: 'button', role: 'radio', 'aria-checked': String(st.kind === k[0]), className: 'kb8-conv-kind' + (st.kind === k[0] ? ' on' : ''), 'data-kb': 'agent-conversations-kind', 'data-kind': k[0], onClick: () => setSt((old) => Object.assign({}, old, { kind: k[0] })) },
+                    kbe(k[1], k[2]) + (k[0] === 'todo' && todo > 0 ? ' · ' + String(todo) : '')))),
+                (shown.length === 0 ? h('div', { className: 'kb8-msg-empty' }, kbe('Nothing of this kind.', 'Rien de ce type.'))
+                  : h('div', { className: 'kb8-msg-list' }, shown.slice(0, 50).map((a) => {
+                    const ct = st.contacts[a.contactId]
+                    const title = ct !== undefined ? ct.name : (typeof a.remoteAddress === 'string' && a.remoteAddress !== '' ? a.remoteAddress : kbe('No record', 'Sans fiche'))
+                    const text = String(a.subject || a.body || '')
+                    return h('div', { key: a.id, className: 'kb8-msg-it', 'data-kb': 'agent-conversations-row', 'data-id': a.id },
+                      h('span', { className: 'kb8-msg-ic' }, Icon(KB_CONV_ICONS[a.type] || 'fileText', 16)),
+                      h('span', { className: 'kb8-msg-tx' },
+                        h('strong', null, title),
+                        h('span', { className: 'kb8-sub kb8-conv-line' }, text.length > 140 ? text.slice(0, 140) + '…' : text)),
+                      h('span', { className: 'kb8-conv-end' },
+                        h('span', { className: 'kb8-sub' }, String(a.time || '')),
+                        (a.unhandled === true ? h('span', { className: 'kb8-conv-todo' }, kbe('To handle', 'À traiter')) : null)))
+                  }))),
+                (shown.length > 50 ? h('p', { className: 'kb8-sub kb8-msg-foot' }, kbe('The 50 most recent. The CRM has them all.', 'Les 50 plus récents. Le CRM les a tous.')) : null))))
+    }
+
+    const KB_KABY_SECTIONS = [
+      ['team', ['identity', 'roles', 'workflow']],
+      ['capabilities', ['skills', 'apps']],
+      ['channels', ['conversations', 'messaging', 'widget']],
+      ['monitoring', ['insight', 'quality']],
+      ['settings', ['settings', 'danger']],
+    ]
+    // The parts of "Kaby, yours" each section holds, and the section an older address (a part's own id) lands on.
+    const KB_KABY_PARTS = { identity: ['identity', 'voice', 'face'], settings: ['where', 'permissions', 'wake'] }
+    const kbKabySectionOf = (id) => {
+      if (typeof id !== 'string') return null
+      for (const k of Object.keys(KB_KABY_PARTS)) if (KB_KABY_PARTS[k].indexOf(id) >= 0) return k
+      return id
+    }
+    // The words are the team sheet's own (its tab names and its group names), so the two menus read the same.
+    const kbKabySectionWord = (id) => ({
+      team: kbe('Team', 'Équipe'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: 'Settings',
+      identity: 'Identity', roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
+      conversations: kbe('Conversations', 'Conversations'), messaging: kbe('Messaging', 'Messagerie'), widget: kbt('kbw.tab'), insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), danger: 'Danger Zone'
+    })[id] || id
+    const KB_KABY_SECTION_ICONS = { identity: 'idBadge', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
+    // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
+    const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
+      h('p', null, text),
+      (action !== null && action !== undefined ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: action.run }, action.label, ' ', Icon('chevronRight', 14)) : null))
+    const KbKabyAgentSheet = () => {
+      const s = useStore()
+      const tickPair = React.useState(0)
+      const setTick = tickPair[1]
+      React.useEffect(() => {
+        const on = () => setTick((n) => n + 1)
+        try { window.addEventListener('kb-kaby-profile', on) } catch (e) { /* no window */ }
+        return () => { try { window.removeEventListener('kb-kaby-profile', on) } catch (e) { /* gone */ } }
+      }, [])
+      const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
+      const asked = kbKabySectionOf(s.kabySection)
+      const section = all.indexOf(asked) >= 0 ? asked : 'identity'
+      let Panel = null
+      try { const k = window.__KB_KABY__; Panel = k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { Panel = null }
+      const name = kbKabyCardName()
+      let face = null
+      try {
+        const f = window.__KB_KABY_FACE__
+        if (f !== undefined && f !== null && typeof f.svg === 'function') face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-lg', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: f.svg(document, f.who(), 56).outerHTML } })
+      } catch (e) { face = null }
+      if (face === null) face = h('span', { className: 'kb8-kaby-face kb8-kaby-face-lg kb8-kaby-face-x', 'aria-hidden': 'true' }, Icon('kbBot', 26))
+      return h('div', { className: 'kb8-page', 'data-kb': 'kaby-agent-sheet' },
+        h('button', { type: 'button', className: 'kb8-primary', style: { alignSelf: 'flex-start', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-primary)' }, onClick: () => set({ view: 'gallery' }) }, '‹ ' + kbe('Back to AI Agent Teams', 'Retour aux équipes d’agents IA')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } },
+          face,
+          h('span', { className: 'kb8-hd-txt' },
+            h('span', { className: 'kb8-kaby-l1' },
+              h('h1', { className: 'kb8-h1 kb8-hd-h1' }, name),
+              h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
+              h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
+            h('span', { className: 'kb8-cf-sub' }, kbe('Your default agent: it answers whatever no other agent holds.', 'Ton agent par défaut : il répond à tout ce qu’aucun autre agent ne prend.')))),
+        h('div', { className: 'kb8-te' },
+          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Kaby’s sections', 'Sections de Kaby') },
+            KB_KABY_SECTIONS.map((g) => h('div', { key: g[0], className: 'kb8-snav-g' },
+              h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])),
+              g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
+                Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
+          h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
+            kbKabyPane(section, Panel))))
+    }
+    const kbKabyPane = (section, Panel) => {
+      if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
+      if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
+      if (section === 'roles') return kbKabyNote(kbe('Kaby is one agent, not a crew: it has no roles to share the work. It talks with the model you pick in the chat’s model selector, and hands a request to a team when one fits.', 'Kaby est un seul agent, pas une équipe : il n’a pas de rôles entre lesquels partager le travail. Il parle avec le modèle que tu choisis dans le sélecteur de modèle du chat, et confie une demande à une équipe quand l’une convient.'), null)
+      if (section === 'workflow') return kbKabyNote(kbe('Kaby answers directly: it has no steps to run. A request that needs steps goes to a team, which has its own workflow.', 'Kaby répond directement : il n’a pas d’étapes à dérouler. Une demande qui en demande va à une équipe, qui a son propre workflow.'), null)
+      if (section === 'skills') return kbKabyNote(kbe('Kaby uses every skill turned on in the app.', 'Kaby utilise toutes les skills activées dans l’app.'), { label: kbe('Open Skills', 'Ouvrir les Skills'), run: () => set({ view: 'skills' }) })
+      if (section === 'apps') return kbKabyNote(kbe('Kaby uses every app you connected.', 'Kaby utilise toutes les apps que tu as connectées.'), { label: kbe('Open Apps', 'Ouvrir les Apps'), run: () => set({ view: 'connectors' }) })
+      if (section === 'widget') return kbKabyNote(kbe('A website widget answers with a team, not with Kaby: Kaby holds your own account. Give the widget to a team, in that team’s Widget section.', 'Un widget de site répond avec une équipe, pas avec Kaby : Kaby tient ton propre compte. Donne le widget à une équipe, dans sa section Widget.'), null)
+      if (section === 'insight' || section === 'quality') return kbKabyNote(kbe('Not measured for Kaby yet: these figures come from a team’s runs.', 'Pas encore mesuré pour Kaby : ces chiffres viennent des exécutions d’une équipe.'), null)
+      if (section === 'danger') return kbKabyNote(kbe('Kaby cannot be deleted: it is your default agent, the one that answers whatever no team holds.', 'Kaby ne peut pas être supprimé : c’est ton agent par défaut, celui qui répond à tout ce qu’aucune équipe ne tient.'), null)
+      if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
+      const parts = KB_KABY_PARTS[section] || [section]
+      return h('div', { className: 'kb8-kaby-parts' }, parts.map((part) => h(Panel, { key: part, section: part })))
+    }
 
 
     const TeamsHub = () => {
@@ -12331,6 +12625,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                     h('div', { className: 'kb8-pills', style: { height: 26, alignItems: 'center' } }, kbBone(64, 22, 'pill'), kbBone(72, 22, 'pill'), kbBone(52, 22, 'pill'))))))))
             : h(React.Fragment, null,
               h('p', { className: 'kb8-sub', 'data-kb': 'kybers-sub' }, kbt('kbui.teams.sub')),
+              // Kaby is the default agent: always first, never deleted, opened like the others (mockup « Agent Teams v5.3 », 2026-12-05).
+              // It hides only behind a search that does not name it or the favourites filter.
+              ((tbTeams[0].fav === true || (q !== '' && kbKabyCardName().toLowerCase().indexOf(q.toLowerCase()) < 0 && 'kaby default assistant'.indexOf(q.toLowerCase()) < 0)) ? null : h(KbKabyAgentCard, null)),
               (shown.length === 0 ? h('div', { className: 'kb9-empty' }, kbt('kbui.no.kyber')) : null),
               // L'en-tete de racine etait un ENFANT de la grille : il occupait
               // donc une cellule, se placait dans un trou de la ligne precedente
@@ -14491,6 +14788,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const wfDataPair = React.useState({ etat: 'init', yml: '', topo: null })
       const wfData = wfDataPair[0]
       const setWfData = wfDataPair[1]
+      const wfEditPair = React.useState(false)
+      const wfEditing = wfEditPair[0]
+      const setWfEditing = wfEditPair[1]
       const wfPickPair = React.useState(null)
       const wfPick = wfPickPair[0]
       const setWfPick = wfPickPair[1]
@@ -14509,6 +14809,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab !== 'Workflow' || kyber === null || kyber === undefined) return undefined
         let vivant = true
         setWfPick(null)
+        setWfEditing(false)
         setWfData({ etat: 'chargement', yml: '', topo: null })
         // Le chemin RÉSOLU (racine-conciente : installée, dépôt, session, atelier)
         // est la même source que l'onglet YAML (`kybers/yaml` sur s.detailPath).
@@ -14755,6 +15056,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         } catch (err) { setSaving('err') }
       }
       const pane = (() => {
+        if (tab === 'Messaging') return h('div', { style: card }, h(KbMessaging, { agent: String(kyber.id) }))
+        if (tab === 'Conversations') return h('div', { style: card }, h(KbConversations, { agent: String(kyber.id), name: String(kyber.name || kyber.id) }))
         if (tab === 'Workflow') {
           // Le graphe des étapes (le canvas commun, comme l'automatisation) au-dessus
           // de la traduction en clair du kyber.yml. Aucune donnée de démo : le
@@ -14763,7 +15066,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           const verif = (topo !== null) ? kbWfTraducteur.valider(topo) : { erreurs: [], avertissements: [] }
           const graphe = (topo !== null && wfData.etat === 'ok') ? kbWfTraducteur.versGraphe(topo) : null
           const carte = (wfPick !== null && topo !== null) ? kbWfTraducteur.traduireEtape(topo, wfPick) : null
+          if (wfEditing === true && topo !== null && wfData.etat === 'ok') {
+            return h('div', { style: card },
+              h(KbWfEditor, {
+                topo: topo, roles: (kyber !== null && Array.isArray(kyber.roles) === true) ? kyber.roles : [], kyberId: kyber.id,
+                onSave: (wf) => host.call('kybers/save', { path: s.detailPath, workflow: wf }),
+                onSaved: () => { setWfEditing(false); setWfRev((n) => n + 1); try { load() } catch (e) { /* reload */ } },
+                onCancel: () => setWfEditing(false)
+              }))
+          }
           return h('div', { style: card },
+            (topo !== null && wfData.etat === 'ok' && typeof s.detailPath === 'string')
+              ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+                h('span', { className: 'kb8-sub', style: { flex: 1 } }, kbe('The steps this team works through, read from its team file.', 'Les étapes par lesquelles passe cette équipe, lues dans son fichier.')),
+                h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-edit-open', onClick: () => setWfEditing(true) }, Icon('pencil', 14), ' ' + kbe('Edit the steps', 'Modifier les étapes')))
+              : null,
             (wfData.etat === 'chargement' || wfData.etat === 'init') ? h('span', { className: 'kb8-sub' }, kbe('Reading the team file…')) : null,
             (wfData.etat === 'vide') ? h('span', { className: 'kb8-sub' }, kbt('ui.noyaml')) : null,
             (wfData.etat === 'vide' && wfData.err) ? h('div', { className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '12px', wordBreak: 'break-all' } }, String(wfData.err)) : null,
@@ -15093,10 +15410,50 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('span', { style: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '10px' } },
             h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
             h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveNow() }, kbt('kbui.save.now')))),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } }, [
-          h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), onClick: () => setTab(t) }, t))),
-        ]),
-        pane)
+        // The sections are a second menu beside the page, grouped as the mockup of 2026-12-05 drew them (« Agent Teams v5 »): what the team is,
+        // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
+        h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
+          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
+            kbTeamSections(TABS.concat(['Conversations', 'Messaging'])).map((g) => h('div', { key: g.label, className: 'kb8-snav-g' },
+              h('span', { className: 'kb8-snav-h' }, g.label),
+              g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
+                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : t))))))),
+          h('div', { className: 'kb8-te-pane' }, pane)))
+    }
+    // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
+    const kbTeamSectionIcon = (t) => {
+      if (t === 'Identity') return 'idBadge'
+      if (t === 'Roles') return 'users'
+      if (t === 'Workflow') return 'waypoints'
+      if (t === 'Settings') return 'settings'
+      if (t === 'Danger Zone') return 'triangleAlert'
+      if (t === kbt('kbui.skills')) return 'sparkles'
+      if (t === kbt('kbui.connecteurs')) return 'plug'
+      if (t === kbt('kbui.insight')) return 'chart'
+      if (t === kbt('kbui.quality')) return 'target'
+      if (t === kbt('kbw.tab')) return 'messageCircle'
+      if (t === 'Messaging') return 'messageSquare'
+      if (t === 'Conversations') return 'list'
+      return 'more'
+    }
+    const kbTeamSections = (tabs) => {
+      const groups = [
+        [kbe('Team', 'Équipe'), ['Identity', 'Roles', 'Workflow']],
+        [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
+        [kbe('Channels', 'Canaux'), ['Conversations', 'Messaging', kbt('kbw.tab')]],
+        [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
+        [kbe('Settings', 'Réglages'), ['Settings', 'Danger Zone']],
+      ]
+      const placed = []
+      const out = []
+      for (const g of groups) {
+        const mine = g[1].filter((t) => tabs.indexOf(t) >= 0 && placed.indexOf(t) < 0)
+        for (const t of mine) placed.push(t)
+        if (mine.length > 0) out.push({ label: g[0], tabs: mine })
+      }
+      const rest = tabs.filter((t) => placed.indexOf(t) < 0)
+      if (rest.length > 0) out.push({ label: kbe('More', 'Plus'), tabs: rest })
+      return out
     }
     // ── onglet Skills de la fiche AI Team ─────────────────────────────────
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
@@ -15500,6 +15857,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const inner = (() => {
         // 'kybers' is the name Search everywhere gives the Agent Teams page (kybernos-search/sources.mjs): without it here a team result opened the old read-only panel below.
         if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
+        if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'artifacts') return h(ArtifactsPage, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -21257,6 +21615,134 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       h('rect', { className: 'nd', x: 4, y: 4.5, width: 13, height: 9, rx: 2.5 }),
       h('rect', { className: 'nd', x: 30, y: 15.5, width: 13, height: 9, rx: 2.5 }),
       h('path', { className: 'wr', d: s.wire === 'bez' ? 'M17 9 C26 9 21 20 30 20' : 'M17 9 H23 V20 H30', fill: 'none', strokeDasharray: s.dash }))
+    // ── The editor of a team's workflow ──────────────────────────────────────
+    // The Workflow section reads the team file; this draws the same graph from a DRAFT the person changes: the shape, the steps (who
+    // works in each, how, what it receives, whether it refutes), steps added, renamed, moved or removed. The plain-language reading and the
+    // engine's own check (kbWfTraducteur.valider) follow every change; "Save" sends the draft to `kybers/save`, which patches only
+    // `topology:` and `stages:` in kyber.yml (kyber-workflow.mjs: comments and other keys stay) and keeps a backup. Nothing here adds a
+    // key the engine does not read: several workflows per team, triggers and approval gates are not in the team file's format.
+    const KB_WF_SHAPES = [
+      ['pipeline', 'Pipeline', 'Pipeline'], ['pool', 'Pool', 'Pool'], ['adversarial', 'Adversarial', 'Contradictoire'],
+      ['mapreduce', 'Map-reduce', 'Map-reduce'], ['loop', 'Loop', 'Boucle']
+    ]
+    const KB_WF_MODE_WORDS = [['once', 'Once', 'Une fois'], ['forEach', 'Per item', 'Par élément'], ['untilConverged', 'Until agreement', 'Jusqu’à accord']]
+    const kbWfSlug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    const KbWfEditor = (props) => {
+      const roles = (Array.isArray(props.roles) ? props.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string')
+      const roleIds = roles.map((r) => r.id)
+      const init = () => ({
+        topology: typeof props.topo.topology === 'string' ? props.topo.topology : 'pipeline',
+        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true }))
+      })
+      const draftPair = React.useState(init)
+      const draft = draftPair[0]
+      const setDraft = draftPair[1]
+      const pickPair = React.useState(null)
+      const pick = pickPair[0]
+      const setPick = pickPair[1]
+      const savePair = React.useState(null)
+      const save = savePair[0]
+      const setSave = savePair[1]
+      const idText = React.useState('')
+      const topo = { topology: draft.topology, stages: draft.stages, roles: roleIds }
+      const check = kbWfTraducteur.valider(topo)
+      const noModel = []
+      for (const st of draft.stages) {
+        for (const rid of st.roles) {
+          const r = roles.find((x) => x.id === rid)
+          if (r !== undefined && (typeof r.model !== 'string' || r.model === '')) noModel.push(kbe('“{step}”: {role} has no model, this step will fail.', '« {step} » : {role} n’a pas de modèle, cette étape échouera.').replace('{step}', st.id).replace('{role}', rid))
+        }
+      }
+      const dirty = JSON.stringify(init()) !== JSON.stringify(draft)
+      const setStage = (id, patch) => setDraft((d) => Object.assign({}, d, { stages: d.stages.map((s) => (s.id === id ? Object.assign({}, s, patch) : s)) }))
+      const flip = (list, v) => (list.indexOf(v) >= 0 ? list.filter((x) => x !== v) : list.concat([v]))
+      const st = draft.stages.find((s) => s.id === pick) || null
+      const idx = st !== null ? draft.stages.indexOf(st) : -1
+      const rename = (oldId, raw) => {
+        const nid = kbWfSlug(raw)
+        idText[1](raw)
+        if (nid === '' || nid === oldId || draft.stages.some((s) => s.id === nid)) return
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.map((s) => Object.assign({}, s, { id: s.id === oldId ? nid : s.id, inputs: s.inputs.map((i) => (i === oldId ? nid : i)) })) }))
+        setPick(nid)
+      }
+      const add = () => {
+        let n = draft.stages.length + 1
+        while (draft.stages.some((s) => s.id === 'step-' + String(n))) n += 1
+        const id = 'step-' + String(n)
+        const last = draft.stages.length > 0 ? draft.stages[draft.stages.length - 1].id : null
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.concat([{ id: id, roles: roleIds.length > 0 ? [roleIds[0]] : [], mode: 'once', inputs: last !== null ? [last] : [], maxRounds: null, adversarial: false }]) }))
+        setPick(id)
+        idText[1](id)
+      }
+      const remove = (id) => {
+        setDraft((d) => Object.assign({}, d, { stages: d.stages.filter((s) => s.id !== id).map((s) => Object.assign({}, s, { inputs: s.inputs.filter((i) => i !== id) })) }))
+        setPick(null)
+      }
+      const move = (id, by) => setDraft((d) => {
+        const a = d.stages.slice()
+        const i = a.findIndex((s) => s.id === id)
+        const j = i + by
+        if (i < 0 || j < 0 || j >= a.length) return d
+        const t = a[i]; a[i] = a[j]; a[j] = t
+        return Object.assign({}, d, { stages: a })
+      })
+      const doSave = async () => {
+        if (check.erreurs.length > 0 || dirty !== true) return
+        setSave({ state: 'saving' })
+        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial }))
+        let res = null
+        try { res = await props.onSave({ topology: draft.topology, stages: stages }) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
+        if (res !== null && res !== undefined && res.ok === true) { setSave({ state: 'ok', backup: res.backup }); props.onSaved() }
+        else setSave({ state: 'err', error: (res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('write refused', 'écriture refusée') })
+      }
+      const graphe = kbWfTraducteur.versGraphe(topo)
+      const seg = (items, cur, onPick, kb) => h('div', { className: 'kb8-wfe-seg', role: 'group' }, items.map((x) => h('button', { type: 'button', key: x[0], className: cur === x[0] ? 'on' : '', 'aria-pressed': String(cur === x[0]), 'data-kb': kb, 'data-v': x[0], onClick: () => onPick(x[0]) }, kbe(x[1], x[2]))))
+      const row = (label, body) => h('div', { className: 'kb8-wfe-row' }, h('span', { className: 'kb8-wfe-k' }, label), h('div', { className: 'kb8-wfe-v' }, body))
+      const form = st === null
+        ? h('p', { className: 'kb8-sub' }, kbe('Click a step in the graph to change it, or add one.', 'Clique une étape du graphe pour la changer, ou ajoutes-en une.'))
+        : h('div', { className: 'kb8-wfe-form', 'data-kb': 'team-wf-step', 'data-step': st.id },
+          h('div', { className: 'kb8-wfe-head' },
+            h('strong', null, kbe('Step {n}', 'Étape {n}').replace('{n}', String(idx + 1))),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'kb8-chip', disabled: idx <= 0, 'aria-label': kbe('Move up', 'Monter'), onClick: () => move(st.id, -1) }, '↑'),
+            h('button', { type: 'button', className: 'kb8-chip', disabled: idx >= draft.stages.length - 1, 'aria-label': kbe('Move down', 'Descendre'), onClick: () => move(st.id, 1) }, '↓'),
+            h('button', { type: 'button', className: 'kb8-chip', 'aria-label': kbe('Close', 'Fermer'), onClick: () => setPick(null) }, Icon('x', 14))),
+          row(kbe('Name', 'Nom'), h('input', { className: 'kb8-wfe-in', 'data-kb': 'team-wf-step-id', value: idText[0] !== '' && kbWfSlug(idText[0]) === st.id ? idText[0] : st.id, onChange: (e) => rename(st.id, e.target.value), 'aria-label': kbe('Step name', 'Nom de l’étape') })),
+          row(kbe('Roles', 'Rôles'), h('div', { className: 'kb8-chips' }, roleIds.map((r) => h('button', { type: 'button', key: r, className: 'kb8-chip' + (st.roles.indexOf(r) >= 0 ? ' on' : ''), 'aria-pressed': String(st.roles.indexOf(r) >= 0), 'data-kb': 'team-wf-role', 'data-role': r, onClick: () => setStage(st.id, { roles: flip(st.roles, r) }) }, r)))),
+          row(kbe('How', 'Comment'), seg(KB_WF_MODE_WORDS, st.mode, (m) => setStage(st.id, { mode: m, maxRounds: m === 'untilConverged' ? (st.maxRounds || 3) : null }), 'team-wf-mode')),
+          (st.mode === 'untilConverged' ? row(kbe('At most', 'Au plus'), h('span', { className: 'kb8-wfe-inl' }, h('input', { className: 'kb8-wfe-in kb8-wfe-num', type: 'number', min: 1, max: 50, value: st.maxRounds === null ? '' : String(st.maxRounds), 'data-kb': 'team-wf-rounds', onChange: (e) => { const n = parseInt(e.target.value, 10); setStage(st.id, { maxRounds: Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : null }) } }), h('span', { className: 'kb8-sub' }, kbe('rounds', 'tours')))) : null),
+          (draft.stages.length > 1 ? row(kbe('Receives', 'Reçoit'), h('div', { className: 'kb8-chips' }, draft.stages.filter((p) => p.id !== st.id).map((p) => h('button', { type: 'button', key: p.id, className: 'kb8-chip' + (st.inputs.indexOf(p.id) >= 0 ? ' on' : ''), 'aria-pressed': String(st.inputs.indexOf(p.id) >= 0), 'data-kb': 'team-wf-input', 'data-input': p.id, onClick: () => setStage(st.id, { inputs: flip(st.inputs, p.id) }) }, p.id)))) : null),
+          row(kbe('Refutes', 'Réfute'), h('label', { className: 'kb8-wfe-inl' }, h('input', { type: 'checkbox', checked: st.adversarial, 'data-kb': 'team-wf-adv', onChange: (e) => setStage(st.id, { adversarial: e.target.checked }) }), h('span', { className: 'kb8-sub' }, kbe('This step tries to break what the step it receives produced.', 'Cette étape cherche à casser ce qu’a produit l’étape qu’elle reçoit.')))),
+          h('div', { className: 'kb8-wfe-foot' }, h('button', { type: 'button', className: 'kb8-chip kb8-wfe-del', 'data-kb': 'team-wf-remove', onClick: () => remove(st.id) }, Icon('trash', 14), ' ' + kbe('Remove step', 'Retirer l’étape'))))
+      const issues = check.erreurs.map((x) => ['bad', x]).concat(noModel.map((x) => ['bad', x]), check.avertissements.map((x) => ['warn', x]))
+      return h('div', { className: 'kb8-wfe', 'data-kb': 'team-wf-editor' },
+        h('div', { className: 'kb8-wfe-bar' },
+          h('span', { className: 'kb8-wfe-k' }, kbe('Shape', 'Forme')),
+          seg(KB_WF_SHAPES, draft.topology, (t) => setDraft((d) => Object.assign({}, d, { topology: t })), 'team-wf-shape'),
+          h('span', { style: { flex: 1 } }),
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-add', onClick: add }, Icon('plus', 14), ' ' + kbe('Add a step', 'Ajouter une étape'))),
+        h(KbFlowCanvas, {
+          nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })),
+          selId: pick, onSelect: (id) => { const v = String(id); setPick(pick === v ? null : v); idText[1]('') },
+          storeKey: 'team.' + String(props.kyberId), fitHeight: 420 }),
+        h('div', { className: 'kb8-wfe-cols' },
+          h('div', null, form),
+          h('div', { className: 'kb8-wfe-side' },
+            h('span', { className: 'kb8-parent' }, kbe('To check', 'À vérifier')),
+            (issues.length === 0
+              ? h('div', { className: 'kb8-wfe-lint ok' }, Icon('check', 14), h('span', null, kbe('Nothing to report.', 'Rien à signaler.')))
+              : issues.map((x, i) => h('div', { key: i, className: 'kb8-wfe-lint ' + x[0] }, Icon('triangleAlert', 14), h('span', null, x[1])))),
+            h('span', { className: 'kb8-parent' }, kbe('In plain words', 'En clair')),
+            h('pre', { className: 'kb8-wfe-read' }, kbWfTraducteur.traduire(topo)))),
+        h('div', { className: 'kb8-wfe-actions' },
+          h('span', { className: 'kb8-sub' },
+            save !== null && save.state === 'err' ? h('span', { className: 'kb8-wfe-err' }, '✗ ' + save.error)
+              : kbe('Saving changes only the shape and the steps in the team file; a backup is kept.', 'Enregistrer ne change que la forme et les étapes du fichier de l’équipe ; une copie est gardée.')),
+          h('span', { style: { flex: 1 } }),
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-cancel', onClick: props.onCancel }, kbe('Cancel', 'Annuler')),
+          h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'team-wf-save', disabled: dirty !== true || check.erreurs.length > 0 || (save !== null && save.state === 'saving'), onClick: doSave },
+            save !== null && save.state === 'saving' ? kbe('Saving…', 'Enregistrement…') : kbe('Save', 'Enregistrer'))))
+    }
     // props: nodes [{ id, trg, kind, icon, title, kindLabel, sub, chips[], st, desc, cells[[label, value]], tip }], links [{ from, to, label, tone }],
     // selId, onSelect(id), storeKey (what the arrangement is kept under), height (CSS), extra (more buttons, after the style button).
     const KbFlowCanvas = (props) => {
@@ -25434,7 +25920,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // percuter le thème de l'app) — règles reprises telles quelles.
     const KBM_CSS = `
 .kbm-root{--kbm-text:light-dark(#16161A,#ECECEF);--kbm-text-2:light-dark(#3F3F46,#C9CCD2);--kbm-text-3:light-dark(#55555A,#ADB0B7);--kbm-text-4:light-dark(#77777B,#979AA1);--kbm-text-5:light-dark(#9A9A9E,#8A8D94);--kbm-text-6:light-dark(#B0B0B3,#6E7178);--kbm-disabled:light-dark(#D6D6D8,#4A4E56);--kbm-on-strong:light-dark(#FFFFFF,#141519);--kbm-bg:light-dark(#FFFFFF,#1B1D22);--kbm-bg-2:light-dark(#FAFAFA,#23262C);--kbm-bg-3:light-dark(#F3F3F4,#262930);--kbm-bg-4:light-dark(#F7F7F8,#202329);--kbm-strong:light-dark(#16161A,#E8E9EC);--kbm-track:light-dark(#D6D6D8,#33363D);--kbm-border:light-dark(#E4E4E4,#2C2F36);--kbm-border-2:light-dark(#EEEEEE,#2E3138);--kbm-border-3:light-dark(#C7C7C9,#3A3E46);--kbm-line:light-dark(#F3F3F4,#24262C);--kbm-accent:light-dark(#C33543,#E2596A);--kbm-accent-soft:light-dark(#FDF4F5,#2A1C21);--kbm-amber:light-dark(#B45309,#E0A458);--kbm-amber-bg:light-dark(#FFFBEB,#2A2312);--kbm-violet:light-dark(#7C3AED,#A78BFA);--kbm-violet-bg:light-dark(#F5F3FF,#221D33);--kbm-panel-dark:light-dark(#1F1F22,#232529);--kbm-panel-text:light-dark(#F4F4F5,#ECECEF);--kbm-tip-bg:light-dark(#16161A,#33363D);--kbm-tip-text:light-dark(#FFFFFF,#ECECEF);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--kbm-text);background:var(--kbm-bg)}
-.kbm-root button:not(.kb8-primary):not(.kb6-tb-ghost):not(.kb6-tb-vbtn):not(.kb6-pgbtn):not(.kb-favbtn):not(.kbm-upd-apply):not(.kbm-pill-strong){font-family:inherit;color:var(--kbm-text)}
+.kbm-root button:not(.kb8-primary):not(.kb6-tb-ghost):not(.kb6-tb-vbtn):not(.kb6-pgbtn):not(.kb-favbtn):not(.kbm-upd-apply):not(.kbm-pill-strong):not(.kbm-pk-use):not(.kbm-rc-opt){font-family:inherit;color:var(--kbm-text)}
 .kbm-root .kbm-upd-apply,.kbm-root .kbm-pill-strong{font-family:inherit}
 .kbm-root button:focus-visible,.kbm-root input:focus-visible{outline:2px solid var(--kbm-accent);outline-offset:1px}
 .kbm-root input::placeholder{color:var(--kbm-text-5)}
@@ -25517,6 +26003,19 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-root .kbm-rsec-chev{display:flex;color:var(--kbm-text-5);flex:0 0 auto}
 .kbm-root .kbm-rsec-t{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--kbm-text-3)}
 .kbm-root .kbm-rsec-s{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--kbm-text-5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbm-rc{display:flex;flex-direction:column;gap:12px}
+.kbm-rc-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.kbm-root .kbm-rc-call{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit}
+.kbm-root .kbm-rc-call:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.kbm-rc-call svg{flex:none;width:16px;height:16px;margin-top:2px}
+.kbm-rc-call>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kbm-rc-call strong{font-size:13px;font-weight:600}
+.kbm-rc-call span span{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbm-rc-face{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kbm-rc-seg{display:flex;flex-wrap:wrap;gap:6px}
+.kbm-root .kbm-rc-opt{padding:4px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
+.kbm-root .kbm-rc-opt.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:600}
+.kbm-rc-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .kbm-root .kbm-rsec-b{padding:2px 12px 14px;min-width:0}
 .kbm-root .kbm-col{container-type:inline-size;container-name:kbmcol}
 @container kbmcol (max-width:860px){.kbm-root .kbm-faces,.kbm-root .kbm-mgrid{grid-template-columns:minmax(0,1fr) !important}}
@@ -25618,6 +26117,56 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-root .kbm-faces .kbm-cb{flex:0 0 auto}
 .kbm-root .kbm-mm-stats{margin:0;width:100%;display:flex;flex-wrap:wrap;gap:6px 8px;font-size:12px;color:var(--kbm-text-4)}
 .kbm-root .kbm-mm-chip{padding:2px 9px;border-radius:999px;border:1px solid var(--kbm-border);background:var(--kbm-bg-2);white-space:nowrap}
+.kbm-root .kbm-mf-browse{flex:none}
+.kbm-pk-back{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;padding:16px}
+.kbm-pk{width:min(1040px,100%);height:min(680px,calc(100vh - 32px));display:flex;flex-direction:column;background:var(--kbm-bg);color:var(--kbm-text);border:1px solid var(--kbm-border);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.24);overflow:hidden}
+.kbm-pk-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--kbm-border)}
+.kbm-pk-head strong{font-size:15px;font-weight:600}
+.kbm-pk-sub{font-size:12px;color:var(--kbm-text-4)}
+.kbm-pk-x{border:0;background:none;color:var(--kbm-text-3);cursor:pointer;padding:4px;border-radius:6px;display:inline-flex}
+.kbm-pk-x:hover{background:var(--kbm-bg-3)}
+.kbm-pk-body{flex:1;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr) minmax(0,300px)}
+.kbm-pk-rail{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px 6px;border-right:1px solid var(--kbm-border);overflow-y:auto;background:var(--kbm-bg-2)}
+.kbm-pk-r{height:32px;flex:none;border:1px solid transparent;border-radius:8px;background:none;color:var(--kbm-text-3);cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 8px;font-size:13px;text-align:left}
+.kbm-pk-rl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbm-pk-rc{font-size:12px;color:var(--kbm-text-5)}
+.kbm-pk-prov{font-size:12px;color:var(--kbm-text-4);margin-right:4px}
+.kbm-pk-r:hover{background:var(--kbm-bg-3)}
+.kbm-pk-r.on{background:var(--kbm-bg);border-color:var(--kbm-border-3);color:var(--kbm-text)}
+.kbm-pk-sep{height:1px;background:var(--kbm-border);margin:4px 4px}
+.kbm-pk-tile.sm{width:18px;height:18px;font-size:11px}
+.kbm-pk-tile{width:22px;height:22px;flex:none;border-radius:6px;background:var(--kbm-bg-3);color:var(--kbm-text-2);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.kbm-pk-mid{display:flex;flex-direction:column;min-width:0;min-height:0}
+.kbm-pk-search{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:0 10px;height:34px;border:1px solid var(--kbm-border);border-radius:8px;color:var(--kbm-text-4)}
+.kbm-pk-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--kbm-text);font-size:13px}
+.kbm-root .kbm-pk-search input:focus-visible{outline:0}
+.kbm-pk-search:focus-within{border-color:var(--kbm-accent)}
+.kbm-pk-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+.kbm-pk-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--kbm-border);border-radius:999px;background:var(--kbm-bg);color:var(--kbm-text-3);font-size:12px;cursor:pointer}
+.kbm-pk-chip.on{border-color:var(--kbm-strong);color:var(--kbm-text);background:var(--kbm-bg-3)}
+.kbm-pk-req{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-size:13px;color:var(--kbm-text-2);cursor:pointer}
+.kbm-pk-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px 6px}
+.kbm-pk-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.kbm-pk-row:hover{background:var(--kbm-bg-4)}
+.kbm-pk-row.pick{background:var(--kbm-bg-3);border-color:var(--kbm-border-3)}
+.kbm-pk-row.dis{opacity:.55}
+.kbm-pk-rn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kbm-pk-id{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbm-pk-caps{display:flex;gap:4px}
+.kbm-pk-meta{font-size:12px;color:var(--kbm-text-4);white-space:nowrap}
+.kbm-pk-cur{color:var(--kbm-text);display:inline-flex}
+.kbm-pk-star{border:0;background:none;color:var(--kbm-text-6);cursor:pointer;padding:2px;display:inline-flex}
+.kbm-pk-star.on{color:var(--kbm-amber)}
+.kbm-pk-star.on svg{fill:currentColor}
+.kbm-pk-kbd{font-size:11px;color:var(--kbm-text-5);border:1px solid var(--kbm-border);border-radius:4px;padding:0 4px;font-family:inherit}
+.kbm-pk-empty{padding:14px 10px;font-size:13px;color:var(--kbm-text-3);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.kbm-pk-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:12px 14px;border-left:1px solid var(--kbm-border);background:var(--kbm-bg-2)}
+.kbm-pk-p{margin:0;font-size:13px;color:var(--kbm-text-3)}
+.kbm-pk-warn{margin:0;font-size:12px;color:var(--kbm-amber);background:var(--kbm-amber-bg);border-radius:6px;padding:6px 8px}
+.kbm-pk-act{margin-top:auto;padding-top:8px}
+.kbm-pk-use{width:100%;height:34px;border:0;border-radius:8px;background:var(--kbm-strong);color:var(--kbm-on-strong);font-size:13px;font-weight:600;cursor:pointer}
+.kbm-pk-use:disabled{opacity:.45;cursor:default}
+@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.kbm-pk-rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--kbm-border)}.kbm-pk-r{flex:none}.kbm-pk-sep{width:1px;height:auto;margin:4px 2px}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:42vh}.kbm-pk-kbd{display:none}.kbm-pk-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.kbm-pk-chip{flex:none}}
 `
     // ── Model field: one searchable line instead of a list ───────────────────
     // A model is one line (health dot, id, provider, short price). Typing filters, ↑ ↓ ⏎ picks, Esc closes. Price and
@@ -25802,18 +26351,198 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('span', { className: 'kbm-cb-chev', 'aria-hidden': 'true' }, kbmSvg(KBM_I.chevronD, 'currentColor', 14))),
         popover)
     }
+    // ── The full model picker of a role ──────────────────────────────────────
+    // The field lists and searches; this dialog browses: a rail of providers (favourites, every model, each provider),
+    // filters by what goes in and what the model can do, "only what this role needs", and the details of the model
+    // looked at, with "use as primary" / "use as fallback". Picking goes through the role's own handlers (`f`), so a rule
+    // the field applies (no fallback equal to the primary, Kybernos picks) applies here too. Favourites are the chat's own
+    // (`kb.model.favorites.v1`, the chat selector's `llm|<provider>|<model>` form): a model starred in either place is a favourite here.
+    const KBM_FAV_KEY = 'kb.model.favorites.v1'
+    const kbmFavsRead = () => {
+      try { const a = JSON.parse(window.localStorage.getItem(KBM_FAV_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [] } catch (e) { return [] }
+    }
+    const kbmIsFav = (favs, id) => favs.some((k) => k === id || k.endsWith('|' + id))
+    const kbmFavToggle = (favs, m) => {
+      const next = kbmIsFav(favs, m.id) ? favs.filter((k) => !(k === m.id || k.endsWith('|' + m.id))) : favs.concat(['llm|' + m.provider + '|' + m.id])
+      try { window.localStorage.setItem(KBM_FAV_KEY, JSON.stringify(next.slice(0, 64))) } catch (e) { /* storage optional */ }
+      return next
+    }
+    const KBM_PICK_IO = ['vision', 'audio', 'video']
+    const KbmPicker = (props) => {
+      const f = props.f
+      const which = props.which === 'fallback' ? 'fallback' : 'primary'
+      const pool = Array.isArray(f.pool) ? f.pool : []
+      const curId = which === 'fallback' ? f.fallbackId : f.primaryId
+      const cur = pool.find((m) => m.id === curId && (which === 'fallback' || !f.primaryProvider || m.provider === f.primaryProvider)) || pool.find((m) => m.id === curId) || null
+      const matchFn = typeof f.matchFn === 'function' ? f.matchFn : null
+      const nMatch = matchFn === null ? pool.length : pool.filter(matchFn).length
+      const pair = React.useState(() => ({ rail: 'all', q: '', io: [], caps: [], req: matchFn !== null && nMatch > 0, sel: cur, none: which === 'fallback' && cur === null }))
+      const st = pair[0]
+      const setSt = pair[1]
+      const favPair = React.useState(kbmFavsRead)
+      const favs = favPair[0]
+      const setFavs = favPair[1]
+      const qRef = React.useRef(null)
+      const set = (patch) => setSt((old) => Object.assign({}, old, patch))
+      const flip = (key, k) => setSt((old) => { const a = old[key].slice(); const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); return Object.assign({}, old, { [key]: a }) })
+      const providers = []
+      for (const m of pool) if (providers.indexOf(m.provider) < 0) providers.push(m.provider)
+      providers.sort()
+      const q = st.q.trim().toLowerCase()
+      const shown = pool.filter((m) => {
+        if (st.rail === 'fav' && !kbmIsFav(favs, m.id)) return false
+        if (st.rail !== 'all' && st.rail !== 'fav' && m.provider !== st.rail) return false
+        if (q !== '' && (m.id + ' ' + m.provider).toLowerCase().indexOf(q) < 0) return false
+        if (st.io.some((k) => m.in.indexOf(k) < 0)) return false
+        if (st.caps.some((k) => m.caps.indexOf(k) < 0)) return false
+        if (st.req && matchFn !== null && !matchFn(m)) return false
+        return true
+      })
+      const why = (m) => (which === 'fallback' && typeof f.fallbackWhy === 'function') ? f.fallbackWhy(m) : ''
+      const use = (m, none) => {
+        if (f.isAuto === true) return
+        if (none === true) { if (typeof f.clearFallback === 'function') f.clearFallback() } else if (m !== null && why(m) === '') {
+          if (which === 'fallback') f.pickFallback(m); else f.pickPrimary(m)
+        } else return
+        props.onClose()
+      }
+      const order = []
+      const groups = KBM_ROUTE_GROUPS.map((g) => ({ g: g, list: shown.filter((m) => kbmRouteKind(m.provider) === g.k) })).filter((x) => x.list.length > 0)
+      for (const x of groups) for (const m of x.list) order.push(m)
+      React.useEffect(() => { if (qRef.current !== null) { try { qRef.current.focus() } catch (e) { /* detached */ } } }, [])
+      const onKey = (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); props.onClose(); return }
+        if ((ev.metaKey === true || ev.ctrlKey === true) && /^[1-9]$/.test(ev.key)) {
+          const m = order[Number(ev.key) - 1]
+          if (m !== undefined) { ev.preventDefault(); use(m, false) }
+        }
+      }
+      const tile = (p, cls) => h('span', { className: 'kbm-pk-tile' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }, String(p || '?').charAt(0).toUpperCase())
+      const railBtn = (key, label, icon, count) => h('button', { type: 'button', key: key, className: 'kbm-pk-r' + (st.rail === key ? ' on' : ''), 'data-kb': 'model-picker-rail', 'data-rail': key, title: label, 'aria-pressed': String(st.rail === key), onClick: () => set({ rail: key }) }, icon, h('span', { className: 'kbm-pk-rl' }, label), (count !== undefined ? h('span', { className: 'kbm-pk-rc' }, String(count)) : null))
+      const chip = (key, k, label, d, color) => h('button', { type: 'button', key: key + k, className: 'kbm-pk-chip' + (st[key].indexOf(k) >= 0 ? ' on' : ''), 'data-kb': 'model-picker-filter', 'data-filter': k, 'aria-pressed': String(st[key].indexOf(k) >= 0), onClick: () => flip(key, k) }, kbmSvg(d, color, 13), label)
+      let n = 0
+      const row = (m) => {
+        const i = n
+        n += 1
+        const w = why(m)
+        const isCur = cur !== null && cur === m
+        const fav = kbmIsFav(favs, m.id)
+        return h('div', { key: m.provider + '|' + m.id, role: 'option', 'aria-selected': String(st.sel === m), 'aria-disabled': String(w !== ''), className: 'kbm-pk-row' + (st.sel === m ? ' pick' : '') + (w !== '' ? ' dis' : ''), 'data-kb': 'model-picker-row', 'data-model': m.id, title: w, onClick: () => set({ sel: m, none: false }), onDoubleClick: () => use(m, false) },
+          tile(m.provider),
+          h('span', { className: 'kbm-pk-rn' },
+            h('span', { className: 'kbm-mono kbm-pk-id' }, m.id),
+            h('span', { className: 'kbm-pk-caps' }, h('span', { className: 'kbm-pk-prov' }, m.provider), KBM_DEF_CAPS.filter((c) => m.caps.indexOf(c.k) >= 0).map((c) => h('span', { key: c.k, title: c.label }, kbmSvg(c.d, c.c, 13))))),
+          h('span', { className: 'kbm-mono kbm-pk-meta' }, w !== '' ? w : m.short),
+          (isCur ? h('span', { className: 'kbm-pk-cur', title: kbe('In use', 'Utilisé') }, Icon('check', 14)) : null),
+          h('button', { type: 'button', className: 'kbm-pk-star' + (fav ? ' on' : ''), 'data-kb': 'model-picker-fav', 'aria-label': fav ? kbe('Remove from favourites', 'Retirer des favoris') : kbe('Add to favourites', 'Ajouter aux favoris'), 'aria-pressed': String(fav), onClick: (ev) => { ev.stopPropagation(); setFavs((old) => kbmFavToggle(old, m)) } }, Icon('star', 14)),
+          (i < 9 ? h('kbd', { className: 'kbm-pk-kbd' }, '⌘' + String(i + 1)) : null))
+      }
+      const sel = st.none === true ? null : st.sel
+      const side = (st.none === true)
+        ? h('div', { className: 'kbm-pk-side' },
+          h('p', { className: 'kbm-pk-p' }, kbe('No fallback: if the primary model fails, this role stops.', 'Pas de secours : si le modèle principal échoue, ce rôle s’arrête.')),
+          h('div', { className: 'kbm-pk-act' }, h('button', { type: 'button', className: 'kbm-pk-use', 'data-kb': 'model-picker-use', onClick: () => use(null, true) }, kbe('Use no fallback', 'Aucun secours'))))
+        : (sel === null)
+            ? h('div', { className: 'kbm-pk-side' }, h('p', { className: 'kbm-pk-p' }, kbe('Pick a model in the list to see what it does.', 'Choisis un modèle dans la liste pour voir ce qu’il fait.')))
+            : h('div', { className: 'kbm-pk-side', 'data-kb': 'model-picker-details' },
+              kbmCardBody(sel),
+              (matchFn !== null && !matchFn(sel) ? h('p', { className: 'kbm-pk-warn' }, kbe('Does not meet this role’s requirements.', 'Ne répond pas aux besoins de ce rôle.')) : null),
+              h('div', { className: 'kbm-pk-act' },
+                h('button', { type: 'button', className: 'kbm-pk-use', 'data-kb': 'model-picker-use', disabled: f.isAuto === true || why(sel) !== '', title: why(sel), onClick: () => use(sel, false) },
+                  which === 'fallback' ? kbe('Use as fallback', 'Utiliser en secours') : kbe('Use as primary', 'Utiliser comme principal'))))
+      const title = which === 'fallback' ? kbe('Fallback model', 'Modèle de secours') : kbe('Primary model', 'Modèle principal')
+      return h('div', { className: 'kbm-pk-back', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) props.onClose() } },
+        h('div', { className: 'kbm-pk', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-kb': 'model-picker', 'data-which': which, onKeyDown: onKey },
+          h('div', { className: 'kbm-pk-head' },
+            h('strong', null, title),
+            (props.role ? h('span', { className: 'kbm-pk-sub' }, props.role) : null),
+            h('span', { className: 'kbm-cb-fill' }),
+            h('button', { type: 'button', className: 'kbm-pk-x', 'aria-label': kbe('Close', 'Fermer'), onClick: props.onClose }, Icon('x', 16))),
+          h('div', { className: 'kbm-pk-body' },
+            h('nav', { className: 'kbm-pk-rail', 'aria-label': kbe('Providers', 'Fournisseurs') },
+              railBtn('fav', kbe('Favourites', 'Favoris'), Icon('star', 14), pool.filter((m) => kbmIsFav(favs, m.id)).length),
+              railBtn('all', kbe('Every model', 'Tous les modèles'), kbmSvg(KBM_I.layers, 'currentColor', 14), pool.length),
+              h('span', { className: 'kbm-pk-sep' }),
+              providers.map((p) => railBtn(p, p, tile(p, 'sm'), pool.filter((m) => m.provider === p).length))),
+            h('div', { className: 'kbm-pk-mid' },
+              h('div', { className: 'kbm-pk-search' }, kbmSvg(KBM_I.search, 'currentColor', 14),
+                h('input', { ref: qRef, type: 'text', value: st.q, 'data-kb': 'model-picker-search', placeholder: kbe('Search models…', 'Rechercher un modèle…'), 'aria-label': kbe('Search models', 'Rechercher un modèle'), autoComplete: 'off', spellCheck: false, onChange: (ev) => set({ q: ev.target.value }) })),
+              h('div', { className: 'kbm-pk-chips' },
+                KBM_DEF_INPUTS.filter((x) => KBM_PICK_IO.indexOf(x.k) >= 0).map((x) => chip('io', x.k, x.label, x.d, x.c)),
+                KBM_DEF_CAPS.map((x) => chip('caps', x.k, x.label, x.d, x.c))),
+              (matchFn !== null
+                ? h('label', { className: 'kbm-pk-req' },
+                  h('input', { type: 'checkbox', checked: st.req, 'data-kb': 'model-picker-req', onChange: (ev) => set({ req: ev.target.checked }) }),
+                  h('span', null, kbe('Only models that meet this role’s requirements', 'Seulement les modèles qui répondent aux besoins de ce rôle')),
+                  h('span', { className: 'kbm-pk-sub' }, kbe('{n} of {all}', '{n} sur {all}').replace('{n}', String(nMatch)).replace('{all}', String(pool.length))))
+                : null),
+              h('div', { className: 'kbm-pk-list', role: 'listbox', 'aria-label': title },
+                (which === 'fallback'
+                  ? h('div', { role: 'option', 'aria-selected': String(st.none === true), className: 'kbm-pk-row' + (st.none === true ? ' pick' : ''), 'data-kb': 'model-picker-row', 'data-model': '', onClick: () => set({ none: true }), onDoubleClick: () => use(null, true) },
+                    h('span', { className: 'kbm-pk-tile' }, Icon('x', 13)),
+                    h('span', { className: 'kbm-pk-rn' }, h('span', { className: 'kbm-pk-id' }, kbe('No fallback', 'Pas de secours'))),
+                    (cur === null ? h('span', { className: 'kbm-pk-cur' }, Icon('check', 14)) : null))
+                  : null),
+                groups.map((x) => [h('div', { key: 'g' + x.g.k, className: 'kbm-cb-grp', role: 'presentation' }, h('span', null, x.g.label), h('span', null, String(x.list.length)))].concat(x.list.map(row))),
+                (shown.length === 0
+                  ? h('div', { className: 'kbm-pk-empty' },
+                    kbe('No model matches these filters.', 'Aucun modèle ne correspond à ces filtres.'),
+                    (st.req ? h('button', { type: 'button', className: 'kbm-cb-link', onClick: () => set({ req: false }) }, kbe('Show models outside the requirements', 'Voir les modèles hors besoins')) : null))
+                  : null)),
+              h('div', { className: 'kbm-cb-foot' },
+                h('span', null, kbe('{n} models', '{n} modèles').replace('{n}', String(shown.length))),
+                h('span', { className: 'kbm-cb-keys' }, kbe('click to look · double-click or ⌘1–9 to use · esc close', 'clic pour voir · double-clic ou ⌘1–9 pour choisir · échap fermer')))),
+            side)))
+    }
+    // The button beside a model field that opens the full picker.
+    const KbmBrowse = (props) => {
+      const pair = React.useState(false)
+      const open = pair[0]
+      const setOpen = pair[1]
+      const label = props.which === 'fallback' ? kbe('Browse fallback models', 'Parcourir les modèles de secours') : kbe('Browse models', 'Parcourir les modèles')
+      return h(React.Fragment, null,
+        h('button', { type: 'button', className: 'kbm-pill kbm-mf-browse', 'data-kb': 'model-picker-open', 'data-which': props.which, disabled: props.f.isAuto === true, title: label, 'aria-label': label, onClick: () => setOpen(true) }, kbmSvg(KBM_I.layers, 'currentColor', 12), kbe('Browse', 'Parcourir')),
+        (open ? h(KbmPicker, { f: props.f, which: props.which, role: props.f.roleName, onClose: () => setOpen(false) }) : null))
+    }
     // The two model fields of a role (primary, fallback) with the probe button, from the role's view-model `f`.
     const kbmRoleFields = (f) => h('div', { className: 'kbm-mf' },
       h('div', { className: 'kbm-mf-row' },
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Primary'),
         h(KbmCombo, { cid: f.cid + '-p', label: 'Primary model', pool: f.pool, searchPool: f.searchPool, value: f.primaryId, valueProvider: f.primaryProvider, matchFn: f.matchFn, typeOf: f.type, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickPrimary, noneText: 'No model' }),
+        h(KbmBrowse, { f: f, which: 'primary' }),
         h('button', { type: 'button', className: 'kbm-pill kbm-mf-probe', onClick: f.runCheck, title: 'Run a real health probe on the models of this role' },
           kbmSvg(KBM_I.pulse, '#16A34A', 12), ' Probe all')),
       h('div', { className: 'kbm-mf-row' },
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'),
-        h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' })))
-    // Sections of the role editor that are built but not shown for now. Voice: no synthesis engine speaks a role's voice yet. Set the flag to false to bring it back.
-    const KBM_HIDDEN_SECTIONS = { voice: true }
+        h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' }),
+        h(KbmBrowse, { f: f, which: 'fallback' })))
+    // Sections of the role editor that are built but not shown for now (none today: a call speaks the role's voice, Settings › Calls).
+    const KBM_HIDDEN_SECTIONS = {}
+    // The faces a member may wear in a video call: what the Calls plugin's host accepts for one call (`avatarProvider`). '' is the
+    // choice of Settings › Calls. The face is the service's own avatar, set up there; the member's portrait is not what it shows.
+    const KBM_ROLE_FACES = [
+      ['', 'Same as Settings › Calls', 'Réglage de Réglages › Appels'],
+      ['none', 'No face', 'Pas de visage'],
+      ['anam', 'Anam', 'Anam'],
+      ['liveavatar', 'LiveAvatar', 'LiveAvatar'],
+    ]
+    const kbmRoleFaceWord = (id) => { const f = KBM_ROLE_FACES.find((x) => x[0] === id) || KBM_ROLE_FACES[0]; return kbe(f[1], f[2]) }
+    // « Calls and face » of a member: call it now, choose the face its video calls wear, and where calls are set up.
+    const kbmRoleCalls = (r) => {
+      if (r.hasCall !== true) return h('p', { className: 'kbm-rc-note', 'data-kb': 'role-calls-absent' }, kbe('Calls come with the Calls plugin, which is not running here.', 'Les appels viennent du plugin Appels, qui ne tourne pas ici.'))
+      return h('div', { className: 'kbm-rc', 'data-kb': 'role-calls' },
+        h('div', { className: 'kbm-rc-acts' },
+          h('button', { type: 'button', className: 'kbm-rc-call', 'data-kb': 'role-call-voice', title: r.voiceCallTip, onClick: r.callVoice },
+            kbmSvg(KBM_I.phone, 'currentColor', 15), h('span', null, h('strong', null, kbe('Voice call', 'Appel vocal')), h('span', null, r.voiceCallTip))),
+          h('button', { type: 'button', className: 'kbm-rc-call', 'data-kb': 'role-call-video', title: r.videoCallTip, onClick: r.callVideo },
+            kbmSvg(KBM_I.cam, 'currentColor', 15), h('span', null, h('strong', null, kbe('Video call', 'Appel vidéo')), h('span', null, r.videoCallTip)))),
+        h('div', { className: 'kbm-rc-face' },
+          h('span', { className: 'kbm-mono kbm-mf-lab' }, kbe('Face', 'Visage')),
+          h('div', { role: 'radiogroup', 'aria-label': kbe('Face in video calls', 'Visage en appel vidéo'), className: 'kbm-rc-seg' },
+            KBM_ROLE_FACES.map((f) => h('button', { key: f[0] || 'default', type: 'button', role: 'radio', 'aria-checked': String(r.callFace === f[0]), className: 'kbm-rc-opt' + (r.callFace === f[0] ? ' on' : ''), 'data-kb': 'role-call-face', 'data-face': f[0] || 'default', onClick: () => r.setCallFace(f[0]) }, kbe(f[1], f[2]))))),
+        h('p', { className: 'kbm-rc-note' }, kbe('Anam and LiveAvatar show their own avatar, chosen with your account in Settings › Calls. If the one picked here is not set up, a video call is a voice call.', 'Anam et LiveAvatar montrent leur propre avatar, choisi avec ton compte dans Réglages › Appels. Si celui choisi ici n’est pas configuré, un appel vidéo reste vocal.')),
+        (r.openCallSettings !== null ? h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'role-call-settings', onClick: r.openCallSettings }, kbe('Open Settings › Calls', 'Ouvrir Réglages › Appels')) : null))
+    }
     // One foldable section of the role editor: a header line (title + what is inside, in one line) and the body when open.
     const kbmSec = (r, key, title, body) => {
       if (KBM_HIDDEN_SECTIONS[key] === true) return null
@@ -26171,6 +26900,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           type: type, need: need, req: { in: (Array.isArray(req.in) === true ? req.in : []), out: (Array.isArray(req.out) === true ? req.out : []), caps: (Array.isArray(req.caps) === true ? req.caps : []) },
           auto: (saved.auto === true),
           voice: (typeof saved.voice === 'string') ? saved.voice : '',
+          face: (saved.face === 'none' || saved.face === 'anam' || saved.face === 'liveavatar') ? saved.face : '',
           look: (castV !== null ? castV : (lookKey !== null ? lookKey : ((typeof lookDeV === 'string' && lookDeV !== '') ? lookDeV : ''))),
           provider: (saved.provider !== undefined && saved.provider !== null) ? String(saved.provider) : String((r.provider !== undefined && r.provider !== null) ? r.provider : ''),
           model: (saved.model !== undefined && saved.model !== null) ? String(saved.model) : String((r.model !== undefined && r.model !== null) ? r.model : ''),
@@ -26353,13 +27083,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         } catch (e) { return null }
       }
       // `chosen`: the member's entry of the voice list (engine, voice, lang), or a recording (custom) that no engine speaks yet.
-      const kbOpenCall = (roleId, name, mode, chosen) => {
+      const kbOpenCall = (roleId, name, mode, chosen, face) => {
         const seam = kbCallSeam()
         if (seam === null) return
         const sessionId = (() => { try { return kbCurrentSessionId() } catch (e) { return null } })()
         const voice = (chosen === null || chosen === undefined) ? null
           : (chosen.custom === true ? { custom: true, id: String(chosen.id), name: String(chosen.name), rootId: rootId } : { engine: chosen.engine, voice: chosen.voice, lang: chosen.lang })
-        seam.open({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, name: name, mode: mode, voice: voice })
+        seam.open(Object.assign({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, name: name, mode: mode, voice: voice }, (typeof face === 'string' && face !== '') ? { face: face } : {}))
       }
       // ── modal de voix custom (MediaRecorder / fichier ; échantillon gardé) ──
       // Le host range vraiment l'audio (`/kybernos/voice-sample`) : ce qui manque
@@ -26649,7 +27379,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }))
         // The two model fields of the role: what they list, what picking does, what the side panel follows.
         const mf = {
-          cid: 'kbm-mf-' + id, type: rs.type, pool: all, searchPool: flat,
+          cid: 'kbm-mf-' + id, roleName: (typeof r.name === 'string' && r.name !== '') ? r.name : id, type: rs.type, pool: all, searchPool: flat,
           matchFn: (m) => kbmMatches(m, rs.req),
           isAuto: isAuto,
           primaryId: (primary !== null) ? primary.id : rs.model,
@@ -26681,10 +27411,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           openVoice: () => setVm({ role: id, name: '', consent: vmStepNew(), sample: vmStepNew(), err: '', busy: false }),
           voiceCallLabel: 'Voice call with ' + rs.name, videoCallLabel: 'Video call with ' + rs.name,
           voiceCallTip: 'Live call · this member joins the room and answers · voice ' + ((activeVoice !== null) ? activeVoice.name : '—'),
-          videoCallTip: 'Live call · asks for the face track' + (hasAvatar ? '' : ' · no portrait yet, so voice only'),
-          callVoice: () => kbOpenCall(id, rs.name, 'voice', activeVoice),
-          callVideo: () => kbOpenCall(id, rs.name, 'video', activeVoice),
+          videoCallTip: rs.face === 'none' ? 'Live call · no face chosen, so voice only' : ('Live call · face: ' + kbmRoleFaceWord(rs.face)),
+          callVoice: () => kbOpenCall(id, rs.name, 'voice', activeVoice, rs.face),
+          callVideo: () => kbOpenCall(id, rs.name, 'video', activeVoice, rs.face),
           hasCall: kbCallSeam() !== null,
+          callFace: rs.face,
+          setCallFace: (f) => patchRole(id, { face: f }),
+          openCallSettings: (() => { const sm = kbCallSeam(); return (sm !== null && typeof sm.openSettings === 'function') ? (() => { sm.openSettings() }) : null })(),
           onPersona: (e) => { setCastOne(id, e.target.value); patchRole(id, { look: e.target.value }) },
           regenLabel: faceBusy ? 'Generating…' : (hasAvatar ? 'Regenerate portrait' : 'Generate portrait'),
           regenHint: [(imageModelId !== '' ? 'with ' + imageModelId : ''), imgCost, 'keeps the team scene unchanged'].filter((x) => x !== '').join(' · '),
@@ -26719,6 +27452,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           secSummary: {
             identity: (rs.look !== '' ? '“' + rs.look + '”' : 'No persona yet') + (hasAvatar ? ' · portrait ready' : ' · no portrait yet'),
             voice: (activeVoice !== null) ? activeVoice.name : 'no voice chosen',
+            calls: kbCallSeam() === null ? 'not available here' : ('face: ' + kbmRoleFaceWord(rs.face)),
             prompt: (rs.prompt.length === 0) ? 'empty' : (String(rs.prompt.length) + ' characters · ' + rs.prompt.replace(/\s+/g, ' ').slice(0, 90) + (rs.prompt.length > 90 ? '…' : '')),
             req: typeDef.label + ' · ' + needList[needIdx] + ' · ' + (reqCount > 0 ? String(reqCount) + (reqCount === 1 ? ' requirement' : ' requirements') : 'no requirement'),
             models: (() => {
@@ -27087,7 +27821,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           key: 'kbm-file', ref: fileRef, type: 'file', accept: 'audio/*',
           style: { display: 'none' }, onChange: vmOnFile
         }),
-        [h('div', { style: kbmS("display: grid; gap: 24px; align-items: start; " + kbmP(gridStyle)) }, h('div', { className: "kbm-col", style: kbmS("display: flex; flex-direction: column; gap: 18px; min-width: 0;") }, [h('section', { className: "kbm-faces", "aria-labelledby": "faces-title", style: kbmS("border: 1px solid #E4E4E4; border-radius: 12px; padding: 18px 20px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 22px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [h('div', { style: kbmS("position: relative; height: 210px; border-radius: 10px; overflow: hidden; background: linear-gradient(170deg,#F1E6D5 0%,#E2CDAE 70%,#C9AE88 100%); display: flex; align-items: flex-end; justify-content: center; gap: 6px;") }, [h('div', { style: kbmS("position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: #B89468;") }), kbmList(group.faces).map((a, idx) => h('div', { key: idx, style: kbmS("width: 110px; height: 150px; position: relative; " + kbmP(a.groupStyle)) }, h('svg', { width: "100%", height: "100%", viewBox: "4 6 56 58", "aria-hidden": "true" }, [h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: a.shirt }), h('path', { d: "M27 38h10v10H27z", fill: a.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: a.skin }), h('path', { d: a.hairD, fill: a.hair }), h('path', { d: a.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.4" })]))), ((group.busy) ? h('div', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #3F3F46;") }, "Generating team scene…") : null)]), h('span', { className: "kbm-mono", style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, [kbmP(group.status), (group.hasFaces ? [" · ", h('button', { type: "button", className: "kbm-lnk", onClick: () => faceGo(true) }, "Re-crop · free")] : null)])]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 12px; min-width: 0;") }, [h('div', { className: "kbm-facehead" }, h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('h2', { id: "faces-title", style: kbmS("margin: 0; font-size: 15px; font-weight: 600;") }, "Team faces"), h('span', { className: "kbm-tip" }, [h('button', { type: "button", "aria-label": "How team faces are generated", style: kbmS("width: 18px; height: 18px; border-radius: 50%; border: 1px solid #C7C7C9; background: #FFFFFF; color: #77777B; font-size: 10px; font-weight: 700; cursor: help; padding: 0;") }, "i"), h('span', { className: "kbm-tipbox card below left", role: "tooltip" }, h('span', { style: kbmS("display: block; font-size: 12.5px; line-height: 1.5; color: #3F3F46;") }, [h('b', { style: kbmS("color:#16161A;") }, "Group + crop:"), " one image call renders the team scene, then each portrait is cropped locally — free and repeatable. 9 faces max per sheet; beyond that roles keep their initials.", h('br', null), h('br', null), h('b', { style: kbmS("color:#16161A;") }, "Per portrait:"), " one call per role, on click. Sharper faces, cost grows with headcount."]))])]), h('div', { role: "group", "aria-label": "Generation mode", className: "kbm-mode" }, kbmList(faceModes).map((fm, idx) => h('button', { key: idx, type: "button", "aria-pressed": fm.pressed, onClick: fm.pick, className: (fm.pressed === "true" ? "on" : "") }, kbmP(fm.label))))), h(KbmCombo, { cid: "kbm-img", prefix: "Model", label: "Image model", pool: imgRowsAll, value: imageModelId, disabledOf: (m) => (m.health === "down" ? "down: probe failed" : ""), noneText: "No image model on this host", panelMode: false, onPick: (m) => setPrefs({ imageModel: m.id }) }), ((panelVariant && faceNote.note !== '') ? h('div', { style: kbmS("padding: 10px 12px; border-radius: 8px; background: #F7F7F8; font-size: 12px; line-height: 1.5; color: #55555A;") }, [h('span', { className: "kbm-mono", style: kbmS("font-weight: 600; color: #16161A;") }, kbmP(faceNote.id)), " — " + kbmP(faceNote.note)]) : null), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: group.generate, style: kbmS("white-space: nowrap; flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 9px; border: none; background: #16161A; color: #FFFFFF; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;") }, [h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "#F9A8D4", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" })), " " + kbmP(group.cta) + (kbmP(group.est) !== "" ? " · " + kbmP(group.est) : "") + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(group.calls))])])]), kbmFailBanner(repView), kbmMembersHead({ tb: tbState, onUpdate: tbUpdate, sortOptions: tbSortOptions, facets: tbFacets, onAdd: addRole, trailing: h(KbmGear, { label: "Model management", title: gearTitle, attention: (updRows.length > 0 || repView.failedCount > 0) }, kbmMmPanel({ modes: modes, priorities: priorities, summary: modeSummary, stats: mmStats, review: updView, rep: repView })) }), h('div', { className: (memberView === 'list' ? "kbm-members kbm-v-list" : "kb8-grid kb8-cmp kbm-members kbm-v-cards") }, kbmList(pageRoles).map((r, idx) => kbmRoleItem(r, memberView, ((r.expanded) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 16px; padding-top: 14px; border-top: 1px solid #F0F0F0;") }, [kbmSec(r, "identity", "Identity", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start;") }, [h('div', { style: kbmS("width: 96px; height: 96px; border-radius: 14px; overflow: hidden; position: relative; background: " + kbmP(r.color) + ";") }, [((r.face.ready) ? h('svg', { width: "100%", height: "100%", viewBox: "0 0 64 64", "aria-hidden": "true" }, [h('rect', { width: "64", height: "64", fill: r.face.bg }), h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: r.face.shirt }), h('path', { d: "M27 38h10v10H27z", fill: r.face.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: r.face.skin }), h('path', { d: r.face.hairD, fill: r.face.hair }), h('path', { d: r.face.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.6" })]) : null), ((r.face.empty) ? h('span', { style: kbmS("position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 700; font-size: 28px;") }, kbmP(r.initial)) : null), ((r.face.busy) ? h('span', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #3F3F46;") }, "Generating…") : null)]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; min-width: 0;") }, [h('label', { htmlFor: (r.personaId), className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Persona — describe the face before generating"), h('input', { id: r.personaId, type: "text", value: r.persona, onChange: r.onPersona, style: kbmS("height: 38px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 14px; font-family: inherit; color: #16161A; background: #FFFFFF;") }), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: r.regen, disabled: r.face.busy, style: kbmS("height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #16161A; background: #FFFFFF; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DB2777", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z" })), " " + kbmP(r.regenLabel) + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.regenHint))])])])), kbmSec(r, "voice", "Voice", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice"), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Voice", style: kbmS("display: flex; gap: 4px; flex-wrap: wrap;") }, kbmList(r.voices).map((vc, idx) => h('button', { key: idx, type: "button", "aria-pressed": vc.pressed, onClick: vc.pick, style: kbmS("height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 6px; " + kbmP(vc.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#B45309", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" })), kbmP(vc.name) + " ", ((vc.custom) ? h('span', { className: "kbm-mono", style: kbmS("font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: #FEF3C7; color: #92400E;") }, "Custom") : null)]))), h('button', { type: "button", onClick: r.preview, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; color: #3F3F46;") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "#16A34A", "aria-hidden": "true" }, h('path', { d: "M7 5l12 7-12 7z" })), kbmP(r.previewLabel)]), h('button', { type: "button", onClick: r.openVoice, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 12.5px; color: #3F3F46; display: flex; align-items: center; gap: 5px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Custom voice · record or upload"]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, "shared by all members · sample kept on this host · not yet spoken")])])), kbmSec(r, "prompt", "System prompt", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "System prompt — the doctrine of this role"), h('div', { className: "kbm-mono", style: kbmS("padding: 12px 14px; background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 10px; font-size: 12.5px; line-height: 1.6;") }, kbmP(r.prompt))])), kbmSec(r, "req", "Requirements", h('div', { style: kbmS("border: 1px solid #EEEEEE; border-radius: 10px;") }, [h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Type"), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px;") }, [h('div', { role: "group", "aria-label": "Model type", style: kbmS("display: flex; gap: 3px;") }, kbmList(r.types).map((t, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": t.label, "aria-pressed": t.pressed, onClick: t.pick, style: kbmS("width: 30px; height: 30px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(t.style)) }, h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: t.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: t.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(t.label))]))), h('span', { style: kbmS("font-size: 13px; font-weight: 500;") }, kbmP(r.typeLabel))])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Tier"), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px;") }, [h('div', { role: "group", "aria-label": "Tier", style: kbmS("display: flex; gap: 4px;") }, kbmList(r.needs).map((n, idx) => h('button', { key: idx, type: "button", "aria-pressed": n.pressed, onClick: n.pick, className: "kbm-mono", style: kbmS("height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12px; " + kbmP(n.style)) }, kbmP(n.label)))), ((r.showToggle) ? h('span', { style: kbmS("display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: #55555A;") }, [" Kybernos manages this model ", h('button', { type: "button", role: "switch", "aria-checked": r.autoPressed, "aria-label": "Kybernos manages this model", onClick: r.toggleAuto, style: kbmS("width: 36px; height: 22px; border-radius: 999px; border: none; padding: 3px; cursor: pointer; display: flex; align-items: center; " + kbmP(r.trackStyle)) }, h('span', { style: kbmS("width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.25);") }))]) : null)])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Requires"), h('div', { style: kbmS("display: flex; align-items: center; gap: 14px; flex-wrap: wrap;") }, [kbmList(r.filterGroups).map((g, idx) => h('div', { key: idx, style: kbmS("display: flex; align-items: center; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; color: #B0B0B3;") }, kbmP(g.label)), h('div', { role: "group", "aria-label": g.label, style: kbmS("display: flex; gap: 3px;") }, kbmList(g.items).map((f, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": f.aria, "aria-pressed": f.pressed, onClick: f.toggle, style: kbmS("width: 28px; height: 28px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(f.style)) }, h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: f.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: kbmS(kbmP(f.iconStyle)) }, h('path', { d: f.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(f.tip))])))])), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E; margin-left: auto;") }, kbmP(r.filterSummary))])])])), kbmSec(r, "models", "Models", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 10px;") }, [(r.wkCfg && r.wkCfg.available ? h('div', { 'data-kb': 'role-worker-select', style: kbmS("display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;") }, [h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #9A9A9E;") }, "WORKER"), h('select', { 'aria-label': 'Role worker', value: r.wkCfg.workerId, onChange: (ev) => r.wkCfg.setWorker(ev.target.value), style: kbmS("height: 32px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #FFFFFF; color: #16161A;") }, [h('option', { key: 'kybernos', value: 'kybernos' }, 'Kybernos (Built-in)')].concat(r.wkCfg.instances.map((wi) => h('option', { key: wi.id, value: wi.id }, wi.label + ' (External · ' + wi.driverId + ')'))))]), h('span', { style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, r.wkCfg.engine === 'worker' ? "External worker CLI (isolated harness)." : "Kybernos (Built-in) · Skills, Memory & optional delegation to external workers.")]) : null), (r.wkCfg && r.wkCfg.available && r.wkCfg.engine === 'worker' ? h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { className: 'kbm-mf' }, [h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Model'), h('select', { className: 'kbm-cb-field', 'aria-label': 'Worker model', value: r.wkCfg.workerModelId, disabled: r.wkCfg.visModels.length === 0, onChange: (ev) => r.wkCfg.setWorkerModel(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }, (r.wkCfg.visModels.length === 0 ? [h('option', { key: 'native', value: '' }, 'Driver native model')] : r.wkCfg.visModels.map((wm) => h('option', { key: wm.id, value: wm.id }, (wm.label || wm.id) + ' (' + wm.id + ')')))) ]), h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'), h('input', { type: 'text', placeholder: 'Optional Kybernos (Built-in) LLM fallback', value: r.wkCfg.workerFallback, onChange: (ev) => r.wkCfg.setWorkerFallback(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }) ])]), (r.panelVariant && r.wkCfg.chosenInst !== null ? h('aside', { 'aria-label': 'Selected worker details', style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #FFFFFF;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #2563EB;") }, 'SELECTED EXTERNAL WORKER'), h('span', { className: 'kbm-mono', style: kbmS("font-size: 15px; font-weight: 600;") }, r.wkCfg.chosenInst.label), h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, r.wkCfg.chosenInst.driverId + (r.wkCfg.workerModelId ? ' · ' + r.wkCfg.workerModelId : ' · driver native')), h('p', { style: kbmS("margin: 0; font-size: 12px; color: #55555A;") }, 'Runs directly in the shared workspace/worktree using this configured external worker instance.')]) : null)]) : h(React.Fragment, null, [h('div', { style: kbmS("display: flex; align-items: center; justify-content: space-between;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, kbmP(r.listLabel)), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.listHint))]), h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [kbmRoleFields(r.mf), (r.wkCfg && r.wkCfg.available && r.wkCfg.instances.length > 0 ? h('div', { 'data-kb': 'role-delegate-workers', style: kbmS("display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #F0F0F0;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; color: #9A9A9E;") }, 'CAN DELEGATE TO:'), r.wkCfg.instances.map((wi) => { const on = r.wkCfg.delegateWorkers.indexOf(wi.id) >= 0; return h('button', { key: wi.id, type: 'button', 'aria-pressed': String(on), onClick: () => r.wkCfg.toggleDelegate(wi.id), style: kbmS("height: 26px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid " + (on ? "#2563EB" : "#E4E4E4") + "; background: " + (on ? "#EFF6FF" : "#FFFFFF") + "; color: #16161A;") }, [h('span', { style: { width: '7px', height: '7px', borderRadius: '50%', background: wi.accent || '#3b82f6' } }), wi.label]) })]) : null)]), ((r.panelVariant) ? h('aside', { "aria-label": "Selected model details", style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 4px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: " + kbmP(r.panelTagColor) + ";") }, kbmP(r.panelTag)), h('span', { className: "kbm-mono", style: kbmS("font-size: 15px; font-weight: 600;") }, kbmP(r.panel.id)), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, kbmP(r.panel.provider) + (kbmP(r.panel.priceLabel) !== "" ? " · " + kbmP(r.panel.priceLabel) : "") + " · " + kbmP(r.panel.latencyLabel)), h('span', { className: "kbm-mono", style: kbmS("display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid " + kbmP(r.panel.hBorder) + "; background: " + kbmP(r.panel.hBg) + "; color: " + kbmP(r.panel.hColor) + ";") }, [h('span', { style: kbmS("width: 6px; height: 6px; border-radius: 50%; background: " + kbmP(r.panel.hColor) + ";") }), kbmP(r.panel.hLabel)])])]), h('div', { style: kbmS("display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [kbmList(r.panel.inIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)])), h('span', { style: kbmS("color: #B0B0B3;") }, "→"), kbmList(r.panel.outIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; font-size: 12px;") }, kbmList(r.panel.capRows).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 5px; " + kbmP(c.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))), ((r.panel.hasBench) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, "Artificial Analysis"), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.aaScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.aaRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, ["BenchLM ", h('span', { style: kbmS("font-size: 10px; font-weight: 400; color: #A1A1AA;") }, "provisional")]), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.blScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.blRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('span', { style: kbmS("font-size: 11px; line-height: 1.45; color: #77777B;") }, kbmP(r.panel.benchFoot))]) : null), ((r.panel.noBench && kbmP(r.panel.note) !== '') ? h('p', { style: kbmS("margin: 0; padding: 10px; border-radius: 8px; background: #FAFAFA; font-size: 12px; line-height: 1.5; color: #55555A;") }, kbmP(r.panel.note)) : null)]) : null)])]))])), ((r.isAuto) ? h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #F7F7F8; border: 1px solid #EEEEEE; font-size: 13px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Decision"), h('span', { className: "kbm-mono", style: kbmS("font-weight: 600;") }, kbmP(r.pickName)), h('span', { style: kbmS("color: #6B7280;") }, kbmP(r.pickReasonShort)), h('span', { style: kbmS("margin-left: auto; font-size: 12px; color: #9A9A9E;") }, kbmP(r.skipped))]) : null), ((r.showDownWarning) ? h('div', { role: "alert", style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FBD5D5; font-size: 13px; color: #9B1C1C;") }, [h('span', { style: kbmS("flex-grow: 1;") }, kbmP(r.downText)), h('button', { type: "button", onClick: r.enableAuto, style: kbmS("height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #9B1C1C; background: #FFFFFF; color: #9B1C1C; font-size: 12px; font-weight: 600; cursor: pointer;") }, "Let Kybernos manage")]) : null)]) : null)))), h(KbPager, { page: memberPage, setPage: (n) => setUi((old) => Object.assign({}, old, { page: n })), pages: memberPages })])), kbmReviewDialog(updView), ((vmView.open) ? h('div', { style: kbmS("position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(22,22,26,0.32);") }, h('div', { role: "dialog", "aria-modal": "true", "aria-labelledby": "vm-title", style: kbmS("position: relative; top: 0; left: 0; transform: none; width: 560px; max-height: 88vh; overflow: auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.25); padding: 24px; display: flex; flex-direction: column; gap: 16px;") }, [h('div', { style: kbmS("display: flex; align-items: flex-start; gap: 12px;") }, [h('div', { style: kbmS("flex-grow: 1; display: flex; flex-direction: column; gap: 6px;") }, [h('h2', { id: "vm-title", style: kbmS("margin: 0; font-size: 20px; font-weight: 700;") }, "Create a custom voice"), h('p', { style: kbmS("margin: 0; font-size: 13.5px; line-height: 1.5; color: #6B7280;") }, ["For ", h('b', { style: kbmS("color: #16161A;") }, kbmP(vmView.roleName)), ". Record or upload a consent recording and a sample. The sample is stored on this machine and shared by every member — no synthesis engine yet, so the voice is selectable but not yet spoken."])]), h('button', { type: "button", className: "kbm-ico-btn", "aria-label": "Close", onClick: vmView.close, style: kbmS("width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: #77777B; display: flex; align-items: center; justify-content: center; padding: 0;") }, h('svg', { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M6 6l12 12M18 6L6 18" })))]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('label', { htmlFor: "vm-name", className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice name"), h('input', { id: "vm-name", type: "text", value: vmView.name, onChange: vmView.onName, placeholder: "My custom voice", style: kbmS("height: 40px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 14px; font-family: inherit; color: #16161A;") })]), kbmList(vmView.steps).map((st, idx) => h('div', { key: idx, style: kbmS("border: 1px solid #EEEEEE; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 3px;") }, [h('span', { style: kbmS("font-size: 14px; font-weight: 600;") }, kbmP(st.title)), h('span', { style: kbmS("font-size: 12.5px; line-height: 1.5; color: #6B7280;") }, kbmP(st.desc))]), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Input method", style: kbmS("display: flex; gap: 2px; padding: 2px; background: #F3F3F4; border-radius: 8px;") }, kbmList(st.modes).map((md, idx) => h('button', { key: idx, type: "button", "aria-pressed": md.pressed, onClick: md.pick, style: kbmS("height: 28px; padding: 0 11px; border: none; border-radius: 6px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; " + kbmP(md.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: md.d })), kbmP(md.label)]))), ((st.showStart) ? h('button', { type: "button", onClick: st.start, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Start recording"]) : null), ((st.showUpload) ? h('button', { type: "button", onClick: st.upload, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 13px; color: #3F3F46; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 16V4M7 9l5-5 5 5M4 20h16" })), "Choose a file · wav, mp3, m4a"]) : null), ((st.recording) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #B91C1C;") }, [h('span', { className: "kbm-busy", style: kbmS("width: 9px; height: 9px; border-radius: 50%; background: #DC2626;") }), "Recording…"]), h('button', { type: "button", onClick: st.stop, style: kbmS("height: 30px; padding: 0 12px; border-radius: 8px; border: none; background: #DC2626; color: #FFFFFF; cursor: pointer; font-size: 12.5px; font-weight: 600;") }, "Stop")] : null), ((st.done) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: #F0FDF4; border: 1px solid #BBF7D0; font-size: 12.5px; color: #15803D;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.4", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M5 12l5 5L20 7" })), kbmP(st.doneLabel)]), h('button', { type: "button", onClick: st.reset, style: kbmS("height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; color: #55555A;") }, "Redo")] : null)])])), h('div', { style: kbmS("display: flex; justify-content: flex-end; gap: 8px;") }, [((vmView.err !== '') ? h('span', { role: "alert", style: kbmS("flex-grow: 1; font-size: 12.5px; line-height: 1.4; color: #9B1C1C; align-self: center;") }, kbmP(vmView.err)) : null), h('button', { type: "button", onClick: vmView.close, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 14px;") }, "Cancel"), h('button', { type: "button", disabled: vmView.cannotCreate, onClick: vmView.create, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: none; font-size: 14px; font-weight: 600; " + kbmP(vmView.createStyle)) }, "Create voice")])])) : null)]
+        [h('div', { style: kbmS("display: grid; gap: 24px; align-items: start; " + kbmP(gridStyle)) }, h('div', { className: "kbm-col", style: kbmS("display: flex; flex-direction: column; gap: 18px; min-width: 0;") }, [h('section', { className: "kbm-faces", "aria-labelledby": "faces-title", style: kbmS("border: 1px solid #E4E4E4; border-radius: 12px; padding: 18px 20px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 22px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [h('div', { style: kbmS("position: relative; height: 210px; border-radius: 10px; overflow: hidden; background: linear-gradient(170deg,#F1E6D5 0%,#E2CDAE 70%,#C9AE88 100%); display: flex; align-items: flex-end; justify-content: center; gap: 6px;") }, [h('div', { style: kbmS("position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: #B89468;") }), kbmList(group.faces).map((a, idx) => h('div', { key: idx, style: kbmS("width: 110px; height: 150px; position: relative; " + kbmP(a.groupStyle)) }, h('svg', { width: "100%", height: "100%", viewBox: "4 6 56 58", "aria-hidden": "true" }, [h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: a.shirt }), h('path', { d: "M27 38h10v10H27z", fill: a.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: a.skin }), h('path', { d: a.hairD, fill: a.hair }), h('path', { d: a.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.4" })]))), ((group.busy) ? h('div', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #3F3F46;") }, "Generating team scene…") : null)]), h('span', { className: "kbm-mono", style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, [kbmP(group.status), (group.hasFaces ? [" · ", h('button', { type: "button", className: "kbm-lnk", onClick: () => faceGo(true) }, "Re-crop · free")] : null)])]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 12px; min-width: 0;") }, [h('div', { className: "kbm-facehead" }, h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('h2', { id: "faces-title", style: kbmS("margin: 0; font-size: 15px; font-weight: 600;") }, "Team faces"), h('span', { className: "kbm-tip" }, [h('button', { type: "button", "aria-label": "How team faces are generated", style: kbmS("width: 18px; height: 18px; border-radius: 50%; border: 1px solid #C7C7C9; background: #FFFFFF; color: #77777B; font-size: 10px; font-weight: 700; cursor: help; padding: 0;") }, "i"), h('span', { className: "kbm-tipbox card below left", role: "tooltip" }, h('span', { style: kbmS("display: block; font-size: 12.5px; line-height: 1.5; color: #3F3F46;") }, [h('b', { style: kbmS("color:#16161A;") }, "Group + crop:"), " one image call renders the team scene, then each portrait is cropped locally — free and repeatable. 9 faces max per sheet; beyond that roles keep their initials.", h('br', null), h('br', null), h('b', { style: kbmS("color:#16161A;") }, "Per portrait:"), " one call per role, on click. Sharper faces, cost grows with headcount."]))])]), h('div', { role: "group", "aria-label": "Generation mode", className: "kbm-mode" }, kbmList(faceModes).map((fm, idx) => h('button', { key: idx, type: "button", "aria-pressed": fm.pressed, onClick: fm.pick, className: (fm.pressed === "true" ? "on" : "") }, kbmP(fm.label))))), h(KbmCombo, { cid: "kbm-img", prefix: "Model", label: "Image model", pool: imgRowsAll, value: imageModelId, disabledOf: (m) => (m.health === "down" ? "down: probe failed" : ""), noneText: "No image model on this host", panelMode: false, onPick: (m) => setPrefs({ imageModel: m.id }) }), ((panelVariant && faceNote.note !== '') ? h('div', { style: kbmS("padding: 10px 12px; border-radius: 8px; background: #F7F7F8; font-size: 12px; line-height: 1.5; color: #55555A;") }, [h('span', { className: "kbm-mono", style: kbmS("font-weight: 600; color: #16161A;") }, kbmP(faceNote.id)), " — " + kbmP(faceNote.note)]) : null), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: group.generate, style: kbmS("white-space: nowrap; flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 9px; border: none; background: #16161A; color: #FFFFFF; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;") }, [h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "#F9A8D4", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" })), " " + kbmP(group.cta) + (kbmP(group.est) !== "" ? " · " + kbmP(group.est) : "") + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(group.calls))])])]), kbmFailBanner(repView), kbmMembersHead({ tb: tbState, onUpdate: tbUpdate, sortOptions: tbSortOptions, facets: tbFacets, onAdd: addRole, trailing: h(KbmGear, { label: "Model management", title: gearTitle, attention: (updRows.length > 0 || repView.failedCount > 0) }, kbmMmPanel({ modes: modes, priorities: priorities, summary: modeSummary, stats: mmStats, review: updView, rep: repView })) }), h('div', { className: (memberView === 'list' ? "kbm-members kbm-v-list" : "kb8-grid kb8-cmp kbm-members kbm-v-cards") }, kbmList(pageRoles).map((r, idx) => kbmRoleItem(r, memberView, ((r.expanded) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 16px; padding-top: 14px; border-top: 1px solid #F0F0F0;") }, [kbmSec(r, "identity", "Identity", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start;") }, [h('div', { style: kbmS("width: 96px; height: 96px; border-radius: 14px; overflow: hidden; position: relative; background: " + kbmP(r.color) + ";") }, [((r.face.ready) ? h('svg', { width: "100%", height: "100%", viewBox: "0 0 64 64", "aria-hidden": "true" }, [h('rect', { width: "64", height: "64", fill: r.face.bg }), h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: r.face.shirt }), h('path', { d: "M27 38h10v10H27z", fill: r.face.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: r.face.skin }), h('path', { d: r.face.hairD, fill: r.face.hair }), h('path', { d: r.face.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.6" })]) : null), ((r.face.empty) ? h('span', { style: kbmS("position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 700; font-size: 28px;") }, kbmP(r.initial)) : null), ((r.face.busy) ? h('span', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #3F3F46;") }, "Generating…") : null)]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; min-width: 0;") }, [h('label', { htmlFor: (r.personaId), className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Persona — describe the face before generating"), h('input', { id: r.personaId, type: "text", value: r.persona, onChange: r.onPersona, style: kbmS("height: 38px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 14px; font-family: inherit; color: #16161A; background: #FFFFFF;") }), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: r.regen, disabled: r.face.busy, style: kbmS("height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #16161A; background: #FFFFFF; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DB2777", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z" })), " " + kbmP(r.regenLabel) + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.regenHint))])])])), kbmSec(r, "voice", "Voice", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice"), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Voice", style: kbmS("display: flex; gap: 4px; flex-wrap: wrap;") }, kbmList(r.voices).map((vc, idx) => h('button', { key: idx, type: "button", "aria-pressed": vc.pressed, onClick: vc.pick, style: kbmS("height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 6px; " + kbmP(vc.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#B45309", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" })), kbmP(vc.name) + " ", ((vc.custom) ? h('span', { className: "kbm-mono", style: kbmS("font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: #FEF3C7; color: #92400E;") }, "Custom") : null)]))), h('button', { type: "button", onClick: r.preview, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; color: #3F3F46;") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "#16A34A", "aria-hidden": "true" }, h('path', { d: "M7 5l12 7-12 7z" })), kbmP(r.previewLabel)]), h('button', { type: "button", onClick: r.openVoice, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 12.5px; color: #3F3F46; display: flex; align-items: center; gap: 5px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Custom voice · record or upload"]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, "shared by all members · spoken in calls when a voice-cloning service is set in Settings › Calls")])])), kbmSec(r, "calls", "Calls and face", kbmRoleCalls(r)), kbmSec(r, "prompt", "System prompt", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "System prompt — the doctrine of this role"), h('div', { className: "kbm-mono", style: kbmS("padding: 12px 14px; background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 10px; font-size: 12.5px; line-height: 1.6;") }, kbmP(r.prompt))])), kbmSec(r, "req", "Requirements", h('div', { style: kbmS("border: 1px solid #EEEEEE; border-radius: 10px;") }, [h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Type"), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px;") }, [h('div', { role: "group", "aria-label": "Model type", style: kbmS("display: flex; gap: 3px;") }, kbmList(r.types).map((t, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": t.label, "aria-pressed": t.pressed, onClick: t.pick, style: kbmS("width: 30px; height: 30px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(t.style)) }, h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: t.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: t.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(t.label))]))), h('span', { style: kbmS("font-size: 13px; font-weight: 500;") }, kbmP(r.typeLabel))])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Tier"), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px;") }, [h('div', { role: "group", "aria-label": "Tier", style: kbmS("display: flex; gap: 4px;") }, kbmList(r.needs).map((n, idx) => h('button', { key: idx, type: "button", "aria-pressed": n.pressed, onClick: n.pick, className: "kbm-mono", style: kbmS("height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12px; " + kbmP(n.style)) }, kbmP(n.label)))), ((r.showToggle) ? h('span', { style: kbmS("display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: #55555A;") }, [" Kybernos manages this model ", h('button', { type: "button", role: "switch", "aria-checked": r.autoPressed, "aria-label": "Kybernos manages this model", onClick: r.toggleAuto, style: kbmS("width: 36px; height: 22px; border-radius: 999px; border: none; padding: 3px; cursor: pointer; display: flex; align-items: center; " + kbmP(r.trackStyle)) }, h('span', { style: kbmS("width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.25);") }))]) : null)])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Requires"), h('div', { style: kbmS("display: flex; align-items: center; gap: 14px; flex-wrap: wrap;") }, [kbmList(r.filterGroups).map((g, idx) => h('div', { key: idx, style: kbmS("display: flex; align-items: center; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; color: #B0B0B3;") }, kbmP(g.label)), h('div', { role: "group", "aria-label": g.label, style: kbmS("display: flex; gap: 3px;") }, kbmList(g.items).map((f, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": f.aria, "aria-pressed": f.pressed, onClick: f.toggle, style: kbmS("width: 28px; height: 28px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(f.style)) }, h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: f.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: kbmS(kbmP(f.iconStyle)) }, h('path', { d: f.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(f.tip))])))])), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E; margin-left: auto;") }, kbmP(r.filterSummary))])])])), kbmSec(r, "models", "Models", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 10px;") }, [(r.wkCfg && r.wkCfg.available ? h('div', { 'data-kb': 'role-worker-select', style: kbmS("display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;") }, [h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #9A9A9E;") }, "WORKER"), h('select', { 'aria-label': 'Role worker', value: r.wkCfg.workerId, onChange: (ev) => r.wkCfg.setWorker(ev.target.value), style: kbmS("height: 32px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #FFFFFF; color: #16161A;") }, [h('option', { key: 'kybernos', value: 'kybernos' }, 'Kybernos (Built-in)')].concat(r.wkCfg.instances.map((wi) => h('option', { key: wi.id, value: wi.id }, wi.label + ' (External · ' + wi.driverId + ')'))))]), h('span', { style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, r.wkCfg.engine === 'worker' ? "External worker CLI (isolated harness)." : "Kybernos (Built-in) · Skills, Memory & optional delegation to external workers.")]) : null), (r.wkCfg && r.wkCfg.available && r.wkCfg.engine === 'worker' ? h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { className: 'kbm-mf' }, [h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Model'), h('select', { className: 'kbm-cb-field', 'aria-label': 'Worker model', value: r.wkCfg.workerModelId, disabled: r.wkCfg.visModels.length === 0, onChange: (ev) => r.wkCfg.setWorkerModel(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }, (r.wkCfg.visModels.length === 0 ? [h('option', { key: 'native', value: '' }, 'Driver native model')] : r.wkCfg.visModels.map((wm) => h('option', { key: wm.id, value: wm.id }, (wm.label || wm.id) + ' (' + wm.id + ')')))) ]), h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'), h('input', { type: 'text', placeholder: 'Optional Kybernos (Built-in) LLM fallback', value: r.wkCfg.workerFallback, onChange: (ev) => r.wkCfg.setWorkerFallback(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }) ])]), (r.panelVariant && r.wkCfg.chosenInst !== null ? h('aside', { 'aria-label': 'Selected worker details', style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #FFFFFF;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #2563EB;") }, 'SELECTED EXTERNAL WORKER'), h('span', { className: 'kbm-mono', style: kbmS("font-size: 15px; font-weight: 600;") }, r.wkCfg.chosenInst.label), h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, r.wkCfg.chosenInst.driverId + (r.wkCfg.workerModelId ? ' · ' + r.wkCfg.workerModelId : ' · driver native')), h('p', { style: kbmS("margin: 0; font-size: 12px; color: #55555A;") }, 'Runs directly in the shared workspace/worktree using this configured external worker instance.')]) : null)]) : h(React.Fragment, null, [h('div', { style: kbmS("display: flex; align-items: center; justify-content: space-between;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, kbmP(r.listLabel)), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.listHint))]), h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [kbmRoleFields(r.mf), (r.wkCfg && r.wkCfg.available && r.wkCfg.instances.length > 0 ? h('div', { 'data-kb': 'role-delegate-workers', style: kbmS("display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #F0F0F0;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; color: #9A9A9E;") }, 'CAN DELEGATE TO:'), r.wkCfg.instances.map((wi) => { const on = r.wkCfg.delegateWorkers.indexOf(wi.id) >= 0; return h('button', { key: wi.id, type: 'button', 'aria-pressed': String(on), onClick: () => r.wkCfg.toggleDelegate(wi.id), style: kbmS("height: 26px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid " + (on ? "#2563EB" : "#E4E4E4") + "; background: " + (on ? "#EFF6FF" : "#FFFFFF") + "; color: #16161A;") }, [h('span', { style: { width: '7px', height: '7px', borderRadius: '50%', background: wi.accent || '#3b82f6' } }), wi.label]) })]) : null)]), ((r.panelVariant) ? h('aside', { "aria-label": "Selected model details", style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 4px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: " + kbmP(r.panelTagColor) + ";") }, kbmP(r.panelTag)), h('span', { className: "kbm-mono", style: kbmS("font-size: 15px; font-weight: 600;") }, kbmP(r.panel.id)), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, kbmP(r.panel.provider) + (kbmP(r.panel.priceLabel) !== "" ? " · " + kbmP(r.panel.priceLabel) : "") + " · " + kbmP(r.panel.latencyLabel)), h('span', { className: "kbm-mono", style: kbmS("display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid " + kbmP(r.panel.hBorder) + "; background: " + kbmP(r.panel.hBg) + "; color: " + kbmP(r.panel.hColor) + ";") }, [h('span', { style: kbmS("width: 6px; height: 6px; border-radius: 50%; background: " + kbmP(r.panel.hColor) + ";") }), kbmP(r.panel.hLabel)])])]), h('div', { style: kbmS("display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [kbmList(r.panel.inIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)])), h('span', { style: kbmS("color: #B0B0B3;") }, "→"), kbmList(r.panel.outIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; font-size: 12px;") }, kbmList(r.panel.capRows).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 5px; " + kbmP(c.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))), ((r.panel.hasBench) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, "Artificial Analysis"), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.aaScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.aaRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, ["BenchLM ", h('span', { style: kbmS("font-size: 10px; font-weight: 400; color: #A1A1AA;") }, "provisional")]), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.blScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.blRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('span', { style: kbmS("font-size: 11px; line-height: 1.45; color: #77777B;") }, kbmP(r.panel.benchFoot))]) : null), ((r.panel.noBench && kbmP(r.panel.note) !== '') ? h('p', { style: kbmS("margin: 0; padding: 10px; border-radius: 8px; background: #FAFAFA; font-size: 12px; line-height: 1.5; color: #55555A;") }, kbmP(r.panel.note)) : null)]) : null)])]))])), ((r.isAuto) ? h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #F7F7F8; border: 1px solid #EEEEEE; font-size: 13px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Decision"), h('span', { className: "kbm-mono", style: kbmS("font-weight: 600;") }, kbmP(r.pickName)), h('span', { style: kbmS("color: #6B7280;") }, kbmP(r.pickReasonShort)), h('span', { style: kbmS("margin-left: auto; font-size: 12px; color: #9A9A9E;") }, kbmP(r.skipped))]) : null), ((r.showDownWarning) ? h('div', { role: "alert", style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FBD5D5; font-size: 13px; color: #9B1C1C;") }, [h('span', { style: kbmS("flex-grow: 1;") }, kbmP(r.downText)), h('button', { type: "button", onClick: r.enableAuto, style: kbmS("height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #9B1C1C; background: #FFFFFF; color: #9B1C1C; font-size: 12px; font-weight: 600; cursor: pointer;") }, "Let Kybernos manage")]) : null)]) : null)))), h(KbPager, { page: memberPage, setPage: (n) => setUi((old) => Object.assign({}, old, { page: n })), pages: memberPages })])), kbmReviewDialog(updView), ((vmView.open) ? h('div', { style: kbmS("position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(22,22,26,0.32);") }, h('div', { role: "dialog", "aria-modal": "true", "aria-labelledby": "vm-title", style: kbmS("position: relative; top: 0; left: 0; transform: none; width: 560px; max-height: 88vh; overflow: auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.25); padding: 24px; display: flex; flex-direction: column; gap: 16px;") }, [h('div', { style: kbmS("display: flex; align-items: flex-start; gap: 12px;") }, [h('div', { style: kbmS("flex-grow: 1; display: flex; flex-direction: column; gap: 6px;") }, [h('h2', { id: "vm-title", style: kbmS("margin: 0; font-size: 20px; font-weight: 700;") }, "Create a custom voice"), h('p', { style: kbmS("margin: 0; font-size: 13.5px; line-height: 1.5; color: #6B7280;") }, ["For ", h('b', { style: kbmS("color: #16161A;") }, kbmP(vmView.roleName)), ". Record or upload a consent recording and a sample. The sample is stored on this machine and shared by every member — no synthesis engine yet, so the voice is selectable but not yet spoken."])]), h('button', { type: "button", className: "kbm-ico-btn", "aria-label": "Close", onClick: vmView.close, style: kbmS("width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: #77777B; display: flex; align-items: center; justify-content: center; padding: 0;") }, h('svg', { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M6 6l12 12M18 6L6 18" })))]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('label', { htmlFor: "vm-name", className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice name"), h('input', { id: "vm-name", type: "text", value: vmView.name, onChange: vmView.onName, placeholder: "My custom voice", style: kbmS("height: 40px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 14px; font-family: inherit; color: #16161A;") })]), kbmList(vmView.steps).map((st, idx) => h('div', { key: idx, style: kbmS("border: 1px solid #EEEEEE; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 3px;") }, [h('span', { style: kbmS("font-size: 14px; font-weight: 600;") }, kbmP(st.title)), h('span', { style: kbmS("font-size: 12.5px; line-height: 1.5; color: #6B7280;") }, kbmP(st.desc))]), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Input method", style: kbmS("display: flex; gap: 2px; padding: 2px; background: #F3F3F4; border-radius: 8px;") }, kbmList(st.modes).map((md, idx) => h('button', { key: idx, type: "button", "aria-pressed": md.pressed, onClick: md.pick, style: kbmS("height: 28px; padding: 0 11px; border: none; border-radius: 6px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; " + kbmP(md.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: md.d })), kbmP(md.label)]))), ((st.showStart) ? h('button', { type: "button", onClick: st.start, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Start recording"]) : null), ((st.showUpload) ? h('button', { type: "button", onClick: st.upload, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 13px; color: #3F3F46; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 16V4M7 9l5-5 5 5M4 20h16" })), "Choose a file · wav, mp3, m4a"]) : null), ((st.recording) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #B91C1C;") }, [h('span', { className: "kbm-busy", style: kbmS("width: 9px; height: 9px; border-radius: 50%; background: #DC2626;") }), "Recording…"]), h('button', { type: "button", onClick: st.stop, style: kbmS("height: 30px; padding: 0 12px; border-radius: 8px; border: none; background: #DC2626; color: #FFFFFF; cursor: pointer; font-size: 12.5px; font-weight: 600;") }, "Stop")] : null), ((st.done) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: #F0FDF4; border: 1px solid #BBF7D0; font-size: 12.5px; color: #15803D;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.4", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M5 12l5 5L20 7" })), kbmP(st.doneLabel)]), h('button', { type: "button", onClick: st.reset, style: kbmS("height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; color: #55555A;") }, "Redo")] : null)])])), h('div', { style: kbmS("display: flex; justify-content: flex-end; gap: 8px;") }, [((vmView.err !== '') ? h('span', { role: "alert", style: kbmS("flex-grow: 1; font-size: 12.5px; line-height: 1.4; color: #9B1C1C; align-self: center;") }, kbmP(vmView.err)) : null), h('button', { type: "button", onClick: vmView.close, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 14px;") }, "Cancel"), h('button', { type: "button", disabled: vmView.cannotCreate, onClick: vmView.create, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: none; font-size: 14px; font-weight: 600; " + kbmP(vmView.createStyle)) }, "Create voice")])])) : null)]
       ])
     }
     const ManifestView = (props) => {
@@ -29380,7 +30114,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -29619,6 +30353,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'tools', title: 'tools', group: 'tools' },
       { id: 'connectors', title: 'connectors', group: 'tools' },
       { id: 'kaby-mcp', title: 'kaby mcp', group: 'tools' },
+      { id: 'vault', title: 'vault', group: 'tools' },
       { id: 'web-search', title: 'web search', group: 'tools' },
       { id: 'memory', title: 'memory & lessons', group: 'memory' },
       { id: 'knowledge', title: 'knowledge base', group: 'memory' },
@@ -29747,6 +30482,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         return true
       } catch (e) { return false }
     }
+    // window.__KB_OPEN__.kaby(section): Kaby's sheet in AI Agent Teams, on one of its parts (« voice », « wake »…) or its first. Settings › Kaby and
+    // `__KB_KABY__.open()` (kybernos-kaby-customisation) lead here.
+    kbOpenPage.kaby = (section) => kbOpenPage({ nav: 'kybers', view: 'kaby', kabySection: typeof section === 'string' ? section : null, detailPath: null, detailRoot: null })
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows
@@ -30178,7 +30916,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         tasks: () => rowOf('tasks', (KB_TASKS_COUNT !== null && KB_TASKS_COUNT !== undefined) ? KB_TASKS_COUNT : 0, shown === 'tasks', () => openPage({ view: 'tasks' }), h(KbRowState, { k: 'tasks' })),
         connectors: () => rowOf('connectors', 0, shown === 'connectors', () => openPage({ view: 'connectors' }), h(KbRowState, { k: 'connectors' })),
         skills: () => rowOf('skills', c.skills, shown === 'skills', () => openPage({ view: 'skills' }), h(KbLearnedDot)),
-        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
+        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
         // The states of the rows Creations took over (Kaby's suggestions waiting on Dashboards, an app that needs a connection) show on this row now.
         deliverables: () => rowOf('deliverables', arts.length > 0 ? kbArtCountLabel(arts.length, artsCut) : 0, shown === 'artifacts' || shown === 'artview' || (typeof shown === 'string' && kbCreationSources.folds(shown) === true), () => openPage({ view: 'artifacts' }),
           kbCreationSources.list().filter((sx) => sx.foldsRow !== null).map((sx) => h(KbRowState, { key: sx.id, k: sx.foldsRow, source: sx, onOpen: (view) => openPage({ view }) }))),
@@ -34261,8 +34999,8 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
               : null),
           h('div', { style: { color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.45 } },
             kbToolsTxt({
-              fr: 'Utilise un profil navigateur dédié (~/.dsh/kybernos/browser-profile) : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
-              en: 'Uses a dedicated agent browser profile (~/.dsh/kybernos/browser-profile): blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
+              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
+              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser: blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
             })),
           bg.state === 'ok' ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 } },
             h('input', {
@@ -37228,6 +37966,79 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-newmenu-item.soon:hover{background:transparent}
 .kb8-soon{margin-left:auto;flex:0 0 auto;font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.06em;border-radius:999px;padding:3px 8px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
 .kb8-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.kb8-kaby{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-1));cursor:pointer;margin-bottom:14px}
+.kb8-kaby:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1))}
+.kb8-kaby:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kb8-kaby-face{flex:none;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
+.kb8-kaby-face svg{width:48px;height:48px}
+.kb8-kaby-face-lg,.kb8-kaby-face-lg svg{width:56px;height:56px}
+.kb8-kaby-face-x{background:var(--dsw-alias-brand-primary);color:#fff}
+.kb8-kaby-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.kb8-kaby-l1{display:flex;align-items:center;gap:8px;min-width:0}
+.kb8-kaby-chip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+.kb8-kaby-lock{display:inline-flex;color:var(--dsw-alias-label-tertiary)}
+.kb8-kaby-go{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--dsw-alias-label-secondary);flex:none}
+@media (max-width: 760px){.kb8-kaby-go{font-size:0}}
+.kb8-te{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.kb8-te-pane{min-width:0;display:flex;flex-direction:column;gap:14px}
+.kb8-snav{position:sticky;top:0;display:flex;flex-direction:column;gap:14px;padding:4px 0}
+.kb8-wfe{display:flex;flex-direction:column;gap:12px}
+.kb8-wfe-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kb8-wfe-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;overflow:hidden}
+.kb8-wfe-seg button{border:0;background:none;color:var(--dsw-alias-label-secondary);font-size:12.5px;padding:5px 10px;cursor:pointer;font-family:inherit}
+.kb8-wfe-seg button+button{border-left:1px solid var(--dsw-alias-border-l1)}
+.kb8-wfe-seg button.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-wfe-cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
+.kb8-wfe-form,.kb8-wfe-side{display:flex;flex-direction:column;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px}
+.kb8-wfe-head{display:flex;align-items:center;gap:6px}
+.kb8-wfe-row{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center}
+.kb8-wfe-k{font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
+.kb8-wfe-v{min-width:0}
+.kb8-wfe-in{width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 8px;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;font-family:inherit}
+.kb8-wfe-num{width:72px}
+.kb8-wfe-inl{display:inline-flex;align-items:center;gap:8px}
+.kb8-wfe-foot{display:flex;justify-content:flex-end}
+.kb8-wfe-del{color:var(--dsw-alias-state-error-primary)}
+.kb8-wfe-lint{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.kb8-wfe-lint.bad{color:var(--dsw-alias-state-error-primary)}
+.kb8-wfe-lint.warn{color:var(--dsw-alias-state-warn-primary)}
+.kb8-wfe-lint svg{flex:none;margin-top:2px}
+.kb8-wfe-read{margin:0;white-space:pre-wrap;font-family:var(--dsw-font-markdown-code-font-family);font-size:12px;color:var(--dsw-alias-label-secondary);max-height:260px;overflow:auto}
+.kb8-wfe-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kb8-wfe-err{color:var(--dsw-alias-state-error-primary)}
+@media (max-width:760px){.kb8-wfe-cols{grid-template-columns:minmax(0,1fr)}.kb8-wfe-row{grid-template-columns:minmax(0,1fr);gap:4px}}
+.kb8-conv{display:flex;flex-direction:column;gap:12px}
+.kb8-conv-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.kb8-conv-head .kb8-sub{flex:1;min-width:220px}
+.kb8-conv-kinds{display:flex;flex-wrap:wrap;gap:6px}
+.kb8-conv-kind{padding:4px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
+.kb8-conv-kind.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-conv-line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb8-conv-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.kb8-conv-todo{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
+.kb8-msg{display:flex;flex-direction:column;gap:12px}
+.kb8-msg-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
+.kb8-msg-it{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.kb8-msg-it+.kb8-msg-it{border-top:1px solid var(--dsw-alias-border-l1)}
+.kb8-msg-ic{width:32px;height:32px;flex:none;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center}
+.kb8-msg-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kb8-msg-tx strong{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb8-msg-cb{width:22px;height:22px;flex:none;border:1.5px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:6px;background:none;color:var(--dsw-alias-bg-layer-1);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.kb8-msg-cb.on{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary)}
+.kb8-msg-cb:disabled{cursor:default;opacity:.6}
+.kb8-msg-empty{font-size:13px;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:12px;padding:14px}
+.kb8-msg-err{font-size:12.5px;color:var(--dsw-alias-state-error-primary)}
+.kb8-msg-foot{margin:0}
+.kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
+.kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
+.kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
+.kb8-snav-g{display:flex;flex-direction:column;gap:2px}
+.kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
+.kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb8-snav-i:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kb8-snav-i.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kb8-snav-i:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+@media (max-width: 760px){.kb8-te{grid-template-columns:minmax(0,1fr);gap:12px}.kb8-snav{position:static;flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:none}.kb8-snav-g{flex-direction:row;gap:4px}.kb8-snav-h{display:none}.kb8-snav-i{width:auto;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1)}}
 .kb8-tab{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:13.5px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .kb8-tab.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .kb8-iconpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:8px}
@@ -39441,7 +40252,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
           'usage'
         ] },
         { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'workers', 'commandes', 'commands', 'agent presets'] },
-        { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'web search'] },
+        { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'kybernos', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'calls', 'appels'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
@@ -39519,6 +40330,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'workers': '<rect x="4" y="4" width="16" height="16" rx="2" ' + trait + '/><rect x="9" y="9" width="6" height="6" rx="1" ' + trait + '/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" ' + trait + '/>',
         'automations': '<path d="M13 2 4 14h7l-1 8 9-12h-7z" ' + trait + '/>',
         'skills': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" ' + trait + '/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" ' + trait + '/>',
+        'vault': '<circle cx="7.5" cy="15.5" r="4.5" ' + trait + '/><path d="m10.7 12.3 9.3-9.3" ' + trait + '/><path d="m16 7 3 3" ' + trait + '/>',
         'kaby mcp': '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" ' + trait + '/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" ' + trait + '/>',
         'connectors': '<path d="M12 22v-5M9 8V2M15 8V2" ' + trait + '/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z" ' + trait + '/>',
         'widget': '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z" ' + trait + '/><path d="M10 20.5a2 2 0 0 0 4 0" ' + trait + '/>',
@@ -42052,9 +42864,41 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'day.9': ['day {d} of each month', 'le {d} de chaque mois', 'el día {d} de cada mes', 'يوم {d} من كل شهر'],
       'meet': ['Meet Kaby', 'Voici Kaby', 'Conoce a Kaby', 'تعرّف على Kaby'],
       'start': ['Start', 'Commencer', 'Empezar', 'ابدأ'],
+      'report': ['Report a problem', 'Signaler un problème', 'Informar de un problema', 'الإبلاغ عن مشكلة'],
+      'online.link': ['I already have Kybernos online', 'J’ai déjà un Kybernos en ligne', 'Ya tengo Kybernos en línea', 'لدي Kybernos على الإنترنت بالفعل'],
+      'online.t': ['Open your Kybernos online', 'Ouvrir ton Kybernos en ligne', 'Abre tu Kybernos en línea', 'افتح Kybernos الخاص بك على الإنترنت'],
+      'online.here': ['On this computer', 'Sur cet ordinateur', 'En este equipo', 'على هذا الحاسوب'],
+      'online.here.s': ['Kaby runs in this app. Tasks move on while the app is open and the computer is on.', 'Kaby tourne dans cette app. Les tâches avancent tant que l’app est ouverte et l’ordinateur allumé.', 'Kaby funciona en esta app. Las tareas avanzan mientras la app está abierta y el equipo encendido.', 'يعمل Kaby في هذا التطبيق. تتقدم المهام ما دام التطبيق مفتوحًا والحاسوب يعمل.'],
+      'online.there': ['Online, on your Kybernos', 'En ligne, sur ton Kybernos', 'En línea, en tu Kybernos', 'على الإنترنت، على Kybernos الخاص بك'],
+      'online.there.s': ['Kaby runs on your own computer in the cloud, not on this one.', 'Kaby tourne sur ton propre ordinateur dans le cloud, pas sur celui-ci.', 'Kaby funciona en tu propio equipo en la nube, no en este.', 'يعمل Kaby على حاسوبك الخاص في السحابة، لا على هذا الحاسوب.'],
+      'online.open': ['Open in the browser', 'Ouvrir dans le navigateur', 'Abrir en el navegador', 'افتح في المتصفح'],
+      'online.signin': ['Sign in to open it', 'Me connecter pour l’ouvrir', 'Iniciar sesión para abrirlo', 'سجّل الدخول لفتحه'],
+      'online.keep': ['What is on this computer stays here: nothing goes online.', 'Ce qui est sur cet ordinateur y reste : rien ne part en ligne.', 'Lo que está en este equipo se queda aquí: nada se sube.', 'ما على هذا الحاسوب يبقى هنا: لا شيء يُرفع إلى الإنترنت.'],
+      'online.make': ['No Kybernos online yet? Create it from your account', 'Pas encore de Kybernos en ligne ? Le créer depuis ton compte', '¿Aún no tienes Kybernos en línea? Créalo desde tu cuenta', 'ليس لديك Kybernos على الإنترنت بعد؟ أنشئه من حسابك'],
+      'online.opened': ['Your Kybernos opened in the browser.', 'Ton Kybernos s’est ouvert dans le navigateur.', 'Tu Kybernos se abrió en el navegador.', 'فُتح Kybernos الخاص بك في المتصفح.'],
+      'online.none': ['This account has no Kybernos online yet.', 'Ce compte n’a pas encore de Kybernos en ligne.', 'Esta cuenta aún no tiene Kybernos en línea.', 'لا يملك هذا الحساب Kybernos على الإنترنت بعد.'],
+      'online.signedout': ['Sign in first: your Kybernos online is tied to your account.', 'Connecte-toi d’abord : ton Kybernos en ligne est lié à ton compte.', 'Inicia sesión primero: tu Kybernos en línea está ligado a tu cuenta.', 'سجّل الدخول أولًا: Kybernos الخاص بك على الإنترنت مرتبط بحسابك.'],
+      'online.err': ['It cannot be opened right now. Try again in a moment.', 'Impossible de l’ouvrir pour l’instant. Réessaie dans un moment.', 'No se puede abrir ahora. Inténtalo de nuevo en un momento.', 'تعذّر فتحه الآن. حاول مرة أخرى بعد قليل.'],
       'wel.t': ['Welcome to Kybernos', 'Bienvenue dans Kybernos', 'Bienvenido a Kybernos', 'مرحبًا بك في Kybernos'],
       'langs': ['Language', 'Langue', 'Idioma', 'اللغة'],
       'skip': ['Skip', 'Passer', 'Omitir', 'تخطي'],
+      'wel.h': ['An assistant that does the work with you.', 'Un assistant qui fait le travail avec toi.', 'Un asistente que hace el trabajo contigo.', 'مساعد ينجز العمل معك.'],
+      'wel.p1': ['Does things', 'Fait les choses', 'Hace las cosas', 'ينجز المهام'],
+      'wel.p1.s': ['Kaby uses your connected apps and its skills to finish your tasks.', 'Kaby utilise tes apps connectées et ses compétences pour finir tes tâches.', 'Kaby usa tus apps conectadas y sus habilidades para terminar tus tareas.', 'يستخدم Kaby تطبيقاتك المتصلة ومهاراته لإنهاء مهامك.'],
+      'wel.p2': ['Works while you’re away', 'Travaille quand tu n’es pas là', 'Trabaja cuando no estás', 'يعمل في غيابك'],
+      'wel.p2.s': ['Your automations run at the time you choose, within your budget.', 'Tes automatisations tournent à l’heure que tu choisis, dans les limites de ton budget.', 'Tus automatizaciones se ejecutan a la hora que eliges, dentro de tu presupuesto.', 'تعمل أتمتتك في الوقت الذي تختاره، ضمن ميزانيتك.'],
+      'wel.p3': ['Runs where you want', 'Tourne où tu veux', 'Funciona donde quieras', 'يعمل حيث تريد'],
+      'wel.p3.s': ['On this computer, or online on your own Kybernos.', 'Sur cet ordinateur, ou en ligne sur ton propre Kybernos.', 'En este equipo o en línea, en tu propio Kybernos.', 'على هذا الحاسوب، أو عبر الإنترنت على Kybernos الخاص بك.'],
+      'wel.p4': ['Leaves you in charge', 'Te laisse la main', 'Te deja el control', 'يتركك صاحب القرار'],
+      'wel.p4.s': ['Kaby asks before sending, publishing or spending.', 'Kaby te demande avant d’envoyer, de publier ou de dépenser.', 'Kaby te pregunta antes de enviar, publicar o gastar.', 'يسألك Kaby قبل الإرسال أو النشر أو الإنفاق.'],
+      'foot.back': ['Back', 'Retour', 'Atrás', 'رجوع'],
+      'foot.later': ['Not now', 'Pas maintenant', 'Ahora no', 'ليس الآن'],
+      'dots': ['Step {n} of {all}', 'Étape {n} sur {all}', 'Paso {n} de {all}', 'الخطوة {n} من {all}'],
+      'who.t': ['Who is it for?', 'C’est pour qui ?', '¿Para quién es?', 'لمن هذا؟'],
+      'who.me': ['For me', 'Pour moi', 'Para mí', 'لي'],
+      'who.team': ['For my team', 'Pour mon équipe', 'Para mi equipo', 'لفريقي'],
+      'who.team.s': ['Each person on your team will have their own Kybernos, with a shared budget. You’ll invite them from your account, on the website.', 'Chacun de ton équipe aura son propre Kybernos, avec un budget commun. Tu inviteras tes collègues depuis ton compte, sur le site.', 'Cada persona de tu equipo tendrá su propio Kybernos, con un presupuesto común. Los invitarás desde tu cuenta, en el sitio web.', 'سيحصل كل فرد في فريقك على Kybernos خاص به، بميزانية مشتركة. ستدعوهم من حسابك على الموقع.'],
+      'mem.team': ['They use Kybernos with their team.', 'Utilise Kybernos avec son équipe.', 'Usa Kybernos con su equipo.', 'يستخدم Kybernos مع فريقه.'],
       'cancel': ['Cancel', 'Annuler', 'Cancelar', 'إلغاء'],
       'cont': ['Continue', 'Continuer', 'Continuar', 'متابعة'],
       'retry': ['Try again', 'Réessayer', 'Reintentar', 'أعد المحاولة'],
@@ -42064,6 +42908,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'step.field': ['You', 'Toi', 'Tú', 'أنت'],
       'step.goal': ['Your goal', 'Ton but', 'Tu meta', 'هدفك'],
       'step.kit': ['Let’s go', 'C’est parti', 'Vamos', 'لننطلق'],
+      'step.apps': ['Your tools', 'Tes outils', 'Tus herramientas', 'أدواتك'],
+      'apps.t': ['Shall we connect your tools?', 'On branche tes outils ?', '¿Conectamos tus herramientas?', 'هل نربط أدواتك؟'],
+      'apps.s': ['With your mail and your calendar, Kaby can sort, prepare and remind you of things. It always asks before sending anything.', 'Avec ta messagerie et ton agenda, Kaby peut trier, préparer et te rappeler les choses. Il demande toujours avant d’envoyer quoi que ce soit.', 'Con tu correo y tu agenda, Kaby puede ordenar, preparar y recordarte las cosas. Siempre pregunta antes de enviar nada.', 'مع بريدك وتقويمك، يستطيع Kaby الفرز والتحضير وتذكيرك بالأمور. ويسأل دائمًا قبل إرسال أي شيء.'],
+      'apps.s.none': ['Two last things before we start.', 'Deux dernières choses avant de commencer.', 'Dos últimas cosas antes de empezar.', 'أمران أخيران قبل أن نبدأ.'],
+      'apps.connect': ['Connect', 'Connecter', 'Conectar', 'ربط'],
+      'apps.wait': ['Approve it in the tab that opened…', 'Valide dans l’onglet qui s’est ouvert…', 'Apruébalo en la pestaña que se abrió…', 'وافق في التبويب الذي فُتح…'],
+      'apps.open': ['Open the page again', 'Rouvrir la page', 'Abrir la página de nuevo', 'افتح الصفحة مجددًا'],
+      'apps.done': ['Connected', 'Connecté', 'Conectado', 'مربوط'],
+      'apps.failed': ['That did not work. Try again?', 'Ça n’a pas marché. Réessayer ?', 'No funcionó. ¿Reintentar?', 'لم ينجح ذلك. إعادة المحاولة؟'],
+      'apps.plan': ['Your plan does not include connected apps.', 'Ton offre n’inclut pas les apps connectées.', 'Tu plan no incluye apps conectadas.', 'خطتك لا تشمل التطبيقات المتصلة.'],
+      'apps.limit': ['You have reached the number of apps your plan allows.', 'Tu as atteint le nombre d’apps que permet ton offre.', 'Has alcanzado el número de apps que permite tu plan.', 'وصلت إلى عدد التطبيقات الذي تسمح به خطتك.'],
+      'apps.more': ['Hundreds of other apps can be connected later, in the settings.', 'Des centaines d’autres apps se connectent plus tard, dans les réglages.', 'Cientos de apps más se conectan luego, en los ajustes.', 'يمكن ربط مئات التطبيقات الأخرى لاحقًا من الإعدادات.'],
+      'apps.models': ['Do you also have an account with another AI provider (OpenAI, Mistral…)?', 'Tu as aussi un compte chez un autre fournisseur d’IA (OpenAI, Mistral…) ?', '¿Tienes también una cuenta con otro proveedor de IA (OpenAI, Mistral…)?', 'هل لديك أيضًا حساب لدى مزوّد ذكاء اصطناعي آخر (OpenAI، Mistral…)؟'],
+      'apps.addkey': ['Add its key', 'Ajouter sa clé', 'Añadir su clave', 'أضف مفتاحه'],
+      'apps.keyed': ['{name} added: its models are in your list.', '{name} ajouté : ses modèles sont dans ta liste.', '{name} añadido: sus modelos están en tu lista.', 'تمت إضافة {name}: نماذجه في قائمتك.'],
+      'apps.notify': ['Shall I tell you when a task is done?', 'Je te préviens quand une tâche est finie ?', '¿Te aviso cuando una tarea termine?', 'هل أُعلمك عند انتهاء مهمة؟'],
+      'apps.notify.on': ['Turn on notifications', 'Activer les notifications', 'Activar las notificaciones', 'تفعيل الإشعارات'],
+      'apps.notify.ok': ['Notifications are on.', 'Notifications activées.', 'Notificaciones activadas.', 'الإشعارات مفعّلة.'],
+      'apps.notify.no': ['Your browser said no: you can change that in its settings.', 'Ton navigateur a refusé : tu peux changer ça dans ses réglages.', 'Tu navegador dijo que no: puedes cambiarlo en sus ajustes.', 'رفض متصفحك: يمكنك تغيير ذلك من إعداداته.'],
+      'apps.skip': ['Nothing for now', 'Rien pour l’instant', 'Nada por ahora', 'لا شيء الآن'],
       'steps': ['Steps', 'Étapes', 'Pasos', 'الخطوات'],
       'side.kaby': ['Your assistant', 'Ton assistant', 'Tu asistente', 'مساعدك'],
       'typing': ['Kaby is writing…', 'Kaby écrit…', 'Kaby está escribiendo…', 'Kaby يكتب…'],
@@ -42161,6 +43025,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'offer.t': ['That sounds close to {name}.', 'Ça ressemble à {name}.', 'Se parece a {name}.', 'يبدو هذا قريبًا من {name}.'],
       'offer.use': ['Use {name}', 'Prendre {name}', 'Usar {name}', 'استخدم {name}'],
       'offer.keep': ['Keep it general', 'Rester général', 'Mantenerlo general', 'أبقِه عامًا'],
+      'look.wait': ['I’m looking at what is public about {domain}…', 'Je regarde ce qui est public sur {domain}…', 'Miro lo que es público sobre {domain}…', 'أبحث عمّا هو منشور عن {domain}…'],
+      'look.found': ['Here is what I found. Is that you?', 'Voilà ce que j’ai trouvé. C’est bien toi ?', 'Esto es lo que encontré. ¿Eres tú?', 'هذا ما وجدته. هل هذا أنت؟'],
+      'look.none': ['I found nothing clear about {domain}. Tell me what you do, in your own words.', 'Je n’ai rien trouvé de clair sur {domain}. Dis-moi ce que tu fais, avec tes mots.', 'No encontré nada claro sobre {domain}. Cuéntame a qué te dedicas, con tus palabras.', 'لم أجد شيئًا واضحًا عن {domain}. أخبرني بما تعمل، بكلماتك.'],
+      'look.name': ['Name', 'Nom', 'Nombre', 'الاسم'],
+      'look.role': ['Role', 'Poste', 'Puesto', 'المنصب'],
+      'look.org': ['Company', 'Entreprise', 'Empresa', 'الشركة'],
+      'look.field': ['Field', 'Métier', 'Sector', 'المجال'],
+      'look.src': ['Sources: {list}. Nothing is kept until you confirm.', 'Sources : {list}. Rien n’est gardé tant que tu n’as pas validé.', 'Fuentes: {list}. No se guarda nada hasta que lo confirmes.', 'المصادر: {list}. لا يُحفظ شيء حتى تؤكّد.'],
+      'look.ok': ['Confirm', 'Valider', 'Confirmar', 'تأكيد'],
+      'look.fix': ['Correct it', 'Corriger', 'Corregir', 'تصحيح'],
+      'look.no': ['That’s not me', 'Ce n’est pas moi', 'No soy yo', 'ليس أنا'],
+      'desc.ask': ['Tell me about your work: what you do, for whom, and what takes you the most time.', 'Explique-moi ton activité : ce que tu fais, pour qui, et ce qui te prend le plus de temps.', 'Cuéntame tu actividad: qué haces, para quién y qué te lleva más tiempo.', 'حدّثني عن عملك: ماذا تفعل، ولمن، وما الذي يأخذ أكثر وقتك.'],
+      'desc.ph': ['For example: I run a bakery in Nantes with six staff', 'Par exemple : je tiens une boulangerie à Nantes, 6 salariés', 'Por ejemplo: tengo una panadería en Valencia con seis empleados', 'مثلًا: أدير مخبزًا في الدار البيضاء مع ستة موظفين'],
+      'desc.list': ['I’d rather pick from a list', 'Je préfère choisir dans une liste', 'Prefiero elegir de una lista', 'أفضّل الاختيار من قائمة'],
+      'desc.right': ['Is that right?', 'C’est bien ça ?', '¿Es así?', 'هل هذا صحيح؟'],
+      'desc.yes': ['Yes, that’s it', 'Oui, c’est ça', 'Sí, eso es', 'نعم، هذا صحيح'],
+      'desc.no': ['Not quite', 'Pas tout à fait', 'No del todo', 'ليس تمامًا'],
       'goal.t': ['What would you like to start with?', 'Par quoi veux-tu commencer ?', '¿Por dónde quieres empezar?', 'بماذا تودّ أن تبدأ؟'],
       'goal.own': ['Your own goal', 'Ton propre objectif', 'Tu propio objetivo', 'هدفك الخاص'],
       'goal.own.ph': ['Write your goal', 'Écris ton objectif', 'Escribe tu objetivo', 'اكتب هدفك'],
@@ -42183,6 +43064,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'kit.run': ['Run this task', 'Lancer cette tâche', 'Ejecutar esta tarea', 'شغّل هذه المهمة'],
       'kit.other': ['Type another task', 'Écrire une autre tâche', 'Escribir otra tarea', 'اكتب مهمة أخرى'],
       'kit.other.ph': ['Write your first task', 'Écris ta première tâche', 'Escribe tu primera tarea', 'اكتب مهمتك الأولى'],
+      'task.t': ['It’s ready. What should I do for you first? Write it the way you would tell me.', 'C’est prêt. Qu’est-ce que je fais pour toi en premier ? Écris-le comme tu me le dirais.', 'Está listo. ¿Qué hago por ti primero? Escríbelo como me lo dirías.', 'كل شيء جاهز. ماذا أفعل لك أولًا؟ اكتبه كما تقوله لي.'],
+      'task.ph': ['For example: answer this week’s quote requests', 'Par exemple : réponds aux demandes de devis de cette semaine', 'Por ejemplo: responde a las solicitudes de presupuesto de esta semana', 'مثلًا: ردّ على طلبات عروض الأسعار لهذا الأسبوع'],
+      'task.ideas': ['Ideas to start with', 'Des idées pour commencer', 'Ideas para empezar', 'أفكار للبدء'],
       'kit.adding': ['Adding {i} of {n}…', 'Ajout {i} sur {n}…', 'Añadiendo {i} de {n}…', 'جارٍ إضافة {i} من {n}…'],
       'kit.failed': ['These couldn’t be added:', 'Ceux-ci n’ont pas pu être ajoutés :', 'No se pudieron añadir:', 'تعذّرت إضافة هذه العناصر:'],
       'kit.anyway': ['Continue without them', 'Continuer sans eux', 'Continuar sin ellos', 'تابع من دونها'],
@@ -42193,6 +43077,39 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'nomodel.free': ['Use free models', 'Utiliser les modèles gratuits', 'Usar modelos gratuitos', 'استخدم النماذج المجانية'],
       'nomodel.signin': ['Sign in', 'Me connecter', 'Iniciar sesión', 'تسجيل الدخول'],
       'nomodel.other': ['Other ways', 'Autres solutions', 'Otras opciones', 'طرق أخرى'],
+      'skill.used': ['I used the skill « {name} ».', 'J’ai utilisé la compétence « {name} ».', 'Usé la habilidad « {name} ».', 'استخدمت المهارة « {name} ».'],
+      'skill.used.n': ['I used the skills {names}.', 'J’ai utilisé les compétences {names}.', 'Usé las habilidades {names}.', 'استخدمت المهارات {names}.'],
+      'skill.see': ['See my skills', 'Voir mes compétences', 'Ver mis habilidades', 'عرض مهاراتي'],
+      'auto.t': ['Shall I do it again on my own?', 'Je le refais tout seul ?', '¿Lo vuelvo a hacer yo solo?', 'هل أكرّر ذلك وحدي؟'],
+      'auto.s': ['« {name} », {when}. It stays off until you say yes, and it asks before sending anything.', '« {name} », {when}. Elle reste éteinte tant que tu ne dis pas oui, et elle demande avant d’envoyer quoi que ce soit.', '« {name} », {when}. Queda apagada hasta que digas que sí, y pregunta antes de enviar nada.', '« {name} »، {when}. تبقى متوقفة حتى توافق، وتسأل قبل إرسال أي شيء.'],
+      'auto.yes': ['Yes, turn it on', 'Oui, active-la', 'Sí, actívala', 'نعم، فعّلها'],
+      'auto.no': ['No thanks', 'Non merci', 'No, gracias', 'لا، شكرًا'],
+      'auto.on': ['It’s on. You can stop it in Automations.', 'C’est activé. Tu peux l’arrêter dans Automatisations.', 'Está activada. Puedes pararla en Automatizaciones.', 'تم التفعيل. يمكنك إيقافها من الأتمتة.'],
+      'auto.fail': ['I could not create it. Try again later from Automations.', 'Je n’ai pas pu la créer. Réessaie plus tard depuis Automatisations.', 'No pude crearla. Inténtalo luego desde Automatizaciones.', 'لم أتمكن من إنشائها. أعد المحاولة لاحقًا من الأتمتة.'],
+      'about.hi': ['Tell me a little about you, so I can help from day one.', 'Parle-moi un peu de toi pour t’aider dès le premier jour.', 'Háblame un poco de ti para ayudarte desde el primer día.', 'حدّثني قليلًا عنك لأساعدك من اليوم الأول.'],
+      'about.hi.s': ['I keep your answers in memory; you can erase them in Settings.', 'Je garde tes réponses en mémoire ; tu peux les effacer dans Réglages.', 'Guardo tus respuestas en memoria; puedes borrarlas en Ajustes.', 'أحتفظ بإجاباتك في الذاكرة، ويمكنك محوها من الإعدادات.'],
+      'goal.many': ['Pick as many as you like.', 'Choisis-en autant que tu veux.', 'Elige tantos como quieras.', 'اختر ما تشاء.'],
+      'ready.t': ['Kybernos account ready', 'Compte Kybernos prêt', 'Cuenta de Kybernos lista', 'حساب Kybernos جاهز'],
+      'ready.say': ['Done, you’re signed in. I work with Kybernos’s models; you can change that any time.', 'C’est fait, tu es connecté. Je travaille avec les modèles de Kybernos ; tu peux en changer quand tu veux.', 'Listo, has iniciado sesión. Trabajo con los modelos de Kybernos; puedes cambiarlo cuando quieras.', 'تم، لقد سجّلت الدخول. أعمل بنماذج Kybernos، ويمكنك تغيير ذلك متى شئت.'],
+      'ready.model': ['Model', 'Modèle', 'Modelo', 'النموذج'],
+      'ready.auto': ['Auto', 'Auto', 'Auto', 'تلقائي'],
+      'ready.reco': ['Recommended', 'Recommandé', 'Recomendado', 'موصى به'],
+      'ready.key': ['Use another provider, with my key', 'Utiliser un autre fournisseur, avec ma clé', 'Usar otro proveedor, con mi clave', 'استخدام مزوّد آخر بمفتاحي'],
+      'apps.g.mail': ['E-mail', 'E-mail', 'Correo', 'البريد'],
+      'apps.g.cal': ['Calendar', 'Agenda', 'Agenda', 'التقويم'],
+      'apps.g.field': ['For your work: {name}', 'Pour ton métier : {name}', 'Para tu trabajo: {name}', 'لعملك: {name}'],
+      'apps.sub.gmail': ['Your e-mails', 'Tes e-mails', 'Tus correos', 'بريدك'],
+      'apps.sub.outlook': ['Microsoft mail and calendar', 'E-mails et agenda Microsoft', 'Correo y agenda de Microsoft', 'بريد وتقويم Microsoft'],
+      'apps.sub.googlecalendar': ['Your calendar', 'Ton agenda', 'Tu agenda', 'تقويمك'],
+      'apps.sub.calendly': ['Your bookings', 'Tes prises de rendez-vous', 'Tus citas', 'مواعيدك'],
+      'apps.via': ['Google or Microsoft will ask you to allow Composio, the service Kybernos uses to connect your apps. Kaby asks before sending anything.', 'Google ou Microsoft te demandera d’autoriser Composio, le service que Kybernos utilise pour relier tes apps. Kaby demande avant d’envoyer quoi que ce soit.', 'Google o Microsoft te pedirá que autorices a Composio, el servicio que Kybernos usa para conectar tus apps. Kaby pregunta antes de enviar nada.', 'ستطلب منك Google أو Microsoft السماح لـ Composio، الخدمة التي يستخدمها Kybernos لربط تطبيقاتك. يسأل Kaby قبل إرسال أي شيء.'],
+      'apps.none': ['Continue without apps', 'Continuer sans apps', 'Continuar sin apps', 'متابعة دون تطبيقات'],
+      'apps.n': ['Continue ({n})', 'Continuer ({n})', 'Continuar ({n})', 'متابعة ({n})'],
+      'notify.say': ['I keep going when you step away: long tasks and automations.', 'Je continue quand tu t’éloignes : tâches longues et automatisations.', 'Sigo cuando te alejas: tareas largas y automatizaciones.', 'أواصل العمل حين تبتعد: المهام الطويلة والأتمتة.'],
+      'notify.q': ['Shall I tell you when something is ready?', 'Je te préviens quand quelque chose est prêt ?', '¿Te aviso cuando algo esté listo?', 'هل أنبّهك حين يجهز شيء؟'],
+      'notify.sample': ['Your summary of the week is ready.', 'Ton résumé de la semaine est prêt.', 'Tu resumen de la semana está listo.', 'ملخص أسبوعك جاهز.'],
+      'notify.now': ['now', 'maintenant', 'ahora', 'الآن'],
+      'notify.note': ['You can change it any time in your browser’s settings.', 'Modifiable à tout moment dans les réglages du navigateur.', 'Puedes cambiarlo cuando quieras en los ajustes del navegador.', 'يمكنك تغييره متى شئت من إعدادات المتصفح.'],
       'about.t': ['Tell Kaby about you', 'Parle de toi à Kaby', 'Cuéntale a Kaby sobre ti', 'أخبر Kaby عنك'],
       'about.s': ['All optional.', 'Tout est facultatif.', 'Todo es opcional.', 'كل ذلك اختياري.'],
       'about.site': ['Your website', 'Ton site web', 'Tu sitio web', 'موقعك الإلكتروني'],
@@ -42464,6 +43381,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (typeof extra.profile === 'string' && extra.profile !== '') parts.push(kbObText(lang, 'mem.profile', { v: extra.profile }))
         if (typeof extra.words === 'string' && extra.words !== '') parts.push(kbObText(lang, 'mem.words', { v: extra.words }))
         if (KB_OB_PRESETS.indexOf(extra.agents) >= 0) parts.push(kbObText(lang, 'mem.agents.' + extra.agents))
+        if (extra.audience === 'team') parts.push(kbObText(lang, 'mem.team'))
       }
       return parts.length > 0 ? parts.join(' ') : null
     }
@@ -42641,6 +43559,21 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /** What a tap installs: the rows that are on and not already there. */
     const kbObKitTodo = (rows, off) => rows.filter((r) => r.done !== true && !(off !== null && off !== undefined && off.has(r.key)))
+    /**
+     * What the first run adds without showing it (owner, 2026-12-03): the field's skills and its agent team, which do nothing on their own and come off in
+     * Settings. Never an automation: it would spend on its own, so Kaby offers it in the chat, switched off until the person says yes.
+     */
+    const kbObQuietTodo = (rows) => rows.filter((r) => r.done !== true && r.kind !== 'auto')
+    /** Up to `max` first requests to offer under the free field: the person's own words, then the starters of their goals, then of the field's other goals. Each once. */
+    const kbObTaskIdeas = (lang, pack, goalIds, ownWords, max) => {
+      const out = []
+      const push = (t) => { const v = typeof t === 'string' ? t.trim() : ''; if (v !== '' && out.indexOf(v) < 0) out.push(v) }
+      push(ownWords)
+      const goals = pack !== null && pack !== undefined && Array.isArray(pack.goals) ? pack.goals : []
+      for (const g of kbObGoalsOf(pack, goalIds)) push(kbObPackText(lang, g.starter))
+      for (const g of goals) push(kbObPackText(lang, g.starter))
+      return out.slice(0, typeof max === 'number' ? max : 3)
+    }
     /** Whether a chat has answered: one finished assistant step (`finalNode` is there) holding some text. Read from the chat's nodes (`c.nodes.valuesCache`). */
     const kbObAnswered = (nodes) => Array.isArray(nodes) && nodes.some((n) => n !== null && typeof n === 'object' && n.kind === 'assistant-step' && n.data !== null && typeof n.data === 'object' && n.data.finalNode !== undefined && n.data.finalNode !== null
       && Array.isArray(n.data.blocks) && n.data.blocks.some((b) => b !== null && typeof b === 'object' && b.kind === 'text' && typeof b.text === 'string' && b.text.trim() !== ''))
@@ -42649,12 +43582,41 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     const kbObAfterRead = (storage) => {
       try {
         const v = JSON.parse(storage.getItem(KB_OB_AFTER))
-        return v !== null && typeof v === 'object' && typeof v.sid === 'string' && (v.step === 'about' || v.step === 'plan') ? v : null
+        return v !== null && typeof v === 'object' && typeof v.sid === 'string' && (v.step === 'auto' || v.step === 'about' || v.step === 'plan') ? v : null
       } catch (e) { return null }
     }
     const kbObAfterWrite = (storage, value) => { try { if (value === null) storage.removeItem(KB_OB_AFTER); else storage.setItem(KB_OB_AFTER, JSON.stringify(value)) } catch (e) { /* no storage: the cards are skipped */ } }
     /** The card after « about » (or null when nothing follows): the plan is offered once, only with an account, never in the phone app. */
-    const kbObAfterNext = (value, phone) => (value !== null && value.step === 'about' && value.account === true && phone !== true ? { ...value, step: 'plan' } : null)
+    const kbObAfterNext = (value, phone) => {
+      if (value !== null && value.step === 'auto') return { ...value, step: 'about', auto: null }
+      return value !== null && value.step === 'about' && value.account === true && phone !== true ? { ...value, step: 'plan' } : null
+    }
+    /** The automation offered after the first answer: the kit's first one not made yet, off until the person says yes (owner, 2026-12-03). */
+    const kbObAutoOffer = (item, lang) => {
+      if (item === null || item === undefined || typeof item.cron !== 'string') return null
+      const name = kbObPackText(lang, item.name)
+      const prompt = kbObPackText(lang, item.prompt)
+      return typeof name === 'string' && name !== '' && typeof prompt === 'string' && prompt !== '' ? { name: name, prompt: prompt, cron: item.cron } : null
+    }
+    /** The skills a chat used, from its tool calls (`skill`, with `name`): at most three, each once, the failed calls left out. Pure. */
+    const kbObSkillsUsed = (nodes) => {
+      const out = []
+      if (!Array.isArray(nodes)) return out
+      const visit = (b) => {
+        if (b === null || typeof b !== 'object') return
+        const head = typeof b.name === 'string' ? { name: b.name, args: b.argsRaw } : (b.call !== null && typeof b.call === 'object' ? { name: b.call.name, args: b.call.argsRaw } : null)
+        if (head !== null && String(head.name).toLowerCase() === 'skill' && b.isError !== true) {
+          let a = null
+          try { a = JSON.parse(head.args) } catch (e) { a = null }
+          const n = a !== null && typeof a === 'object' ? (typeof a.name === 'string' ? a.name : (typeof a.skill === 'string' ? a.skill : '')) : ''
+          const clean = n.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60)
+          if (clean !== '' && out.indexOf(clean) < 0 && out.length < 3) out.push(clean)
+        }
+        if (Array.isArray(b.subCalls)) for (const c of b.subCalls) visit(c)
+      }
+      for (const n of nodes) if (n !== null && typeof n === 'object' && n.kind === 'tool-call' && n.data !== null && typeof n.data === 'object') visit(n.data.root)
+      return out
+    }
     // KB-OB-CORE-END
 
     // KB-OB-UI-BEGIN
@@ -42662,10 +43624,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // tap to change. Nothing is installed before the tap on the first task (or « Continue »). Every look lives in KB_OB_CSS (`kb-ob-`), no
     // inline style; the colour of a field comes from its pack through one generated rule per pack (kbObAccentCss).
     const KB_OB_SVG_NS = 'http://www.w3.org/2000/svg'
-    const KB_OB_SPLASH_MS = 1200
     const KB_OB_PACE_MS = 420
     /** Line icons on a 24 grid; the two solid marks are listed in KB_OB_SOLID. */
     const KB_OB_IC = {
+      bug: 'M8 9h8v6a4 4 0 0 1-8 0zM9 9V7a3 3 0 0 1 6 0v2M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
+      zap: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z', clock: 'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', monitor: 'M2 3h20v14H2zM8 21h8M12 17v4',
+      shield: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
       chevron: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7.5', pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
       gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1-3-3-3.5-4.5-2.5S9 7 12 7zm0 0c1-3 3-3.5 4.5-2.5S15 7 12 7z',
       key: 'M15 4a5 5 0 1 1-4.6 7L4 17.5V20h3.5v-2.5H10V15h2l.4-1A5 5 0 0 1 15 4zM16 8h.01', cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
@@ -42807,12 +43771,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         goals: [], customGoal: '', goalAnswered: false, suggestion: null, kitGeneral: false, mode: null, agents: null, theme: null,
         installed: null, off: new Set(), kitOpen: false, ownTask: false, taskDraft: '', task: '', progress: null, failed: [], added: false, pending: null,
         ownField: false, ownGoal: false, fieldDraft: '', goalDraft: '',
+        audience: null, online: false, onlineBusy: false, onlineNote: null, listMode: false, notifyAnswered: false, signedCard: false, apps: null, appState: {}, appsAnswered: false, keysAdded: [], notify: null, lookup: null, lookDomain: '', lookMiss: false, describe: false, aboutDraft: '', understood: null,
         mailDraft: '', signing: false, emailCode: false, legal: null, keyDraft: '', keyMsg: null, provider: 'anthropic', provQuery: '', provList: null, provName: null, provDoc: null,
         pairing: null, copied: false, error: null, localId: null, job: null, localError: null, busy: false, picked: null, guidance: null,
       }
       let root = null
       let finished = false
-      const timers = { poll: null, job: null, pace: null, splash: null, copy: null }
+      const timers = { poll: null, job: null, pace: null, splash: null, copy: null, apps: null }
       let keyHandler = null
       let faceHandler = null
       const stop = (name) => { if (timers[name] !== null) { win.clearTimeout(timers[name]); timers[name] = null } }
@@ -42863,6 +43828,27 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '') onSubmit(v) })
         return add(f, input, go)
       }
+      /** A multi-line field and its button: the first request, written as the person would say it. Enter sends, Shift+Enter makes a new line. */
+      const composer = (prop, label, placeholder, submitLabel, onSubmit, max, opts) => {
+        const ready = opts !== undefined && typeof opts.ready === 'function' ? opts.ready : () => S.installed !== null
+        const f = h('form', 'kb-ob-composer')
+        const input = h('textarea', 'kb-ob-input kb-ob-area')
+        input.rows = 3
+        input.value = S[prop]
+        input.maxLength = max
+        input.placeholder = placeholder
+        input.setAttribute('aria-label', label)
+        input.setAttribute('data-ob-first', prop)
+        const go = h('button', 'kb-ob-btn kb-ob-primary')
+        go.type = 'submit'
+        go.appendChild(h('span', '', submitLabel))
+        go.setAttribute('data-ob-first', opts !== undefined && typeof opts.id === 'string' ? opts.id : 'send')
+        go.disabled = S[prop].trim() === '' || !ready()
+        input.addEventListener('input', () => { S[prop] = input.value; go.disabled = input.value.trim() === '' || !ready() })
+        input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!go.disabled) f.requestSubmit ? f.requestSubmit() : go.click() } })
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = S[prop].trim(); if (v !== '' && ready()) onSubmit(v) })
+        return add(f, input, opts !== undefined && opts.middle ? opts.middle : null, add(h('div', 'kb-ob-send'), go, opts !== undefined && opts.beside ? opts.beside : null))
+      }
       const checkbox = (label, checked, onChange) => {
         const l = h('label', 'kb-ob-check')
         const c = h('input', '')
@@ -42901,18 +43887,23 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldName = () => (S.customField !== '' ? S.customField : (pack() !== null ? P(pack().name) : ''))
       const goalName = () => (S.customGoal !== '' ? S.customGoal : kbObGoalsOf(pack(), S.goals).map((g) => P(g.title)).join(', '))
       const canAnswer = () => kbObCanAnswer(S)
+      /** With a model, the person describes their work first; the list of fields is one tap away (the approved mockup, 2026-12-04). */
+      const describing = () => canAnswer() && (S.describe === true || !S.listMode)
 
       /* ── moving through the conversation ── */
       const current = () => (S.history.length > 0 ? S.history[S.history.length - 1] : null)
       const advance = (turn) => {
         S.view = null
         if (current() !== turn) S.history.push(turn)
+        if (turn === 'field' || turn === 'goal') loadApps()
         if (S.standalone || reduced()) { render(true); if (turn === 'kit') kitLoad(); return }
         S.typing = true
         render(false)
         later('pace', () => { S.typing = false; render(true); if (turn === 'kit') kitLoad() }, KB_OB_PACE_MS)
       }
-      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : 'kit'))
+      const next = () => advance(!S.fieldAnswered ? 'field' : (!S.goalAnswered ? 'goal' : (!S.appsAnswered && appsWorth() ? 'apps' : (!S.notifyAnswered && notifyWorth() ? 'notify' : 'kit'))))
+      /** The account's card is on screen: a key added from it comes back to it. */
+      const keyAside = () => current() === 'signin' && S.signedCard === true
       const show = (view) => { stop('poll'); S.view = view; S.siNote = null; render(true) }
       /** A reply pill tapped: the conversation goes back to that question, and what came after it is asked again. */
       const editTurn = (turn) => {
@@ -42925,7 +43916,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         S.typing = false
         S.view = null
         if (turn === 'signin' || turn === 'field') { S.fieldAnswered = false; S.ownField = false }
-        if (turn !== 'kit') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
+        if (turn !== 'kit') S.notifyAnswered = false
+        if (turn !== 'kit' && turn !== 'notify') { S.appsAnswered = false; stop('apps') }
+        if (turn !== 'kit' && turn !== 'apps' && turn !== 'notify') { S.goalAnswered = false; S.ownGoal = false; S.suggestion = null; S.kitGeneral = false }
         S.failed = []; S.added = false; S.off = new Set()
         render(true)
       }
@@ -42960,6 +43953,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const turn = current()
         // From the kit (« this chat can't answer yet »): stay there.
         if (turn === 'kit') { render(true); return }
+        // Signed in to the account: its card says so, with the way to another provider, before the next question.
+        if (model === 'cloud' && turn === 'signin') { S.signedCard = true; render(true); return }
         next()
       }
       // The phone app lists `signin` in `KybernosCaps` when it has its own sign-in screen to open (`kybernos://signin`).
@@ -43028,6 +44023,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (r === null || r === undefined || r.ok !== true) { S.keyMsg = 'fail'; render(false); return }
         const provider = S.provider
         S.keyDraft = ''; S.keyMsg = null
+        if (keyAside()) { if (S.keysAdded.indexOf(provName(provider)) < 0) S.keysAdded.push(provName(provider)); show(null); return }
         await autoSelect(provider)
         if (root === null) return
         connected('key', T('conn.key', { name: provName(provider) }))
@@ -43142,8 +44138,55 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         } else id = kbObDomainFromText(S.packs, words)
         if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.ownField = false; render(true) } else pickField('general', words)
       }
+      // « Something else », with a model: the person describes their work in a few sentences; Kaby says back what it understood and the
+      // closest field, and the person confirms (owner, 2026-12-03). Without a summary it falls back to the offer of a field.
+      const describe = async (words) => {
+        S.customField = Array.from(words).slice(0, 60).join('')
+        const at = S.history.length
+        const r = await think({ about: words })
+        if (root === null || S.history.length !== at || current() !== 'field') return
+        if (r !== null && typeof r.summary === 'string' && r.summary !== '') { S.suggestion = r; S.understood = { field: r.field, summary: r.summary, label: typeof r.label === 'string' && r.label !== '' ? r.label : S.customField }; S.describe = false; render(true); return }
+        if (r !== null) S.suggestion = r
+        const id = r !== null ? r.field : null
+        if (id !== null && id !== 'general' && kbObPackOf(S.packs, id) !== null) { S.offer = id; S.describe = false; render(true) } else pickField('general', S.customField)
+      }
+      const understoodYes = () => { const u = S.understood; S.understood = null; pickField(kbObPackOf(S.packs, u.field) !== null ? u.field : 'general', u.label) }
+      const understoodNo = () => { S.understood = null; S.describe = true; render(true) }
+      // A work address (the account's, or the one typed at the sign-in): Kaby reads what is public about it and fills the next steps in; the
+      // person confirms, corrects or turns it down. A personal mailbox, or nothing found, asks the person instead.
+      const lookAddress = () => (typeof S.accountEmail === 'string' && S.accountEmail.indexOf('@') > 0 ? S.accountEmail : (S.mailDraft.indexOf('@') > 0 ? S.mailDraft.trim() : ''))
+      const lookUp = async () => {
+        const email = lookAddress()
+        S.lookDomain = email.split('@').pop().toLowerCase()
+        const at = S.history.length
+        const r = await call('/kybernos/onboarding/lookup', 'POST', { email: email, lang: S.lang })
+        if (root === null || S.history.length !== at || current() !== 'field' || S.lookup !== 'wait') return
+        if (r !== null && r.ok === true && typeof r.org === 'string' && r.org !== '') { S.lookup = r; render(true); return }
+        S.lookup = 'done'
+        const code = r !== null && typeof r.error === 'string' ? r.error : ''
+        if (code === 'personal' || code === 'nothing-found') { S.describe = true; S.lookMiss = code === 'nothing-found' }
+        render(true)
+      }
+      const lookSentence = (r) => [[r.name, r.role].filter((x) => typeof x === 'string' && x !== '').join(', '), r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const lookYes = () => {
+        const r = S.lookup
+        S.lookup = 'done'
+        // What the person confirmed is kept as « about you » (the same answer as « Tell Kaby about you »), nothing more.
+        Promise.resolve(env.post({ action: 'about', about: { site: S.lookDomain, words: lookSentence(r) } })).catch(() => null)
+        S.suggestion = { field: r.field, goals: Array.isArray(r.goals) ? r.goals : [], task: typeof r.task === 'string' ? r.task : null }
+        const id = typeof r.field === 'string' && kbObPackOf(S.packs, r.field) !== null ? r.field : 'general'
+        pickField(id, typeof r.label === 'string' && r.label !== '' ? r.label : r.org)
+      }
+      const lookFix = () => { const r = S.lookup; S.lookup = 'done'; S.aboutDraft = lookSentence(r); S.describe = true; render(true) }
+      const lookNo = () => { S.lookup = 'done'; S.aboutDraft = ''; S.describe = true; render(true) }
       const pickGoal = (id) => {
-        S.goals = [id]; S.customGoal = ''; S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
+        S.goals = S.goals.indexOf(id) >= 0 ? S.goals.filter((g) => g !== id) : S.goals.concat([id])
+        S.customGoal = ''
+        render(false)
+      }
+      const goalsDone = () => {
+        if (S.goals.length === 0) return
+        S.goalAnswered = true; S.ownGoal = false; S.kitGeneral = false; S.off = new Set()
         S.task = kbObStarterOf(S.lang, pack(), S.goals, '')
         next()
       }
@@ -43201,16 +44244,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         else if (row.kind === 'team') S.installed.teams.push(row.item.id)
         else S.installed.autos.push(P(row.item.name))
       }
-      /** Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on). */
-      const install = async (list, then) => {
+      /**
+       * Installs the rows that are on. What fails is named and can be tried again; `then` runs once nothing is left failing (or the person goes on).
+       * `quiet` (the first run's kit, added without a word): no count on screen, and what fails is left out for the Skills page instead of stopping the run.
+       */
+      const install = async (list, then, quiet) => {
         const failed = []
         for (let i = 0; i < list.length; i += 1) {
-          S.progress = { i: i + 1, n: list.length }
-          render(false)
+          if (quiet !== true) { S.progress = { i: i + 1, n: list.length }; render(false) }
           if (await installOne(list[i])) remember(list[i]); else failed.push(list[i])
           if (root === null) return
         }
         S.progress = null
+        if (quiet === true) { then(); return }
         S.failed = failed
         S.pending = then
         if (failed.length === 0) { then(); return }
@@ -43224,9 +44270,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.installed === null) return
         install(kbObKitTodo(rows(), S.off), then)
       }
+      /** The kit added without a word: what fails is left out (it can be added later from the Skills page), and the run goes on. */
+      const quietKit = async (then) => {
+        if (S.progress !== null || S.busy || finished || S.installed === null) return
+        S.opening = true
+        render(false)
+        install(kbObQuietTodo(rows()), () => { S.opening = false; then() }, true)
+      }
       const memoryWrite = async () => {
         if (!(S.model === 'cloud' || S.ready === 'cloud')) return
-        const text = kbObMemoryText(S.lang, fieldName(), kbObGoalsOf(pack(), S.goals).map((g) => P(g.name)).concat(S.customGoal !== '' ? [S.customGoal] : []), S.mode, { agents: S.agents })
+        const text = kbObMemoryText(S.lang, fieldName(), kbObGoalsOf(pack(), S.goals).map((g) => P(g.name)).concat(S.customGoal !== '' ? [S.customGoal] : []), S.mode, { agents: S.agents, audience: S.audience })
         if (text === null) return
         let r = null
         if (S.memoryId !== null) r = await call('/kybernos-cloud/memory/update', 'POST', { id: S.memoryId, content: text })
@@ -43253,7 +44306,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           goals: S.fieldAnswered ? S.goals : (Array.isArray(saved.goals) ? saved.goals : []),
           customGoals: S.fieldAnswered ? (S.customGoal !== '' ? [S.customGoal] : []) : (Array.isArray(saved.customGoals) ? saved.customGoals : []),
           customField: S.fieldAnswered ? (S.customField !== '' ? S.customField : null) : (typeof saved.customField === 'string' ? saved.customField : null),
-          uiMode: S.mode, model: S.model !== null ? S.model : (S.ready !== null ? S.ready : 'later'), lang: S.lang, memoryId: S.memoryId, theme: S.theme, agents: S.agents,
+          uiMode: S.mode, audience: S.audience, model: S.model !== null ? S.model : (S.ready !== null ? S.ready : 'later'), lang: S.lang, memoryId: S.memoryId, theme: S.theme, agents: S.agents,
         }
       }
       const reloadDomain = (posted) => {
@@ -43278,13 +44331,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         await starterModel()
         await reloadDomain(env.post(completeBody()))
         const account = S.model === 'cloud' || S.ready === 'cloud'
-        const after = { lang: S.lang, field: S.field, account: account }
+        const autoRow = S.installed !== null ? rows().find((r) => r.kind === 'auto' && r.done !== true) : undefined
+        const after = { lang: S.lang, field: S.field, account: account, auto: autoRow !== undefined ? kbObAutoOffer(autoRow.item, S.lang) : null }
         const picked = S.picked
         close()
         if (typeof task === 'string' && task !== '' && typeof win.__KB_SEND__ === 'function') {
           win.__KB_SEND__(task, (sid) => {
             if (typeof sid !== 'string' || sid === '') return
-            kbObAfterWrite(win.localStorage, { sid: sid, step: 'about', ...after })
+            kbObAfterWrite(win.localStorage, { sid: sid, step: after.auto !== null ? 'auto' : 'about', ...after })
             try { win.dispatchEvent(new win.CustomEvent('kb-ob-after')) } catch (e) { /* no events */ }
           }, picked)
         } else if (typeof draft === 'string' && typeof win.__KB_ASK__ === 'function') win.__KB_ASK__(draft)
@@ -43436,7 +44490,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           const known = KB_OB_PROVIDERS.find((p) => p.id === S.provider)
           const where = known !== undefined && known.host !== null ? 'https://' + known.host + known.path : webUrl(S.provDoc)
           const ways = add(h('div', 'kb-ob-links'), where !== null ? ext(T('key.where'), where) : null,
-            current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other')))
+            keyAside() ? link(T('cancel'), () => show(null)) : (current() === 'signin' && S.hasCloud ? link(T('key.signin'), () => show(null)) : link(T('si.other'), () => show('other'))))
           if (modelsSeam() === null) return add(box, primary(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), ways)
           const f = h('form', 'kb-ob-inline')
           const input = h('input', 'kb-ob-input')
@@ -43485,7 +44539,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           }
           input.addEventListener('input', () => { S.provQuery = input.value; fill() })
           fill()
-          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), link(T('si.other'), () => show('other')))
+          return add(box, input, list, link(T('key.settings'), () => toSettings(['kybernos-models', 'models'])), keyAside() ? link(T('cancel'), () => show('key')) : link(T('si.other'), () => show('other')))
         }
         if (S.view === 'local') {
           add(box, h('p', 'kb-ob-lead', T('loc.t')), note(T('loc.s')))
@@ -43535,6 +44589,32 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const fieldChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
+        if (S.lookup === null && S.fieldAnswered !== true && canAnswer() && lookAddress() !== '') { S.lookup = 'wait'; Promise.resolve().then(lookUp) }
+        if (S.lookup === 'wait') return add(box, waiting(T('look.wait', { domain: S.lookDomain || lookAddress().split('@').pop() })))
+        if (S.lookup !== null && typeof S.lookup === 'object') {
+          const r = S.lookup
+          const card = h('section', 'kb-ob-found')
+          const row = (k, v) => (typeof v === 'string' && v !== '' ? add(h('div', 'kb-ob-found-row'), h('span', '', T(k)), h('b', '', v)) : null)
+          add(card, row('look.name', r.name), row('look.role', r.role), row('look.org', [r.org, r.what].filter((x) => typeof x === 'string' && x !== '').join(', ')), row('look.field', r.label))
+          const hosts = (Array.isArray(r.sources) ? r.sources : []).map((u) => { try { return new URL(u).hostname } catch (e) { return '' } }).filter((x, i, a) => x !== '' && a.indexOf(x) === i)
+          if (hosts.length > 0) add(card, note(T('look.src', { list: hosts.join(', ') })))
+          const yes = primary(T('look.ok'), lookYes)
+          yes.setAttribute('data-ob-first', 'lookup-ok')
+          const fix = second(T('look.fix'), lookFix)
+          fix.setAttribute('data-ob-first', 'lookup-fix')
+          const no = button('kb-ob-link', T('look.no'), lookNo)
+          no.setAttribute('data-ob-first', 'lookup-no')
+          return add(box, card, add(h('div', 'kb-ob-chips'), yes, fix, no))
+        }
+        if (S.understood !== null) {
+          add(box, h('p', 'kb-ob-lead', S.understood.summary))
+          const yes = primary(T('desc.yes'), understoodYes)
+          yes.setAttribute('data-ob-first', 'about-yes')
+          const no = second(T('desc.no'), understoodNo)
+          no.setAttribute('data-ob-first', 'about-no')
+          return add(box, add(h('div', 'kb-ob-chips'), yes, no))
+        }
+        // A field the model offered (it said no summary) comes before the description, which is otherwise always there with a model.
         if (S.offer !== null && S.offer !== undefined) {
           const p = kbObPackOf(S.packs, S.offer)
           add(box, h('p', 'kb-ob-lead', T('offer.t', { name: P(p.name) })))
@@ -43543,29 +44623,62 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           use.setAttribute('data-ob-first', 'offer')
           return add(box, use, second(T('offer.keep'), () => pickField('general', S.customField)))
         }
+        if (describing()) {
+          const toList = button('kb-ob-link', T('desc.list'), () => { S.describe = false; S.listMode = true; S.lookMiss = false; render(true) })
+          toList.setAttribute('data-ob-list', '')
+          return add(box, composer('aboutDraft', T('desc.ask'), T('desc.ph'), T('send'), describe, 600, { ready: () => S.thinking !== true, id: 'about-send', beside: toList }))
+        }
         const grid = h('div', 'kb-ob-fields')
         for (const p of S.packs) add(grid, fieldCard(p))
         add(box, grid)
         // one « Skip » a screen: the header's (below), the same place on every question
-        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { S.ownField = !S.ownField; render(true) })))
+        // « Write my answer »: with a model, a description Kaby says back (above); without one, a few words the packs' keywords may match.
+        add(box, add(h('div', 'kb-ob-chips'), own(T('field.own'), () => { if (canAnswer()) S.describe = true; else S.ownField = !S.ownField; render(true) })))
         if (S.ownField) add(box, inline('fieldDraft', T('field.own'), T('field.own.ph'), T('cont'), ownField, 60))
         return box
       }
       const goalChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
+        // « Who is it for? » first, a tap (owner, 2026-12-03); the goals come under its answer. A kit asked from the Theme page skips it.
+        if (!S.kitOnly) {
+          if (S.audience === null) {
+            const who = h('div', 'kb-ob-chips kb-ob-who-for')
+            who.setAttribute('role', 'group')
+            who.setAttribute('aria-label', T('who.t'))
+            for (const k of ['me', 'team']) {
+              const c = button('kb-ob-chip', T('who.' + k), () => { S.audience = k; render(true) })
+              c.setAttribute('data-ob-who', k)
+              if (k === 'me') c.setAttribute('data-ob-first', 'who')
+              add(who, c)
+            }
+            return add(box, who)
+          }
+          const said = button('kb-ob-reply', T('who.' + S.audience), () => { S.audience = null; S.goals = []; render(true) })
+          said.setAttribute('title', T('edit'))
+          add(box, add(h('div', 'kb-ob-mine kb-ob-out'), said))
+          add(box, sayRow((S.audience === 'team' ? [[null, T('who.team.s')]] : []).concat([[T('goal.t'), T('goal.many')]])))
+        }
         const chips = h('div', 'kb-ob-chips')
         const p = pack() || kbObPackOf(S.packs, 'general')
         const suggested = S.suggestion !== null && S.suggestion.field === (p !== null ? p.id : null) ? S.suggestion.goals : []
         const goals = p !== null ? p.goals.slice().sort((a, b) => (suggested.indexOf(b.id) >= 0 ? 1 : 0) - (suggested.indexOf(a.id) >= 0 ? 1 : 0)) : []
         for (const g of goals) {
+          const on = S.goals.indexOf(g.id) >= 0
           const c = button('kb-ob-chip kb-ob-goal', P(g.title), () => pickGoal(g.id))
+          c.setAttribute('aria-pressed', on ? 'true' : 'false')
+          c.setAttribute('data-ob-keep', 'goal-' + g.id)
+          c.insertBefore(h('span', 'kb-ob-ck', on ? '\u2713' : ''), c.firstChild)
           if (suggested.indexOf(g.id) >= 0) { c.classList.add('kb-ob-suggested'); c.appendChild(h('small', '', T('goal.suggested'))) }
           add(chips, c)
         }
-        add(chips, own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) }))
+        const mine = own(T('goal.own'), () => { S.ownGoal = !S.ownGoal; render(true) })
+        mine.setAttribute('aria-pressed', S.ownGoal ? 'true' : 'false')
+        add(chips, mine)
         add(box, chips)
         if (S.ownGoal) add(box, inline('goalDraft', T('goal.own'), T('goal.own.ph'), T('cont'), ownGoal, 60))
+        // On its own (the Theme page's kit) there is no foot: « Continue » sits under the goals.
+        if (S.standalone) { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; add(box, go) }
         return box
       }
       const kitCard = () => {
@@ -43613,7 +44726,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const kitChoices = () => {
         const box = h('div', 'kb-ob-stack')
         if (S.thinking === true) return add(box, waiting(T('think')))
-        add(box, kitCard())
+        if (S.kitOnly) add(box, kitCard())
         if (S.opening === true) return add(box, waiting(T('opening')))
         if (S.progress !== null) { const w = waiting(T('kit.adding', { i: S.progress.i, n: S.progress.n })); return add(box, w) }
         if (S.failed.length > 0) {
@@ -43634,23 +44747,177 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (S.view !== null) return add(box, modelView())
           add(box, h('p', 'kb-ob-lead', T('nomodel.t')))
           if (S.hasCloud) add(box, primary(T('nomodel.signin'), () => show('signin'), 'account'))
-          const cont = second(T('cont'), () => withKit(() => finalize(null, '')))
+          const cont = second(T('cont'), () => quietKit(() => finalize(null, '')))
           cont.disabled = loading
           return add(box, add(h('div', 'kb-ob-pair'), link(T('nomodel.other'), () => show('other')), cont))
         }
-        const task = S.task !== '' ? S.task : kbObStarterOf(S.lang, kitPack(), kitGoals(), '')
-        if (task !== '') {
-          const go = primary(T('kit.run'), () => withKit(() => finalize(task, null)))
-          go.setAttribute('data-ob-first', 'run')
-          go.disabled = loading
-          add(box, add(h('div', 'kb-ob-task'), h('p', '', task), go))
+        // The first request is the person's own words; the ideas only fill the field. The field's skills and team are added at the send, without a word.
+        // The ideas sit between the field and « Send », as in the mockup; going on without a request is the foot's « Not now ».
+        const ideas = kbObTaskIdeas(S.lang, kitPack(), kitGoals(), S.task, 3)
+        let chips = null
+        if (ideas.length > 0) {
+          chips = h('div', 'kb-ob-chips kb-ob-ideas')
+          chips.setAttribute('aria-label', T('task.ideas'))
+          for (const idea of ideas) {
+            const c = button('kb-ob-chip', idea, () => {
+              S.taskDraft = idea
+              render(false)
+              const field = root !== null ? root.querySelector('[data-ob-first="taskDraft"]') : null
+              if (field !== null) { try { field.focus(); field.setSelectionRange(idea.length, idea.length) } catch (e) { /* not focusable */ } }
+            })
+            c.setAttribute('data-ob-idea', '')
+            add(chips, c)
+          }
         }
-        const line = add(h('div', 'kb-ob-chips'), own(T('kit.other'), () => { S.ownTask = !S.ownTask; render(true) }))
-        const cont = button('kb-ob-chip', T('cont'), () => withKit(() => finalize(null, '')))
-        cont.disabled = loading
-        add(box, add(line, cont))
-        if (S.ownTask) add(box, inline('taskDraft', T('kit.other'), T('kit.other.ph'), T('kit.run'), (v) => withKit(() => finalize(v, null)), 400))
-        return box
+        return add(box, composer('taskDraft', T('kit.other'), T('task.ph'), T('send'), (v) => quietKit(() => finalize(v, null)), 2000, { middle: chips }))
+      }
+
+      /* ── the tools: apps to connect, another provider, notifications ── */
+      // Mail and calendar first; only apps the server's catalogue lists and that need no key typed here.
+      const KB_OB_APPS = ['gmail', 'outlook', 'googlecalendar', 'calendly']
+      const notifyAsk = () => { try { return typeof win.Notification === 'function' && win.Notification.permission === 'default' } catch (e) { return false } }
+      const appOf = (slug) => { const a = S.apps.cat.get(slug); return { slug: slug, name: typeof a.name === 'string' ? a.name : slug, logo: a.logo === true } }
+      /** The field's own apps (its goals' connectors, the ticked goals first), those the server's catalogue lists, mail and calendar left out. */
+      const fieldApps = () => {
+        const p = pack()
+        if (p === null || S.apps === null || S.apps === false) return []
+        return kbObFieldConnectors(p, S.goals, S.lang, 12).map((x) => x.app).filter((slug, i, all) => KB_OB_APPS.indexOf(slug) < 0 && S.apps.cat.has(slug) && all.indexOf(slug) === i).slice(0, 6).map(appOf)
+      }
+      const baseApps = () => (S.apps !== null && S.apps !== false ? KB_OB_APPS.filter((slug) => S.apps.cat.has(slug)).map(appOf) : [])
+      const appsList = () => baseApps().concat(fieldApps())
+      /** The step is asked only when the server offers an app to connect; notifications are a step of their own. */
+      const appsWorth = () => !S.kitOnly && !S.standalone && appsList().length > 0
+      const notifyWorth = () => !S.kitOnly && !S.standalone && (notifyAsk() || S.notify !== null)
+      /** What the account's server offers: read once, after sign-in. Nothing is asked when the server does not offer connected apps. */
+      const loadApps = async () => {
+        if (S.apps !== null || !S.hasCloud) return
+        S.apps = false
+        const [cat, mine] = await Promise.all([call('/kybernos-cloud/connections/apps'), call('/kybernos-cloud/connections')])
+        if (root === null) return
+        if (cat === null || cat.offered !== true || cat.connected !== true || !Array.isArray(cat.apps) || mine === null || mine.offered !== true || mine.connected !== true) return
+        const bySlug = new Map(cat.apps.filter((a) => a !== null && typeof a === 'object' && typeof a.slug === 'string' && a.needsApiKey !== true).map((a) => [a.slug, a]))
+        for (const c of Array.isArray(mine.connections) ? mine.connections : []) {
+          if (c !== null && typeof c === 'object' && c.status === 'active' && bySlug.has(c.toolkit)) S.appState[c.toolkit] = { state: 'active' }
+        }
+        S.apps = { cat: bySlug, entitled: mine.entitled !== false }
+        if (current() === 'apps' || (current() === 'goal' && !S.goalAnswered)) render(false)
+      }
+      const appName = (slug) => { const a = appsList().find((x) => x.slug === slug); return a !== undefined ? a.name : slug }
+      const appsReply = () => {
+        const done = appsList().filter((a) => S.appState[a.slug] !== undefined && S.appState[a.slug].state === 'active').map((a) => a.name).concat(S.keysAdded)
+        return done.length > 0 ? done.join(', ') : T('apps.skip')
+      }
+      /** One app connected: the server starts it, the page it names opens in a new tab, and the state is asked again every 5 s for 5 minutes. */
+      const linkApp = async (slug) => {
+        S.appState[slug] = { state: 'linking' }
+        render(false)
+        const r = await call('/kybernos-cloud/connections/link', 'POST', { toolkit: slug })
+        if (root === null || current() !== 'apps') return
+        if (r === null || r.ok !== true || r.connection === null || typeof r.connection !== 'object' || typeof r.connection.id !== 'string') {
+          const why = r !== null && r.error === 'connection_limit' ? (r.entitled === false ? 'plan' : 'limit') : 'failed'
+          if (why === 'plan') S.apps.entitled = false
+          S.appState[slug] = { state: why }
+          render(false)
+          return
+        }
+        const url = webUrl(r.redirectUrl)
+        S.appState[slug] = { state: r.connection.status === 'active' ? 'active' : 'pending', id: r.connection.id, url: url, until: Date.now() + 300000 }
+        if (url !== null && S.appState[slug].state === 'pending') { try { win.open(url, '_blank', 'noopener,noreferrer') } catch (e) { /* the card keeps a button that opens it */ } }
+        render(false)
+        pollApps()
+      }
+      const pollApps = () => {
+        const waiting = Object.keys(S.appState).filter((k) => S.appState[k].state === 'pending')
+        if (waiting.length === 0) return
+        later('apps', async () => {
+          for (const slug of waiting) {
+            const st = S.appState[slug]
+            if (st === undefined || st.state !== 'pending') continue
+            const r = await call('/kybernos-cloud/connections/item?id=' + encodeURIComponent(st.id))
+            if (root === null || current() !== 'apps') return
+            const status = r !== null && r.ok === true && r.connection !== null && typeof r.connection === 'object' ? r.connection.status : null
+            if (status === 'active') S.appState[slug] = { state: 'active' }
+            else if (status === 'failed' || status === 'expired' || status === 'disabled' || Date.now() > st.until) S.appState[slug] = { state: 'failed' }
+          }
+          render(false)
+          pollApps()
+        }, 5000)
+      }
+      const turnOnNotify = async () => {
+        let said = 'default'
+        try { said = await win.Notification.requestPermission() } catch (e) { said = 'denied' }
+        if (root === null) return
+        S.notify = said === 'granted' ? 'on' : 'no'
+        render(false)
+      }
+      const notifyDone = () => { S.notifyAnswered = true; next() }
+      const appsDone = () => { stop('apps'); S.appsAnswered = true; next() }
+      const appsOn = () => appsList().filter((a) => S.appState[a.slug] !== undefined && S.appState[a.slug].state === 'active').length
+      const appRow = (a) => {
+        const st = S.appState[a.slug] || { state: 'none' }
+        const card = h('div', 'kb-ob-app')
+        card.setAttribute('data-ob-app', a.slug)
+        card.setAttribute('data-state', st.state)
+        const logo = h('span', 'kb-ob-app-logo', a.name.slice(0, 1).toUpperCase())
+        if (a.logo) {
+          const img = h('img', '')
+          img.alt = ''
+          img.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a.slug)
+          img.addEventListener('error', () => { if (img.parentNode !== null) img.parentNode.removeChild(img) })
+          add(logo, img)
+        }
+        const sub = KB_OB_APPS.indexOf(a.slug) >= 0 ? T('apps.sub.' + a.slug) : ''
+        add(card, logo, add(h('span', 'kb-ob-app-text'), h('b', '', a.name), sub !== '' ? h('small', '', sub) : null))
+        if (st.state === 'active') add(card, add(h('span', 'kb-ob-app-on'), icon('check'), h('span', '', T('apps.done'))))
+        else if (st.state === 'linking') add(card, waiting(''))
+        else if (st.state === 'pending') {
+          add(card, h('small', '', T('apps.wait')))
+          if (st.url !== null && st.url !== undefined) add(card, ext(T('apps.open'), st.url))
+        } else {
+          const go = (st.state === 'failed' ? second : primary)(st.state === 'failed' ? T('retry') : T('apps.connect'), () => linkApp(a.slug))
+          go.setAttribute('data-ob-connect', a.slug)
+          if (st.state === 'failed') add(card, note(T('apps.failed'), 'bad'))
+          if (st.state === 'limit') { go.disabled = true; add(card, note(T('apps.limit'))) }
+          add(card, go)
+        }
+        return card
+      }
+      const appsChoices = () => {
+        const box = h('div', 'kb-ob-stack')
+        const base = baseApps()
+        const more = fieldApps()
+        if (S.apps !== null && S.apps !== false && !S.apps.entitled) return add(box, note(T('apps.plan')))
+        const group = (title, list, grid) => (list.length === 0 ? null : add(h('div', 'kb-ob-app-group'), h('div', 'kb-ob-sub', title), add(h('div', grid ? 'kb-ob-app-grid' : 'kb-ob-stack'), ...list.map(appRow))))
+        add(box,
+          group(T('apps.g.mail'), base.filter((a) => a.slug === 'gmail' || a.slug === 'outlook'), false),
+          group(T('apps.g.cal'), base.filter((a) => a.slug === 'googlecalendar' || a.slug === 'calendly'), false),
+          group(T('apps.g.field', { name: fieldName() }), more, true))
+        return add(box, note(T('apps.via'), 'fine'), note(T('apps.more'), 'fine'))
+      }
+      const notifyChoices = () => {
+        const box = h('div', 'kb-ob-stack')
+        const card = h('div', 'kb-ob-notif')
+        card.setAttribute('aria-hidden', 'true')
+        add(card, add(h('span', 'kb-ob-notif-ic'), brand()), add(h('div', ''), add(h('div', 'kb-ob-notif-hd'), h('b', '', 'Kybernos'), h('small', '', T('notify.now'))), h('div', '', T('notify.sample'))))
+        add(box, card)
+        if (S.notify === 'on') add(box, note(T('apps.notify.ok'), 'good'))
+        else if (S.notify === 'no') add(box, note(T('apps.notify.no')))
+        return add(box, note(T('notify.note'), 'fine'))
+      }
+      /** Signed in: the account's card, its model, and the way to another provider's key (the mockup's « Compte Kybernos prêt »). */
+      const signedView = () => {
+        const card = h('section', 'kb-ob-ready')
+        const model = S.picked !== null && typeof S.picked.model === 'string' && !/(^|\/)auto$/.test(S.picked.model) ? S.picked.model : null
+        const body = add(h('div', 'kb-ob-ready-body'),
+          add(h('div', ''), h('b', '', T('ready.t')), S.accountEmail !== null ? note(S.accountEmail) : null),
+          add(h('div', 'kb-ob-ready-model'), h('span', 'kb-ob-note', T('ready.model')), h('span', 'kb-ob-pill', model !== null ? model : T('ready.auto')), model === null ? h('span', 'kb-ob-badge', T('ready.reco')) : null))
+        for (const name of S.keysAdded) add(body, note(T('apps.keyed', { name: name }), 'good'))
+        if (modelsSeam() !== null) {
+          const k = link(T('ready.key'), () => { S.provider = 'openai'; S.keyMsg = null; S.keyDraft = ''; show('key') })
+          k.setAttribute('data-ob-addkey', '')
+          add(body, k)
+        }
+        return add(card, add(h('span', 'kb-ob-okic'), icon('check')), body)
       }
 
       /* ── the thread ── */
@@ -43660,26 +44927,74 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (S.view === 'other' || S.view === 'local' || S.view === 'installing') return 'hi.s.key'
         return byMail() ? 'hi.s.mail' : 'hi.s'
       }
+      const footBtn = (main, label, onClick, id) => { const b = main ? primary(label, onClick) : button('kb-ob-btn kb-ob-ghost', label, onClick); b.setAttribute('data-ob-foot', id); return b }
+      const laterBtn = () => footBtn(false, T('foot.later'), skipAll, 'later')
+      /** The last step's « Not now »: the field's kit is kept, the chat opens with no first request. */
+      const kitFoot = () => [footBtn(false, T('foot.later'), () => quietKit(() => finalize(null, '')), 'kit-later')]
       const turnOf = (id) => {
+        if (id === 'signin' && S.signedCard && S.view === null) return { say: [null, T('ready.say')], reply: S.conn, choices: signedView, foot: () => [footBtn(true, T('cont'), next, 'signed-next')] }
         if (id === 'signin') return { say: [T('hi.t'), T(hiLine())], reply: S.conn, choices: () => (S.view === null ? signinView() : modelView()) }
-        if (id === 'field') return { say: [T('field.t'), T('field.s')], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
-        if (id === 'goal') return { say: [fieldName(), T('goal.t')], reply: S.goalAnswered ? goalName() : null, choices: goalChoices }
-        return { say: [null, T('kit.s')], reply: null, choices: kitChoices }
+        if (id === 'field') {
+          const dom = S.lookDomain || lookAddress().split('@').pop()
+          const line = S.fieldAnswered ? T('field.s')
+            : S.lookup === 'wait' ? T('look.wait', { domain: dom })
+              : S.lookup !== null && typeof S.lookup === 'object' ? T('look.found')
+                : S.understood !== null ? T('desc.right')
+                  : describing() ? (S.lookMiss ? T('look.none', { domain: dom }) : T('desc.ask'))
+                    : T('field.s')
+          return { pre: S.kitOnly ? [] : [[T('about.hi'), T('about.hi.s')]], say: [T('field.t'), line], reply: S.fieldAnswered ? fieldName() : null, choices: fieldChoices }
+        }
+        if (id === 'goal') {
+          const goalFoot = () => { const go = footBtn(true, T('cont'), goalsDone, 'goal-next'); go.disabled = S.goals.length === 0; return [laterBtn(), go] }
+          return { say: S.kitOnly ? [T('goal.t'), T('goal.many')] : [T('who.t'), ''], reply: S.goalAnswered ? goalName() : null, choices: goalChoices, foot: goalFoot }
+        }
+        if (id === 'apps') {
+          const appsFoot = () => {
+            const n = appsOn()
+            const go = footBtn(true, n > 0 ? T('apps.n', { n: String(n) }) : T('cont'), appsDone, 'apps-next')
+            go.setAttribute('data-ob-first', 'apps-next')
+            if (n > 0) return [go]
+            go.disabled = true
+            return [footBtn(false, T('apps.none'), appsDone, 'apps-skip'), go]
+          }
+          return { say: [T('apps.t'), T('apps.s')], reply: S.appsAnswered ? appsReply() : null, choices: appsChoices, foot: appsFoot }
+        }
+        if (id === 'notify') {
+          const notifyFoot = () => {
+            if (S.notify !== null) return [footBtn(true, T('cont'), notifyDone, 'notify-next')]
+            const on = footBtn(true, T('apps.notify.on'), turnOnNotify, 'notify-on')
+            on.setAttribute('data-ob-notify', '')
+            return [footBtn(false, T('foot.later'), notifyDone, 'notify-no'), on]
+          }
+          return { say: [null, T('notify.say'), T('notify.q')], reply: S.notify === 'on' ? T('apps.notify.ok') : T('foot.later'), choices: notifyChoices, foot: notifyFoot }
+        }
+        return { say: [null, T(S.kitOnly ? 'kit.s' : 'task.t')], reply: null, choices: kitChoices, foot: S.kitOnly || !canAnswer() ? undefined : kitFoot }
       }
+      /** The steps the dots count: the questions about the person are one step, as in the mockup. */
+      const STAGES = ['signin', 'about', 'apps', 'notify', 'kit']
+      const groupOf = (id) => (id === 'field' || id === 'goal' ? 'about' : id)
+      const avatar = () => add(h('span', 'kb-ob-avatar'), brand())
+      /** One bubble of Kaby: a bold lead, the sentence, and a bold question at the end. */
+      const bubble = (b) => {
+        const el = h('div', 'kb-ob-bub')
+        const parts = [[b[0], 'b'], [b[1], 'span'], [b[2], 'b']].filter((x) => typeof x[0] === 'string' && x[0] !== '')
+        parts.forEach((x, i) => add(el, h(x[1], '', (i > 0 ? ' ' : '') + x[0])))
+        return el
+      }
+      const sayRow = (bubbles) => add(h('div', 'kb-ob-says'), ...bubbles.map((b) => add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bubbles'), bubble(b)))))
       const thread = () => {
         const list = h('div', 'kb-ob-thread')
+        // One step on screen at a time, with what was said in it: the person's questions are one step, the rest one each.
+        const step = groupOf(current())
         S.history.forEach((id, i) => {
+          if (groupOf(id) !== step) return
           const last = i === S.history.length - 1
           const turn = turnOf(id)
           const sec = h('section', 'kb-ob-turn' + (S.drawn.has(id) ? '' : ' kb-ob-in'))
           sec.setAttribute('data-turn', id)
-          const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), waiting(T('typing')))); return }
+          if (last && S.typing) { add(list, add(sec, add(h('div', 'kb-ob-say'), avatar(), add(h('div', 'kb-ob-bub kb-ob-typing'), h('i'), h('i'), h('i'), h('span', 'kb-ob-sr', T('typing')))))); return }
           S.drawn.add(id)
-          const prose = h('div', 'kb-ob-prose')
-          if (turn.say[0] !== null && turn.say[0] !== '') add(prose, h(i === 0 ? 'h1' : 'h2', '', turn.say[0]))
-          add(prose, h('p', '', turn.say[1]))
-          add(sec, add(h('div', 'kb-ob-who'), face, h('b', '', kbKabyWho().name)), prose)
+          add(sec, sayRow((Array.isArray(turn.pre) ? turn.pre : []).concat([turn.say])))
           if (last) add(sec, add(h('div', 'kb-ob-choices'), turn.choices()))
           else if (typeof turn.reply === 'string' && turn.reply !== '') {
             const pill = button('kb-ob-reply', turn.reply, () => editTurn(id))
@@ -43693,55 +45008,128 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       /** « Skip » goes straight to the real new chat; the field picked on the way is neither applied nor kept (owner, 2026-11-26). */
       const skipAll = () => { stop('poll'); stop('pace'); dropPairing(); S.typing = false; S.field = null; S.fieldAnswered = false; finalize(null, '') }
+      /** The app's own « Report a problem » form (KbFeedbackForm) answers a probe by cancelling it; a page without it shows no button. */
+      const feedbackHere = () => {
+        try { const probe = new win.CustomEvent('kybernos:menu:feedback', { cancelable: true, detail: { probe: true } }); return win.dispatchEvent(probe) === false } catch (e) { return false }
+      }
+      const openFeedback = () => { try { win.dispatchEvent(new win.Event('kybernos:menu:feedback')) } catch (e) { /* the form is gone */ } }
       const header = () => {
         const top = h('header', 'kb-ob-top')
         add(top, add(h('div', 'kb-ob-name'), brand(), h('b', '', 'Kybernos')))
+        add(top, S.standalone || S.splash ? h('span', '') : progressDots())
         const right = h('div', 'kb-ob-actions')
         const sel = h('select', 'kb-ob-lang')
         sel.setAttribute('aria-label', T('langs'))
         sel.setAttribute('data-ob-keep', 'lang')
-        for (const l of KB_OB_LANGS) { const o = h('option', '', l.name); o.value = l.id; if (l.id === S.lang) o.selected = true; add(sel, o) }
+        for (const l of KB_OB_LANGS) { const o = h('option', '', l.id.toUpperCase()); o.value = l.id; o.title = l.name; if (l.id === S.lang) o.selected = true; add(sel, o) }
         sel.addEventListener('change', () => { S.lang = sel.value; S.task = S.customGoal !== '' ? S.task : kbObStarterOf(S.lang, pack(), S.goals, ''); render(false) })
+        if (feedbackHere()) {
+          const bug = button('kb-ob-top-btn', T('report'), openFeedback, 'bug')
+          bug.setAttribute('data-ob-keep', 'report')
+          add(right, bug)
+        }
         add(right, sel)
         if (S.standalone) add(right, button('kb-ob-top-btn', T('close'), () => { dropPairing(); close() }))
-        else if (S.fieldAnswered === true || current() !== 'signin') add(right, button('kb-ob-top-btn', T('skip'), skipAll))
         return add(top, right)
       }
-      const side = () => {
-        const nav = h('nav', 'kb-ob-side')
-        nav.setAttribute('aria-label', T('steps'))
-        const steps = ['signin', 'field', 'goal', 'kit']
-        const at = current()
-        const ol = h('ol', '')
-        for (const id of steps) {
-          if (id === 'signin' && S.history.indexOf('signin') < 0) continue
-          const li = h('li', steps.indexOf(id) < steps.indexOf(at) ? 'kb-ob-past' : '', T('step.' + id))
-          if (id === at) li.setAttribute('aria-current', 'step')
-          add(ol, li)
-        }
-        const face = kbObSvg(doc, 'svg', { class: 'kb-ob-face', viewBox: '-46 -46 92 92', 'aria-hidden': 'true', focusable: 'false' }, [kbObKaby(doc, 0, 0, 1)])
-        return add(nav, ol, add(h('div', 'kb-ob-card'), face, add(h('div', ''), h('b', '', kbKabyWho().name), h('small', '', T('side.kaby')))))
+      /** The five steps as dots: done, now, or passed over (a step with nothing to offer). */
+      const progressDots = () => {
+        const at = STAGES.indexOf(groupOf(current()))
+        const seen = S.history.map(groupOf)
+        const dots = h('div', 'kb-ob-progress')
+        dots.setAttribute('role', 'img')
+        dots.setAttribute('aria-label', T('dots', { n: String(Math.max(1, at + 1)), all: String(STAGES.length) }))
+        STAGES.forEach((g, i) => add(dots, h('i', i === at ? 'kb-ob-now' : (i < at ? (g === 'signin' || seen.indexOf(g) >= 0 ? 'kb-ob-done' : 'kb-ob-skip') : ''))))
+        return dots
       }
-      const scene = () => {
-        const aside = h('aside', 'kb-ob-scene')
-        aside.setAttribute('aria-hidden', 'true')
-        const p = S.offer !== null && S.offer !== undefined ? kbObPackOf(S.packs, S.offer) : pack()
-        if (p !== null) aside.setAttribute('data-pack', p.id)
-        return add(aside, kbObScene(doc, p !== null ? p.icon : null), h('span', 'kb-ob-caption', p !== null ? fieldName() || P(p.name) : T('meet')))
+      /** The foot of every question: Back to the previous question, and « Not now », which goes straight to the chat. */
+      const foot = () => {
+        const bar = h('footer', 'kb-ob-foot')
+        const at = S.history.length
+        const prev = at > 1 ? S.history[at - 2] : null
+        if (prev === 'field' || prev === 'goal' || prev === 'apps' || prev === 'notify') {
+          const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => editTurn(prev))
+          back.setAttribute('data-ob-foot', 'back')
+          add(bar, back)
+        } else add(bar, h('span', ''))
+        // On the right, what this step asks: « Not now » (straight to the chat), and its own « Continue » when it has one.
+        const right = h('div', 'kb-ob-foot-r')
+        const turn = current() !== null && !S.typing ? turnOf(current()) : null
+        if (turn !== null && typeof turn.foot === 'function') add(right, ...turn.foot())
+        else if (S.fieldAnswered === true || current() !== 'signin') add(right, laterBtn())
+        return add(bar, right)
       }
+      /** The welcome: what Kaby does, in four promises, and one button. It waits for the person (owner, 2026-12-03). */
       const splash = () => {
-        const box = h('button', 'kb-ob-splash')
-        box.type = 'button'
-        const dots = add(h('span', 'kb-ob-dots kb-ob-dots-brand'), h('i'), h('i'), h('i'))
-        add(box, add(h('span', 'kb-ob-mark'), brand()), h('b', '', 'Kybernos'), h('span', 'kb-ob-meet', T('meet')), dots, h('span', 'kb-ob-btn', T('start')))
-        box.addEventListener('click', endSplash)
+        const box = h('section', 'kb-ob-splash')
+        box.setAttribute('tabindex', '-1')
+        const promises = h('div', 'kb-ob-promises')
+        for (const [n, ico] of [['1', 'zap'], ['2', 'clock'], ['3', 'monitor'], ['4', 'shield']]) {
+          add(promises, add(h('div', 'kb-ob-promise'), icon(ico), h('b', '', T('wel.p' + n)), h('p', '', T('wel.p' + n + '.s'))))
+        }
+        const go = primary(T('start'), endSplash)
+        go.setAttribute('data-ob-first', 'start')
+        const online = button('kb-ob-link', T('online.link'), () => { stop('splash'); S.online = true; S.onlineNote = null; render(true) })
+        online.setAttribute('data-ob-first', 'online')
+        add(box, add(h('div', 'kb-ob-mark'), brand(), h('b', 'kb-ob-wordmark', 'Kybernos')), h('h1', '', T('wel.h')), promises, go, online)
         return box
+      }
+      /** Where the account's web app is (the page that makes a cloud computer), when this page knows it. */
+      const accountPage = () => {
+        try { return typeof kbServer !== 'undefined' && kbServer !== null && webUrl(kbServer.web) !== null ? kbServer.web.replace(/\/+$/, '') + '/account#computers' : null } catch (e) { return null }
+      }
+      /** « I already have Kybernos online »: the person's own cloud computer, opened in the browser by the host's single-use link. Nothing of this computer goes there. */
+      const openOnline = () => {
+        if (S.onlineBusy) return
+        // The tab is taken at the click (a popup blocker lets only that through); the address is put in it once the host answered.
+        let tab = null
+        try { tab = win.open('', '_blank'); if (tab !== null) tab.opener = null } catch (e) { tab = null }
+        S.onlineBusy = true
+        S.onlineNote = null
+        render(false)
+        call('/kybernos-cloud/computer/open', 'POST', {}).then((j) => {
+          S.onlineBusy = false
+          const ok = j !== null && typeof j === 'object' && j.ok === true && webUrl(j.url) !== null
+          if (ok) { try { if (tab !== null) tab.location.href = j.url; else win.open(j.url, '_blank', 'noopener') } catch (e) { /* the tab was closed */ } }
+          else if (tab !== null) { try { tab.close() } catch (e) { /* already gone */ } }
+          const why = j !== null && typeof j === 'object' ? String(j.error || '') : ''
+          S.onlineNote = ok ? ['online.opened', 'good'] : why === 'no_computer' ? ['online.none', 'bad'] : why === 'not_connected' ? ['online.signedout', 'bad'] : ['online.err', 'bad']
+          render(false)
+        })
+      }
+      const onlinePage = () => {
+        const box = h('section', 'kb-ob-online')
+        box.setAttribute('tabindex', '-1')
+        add(box, h('h2', '', T('online.t')))
+        add(box, add(h('div', 'kb-ob-online-card'),
+          add(h('div', ''), h('b', '', T('online.here')), h('p', 'kb-ob-note', T('online.here.s'))),
+          add(h('div', ''), h('b', '', T('online.there')), h('p', 'kb-ob-note', T('online.there.s')))))
+        const signedOut = S.onlineNote !== null && S.onlineNote[0] === 'online.signedout'
+        const go = signedOut
+          ? primary(T('online.signin'), () => { S.online = false; S.onlineNote = null; endSplash() })
+          : primary(T('online.open'), openOnline)
+        go.setAttribute('data-ob-first', signedOut ? 'online-signin' : 'online-open')
+        go.disabled = S.onlineBusy
+        add(box, go)
+        if (S.onlineNote !== null) add(box, note(T(S.onlineNote[0]), S.onlineNote[1]))
+        add(box, h('p', 'kb-ob-note', T('online.keep')))
+        const make = accountPage()
+        if (make !== null) {
+          const a = h('a', 'kb-ob-link', T('online.make'))
+          a.href = make
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+          add(box, add(h('p', 'kb-ob-note'), a))
+        }
+        const back = button('kb-ob-btn kb-ob-ghost', T('foot.back'), () => { S.online = false; S.onlineNote = null; render(true) })
+        back.setAttribute('data-ob-foot', 'online-back')
+        return [box, add(h('footer', 'kb-ob-foot'), back, h('span', ''))]
       }
       const endSplash = () => { if (!S.splash) return; stop('splash'); S.splash = false; render(true) }
 
       /** « Add your API key » is a page of its own: a way back, and nothing else around it. */
       const keyPage = () => {
-        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : 'other'))
+        const back = button('kb-ob-back', '\u2190', () => show(S.view === 'providers' ? 'key' : (keyAside() ? null : 'other')))
         back.setAttribute('aria-label', T('cancel'))
         return add(h('div', 'kb-ob-page'), back, modelView())
       }
@@ -43763,9 +45151,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         root.setAttribute('lang', L.id)
         root.setAttribute('aria-label', T('wel.t'))
         root.setAttribute('data-field', S.field !== null && S.fieldAnswered ? S.field : '')
-        // The sign-in, and the first question with its ten photographs, take the whole width: no drawing beside or above them.
         const step = current()
-        const pictured = step === 'field' || step === 'signin'
         const paged = S.view === 'key' || S.view === 'providers'
         root.setAttribute('data-step', step === null ? '' : step)
         // Whether Back has somewhere to go (the same cases as Escape below): the phone shell reads it, so that Back on the first step stays the app's.
@@ -43775,17 +45161,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const style = h('style', '')
         style.textContent = kbObAccentCss(S.packs)
         add(root, style)
-        if (S.splash) { const s = splash(); add(root, s); if (focus === true) s.focus({ preventScroll: true }); return }
+        if (S.splash && S.online) { const parts = onlinePage(); add(root, header(), ...parts); if (focus === true) parts[0].focus({ preventScroll: true }); return }
+        if (S.splash) { const s = splash(); add(root, header(), s); if (focus === true) s.focus({ preventScroll: true }); return }
         if (!paged) add(root, header())
         const body = h('div', 'kb-ob-body')
         const main = h('main', 'kb-ob-main')
         const alone = S.standalone
-        if (!alone && !paged) add(body, side())
-        if (!alone && !pictured && !paged) add(main, add(h('div', 'kb-ob-hero'), scene()))
         add(main, paged ? keyPage() : thread())
         add(body, main)
-        if (!alone && !pictured && !paged) add(body, scene())
         add(root, body)
+        if (!alone && !paged && S.view === null) add(root, foot())
         const live = h('div', 'kb-ob-sr')
         live.setAttribute('aria-live', 'polite')
         add(root, live)
@@ -43872,11 +45257,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         keyHandler = (ev) => {
           // The sign-in page is above: its keys are its own.
           if (root === null || S.signing === true) return
-          if (S.splash) { ev.preventDefault(); ev.stopPropagation(); endSplash(); return }
+          // The welcome has more than one way now (« I already have Kybernos online », the top bar): a key on one of them is that control's,
+          // Enter or Space anywhere else starts, and the online page's Escape goes back to the welcome.
+          if (S.splash) {
+            if (S.online) { if (ev.key === 'Escape') { ev.stopPropagation(); S.online = false; S.onlineNote = null; render(true) } return }
+            const t = ev.target
+            if (t !== null && t !== undefined && typeof t.closest === 'function' && t.closest('button, a, select, input, textarea') !== null) return
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); endSplash() }
+            return
+          }
           if (ev.key !== 'Escape') return
           ev.stopPropagation()
           // A first run is never abandoned by a stray key: Escape closes what was opened on its own, and otherwise only steps back.
-          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' ? null : 'other')
+          if (S.view !== null && S.view !== 'wait') show(S.view === 'other' || (keyAside() && S.view === 'key') ? null : (keyAside() ? 'key' : 'other'))
           else if (S.standalone) close()
           else if (S.history.length > 1) editTurn(S.history[S.history.length - 2])
         }
@@ -43885,7 +45278,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         faceHandler = () => { if (root !== null && !S.splash) render(false) }
         try { win.addEventListener('kb-kaby-profile', faceHandler) } catch (e) { faceHandler = null }
         try { doc.body.appendChild(root) } catch (e) { root = null; return false }
-        if (S.splash) later('splash', endSplash, KB_OB_SPLASH_MS)
         render(true)
         if (current() === 'kit') kitLoad()
         return true
@@ -44067,6 +45459,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // One owner, prefix `kb-ob-`. No palette of its own: local aliases of the theme's tokens (the fallbacks are the warm greys shown before a
     // theme loads). One accent per field (`--ob-accent`, generated per pack). Logical properties only, so Arabic mirrors by itself.
     const KB_OB_CSS = [
+      '.kb-ob-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-items:start;gap:8px;margin:4px 0 8px}',
+      '.kb-ob-app{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:56px;padding:8px 10px 8px 12px;box-sizing:border-box;border:1px solid var(--ob-line);border-radius:14px;background:var(--ob-card)}.kb-ob-app>b{flex:1;min-width:0}.kb-ob-app .kb-ob-btn{min-height:36px;padding:0 14px}.kb-ob-app>small,.kb-ob-app>.kb-ob-note{flex-basis:100%;margin:0;text-align:start}',
+      '.kb-ob-app[data-state="active"]{border-color:var(--ob-good)}',
+      '.kb-ob-app-logo{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--ob-raised);font-weight:600;overflow:hidden}',
+      '.kb-ob-app-logo img{position:absolute;inset:4px;width:24px;height:24px;object-fit:contain}',
+      '.kb-ob-app-on{display:inline-flex;align-items:center;gap:6px;color:var(--ob-good);font-size:13px}',
+      '.kb-ob-app small{color:var(--ob-sec);font-size:12px}',
+      '.kb-ob-extra{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--ob-line)}',
+      '.kb-ob-extra p{margin:0}.kb-ob-extra~.kb-ob-primary{margin-top:16px}',
       '.kb-ob{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;',
       '--ob-bg:var(--dsw-alias-bg-base,#ffffff);--ob-side:var(--dsw-alias-bg-layer-1,#f9fafb);--ob-card:var(--dsw-alias-bg-layer-2,#f5f6f8);--ob-raised:var(--dsw-alias-bg-layer-3,#eceef2);',
       '--ob-line:var(--dsw-alias-border-l2,#e2e5eb);--ob-text:var(--dsw-alias-label-primary,#0f1115);--ob-sec:var(--dsw-alias-label-secondary,#61666b);--ob-bad:var(--dsw-alias-state-error-primary,#b3261e);--ob-good:var(--dsw-alias-state-success-primary,#1e6b4a);',
@@ -44111,7 +45512,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob-row-text{flex:1;min-width:0;display:flex;flex-direction:column}.kb-ob-row-text b{font-weight:600}.kb-ob-row-text small{font-size:14px;color:var(--ob-sec)}',
       '.kb-ob-glyph{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:11px;background:var(--ob-raised);color:var(--ob-ink)}',
       // the first question: one photograph a field, all of them at once
-      '.kb-ob[data-step="field"] .kb-ob-thread{max-width:1000px}',
       '.kb-ob-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}',
       '.kb-ob-field{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--ob-line);border-radius:14px;overflow:hidden;background:var(--ob-card);text-align:start;transition:transform .12s}',
       '.kb-ob-field:hover{background:var(--ob-raised);border-color:var(--ob-sec)}.kb-ob-field:active{transform:scale(.985)}.kb-ob-field:focus-visible{outline-offset:1px}',
@@ -44146,6 +45546,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-ob .kb-ob-back{position:absolute;inset-block-start:max(12px,var(--kb-sat,env(safe-area-inset-top,0px)));inset-inline-start:12px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:22px}.kb-ob .kb-ob-back:hover{background:var(--ob-card)}.kb-ob[dir="rtl"] .kb-ob-back{transform:scaleX(-1)}',
       '.kb-ob-suggested{border-color:var(--ob-ink)}.kb-ob-chip small{font-size:13px;color:var(--ob-ink)}',
       '.kb-ob-inline{display:flex;flex-wrap:wrap;gap:8px}.kb-ob-inline .kb-ob-input{flex:1;min-width:200px}',
+      '.kb-ob-composer{display:flex;flex-direction:column;gap:8px}.kb-ob-composer .kb-ob-send{display:flex;justify-content:flex-end}.kb-ob-found{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--ob-line);border-radius:14px}.kb-ob-found-row{display:flex;gap:12px;align-items:baseline}.kb-ob-found-row span{min-width:92px;color:var(--ob-sec);font-size:13px}.kb-ob-area{min-height:96px;padding-block:14px;resize:vertical;font:inherit;line-height:1.45}',
       '.kb-ob-input{width:100%;min-height:52px;padding-inline:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card);font-size:16px}',
       '.kb-ob-check{display:flex;align-items:center;gap:10px;min-height:44px}.kb-ob-check input{width:20px;height:20px;accent-color:var(--ob-solid)}',
       '.kb-ob-lead{font-weight:600}.kb-ob-note{font-size:15px;color:var(--ob-sec)}.kb-ob .kb-ob-bad{color:var(--ob-bad)}.kb-ob .kb-ob-good{color:var(--ob-good)}',
@@ -44173,7 +45574,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '.kb-kaby-classic .kb-ob-k-shadow{fill:var(--ob-text,var(--dsw-alias-label-primary,#1c1b19))}.kb-k-ring{stroke:var(--ob-accent,var(--dsw-alias-brand-kybernos,#f2372a))}',
       '.kb-ob .kb-ob-bob{animation:kb-ob-bob 4s ease-in-out infinite}.kb-ob .kb-ob-face .kb-ob-bob{animation:none}.kb-ob-prop{animation:kb-ob-rise .45s ease-out both}',
       // splash
-      '.kb-ob-splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:0;background:transparent}.kb-ob-splash>b{font-size:28px}.kb-ob-meet{color:var(--ob-sec)}',
+      '.kb-ob-splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;overflow:auto;text-align:center;outline:0}.kb-ob-splash .kb-ob-wordmark{font-size:20px}.kb-ob-splash h1{margin:0;font-size:32px;line-height:1.15;max-width:640px}.kb-ob-promises{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:14px;text-align:start;margin-block:8px}.kb-ob-promise{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--ob-line);border-radius:16px;background:var(--ob-card)}.kb-ob-promise p{margin:0;color:var(--ob-sec);font-size:14px;line-height:1.4}@media (max-width:620px){.kb-ob-promises{grid-template-columns:1fr}.kb-ob-splash h1{font-size:26px}}.kb-ob-progress{display:flex;align-items:center;gap:6px;justify-self:center}.kb-ob-progress i{width:8px;height:8px;border-radius:99px;background:var(--ob-line);transition:width .25s,background .25s}.kb-ob-progress i.kb-ob-done{background:var(--ob-text)}.kb-ob-progress i.kb-ob-now{width:24px;background:var(--ob-text)}@media (min-width:1100px){.kb-ob-progress{visibility:hidden}}.kb-ob-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--ob-line);background:var(--ob-bg)}.kb-ob-ghost{background:transparent;border-color:transparent}.kb-ob-who-for{padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--ob-line)}.kb-ob-meet{color:var(--ob-sec)}',
       '.kb-ob-mark{display:grid;place-items:center;width:76px;height:76px;border-radius:24px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-mark .kb-ob-brand{width:36px;height:40px}.kb-ob-dots-brand i{width:9px;height:9px;background:var(--dsw-alias-brand-kybernos,#f2372a)}.kb-ob-splash .kb-ob-btn{min-width:160px}',
       // motion
       '.kb-ob-in{animation:kb-ob-turn .28s ease-out both}',
@@ -44183,7 +45584,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       '@keyframes kb-ob-wave{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}',
       '@keyframes kb-ob-bob{0%,100%{transform:none}50%{transform:translateY(-4px)}}',
       '@keyframes kb-ob-leave{to{opacity:0;transform:scale(1.01)}}',
-      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i{transition:none}}',
+      '@media (prefers-reduced-motion:reduce){.kb-ob-in,.kb-ob-leaving,.kb-ob-dots i,.kb-ob-typing i,.kb-ob-bob,.kb-ob-prop{animation:none}.kb-ob-row,.kb-ob-field,.kb-ob-chip,.kb-ob-switch i,.kb-ob-progress i{transition:none}}',
       // wider screens: the scene, then the steps
       '@media (min-width:1000px){.kb-ob-body>.kb-ob-scene{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:390px;flex:none;padding:24px;border-inline-start:1px solid var(--ob-line);background:var(--ob-side)}.kb-ob-hero{display:none}',
       '.kb-ob-caption{padding-block:6px;padding-inline:14px;border-radius:999px;background:var(--ob-card);border:1px solid var(--ob-line);font-size:15px;max-width:100%;text-align:center;overflow-wrap:anywhere}}',
@@ -44193,9 +45594,43 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // phones: bigger text, one column
       '@media (max-width:600px){.kb-ob-name b{display:none}.kb-ob-note,.kb-ob-wait,.kb-ob .kb-ob-link,.kb-ob-row-text small,.kb-ob-item small,.kb-ob-pill{font-size:15.5px}.kb-ob-item .kb-ob-src,.kb-ob-extra small,.kb-ob-chip small{font-size:15.5px}.kb-ob-pair>.kb-ob-btn{flex:1}}',
       '.kb-ob-phone .kb-ob-note,.kb-ob-phone .kb-ob-row-text small{font-size:15.5px}',
+      // one centered column of bubbles, as the approved mockup (owner, 2026-12-04): no rail of steps, no drawing beside it
+      '.kb-ob .kb-ob-side,.kb-ob .kb-ob-scene,.kb-ob .kb-ob-hero{display:none}',
+      '.kb-ob-top{display:grid;grid-template-columns:1fr auto 1fr;border-block-end:0}.kb-ob-top>.kb-ob-actions{justify-self:end}.kb-ob-top .kb-ob-progress{visibility:visible;gap:8px}',
+      '.kb-ob-progress i.kb-ob-done,.kb-ob-progress i.kb-ob-now{background:var(--ob-ink)}.kb-ob-progress i.kb-ob-now{width:26px}.kb-ob-progress i.kb-ob-skip{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ob-line)}',
+      'progress.kb-ob-progress{display:block}',
+      '.kb-ob .kb-ob-main{padding-block-start:12px}',
+      '.kb-ob .kb-ob-thread{max-width:760px;gap:14px}.kb-ob[data-step="signin"] .kb-ob-thread{max-width:620px}.kb-ob .kb-ob-thread:has(.kb-ob-fields){max-width:980px}',
+      '.kb-ob-turn{gap:12px}.kb-ob-says{display:flex;flex-direction:column;gap:14px}.kb-ob-say{display:flex;gap:12px;align-items:flex-start}',
+      '.kb-ob-avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--ob-card);border:1px solid var(--ob-line)}.kb-ob-avatar .kb-ob-brand{width:15px;height:17px}',
+      '.kb-ob .kb-ob-top{padding:12px 20px}.kb-ob .kb-ob-name{font-size:17px;font-weight:600;gap:9px}.kb-ob .kb-ob-name .kb-ob-brand{width:20px;height:22px}.kb-ob .kb-ob-lang{min-height:40px;min-width:44px;padding-inline:10px;border-radius:10px;font-size:14px;appearance:none;-webkit-appearance:none;text-align:center}',
+      '.kb-ob .kb-ob-top-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding-inline:10px;border-radius:10px;font-size:14px}.kb-ob .kb-ob-top-btn .kb-ob-ic{width:17px;height:17px}.kb-ob-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}',
+      '.kb-ob-online{flex:1;min-height:0;overflow:auto;width:100%;max-width:520px;margin-inline:auto;padding:24px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;outline:0}.kb-ob-online h2{margin:0;font-size:24px;font-weight:600}.kb-ob-online-card{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-online-card b{font-weight:600}.kb-ob-online-card p{margin:2px 0 0}.kb-ob-online .kb-ob-note{margin:0}',
+      'body .kbfb-overlay{z-index:2147483001}',
+      '.kb-ob .kb-ob-composer .kb-ob-send{justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap}.kb-ob .kb-ob-composer .kb-ob-link{color:var(--ob-text)}.kb-ob .kb-ob-area:focus-visible{outline:0;border-color:var(--ob-sec)}',
+      '.kb-ob-bubbles{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}',
+      '.kb-ob-bub{max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--ob-card);overflow-wrap:anywhere}.kb-ob-bub b{font-weight:600}',
+      '.kb-ob-typing{display:inline-flex;gap:5px;padding:14px 16px}.kb-ob-typing i{width:7px;height:7px;border-radius:50%;background:var(--ob-sec);animation:kb-ob-wave 1s ease-in-out infinite}.kb-ob-typing i:nth-child(2){animation-delay:.15s}.kb-ob-typing i:nth-child(3){animation-delay:.3s}',
+      '.kb-ob .kb-ob-choices{display:flex;flex-direction:column;gap:10px;padding-block-start:0;padding-inline-start:46px}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:-46px}',
+      '.kb-ob .kb-ob-reply{max-width:80%;border-radius:20px;border-end-end-radius:6px}',
+      '.kb-ob .kb-ob-chip{border-radius:999px;min-height:44px}.kb-ob-ck{display:grid;place-items:center;width:18px;height:18px;flex:none;border:1.6px solid var(--ob-sec);border-radius:5px;font-size:12px;line-height:1}.kb-ob-chip[aria-pressed="true"] .kb-ob-ck{background:var(--ob-ink);border-color:var(--ob-ink);color:var(--ob-on)}',
+      '.kb-ob .kb-ob-foot{min-height:62px;padding:10px 20px 14px;border-top:0}.kb-ob-foot-r{display:flex;align-items:center;gap:10px}.kb-ob-foot .kb-ob-btn{min-height:48px}.kb-ob-foot .kb-ob-ghost{border:0;font-weight:400;color:var(--ob-sec);padding-inline:12px}.kb-ob-foot .kb-ob-ghost:hover{color:var(--ob-text);background:var(--ob-card)}',
+      '.kb-ob-ready{display:flex;gap:14px;align-items:flex-start;padding:18px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card)}.kb-ob-okic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--ob-good) 18%,transparent);color:var(--ob-good)}',
+      '.kb-ob-ready-body{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}.kb-ob-ready-body>div:first-child b{font-size:17px}.kb-ob-ready-model{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.kb-ob .kb-ob-ready .kb-ob-link{align-self:flex-start;min-height:32px;padding:0;color:var(--ob-ink)}',
+      '.kb-ob-badge{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--ob-ink) 14%,transparent);color:var(--ob-ink);font-size:13px;font-weight:600}',
+      '.kb-ob-app-group{display:flex;flex-direction:column;gap:8px}.kb-ob-sub{margin-block-start:6px;font-size:13px;font-weight:600;color:var(--ob-sec);letter-spacing:.02em}',
+      '.kb-ob .kb-ob-app{min-height:58px;padding:10px 14px;border-radius:15px;gap:6px 12px}.kb-ob-app-text{flex:1 1 140px;min-width:0;display:flex;flex-direction:column}.kb-ob-app-text b{font-weight:600}.kb-ob-app-text small{font-size:14px;color:var(--ob-sec)}',
+      '.kb-ob .kb-ob-app-logo{width:36px;height:36px;border-radius:11px;background:#fff;border:1px solid var(--ob-line);color:#111}.kb-ob .kb-ob-app .kb-ob-btn{flex:none;min-height:40px}.kb-ob-app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}',
+      '.kb-ob-notif{display:flex;gap:12px;align-items:flex-start;max-width:440px;padding:14px;border:1px solid var(--ob-line);border-radius:18px;background:var(--ob-card);box-shadow:0 6px 20px rgba(0,0,0,.06)}.kb-ob-notif>div{flex:1}',
+      '.kb-ob-notif-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1c1b19;color:#fff}.kb-ob-notif-ic .kb-ob-brand{width:16px;height:18px}.kb-ob-notif-hd{display:flex;justify-content:space-between;gap:10px}.kb-ob-notif-hd small{color:var(--ob-sec)}',
+      '.kb-ob-splash{justify-content:flex-start;gap:22px;padding-block-start:24px}.kb-ob .kb-ob-splash h1{font-weight:600}.kb-ob .kb-ob-choices .kb-ob-note{text-align:start}.kb-ob .kb-ob-app-grid .kb-ob-app{min-height:52px;padding:7px 10px}.kb-ob .kb-ob-app-grid .kb-ob-btn{min-height:36px;padding-inline:14px;font-size:14px}.kb-ob .kb-ob-splash:focus,.kb-ob .kb-ob-splash:focus-visible{outline:0}.kb-ob .kb-ob-ready-model .kb-ob-pill{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--ob-line);border-radius:999px;background:var(--ob-bg);font-size:15px}.kb-ob-splash .kb-ob-mark{display:flex;align-items:center;gap:12px;width:auto;height:auto;border:0;border-radius:0;background:none}.kb-ob-splash .kb-ob-mark .kb-ob-brand{width:30px;height:33px}.kb-ob-splash .kb-ob-wordmark{font-size:30px;font-weight:600}',
+      '.kb-ob-splash h1{font-size:26px;line-height:1.25}.kb-ob .kb-ob-promises{display:flex;flex-direction:column;gap:16px;width:100%;max-width:560px;margin:0}.kb-ob .kb-ob-promise{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:0;border:0;background:none}.kb-ob-promise .kb-ob-ic{width:22px;height:22px;margin-top:2px}.kb-ob .kb-ob-promise p{grid-column:2;font-size:15px}',
+      '@media (max-width:600px){.kb-ob .kb-ob-choices{padding-inline-start:0}.kb-ob-choices .kb-ob-say,.kb-ob-choices .kb-ob-out{margin-inline-start:0}.kb-ob-avatar{display:none}.kb-ob-top{grid-template-columns:auto 1fr auto}.kb-ob .kb-ob-foot{padding:8px 14px 18px}}',
       // the two cards after the first answer sit in the chat, outside the first-run layer
       '.kb-ob-dock{display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:748px;margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:15px;max-height:50vh;overflow-y:auto}',
       '.kb-ob-dock-t{font-weight:600}.kb-ob-dock-s{color:var(--dsw-alias-label-secondary);font-size:14px}',
+      '.kb-ob-dock-chat{border:0;background:transparent;padding:4px 0;gap:10px}.kb-ob-dock-bub{align-self:flex-start;max-width:100%;padding:11px 16px;border-radius:20px;border-start-start-radius:6px;background:var(--dsw-alias-bg-layer-2)}.kb-ob-dock-bub b{font-weight:600}.kb-ob-dock-chat .kb-ob-dock-btn{min-height:44px}',
+      '.kb-ob-dock-skill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:12px;color:var(--dsw-alias-label-secondary)}.kb-ob-dock-link{border:0;padding:0;background:none;color:var(--dsw-alias-brand-primary,inherit);font:inherit;text-decoration:underline;cursor:pointer}',
       '.kb-ob-dock-f{display:flex;flex-direction:column;gap:4px;font-size:14px}.kb-ob-dock-f input,.kb-ob-dock-f textarea{min-height:44px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;font-size:16px}',
       '.kb-ob-dock-c{display:flex;align-items:center;gap:8px;min-height:44px}.kb-ob-dock-row{display:flex;flex-wrap:wrap;gap:8px}',
       '.kb-ob-dock-btn{min-height:44px;padding:0 18px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.kb-ob-dock-btn:disabled{opacity:.55;cursor:default}',
@@ -44436,8 +45871,33 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const upgrade = (() => { try { const u = window.__KB_UPGRADE__; return u !== undefined && u !== null && typeof u.open === 'function' ? u : null } catch (e) { return null } })()
       const move = (value) => { kbObAfterWrite(window.localStorage, value); tickPair[1]((n) => n + 1) }
       const done = () => move(kbObAfterNext(state, phone))
+      // The skills added in silence show when they serve: one line above the card, with the way to the Skills page.
+      const used = kbObSkillsUsed(nodes)
+      const skillLine = used.length === 0 ? null : h('div', { className: 'kb-ob-dock-skill', 'data-kb': 'first-skill' },
+        h('span', null, used.length === 1 ? T('skill.used', { name: used[0] }) : T('skill.used.n', { names: used.map((n) => '« ' + n + ' »').join(', ') })),
+        h('button', { type: 'button', className: 'kb-ob-dock-link', 'data-kb': 'first-skill-see', onClick: () => kbOpenSettingsPage(['kybernos-skills']) }, T('skill.see')))
       const frame = (name, title, ...kids) => h('div', { className: 'kb-ob-dock', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': title }, h('div', { className: 'kb-ob-dock-t' }, title), ...kids)
       const btn = (cls, label, onClick, extra) => h('button', Object.assign({ type: 'button', className: 'kb-ob-dock-btn' + cls, onClick: onClick }, extra), label)
+      // The offer reads as the rest of the conversation: Kaby's bubble under the answer, the two replies as chips (the mockup, 2026-12-04).
+      const chat = (name, label, ...kids) => h('div', { className: 'kb-ob-dock kb-ob-dock-chat', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': name, role: 'region', 'aria-label': label }, ...kids)
+      if (state.step === 'auto' && state.auto !== null && typeof state.auto === 'object') {
+        const a = state.auto
+        const yes = async () => {
+          phasePair[1]('busy')
+          let r = null
+          try { r = await (await window.fetch('/kybernos/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', task: { name: a.name, prompt: a.prompt, schedule: { mode: 'cron', cron: a.cron }, active: true, approvals: 'ask' } }) })).json() } catch (e) { r = null }
+          phasePair[1](r !== null && r.ok === true ? 'on' : 'fail')
+        }
+        if (phasePair[0] === 'on' || phasePair[0] === 'fail') {
+          return chat('first-auto', T('auto.t'), skillLine, h('div', { className: 'kb-ob-dock-bub', role: phasePair[0] === 'fail' ? 'alert' : undefined }, T(phasePair[0] === 'on' ? 'auto.on' : 'auto.fail')),
+            h('div', { className: 'kb-ob-dock-row' }, btn(' kb-ob-dock-main', T('cont'), () => { phasePair[1]('idle'); done() }, { 'data-kb': 'first-auto-next' })))
+        }
+        return chat('first-auto', T('auto.t'), skillLine,
+          h('div', { className: 'kb-ob-dock-bub' }, h('b', null, T('auto.t')), ' ', T('auto.s', { name: a.name, when: kbObCronLabel(lang, a.cron) })),
+          h('div', { className: 'kb-ob-dock-row' },
+            btn(' kb-ob-dock-main', T('auto.yes'), yes, { disabled: phasePair[0] === 'busy', 'data-kb': 'first-auto-yes' }),
+            btn('', T('auto.no'), done, { 'data-kb': 'first-auto-no' })))
+      }
       if (state.step === 'plan') {
         if (upgrade === null || phone) return null
         return frame('first-plan', T('plan.t'), h('div', { className: 'kb-ob-dock-row' },
@@ -44469,7 +45929,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const field = (name, pair, label, max, long) => h('label', { className: 'kb-ob-dock-f' }, h('span', null, label),
         h(long ? 'textarea' : 'input', { 'data-kb': 'first-about-' + name, value: pair[0], maxLength: max, rows: long ? 2 : undefined, type: long ? undefined : 'text', autoComplete: 'off', onChange: (ev) => pair[1](ev.target.value) }))
-      return frame('first-about', T('about.t'),
+      return frame('first-about', T('about.t'), skillLine,
         h('div', { className: 'kb-ob-dock-s' }, T('about.s')),
         field('site', sitePair, T('about.site'), 200, false),
         field('profile', profilePair, T('about.profile'), 200, false),

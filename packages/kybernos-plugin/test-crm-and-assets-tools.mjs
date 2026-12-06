@@ -194,6 +194,37 @@ test('Kaby CRM tools register and read/write the shared store', async () => {
   }
 })
 
+test('an activity names the agent that handled it (Kaby or a team), and the timeline filters by it', async () => {
+  const dir = makeTempDir()
+  try {
+    const file = join(dir, 'crm-data.json')
+    readCrmData(file)
+    const registered = new Map()
+    registerCrmTools({ inject: (deps, fn) => { if (deps.includes('tools')) fn({ tools: { register: (def) => registered.set(def.name, def) } }) } }, file)
+    const add = registered.get('crm_add_activity')
+    const a1 = await add.execute({ type: 'sms', direction: 'Inbound', body: 'Can you come Saturday?', agentId: 'audit', agentName: 'Audit desk' })
+    const a2 = await add.execute({ type: 'call', direction: 'Inbound', body: 'Asked for a price.', agentId: 'kaby' })
+    const a3 = await add.execute({ type: 'note', body: 'Bad agent id is dropped.', agentId: '../etc', agentName: 'x' })
+    const a4 = await add.execute({ type: 'note', body: 'No agent at all.' })
+    assert.equal(a1.activity.agentId, 'audit')
+    assert.equal(a1.activity.agentName, 'Audit desk')
+    assert.equal(a2.activity.agentId, 'kaby')
+    assert.equal(Object.prototype.hasOwnProperty.call(a2.activity, 'agentName'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(a3.activity, 'agentId'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(a3.activity, 'agentName'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(a4.activity, 'agentId'), false)
+    const stored = readCrmData(file).activities.find((x) => x.id === a1.activity.id)
+    assert.equal(stored.agentId, 'audit')
+    const list = registered.get('crm_list_activities')
+    const forAudit = await list.execute({ agentId: 'audit' })
+    assert.deepEqual(forAudit.activities.map((x) => x.id), [a1.activity.id])
+    const forKaby = await list.execute({ agentId: 'kaby' })
+    assert.deepEqual(forKaby.activities.map((x) => x.id), [a2.activity.id])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('Kaby Workspace Assets tools handle missing config cleanly and call kybernos-server', async () => {
   const dir = makeTempDir()
   const requests = []

@@ -11,7 +11,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { verifyPassword } from './password.mjs'
-import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, signSession, verifySession } from './session.mjs'
+import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, sessionCookieName, signSession, verifySession } from './session.mjs'
 import { createLimiter } from './limiter.mjs'
 import { createProxy } from './proxy.mjs'
 import { pageCsp, pickLanguage, renderLogin, renderStarting, safeNext } from './page.mjs'
@@ -58,7 +58,23 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       return (o.protocol === 'http:' || o.protocol === 'https:') && o.host.toLowerCase() === publicHost(req)
     } catch (e) { return false }
   }
-  const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, SESSION_COOKIE), now()) !== null
+  // Sibling hosts of one site (`a.kybernos.dev` and `b.kybernos.dev`, a domain on no public-suffix list) are « same site » to a
+  // browser: SameSite=Strict still sends our cookie with a request one of them makes to us. So a request that changes something,
+  // and every WebSocket, is refused when the browser says it came from another host: `Sec-Fetch-Site` same-site or cross-site, or
+  // an `Origin` that is not ours (`null` included). A client that sends neither (a script, curl) is not a browser being misused.
+  const fromElsewhere = (req) => {
+    const site = req.headers['sec-fetch-site']
+    if (site === 'same-site' || site === 'cross-site') return true
+    if (typeof req.headers.origin !== 'string') return false
+    try {
+      const o = new URL(req.headers.origin)
+      return !((o.protocol === 'http:' || o.protocol === 'https:') && o.host.toLowerCase() === publicHost(req))
+    } catch (e) { return true }
+  }
+  const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+  // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
+  // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
+  const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
   const baseHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
@@ -109,7 +125,9 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   /** The cookies of a signed-in browser: the gate's own session and, once, DSH's (one sign-in). */
   const signedInCookies = (req) => {
     const secure = isSecure(req)
-    const cookies = [serializeCookie(SESSION_COOKIE, signSession(config.secret, { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    // The cookie of the old name, from before the `__Host-` prefix, is deleted (it is never read over HTTPS any more).
+    if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     if (config.dshSignIn) {
       const dsh = mintDshCookie({ secret: readDshSecret(config.dshHome), hostHeader: req.headers.host, now: now(), ttlMs, secure })
       if (dsh !== null) cookies.push(dsh.header)
@@ -220,7 +238,8 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   function logout (req, res) {
     if (!originOk(req)) return sendJson(res, 403, { ok: false, error: 'origin' })
     const secure = isSecure(req)
-    const cookies = [clearCookie(SESSION_COOKIE, { secure })]
+    const cookies = [clearCookie(sessionCookieName(secure), { secure })]
+    if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     const dshName = dshCookieName(req.headers.host)
     if (dshName !== null) cookies.push(clearCookie(dshName, { secure }))
     return sendJson(res, 200, { ok: true }, { 'set-cookie': cookies })
@@ -267,7 +286,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     if (route === 'ticket') return ticket(req, res, url)
     if (route.startsWith('page/')) return page(req, res, route)
     if (route === 'login') {
-      if (config.verifier === null) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+      if (config.verifier === null) return toPlatform(req, res)
       if (req.method === 'POST') return login(req, res, url)
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'method not allowed', { allow: 'GET, HEAD, POST' })
       const next = safeNext(url.searchParams.get('next') ?? '/')
@@ -277,6 +296,17 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     }
     if (route === 'logout') return req.method === 'POST' ? logout(req, res) : sendText(res, 405, 'method not allowed', { allow: 'POST' })
     return sendText(res, 404, 'not found')
+  }
+
+  /**
+   * A browser that arrives with no sign-in on a computer that is only opened from the platform (no password) is sent to the platform's
+   * own opening page (`/opening` beside the ticket service): there the person signs in if they need to, and the page asks for a new
+   * single-use link and comes back. Before, it read a sentence that told them to find an « Open » button somewhere else.
+   */
+  const openingUrl = config.ticket === null ? null : new URL('/opening', config.ticket.url).toString()
+  function toPlatform (req, res) {
+    if (openingUrl === null || (req.method !== 'GET' && req.method !== 'HEAD')) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+    return redirect(res, openingUrl)
   }
 
   function unavailable (req, res) {
@@ -289,9 +319,12 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     let url
     try { url = new URL(req.url ?? '/', 'http://gate.invalid') } catch (e) { return sendText(res, 400, 'bad request') }
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
-    if (isAuthed(req)) return proxy.web(req, res, () => unavailable(req, res))
+    if (isAuthed(req)) {
+      if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
+      return proxy.web(req, res, () => unavailable(req, res))
+    }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
-    if (isNavigation(req) && config.verifier === null) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+    if (isNavigation(req) && config.verifier === null) return toPlatform(req, res)
     if (isNavigation(req)) return redirect(res, `${PREFIX}login?next=${encodeURIComponent(safeNext(url.pathname))}`)
     return sendJson(res, 401, { error: 'unauthorized' })
   }
@@ -303,6 +336,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
     if (!isAuthed(req)) return refuse('401 Unauthorized')
+    if (fromElsewhere(req)) return refuse('403 Forbidden')
     return proxy.upgrade(req, socket, head)
   })
   server.keepAliveTimeout = 65000

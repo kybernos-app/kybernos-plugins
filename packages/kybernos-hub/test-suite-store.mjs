@@ -39,11 +39,11 @@ ok('...for every module of the catalogue the label carries the title and not the
 ok('verdictCompat: inside the range, outside it, unknown', T.verdictCompat({ min: 'a', max: 'b', horsZone: false }) === 'ok' && T.verdictCompat({ horsZone: true }) === 'hors' && T.verdictCompat(null) === 'inconnu' && T.verdictCompat(undefined) === 'inconnu')
 const feat = T.filtrer({ modules: mods.slice().reverse(), filtre: 'featured', requete: '', installes })
 ok('Featured lists the featured modules in the catalogue’s rank, whatever order they come in', feat.map((m) => m.id).join() === 'kybernos-models,kybernos-auto,kybernos-memory,dsh-db-viewer', feat.map((m) => m.id))
-ok('every other filter still keeps the order it is given', T.filtrer({ modules: mods.slice().reverse(), filtre: 'all', requete: '', installes }).map((m) => m.id).join() === mods.slice().reverse().map((m) => m.id).join())
-ok('the family filter keeps one family', T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, famille: 'data' }).map((m) => m.id).join() === 'dsh-db-viewer,kybernos-db,kybernos-knowledge' && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, famille: '' }).length === mods.length && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes }).length === mods.length)
+ok('every other filter still keeps the order it is given', T.filtrer({ modules: mods.slice().reverse(), filtre: 'all', requete: '', installes, techniques: true }).map((m) => m.id).join() === mods.slice().reverse().map((m) => m.id).join())
+ok('the family filter keeps one family', T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true, famille: 'data' }).map((m) => m.id).join() === 'dsh-db-viewer,kybernos-db,kybernos-knowledge' && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true, famille: '' }).length === mods.length && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true }).length === mods.length)
 ok('a family and Featured combine; a family with no featured module is empty', T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'models' }).map((m) => m.id).join() === 'kybernos-models,kybernos-auto' && T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'cloud' }).map((m) => m.id).join() === 'kybernos-memory' && T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'base' }).length === 0)
 ok('search finds a module by its human title, not only by its id', T.filtrer({ modules: mods, filtre: 'all', requete: 'Auto routing', installes }).map((m) => m.id).join() === 'kybernos-auto' && T.filtrer({ modules: mods, filtre: 'all', requete: '3d modeller', installes }).map((m) => m.id).join() === 'kybernos-modeleur')
-ok('Installed and Available still split the catalogue', T.filtrer({ modules: mods, filtre: 'installed', requete: '', installes }).length === 20 && T.filtrer({ modules: mods, filtre: 'available', requete: '', installes }).length === mods.length - 20)
+ok('Installed and Available still split the catalogue', T.filtrer({ modules: mods, filtre: 'installed', requete: '', installes, techniques: true }).length === 20 && T.filtrer({ modules: mods, filtre: 'available', requete: '', installes, techniques: true }).length === mods.length - 20)
 
 console.log('in development: the locked « Experimental » card')
 {
@@ -151,6 +151,29 @@ console.log('the names of the catalogue (A1-28 / A2-27)')
   const maisonPkg = JSON.parse(readFileSync(new URL('../dsh-subagent-maison/package.json', import.meta.url), 'utf8'))
   ok('...and neither does the bundle\'s own package.json (R3-05: the signed remote catalogue still does until the next release)', /Workers connectors/.test(maisonPkg.description) && !/agent connectors/i.test(maisonPkg.description), maisonPkg.description)
   ok('the family is « Connections » (fr « Connexions »), no longer confused with the Connectors page', connexions.en === 'Connections' && connexions.fr === 'Connexions' && !/Connectors and machines|Connecteurs et machines/.test(JSON.stringify(catalogue)), connexions)
+}
+
+console.log('technical modules are hidden until asked for (owner decision 2026-12-04)')
+{
+  const TECH = ['kybernos-hub', 'kybernos-registry', 'kybernos-relance', 'kybernos-no-process', 'kybernos-session-msg', 'kybernos-refs', 'dsh-subagent-maison', 'kybernos-maintenance', 'kybernos-sessions', 'kybernos-slash']
+  const tech = catalogue.modules.filter((m) => m.technique === true).map((m) => m.id).sort()
+  ok('the catalogue marks exactly the ten plumbing modules as technical', tech.join() === TECH.slice().sort().join(), tech)
+  ok('the modules people trust or use stay visible (guard, log, vault, skills)', ['kybernos-guard', 'kybernos-log', 'kybernos-vault', 'kybernos-skills'].every((id) => catalogue.modules.find((m) => m.id === id).technique === undefined))
+  ok('the catalogue only ever says technique: true, never false', catalogue.modules.every((m) => m.technique === undefined || m.technique === true))
+  const tous = (o) => T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, ...o }).map((m) => m.id)
+  ok('All hides the technical modules by default', !tous({}).some((id) => TECH.includes(id)) && tous({}).length === mods.length - TECH.length)
+  ok('All shows every module once technical modules are shown', tous({ techniques: true }).length === mods.length)
+  ok('a search still finds a technical module', T.filtrer({ modules: mods, filtre: 'all', requete: 'relaunch', installes }).some((m) => m.id === 'kybernos-relance'))
+  const avecMaj = new Map([['@local/kybernos-relance', { name: '@local/kybernos-relance', version: '0.0.1', enabled: true }]])
+  const maj = (t) => T.filtrer({ modules: mods, filtre: 'updates', requete: '', installes: avecMaj, techniques: t }).map((m) => m.id).join()
+  ok('an update waiting on a technical module is still shown (Updates ignores the hiding)', maj(false) === maj(true))
+  ok('modulesVus: the counts follow what is shown', T.modulesVus(mods, false).length === mods.length - TECH.length && T.modulesVus(mods, true).length === mods.length)
+  const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
+  const st = mem()
+  ok('the choice is remembered in this browser, and off by default', T.readTechniques(st) === false && T.writeTechniques(st, true) && T.readTechniques(st) === true && T.writeTechniques(st, false) && T.readTechniques(st) === false)
+  ok('a store that throws or is absent reads « hidden »', T.readTechniques(null) === false && T.readTechniques({ getItem: () => { throw new Error('x') } }) === false && T.writeTechniques(null, true) === false)
+  ok('the page draws a toggle that says how many are hidden', /'data-kb': 'suite-tech-toggle'/.test(source) && /Afficher les modules techniques \(/.test(source) && /Hide technical modules/.test(source))
+  ok('Slides is off by default, like Bricks (owner decision 2026-12-04)', catalogue.modules.find((m) => m.id === 'kybernos-slides').defaut === null && catalogue.modules.find((m) => m.id === 'kybernos-bricks').defaut === null)
 }
 
 console.log('\n' + (total - echecs) + '/' + total + ' passed')

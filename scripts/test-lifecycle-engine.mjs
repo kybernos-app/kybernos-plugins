@@ -15,9 +15,9 @@ import { fileURLToPath } from 'node:url'
 const ICI = join(dirname(fileURLToPath(import.meta.url)))
 import {
   lireCompat, testerCompatibilite, testerNoeud, plageDeNoeud, noeudRepond, comparerVersions, inspecterFraicheur, versionDuGlobal, etatDoctor, planUpgrade,
-  photographier, restaurerPhoto, photoLaPlusRecente, journaliser, lireJournal,
+  photographier, restaurerPhoto, moteurDeLaPhoto, photoLaPlusRecente, journaliser, lireJournal,
   alignerPins, alignerLiens, retirerRangeesPatch, verifierBundles, ecrireLisezMoi,
-  DEPUIS_VERS, motifDeRetrait, migrerProfil
+  DEPUIS_VERS, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
 } from './lifecycle-engine.mjs'
 
 let ko = 0
@@ -216,6 +216,12 @@ const fsPhoto = { ...fsFixe, lire: (p) => {
 const restaurer = await restaurerPhoto({ fs: fsPhoto, photosDir: PHOTOS, photoDossier: join(PHOTOS, '20260922-1200'), profilDir: PROFIL })
 ok('restauration : recopie package.json + lock + cordis vers le profil', ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml'].every((f) => ecrits.some((e) => e.p === join(PROFIL, f))), ecrits.map((e) => e.p).join(','))
 ok('restauration : le contenu recopié est bien celui de la photo', ecrits.find((e) => e.p.endsWith('package.json')).c.includes('0.1.5-rc.9'))
+// the photo's engine comes back with it (versions.txt), so the rollback can relink it before pnpm
+const fsVersions = (txt) => ({ lire: (p) => { if (p.endsWith('versions.txt')) { if (txt === null) throw new Error('ENOENT'); return txt } throw new Error('ENOENT') } })
+ok('restoring: the photo names its engine', moteurDeLaPhoto({ fs: fsVersions('engine 0.2.3-alpha.3\nplugin f4e1dbf5\ndate 2026-12-05T19:42:25Z\n'), dossier: PHOTOS }) === '0.2.3-alpha.3')
+ok('restoring: no versions.txt, no engine', moteurDeLaPhoto({ fs: fsVersions(null), dossier: PHOTOS }) === null)
+ok('restoring: an engine line that is not a version is ignored', moteurDeLaPhoto({ fs: fsVersions('engine null\n'), dossier: PHOTOS }) === null)
+ok('restoring: restaurerPhoto reports the engine', restaurer.moteur === null || typeof restaurer.moteur === 'string')
 
 // ── 6. journal ────────────────────────────────────────────────────────────
 journalBrut = []
@@ -571,6 +577,23 @@ ok('le cache de racine tombe quand le moteur change', /RACINE_CACHE = null[\s\S]
   const autre = "- insert:\n    - id: codex\n      name: '@someone/else'\n"
   const d = profil('rows-d', autre)
   ok('migrerProfil: a row called "codex" that loads something else is not ours', migrerProfil({ fs: fsDur, profilDir: d, cible: '0.2.3-alpha.3' }).renommes.length === 0 && lire(d) === autre)
+}
+
+// ── boot check: a summary line with a smaller count is not a new failure ──
+{
+  const resume = (n) => `dsh: warning: ${n} ${n === 1 ? 'entry' : 'entries'} did not activate`
+  const detail = ['computer-use (@deepseek-ai/dsh-computer-use): Error: service "computerUse" has been registered at <ComputerUseRegistry>',
+    'codex (@deepseek-ai/dsh-subagent-codex): SubagentError: a subagent provider named "codex" is already registered']
+  const avant = new Set(lignesEnEchec([resume(3), ...detail, 'all good'].join('\n')))
+  ok('boot check: lignesEnEchec keeps the failure lines only', avant.size === 3 && !avant.has('all good'))
+  ok('boot check: 3 entries before, 1 after (same detail line): nothing new', echecsNouveaux(lignesEnEchec([resume(1), detail[0]].join('\n')), avant).length === 0)
+  ok('boot check: same count: nothing new', echecsNouveaux(lignesEnEchec([resume(3), ...detail].join('\n')), avant).length === 0)
+  const plus = echecsNouveaux(lignesEnEchec([resume(4), ...detail].join('\n')), avant)
+  ok('boot check: 3 before, 4 after: the summary is blamed', plus.length === 1 && plus[0] === resume(4), JSON.stringify(plus))
+  const autre = 'kybernos-vault (@local/kybernos-vault): Error: boom'
+  ok('boot check: a new detail line is blamed even when the count went down', echecsNouveaux(lignesEnEchec([resume(1), autre].join('\n')), avant).join() === autre)
+  ok('boot check: no reference start (null): everything is blamed', echecsNouveaux(lignesEnEchec(resume(1)), null).length === 1)
+  ok('boot check: nothing before, one entry after: blamed', echecsNouveaux(lignesEnEchec(resume(1)), new Set()).length === 1)
 }
 
 console.log(ko === 0 ? `\nMOTEUR DE CYCLE DE VIE — ${n} assertions, 0 échec` : `\n✗ ${ko} échec(s) sur ${n}`)

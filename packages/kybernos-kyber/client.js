@@ -116,7 +116,6 @@ window.__ModuleLoader__.load({
         // the computer it works on, each saying what it does and what it never does.
         kabyTag: ['Demande toujours d’abord', 'Always asks first'],
         kabyLead: ['Ton assistant. Il te répond sur les messageries et travaille sur un ordinateur.', 'Your assistant. It answers you on messaging apps and works on a computer.'],
-        msgH: ['Messageries', 'Messaging apps'],
         doesK: ['Ce que ça fait', 'It does'], neverK: ['Jamais', 'Never'],
         msgDoes: ['{NAME} te répond là, même quand cet ordinateur est éteint. Les messageries reliées partagent une seule conversation et une seule mémoire.', '{NAME} answers you there, even when this computer is off. Linked apps share one conversation and one memory.'],
         msgNever: ['Une messagerie ne contrôle jamais cet ordinateur : {NAME} demande ton accord avant d’agir.', 'A messaging app never controls this computer: {NAME} asks for your OK before it acts.'],
@@ -144,6 +143,94 @@ window.__ModuleLoader__.load({
         waDown: ['Le numéro WhatsApp n’est pas joignable pour l’instant : réessaie dans quelques minutes.', 'The WhatsApp number is not reachable right now: try again in a few minutes.'],
         waCodeIntro: ['Dans WhatsApp, écris au +{number} :', 'In WhatsApp, write to +{number}:'],
         imMac: ['Réservé aux Mac', 'Mac only'],
+        // Kybernos Connect, « on this computer » (host: local-connections.mjs).
+        lcH: ['Sur cet ordinateur', 'On this computer'],
+        lcAdd: ['+ Ajouter une connexion', '+ Add a connection'],
+        lcWhich: ['Quelle messagerie ?', 'Which messaging app?'],
+        lcEmpty: ['Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp : sans compte ni serveur, ils répondent tant que cet ordinateur est allumé.', 'No connection yet. Add a Telegram bot or a WhatsApp number: with no account and no server, they answer while this computer is on.'],
+        lcNewTg: ['Nouveau bot Telegram', 'New Telegram bot'],
+        lcNewWa: ['Nouveau numéro WhatsApp', 'New WhatsApp number'],
+        lcToSet: ['À régler', 'To set up'],
+        lcLinked: ['Reliée', 'Linked'],
+        lcProblem: ['Problème', 'Problem'],
+        lcOnWay: ['En cours', 'In progress'],
+        lcHere: ['Sur cet ordinateur', 'On this computer'],
+        lcHereSub: ['sans compte, tant que l’ordinateur est allumé', 'no account, while the computer is on'],
+        lcShared: ['Bot Kybernos partagé', 'Shared Kybernos bot'],
+        lcCloud: ['Toujours allumé, dans le cloud', 'Always on, in the cloud'],
+        lcWhere: ['Où elle tourne', 'Where it runs'],
+        lcAdv: ['Avancé', 'Advanced'],
+        lcAgent: ['Agent relié : {agent} · se choisit dans Agent Team', 'Linked agent: {agent} · chosen in Agent Team'],
+        lcUnlink: ['Déconnecter', 'Disconnect'],
+        lcRetry: ['Réessayer', 'Try again'],
+        lcRemove: ['Supprimer cette connexion', 'Remove this connection'],
+        lcRemoveQ: ['Supprimer cette connexion ? Son jeton ou ses clés sont effacés de cet ordinateur.', 'Remove this connection? Its token or keys are erased from this computer.'],
+        lcTwin: ['Ce bot est déjà relié dans une autre connexion.', 'This bot is already linked in another connection.'],
+        lcTileConn: ['Connexions', 'Connections'],
+        lcKabyTg: ['Bot Telegram de {NAME}', '{NAME}’s Telegram bot'],
+        lcKabyWa: ['WhatsApp de {NAME}', '{NAME}’s WhatsApp'],
+        lcAccount: ['Avec ton compte Kybernos', 'With your Kybernos account'],
+        lcComputerH: ['Ordinateur de {NAME}', '{NAME}’s computer'],
+        lcTileConnSub: ['{ok} reliées · {todo} à régler', '{ok} linked · {todo} to set up'],
+        lcTileAgents: ['Agents reliés', 'Linked agents'],
+        lcTileMsgs7: ['Échanges · 7 jours', 'Messages · 7 days'],
+        lcTileMsgs28: ['Échanges · 4 semaines', 'Messages · 4 weeks'],
+        lcTileToday: ['{n} aujourd’hui', '{n} today'],
+        lcChart: ['Échanges', 'Messages'],
+        lcP7: ['7 jours', '7 days'],
+        lcP28: ['4 semaines', '4 weeks'],
+        lcPeriod: ['Période', 'Period'],
+        lcDays: ['dim.,lun.,mar.,mer.,jeu.,ven.,sam.', 'Sun,Mon,Tue,Wed,Thu,Fri,Sat'],
+        lcWeek: ['Sem. {n}', 'Wk {n}'],
+        lcWeekLong: ['Semaine du {d}', 'Week of {d}'],
+        lcTotal: ['{n} échanges', '{n} messages'],
+        lcNoMsg: ['Les échanges apparaîtront ici dès le premier message.', 'Messages show up here from the first one.'],
+        lcByAgent: ['Par agent', 'By agent'],
+        lcSearch: ['Rechercher un bot, un numéro, un agent', 'Search a bot, a number, an agent'],
+        lcFilter: ['Filtrer', 'Filter'],
+        lcAll: ['Toutes', 'All'],
+        lcNone: ['Aucune connexion ne correspond.', 'No connection matches.'],
+        lcRange: ['{a}–{b} sur {n}', '{a}–{b} of {n}'],
+        lcPrev: ['Page précédente', 'Previous page'],
+        lcNext: ['Page suivante', 'Next page'],
+        // The person's own Telegram bot, answered by THIS computer (host: local-telegram.mjs): no account, no server, while the computer is on and Kybernos open.
+        ownStarting: ['Connexion à Telegram…', 'Connecting to Telegram…'],
+        ownWaiting: ['Plus qu’une étape : appuie sur Démarrer dans @{bot}.', 'One step left: tap Start in @{bot}.'],
+        ownReady: ['@{bot} répond à {owner} tant que cet ordinateur est allumé.', '@{bot} answers {owner} while this computer is on.'],
+        ownYou: ['toi', 'you'],
+        ownRefused: ['Telegram refuse ce jeton. Crée-en un nouveau chez @BotFather.', 'Telegram refuses this token. Make a new one with @BotFather.'],
+        ownNet: ['Telegram ne répond pas pour l’instant. Nouvel essai bientôt.', 'Telegram is not answering right now. Trying again soon.'],
+        ownConflict: ['Un autre programme lit déjà ce bot. Arrête-le, ou crée un autre bot.', 'Another program already reads this bot. Stop it, or make another bot.'],
+        ownS1: ['Ouvre @BotFather, envoie /newbot et choisis un nom.', 'Open @BotFather, send /newbot and pick a name.'],
+        ownS2: ['Copie sa réponse et colle-la ici : le bot se relie tout seul.', 'Copy its answer and paste it here: the bot links by itself.'],
+        ownS3: ['Ouvre ton bot et appuie sur Démarrer : il ne répondra qu’à toi.', 'Open your bot and tap Start: it will answer only you.'],
+        ownFather: ['Ouvrir @BotFather', 'Open @BotFather'],
+        ownScan: ['Ou scanne ce code avec ton téléphone.', 'Or scan this code with your phone.'],
+        ownChecking: ['Vérification auprès de Telegram…', 'Checking with Telegram…'],
+        ownLast: ['Dernière étape : ouvre ton bot et appuie sur Démarrer. Il ne répondra qu’à toi.', 'Last step: open your bot and tap Start. It will answer only you.'],
+        ownOpenBot: ['Ouvrir @{bot}', 'Open @{bot}'],
+        ownPh: ['Colle ici la réponse de BotFather (ou le jeton seul)', 'Paste BotFather’s answer here (or the token alone)'],
+        ownLink: ['Relier', 'Link'],
+        ownKeep: ['Le jeton reste sur cet ordinateur, lisible par toi seul. {NAME} te demande ton accord sur cet écran avant d’agir.', 'The token stays on this computer, readable by you alone. {NAME} asks for your OK on this screen before it acts.'],
+        ownBad: ['Ce n’est pas un jeton de bot : il ressemble à 123456789:AA… suivi de 35 caractères.', 'This is not a bot token: it looks like 123456789:AA… followed by 35 characters.'],
+        ownErr: ['Le bot n’a pas pu être relié. Réessaie.', 'The bot could not be linked. Try again.'],
+        // The person's own WhatsApp, answered by THIS computer (host: local-whatsapp.mjs).
+        owaWarn: ['Utilise un deuxième numéro, jamais ton numéro principal : WhatsApp peut bloquer un numéro relié ainsi, sans prévenir.', 'Use a second number, never your main one: WhatsApp can block a number linked this way, without notice.'],
+        owaWhat: ['WhatsApp est installé sur cet ordinateur au premier lien (une à deux minutes). Puis tu scannes un code avec le téléphone du numéro à relier.', 'WhatsApp is installed on this computer at the first link (one or two minutes). Then you scan a code with the phone of the number to link.'],
+        owaGo: ['Relier un numéro', 'Link a number'],
+        owaInstalling: ['Installation de WhatsApp sur cet ordinateur… une à deux minutes.', 'Installing WhatsApp on this computer… one or two minutes.'],
+        owaStarting: ['Connexion à WhatsApp…', 'Connecting to WhatsApp…'],
+        owaQr: ['Scanne le code avec le téléphone du numéro à relier.', 'Scan the code with the phone of the number to link.'],
+        owaQ1: ['Sur ce téléphone, ouvre WhatsApp.', 'On that phone, open WhatsApp.'],
+        owaQ2: ['Réglages, puis Appareils connectés, puis Connecter un appareil.', 'Settings, then Linked devices, then Link a device.'],
+        owaQ3: ['Scanne ce code.', 'Scan this code.'],
+        owaWaiting: ['{me} est relié. Dernière étape : depuis ton numéro habituel, envoie ce code à {me}.', '{me} is linked. Last step: from your usual number, send this code to {me}.'],
+        owaReady: ['{me} te répond, à toi seul, tant que cet ordinateur est allumé.', '{me} answers you, and only you, while this computer is on.'],
+        owaStrangers: ['Tes contacts qui écrivent à ce numéro ne reçoivent aucune réponse de {NAME}.', 'Your contacts who write to this number get no answer from {NAME}.'],
+        owaErr_npm_missing: ['npm est introuvable sur cet ordinateur : installe Node.js, puis réessaie.', 'npm cannot be found on this computer: install Node.js, then try again.'],
+        owaErr_install_failed: ['L’installation de WhatsApp a échoué (connexion à Internet ?). Réessaie.', 'Installing WhatsApp failed (Internet connection?). Try again.'],
+        owaErr_logged_out: ['Ce numéro a été déconnecté depuis le téléphone. Relie-le de nouveau.', 'This number was disconnected from the phone. Link it again.'],
+        owaErr_other: ['WhatsApp ne répond pas pour l’instant. Éteins puis rallume pour réessayer.', 'WhatsApp is not answering right now. Switch off and on to try again.'],
         // computer
         compH: ['Ordinateur de {NAME}', '{NAME}’s computer'], compLead: ['La machine sur laquelle {NAME} travaille.', 'The machine {NAME} works on.'],
         // « This computer » is the machine that runs Kybernos: a choice that needs no server and no account.
@@ -511,7 +598,7 @@ window.__ModuleLoader__.load({
         for (let y = 0; y < n; y += 1) { const row = q.modules[y]; for (let x = 0; x < n; x += 1) { if (row.charCodeAt(x) === 49) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' } }
         // A QR code is black on white whatever the theme: a reader needs the contrast, so these two colours are not tokens.
         return h('div', { className: 'kbky-qr' + (props.dim ? ' dim' : ''), 'data-kb': 'kybernos-kyber-qr' },
-          h('svg', { viewBox: '0 0 ' + (n + 8) + ' ' + (n + 8), shapeRendering: 'crispEdges', role: 'img', 'aria-label': L('s1') },
+          h('svg', { viewBox: '0 0 ' + (n + 8) + ' ' + (n + 8), shapeRendering: 'crispEdges', role: 'img', 'aria-label': typeof props.label === 'string' ? props.label : L('s1') },
             h('rect', { width: n + 8, height: n + 8, fill: '#FFFFFF' }), h('path', { d, fill: '#000000' })))
       }
 
@@ -582,6 +669,331 @@ window.__ModuleLoader__.load({
         const on = w.state === 'linked' || state.wa.starting || pairLive('whatsapp')
         return h(ChanRow, { key: 'whatsapp', kb: 'kybernos-kyber-chan-whatsapp', stateKey: row.key, mark: BRAND.whatsapp(20), name: 'WhatsApp', sub: L('beta') + ' · ' + row.sub, warn: row.warn === true,
           right: h(Switch, { on, disabled: w.state === 'off' || w.state === 'closed', label: 'WhatsApp', kb: 'kybernos-kyber-whatsapp-switch', onClick: whatsappSwitch }) })
+      }
+
+      /**
+       * Kybernos Connect, « on this computer »: the person's connections to messaging apps (several Telegram bots, several WhatsApp numbers), answered by THIS computer with no
+       * account and no server. A list by app on the left, the chosen one's settings on the right (as Workers). Which agent answers on each is chosen in Agent Team; here it is said.
+       * It reads and writes `/kybernos-kyber/local/connections` (this bundle's host); a token goes in once and never comes back to the page.
+       */
+      const LC_ROUTE = '/kybernos-kyber/local/connections'
+      const OWN_TOKEN = /^[0-9]{5,12}:[A-Za-z0-9_-]{30,50}$/
+      /** The token inside whatever was pasted: BotFather's whole answer, or the token alone (a one-line field would glue its lines together, so a paste is read before it). */
+      const ownTokenIn = (text) => { const m = /(?:^|[^0-9A-Za-z_-])([0-9]{5,12}:[A-Za-z0-9_-]{30,50})(?![A-Za-z0-9_-])/.exec(String(text || '')); return m === null ? '' : m[1] }
+      const LC_MOVING = ['starting', 'installing', 'qr', 'waiting_owner']
+      const lcBrand = (kind) => (kind === 'whatsapp' ? 'whatsapp' : 'telegram')
+      /** What a connection is called: its bot or its number once linked, « new … » before. */
+      const lcName = (c) => (c.cloud === true ? c.label : c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
+      /** Where it stands, in one line. */
+      const lcSub = (c) => {
+        if (c.cloud === true) return c.sub
+        if (c.kind === 'telegram') {
+          if (c.state === 'off') return L('lcToSet')
+          if (c.state === 'starting') return L('ownStarting')
+          if (c.state === 'waiting_owner') return L('ownWaiting', { bot: c.bot || '…' })
+          if (c.state === 'ready') return L('ownReady', { bot: c.bot || '…', owner: typeof c.owner === 'string' && c.owner !== '' ? c.owner : L('ownYou') })
+          return L(c.error === 'token_refused' ? 'ownRefused' : c.error === 'conflict' ? 'ownConflict' : 'ownNet')
+        }
+        const me = typeof c.me === 'string' ? c.me : ''
+        if (c.state === 'off') return L('lcToSet')
+        if (c.state === 'installing') return L('owaInstalling')
+        if (c.state === 'starting') return L('owaStarting')
+        if (c.state === 'qr') return L('owaQr')
+        if (c.state === 'waiting_owner') return L('owaWaiting', { me })
+        if (c.state === 'ready') return L('owaReady', { me })
+        return S['owaErr_' + c.error] !== undefined ? L('owaErr_' + c.error) : L('owaErr_other')
+      }
+      /** The dot of a row: green when it answers, amber while it waits for a step, grey when it is not set, red on an error. */
+      const lcDot = (c) => (c.state === 'ready' ? 'ok' : c.state === 'error' ? 'err' : c.state === 'off' ? 'off' : 'wait')
+      const lcAgent = (c) => (typeof c.agentName === 'string' && c.agentName !== '' ? c.agentName : (c.agent === 'kaby' || typeof c.agent !== 'string' ? NAME : c.agent))
+      const lcPost = async (body) => {
+        try {
+          const r = await fetch(LC_ROUTE, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          const j = await r.json().catch(() => null)
+          return j !== null && typeof j === 'object' ? j : { ok: false, error: 'unreachable' }
+        } catch (e) { return { ok: false, error: 'unreachable' } }
+      }
+
+      /** The settings of one Telegram bot: BotFather a click or a scan away, a paste that links by itself, then the bot itself a tap away. */
+      const lcTelegram = (c, ui) => {
+        const father = typeof c.father === 'string' ? c.father : 'https://t.me/BotFather'
+        const pasted = (e) => {
+          const raw = e.clipboardData !== undefined && e.clipboardData !== null ? e.clipboardData.getData('text') : ''
+          const t = ownTokenIn(raw)
+          if (t === '') return
+          e.preventDefault()
+          ui.setToken(t)
+          if (!ui.busy) void ui.link(t)
+        }
+        const typed = (e) => { const v = e.target.value; ui.setToken(v); if (!ui.busy && OWN_TOKEN.test(v.trim())) void ui.link(v) }
+        if (c.state === 'off' || (c.state === 'error' && c.error === 'token_refused')) {
+          return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-lc-tg-setup' },
+            h('div', { className: 'kbky-owaqr kbky-ownqr' },
+              h('div', { className: 'kbky-ownqrbox' }, h(Qr, { qr: c.fatherQr, label: L('ownFather') }), h('p', { className: 'kbky-note' }, L('ownScan'))),
+              h('div', { className: 'kbky-ownsteps' },
+                h('ol', { className: 'kbky-steps' }, h('li', null, L('ownS1')), h('li', null, L('ownS2')), h('li', null, L('ownS3'))),
+                h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-own-father', primary: true, href: father }, L('ownFather'))))),
+            h('form', { className: 'kbky-ownform', onSubmit: (e) => { e.preventDefault(); void ui.link() } },
+              h('input', { className: 'kbky-input', type: 'password', autoComplete: 'off', spellCheck: false, value: ui.token, placeholder: L('ownPh'), 'aria-label': L('ownPh'), 'data-kb': 'kybernos-kyber-own-token', disabled: ui.busy, onPaste: pasted, onChange: typed }),
+              h(Btn, { kb: 'kybernos-kyber-own-link', disabled: ui.busy || ui.token.trim() === '', onClick: () => { void ui.link() } }, L('ownLink'))),
+            ui.busy ? h('p', { className: 'kbky-note', role: 'status', 'data-kb': 'kybernos-kyber-own-checking' }, L('ownChecking')) : null,
+            h('p', { className: 'kbky-note' }, L('ownKeep')))
+        }
+        if (c.state === 'waiting_owner' && typeof c.botUrl === 'string') {
+          return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-own-start' },
+            h('div', { className: 'kbky-owaqr kbky-ownqr' },
+              h('div', { className: 'kbky-ownqrbox' }, h(Qr, { qr: c.botQr, label: L('ownOpenBot', { bot: c.bot }) }), h('p', { className: 'kbky-note' }, L('ownScan'))),
+              h('div', { className: 'kbky-ownsteps' },
+                h('p', { className: 'kbky-line' }, L('ownLast')),
+                h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-own-open', primary: true, href: c.botUrl }, L('ownOpenBot', { bot: c.bot }))))))
+        }
+        return h('div', { className: 'kbky-lcbody' }, h('p', { className: 'kbky-line' }, lcSub(c)),
+          c.state === 'ready' || c.state === 'error' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-off', disabled: ui.busy, onClick: () => { void ui.act({ off: true }) } }, L('lcUnlink'))) : null)
+      }
+      /** The settings of one WhatsApp number: the warning and the link, the code to scan, the code to send, then who it answers. */
+      const lcWhatsApp = (c, ui) => {
+        const me = typeof c.me === 'string' ? c.me : ''
+        if (c.state === 'off') {
+          return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-owa-panel' },
+            h('p', { className: 'kbky-err', role: 'note' }, L('owaWarn')),
+            h('p', { className: 'kbky-line' }, L('owaWhat')),
+            h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-owa-go', primary: true, disabled: ui.busy, onClick: () => { void ui.act({ on: true }) } }, L('owaGo'))))
+        }
+        if (c.state === 'qr' && c.qr !== null && c.qr !== undefined) {
+          return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-owa-qr' },
+            h('div', { className: 'kbky-owaqr' }, h(Qr, { qr: c.qr }), h('ol', { className: 'kbky-steps' }, h('li', null, L('owaQ1')), h('li', null, L('owaQ2')), h('li', null, L('owaQ3')))),
+            h('p', { className: 'kbky-note' }, L('owaWarn')))
+        }
+        if (c.state === 'waiting_owner' && typeof c.code === 'string') {
+          return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-owa-code' },
+            h('p', { className: 'kbky-line' }, L('owaWaiting', { me })),
+            h('p', { className: 'kbky-owacode', 'data-kb': 'kybernos-kyber-owa-code-value' }, c.code),
+            h('p', { className: 'kbky-note' }, L('owaStrangers')))
+        }
+        return h('div', { className: 'kbky-lcbody' }, h('p', { className: 'kbky-line' }, lcSub(c)),
+          c.state === 'ready' ? h('p', { className: 'kbky-note' }, L('owaStrangers')) : null,
+          c.state === 'ready' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-off', disabled: ui.busy, onClick: () => { void ui.act({ off: true }) } }, L('lcUnlink'))) : null,
+          c.state === 'error' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-owa-go', primary: true, disabled: ui.busy, onClick: () => { void ui.act({ on: true }) } }, L('lcRetry'))) : null)
+      }
+
+      // ═══ Kybernos Connect's dashboard and list: pure, tested without a browser ═══════════════════════════════════
+      const LC_KINDS = ['telegram', 'whatsapp']
+      const LC_COLOR = { telegram: '#229ED9', whatsapp: '#25D366' }
+      const LC_PER = 6
+      const lcDay = (t) => new Date(t).toISOString().slice(0, 10)
+      /** The chart's buckets: the last 7 days, or the last 4 weeks (7 days each, the newest ending today). Each one: its label, its counts by kind, its total. */
+      const lcSeries = (list, period, now) => {
+        const span = period === 'm' ? 7 : 1
+        const n = period === 'm' ? 4 : 7
+        const names = L('lcDays').split(',')
+        const out = []
+        for (let b = n - 1; b >= 0; b--) {
+          const parts = { telegram: 0, whatsapp: 0 }
+          const days = []
+          for (let k = 0; k < span; k++) days.push(lcDay(now - (b * span + k) * 86400000))
+          for (const c of list) {
+            const counts = asObj(c.counts) || {}
+            for (const d of days) { const v = counts[d]; if (Number.isInteger(v) && v > 0 && parts[c.kind] !== undefined) parts[c.kind] += v }
+          }
+          const first = days[days.length - 1]
+          const total = parts.telegram + parts.whatsapp
+          const label = period === 'm' ? L('lcWeek', { n: String(n - b) }) : names[new Date(now - b * 86400000).getUTCDay()]
+          const long = period === 'm' ? L('lcWeekLong', { d: first.slice(8, 10) + '/' + first.slice(5, 7) }) : label + ' ' + days[0].slice(8, 10) + '/' + days[0].slice(5, 7)
+          out.push({ label, long, parts, total })
+        }
+        return out
+      }
+      /** Who answered how much over the period, biggest first (connections with nothing counted are left out). */
+      const lcByAgent = (list, period, now) => {
+        const span = period === 'm' ? 28 : 7
+        const days = new Set()
+        for (let k = 0; k < span; k++) days.add(lcDay(now - k * 86400000))
+        const by = new Map()
+        for (const c of list) {
+          const counts = asObj(c.counts) || {}
+          let n = 0
+          for (const [d, v] of Object.entries(counts)) if (days.has(d) && Number.isInteger(v) && v > 0) n += v
+          if (n > 0) { const a = lcAgent(c); by.set(a, (by.get(a) || 0) + n) }
+        }
+        return [...by.entries()].map(([name, n]) => ({ name, n })).sort((x, y) => y.n - x.n)
+      }
+      /** The rows the list shows: the chosen kind (or those to set up), whose name, number or agent holds the search. */
+      const lcMatch = (c, filter) => filter === 'all' || (filter === 'todo' ? c.state !== 'ready' : c.kind === filter)
+      const lcFilter = (list, filter, query) => {
+        const q = String(query || '').trim().toLowerCase()
+        return list.filter((c) => lcMatch(c, filter) && (q === '' || (lcName(c) + ' ' + lcAgent(c) + ' ' + (c.kind === 'telegram' ? 'Telegram' : 'WhatsApp')).toLowerCase().includes(q)))
+      }
+
+      /** The top of the page: three figures, the messages answered by day (or week) stacked by app with the numbers under the pointer, and who answered them. */
+      const LcDash = ({ list }) => {
+        const [period, setPeriod] = React.useState('w')
+        const [hover, setHover] = React.useState(-1)
+        const [agentHover, setAgentHover] = React.useState(-1)
+        const now = Date.now()
+        const series = lcSeries(list, period, now)
+        const total = series.reduce((a, b) => a + b.total, 0)
+        const peak = Math.max(1, ...series.map((b) => b.total))
+        const today = series[series.length - 1]
+        const agents = [...new Set(list.map(lcAgent))]
+        const by = lcByAgent(list, period, now)
+        const ok = list.filter((c) => c.state === 'ready').length
+        const tile = (kb, label, value, sub) => h('div', { className: 'kbky-lctile', 'data-kb': kb }, h('span', { className: 'kbky-lctl' }, label), h('span', { className: 'kbky-lctv' }, value), h('span', { className: 'kbky-lcts' }, sub))
+        return h('section', { className: 'kbky-lcdash', 'data-kb': 'kybernos-kyber-lc-dash', 'aria-label': L('lcChart') },
+          h('div', { className: 'kbky-lctiles' },
+            tile('kybernos-kyber-lc-tile-conn', L('lcTileConn'), String(list.length), L('lcTileConnSub', { ok: String(ok), todo: String(list.length - ok) })),
+            tile('kybernos-kyber-lc-tile-agents', L('lcTileAgents'), String(agents.length), agents.join(', ')),
+            tile('kybernos-kyber-lc-tile-msgs', L(period === 'm' ? 'lcTileMsgs28' : 'lcTileMsgs7'), String(total), L('lcTileToday', { n: String(period === 'm' ? lcSeries(list, 'w', now)[6].total : today.total) }))),
+          h('div', { className: 'kbky-lccharts' },
+            h('div', { className: 'kbky-lcchart' },
+              h('div', { className: 'kbky-lcchead' },
+                h('span', { className: 'kbky-lclegend' }, h('b', null, L('lcChart')),
+                  LC_KINDS.map((k) => h('span', { key: k }, h('i', { style: { background: LC_COLOR[k] } }), k === 'telegram' ? 'Telegram' : 'WhatsApp'))),
+                h('span', { className: 'kbky-lcperiods', role: 'group', 'aria-label': L('lcPeriod') },
+                  [['w', 'lcP7'], ['m', 'lcP28']].map(([id, key]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (period === id ? ' on' : ''), 'aria-pressed': period === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-period-' + id, onClick: () => { setPeriod(id); setHover(-1) } }, L(key))))),
+              h('div', { className: 'kbky-lcbars', key: period, onMouseLeave: () => setHover(-1) },
+                series.map((b, i) => h('div', { key: i, className: 'kbky-lcbar' + (hover >= 0 && hover !== i ? ' dim' : ''), tabIndex: 0, role: 'img', 'aria-label': b.long + ' : ' + L('lcTotal', { n: String(b.total) }), 'data-kb': 'kybernos-kyber-lc-bar', onMouseEnter: () => setHover(i), onFocus: () => setHover(i), onBlur: () => setHover(-1) },
+                  LC_KINDS.map((k, j) => b.parts[k] > 0 ? h('span', { key: k, style: { height: Math.max(2, Math.round(b.parts[k] / peak * 64)) + 'px', background: LC_COLOR[k], animationDelay: (i * 40 + j * 25) + 'ms' } }) : null),
+                  hover === i ? h('div', { className: 'kbky-lctip', role: 'tooltip', 'data-kb': 'kybernos-kyber-lc-tip' },
+                    h('span', { className: 'kbky-lctiprow' }, h('b', null, b.long), h('b', null, String(b.total))),
+                    LC_KINDS.map((k) => h('span', { key: k, className: 'kbky-lctiprow' }, h('span', null, h('i', { style: { background: LC_COLOR[k] } }), k === 'telegram' ? 'Telegram' : 'WhatsApp'), h('span', null, String(b.parts[k]))))) : null))),
+              h('div', { className: 'kbky-lcaxis' }, series.map((b, i) => h('span', { key: i, className: hover === i ? 'on' : '' }, b.label))),
+              total === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-nomsg' }, L('lcNoMsg')) : null),
+            by.length > 0 ? h('div', { className: 'kbky-lcagents', 'data-kb': 'kybernos-kyber-lc-agents' }, h('b', null, L('lcByAgent')),
+              by.map((a, i) => { const pct = Math.round(a.n / total * 100); return h('div', { key: a.name, className: 'kbky-lcagentrow' + (agentHover === i ? ' on' : ''), onMouseEnter: () => setAgentHover(i), onMouseLeave: () => setAgentHover(-1) },
+                h('span', { className: 'kbky-lcagentname' }, a.name), h('span', { className: 'kbky-lcagentbar' }, h('i', { style: { width: pct + '%' } })), h('span', { className: 'kbky-lcagentn' }, agentHover === i ? pct + ' %' : String(a.n))) })) : null))
+      }
+
+      /** The two doors of the Kybernos account (the shared Telegram bot and Kaby's WhatsApp number) as rows of the same list, when the account answered. */
+      const cloudConns = (v) => {
+        if (v === null || v === undefined || v.kind !== 'ok') return []
+        const tg = telegramRow(v)
+        const wa = whatsappRow(v)
+        const st = (linked, key) => (linked ? 'ready' : key === 'idle' || key === 'off' || key === 'old' || key === 'closed' ? 'off' : key === 'error' ? 'error' : 'waiting_owner')
+        return [
+          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key) },
+          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: L('beta') + ' · ' + wa.sub, state: st(v.whatsapp.state === 'linked', wa.key) },
+        ]
+      }
+
+      const LocalConnect = (props) => {
+        const [list, setList] = React.useState(null)
+        // The row shown on the right outlives the page (back from another Settings page, the same one is open).
+        const [sel, setSelState] = React.useState(typeof state.lcSel === 'string' ? state.lcSel : '')
+        const setSel = (id) => { state.lcSel = id; setSelState(id) }
+        const [adding, setAdding] = React.useState(false)
+        const [busy, setBusy] = React.useState(false)
+        const [err, setErr] = React.useState('')
+        const [token, setToken] = React.useState('')
+        const [confirm, setConfirm] = React.useState(false)
+        const [query, setQuery] = React.useState('')
+        const [filter, setFilter] = React.useState('all')
+        const [page, setPage] = React.useState(0)
+        const read = async () => { const j = await readJson(LC_ROUTE); if (j !== null && j.ok === true && Array.isArray(j.list)) setList(j.list) }
+        const moving = Array.isArray(list) && list.some((c) => LC_MOVING.indexOf(c.state) >= 0)
+        React.useEffect(() => {
+          void read()
+          // Every 2 s while one moves (a WhatsApp scan code changes every 20 s or so), every 8 s otherwise.
+          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void read() }, moving ? 2000 : 8000)
+          return () => clearInterval(id)
+        }, [moving])
+        const view = props !== undefined && props !== null ? props.view : null
+        // The account's two doors are drawn at once; this computer's connections join them when the host answered.
+        if (list === null && cloudConns(view).length === 0) return null
+        const local = list === null ? [] : list
+        const every = local.concat(cloudConns(view))
+        const cur = every.find((c) => c.id === sel) || every[0] || null
+        const act = async (body) => {
+          setBusy(true)
+          setErr('')
+          const j = await lcPost(Object.assign({ id: cur === null ? '' : cur.id }, body))
+          setBusy(false)
+          if (j.ok === true && Array.isArray(j.list)) { setList(j.list); return j }
+          setErr(j.error === 'token_refused' ? 'ownRefused' : j.error === 'bad_token' ? 'ownBad' : j.error === 'already_linked' ? 'lcTwin' : 'ownErr')
+          void read()
+          return j
+        }
+        const ui = {
+          busy, token, setToken: (t) => { setToken(t); setErr('') }, act,
+          link: async (given) => {
+            const t = (typeof given === 'string' ? given : token).trim()
+            if (!OWN_TOKEN.test(t)) { setErr('ownBad'); return }
+            const j = await act({ token: t })
+            setToken('')
+            return j
+          },
+        }
+        const add = async (kind) => {
+          setBusy(true)
+          const j = await lcPost({ add: kind })
+          setBusy(false)
+          setAdding(false)
+          if (j.ok === true && Array.isArray(j.list)) { setList(j.list); setSel(j.id); setConfirm(false); setErr('') }
+        }
+        const remove = async () => { const j = await act({ remove: true }); setConfirm(false); if (j.ok === true) setSel('') }
+        const kinds = [['telegram', 'Telegram', false], ['whatsapp', 'WhatsApp', false], ['wechat', 'WeChat', true], ['imessage', 'iMessage', true]]
+        const picker = adding
+          ? h('div', { className: 'kbky-lcadd', role: 'group', 'aria-label': L('lcWhich'), 'data-kb': 'kybernos-kyber-lc-add' },
+            kinds.map(([k, label, soon]) => h('button', { key: k, type: 'button', className: 'kbky-lckind', disabled: soon || busy, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => { void add(k) } },
+              BRAND[k](28), h('span', null, label), soon ? h('span', { className: 'kbky-note' }, L('soon')) : null)))
+          : null
+        const head = h('div', { className: 'kbky-lchead' },
+          h('h3', { className: 'kbky-glabel' }, L('lcTileConn')),
+          h(Btn, { kb: 'kybernos-kyber-lc-new', primary: !adding, onClick: () => setAdding(!adding) }, adding ? L('cancel') : L('lcAdd')))
+        if (every.length === 0) {
+          return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,
+            adding ? null : h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
+        }
+        const hit = lcFilter(every, filter, query)
+        const pages = Math.max(1, Math.ceil(hit.length / LC_PER))
+        const pg = Math.min(page, pages - 1)
+        const shown = hit.slice(pg * LC_PER, pg * LC_PER + LC_PER)
+        const groups = LC_KINDS.map((k) => ({ k, n: hit.filter((c) => c.kind === k).length, items: shown.filter((c) => c.kind === k) })).filter((g) => g.items.length > 0)
+        const chips = [['all', L('lcAll')], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['todo', L('lcToSet')]]
+        const nav = h('nav', { className: 'kbky-lclist', 'aria-label': L('lcH') },
+          every.length > LC_PER ? h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => { setQuery(e.target.value); setPage(0) } }) : null,
+          every.length > LC_PER ? h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
+            chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (filter === id ? ' on' : ''), 'aria-pressed': filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => { setFilter(id); setPage(0) } }, label + ' · ' + every.filter((c) => lcMatch(c, id)).length))) : null,
+          hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone')) : null,
+          groups.map((g) => h('div', { key: g.k, className: 'kbky-lcgroup' },
+            h('span', { className: 'kbky-lcglabel' }, (g.k === 'telegram' ? 'Telegram' : 'WhatsApp') + ' (' + g.n + ')'),
+            g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken('') } },
+              BRAND[lcBrand(c.kind)](26),
+              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, c.cloud === true ? L('lcAccount') : L('lcHere'))),
+              h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
+          pages > 1 ? h('div', { className: 'kbky-lcpager', 'data-kb': 'kybernos-kyber-lc-pager' },
+            h('span', null, L('lcRange', { a: String(pg * LC_PER + 1), b: String(pg * LC_PER + shown.length), n: String(hit.length) })),
+            h('span', { className: 'kbky-lcpagebtns' },
+              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcPrev'), disabled: pg === 0, 'data-kb': 'kybernos-kyber-lc-prev', onClick: () => setPage(pg - 1) }, '‹'),
+              h('span', null, (pg + 1) + ' / ' + pages),
+              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcNext'), disabled: pg >= pages - 1, 'data-kb': 'kybernos-kyber-lc-next', onClick: () => setPage(pg + 1) }, '›'))) : null,
+          h('div', { className: 'kbky-lcgroup' }, h('span', { className: 'kbky-lcglabel' }, L('soon')),
+            h('div', { className: 'kbky-lcsoon' }, BRAND.wechat(18), h('span', null, 'WeChat'), BRAND.imessage(18), h('span', null, 'iMessage · ' + L('imMac')))))
+        const cloudDetail = cur !== null && cur.cloud === true ? h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
+          h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
+            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcAccount'))),
+            h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
+          h('div', { className: 'kbky-chlist kbky-collist' }, cur.kind === 'telegram' ? telegramChanRow(view) : whatsappChanRow(view), h(ChannelPanel, { view, channel: cur.kind })),
+          h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' }, h('b', null, L('doesK')), h('span', null, L('msgDoes')), h('b', null, L('neverK')), h('span', null, L('msgNever'))),
+          h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: NAME }))) : null
+        const detail = cur === null ? null : cur.cloud === true ? cloudDetail : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
+          h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
+            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcHere'))),
+            h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
+          cur.kind === 'telegram' ? lcTelegram(cur, ui) : lcWhatsApp(cur, ui),
+          err !== '' ? h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(err)) : null,
+          h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: lcAgent(cur) })),
+          h('details', { className: 'kbky-lcadv' }, h('summary', null, L('lcAdv')),
+            h('fieldset', { disabled: true, className: 'kbky-lcwhere' }, h('legend', null, L('lcWhere')),
+              h('label', { className: 'on' }, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: true, readOnly: true }), h('span', null, h('b', null, L('lcHere')), ' · ', L('lcHereSub'))),
+              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: false, readOnly: true }), h('span', null, L('lcShared') + ' · ' + L('soon'))),
+              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: false, readOnly: true }), h('span', null, L('lcCloud') + ' · ' + L('soon'))))),
+          confirm
+            ? h('div', { className: 'kbky-panel', 'data-kb': 'kybernos-kyber-lc-confirm' }, h('p', { className: 'kbky-line' }, L('lcRemoveQ')),
+              h('div', { className: 'kbky-actions' },
+                h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
+                h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
+            : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
+        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, h(LcDash, { list: every }), picker, h('div', { className: 'kbky-lc' }, nav, detail))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -737,7 +1149,6 @@ window.__ModuleLoader__.load({
                     h(Btn, { kb: kb('kybernos-kyber-code-copy'), onClick: copyCode }, L(s.copied ? 'codeCopied' : 'codeCopy'))))
                 : null)))
       }
-      const TelegramPanel = ChannelPanel
 
       // ═══ Where things stand, in one place: the remote control, Telegram and the computer (the strip's chips, its popover and the tab say the same words) ═══
       /** The phone link as the strip and the tab say it, from kybernos-mobile's own status; null while this DSH has no phone link (no such bundle, or it is not running). */
@@ -1044,28 +1455,20 @@ window.__ModuleLoader__.load({
         React.useEffect(markBroken)
         const v = state.view
         const head = h('div', { className: 'kbky-colhead' }, h('span', { className: 'kbky-asks', 'data-kb': 'kybernos-kyber-column-tag' }, L('kabyTag')))
-        // A row with nothing to switch yet: its switch is there, off and greyed, so the page reads as the list it will be.
-        const later = (id, name, sub) => h(ChanRow, { key: id, kb: 'kybernos-kyber-chan-' + id, stateKey: 'soon', mark: BRAND[id](20), name, sub,
-          right: h(Switch, { on: false, disabled: true, label: name, kb: 'kybernos-kyber-' + id + '-switch' }) })
-        const doesNever = h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' },
-          h('b', null, L('doesK')), h('span', null, L('msgDoes')),
-          h('b', null, L('neverK')), h('span', null, L('msgNever')))
+        // Where {NAME} works (this computer or a cloud one, with its wake and sleep) is folded at the bottom: Settings › Kaby offers the same choice.
+        const computerFold = (view) => h('details', { className: 'kbky-lcadv kbky-compfold', 'data-kb': 'kybernos-kyber-computer-fold' }, h('summary', null, L('lcComputerH')), h(ComputerBlock, { view }))
         if (v === null) return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note' }, L('loading')))
         // No account or no readable server: the doors cannot be shown, and « this computer » still can (it needs neither).
-        if (v.kind !== 'ok') return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)), h(ComputerBlock, { view: v }), doesNever)
+        // Nor the connections of this computer, which need neither either.
+        if (v.kind !== 'ok') {
+          return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
+            h(LocalConnect),
+            computerFold(v))
+        }
         return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' },
           head,
-          h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' },
-            h('h3', { className: 'kbky-glabel' }, L('msgH')),
-            h('div', { className: 'kbky-chlist kbky-collist' },
-              telegramChanRow(v),
-              h(TelegramPanel, { view: v }),
-              whatsappChanRow(v),
-              h(ChannelPanel, { view: v, channel: 'whatsapp' }),
-              later('wechat', 'WeChat', L('soon')),
-              later('imessage', 'iMessage', L('soon') + ' · ' + L('imMac')))),
-          h(ComputerBlock, { view: v }),
-          doesNever)
+          h(LocalConnect, { view: v }),
+          computerFold(v))
       }
 
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title); the bare title where the Suite is not there. */
@@ -1120,6 +1523,70 @@ window.__ModuleLoader__.load({
         '.kbky-warn{margin:0;color:var(--dsw-alias-state-warn-label,#a8530a)}',
         '.kbky-err{margin:0;color:var(--dsw-alias-state-error-primary,#b91c1c)}',
         '.kbky-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+        '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
+        '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
+        '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
+        '.kbky-lcdash{display:flex;flex-direction:column;gap:10px}',
+        '.kbky-lctiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
+        '.kbky-lctile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '.kbky-lctl{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lctv{font-size:22px;font-weight:700;letter-spacing:-.01em}',
+        '.kbky-lcts{font-size:12px;color:var(--dsw-alias-label-tertiary,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lccharts{display:flex;flex-wrap:wrap;gap:10px}',
+        '.kbky-lcchart,.kbky-lcagents{min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '.kbky-lcchart{flex:999 1 380px}.kbky-lcagents{flex:1 1 220px;font-size:13px}',
+        '.kbky-lcchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+        '.kbky-lclegend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lclegend b{font-size:13px;color:var(--dsw-alias-label-primary,inherit)}',
+        '.kbky-lclegend span,.kbky-lctiprow>span{display:flex;align-items:center;gap:5px}.kbky-lclegend i,.kbky-lctip i{display:inline-block;width:8px;height:8px;border-radius:2px}',
+        '.kbky-lcperiods,.kbky-lcchips{display:flex;gap:4px;flex-wrap:wrap}',
+        '.kbky-lcchipbtn{min-height:28px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}',
+        '.kbky-lcchipbtn.on{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.7));font-weight:600}',
+        '.kbky-lcbars{display:flex;align-items:flex-end;gap:10px;height:70px;padding:0 2px;border-bottom:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
+        '.kbky-lcbar{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;gap:1px;outline:none;transition:opacity .15s}.kbky-lcbar.dim{opacity:.45}',
+        '.kbky-lcbar>span{border-radius:2px;transform-origin:bottom;animation:kbkyGrow .5s cubic-bezier(.2,.8,.2,1) both}',
+        '.kbky-lcbar:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-border-focus,#3b82f6);border-radius:3px}',
+        '@keyframes kbkyGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}',
+        '.kbky-lctip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;min-width:150px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-l1,#1d1d1c);color:var(--dsw-alias-label-primary,#eee);border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));box-shadow:0 6px 20px var(--dsw-alias-shadow-l2,rgba(0,0,0,.25));font-size:12px;display:flex;flex-direction:column;gap:3px;pointer-events:none}',
+        '.kbky-lctiprow{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}',
+        '.kbky-lcaxis{display:flex;gap:10px;padding:0 2px;font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}.kbky-lcaxis span{flex:1;text-align:center}.kbky-lcaxis span.on{color:var(--dsw-alias-label-primary,inherit)}',
+        '.kbky-lcagentrow{display:flex;align-items:center;gap:8px}.kbky-lcagentname{width:80px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lcagentbar{flex:1;height:6px;border-radius:3px;background:var(--dsw-alias-bg-l3,rgba(127,127,127,.2));overflow:hidden;display:flex}.kbky-lcagentbar i{background:var(--dsw-alias-brand-primary,#f07a2a);border-radius:3px;transform-origin:left;animation:kbkyGrow .5s ease-out both}',
+        '.kbky-lcagentn{width:52px;flex:none;text-align:right;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcagentrow.on .kbky-lcagentn{color:var(--dsw-alias-label-primary,inherit);font-weight:600}',
+        '.kbky-input.kbky-lcsearch{flex:none;width:100%;box-sizing:border-box}',
+        '.kbky-lcpager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcpagebtns{display:flex;align-items:center;gap:6px}',
+        '.kbky-lcpage{min-width:32px;min-height:30px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;cursor:pointer}.kbky-lcpage:disabled{opacity:.4;cursor:default}',
+        '@media (prefers-reduced-motion:reduce){.kbky-lcbar>span,.kbky-lcagentbar i{animation:none}}',
+        '.kbky-lchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+        '.kbky-lcadd{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:10px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent)}',
+        '.kbky-lckind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
+        '.kbky-lckind:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lckind:disabled{opacity:.5;cursor:default}',
+        '.kbky-lc{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}',
+        '.kbky-lclist{flex:1 1 220px;max-width:300px;min-width:0;display:flex;flex-direction:column;gap:10px}',
+        '.kbky-lcgroup{display:flex;flex-direction:column;gap:6px}',
+        '.kbky-lcglabel{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary,#888);padding:2px 2px 0}',
+        '.kbky-lcitem{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+        '.kbky-lcitem:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lcitem.sel{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.5))}',
+        '.kbky-lctext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}',
+        '.kbky-lcname,.kbky-lctitle{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbky-lctitle{font-size:15px}',
+        '.kbky-lcsub{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-lcdot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--dsw-alias-state-idle-primary,#999)}',
+        '.kbky-lcdot.ok{background:var(--dsw-alias-state-success-primary,#22c55e)}.kbky-lcdot.wait{background:var(--dsw-alias-state-warn-primary,#f59e0b)}.kbky-lcdot.err{background:var(--dsw-alias-state-error-primary,#ef4444)}',
+        '.kbky-lcsoon{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:10px;border:.5px dashed var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-tertiary,#888);font-size:12.5px}',
+        '.kbky-lcdetail{flex:999 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '.kbky-lctop{display:flex;align-items:center;gap:12px}',
+        '.kbky-lcchip{flex:none;padding:3px 10px;border-radius:999px;font-size:12px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-lcchip.ok{color:var(--dsw-alias-state-success-primary,#16a34a)}.kbky-lcchip.wait{color:var(--dsw-alias-state-warn-label,#b45309)}.kbky-lcchip.err{color:var(--dsw-alias-state-error-primary,#dc2626)}',
+        '.kbky-lcbody{display:flex;flex-direction:column;gap:12px}',
+        '.kbky-lcagent{margin:0;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-compfold{padding-top:4px}.kbky-compfold>.kbky-group{margin-top:10px}.kbky-lcadv>summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-lcwhere{margin:10px 0 0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;opacity:.75}.kbky-lcwhere legend{padding:0 0 6px;font-size:13px;font-weight:600}',
+        '.kbky-lcwhere label{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));font-size:13px}.kbky-lcwhere label.on{border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.5))}',
+        '.kbky-ownqrbox{width:132px;flex:none;display:flex;flex-direction:column;gap:6px}',
+        '.kbky-ownqr .kbky-ownqrbox .kbky-qr{width:132px;height:132px}',
+        '.kbky-ownqrbox .kbky-note{margin:0;text-align:center}',
+        '.kbky-ownsteps{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:10px}',
+        '.kbky-owacode{margin:10px 0;font-size:28px;font-weight:650;letter-spacing:.18em;font-variant-numeric:tabular-nums}',
+        '.kbky-input{flex:1 1 220px;min-width:0;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent);color:inherit;font:inherit}',
+        '.kbky-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#d8323c);outline-offset:1px}',
         '.kbky-btn{display:inline-flex;align-items:center;gap:8px;min-height:34px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:9px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit;text-decoration:none;background:var(--dsw-alias-bg-base,rgba(127,127,127,.1))}',
         '.kbky-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.22))}',
         '.kbky-btn.pri{background:var(--dsw-alias-button-primary-fill,#0f1115);border-color:var(--dsw-alias-button-primary-fill,#0f1115);color:var(--dsw-alias-label-primary-foreground,#fff);font-weight:600}',
@@ -1219,7 +1686,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { ownTokenIn, lcName, lcSub, lcDot, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, LcDash, StatusList, Pane, ChannelsColumn, ComputerBlock, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's

@@ -12,6 +12,7 @@ import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
+import { applyWorkflow, cleanStages } from './kyber-workflow.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
@@ -41,6 +42,7 @@ import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
+import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
@@ -9440,6 +9442,19 @@ function boot(ctx) {
         // comme la lecture de `skillsDeclared`.
         const skillsReq = Array.isArray(req.skills) === true ? sanitizeSkillList(req.skills, 24) : null
         if (skillsReq !== null) working = applySkillsSection(working, skillsReq)
+        // `workflow`: the Workflow section's editor (topology + stages). Absent = untouched. A PATCH of the two keys (kyber-workflow.mjs):
+        // comments, unknown keys and the other sections stay as the person wrote them.
+        const wfReq = (req.workflow !== null && req.workflow !== undefined && typeof req.workflow === 'object') ? req.workflow : null
+        let wfDone = null
+        if (wfReq !== null) {
+          const roleIds = (Array.isArray(before.roles) ? before.roles : []).map((r) => (r !== null && r !== undefined && typeof r.id === 'string') ? r.id : '').filter((x) => x !== '')
+          const cleaned = cleanStages(wfReq.stages, roleIds)
+          if (cleaned.ok !== true) return { ok: false, error: cleaned.error }
+          wfDone = { topology: typeof wfReq.topology === 'string' ? wfReq.topology.trim() : '', stages: cleaned.stages }
+          const patched = applyWorkflow(working.join('\n'), wfDone)
+          if (patched.ok !== true) return { ok: false, error: patched.error }
+          working = patched.text.split('\n')
+        }
         for (const roleId of Object.keys(roles)) {
           const r = roles[roleId]
           if (r === null || r === undefined || typeof r !== 'object') continue
@@ -9483,6 +9498,11 @@ function boot(ctx) {
           if (rm !== '' && found.model !== rm) return { ok: false, error: 'validation: model of role ' + roleId + ' inconsistent' }
           if (rfb !== undefined && String(found.fallback === null || found.fallback === undefined ? '' : found.fallback) !== rfb) return { ok: false, error: 'validation: fallback of role ' + roleId + ' inconsistent' }
           if (rpr !== undefined && normPrompt(found.prompt) !== normPrompt(rpr)) return { ok: false, error: 'validation: prompt of role ' + roleId + ' inconsistent' }
+        }
+        if (wfDone !== null) {
+          // The patch is a fixed point: applied again to what it wrote, it changes nothing (a stage it could not find would be added twice).
+          const again = applyWorkflow(newText, wfDone)
+          if (again.ok !== true || again.text !== newText) return { ok: false, error: 'validation: workflow inconsistent after the edit, write refused' }
         }
         const stamp = nowIso().replace(/[^0-9A-Za-z-]/g, '')
         const bakPath = path + '.bak-' + stamp
@@ -12583,6 +12603,26 @@ function boot(ctx) {
         try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
         sendJson(res, 200, await onboardingSuggest({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input }))
       } }), 'kybernos: route onboarding suggest')
+      // The person typed a work address: Kaby reads what is public about its domain (the home page, two searches through the person's
+      // own search engines) and asks the model once to fill the next steps in (onboarding-lookup.mjs). The screen shows it for the person
+      // to confirm; nothing is saved here. A personal mailbox answers `personal` without reading anything.
+      const onboardingReadPage = onboardingPageReader()
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/lookup', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // It reads the web and spends the person's model quota, so the signed session is needed too.
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const input = onboardingLookupInput(body)
+        if (input === null) return sendJson(res, 400, { ok: false, error: 'address expected' })
+        let selection = null
+        try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+        let web = null
+        try { web = ctx.get('web') } catch (e) { web = null }
+        const search = web !== null && web !== undefined && typeof web.search === 'function' ? (q) => web.search(q) : null
+        sendJson(res, 200, await onboardingLookup({ llm: ctx.get('llm'), selection, packs: domainPacks().packs, input, readPage: onboardingReadPage, search }))
+      } }), 'kybernos: route onboarding lookup')
       // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
       const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
       ctx.inject(['systemPrompt'], (scope) => {
@@ -13834,7 +13874,7 @@ function boot(ctx) {
         { id: 'browser-use', group: 'exp', label: 'Browser Use',
           registry: { id: 'browser-use', name: '@deepseek-ai/dsh-browser-use' },
           slot: 'browserUse', prefix: 'mcp__playwright-mcp__', toolCount: 24,
-          needs: 'Dedicated agent browser profile (~/.dsh/kybernos/browser-profile) guarded by kybernos-guard.',
+          needs: 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
           profileDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile'),
           drivers: [
             { id: 'browser-use-playwright', name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', label: 'Playwright MCP', def: true,
@@ -15015,7 +15055,7 @@ const kbFeedbackRetireLegacySkill = (dsh) => {
  *  a skill that carries scripts, examples and references beside its SKILL.md; `data-feed` carries the script that turns a CSV, an Excel sheet or an API's JSON into the file
  *  the Tables tool `records_import` writes. Seeded by seed-skills.mjs (SKILL.md) and seed-skill-files.mjs (the files next to it),
  *  which never overwrite what the user wrote or edited. */
-const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed', 'ai-team-creator']
+const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed', 'ai-team-creator', 'kaby-project']
 const kbSeedShippedSkills = () => {
   const sourceDir = joinPath(dirname(fileURLToPath(import.meta.url)), 'skills')
   const results = seedSkills({ home: dshHomeSync(), sourceDir, names: KB_SHIPPED_SKILLS })

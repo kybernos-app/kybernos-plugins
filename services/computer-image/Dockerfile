@@ -21,6 +21,33 @@
 # The volume is mounted at /data: the DSH profile (/data/dsh) and the agent's workspace (/data/work) are on it, so that a restart, a
 # cold start and a wake keep sessions, memory, skills and automations.
 ARG BASE=kybernos-computer-base:latest
+
+# A person's own WhatsApp number (server ADR 0082, decision of 2026-12-04) runs on their cloud computer: the server's `services/whatsapp-bridge`, at the commit pinned in
+# services/computer-image/whatsapp-bridge.pin.json, given as the build context `whatsapp-bridge` (made by fetch-whatsapp-bridge.sh, which checks the pinned tree):
+#   docker buildx build ... --build-context whatsapp-bridge=<folder> -f services/computer-image/Dockerfile .
+# Its code is the server repository's and one of its dependencies (libsignal) is GPL-3.0: it is never in this repository, only in the image. Without the context the stage
+# is empty and the image carries no bridge (the supervisor, whatsapp-own.mjs, then says so and stays idle; a link of the person's own number cannot run there).
+FROM scratch AS whatsapp-bridge
+
+FROM ${BASE} AS whatsapp-bridge-install
+USER root
+COPY services/computer-image/whatsapp-bridge.pin.json /tmp/whatsapp-bridge.pin.json
+# Exactly the bridge's lockfile, no development tree, no install script (its .npmrc says so too; legacy-peer-deps keeps the LGPL sharp binary out). A folder made from
+# another commit than the pin is refused.
+RUN --mount=type=bind,from=whatsapp-bridge,target=/src \
+    mkdir -p /opt/kybernos-whatsapp-bridge \
+    && if [ -f /src/package.json ]; then \
+      want=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/whatsapp-bridge.pin.json","utf8")).commit)') \
+      && got=$(cat /src/.kybernos-pin 2>/dev/null || true) \
+      && { [ "$got" = "$want" ] || { echo "the whatsapp-bridge context is $got, the pin is $want: make it with fetch-whatsapp-bridge.sh"; exit 1; }; } \
+      && cp -a /src/package.json /src/package-lock.json /src/.npmrc /src/src /opt/kybernos-whatsapp-bridge/ \
+      && cd /opt/kybernos-whatsapp-bridge \
+      && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+      && test -f node_modules/@whiskeysockets/baileys/package.json \
+      && printf '%s\n' "$want" > PINNED_COMMIT \
+      && echo "whatsapp bridge $want installed"; \
+    else echo "no whatsapp-bridge context: the image carries no own-number WhatsApp bridge"; fi
+
 FROM ${BASE}
 
 USER root
@@ -62,8 +89,10 @@ RUN sed -i '/^\[\]$/d' /opt/dsh-seed/profiles/web/cordis.patch.yml && cat >> /op
 YAML
 
 COPY services/computer-image/entrypoint.sh /usr/local/bin/kybernos-computer-entrypoint
+# The own-number WhatsApp bridge (empty without the build context above), owned by root: the agent, which runs as `node`, can read it and cannot change it.
+COPY --from=whatsapp-bridge-install /opt/kybernos-whatsapp-bridge /opt/kybernos-whatsapp-bridge
 # post-claim.sh, pool-hold.sh, claimer.mjs, identity.mjs and computer-identity.mjs are the pool's (a computer made ahead of need and handed to a person later: see docs/dev/computers.md).
-COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/link-account.mjs /usr/local/lib/kybernos-computer/
+COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/link-account.mjs services/computer-image/whatsapp-own.mjs services/computer-image/loopback-listen.mjs /usr/local/lib/kybernos-computer/
 RUN chmod 0755 /usr/local/bin/kybernos-computer-entrypoint /usr/local/lib/kybernos-computer/egress.sh /usr/local/lib/kybernos-computer/render-profile.sh /usr/local/lib/kybernos-computer/post-claim.sh /usr/local/lib/kybernos-computer/pool-hold.sh
 ENTRYPOINT ["/usr/local/bin/kybernos-computer-entrypoint"]
 CMD []

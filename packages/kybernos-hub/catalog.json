@@ -429,6 +429,7 @@
         "fr": "Ce panneau, la garde de démarrage et le mode sans échec.",
         "en": "This panel, the boot guard and safe mode."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Le panneau qui liste les modules Kybernos pour les activer, les installer ou les mettre à jour, et les plugins d’autres auteurs. En coulisse, une garde repère les démarrages ratés.",
@@ -478,6 +479,7 @@
         "fr": "Lit les plugins faits par d’autres, vérifie que ce sont des données simples et laisse les pages utiliser ce qu’ils ajoutent.",
         "en": "Reads the plugins other people made, checks that they are plain data, and lets the pages use what they add."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Lit les plugins Kybernos installés avec le gestionnaire de Kybernos, vérifie que ce sont des données simples et alimente la page Plugins de la Suite. Un plugin refusé est écarté.",
@@ -822,6 +824,7 @@
         "fr": "Commandes / et actions de message, créées par chat.",
         "en": "Slash commands and message actions, created by chat."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Enregistre tes messages types comme commandes « / » dans la zone de saisie, ou comme boutons d’action sous les réponses de l’assistant, avec un formulaire si besoin.",
@@ -872,6 +875,7 @@
         "fr": "Un message ou une instruction d’un chat à un autre, à un nouveau ou à celui-ci : l’agent propose un formulaire en ligne, tu le modifies et tu l’envoies, avec la trace des envois et la carte reçue.",
         "en": "A message or an instruction from one chat to another, to a new one or to this one: the agent proposes an inline form, the person edits and sends it, with the sent trail and the received card."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Envoyer un message ou une instruction d’une session à une autre, à une nouvelle session ou à celle-ci. L’agent préremplit un formulaire en ligne : tu modifies, tu fermes ou tu envoies.",
@@ -917,6 +921,7 @@
         "fr": "Sessions qui se nomment et se classent seules.",
         "en": "Sessions that name and sort themselves."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Met de l’ordre dans tes conversations : une icône de catégorie devant chaque titre, la pastille « Memory » sous la zone de saisie et le bloc « Réglages Kybernos ».",
@@ -1048,6 +1053,7 @@
         "fr": "Relancer DSH sans couper l’agent qui travaille.",
         "en": "Restart DSH without cutting the working agent."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Permet à l’agent de redémarrer Kybernos lui-même (après un changement de plugin ou de réglage) sans perdre le travail : les sessions en cours reprennent toutes seules.",
@@ -1425,6 +1431,7 @@
         "fr": "Page À propos : version, compatibilité avec DSH, journal des mises à jour.",
         "en": "About page: version, DSH compatibility, update log."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "La page « À propos » : version de Kybernos, moteur installé, plage de versions testée, et un avis discret quand une mise à jour est disponible.",
@@ -1520,7 +1527,7 @@
       "palier": "core",
       "version": "0.1.0",
       "socle": false,
-      "defaut": "actif",
+      "defaut": null,
       "poids_ko": 776,
       "promesse": {
         "fr": "Decks écrits en direct dans la barre latérale.",
@@ -1723,6 +1730,7 @@
         "fr": "OpenCode, Gemini, Qwen et Hermes : les agents que la page Workers allume.",
         "en": "OpenCode, Gemini, Qwen and Hermes: the agents the Workers page turns on."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Les quatre petits connecteurs de workers qui permettent à ton agent principal de confier une tâche à OpenCode, Gemini, Qwen ou Hermes. Ils ne font rien tant que tu ne les allumes pas.",
@@ -1869,6 +1877,7 @@
         "fr": "Les liens d’une réponse deviennent de petites pastilles, une par phrase, qui ouvrent leurs sources.",
         "en": "Links in an answer become small chips, one per sentence, that open their sources."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Les liens d’un message deviennent une seule pastille de source en fin de phrase : le nom du site, une initiale colorée, et « +2 » s’il y a plusieurs sources. Elles ne bougent plus.",
@@ -2595,6 +2604,7 @@
         "fr": "Pour l’app Kybernos du téléphone seulement : exécute les commandes, la recherche et les outils dans l’app, là où un téléphone ne peut pas lancer de programmes. Laisse-le éteint sur un ordinateur.",
         "en": "For the Kybernos phone app only: runs shell commands, search and tools inside the app, where a phone cannot launch programs. Leave it off on a computer."
       },
+      "technique": true,
       "aide": {
         "what": {
           "fr": "Un téléphone ne peut pas lancer de programmes. Ce module fait tourner dans l’app les commandes, la recherche et les outils, pour que l’agent travaille sur le téléphone.",
@@ -2724,13 +2734,13 @@
       "glyphe": "kyber",
       "famille": "base",
       "palier": "core",
-      "version": "0.1.0",
+      "version": "0.5.1",
       "socle": false,
       "defaut": "actif",
       "poids_ko": 12,
       "promesse": {
-        "fr": "Kaby, ton assistant : une vraie conversation DSH avec la mémoire de ton compte, Telegram connecté d'un geste par QR code ou lien, et l'ordinateur cloud sur lequel il travaille.",
-        "en": "Kaby, your assistant: a real DSH chat with your account's memory, Telegram connected in one move by QR code or link, and the cloud computer it works on."
+        "fr": "Kaby, ton assistant : la mémoire de ton compte, Telegram relié par QR code, ton bot Telegram et ton WhatsApp auxquels répond cet ordinateur, et l'ordinateur cloud où il travaille.",
+        "en": "Kaby, your assistant: your account's memory, Telegram linked by QR code, your own Telegram bot and WhatsApp answered by this computer, and the cloud computer it works on."
       },
       "aide": {
         "what": {
@@ -3376,13 +3386,13 @@
       "glyphe": "lock",
       "famille": "base",
       "palier": "core",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "socle": false,
       "defaut": null,
       "poids_ko": 30,
       "promesse": {
-        "fr": "Garde tes identifiants, clés d’API et cartes chiffrés sur cet ordinateur, sans jamais les montrer à l’assistant.",
-        "en": "Keeps your logins, API keys and cards sealed on this computer, and never shows them to the assistant."
+        "fr": "Garde tes identifiants, clés d’API et cartes chiffrés sur cet ordinateur, sans jamais les montrer à l’assistant. Se connecte à sa place dans un navigateur à part.",
+        "en": "Keeps your logins, API keys and cards sealed on this computer, and never shows them to the assistant. Signs in for it in a browser of its own."
       },
       "aide": {
         "what": {
@@ -3391,26 +3401,30 @@
         },
         "steps": [
           {
-            "fr": "Le coffre se crée sur cet ordinateur, avec une clé qui n’en sort pas. Garde le kit de récupération : sans la clé, il ne se rouvre pas.",
-            "en": "The vault is created on this computer with a key that never leaves it. Keep the recovery kit: without the key it cannot be reopened."
+            "fr": "Ouvre Réglages › Coffre. Il se crée sur cet ordinateur : garde le kit de secours, sans la clé il ne se rouvre pas.",
+            "en": "Open Settings › Vault. It is created on this computer: keep the recovery kit, without the key it cannot be reopened."
           },
           {
-            "fr": "Ajoute un identifiant, une clé d’API ou une carte. Le code de sécurité d’une carte n’est jamais enregistré.",
-            "en": "Add a login, an API key or a card. A card’s security code is never saved."
+            "fr": "Ajoute un identifiant, une clé d’API, un secret ou une carte. Chaque usage est noté dans Activité, jamais la valeur.",
+            "en": "Add a login, an API key, a secret or a card. Every use is noted under Activity, never the value."
           },
           {
-            "fr": "Chaque usage est noté dans le journal : quoi, pour quelle tâche, et jamais la valeur.",
-            "en": "Every use is noted in the journal: what, for which task, and never the value."
+            "fr": "Pour se connecter à ta place, l’assistant a son navigateur : le coffre tape le mot de passe sans qu’il le voie.",
+            "en": "To sign in for you, the assistant has a browser of its own: the vault types the password and it never sees it."
+          },
+          {
+            "fr": "Pour payer, un panneau près de la conversation te montre le montant : tu approuves là, et le coffre remplit la carte.",
+            "en": "To pay, a panel beside the chat shows the amount: you approve there, and the vault fills in the card."
           }
         ],
         "where": {
-          "fr": "Pas encore d’écran : cette version ne contient que le cœur du coffre.",
-          "en": "No screen yet: this version holds only the core of the vault.",
-          "page": false
+          "fr": "Réglages › Coffre",
+          "en": "Settings › Vault",
+          "page": true
         },
         "good": {
-          "fr": "Il n’y a aucune copie du coffre ni de sa clé sur un serveur Kybernos : si tu perds la clé et le kit, le contenu est perdu.",
-          "en": "There is no copy of the vault or its key on a Kybernos server: if you lose the key and the kit, the content is lost."
+          "fr": "Aucune copie du coffre chez Kybernos. « Envoyé » n’est pas « payé » ; ta banque n’impose ni montant ni boutique ; on approuve sur l’ordinateur seulement.",
+          "en": "No copy of the vault at Kybernos. “Sent” is not “paid”; your bank enforces no amount or shop; you only approve on the computer."
         }
       }
     },

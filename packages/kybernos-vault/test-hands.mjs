@@ -54,6 +54,7 @@ console.log('the server and its profiles')
   ok('an unknown profile serves nothing', (await handle({ id: 1, op: 'list' }, 'root')).error.code === 'bad_profile')
   ok('a change of the card secret moves its version through Hands', await (async () => { const c = await owner.client.call('add', { kind: 'card', name: 'Card', secret: { holder: 'A', number: '4242424242424242', expiry: '08/29' } }); await owner.client.call('update', { id: c.id, secret: { holder: 'A', number: '5555555555554444', expiry: '09/30' } }); return (await owner.client.call('version', { id: c.id })).version === 2 })())
   ok('errors are sentences with a code, never a value', (await code(owner.client.call('add', { kind: 'login', name: 'x', origin: 'example.com', secret: { username: 'u', password: SECRET, note: 'n' } }))) === 'bad_secret')
+  ok('the data operations are in the owner profile only (they answer bad_params to an empty request, never not_allowed to the owner)', await (async () => { const codes = []; for (const op of ['totp', 'importCsv', 'icon', 'iconGet']) codes.push(await code(owner.client.call(op, {})), await code(agent.client.call(op, {}))); return codes.every((c, i) => c === (i % 2 === 0 ? 'bad_params' : 'not_allowed')) })())
   owner.close(); agent.close()
   rmSync(dir, { recursive: true, force: true })
 }

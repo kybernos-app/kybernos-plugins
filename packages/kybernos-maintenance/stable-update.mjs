@@ -24,7 +24,18 @@ const defauts = {
   git: (dir, args) => new Promise((resolu, rejete) => { execFile('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 10000, maxBuffer: 1 << 20 }, (e, sortie) => (e ? rejete(e) : resolu(sortie))) }),
   vivant: (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e !== null && e.code === 'EPERM' } },
   maintenant: () => Date.now(),
-  lancer: (cmd, args, opts) => { spawn(cmd, args, opts).unref() }
+  lancer: (cmd, args, opts) => { spawn(cmd, args, opts).unref() },
+  // The chats running now, asked the way stable.mjs asks (THIS version's dsh-relance.mjs): their titles, or null when it cannot tell.
+  actifs: (racine, port) => new Promise((resolu) => {
+    execFile(process.execPath, [join(racine, 'scripts', 'dsh-relance.mjs'), 'actives', '--json', '--port', String(port)], { encoding: 'utf8', timeout: 15000, maxBuffer: 1 << 20 }, (e, sortie) => {
+      if (e) { resolu(null); return }
+      try {
+        const j = JSON.parse(sortie)
+        const rows = [j.current, ...(Array.isArray(j.others) ? j.others : [])].filter((r) => r !== null && r !== undefined)
+        resolu(rows.map((r) => (r !== null && typeof r === 'object' && typeof r.title === 'string' ? r.title : '')))
+      } catch (x) { resolu(null) }
+    })
+  })
 }
 const avec = (d) => ({ ...defauts, ...(d || {}) })
 
@@ -71,7 +82,8 @@ const ecrireRun = (root, objet) => {
 /**
  * Starts the promote. The « running » file is written first (the page's first look already sees it), then the runner is launched detached with fixed arguments:
  * this plugin's runner, the root, THIS version's `stable.mjs`, the port of the page.
- * @returns {Promise<{ ok: true, startedAt: number, from: string, to: string } | { ok: false, error: 'not-promoted' | 'up-to-date' | 'already-running' | 'launch-failed' }>}
+ * A chat that is running refuses it HERE, before anything starts, so the page says so at once and names the chats (stable.mjs would refuse too, seconds later, with a count only).
+ * @returns {Promise<{ ok: true, startedAt: number, from: string, to: string } | { ok: false, error: 'not-promoted' | 'up-to-date' | 'already-running' | 'busy' | 'busy-unknown' | 'launch-failed', chats?: string[], count?: number }>}
  */
 export async function demarrerMiseAJour ({ root, racine, port }, dep) {
   const d = avec(dep)
@@ -80,6 +92,9 @@ export async function demarrerMiseAJour ({ root, racine, port }, dep) {
   const avant = dernierRun(root, dep)
   if (avant !== null && avant.state === 'running') return { ok: false, error: 'already-running' }
   if (copie.retard < 1) return { ok: false, error: 'up-to-date' }
+  const chats = await d.actifs(racine, port)
+  if (!Array.isArray(chats)) return { ok: false, error: 'busy-unknown' }
+  if (chats.length > 0) return { ok: false, error: 'busy', chats: chats.slice(0, 3).map((t) => String(t).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60)), count: chats.length }
   const startedAt = d.maintenant()
   try {
     ecrireRun(root, { state: 'running', pid: null, startedAt, from: copie.courant, to: copie.dev })
@@ -105,6 +120,6 @@ export async function traiterStable ({ method, origin, corps, root, racine, port
   if (corps === null || typeof corps !== 'object' || corps.confirm !== true) return { status: 400, body: { ok: false, error: 'confirmation-required' } }
   const r = await demarrerMiseAJour({ root, racine, port }, dep)
   if (r.ok === true) return { status: 202, body: { ok: true, startedAt: r.startedAt, from: r.from, to: r.to } }
-  return { status: r.error === 'launch-failed' ? 500 : 409, body: { ok: false, error: r.error } }
+  return { status: r.error === 'launch-failed' ? 500 : 409, body: { ok: false, error: r.error, ...(Array.isArray(r.chats) ? { chats: r.chats, count: r.count } : {}) } }
 }
 
