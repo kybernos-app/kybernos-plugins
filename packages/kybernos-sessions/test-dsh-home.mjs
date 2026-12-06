@@ -175,8 +175,9 @@ try {
   mod.apply(ctx)
   const viaApply = reponse()
   await registered['/kybernos-sessions/settings'](requete('GET', '/kybernos-sessions/settings'), viaApply)
-  assert.equal(viaApply.corps.reglages.brain, 'new/brain')
-  ok('apply() mounts the routes on $DSH_HOME')
+  assert.equal(viaApply.corps.reglages.brain, '', 'a hand-picked Study model goes back to Automatic (Kaby\'s model) at start, 2026-12-07')
+  assert.equal(JSON.parse(readFileSync(join(iso.dshHome, 'kybernos', 'settings.json'), 'utf8')).brainBefore, 'new/brain', 'the old pick is kept beside it')
+  ok('apply() mounts the routes on $DSH_HOME, and moves a hand-picked Study model back to Kaby\'s model in THAT settings file')
 
   iso.assertDecoyUntouched('the sessions bundle')
   ok('nothing was read or written under <HOME>/.dsh (canaries and listing unchanged)')
@@ -194,7 +195,7 @@ try {
   mod.apply(ctx2)
   const viaApply2 = reponse()
   await registered2['/kybernos-sessions/settings'](requete('GET', '/kybernos-sessions/settings'), viaApply2)
-  assert.equal(viaApply2.corps.reglages.brain, 'decoy/brain')
+  assert.equal(viaApply2.corps.reglages.brain, '', 'the decoy home is the default one here: its hand-picked Study model is moved to Kaby\'s model too')
   ok('with DSH_HOME unset, the Study model, settings and routes still use <HOME>/.dsh')
 
   console.log('\n' + pass + ' verifications OK')

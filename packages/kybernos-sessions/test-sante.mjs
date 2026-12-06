@@ -30,7 +30,7 @@ globalThis.CustomEvent = class { constructor (type) { this.type = type } }
 globalThis.document = { createElement: () => ({ style: {} }), head: { append() {} }, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }
 new Function('window', SOURCE)(win)
 const mod = definition.factory((spec) => { if (spec === 'react') return React; throw new Error('unexpected require ' + spec) })
-const { santeVue, santeCause, suivreSante, etudeVue, choixCorrespondants } = mod.__test
+const { santeVue, santeCause, suivreSante } = mod.__test
 
 console.log('the view')
 const verdict = (over) => ({ actif: true, total: 5, tousEnEchec: false, verifieA: '2026-10-05T09:00:00Z', alertes: [{ cle: 'groq/llama-3.1-8b', route: 'groq', modele: 'llama-3.1-8b', code: 'AUTH' }], ...over })
@@ -116,41 +116,8 @@ console.log('who is watching: the Study model IN FORCE, not the raw setting')
   probe.reglages = { reglages: { brain: 'groq/llama-3.1-8b' } }
 }
 
-console.log('the Study model search')
-{
-  const items = [{ value: '', label: 'Automatic — kybernos/auto' }, { value: 'gmicloud/Kimi-K3', label: 'Kimi-K3', group: 'gmicloud' }, { value: 'nvidia/Kimi-K3', label: 'Kimi-K3', group: 'nvidia' }, { value: 'openai/gpt-5.5', label: 'gpt-5.5', group: 'openai' }, { value: 'none', label: 'None' }]
-  const ids = (q) => choixCorrespondants(items, q).map((it) => it.value).join(' ')
-  check('an empty search keeps every choice, in order', choixCorrespondants(items, '') === items && choixCorrespondants(items, '  ') === items)
-  check('the search reads the name, the route and the value, in any case', ids('KIMI') === 'gmicloud/Kimi-K3 nvidia/Kimi-K3' && ids('nvidia') === 'nvidia/Kimi-K3' && ids('gpt') === 'openai/gpt-5.5')
-  check('every word typed must match, in any order, and nothing matching shows nothing', ids('kimi gmicloud') === 'gmicloud/Kimi-K3' && ids('gmicloud kimi') === 'gmicloud/Kimi-K3' && ids('zzz') === '')
-  check('Automatic and None are choices like the others (found by their words)', ids('automatic') === '' && ids('none') === 'none')
-  const SRC = SOURCE
-  check('the choice is a button that opens a searchable listbox, not a native select', /h\(ChoixRecherche, \{/.test(SRC) && /type: 'search', placeholder: props\.recherche/.test(SRC) && !/h\('select'/.test(SRC))
-}
-
-console.log('the Study model row')
-{
-  const MODELES = [{ cle: 'groq/llama-3.1-8b', route: 'groq', id: 'llama-3.1-8b' }]
-  const auto = etudeVue({ brain: '' }, { mode: 'auto', cle: 'kybernos/auto', auto: 'kybernos/auto', raison: 'cloud' }, MODELES)
-  check('Automatic: the select reads « Automatic — <model> » and stays on the empty value', auto.valeur === '' && auto.libelleAuto === 'Automatic — kybernos/auto' && auto.mode === 'auto', auto)
-  check('...and the row says which model it uses', /kybernos\/auto/.test(auto.description), auto.description)
-  const rien = etudeVue({ brain: '' }, { mode: 'aucun', cle: '', auto: '' }, MODELES)
-  check('Automatic with nothing connected says so, and that nothing is watched', /no model is connected yet/.test(rien.libelleAuto) && /nothing is watched/i.test(rien.description) && rien.mode === 'auto', rien)
-  const pas = etudeVue({ brain: 'none' }, { mode: 'none', cle: '', auto: 'kybernos/auto' }, MODELES)
-  check('None: the value is « none », the label of Automatic still names what it would use, nothing is sent', pas.valeur === 'none' && pas.mode === 'none' && pas.libelleAuto === 'Automatic — kybernos/auto' && /nothing is sent/i.test(pas.description), pas)
-  const pick = etudeVue({ brain: 'groq/llama-3.1-8b' }, { mode: 'choisi', cle: 'groq/llama-3.1-8b', auto: 'kybernos/auto' }, MODELES)
-  check('a pick that is still configured: shown as it is', pick.valeur === 'groq/llama-3.1-8b' && pick.introuvable === false && pick.mode === 'choisi', pick)
-  const parti = etudeVue({ brain: 'old/gone' }, { mode: 'choisi', cle: 'old/gone', auto: '' }, MODELES)
-  check('a pick that is no longer configured stays visible, flagged (the screen must not lie about the file)', parti.introuvable === true && parti.valeur === 'old/gone', parti)
-  check('...but an unreadable model list claims nothing', etudeVue({ brain: 'old/gone' }, { mode: 'choisi', cle: 'old/gone' }, null).introuvable === false && etudeVue({ brain: 'old/gone' }, { mode: 'choisi', cle: 'old/gone' }, undefined).introuvable === false)
-  const vieux = etudeVue({ brain: '' }, undefined, MODELES)
-  check('an older host that sends no Study model in force: the row still reads as Automatic, without inventing a model', vieux.mode === 'auto' && vieux.libelleAuto === 'Automatic' && vieux.valeur === '', vieux)
-  const tous = [auto, rien, pas, pick, parti, vieux]
-  check('no row mentions the retired « Decision Brain », the evaluation API or a probability', tous.every((v) => !/decision brain|evaluation|\/v1\/|probabilit/i.test(v.description + v.libelleAuto)), tous.map((v) => v.description))
-  check('the row says what leaves the machine: a title only when the word rules cannot place it, and nothing for a local model', [auto, pick].every((v) => /word rules/i.test(v.description) && /local model/i.test(v.description)), [auto.description, pick.description])
-  check('no jargon a person cannot act on: no « closed questions », « brain » or « evaluation »', tous.every((v) => !/closed question|brain|evaluation/i.test(v.description + v.libelleAuto)), tous.map((v) => v.description))
-  check('plain English, no French word', tous.every((v) => !/\b(le|la|les|des|une?|pour|avec|aucun)\b|[éèêàùç]/i.test(v.description + v.libelleAuto)), tous.map((v) => v.description))
-}
+console.log('the Study model has no row any more (2026-12-07: Kaby\'s model is used)')
+check('no Study model row, no model search on Kybernos Settings', !/data-kbr': 'brain'|ChoixRecherche|Modèle d’étude', 'Study model'/.test(SOURCE))
 
 console.log('hide for one hour')
 events.length = 0

@@ -596,21 +596,13 @@ because the editor keeps the dragged index in React state (events fired in one t
 action on a reply, since a sandbox has no assistant reply; do it on a real conversation, read-only: the action inserts its text in the
 composer (delivery « insert ») and sends nothing.
 
-## The Study model: `scripts/check-study-model-live.mjs`
+## The Study model
 
-```bash
-source scripts/sandbox/env.sh && node scripts/check-study-model-live.mjs [--shots /tmp/shots]
-```
-
-Kybernos Settings has ONE brain row, the Study model (« Decision Brain » is gone): Automatic — <model> (the empty setting, the
-default), « Choose another… » and None. The check refuses `:3080`, picks each state in the page, reads what the host kept and
-what the decision route does (None: nothing is sent to any model, the word rules still pick the icon), and puts the sandbox back on
-Automatic. It calls no model. The closed question itself is played by `packages/kybernos-sessions/test-decision-llm.mjs` (a stub
-`llm`); to see it through DSH's real `llm` service in a sandbox, point the sandbox's `ollama-local` route (its own
-`cordis.patch.yml`, hot-reloaded) at a local fake OpenAI-compatible server and put `OLLAMA_LOCAL_API_KEY=ollama` in the sandbox's
-`$DSH_HOME/.env` (read at launch: restart the sandbox). Trap: a plugin's host half sees a service with `ctx.get` only when it
-declared it; the sessions bundle reads `credentials` from `ctx.root` (until it did, every provider looked connected, and the Cloud
-was picked on a sandbox with no account).
+Kybernos Settings has no Study model row any more (2026-12-07): the checks, the memory tidy-up and the closed questions use Kaby's
+model (the core's `agentDefaultModel`), and a model picked by hand earlier is moved back to Automatic at start (`brainBefore` keeps
+it). Its live check was retired with the row. The closed question is played by `packages/kybernos-sessions/test-decision-llm.mjs`
+(a stub `llm`). Trap kept: a plugin's host half sees a service with `ctx.get` only when it declared it; the sessions bundle reads
+`credentials` and `agentDefaultModel` from `ctx.root`.
 
 ## The run, the ring and the test marks: `scripts/check-language-run-live.mjs`
 

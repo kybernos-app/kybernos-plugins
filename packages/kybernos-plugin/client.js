@@ -923,7 +923,6 @@ const kbGroupNext = (state) => {
 const KB_SS_MODE = 'light dark system'
 const KB_SS_INDEX = [
   ['general', 'Behaviour', 'Name each chat when it ends', 'On: when a work session ends, the chat gets a short title that says what was done, and an icon that fits.', 'yes no', 'titre automatique renommer nommer conversation chat icone rename titulo'],
-  ['general', 'Behaviour', 'Study model', 'Your pick. It checks that your models still answer, helps tidy your memory, and decides which AI agent team and which chat icon fit.', '', 'modele etude memoire titre ranger'],
   ['general', '', 'Permission', 'Choose the default permission mode for new sessions', 'full access', 'autorisation droits acces complet securite confirmer sandbox permisos'],
   ['general', '', 'Language', 'Manage languages and translations here', '', 'langue idioma traduction francais espanol interface'],
   ['general', '', 'Appearance', '', KB_SS_MODE, 'mode sombre mode clair nuit jour systeme apparence modo oscuro', 'mode'],
@@ -1063,7 +1062,6 @@ const KB_SS_FR = {
   'my account|Kybernos chats': ['Chats Kybernos', 'Envoie le titre et la date de tes chats Kybernos (jamais ce qui s’y dit) à ton compte Kybernos, pour qu’ils apparaissent dans la liste « Conversations DSH » de l’app web. Rien ne part avant que tu confirmes.'],
   'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
-  'general|Study model': ['Modèle d’étude', ''],
   'general|Language': ['Language', 'Gérer les langues et les traductions ici'],
   'theme|Appearance': ['Apparence', 'Choisis le mode clair ou sombre, puis un thème prêt à l’emploi.'],
   'theme|Theme': ['Thème', 'Un thème règle les couleurs ; il peut aussi retenir la police, les coins et les icônes du menu.'],

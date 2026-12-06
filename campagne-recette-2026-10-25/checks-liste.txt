@@ -84,7 +84,6 @@ check-skills-source-keys-live.mjs
 check-skills-team-live.mjs
 check-slash-live.mjs
 check-slides-live.mjs
-check-study-model-live.mjs
 check-suggested-live.mjs
 check-suggested-pages-live.mjs
 check-summary-live.mjs
