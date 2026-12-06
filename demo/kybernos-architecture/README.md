@@ -1,7 +1,41 @@
-# Kybernos — the platform story
+# Kybernos — the platform story (v3)
 
 One self-contained page (one file, one language, no network) that tells how the bricks of Kybernos fit together, and how far
 each one is from built. Open `index.html` (double-click). Nothing to install, nothing to run.
+
+## What changed in v3 (read on 2026-12-06)
+
+v3 redraws the first frame around the owner's own words. **Kybernos Core** (open source) holds five layers, from top to bottom:
+
+- **Brain**: Kybernos models (cloud, or your own key), workers, local models.
+- **Assets**: Phone (a number, calls, an optional face), **E-mail** (a `name@kaby.app` address, new brick), Kybernos Connect (messengers and AI tools); the connected apps, MCP servers and remote control sit beside them.
+- **Agent teams**: they use the assets; skills, automations and the customer agent belong here.
+- **Kaby**: manages, and keeps what is yours (Documents, Vault, Themes).
+- **Agentic apps**: the **CRM** (new brick, taken out of the Agent teams sheet) and the **custom apps** Kaby builds (was "Apps builder"). They run on this computer, or Publish puts them on a cloud computer.
+
+The **Kybernos Server** manages the models, the skills base (the former "Team skills" brick), the phone **Numbers** that are ordered and the
+**Addresses** (e-mail names at kaby.app) (two new bricks). The numbers and the addresses were read in the server's `dev` (493f8eff) on 2026-12-06: the code
+exists and was tested against stand-ins, nothing ran live, and the app has no page for them yet, so both are "partly built".
+"Voice" is now "Phone" (same plugin, same sheet), "Connect (local)" is now "Kybernos Connect". The story has twelve steps (a "brain", an "assets" and an
+"agentic apps" step replace "Plugins that link out", "Plugins that do the work" and "What is yours"). Choices made for what the owner did not name: skills and
+automations sit with the Agent teams, Documents, Vault and Themes with Kaby, the customer agent with the Agent teams, and the connected apps, MCP servers and
+remote control with the assets. The groups kept their ids where a test names them (`work` is now the Agent teams row).
+
+## What changed in v2 (read on 2026-12-06)
+
+The first reading was of 2026-11-23. v2 adds what was built since, and keeps what was not re-read as it was.
+
+- **Agent teams** become AI Agent Teams: roles with their own instructions, voice, calls, face and model, several workflows, a CRM of the
+  conversations filed by agent, Kaby as the default agent with the same sheet as any agent. The spokesperson and the widget are drawn
+  but shown as coming; the list, the team pages and the phone layout do not yet match the mock-up in every detail.
+- **Voice** has two modes (by stages, or a full speech agent per call) and an optional Kybernos face; both were built against stand-ins.
+- **Kaby** carries an Instructions page and connections on this computer (its own Telegram bot and WhatsApp), and its files are kept in **Documents**.
+- Three new bricks in "Plugins that do the work": **Documents** (a tree of folders, add, move, rename, trash, search), **Vault** (lots 1 to 5 of 6)
+  and **Themes** (twelve themes, one concept).
+- The desktop sheet tells of the one-button update and of the promoted copy; the cloud computer sheet tells that a computer sleeps or stays always on.
+- Two new story steps ("Agents with roles, a voice and a face", "What is yours: files, secrets, look"); the test allows up to twelve steps.
+- Not re-read: the server's admin side and the claims proved by `evidence` on the server keep the commit `RAW.serverRef` names. The credit wording is gone from the account page (budgets, not credits).
+- The previous page is kept outside the repository: `~/kybernos-archive/architecture-v1/index.html`; `git log` on this folder has it too.
 
 ## The story it tells
 
@@ -32,7 +66,7 @@ Purple on a brick means "a Kybernos install" (a cloud computer, or your own as a
 
 | Control | What it does |
 |---|---|
-| **Tell the story** | nine steps, one per idea; each lights its bricks and links and dims the rest (`←` `→`, `Esc` closes) |
+| **Tell the story** | twelve steps, one per idea; each lights its bricks and links and dims the rest (`←` `→`, `Esc` closes) |
 | Hover a brick or a link | a tooltip, and the bricks it links to stay lit |
 | Click a brick, a link or a frame | its sheet: what it is, what is inside, what crosses it, its limits, where it is set, its source |
 | **Where** chips, or the eye on a frame | hide or show a frame; the others close up (Shift-click: only this one) |
@@ -108,5 +142,6 @@ bricks too (every brick and planned item it names exists, every horizon is valid
 
 It is a reading of this repository's documents and code, and of the server repository's `origin/dev`, not a measure of a running
 system. The admin side in particular is read from the server's routes and documents; no running console was opened. It was last looked at
-in a browser on 2026-11-23 (wide and phone widths, light and dark, with and without the private overlay). No media, no font, no network: the logo is drawn in the file from the
+in a browser on 2026-11-23 (wide and phone widths, light and dark, with and without the private overlay); v2 and v3 were looked at on 2026-12-06 at
+1400 px in dark mode and at 375 px (the list of bricks), not in light mode and not with the private overlay. No media, no font, no network: the logo is drawn in the file from the
 brand mark's own shapes (repo rule 4).
