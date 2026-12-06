@@ -234,6 +234,16 @@ window.__ModuleLoader__.load({
           const drag = useRef(null)
           const toastTimer = useRef(null)
           const live = useRef({})
+          // The page's own width (not the window's: the app's sidebar takes a part of it) decides whether the preview is a column or a sheet over the list.
+          const pageRef = useRef(null)
+          const [narrow, setNarrow] = useState(false)
+          useEffect(() => {
+            const el = pageRef.current
+            if (!el || typeof ResizeObserver !== 'function') return undefined
+            const ro = new ResizeObserver((es) => { try { setNarrow(es[0].contentRect.width <= 960) } catch (e) { /* no layout */ } })
+            ro.observe(el)
+            return () => { try { ro.disconnect() } catch (e) { /* gone */ } }
+          }, [])
           live.current = { cwd, busy, data }
 
           const refresh = useCallback(async () => {
@@ -525,7 +535,7 @@ window.__ModuleLoader__.load({
             ? h('a', { key: i, role: 'menuitem', className: 'kbdoc-mi', href: it.href, download: it.download, target: it.download ? undefined : '_blank', rel: 'noopener noreferrer', onClick: () => setMenu(null) }, h(Icon, { d: it.icon, size: 15 }), h('span', null, it.label))
             : h('button', { key: i, type: 'button', role: 'menuitem', className: 'kbdoc-mi' + (it.danger ? ' danger' : ''), disabled: it.disabled, onClick: () => { setMenu(null); it.fn() } }, h(Icon, { d: it.icon, size: 15 }), h('span', null, it.label))))))
           const hintBox = dragging === null ? null : h('div', { className: 'kbdoc-dhint', role: 'status' }, dragging.label)
-          const shell = (children) => h('div', { className: 'kbdoc' + (dragging !== null ? ' dnd' : '') + (filesOver ? ' files-over' : ''), 'data-kb': 'documents-page' }, h('style', { 'data-plugin': '@local/kybernos-documents' }, CSS), title, children, dlg !== null ? dlg.node : null, popBox, toastBox, hintBox)
+          const shell = (children) => h('div', { ref: pageRef, className: 'kbdoc' + (dragging !== null ? ' dnd' : '') + (filesOver ? ' files-over' : ''), 'data-kb': 'documents-page' }, h('style', { 'data-plugin': '@local/kybernos-documents' }, CSS), title, children, dlg !== null ? dlg.node : null, popBox, toastBox, hintBox)
 
           if (data === null) {
             return shell(error !== '' ? h('div', { className: 'kbdoc-banner', role: 'alert' }, error) : h('p', { className: 'kbdoc-muted' }, kt('Chargement…', 'Loading…')))
@@ -621,7 +631,7 @@ window.__ModuleLoader__.load({
           const sideFoot = h('p', { className: 'kbdoc-muted kbdoc-small kbdoc-sidefoot' }, h(Icon, { d: ICON.chat, size: 13 }), kt('Dépose un fichier ici : Kaby le range. Tu peux aussi tout faire toi-même.', 'Drop a file here: Kaby files it. You can also do everything yourself.'))
           return shell(h(React.Fragment, null,
             error !== '' ? h('div', { key: 'err', className: 'kbdoc-banner', role: 'alert' }, error) : null,
-            h('div', { key: 'split', className: 'kbdoc-split' },
+            h('div', { key: 'split', className: 'kbdoc-split' + (peek !== null ? ' has-peek' : '') + (narrow ? ' narrow' : '') },
               h('nav', { className: 'kbdoc-side', 'aria-label': kt('Dossiers', 'Folders') },
                 h('label', { className: 'kbdoc-search' }, h(Icon, { d: ICON.search, size: 14 }), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kt('Rechercher (noms et contenu)', 'Search (names and contents)'), 'aria-label': kt('Rechercher dans les noms et le contenu', 'Search names and contents') })),
                 h('button', { type: 'button', className: 'kbdoc-tn' + (cwd === '' && !searching ? ' on' : ''), onClick: () => go('') }, h('span', { className: 'kbdoc-tw' }), h(Icon, { d: ICON.clock, size: 15 }), h('span', { className: 'kbdoc-nm' }, kt('Récents', 'Recent'))),
@@ -685,7 +695,7 @@ window.__ModuleLoader__.load({
         .kbdoc-blankbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
         .kbdoc-veilfiles{position:fixed;inset:0;display:grid;place-items:center;background:var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-weight:600;z-index:30;pointer-events:none}
         .kbdoc-split{position:relative;display:grid;grid-template-columns:240px 1fr;gap:0;flex:1 1 auto;min-height:0;border:0.5px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden}
-        .kbdoc-side{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--dsw-alias-bg-layer-1);border-right:0.5px solid var(--dsw-alias-border-l2);overflow:auto;min-height:0}
+        .kbdoc-side{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--dsw-alias-bg-layer-1);border-right:0.5px solid var(--dsw-alias-border-l2);overflow-x:hidden;overflow-y:auto;min-height:0}
         .kbdoc-sidefoot{display:flex;gap:6px;margin-top:auto}
         .kbdoc-kb{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:9px 10px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);cursor:pointer;font-size:12px;color:var(--dsw-alias-label-secondary)}
         .kbdoc-kb input{margin-top:2px;accent-color:var(--dsw-alias-brand-primary)}.kbdoc-kb span{display:flex;flex-direction:column;gap:2px;min-width:0}.kbdoc-kb strong{color:var(--dsw-alias-label-primary);font-weight:600}.kbdoc-kb small{font-size:11px;color:var(--dsw-alias-label-tertiary)}
@@ -752,9 +762,14 @@ window.__ModuleLoader__.load({
         .kbdoc-ib:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
         .kbdoc-ib.on{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}
         .kbdoc-ib.fav{color:var(--dsw-alias-state-warn-primary)}.kbdoc-ib.fav svg path{fill:currentColor}
-        .kbdoc-peek{position:absolute;top:0;right:0;bottom:0;width:340px;max-width:100%;background:var(--dsw-alias-bg-base);border-left:0.5px solid var(--dsw-alias-border-l2);box-shadow:-12px 0 32px -16px var(--dsw-alias-bg-mask-2);padding:12px 16px;overflow:auto;z-index:6}
+        .kbdoc-peek{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--dsw-alias-bg-base);border-left:0.5px solid var(--dsw-alias-border-l2);padding:12px 16px 0;overflow:auto}
+        .kbdoc-split.has-peek{grid-template-columns:220px minmax(0,1fr) 300px}
+        .kbdoc-pa{position:sticky;bottom:0;margin-top:auto;padding:12px 0 14px;background:var(--dsw-alias-bg-base)}
+        .kbdoc-split.has-peek.narrow{grid-template-columns:200px minmax(0,1fr)}
+        .narrow .kbdoc-peek{position:absolute;top:0;right:0;bottom:0;left:200px;z-index:6;border-left:none;box-shadow:-12px 0 32px -16px var(--dsw-alias-bg-mask-2)}
+        .narrow .kbdoc-pv{height:min(260px,34vh)}
         .kbdoc-ph{display:flex;align-items:center;gap:4px;margin-bottom:12px}.kbdoc-pt{flex:1;font-weight:600;word-break:break-word}
-        .kbdoc-pv{height:220px;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l2);display:grid;place-items:center;color:var(--dsw-alias-label-tertiary);margin-bottom:14px}
+        .kbdoc-pv{flex:none;height:min(220px,26vh);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l2);display:grid;place-items:center;color:var(--dsw-alias-label-tertiary);margin-bottom:14px}
         .kbdoc-pv .kbdoc-img{object-fit:contain}
         .kbdoc-kv{display:grid;grid-template-columns:88px 1fr;gap:6px 8px;font-size:13px;margin:0 0 16px}.kbdoc-kv dt{color:var(--dsw-alias-label-tertiary)}.kbdoc-kv dd{margin:0;word-break:break-word}
         .kbdoc-rd{display:flex;gap:6px;align-items:flex-start}.kbdoc-rd svg{flex:none;margin-top:2px}.kbdoc-rd.no{color:var(--dsw-alias-label-tertiary)}
@@ -799,7 +814,8 @@ window.__ModuleLoader__.load({
           .kbdoc-side{border-right:none;border-bottom:0.5px solid var(--dsw-alias-border-l2);max-height:40vh}
           .kbdoc-main{padding:0 12px 16px}
           .kbdoc-row,.kbdoc-row.head{grid-template-columns:1fr 68px}.kbdoc-row>.kbdoc-muted,.kbdoc-row.head>span:nth-child(n+2):not(:last-child){display:none}
-          .kbdoc-peek{width:100%}
+          .kbdoc-split.has-peek.narrow{grid-template-columns:1fr}
+          .narrow .kbdoc-peek{position:fixed;inset:0;left:0;z-index:60;box-shadow:none}
           .kbdoc-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
           .kbdoc-lbl{display:none}.kbdoc-btn.kbdoc-newf,.kbdoc-btn.kbdoc-sendbtn{padding:0 9px}
           .kbdoc-gr{display:none}
