@@ -1,6 +1,6 @@
 {
   "name": "@local/kybernos-kyber",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "license": "Apache-2.0",
   "description": "Kaby, your assistant: a real DSH chat with your account's memory, Telegram connected by QR code or link, and the cloud computer it works on.",
   "private": true,
