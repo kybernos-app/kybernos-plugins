@@ -28,13 +28,16 @@ The microphone is asked for **before** any of this (a refusal costs nothing). Th
 
 Authentication: the account bearer of the signed-in person (`Authorization: Bearer <account token>`), added by `kybernos-cloud`. A team's workspace is the active one.
 
-Request body (JSON, at most 8 KB):
+Request body (JSON, at most 16 KB on the call paths, 8 KB elsewhere):
 
 | Field | Type | Meaning |
 |---|---|---|
 | `language` | `"auto"` or a language code (`fr`, `en`, `pt-BR`…) | The call language of Settings › Calls. `auto` = the server decides (the person's profile language). |
 | `purpose` | `"call"` or `"test"` | `test` is the « Call me to test » button: the server may apply a shorter cap and a daily count. |
 | `name` | string, optional, ≤ 60 chars | The name to answer as, when the surface has one. |
+| `instructions` | string, optional, ≤ 6000 chars | The system prompt of this call, built by the host (role or Kaby instructions, call rules, and the `ask_agent` paragraph when `sessionId` is set). Used when the server opens a managed-agent session (`config_overrides.instructions`). Never logged. |
+| `introduction` | string, optional, ≤ 400 chars | The first sentence, in the call language. |
+| `sessionId` | string, optional (`session-…`) | The DSH session of this call, which `ask_agent` will run turns in. Not forwarded to the speech service. |
 
 Answer `201` (or `200`), JSON:
 
@@ -98,7 +101,7 @@ Written from the working prototype (`avatar-proto/fh.html`, 2026-12-05); the fie
 
 ## Who the agent is on this call (the system prompt) and what is NOT inherited
 
-Left alone the speech agent speaks with the prompt of the phone line it was made for (appointments). So the **host** builds, for each call, a system prompt and a first sentence (`call-persona.mjs`) and gives them to the page next to the session (`systemPrompt`, and `introduction` when the server named none). **The Kybernos server is not involved and sees none of it**: the page's request to the host names the role (`roleId`, `kyberId`) and the interface language, and the host forwards only `language`, `purpose`, `name`. A `system_prompt` in the server's answer is ignored.
+Left alone the speech agent speaks with the prompt of the phone line it was made for (appointments). So the **host** builds, for each call, a system prompt and a first sentence (`call-persona.mjs`) and gives them to the page next to the session (`systemPrompt`, and `introduction` when the server named none). **On the stream endpoint the Kybernos server does not see the prompt**: the page's request to the host names the role (`roleId`, `kyberId`) and the interface language, and the host answers the page with the prompt to send. On the managed-agent endpoint (below, `ask_agent`) the prompt must be set server-side, so the host forwards it as `instructions` / `introduction`. A `system_prompt` in the server's answer is ignored.
 
 | Source | Where | Used for |
 |---|---|---|
@@ -117,6 +120,39 @@ The text **does leave this computer**: it goes to the speech service the person 
 - the session's **thread**: the words of a full-agent call do not enter it.
 
 The panel says it on every full-agent call (« voice agent: follows the role's instructions, without its tools »), and Settings › Calls › Call mode says it in full.
+
+## Plan: the agent uses ITS tools and skills (a client tool, `ask_agent`)
+
+Status: **plan written 2026-12-06 from the Cartesia docs; the app side is built (next sections), the server delta and the Cartesia agent below are for the server owner.** Nothing here was run against Cartesia.
+
+**The idea.** The speech agent gets ONE client tool, `ask_agent(request)`. When the person asks for anything that needs a tool, a lookup, a file, a skill or an action, the agent says a short filler, calls it, Cartesia sends `client_tool_call` to the page, the page asks the host, the host runs the request as a **real turn of the call's own DSH session** (the same model, tools, skills and memory as in the chat, through the same `session/prompt` and the same speech feed the by-stages mode uses), and the page sends `client_tool_result` back: the agent speaks the answer.
+
+**What the docs say** (https://docs.cartesia.ai/agents/client-tools, the two websocket references, read 2026-12-06):
+
+| Question | Answer |
+|---|---|
+| (a) Do client tools work on `/agents/stream/{agent_id}` (the `start` event, what the app uses today)? | **No.** That endpoint has no tool event at all (client events: `start`, `media_input`, `dtmf`, `custom`; server events: `ack`, `media_output`, `clear`, `transfer_call`). Client tools exist only on **`wss://api.cartesia.ai/v1/agents/websocket/{agent_id}`** (« a Managed Agent »), where the first event is `session_create`. Phone calls do not expose client tools either. |
+| What changes on that endpoint | `session_create { type, audio: { input_format: pcm_16000, output_delivery: speaking_pace }, dynamic_variables? }` replaces `start`; `session_ready` replaces `ack`; `audio_input { audio }` / `audio_output { audio }` / `audio_output_clear` replace `media_input` / `media_output` / `clear`; `client_tool_call { tool_call_id, tool_name, parameters, expects_response }` and `client_tool_result { tool_call_id, result, is_error, error_type? }` are new; `turn_*` events are optional telemetry; `error { code, message, fatal }`. Same `cartesia_version=2026-08-14` and `access_token` query. The audio is the same 16 kHz PCM16, base64. |
+| **No per-call overrides from the page** | `session_create` carries audio and `dynamic_variables` only, and a browser token cannot set dynamic variables (`dynamic_variables_not_allowed`). The per-call instructions, first sentence and voice are **session overrides set by the server** when it creates the session: `POST /v1/agents/websocket/{agent_id}/sessions` with `config_overrides` (`instructions`, `initial_message`, `audio.output.voice_id`…) returns the single-use token the page connects with. So with this endpoint the call's instructions go **through the Kybernos server** (to Cartesia, as they do on the stream endpoint) instead of straight from the page. |
+| (b) Which agent | A **separate Cartesia agent for the app** (the phone line's agent keeps its appointment tools and gets no tool it cannot answer): a generic prompt (overridden per call), the voice of Kybernos, **no phone tools**, and the single client tool below. |
+| Result size | `client_tool_result.result` is a string of **at most 16 KiB** (the client-tools page and the reference agree: 16 KiB decoded; bigger becomes an error with `error_type: result_too_large`; `error_type` itself ≤ 256 bytes, `tool_call_id` ≤ 256 chars). The app sends at most 4000 characters (≤ 16 KB even in 4-byte characters): the agent reads the answer aloud, so shorter is better anyway. |
+| (c) Long turns | The tool's `response_timeout_secs` is **1–120, default 20** (on timeout the agent hears « Tool call timed out »): the tool must set **90**. `pre_tool_speech: force` makes the agent speak before calling (the filler). `execution_mode`: `immediate` (runs inside the turn; the caller may speak over it) or `async` (runs while the turn can end): start with `immediate`, and try `async` if the agent falls silent too long. The app answers at most 80 s after the call (then an `is_error` result « took too long »), the host stops waiting at 75 s. The prompt tells the agent it can take up to a minute and to say so. A turn longer than that is the person's to follow in the chat. |
+
+### What the server owner does (plain steps)
+
+1. **On Cartesia** (the dashboard or the API; the key stays on the server): create a NEW agent « Kybernos in app »: the Kybernos voice, multilingual, a short generic prompt, an initial message, **no phone tools**. Create the tool with `POST /v1/agents/tools`:
+   `{ "type": "client", "name": "ask_agent", "description": "Ask the person's own assistant, which has their tools, files, skills and memory, to do or look up something. Use it for anything that needs more than what you already know. Say a short sentence first, then call it. The answer can take up to a minute.", "expects_response": true, "pre_tool_speech": "force", "execution_mode": "immediate", "response_timeout_secs": 90, "parameters": { "type": "object", "properties": { "request": { "type": "string", "description": "What to do or find out, in the person's own words, complete enough to be understood alone." } }, "required": ["request"] } }`
+   then attach it: `config.tools: [{ "id": "<tool id>" }]` on the new agent, and publish a version. Try a call from the dashboard's websocket test first.
+2. **On the server** (a new setting, nothing else changes): `CARTESIA_APP_AGENT_ID` (the new agent's id; the same `CARTESIA_API_KEY`). Unset: nothing changes, the stream agent is used as today.
+3. **`POST /v1/calls/agent-sessions`**, when `CARTESIA_APP_AGENT_ID` is set: create the session with `POST https://api.cartesia.ai/v1/agents/websocket/<CARTESIA_APP_AGENT_ID>/sessions` (headers `Cartesia-Version: 2026-08-14`, `X-API-Key`) with `config_overrides: { instructions: <request.instructions>, initial_message: <request.introduction>, audio.output.voice_id: <the voice> }`, and answer `201 { url: "wss://api.cartesia.ai/v1/agents/websocket/<id>", token: <the session token>, version, call_id, max_seconds, expires_in, tools: ["ask_agent"] }`. Without a request `instructions` the agent's own prompt is used. The `url` is how the page tells the two endpoints apart (a path starting `/v1/agents/websocket/`), `tools` says which client tools the agent has (the app only ever runs `ask_agent`). The rest (the plan, the budget, the caps, `POST /v1/calls/end`) is unchanged.
+4. **The request gets two optional fields** (a server that ignores them keeps working: the app then falls back to the stream agent and its own prompt): `instructions` (string ≤ 6000 characters, built by the app: the persona, the role's instructions, what the call cannot do; control characters removed and anything that looks like a secret hidden by the app) and `introduction` (≤ 400 characters). The server must not log them (they are the person's words) and passes them to Cartesia only.
+
+### What the app does (built)
+
+- The host asks for the session with `instructions` and `introduction` in the body, accepts an answer whose `url` is the managed-agent endpoint, and reads `tools`.
+- The page speaks the `/v1` protocol when the session is for it (`session_create`, `audio_input`, `session_ready`, `audio_output`, `audio_output_clear`, `error`), the stream protocol otherwise. The face hook, the barge-in, the cap and `POST /v1/calls/end` work the same on both.
+- On `client_tool_call` for `ask_agent` (one at a time per session), the page posts `{ request }` to the host's `/kybernos-call/agent-tool`; the host sends it to the call's session as a turn, collects the assistant's text until the turn ends, and answers it (≤ 4000 characters); the page sends `client_tool_result`. Failures are results with `is_error: true` and a plain sentence (« there is no session to ask », « the assistant did not answer in time », « the assistant could not be asked »). Any other tool name is an `is_error` result. A call with no session (opened outside a chat) cannot ask: the prompt then does not mention the tool.
+- The prompt says what the tool is and what a filler is when the session has `tools: ["ask_agent"]`, and keeps the « tools are not connected » sentence otherwise.
 
 ## What the app adds on its own side
 
@@ -197,6 +233,6 @@ A stage that throws, or never resolves, leaves a working voice call (« The face
 
 ## Tests and stand-ins
 
-`test-agent.mjs` (host half, with the end of a call and every refusal), `test-persona.mjs` (the prompt and first sentence: sources, cap, secrets, ids, through the host), `test-client-agent.mjs` (page half, with the end of a call at every exit), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
+`test-agent.mjs` (host half, with the end of a call and every refusal), `test-persona.mjs` (the prompt and first sentence: sources, cap, secrets, ids, through the host), `test-agent-tool.mjs` (the `ask_agent` turn: text, tools used, size cap, timeout, one at a time, refusals, the session the server hands out), `test-client-agent.mjs` (page half, with the end of a call at every exit), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
 
 The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).

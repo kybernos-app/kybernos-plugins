@@ -81,6 +81,15 @@ try {
   }
   check('none of those refused face calls reached the server', seen.length === faceMark + 2)
 
+  // A call session may carry the call's instructions (6000 characters, twice that once escaped): 16 KB for the call paths, 8 KB for the rest.
+  const bigMark = seen.length
+  const big = await cloudSeamCall('/v1/calls/agent-sessions', { method: 'POST', body: { language: 'fr', instructions: '"\n'.repeat(3000) } })
+  check('a call session may carry a body of up to 16 KB (the call\'s instructions)', big.status === 201 && seen.length === bigMark + 1)
+  const tooBig = await cloudSeamCall('/v1/calls/agent-sessions', { method: 'POST', body: { instructions: 'x'.repeat(17000) } })
+  check('…and no more than that', tooBig.status === 0 && tooBig.error === 'body_refused' && seen.length === bigMark + 1)
+  const stillSmall = await cloudSeamCall('/v1/remote/devices', { method: 'POST', body: { x: 'y'.repeat(9000) } })
+  check('the other seam paths keep their 8 KB cap', stillSmall.status === 0 && stillSmall.error === 'body_refused')
+
   // « This call is over »: one more exact path, POST only, the token added here.
   const endMark = seen.length
   const ended = await cloudSeamCall('/v1/calls/end', { method: 'POST', body: { call_id: '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55' } })

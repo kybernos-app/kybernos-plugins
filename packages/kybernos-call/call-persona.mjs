@@ -138,7 +138,7 @@ const languageName = (code) => (code === 'auto' ? null : (LANGUAGES[code.split('
 
 /**
  * The prompt and the first sentence, from what the sources said. Pure. `facts`: { name, language ('auto' or a code), uiLanguage, role: { name, role, prompt } | null, mission, custom }.
- * Returns `{ systemPrompt, introduction }`; the prompt is at most MAX_CHARS.
+ * `facts.tools: true` when the agent has the `ask_agent` client tool. Returns `{ systemPrompt, introduction }`; the prompt is at most MAX_CHARS.
  */
 export const buildBrief = (facts) => {
   const f = facts ?? {}
@@ -155,7 +155,7 @@ export const buildBrief = (facts) => {
     'You are ' + name + (asRole !== '' ? ' (' + asRole + ')' : '') + ', an assistant of the person you are talking to, in Kybernos. This is a LIVE VOICE CALL: everything you say is spoken aloud.',
     spoken === null ? 'Speak the language the person speaks, and follow them if they change.' : 'Speak ' + spoken + ' unless the person speaks another language.',
     'Answer what was asked in one to three short spoken sentences. Plain speech: no lists, tables, headings, code, emoji or links; never read out an address, an id or a code. Do not end with « anything else? ».',
-    'This is NOT a business phone line: do not offer to book an appointment, take a message or transfer the call, unless your instructions below are about that. Kybernos\'s tools, files, memory and apps are not connected to this call yet: if the person asks for something that needs them, say so in one sentence and offer to do it in the chat afterwards. Never invent that you did something.'
+    'This is NOT a business phone line: do not offer to book an appointment, take a message or transfer the call, unless your instructions below are about that. ' + (f.tools === true ? TOOL_LINE : NO_TOOL_LINE)
   ]
   if (mission !== '') parts.push('Your team\'s mission: ' + mission)
   if (prompt !== '') parts.push('Your instructions (written by the person who set you up):\n' + prompt)
@@ -166,11 +166,15 @@ export const buildBrief = (facts) => {
   return { systemPrompt, introduction: greet === undefined ? null : greet.replace('{name}', () => name) }
 }
 
+// What the agent is told about acting. With the `ask_agent` client tool (a call that has a session, on an agent that has the tool) it asks the person's own assistant; without it, it says it cannot.
+const NO_TOOL_LINE = 'Kybernos\'s tools, files, memory and apps are not connected to this call yet: if the person asks for something that needs them, say so in one sentence and offer to do it in the chat afterwards. Never invent that you did something.'
+const TOOL_LINE = 'You have ONE tool, ask_agent(request): it reaches the person\'s own assistant, which has their tools, files, skills and memory. Use it for anything that needs more than you know: a lookup, a file, a skill, an action, anything about their work. Before calling it, say one short sentence out loud (for example that you are checking): the answer can take up to a minute. Then say the answer in one to three short sentences. If it fails, say so plainly. You have no other way to act: never claim you did something you did not ask it to do.'
+
 const safeId = (v) => (typeof v === 'string' && ID_RE.test(v) && v !== '.' && v !== '..' ? v : null)
 
 /**
  * deps: `dshHome()` → the DSH folder (async), `readText(path)` → the text of a file or '' (default: a bounded read of a real file).
- * `brief(asked)` never throws: a missing, damaged or oversized source is just a source that said nothing.
+ * `brief(asked, { tools })` (`tools: true`: the agent has the `ask_agent` client tool) never throws: a missing, damaged or oversized source is just a source that said nothing.
  */
 export function createPersona (deps = {}) {
   const dshHome = deps.dshHome
@@ -178,7 +182,7 @@ export function createPersona (deps = {}) {
     try { if ((await stat(path)).size > MAX_FILE_BYTES) return ''; return await readFile(path, 'utf8') } catch (e) { return '' }
   })
   /** asked: { roleId?, kyberId?, name?, language?, uiLanguage? } as the page sent it (every id is checked here). */
-  const brief = async (asked) => {
+  const brief = async (asked, options) => {
     try {
       const a = (asked !== null && typeof asked === 'object') ? asked : {}
       const kyberId = safeId(a.kyberId)
@@ -196,7 +200,7 @@ export function createPersona (deps = {}) {
         // A team member follows the role's own instructions; Kaby (no role) follows the person's custom instructions.
         if (role === null || role.prompt === '') custom = readCustom(await readText(join(home, 'AGENTS.md')))
       }
-      return buildBrief({ name: a.name, language: a.language, uiLanguage: a.uiLanguage, role, mission, custom })
+      return buildBrief({ name: a.name, language: a.language, uiLanguage: a.uiLanguage, role, mission, custom, tools: options !== null && options !== undefined && options.tools === true })
     } catch (e) { return buildBrief({}) }
   }
   return { brief }

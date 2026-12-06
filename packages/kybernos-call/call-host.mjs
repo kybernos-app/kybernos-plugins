@@ -14,6 +14,7 @@ import { dshHomeSync } from './dsh-home.mjs'
 import { resolveCallAvatar } from './anam-avatar.mjs'
 import { createPersona } from './call-persona.mjs'
 import { createAgentSessions } from './call-agent.mjs'
+import { createAgentTool } from './call-tool.mjs'
 import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
 import { AGENT_ID_RE, effectiveAgent } from './call-store.mjs'
@@ -501,6 +502,9 @@ export function createCall (deps = {}) {
     return { ok: true, accepted: (sent.value !== null && sent.value !== undefined && sent.value.accepted === true), sessionId: String(sessionId), mode: mode }
   }
 
+  // The client tool of the full-agent call: a request the speech agent cannot answer is run as a turn of the call's own session (call-tool.mjs).
+  const agentTool = deps.agentTool ?? createAgentTool({ feed: feed, utterance: utterance, turnMs: deps.toolTurnMs })
+
   /** Is the LiveKit server there, and does it accept this key and secret? A read-only call (list the rooms). */
   const testLiveKit = async () => {
     const secrets = await readSecrets()
@@ -529,5 +533,5 @@ export function createCall (deps = {}) {
   // `workerAccepts(req)`: is this request the worker of the current run? `dropWorker()`: forget its secret (the plugin stops; the worker, which outlives it, is replaced at the next call).
   const workerAccepts = (req) => workerToken.accepts(req)
   const dropWorker = () => { workerToken.revoke(); workerPid = null }
-  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentEnd: agentSessions.end, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
+  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentEnd: agentSessions.end, agentTool: agentTool.ask, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
 }

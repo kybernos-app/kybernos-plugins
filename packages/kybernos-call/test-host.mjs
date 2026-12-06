@@ -213,6 +213,7 @@ try {
     assert.equal(base({ cloud: () => null }).agentSignedIn(), false)
     assert.equal(typeof withStore.agentSession, 'function')
     assert.equal(typeof withStore.agentEnd, 'function', 'the host can tell the server a call is over')
+    assert.equal(typeof withStore.agentTool, 'function', 'the host can run a request of the speech agent as a turn of the call\'s session')
     await createStore({ dshHome: async () => home, env: {} }).writeSettings({ use: { agent: 'stages' } })
     ok('the status says how a call is made now (by stages unless the full agent is chosen), whether the person is signed in to Kybernos, the default mode and the limits; no secret')
   }

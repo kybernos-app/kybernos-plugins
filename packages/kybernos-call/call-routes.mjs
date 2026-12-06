@@ -54,6 +54,7 @@ export const ROUTES = {
   agent: '/kybernos-call/agent',
   agentSession: '/kybernos-call/agent-session',
   agentEnd: '/kybernos-call/agent-end',
+  agentTool: '/kybernos-call/agent-tool',
   faceSession: '/kybernos-call/face-session',
   faceWake: '/kybernos-call/face-wake',
   utterance: '/kybernos-call/utterance',
@@ -185,6 +186,20 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : (out.code === 'bad-call-id' ? 400 : 503)), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
   }, 'agent-end')
+
+  // The client tool of the full-agent call: what the speech agent asks for (`ask_agent`) is run as a turn of the call's session, which has the person's tools and skills (call-tool.mjs).
+  // It makes the session work, so it is the person's own page's alone, like the route that opened the call. It can take a minute: the answer is `{ ok, text }` or `{ ok: false, code, error }`.
+  reg(ROUTES.agentTool, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    let body = null
+    try { body = await readJsonBody(req, 16384) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    try {
+      const out = await call.agentTool(body !== null && typeof body === 'object' ? body : {})
+      return sendJson(res, out.ok === true ? 200 : (out.code === 'bad-request' ? 400 : 502), out)
+    } catch (e) { return sendJson(res, 500, { ok: false, code: 'not-sent', error: errText(e) }) }
+  }, 'agent-tool')
 
   // The Kybernos face of the full agent call (call-face.mjs): the address of the face service and a short token, and the wake-up of its card. Both cost (a card that runs is billed),
   // so both are the person's own page's alone: same origin and the signed session. The quality is never taken from the request: only from the settings.

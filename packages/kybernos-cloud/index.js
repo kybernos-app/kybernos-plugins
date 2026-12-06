@@ -6718,7 +6718,7 @@ const cloudSeamCall = async (path, options) => {
   if ((callSession ? method === 'POST' : remote ? SEAM_METHODS.includes(method) : teamSpaceMethodOk(team, method)) !== true) return { status: 0, body: null, error: 'method_refused' }
   let body = null
   if (o.body !== undefined && o.body !== null) {
-    if (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > 8192) return { status: 0, body: null, error: 'body_refused' }
+    if (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > (callSession ? 16384 : 8192)) return { status: 0, body: null, error: 'body_refused' } // a call session carries the call's instructions (6000 characters, more once escaped)
     body = o.body
   }
   const state = readState()

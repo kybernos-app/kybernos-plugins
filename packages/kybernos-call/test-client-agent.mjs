@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const domError = (name, message = name) => Object.assign(new Error(message), { name })
 
-const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true, noKeepalive = false } = {}) => {
+const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true, noKeepalive = false, fastTool = false } = {}) => {
   const listeners = {}
   const beacons = []
   const requests = []
@@ -70,7 +70,7 @@ const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true, noKeepalive =
   const React = { createElement: (type, props, children) => ({ type, props: props || {}, children }), useReducer: () => [0, () => {}], useEffect: () => {}, useState: (i) => [i, () => {}], useRef: () => ({ current: null }) }
   const nav = mediaDevices ? { mediaDevices: { getUserMedia: getUserMedia ?? (async () => stream) }, sendBeacon: (url, blob) => { beacons.push({ url, body: blob.parts.join('') }); return true } } : { sendBeacon: (url, blob) => { beacons.push({ url, body: blob.parts.join('') }); return true } }
   const ctx = vm.createContext({
-    window: win, document: doc, navigator: nav, fetch: fetchFake, console, setInterval, clearInterval, setTimeout, clearTimeout, setImmediate, Date, Promise, String, Number, Math, JSON, Object, Array, Set, Error,
+    window: win, document: doc, navigator: nav, fetch: fetchFake, console, setInterval, clearInterval, setTimeout: fastTool ? (fn, ms, ...a) => setTimeout(fn, ms === 80000 ? 60 : ms, ...a) : setTimeout, clearTimeout, setImmediate, Date, Promise, String, Number, Math, JSON, Object, Array, Set, Error,
     Uint8Array, Int16Array, Float32Array, Blob: class { constructor (parts) { this.parts = parts } }, URL: { createObjectURL: () => 'blob:tap' }, AudioWorkletNode: class extends FakeNode { constructor (c, n) { super(c, n); lastNode.current = this } },
     encodeURIComponent, btoa: (s) => Buffer.from(s, 'binary').toString('base64'), atob: (s) => Buffer.from(s, 'base64').toString('binary'), undefined
   })
@@ -171,7 +171,7 @@ console.log('kybernos-call client (full agent): the session')
   e.responses.push(STATUS, SESSION)
   await t.open(Object.assign({ language: 'fr' }, OPEN))
   assert.deepEqual(posts(e), ['/kybernos-call/agent-session'])
-  assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Scout', purpose: 'call', uiLanguage: 'en' })
+  assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Scout', purpose: 'call', sessionId: 'session-aaaaaaaa', uiLanguage: 'en' })
   assert.equal(e.scripts.length, 0, 'the LiveKit SDK is never loaded')
   assert.equal(t.getState().phase, 'preparing')
   assert.equal(e.sockets.length, 1)
@@ -531,6 +531,175 @@ console.log('kybernos-call client (full agent): the server is told the call is o
   }
 }
 
+console.log('kybernos-call client (full agent): the managed-agent endpoint and its client tool')
+{
+  const ID = '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55'
+  const V1 = Object.assign({}, SESSION, { protocol: 'v1', tools: ['ask_agent'], callId: ID, url: 'wss://api.cartesia.ai/v1/agents/websocket/agent-app', voiceId: undefined, introduction: undefined })
+  const END_OK = { ok: true, ended: 1 }
+  const sentOf = (ws) => plain(ws.sent)
+  const resultsOf = (ws) => sentOf(ws).filter((x) => x.type === 'client_tool_result')
+  const startV1 = async (e, open = OPEN) => {
+    const t = e.run().__test
+    e.responses.push(STATUS, V1)
+    await t.open(open)
+    const ws = e.sockets[0]
+    ws.open()
+    ws.say({ type: 'session_ready', call_id: 'c', agent_id: 'a', agent_version_id: 'v', audio: {} })
+    return { t, ws }
+  }
+  const call = (id, tool, params, expects = true) => ({ type: 'client_tool_call', tool_call_id: id, tool_name: tool, parameters: params, expects_response: expects })
+
+  {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, V1)
+    await t.open(OPEN)
+    const ws = e.sockets[0]
+    assert.equal(ws.url, 'wss://api.cartesia.ai/v1/agents/websocket/agent-app?cartesia_version=2026-08-14&access_token=tok-abcdefgh12345')
+    ws.open()
+    assert.deepEqual(sentOf(ws), [{ type: 'session_create', audio: { input_format: 'pcm_16000', output_delivery: 'speaking_pace' } }], 'the first event is session_create with the audio format and nothing else: the prompt, the voice and the first sentence were set on the session by the server')
+    const mic = e.lastNode.current
+    mic.port.onmessage({ data: new Int16Array(640).buffer })
+    assert.equal(ws.sent.length, 1, 'no microphone before session_ready')
+    ws.say({ type: 'turn_started', turn: 1, role: 'user', start_time: 1 })
+    assert.equal(t.getState().phase, 'preparing', 'telemetry is not a ready signal')
+    ws.say({ type: 'session_ready', call_id: 'c', agent_id: 'a', agent_version_id: 'v', audio: {} })
+    assert.equal(t.getState().phase, 'live')
+    const pcm = new Int16Array(640).fill(1000)
+    mic.port.onmessage({ data: pcm.buffer })
+    assert.deepEqual(Object.keys(ws.sent[1]).sort(), ['audio', 'type'])
+    assert.equal(ws.sent[1].type, 'audio_input')
+    assert.deepEqual(plain(Array.from(new Int16Array(Uint8Array.from(Buffer.from(ws.sent[1].audio, 'base64')).buffer))), plain(Array.from(pcm)))
+    const ctx = callCtx(e)
+    ws.say({ type: 'audio_output', audio: tone(200) })
+    ws.say({ type: 'audio_output', audio: tone(200) })
+    assert.equal(ctx.sources.length, 2)
+    assert.equal(ctx.sources[0].buffer.length, 3200)
+    ws.say({ type: 'audio_output_clear' })
+    assert.equal(ctx.sources[1].stopped, true, 'a barge-in stops what was queued')
+    ws.say({ type: 'error', code: 'invalid_event', message: 'ignored', fatal: false })
+    assert.equal(t.getState().phase, 'live', 'a non-fatal error is ignored')
+    e.responses.push(END_OK)
+    ws.say({ type: 'error', code: 'agent_failed', message: 'the agent failed', fatal: true })
+    await wait(20)
+    assert.equal(t.getState().phase, 'error')
+    assert.match(t.getState().note, /agent reported an error — the agent failed/)
+    ok('on the managed-agent endpoint: session_create (audio only), session_ready, audio_input / audio_output / audio_output_clear, a non-fatal error ignored, a fatal one ends the call')
+  }
+
+  {
+    const e = makeEnv()
+    const { t, ws } = await startV1(e)
+    e.responses.push({ ok: true, text: 'It is 14:05 in Paris.', tools: ['bash'] })
+    ws.say(call('tc-1', 'ask_agent', { request: '  what time is it in Paris?  ' }))
+    assert.match(t.getState().note, /assistant is working on it/, 'the panel says the assistant is on it while it works')
+    await wait(20)
+    const toolReq = e.requests.find((r) => r.url.endsWith('/agent-tool'))
+    assert.equal(toolReq.url, '/kybernos-call/agent-tool')
+    assert.deepEqual(plain(JSON.parse(toolReq.init.body)), { sessionId: 'session-aaaaaaaa', request: 'what time is it in Paris?', callId: ID }, 'the request goes to the host with the call\'s session')
+    assert.deepEqual(resultsOf(ws), [{ type: 'client_tool_result', tool_call_id: 'tc-1', result: 'It is 14:05 in Paris.', is_error: false }])
+    assert.equal(t.getState().note, '', 'the panel is back to normal')
+    e.responses.push(END_OK)
+    await t.hangUp()
+    ok('a client_tool_call for ask_agent is forwarded to the host with the call\'s session, and its answer goes back as the tool result')
+  }
+
+  {
+    const e = makeEnv()
+    const { t, ws } = await startV1(e)
+    e.responses.push({ ok: false, code: 'timeout', error: 'the assistant did not answer in time' })
+    ws.say(call('tc-2', 'ask_agent', { request: 'long job' }))
+    await wait(20)
+    e.responses.push({ ok: false, code: 'not-sent', error: 'x' })
+    ws.say(call('tc-3', 'ask_agent', { request: 'again' }))
+    await wait(20)
+    e.responses.push(new Error('network'))
+    ws.say(call('tc-4', 'ask_agent', { request: 'offline' }))
+    await wait(20)
+    ws.say(call('tc-5', 'delete_everything', { request: 'x' }))
+    ws.say(call('tc-6', 'ask_agent', {}))
+    ws.say(call('tc-7', 'ask_agent', { request: 123 }))
+    ws.say(call('tc-8', 'ask_agent', { request: 'nobody waits' }, false))
+    ws.say({ type: 'client_tool_call', tool_name: 'ask_agent', parameters: { request: 'no id' }, expects_response: true })
+    await wait(20)
+    const r = resultsOf(ws)
+    assert.deepEqual(r.map((x) => [x.tool_call_id, x.is_error, x.error_type]), [['tc-2', true, 'timeout'], ['tc-3', true, 'not-sent'], ['tc-4', true, 'unreachable'], ['tc-5', true, 'unknown_tool'], ['tc-6', true, 'bad_request'], ['tc-7', true, 'bad_request']])
+    assert.match(r[0].result, /did not answer in time\. The work may still be running in the chat/)
+    assert.match(r[1].result, /could not be asked right now/)
+    assert.match(r[2].result, /app could not be reached/)
+    assert.match(r[3].result, /does not exist in the app/)
+    assert.equal(e.requests.filter((x) => x.url.endsWith('/agent-tool')).length, 3, 'only the three real requests reached the host: an unknown tool, an empty request, a call nobody waits for and one with no id are not run')
+    e.responses.push(END_OK)
+    await t.hangUp()
+    ok('a turn that timed out, could not be sent or could not be reached, an unknown tool, an empty request: each is an is_error result with a plain sentence; a call nobody waits for or with no id is not run')
+  }
+
+  {
+    const e = makeEnv()
+    const { t, ws } = await startV1(e)
+    e.responses.push({ ok: true, text: 'long answer '.repeat(2000) })
+    ws.say(call('tc-big', 'ask_agent', { request: 'tell me everything' }))
+    await wait(20)
+    assert.equal(resultsOf(ws)[0].result.length, 4000, 'the result is cut at 4000 characters, far below the service\'s 16 KiB')
+    e.responses.push(END_OK)
+    await t.hangUp()
+    const none = makeEnv()
+    const n = await startV1(none, { name: 'Scout' })
+    none.responses.push(END_OK)
+    n.ws.say(call('tc-ns', 'ask_agent', { request: 'anything' }))
+    await wait(20)
+    assert.deepEqual(resultsOf(n.ws).map((x) => [x.is_error, x.error_type]), [[true, 'no_session']], 'a call with no session cannot ask: the agent is told')
+    assert.equal(none.requests.some((x) => x.url.endsWith('/agent-tool')), false)
+    await n.t.hangUp()
+    ok('a long answer is cut at 4000 characters; a call with no session answers « no session » without asking the host')
+  }
+
+  {
+    const e = makeEnv({ fastTool: true })
+    const { t, ws } = await startV1(e)
+    // the host never answers: the page gives up (80 s in real life) with an error result, the agent is not left waiting
+    e.requests.length = 0
+    const realFetch = e.responses
+    e.responses.push(new Promise(() => {}))
+    ws.say(call('tc-slow', 'ask_agent', { request: 'slow' }))
+    await wait(150)
+    assert.deepEqual(resultsOf(ws).map((x) => [x.tool_call_id, x.is_error, x.error_type]), [[ 'tc-slow', true, 'timeout' ]], 'the page answers an error before the service\'s own timeout')
+    assert.match(resultsOf(ws)[0].result, /did not answer in time/)
+    e.responses.push(END_OK)
+    await t.hangUp()
+    // hanging up while a request runs: nothing is sent into a closed socket
+    const e2 = makeEnv()
+    const { t: t2, ws: ws2 } = await startV1(e2)
+    let release = null
+    e2.responses.push(new Promise((resolve) => { release = resolve }))
+    ws2.say(call('tc-late', 'ask_agent', { request: 'late' }))
+    await wait(10)
+    e2.responses.push(END_OK)
+    await t2.hangUp()
+    release({ ok: true, text: 'too late' })
+    await wait(20)
+    assert.deepEqual(resultsOf(ws2), [], 'a result that comes after the hang-up is dropped')
+    ok('a request the host never answers becomes a timeout result before the service gives up; a result after the hang-up is dropped')
+  }
+
+  {
+    // The stream endpoint is untouched, and a stream session never runs a client tool.
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, SESSION)
+    await t.open(OPEN)
+    const ws = e.sockets[0]
+    ws.open()
+    assert.equal(ws.sent[0].event, 'start')
+    ws.say({ event: 'ack', stream_id: 'S-1' })
+    ws.say({ type: 'client_tool_call', tool_call_id: 'x', tool_name: 'ask_agent', parameters: { request: 'hi' }, expects_response: true })
+    await wait(10)
+    assert.equal(e.requests.some((x) => x.url.endsWith('/agent-tool')), false)
+    await t.hangUp()
+    ok('the stream endpoint keeps its own events and never runs a client tool')
+  }
+}
+
 console.log('kybernos-call client (full agent): who the agent is on this call')
 {
   const PROMPT = 'You are Rosa (the baker). This is a LIVE VOICE CALL.\n\nYour instructions:\nBread is ready at 7.'
@@ -539,7 +708,7 @@ console.log('kybernos-call client (full agent): who the agent is on this call')
     const t = e.run().__test
     e.responses.push(STATUS, Object.assign({}, SESSION, { systemPrompt: PROMPT, introduction: 'Bonjour, ici Rosa.' }))
     await t.open({ sessionId: 'session-aaaaaaaa', name: 'Rosa', kyberId: 'shop-desk', roleId: 'baker', language: 'fr' })
-    assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Rosa', purpose: 'call', roleId: 'baker', kyberId: 'shop-desk', uiLanguage: 'fr' }, 'the page says which role the call is with and the interface language: the host builds the rest')
+    assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Rosa', purpose: 'call', sessionId: 'session-aaaaaaaa', roleId: 'baker', kyberId: 'shop-desk', uiLanguage: 'fr' }, 'the page says which role the call is with and the interface language: the host builds the rest')
     const ws = e.sockets[0]
     ws.open()
     assert.deepEqual(plain(ws.sent[0].agent), { introduction: 'Bonjour, ici Rosa.', system_prompt: PROMPT }, 'the start event carries the per-call prompt and first sentence, for this call only')

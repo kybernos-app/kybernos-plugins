@@ -24,6 +24,7 @@ const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{8,4096}$/
 const VERSION_RE = /^\d{4}-\d{2}-\d{2}$/
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/ // the server's own rule for `language`: a longer tag is a 400 there
 const CODE_RE = /^[a-z0-9_.-]{1,64}$/
+const SESSION_RE = /^session-[A-Za-z0-9-]{6,80}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/g
@@ -52,6 +53,8 @@ export const cleanSession = (body) => {
   if (str(b.call_id) !== null && ID_RE.test(b.call_id)) out.callId = b.call_id
   if (str(b.voice_id) !== null && ID_RE.test(b.voice_id)) out.voiceId = b.voice_id
   if (str(b.introduction) !== null) { const t = b.introduction.replace(CONTROL, ' ').trim().slice(0, 400); if (t !== '') out.introduction = t }
+  // The managed-agent endpoint (the one with client tools) is told by its path; the stream endpoint is the default and says nothing.
+  try { if (new URL(out.url).pathname.startsWith('/v1/agents/websocket/')) { out.protocol = 'v1'; if (Array.isArray(b.tools) && b.tools.includes('ask_agent')) out.tools = ['ask_agent'] } } catch (e) { /* socketUrlOk already parsed it */ }
   if (Number.isInteger(b.max_seconds) && b.max_seconds >= 30 && b.max_seconds <= 3600) out.maxSeconds = b.max_seconds
   if (Number.isInteger(b.expires_in) && b.expires_in >= 10 && b.expires_in <= 3600) out.expiresIn = b.expires_in
   return out
@@ -116,6 +119,19 @@ export function createAgentSessions (deps = {}) {
     const name = str(asked.name) === null ? '' : String(asked.name).replace(CONTROL, ' ').trim().slice(0, 60)
     const body = { language: language, purpose: asked.purpose === 'test' ? 'test' : 'call' }
     if (name !== '') body.name = name
+    // Who the agent is on this call: built here, from the role's or Kaby's instructions. On the stream endpoint the page sends it itself (`systemPrompt`); on the managed-agent endpoint
+    // (the one with client tools) only the server can set it, so it goes with the request (`instructions`, `introduction`: a server that does not know them ignores them). The version
+    // sent is the one with the `ask_agent` tool, and only when the call has a session to ask; the stream answer below uses the one without.
+    let who = null
+    if (persona !== null) {
+      const brief = { roleId: asked.roleId, kyberId: asked.kyberId, name: asked.name, language: language, uiLanguage: asked.uiLanguage }
+      who = await persona.brief(brief)
+      const withTool = (typeof asked.sessionId === 'string' && SESSION_RE.test(asked.sessionId)) ? await persona.brief(brief, { tools: true }) : who
+      if (withTool !== null && typeof withTool === 'object' && typeof withTool.systemPrompt === 'string' && withTool.systemPrompt !== '') {
+        body.instructions = withTool.systemPrompt
+        if (typeof who.introduction === 'string' && who.introduction !== '') body.introduction = who.introduction
+      }
+    }
     const once = async () => {
       let r = null
       try { r = await seam.call(AGENT_SESSION_PATH, { method: 'POST', body: body }) } catch (e) { return { failed: { ok: false, code: 'server-unreachable', error: 'the Kybernos server cannot be reached (' + errText(e).slice(0, 60) + ')' } } }
@@ -134,13 +150,10 @@ export function createAgentSessions (deps = {}) {
     const session = cleanSession(r.body)
     if (session === null) return { ok: false, code: 'bad-session', error: 'the Kybernos server gave a session this computer will not use' }
     if (session.callId !== undefined && UUID_RE.test(session.callId)) opened.add(session.callId)
-    // Who the agent is on this call: built here, from the role's or Kaby's instructions. Never taken from the server's answer (cleanSession drops any such field).
-    if (persona !== null) {
-      const who = await persona.brief({ roleId: asked.roleId, kyberId: asked.kyberId, name: asked.name, language: language, uiLanguage: asked.uiLanguage })
-      if (who !== null && typeof who === 'object') {
-        if (typeof who.systemPrompt === 'string' && who.systemPrompt !== '') session.systemPrompt = who.systemPrompt
-        if (session.introduction === undefined && typeof who.introduction === 'string' && who.introduction !== '') session.introduction = who.introduction
-      }
+    // The stream endpoint takes the prompt from the page: never from the server's answer (cleanSession drops any such field).
+    if (who !== null && typeof who === 'object' && session.protocol !== 'v1') {
+      if (typeof who.systemPrompt === 'string' && who.systemPrompt !== '') session.systemPrompt = who.systemPrompt
+      if (session.introduction === undefined && typeof who.introduction === 'string' && who.introduction !== '') session.introduction = who.introduction
     }
     return Object.assign({ ok: true }, session)
   }

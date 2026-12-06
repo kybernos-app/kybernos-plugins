@@ -155,10 +155,13 @@ console.log('kybernos-call persona: through the host to the page')
     assert.match(out.systemPrompt, /Bread is ready at 7 and 16/)
     assert.equal(out.systemPrompt.includes('EVIL'), false, 'a prompt the server sends is never used: the host builds it')
     assert.equal(out.introduction, 'Bonjour, ici Rosa. Comment puis-je t’aider ?')
-    assert.deepEqual(server.seen.requests[0].body, { language: 'fr', purpose: 'test', name: 'Rosa' }, 'the role\'s instructions never go to the Kybernos server, only to the speech service the person calls')
-    assert.equal(JSON.stringify(server.seen.requests).includes('oven'), false)
+    const sent = server.seen.requests[0].body
+    assert.deepEqual(Object.keys(sent).sort(), ['instructions', 'introduction', 'language', 'name', 'purpose'], 'the request carries the call\'s instructions and first sentence for the server to set on the session (the managed-agent endpoint takes them only from the server)')
+    assert.match(sent.instructions, /Bread is ready at 7 and 16/)
+    assert.match(sent.instructions, /not connected to this call yet/, 'a call with no session has no tool to ask: the prompt says so')
+    assert.equal(sent.introduction, 'Bonjour, ici Rosa. Comment puis-je t’aider ?')
     await call.agentEnd({ callId: out.callId })
-    ok('through the host: the session carries the prompt and a greeting built here; the server gets only language, purpose and name; a prompt in its answer is ignored')
+    ok('through the host: the session carries the prompt and a greeting built here, the request carries them too for the managed-agent endpoint; a prompt in the server\'s answer is ignored')
   } finally { rmSync(home, { recursive: true, force: true }); await agent.close(); await server.close() }
 }
 

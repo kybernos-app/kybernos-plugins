@@ -497,6 +497,8 @@ window.__ModuleLoader__.load({
       // microphone as 16 kHz PCM and plays what comes back as soon as it comes. A face, when a stage is registered (seam.registerFaceStage), is
       // handed every chunk of the agent's voice; it is optional, and a call without one is a voice call.
       const AGENT_ACK_MS = 12000
+      const AGENT_RESULT_MAX = 4000 // the longest tool result sent back (the service takes 16 KiB; the agent reads it aloud)
+      const AGENT_TOOL_MS = 80000 // the tool waits this long for the session's answer (the service gives up at 90 s)
       const AGENT_PROMPT_MAX = 6000 // the longest prompt sent for a call (the host cuts at the same length)
       const faceStages = new Map()
       const registerFaceStage = (stage) => {
@@ -763,7 +765,7 @@ window.__ModuleLoader__.load({
         // The card of the face takes minutes to start cold: it is woken now, at the click (the microphone was just granted), while the session is asked for. The host sends at most one wake a minute.
         if (kybernosFace) { try { post('/face-wake', { agent: agentIdOf(o.agent) ?? undefined }).catch(() => {}) } catch (e) { /* the face is optional */ } }
         patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
-        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined, roleId: typeof o.roleId === 'string' ? o.roleId : undefined, kyberId: typeof o.kyberId === 'string' ? o.kyberId : undefined, uiLanguage: lang().slice(0, 2).toLowerCase() })
+        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined, sessionId: typeof o.sessionId === 'string' ? o.sessionId : undefined, roleId: typeof o.roleId === 'string' ? o.roleId : undefined, kyberId: typeof o.kyberId === 'string' ? o.kyberId : undefined, uiLanguage: lang().slice(0, 2).toLowerCase() })
         if (got === null || got.ok !== true) {
           stopStream(stream)
           const down = got !== null && got !== undefined && got.down !== undefined
@@ -774,6 +776,8 @@ window.__ModuleLoader__.load({
         // From here the server counts the call: whatever way it ends, it is told (see endCall).
         const callId = typeof got.callId === 'string' ? got.callId : null
         trackCall(callId)
+        // Two endpoints of the speech service: the stream one (`start`, `media_*`) and the managed-agent one (`session_create`, `audio_*`, client tools), told apart by the host from the session's address.
+        const v1 = got.protocol === 'v1'
         // Kybernos's face: its address and token are asked now, in the background, so the face can start at once (the call is voice only until it is ready).
         let faceInfo = null
         if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined }) } catch (e) { faceInfo = null } }
@@ -834,6 +838,30 @@ window.__ModuleLoader__.load({
           if (live !== null && live.agentCall === true) live = null
           patch(Object.assign({ phase: 'error', note: note }, extra ?? {}))
         }
+        // The client tool `ask_agent`: the speech agent asks the person's own assistant (the call's session: its tools, skills and memory) through the host, and gets the answer back as the tool's result.
+        const toolSentence = (code) => (code === 'timeout' ? 'The assistant did not answer in time. The work may still be running in the chat.' : code === 'no-session' ? 'This call has no session to ask.' : code === 'bad-request' ? 'The request was empty or too long.' : code === 'unreachable' || code === 'absent' ? 'The app could not be reached.' : 'The assistant could not be asked right now.')
+        const runTool = async (m) => {
+          const id = typeof m.tool_call_id === 'string' ? m.tool_call_id.slice(0, 256) : ''
+          if (id === '' || m.expects_response !== true) return // nothing waits for an answer
+          const reply = (text, isError, errorType) => {
+            if (ended) return
+            try { ws.send(JSON.stringify(Object.assign({ type: 'client_tool_result', tool_call_id: id, result: String(text).slice(0, AGENT_RESULT_MAX), is_error: isError === true }, isError === true && typeof errorType === 'string' ? { error_type: errorType.slice(0, 64) } : {}))) } catch (e) { /* the call is ending */ }
+          }
+          if (m.tool_name !== 'ask_agent') { reply('This tool does not exist in the app.', true, 'unknown_tool'); return }
+          const request = (m.parameters !== null && typeof m.parameters === 'object' && typeof m.parameters.request === 'string') ? m.parameters.request.trim().slice(0, 2000) : ''
+          if (request === '') { reply('The request was empty.', true, 'bad_request'); return }
+          if (typeof o.sessionId !== 'string' || o.sessionId === '') { reply(toolSentence('no-session'), true, 'no_session'); return }
+          const was = state !== null ? state.note : ''
+          patch({ note: kt('l’assistant s’en occupe…', 'the assistant is working on it…') })
+          const giveUp = new Promise((resolve) => { const t = setTimeout(() => resolve({ ok: false, code: 'timeout' }), AGENT_TOOL_MS); timers.push(t) })
+          const out = await Promise.race([post('/agent-tool', { sessionId: o.sessionId, request: request, callId: callId ?? undefined }), giveUp])
+          if (!ended) patch({ note: was })
+          if (out !== null && out !== undefined && out.ok === true && typeof out.text === 'string') reply(out.text, false)
+          else {
+            const why = out !== null && out !== undefined ? (out.code ?? out.down) : undefined
+            reply(toolSentence(why), true, typeof why === 'string' ? why.replace(/[^a-z0-9_-]/g, '').slice(0, 40) : 'failed')
+          }
+        }
         try {
           try { ctx = new Ctx({ sampleRate: 16000 }) } catch (e) { ctx = new Ctx() }
           try { if (ctx.state === 'suspended') await ctx.resume() } catch (e) { /* the click that started the call already unlocks it */ }
@@ -842,7 +870,7 @@ window.__ModuleLoader__.load({
           await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([AGENT_TAP], { type: 'text/javascript' })))
           const tap = new AudioWorkletNode(ctx, 'kbcl-tap')
           tap.port.onmessage = (ev) => {
-            try { if (acked && ws !== null && ws.readyState === 1) ws.send(JSON.stringify({ event: 'media_input', stream_id: streamId, media: { payload: b64encode(new Uint8Array(ev.data)) } })) } catch (e) { /* the call is ending */ }
+            try { if (acked && ws !== null && ws.readyState === 1) ws.send(JSON.stringify(v1 ? { type: 'audio_input', audio: b64encode(new Uint8Array(ev.data)) } : { event: 'media_input', stream_id: streamId, media: { payload: b64encode(new Uint8Array(ev.data)) } })) } catch (e) { /* the call is ending */ }
           }
           src.connect(tap)
           // What the microphone hears, for the bar of the panel.
@@ -888,6 +916,7 @@ window.__ModuleLoader__.load({
           timers.push(ackTimer)
           ws.onopen = () => {
             try {
+              if (v1) { ws.send(JSON.stringify({ type: 'session_create', audio: { input_format: 'pcm_16000', output_delivery: 'speaking_pace' } })); return } // who the agent is on this call was set by the server, on the session
               const start = { event: 'start', stream_id: streamId, config: { input_format: 'pcm_16000', output_audio_delivery: 'speaking_pace' } }
               if (typeof got.voiceId === 'string') start.config.voice_id = got.voiceId
               // Who the agent is on THIS call (the host built it from the role's or Kaby's instructions): the speech service applies it to this call only. Capped again here, a page never trusts a length.
@@ -902,6 +931,15 @@ window.__ModuleLoader__.load({
             let m = null
             try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : '') } catch (e) { return }
             if (m === null || typeof m !== 'object') return
+            // The managed-agent endpoint names its events differently; they are read as the stream endpoint's from here on.
+            if (v1) {
+              if (m.type === 'session_ready') m = { event: 'ack' }
+              else if (m.type === 'audio_output') m = { event: 'media_output', media: { payload: m.audio } }
+              else if (m.type === 'audio_output_clear') m = { event: 'clear' }
+              else if (m.type === 'client_tool_call') { runTool(m); return }
+              else if (m.type === 'error') { if (m.fatal !== true) return; m = { event: 'error', message: m.message } }
+              else return // turn_started, turn_output_text_delta, turn_ended… (telemetry)
+            }
             if (m.event === 'ack') {
               if (typeof m.stream_id === 'string' && m.stream_id !== '') streamId = m.stream_id
               if (acked) return
