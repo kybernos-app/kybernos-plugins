@@ -4,8 +4,8 @@
   "kind": "code",
   "version": "0.1.0",
   "name": {
-    "en": "Calls",
-    "fr": "Appels"
+    "en": "Audio & Video Calls",
+    "fr": "Appels audio et vidéo"
   },
   "description": {
     "en": "Talk to your assistant or a team member from any session: it answers as in the chat, in your language, in its own voice.",

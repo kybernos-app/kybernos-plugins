@@ -263,7 +263,7 @@ console.log('kybernos-call setups: the Calls page')
 {
   // The strip under the title: four small figures with their charts, the « i » help, and no big tiles left in the setups tab.
   const src = readFileSync(join(here, 'client.js'), 'utf8')
-  assert.ok(src.includes("h(CallStats, { key: 'stats', calls: c })") && src.indexOf("h(CallStats, { key: 'stats'") < src.indexOf("key: 'tabs', className: 'kbcl-tabs'"), 'the strip sits between the title and the tabs')
+  assert.ok(src.includes("h(CallStats, { key: 'stats', calls: c })") && src.indexOf("h(CallStats, { key: 'stats'") < src.indexOf("h(Setups, { key: 'setups'"), 'the strip sits between the title and the setups')
   for (const k of ['kbcl-hbar', 'kbcl-adots', 'kbcl-spark']) assert.ok(src.includes("className: '" + k + "'"), k)
   assert.ok(!src.includes('kbcl-tiles'), 'the old tiles are gone')
   ok('the strip under the title has the setups\' health bar, the default\'s channels, the agents\' dots and 14 days of calls')

@@ -1,8 +1,8 @@
 // kybernos-kaby-customisation: the face providers Kaby's page lists.
 //
 // This is the one place that says which services can draw Kaby's face on a video call. The page draws its list from it, with the same
-// anatomy as Settings › Calls › Face (a list, then one provider's page). Kaby's face has its OWN provider and its own keys: nothing here
-// reads or writes what Settings › Calls holds, so the two can use different accounts.
+// anatomy as Settings › Audio & Video Calls › Face (a list, then one provider's page). Kaby's face has its OWN provider and its own keys: nothing here
+// reads or writes what Settings › Audio & Video Calls holds, so the two can use different accounts.
 //
 // A provider is `available` when a call can really use it. The others are listed to show what is planned and cannot be chosen: the worker
 // that speaks for Kaby does not know them yet, and a key pasted for a provider that nothing uses would only be a secret kept for nothing.

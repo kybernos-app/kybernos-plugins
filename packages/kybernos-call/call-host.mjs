@@ -400,7 +400,7 @@ export function createCall (deps = {}) {
       meta.cloneModel = configOf('elevenlabs', settings.providers.elevenlabs).model
       if (settings.use.listen === 'models-asr') {
         const chosen = configOf('models-asr', settings.providers['models-asr']).model
-        if (chosen === '') return { ok: false, error: 'no listening model is chosen (Settings › Calls › the Listen block of the setup)' }
+        if (chosen === '') return { ok: false, error: 'no listening model is chosen (Settings › Audio & Video Calls › the Listen block of the setup)' }
         meta.sttProvider = 'models'
         meta.sttModel = chosen
       } else if (settings.use.listen === 'app-dictation') {

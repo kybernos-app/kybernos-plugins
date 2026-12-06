@@ -364,7 +364,7 @@
         "tier": 2,
         "obligatoire": false,
         "defaut": "actif",
-        "role": "voice calls from any session (button under the message, Settings › Calls page, member voice, languages, cloned voice and face optional); the Call / Video buttons of team members only appear with it",
+        "role": "voice calls from any session (button under the message, Settings › Audio & Video Calls page, member voice, languages, cloned voice and face optional); the Call / Video buttons of team members only appear with it",
         "poids_ko": 960,
         "lib_vendor": "livekit-client 2.22.3",
         "lib_poids_ko": 580,

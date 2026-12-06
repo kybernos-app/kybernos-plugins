@@ -31,7 +31,7 @@ person comes back. Nothing is stored about the open tab. The live check (`script
    upload my voice**: a consent (only its time is kept) and a 10 to 60 s sample, kept on this computer. No installed engine speaks a cloned voice yet, so a custom
    voice is stored and says « not spoken yet ». Not chosen: the voice of Settings › Voice. What is NOT done: a hand-made list of Kybernos voices per language
    (today the list is the engines' own, ranked and filtered): that needs a decision on which engine and which voices count as « included ».
-3. **Face on video calls.** Its own provider list, in the manner of Settings › Calls › Face, and its own keys: the two can use different accounts.
+3. **Face on video calls.** Its own provider list, in the manner of Settings › Audio & Video Calls › Face, and its own keys: the two can use different accounts.
    Every provider but « No face » is listed as **soon** (`providers.mjs`): a provider becomes available in the same change that teaches the call worker
    to draw its face, and its key field appears then. Today a video call with Kaby is a voice call.
 4. **Where Kaby works** (2026-11-02). A select, « This computer » first, then the account's cloud computers, with a chip (Ready, Asleep, Awake…) and one line on what the pick
@@ -83,7 +83,7 @@ A profile written before the choice existed shows its picture, as before.
   seam at each request, so a new name is heard at the next message. The name is checked again where it enters the prompt (`aliasOf` in kybernos-cloud's
   `kyby-identity.mjs`: letters, digits, spaces and a few marks, 24 characters, never the product's own name).
 - **A call from the header of Kaby's own chat** carries the name and the voice chosen here. A voice not chosen is the app's own voice, asked for on purpose (`voice: { app: true }`),
-  so the default of Settings › Calls does not take its place; a custom voice no engine speaks yet is the same. Calls from any other chat are unchanged.
+  so the default of Settings › Audio & Video Calls does not take its place; a custom voice no engine speaks yet is the same. Calls from any other chat are unchanged.
 
 ## Not wired yet
 
@@ -91,7 +91,7 @@ A profile written before the choice existed shows its picture, as before.
   are not covered. They need an account-side record first. The card says so when a cloud computer is picked.
 
 - **The face.** Every face provider but « No face » is listed as soon: the call worker does not draw a face from the portrait yet, and a video call with Kaby uses the face
-  of Settings › Calls.
+  of Settings › Audio & Video Calls.
 - **The cloud computer.** Kaby on Telegram or WhatsApp runs on a cloud computer whose image carries its own copy of the identity text and does not know the name: it needs the
   name stored on the account (a server field) first.
 

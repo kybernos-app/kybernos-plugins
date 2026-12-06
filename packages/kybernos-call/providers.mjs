@@ -165,7 +165,7 @@ export const AGENT_MODES = Object.freeze([
     note: t('Un agent écoute, réfléchit et parle tout seul, comme au téléphone, avec la voix de Kybernos et les consignes du rôle (ou de Kaby). Quand il faut un outil, un fichier ou une compétence, l’agent les demande à l’assistant du rôle (ou de Kaby), comme dans le chat, si le serveur Kybernos le permet ; sinon l’outil de rendez-vous de la ligne téléphonique reste attaché. Il faut être connecté à Kybernos ; aucune clé à coller.', 'One agent listens, thinks and speaks by itself, like on the phone, with the role’s instructions (or Kaby’s). When a tool, a file or a skill is needed, the agent asks the role’s (or Kaby’s) assistant for it, like in the chat, if the Kybernos server allows it; otherwise the phone line’s appointment tool stays attached. You need to be signed in to Kybernos; no key to paste.') }
 ])
 export const AGENT_MODE_IDS = Object.freeze(AGENT_MODES.map((m) => m.id))
-export const DEFAULT_AGENT_MODE = 'cartesia' // since the split of Settings › Calls (2026-12-06): an agent's call is the full agent unless the agent's page says « By stages »
+export const DEFAULT_AGENT_MODE = 'cartesia' // since the split of Settings › Audio & Video Calls (2026-12-06): an agent's call is the full agent unless the agent's page says « By stages »
 
 /** Is every secret (and every required value) of a provider set? `keys` is what the store reports: { NAME: { set } }. */
 export const isConfigured = (provider, keys) => provider.fields

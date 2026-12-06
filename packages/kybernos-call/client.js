@@ -8,7 +8,7 @@
 //
 // Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, agent, name, mode, voice, face, portrait, purpose })` (`agent`: who the call is for, `kaby`, `role:<team>:<role>` or
 // `spokesperson`: the language, the way of calling and the face that agent set on its own pages are used, the app's for what it left out; `face`: 'none', 'anam',
-// 'liveavatar' or 'kybernos', a member's own choice; absent = Settings › Calls. `portrait`: the picture (an address or a data: URL) the Kybernos face is drawn from, the
+// 'liveavatar' or 'kybernos', a member's own choice; absent = Settings › Audio & Video Calls. `portrait`: the picture (an address or a data: URL) the Kybernos face is drawn from, the
 // Identity's of the spokesperson. `purpose: 'test'`: the « Call me to test » button), and `window.__KB_CALL__.wakeFace()` (wakes the Kybernos face's card ahead of a call), called by any
 // surface that wants a call (today: the Call / Video buttons of a team member in @local/kybernos).
 // Without this bundle the seam does not exist and those buttons stay hidden.
@@ -178,7 +178,7 @@ window.__ModuleLoader__.load({
         if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); setWidth(videoWidth() + step, true) } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { ev.preventDefault(); setWidth(videoWidth() - step, true) }
       }
 
-      // ── Settings › Calls: the one place where everything is set up, reached from the call panel and from the gear at the top right of a chat ──
+      // ── Settings › Audio & Video Calls: the one place where everything is set up, reached from the call panel and from the gear at the top right of a chat ──
       let settingsGoto = null // { tab }: what the Calls page takes when it shows (or is already showing)
       const navKeyOf = (el) => {
         try {
@@ -191,7 +191,7 @@ window.__ModuleLoader__.load({
         const cells = Array.from(document.querySelectorAll('[class*="navCell"]'))
         const own = cells.find((e) => navKeyOf(e) === 'kybernos-call') // the section's id: the same in every language
         if (own !== undefined) return own
-        const names = [kt('Appels', 'Calls'), 'Appels', 'Calls']
+        const names = [kt('Appels audio et vidéo', 'Audio & Video Calls'), 'Audio & Video Calls', 'Calls']
         return cells.find((e) => names.indexOf(String(e.textContent || '').trim()) >= 0)
       }
       const openCallSettings = async (goto) => {
@@ -263,7 +263,7 @@ window.__ModuleLoader__.load({
       }
       // The line (LiveKit) that does not answer: the host says `unreachable` when it could not even ask it to send the assistant ('HTTP 0' is the word of an older host).
       const isLineDown = (code) => code === 'unreachable' || code === 'HTTP 0'
-      const lineDownNote = () => kt('La ligne LiveKit ne répond pas : l’assistant n’a pas pu être appelé. Vérifie ta connexion et l’adresse LiveKit (Réglages › Appels › Setups › Ligne), puis réessaie.', 'The LiveKit line is not answering: the assistant could not be called. Check your connection and the LiveKit address (Settings › Calls › Setups › Line), then try again.')
+      const lineDownNote = () => kt('La ligne LiveKit ne répond pas : l’assistant n’a pas pu être appelé. Vérifie ta connexion et l’adresse LiveKit (Réglages › Appels audio et vidéo › Setups › Ligne), puis réessaie.', 'The LiveKit line is not answering: the assistant could not be called. Check your connection and the LiveKit address (Settings › Audio & Video Calls › Setups › Line), then try again.')
       // When the host half does not answer, there are two different things to say. A 404 means the routes are not mounted (DSH was
       // not restarted after an update): « relaunch DSH once » is right, and only then. Anything else (a refused connection while DSH
       // restarts, a 500, a page that is not JSON, ok:false) is a service that cannot be reached right now: try again.
@@ -319,7 +319,7 @@ window.__ModuleLoader__.load({
       /**
        * A call from the header of Kaby's own conversation: the name the person gave it and the voice they chose for it (kybernos-kaby-customisation, through
        * window.__KB_KABY__), else null (any other session, or no such bundle: the plain assistant, the default voice). A voice not chosen is the app's own voice,
-       * asked for on purpose ({ app: true }) so that the default of Settings › Calls does not take its place; a custom voice no engine speaks yet is the same.
+       * asked for on purpose ({ app: true }) so that the default of Settings › Audio & Video Calls does not take its place; a custom voice no engine speaks yet is the same.
        */
       const kabyCallOf = (sessionId) => {
         try {
@@ -334,8 +334,8 @@ window.__ModuleLoader__.load({
       }
       const cloneNote = (c) => {
         const why = (c === null || c === undefined) ? kt('le service de clonage ne répond pas', 'the clone service did not answer')
-          : c.code === 'upload-off' ? kt('l’envoi des enregistrements est désactivé (Réglages › Appels)', 'sending recordings is off (Settings › Calls)')
-            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Appels › Options)', 'no ElevenLabs key (Settings › Calls › Options)')
+          : c.code === 'upload-off' ? kt('l’envoi des enregistrements est désactivé (Réglages › Appels audio et vidéo)', 'sending recordings is off (Settings › Audio & Video Calls)')
+            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Appels audio et vidéo › Options)', 'no ElevenLabs key (Settings › Audio & Video Calls › Options)')
               : c.code === 'no-sample' ? kt('l’enregistrement est introuvable sur cette machine', 'the recording is not on this machine')
                 : (typeof c.error === 'string' && c.error !== '' ? c.error : kt('le service de clonage a refusé', 'the clone service refused'))
         return kt(' · voix enregistrée non utilisée : ', ' · recorded voice not used: ') + why + kt(' — voix par défaut', ' — default voice')
@@ -365,7 +365,7 @@ window.__ModuleLoader__.load({
         const viaAgent = status.callMode === 'cartesia'
         // The "full agent" way needs no LiveKit and no listening key: the Kybernos server gives the session (see openAgent). The stages way needs its secrets.
         if (!viaAgent && status.secrets !== 'posee') {
-          // Nothing to call with yet: say so, with a button to the one page where everything is set up (Settings › Calls).
+          // Nothing to call with yet: say so, with a button to the one page where everything is set up (Settings › Audio & Video Calls).
           patch({ phase: 'error', fix: true, note: kt('les appels ne sont pas encore prêts : il manque des clés', 'calls are not ready yet: some keys are missing') })
           return
         }
@@ -579,7 +579,7 @@ window.__ModuleLoader__.load({
       const agentRefusal = (r) => {
         const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
         const say = (fr, en, flags) => Object.assign({ note: kt(fr, en) }, flags)
-        if (code === 'not-signed-in') return say('Connecte-toi à Kybernos pour appeler avec l’agent complet, ou choisis « Par étages » dans Réglages › Appels.', 'Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Calls.', { fix: true })
+        if (code === 'not-signed-in') return say('Connecte-toi à Kybernos pour appeler avec l’agent complet, ou choisis « Par étages » dans Réglages › Appels audio et vidéo.', 'Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Audio & Video Calls.', { fix: true })
         if (code === 'no-cloud') return say('Le module Kybernos Cloud ne tourne pas : l’agent complet en a besoin pour se connecter.', 'The Kybernos Cloud plugin is not running: the full agent needs it to sign in.', { fix: true })
         if (code === 'cloud-too-old') return say('Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet.', 'Update Kybernos: this version cannot ask for the full agent yet.', { fix: true })
         if (code === 'server-unreachable') return say('Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie.', 'The Kybernos server is not answering. Check your internet connection, then try again.', { retry: true })
@@ -798,7 +798,7 @@ window.__ModuleLoader__.load({
 
       const openAgent = async (o, status, stream) => {
         const video = o.mode === 'video' || (o.mode !== 'voice' && status.defaultMode === 'video')
-        // Kybernos's own face: chosen by the surface (`o.face === 'kybernos'`) or, failing that, by Settings › Calls › Face. Only on a video call.
+        // Kybernos's own face: chosen by the surface (`o.face === 'kybernos'`) or, failing that, by Settings › Audio & Video Calls › Face. Only on a video call.
         const faceChoice = typeof o.face === 'string' && o.face !== '' ? o.face : (typeof status.faceProvider === 'string' ? status.faceProvider : 'none')
         const kybernosFace = video && faceChoice === 'kybernos'
         // The Kybernos face is DRAWN from a picture the surface gives (`o.portrait`): the role's portrait, or Kaby's own. Without one there is nothing to draw: no face is woken or paid for, and the panel says why.
@@ -1198,7 +1198,7 @@ window.__ModuleLoader__.load({
           note !== '' ? h('span', { key: 'note', style: css.note }, note) : null,
           typeof s.faceNote === 'string' && s.faceNote !== '' ? h('span', { key: 'facenote', style: css.note, 'data-kb': 'kybernos-call-face-note' }, s.faceNote) : null,
           s.retry === true ? h('button', { key: 'retry', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'retry', style: { alignSelf: 'flex-start' }, onClick: () => open(lastOpen) }, kt('Réessayer', 'Try again')) : null,
-          s.fix === true ? h('button', { key: 'fix', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'open-settings', style: { alignSelf: 'flex-start' }, onClick: () => { setState(null); openCallSettings({ tab: 'setups' }) } }, kt('Ouvrir Réglages › Appels', 'Open Settings › Calls')) : null,
+          s.fix === true ? h('button', { key: 'fix', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'open-settings', style: { alignSelf: 'flex-start' }, onClick: () => { setState(null); openCallSettings({ tab: 'setups' }) } }, kt('Ouvrir Réglages › Appels audio et vidéo', 'Open Settings › Audio & Video Calls')) : null,
           // Once the call is live: what the microphone hears (left), and what the assistant is doing (right).
           isLive ? h('div', { key: 'act', className: 'kbcl-activity', 'data-state': mood[0] }, [
             h('span', { key: 'w', className: 'kbcl-who' }, kt('Toi', 'You')),
@@ -1235,10 +1235,6 @@ window.__ModuleLoader__.load({
       const CSS = `
 .kbcl-page{display:flex;flex-direction:column;gap:16px;max-width:780px;color:${T.text};font-size:14px}
 .kbcl-sub{font-size:12.5px;line-height:1.5;color:${T.mute}}
-.kbcl-tabs{display:flex;gap:2px;border-bottom:1px solid ${T.line}}
-.kbcl-tab{appearance:none;border:0;background:transparent;color:${T.mute};font:inherit;font-size:13px;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
-.kbcl-tab[aria-selected="true"]{color:${T.text};font-weight:600;border-bottom-color:${T.text}}
-.kbcl-tab:focus-visible{outline:2px solid ${T.brand};outline-offset:-2px}
 .kbcl-block{border:1px solid ${T.line};border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .kbcl-block h3{margin:0;font-size:14px;font-weight:700}
 .kbcl-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -1361,8 +1357,15 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-spark i[data-today="true"]{background:linear-gradient(to top,${T.info},${T.brand})}
 .kbcl-st .kbcl-mini{margin-bottom:3px}
 @media (max-width:640px){.kbcl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kbcl-st:nth-child(3){border-left:0}.kbcl-st:nth-child(n+3){border-top:1px solid ${T.line}}}
-.kbcl-lc{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
-.kbcl-list{flex:1 1 230px;max-width:300px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.kbcl-page.kbcl-wide{container-type:inline-size}
+.kbcl-lc{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
+.kbcl-list{min-width:0;display:flex;flex-direction:column;gap:8px;position:sticky;top:0}
+@container (max-width:700px){.kbcl-lc{grid-template-columns:minmax(0,1fr)}.kbcl-list{position:static}}
+.kbcl-headrow{flex-wrap:nowrap}
+.kbcl-bdot{width:7px;height:7px;border-radius:50%;flex:none;background:${T.faint};opacity:.6}
+.kbcl-bdot[data-state="ok"]{background:${T.ok};opacity:1}
+.kbcl-bdot[data-state="warn"]{background:${T.warn};opacity:1}
+.kbcl-bdot[data-state="bad"]{background:${T.err};opacity:1}
 .kbcl-fchip{appearance:none;min-height:26px;padding:0 9px;border-radius:999px;border:1px solid ${T.line};background:transparent;color:${T.mute};font:inherit;font-size:12px;cursor:pointer}
 .kbcl-fchip[aria-pressed="true"]{background:${T.hover};border-color:${T.text};color:${T.text};font-weight:600}
 .kbcl-glabel{font-size:12px;font-weight:600;color:${T.faint};padding:4px 2px 0}
@@ -1380,13 +1383,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-hdot[data-state="ok"]{background:${T.ok}}
 .kbcl-hdot[data-state="warn"]{background:${T.warn}}
 .kbcl-hdot[data-state="no"]{background:${T.err}}
-.kbcl-detail{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px;padding:16px 18px;border-radius:12px;border:1px solid ${T.line}}
+.kbcl-detail{min-width:0;display:flex;flex-direction:column;gap:16px;padding:16px 18px;border-radius:12px;border:1px solid ${T.line}}
 .kbcl-name{box-sizing:border-box;width:100%;border:0;background:transparent;color:${T.text};font:inherit;font-size:16px;font-weight:650;padding:2px 4px;margin-left:-4px;border-radius:6px}
 .kbcl-name:hover,.kbcl-name:focus{background:${T.hover};outline:0}
 .kbcl-sec{display:flex;flex-direction:column;gap:8px}
 .kbcl-sech{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .kbcl-sech b{font-size:13.5px}
-.kbcl-chans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kbcl-chans{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .kbcl-ch{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid ${T.line};min-width:0}
 .kbcl-ci{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:${T.hover};color:${T.ok}}
 .kbcl-ci{position:relative;color:${T.text}}
@@ -1489,7 +1492,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))
         }
         const noFace = headerStatus.provider === 'none'
-        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Appels)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › Calls)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
+        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Appels audio et vidéo)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › Audio & Video Calls)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
         const setupTip = kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
         const openSetup = () => { openCallSettings({ tab: 'setups' }) }
         const choose = (fn) => () => { setMenuOpen(false); fn() }
@@ -1517,7 +1520,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         ])
       }
 
-      // ── Settings › Calls ──
+      // ── Settings › Audio & Video Calls ──
       const LANGUAGES = [['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'], ['pt', 'Português'], ['nl', 'Nederlands'], ['ar', 'العربية'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pl', 'Polski'], ['hi', 'हिन्दी']]
       const getJson = async (url) => { try { const r = await fetch(url, { headers: { accept: 'application/json' } }); return await r.json() } catch (e) { return null } }
       // The Calls settings: the host's JSON, or a hostFailure that says whether the routes are absent (404) or just not answering.
@@ -1565,16 +1568,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           [kt('Ce que c’est.', 'What it is.'), kt('Un setup est une chaîne d’appel complète : Écoute, Cerveau, Voix, Visage (facultatif) et une Ligne. Les canaux qu’il peut servir (appel dans l’app, site, widget, téléphone, WhatsApp) sont calculés à partir de ses blocs.', 'A setup is a whole call chain: Listen, Think, Speak, Face (optional) and a Line. The channels it can serve (call in the app, website, widget, phone, WhatsApp) are worked out from its blocks.')],
           [kt('Kybernos.', 'Kybernos.'), kt('Les setups Kybernos sont gérés et facturés par Kybernos, sans clé à coller. Duplique-en un pour changer un bloc.', 'Kybernos setups are managed and billed by Kybernos, with no key to paste. Duplicate one to change a block.')],
           [kt('Agents.', 'Agents.'), kt('Un setup sert de défaut ; un agent (Kaby, le porte-parole, un rôle) peut être relié à un autre. La voix de l’agent reste la sienne.', 'One setup is the default; an agent (Kaby, the spokesperson, a role) can be linked to another one. The agent keeps its own voice.')],
+          [kt('Santé.', 'Health.'), kt('Chaque bloc a sa pastille (verte, orange, rouge ; survole-la pour la raison). « Vérifier ce setup » teste le micro puis chaque bloc avec tes clés, après un changement ou quand un appel reste muet.', 'Each block has its dot (green, amber, red; hover it for the reason). “Check this setup” tests the microphone then each block with your keys, after a change or when a call is silent.')],
+          [kt('Réglages communs.', 'Shared settings.'), kt('Le bouton en haut ouvre ce qui vaut pour tous les setups : les sons, la durée d’un appel, l’attente du visage Kybernos, les voix clonées. Les clés restent sur cet ordinateur et ne sont jamais réaffichées.', 'The button at the top opens what holds for every setup: sounds, call length, the wait for the Kybernos face, cloned voices. Keys stay on this computer and are never shown again.')],
           [kt('Casque.', 'Headphones.'), kt('Un casque ou des écouteurs sont conseillés : sinon l’assistant entend sa propre voix et se coupe la parole.', 'Headphones are recommended: without them the assistant hears its own voice and interrupts itself.')]
         ],
-        options: [
-          [kt('Ce que c’est.', 'What it is.'), kt('Ce qui vaut pour tous les setups : les sons, la durée d’un appel, l’attente du visage Kybernos, les voix clonées.', 'What holds for every setup: the sounds, how long a call lasts, the wait for the Kybernos face, cloned voices.')],
-          [kt('Sécurité.', 'Safety.'), kt('Les clés restent sur cet ordinateur, dans un fichier privé, et ne sont jamais réaffichées.', 'Keys stay on this computer, in a private file, and are never shown again.')]
-        ],
-        health: [
-          [kt('Ce que c’est.', 'What it is.'), kt('Un seul bouton vérifie le micro, chaque fournisseur utilisé, la voix, le visage, la ligne et le moteur d’appel.', 'One button checks the microphone, every provider in use, the voice, the face, the line and the call engine.')],
-          [kt('Quand.', 'When.'), kt('Après avoir changé de fournisseur, ou quand un appel reste muet. Chaque ligne en échec dit quoi faire.', 'After changing a provider, or when a call is silent. Each failing row says what to do.')]
-        ]
       })
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title, the button right after the text); the bare title where the Suite is not there. */
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
@@ -1864,8 +1861,19 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             Ico(locked ? 'lock' : 'chevron', 14)
           ])
         }
+        // Each block's dot: the result of « Check this setup » when it has run, else what is known without asking (a key, the sign-in).
+        const [checks, setChecks] = React.useState({})
+        const blockState = (slot) => {
+          const id = slot === 'think' ? (st.mode === 'agent' ? 'account' : 'engine') : slot
+          const r = checks[id]
+          if (r !== undefined && r.status !== 'run') return { state: r.status === 'ok' ? 'ok' : r.status === 'warn' ? 'warn' : 'bad', why: healthName(id) + ' : ' + healthText(r) }
+          const ids = slot === 'line' ? st.line : [st.blocks[slot]]
+          const missing = ids.map(prov).filter((p) => p !== null && p.ready !== true)
+          if (missing.length > 0) return { state: 'warn', why: missing.map((p) => tx(p.name) + ' : ' + (p.source === 'server' ? kt('connecte-toi à Kybernos', 'sign in to Kybernos') : kt('clé manquante', 'a key is missing'))).join(' · ') }
+          return { state: 'idle', why: kt('Prêt sur le papier : « Vérifier ce setup » le prouve.', 'Ready on paper: “Check this setup” proves it.') }
+        }
         const block = (sl) => h('div', { key: sl.id, className: 'kbcl-blk', 'data-call-slot': sl.id }, [
-          h('div', { key: 'w', className: 'kbcl-who' }, [Ico(sl.icon, 20), h('div', { key: 't' }, [h('div', { key: 'a', style: { fontWeight: 600 } }, tx(sl.name)), h('div', { key: 'b', className: 'kbcl-sub' }, tx(sl.sub))])]),
+          h('div', { key: 'w', className: 'kbcl-who' }, [Ico(sl.icon, 20), h('div', { key: 't' }, [h('div', { key: 'a', style: { fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' } }, [tx(sl.name), (() => { const b = blockState(sl.id); return h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]), h('div', { key: 'b', className: 'kbcl-sub' }, tx(sl.sub))])]),
           sl.id === 'line'
             ? h('div', { key: 'l', className: 'kbcl-lines' }, st.line.map((id) => pickBtn(id, 'line:' + id)).concat(locked ? [] : [h('button', { key: '+', type: 'button', className: 'kbcl-addl', 'data-act': 'pick-line:+', onClick: () => props.onPick('line:+') }, '+ ' + kt('Ajouter un transport', 'Add a transport'))]))
             : pickBtn(st.blocks[sl.id], sl.id)
@@ -1921,6 +1929,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           h('div', { key: 'chain', className: 'kbcl-sec' }, [
             h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Chaîne', 'Chain')), h('span', { key: 's', className: 'kbcl-sub' }, locked ? kt('choisie et tenue à jour par Kybernos', 'chosen and kept up to date by Kybernos') : kt('clique un bloc pour changer son modèle', 'click a block to change its model'))]),
             h('div', { key: 'c', className: 'kbcl-chain' }, d.slots.map(block).concat(locked ? [] : [h('div', { key: 'tot', className: 'kbcl-tot' }, [h('span', { key: 'a', className: 'kbcl-sub' }, kt('Estimation par minute d’appel (l’assistant parle la moitié du temps, hors offres gratuites ; prix relevés sur les sites des fournisseurs, à confirmer)', 'Estimate per call minute (the assistant speaks half the time, free tiers not deducted; prices read on the providers’ sites, confirm them)')), h('b', { key: 'b', 'data-kb': 'kybernos-call-cost' }, '≈ ' + cents(st.cost))])]))
+          ]),
+          h('div', { key: 'health', className: 'kbcl-sec', 'data-kb': 'kybernos-call-setup-health' }, [
+            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Santé', 'Health')), h('span', { key: 's', className: 'kbcl-sub' }, kt('chaque bloc a sa pastille ; survole-la pour la raison', 'each block has its dot; hover it for the reason'))]),
+            h(Health, { key: 'x', setup: st, onResult: setChecks })
           ]),
           h('div', { key: 'voice', className: 'kbcl-sec' }, [
             h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Voix', 'Voice')), h('span', { key: 's', className: 'kbcl-sub' }, kt('la voix de secours quand l’agent n’a pas la sienne', 'the fallback voice when the agent has none of its own'))]),
@@ -2096,8 +2108,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           return { id: 'mic', status: peak > 6 ? 'ok' : 'warn', code: peak > 6 ? 'ok' : 'quiet' }
         } catch (e) { return { id: 'mic', status: 'bad', code: 'blocked', detail: String(e && e.name ? e.name : e) } }
       }
-      const HEALTH_ORDER = ['mic', 'listen', 'speak', 'face', 'line', 'engine']
-      const healthName = (id) => ({ mic: kt('Microphone', 'Microphone'), listen: kt('Écoute', 'Listen'), speak: kt('Voix', 'Speak'), face: kt('Visage', 'Face'), line: kt('Ligne', 'Line'), engine: kt('Moteur d’appel', 'Call engine') })[id]
+            const healthName = (id) => ({ mic: kt('Microphone', 'Microphone'), listen: kt('Écoute', 'Listen'), speak: kt('Voix', 'Speak'), face: kt('Visage', 'Face'), line: kt('Ligne', 'Line'), engine: kt('Moteur d’appel', 'Call engine'), account: kt('Compte Kybernos', 'Kybernos account') })[id]
       const healthText = (r) => {
         const k = r.id + ':' + r.code
         const detail = r.detail ? ' ' + String(r.detail) : ''
@@ -2107,13 +2118,19 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           'listen:ok': kt('La clé fonctionne.', 'The key works.'), 'listen:no-key': kt('Aucune clé enregistrée.', 'No key saved.'), 'listen:refused': kt('La clé est refusée : colle-la de nouveau.', 'The key is refused: paste it again.'), 'listen:failed': detail, 'listen:no-model': kt('Aucun modèle d’écoute choisi.', 'No listening model chosen.'), 'listen:no-address': kt('L’adresse de ce fournisseur est inconnue.', 'The address of this provider is unknown.'), 'listen:unknown-model': kt('Ce modèle n’est plus dans tes Modèles.', 'This model is no longer in your Models.'), 'listen:not-wired': kt('Ce fournisseur n’est pas encore branché.', 'This provider is not wired yet.'),
           'speak:ok': kt('La voix répond en ', 'The voice answers in ') + (r.ms / 1000).toFixed(1) + ' s.', 'speak:fell-back': kt('Cette voix n’a pas pu parler, une autre a pris le relais.', 'That voice could not speak, another took over.') + detail, 'speak:failed': detail,
           'face:ok': kt('Le compte répond', 'The account answers') + (r.detail ? ' · ' + r.detail + kt(' crédits', ' credits') : '') + '.', 'face:voice-only': kt('Pas de visage choisi : appels à la voix seule.', 'No face chosen: calls are voice only.'), 'face:server-face': kt('Le visage Kybernos est celui du serveur : rien à vérifier ici, il se réveille au moment d’un appel en mode agent complet.', 'The Kybernos face is the server’s: nothing to check here, it wakes up at a call in full agent mode.'), 'face:no-key': kt('Pas de clé : l’appel se fera à la voix seule.', 'No key: the call will be voice only.'), 'face:refused': kt('La clé est refusée : colle-la de nouveau.', 'The key is refused: paste it again.'), 'face:failed': detail,
+          'account:ok': kt('Connecté : l’agent Kybernos répond.', 'Signed in: the Kybernos agent answers.'), 'account:not-signed-in': kt('Connecte-toi à ton compte Kybernos (Réglages › Mon compte).', 'Sign in to your Kybernos account (Settings › My account).'),
           'line:ok': kt('La connexion est bonne.', 'The connection is good.'), 'line:no-key': kt('Adresse, clé ou secret manquants.', 'Address, key or secret missing.'), 'line:refused': kt('La clé ou le secret sont refusés.', 'The key or the secret is refused.'), 'line:failed': detail,
           'engine:installed': kt('Installé sur cet ordinateur.', 'Installed on this computer.'), 'engine:running': kt('Installé et démarré.', 'Installed and running.'), 'engine:not-installed': kt('Le moteur d’appel n’est pas installé sur cet ordinateur.', 'The call engine is not installed on this computer.'), 'engine:broken': kt('Le moteur d’appel est abîmé.', 'The call engine is damaged.') + detail
         }
         return T[k] !== undefined ? T[k] : (r.code === 'timeout' ? kt('Pas de réponse à temps.', 'No answer in time.') : (r.code === 'failed' ? (r.detail ? String(r.detail) : kt('Échec.', 'Failed.')) : String(r.code)))
       }
+      // The checks of ONE setup, run from its page: the microphone (the browser's), then what its way of calling needs.
+      const healthOrder = (st) => ['mic'].concat(st.mode === 'agent' ? ['account'] : st.mode === 'mixed' ? [] : ['listen', 'speak'].concat(st.blocks.face === 'none' ? [] : ['face']).concat(['line', 'engine']))
       const Health = (props) => {
+        const st = props.setup
+        const order = healthOrder(st)
         const [rows, setRows] = React.useState({})
+        React.useEffect(() => { if (typeof props.onResult === 'function') props.onResult(rows) }, [rows])
         const [running, setRunning] = React.useState(false)
         const [inst, setInst] = React.useState(null) // the call engine's install: null | { state, step, last, code, error }
         const mounted = React.useRef(true)
@@ -2121,12 +2138,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const merge = (more) => setRows((old) => Object.assign({}, old, more))
         const run = async () => {
           setRunning(true)
-          setRows({ mic: { status: 'run' }, listen: { status: 'run' }, speak: { status: 'run' }, face: { status: 'run' }, line: { status: 'run' }, engine: { status: 'run' } })
+          setRows(Object.fromEntries(order.map((id) => [id, { status: 'run' }])))
           // The two answers are shown as they come: a browser that waits for the user to allow the microphone must not hold back the rest.
-          const hostDone = post('/health', {}).then((host) => {
+          const hostDone = post('/health', { setup: st.id }).then((host) => {
             const next = {}
             if (host !== null && host.ok === true) for (const ck of host.checks) next[ck.id] = ck
-            else for (const id of HEALTH_ORDER) if (id !== 'mic') next[id] = { id: id, status: 'bad', code: 'failed', detail: (host && host.error) || hostFailure('unreachable').error }
+            else for (const id of order) if (id !== 'mic') next[id] = { id: id, status: 'bad', code: 'failed', detail: (host && host.error) || hostFailure('unreachable').error }
             merge(next)
           })
           const micDone = Promise.race([micCheck(), new Promise((resolve) => setTimeout(() => resolve({ id: 'mic', status: 'warn', code: 'no-answer' }), 12000))]).then((m) => merge({ mic: m }))
@@ -2149,17 +2166,16 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           setTimeout(follow, 1500)
         }
         return [
-          h('div', { key: 'top', className: 'kbcl-row' }, [h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'run-health', disabled: running, onClick: run }, running ? kt('Vérification…', 'Checking…') : kt('Tout vérifier', 'Check everything'))]),
-          h('div', { key: 'rows', className: 'kbcl-slots', 'data-kb': 'kybernos-call-health' }, HEALTH_ORDER.map((id) => {
+          h('div', { key: 'top', className: 'kbcl-row' }, [h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'run-health', disabled: running, onClick: run }, running ? kt('Vérification…', 'Checking…') : kt('Vérifier ce setup', 'Check this setup')), h('span', { key: 's', className: 'kbcl-sub' }, kt('le micro, puis chaque bloc, avec tes clés', 'the microphone, then each block, with your keys'))]),
+          Object.keys(rows).length === 0 ? null : h('div', { key: 'rows', className: 'kbcl-slots', 'data-kb': 'kybernos-call-health' }, order.map((id) => {
             const r = rows[id]
-            const st = r === undefined ? 'idle' : r.status
-            const icon = st === 'ok' || st === 'warn' || st === 'bad' || st === 'run' ? st : 'idle'
-            return h('div', { key: id, className: 'kbcl-slot kbcl-hrow', 'data-check': id, 'data-status': st }, h('div', { className: 'kbcl-row', style: { flexWrap: 'nowrap' } }, [
-              Ico(icon, 22, 'kbcl-hic-' + st),
+            const state = r === undefined ? 'idle' : r.status
+            const icon = state === 'ok' || state === 'warn' || state === 'bad' || state === 'run' ? state : 'idle'
+            return h('div', { key: id, className: 'kbcl-slot kbcl-hrow', 'data-check': id, 'data-status': state }, h('div', { className: 'kbcl-row', style: { flexWrap: 'nowrap' } }, [
+              Ico(icon, 22, 'kbcl-hic-' + state),
               h('span', { key: 'n', style: { fontWeight: 600, minWidth: '120px' } }, healthName(id)),
               h('span', { key: 'm', className: 'kbcl-sub kbcl-grow', 'data-kb': id === 'engine' ? 'kybernos-call-engine-state' : undefined }, id === 'engine' && inst !== null && inst.state === 'running' ? kt('Installation en cours (', 'Installing (') + (inst.step === 'packages' ? kt('paquets', 'packages') : kt('environnement', 'environment')) + ')… ' + (inst.last || '') : id === 'engine' && inst !== null && inst.state === 'failed' ? kt('L’installation a échoué : ', 'The install failed: ') + (inst.error || inst.last || inst.code) : st === 'idle' ? kt('Pas encore vérifié', 'Not checked yet') : st === 'run' ? kt('Vérification…', 'Checking…') : healthText(r)),
-              id === 'engine' && (st === 'bad') && r && (r.code === 'not-installed' || r.code === 'broken') && !(inst !== null && inst.state === 'running') ? h('button', { key: 'ins', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'install-engine', onClick: install }, inst !== null && inst.state === 'failed' ? kt('Réessayer', 'Try again') : (r.code === 'broken' ? kt('Réparer', 'Repair') : kt('Installer en un clic', 'Install in one click'))) : null,
-              (st === 'bad' || st === 'warn') && ['listen', 'face', 'line'].indexOf(id) >= 0 ? h('button', { key: 'f', type: 'button', className: 'kbcl-btn', 'data-act': 'fix-' + id, onClick: () => props.onFix(id) }, kt('Ouvrir le setup', 'Open the setup')) : null
+              id === 'engine' && (state === 'bad') && r && (r.code === 'not-installed' || r.code === 'broken') && !(inst !== null && inst.state === 'running') ? h('button', { key: 'ins', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'install-engine', onClick: install }, inst !== null && inst.state === 'failed' ? kt('Réessayer', 'Try again') : (r.code === 'broken' ? kt('Réparer', 'Repair') : kt('Installer en un clic', 'Install in one click'))) : null,
             ]))
           }))
         ]
@@ -2210,12 +2226,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 
       const SettingsPage = () => {
         const c = useCalls()
-        const [tab, setTab] = React.useState('setups')
+        const [options, setOptions] = React.useState(false)
         const [open, setOpen] = React.useState({})
         // Sent here by the call panel or by the gear: land on the tab that was asked for, even if the page was already open on another one.
         React.useEffect(() => {
-          // The tabs before setups (« overview », « providers ») land on the setups.
-          const take = () => { const g = settingsGoto; if (g === null) return; settingsGoto = null; if (typeof g.tab === 'string') setTab(g.tab === 'health' || g.tab === 'options' ? g.tab : 'setups') }
+          // The tabs of before (« overview », « providers », « health ») land on the setups; « options » opens the shared settings.
+          const take = () => { const g = settingsGoto; if (g === null) return; settingsGoto = null; if (g.tab === 'options') setOptions(true) }
           take()
           subscribers.add(take)
           return () => { subscribers.delete(take) }
@@ -2229,23 +2245,27 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             absent ? null : h('button', { type: 'button', className: 'kbcl-btn', 'data-act': 'retry', style: { marginLeft: '12px' }, onClick: () => c.load() }, kt('Réessayer', 'Try again'))))
         }
         const helps = HELP()
-        const tabs = [['setups', kt('Setups', 'Setups')], ['health', kt('Bilan de santé', 'Health')], ['options', kt('Options', 'Options')]]
         const toggle = (id) => () => setOpen((o) => Object.assign({}, o, { [id]: !o[id] }))
-        const body = tab === 'setups' ? h(Setups, { calls: c })
-          : tab === 'options' ? h(Options, { calls: c })
-            : h(Health, { onFix: () => setTab('setups') })
-        return h('div', { className: 'kbcl-page' + (tab === 'setups' ? ' kbcl-wide' : ''), 'data-kb': 'kybernos-call-settings' }, [
-          pageHead({ key: 'top', title: kt('Appels', 'Calls'), className: 'kbcl-title', after: h(HelpPill, { id: tab, open: open[tab] === true, onToggle: toggle(tab) }) }),
+        // One page: the setups, each with its own health. What holds for every setup (sounds, limits, cloned voices…) opens under the gear.
+        const optionsBtn = h('button', { key: 'opt', type: 'button', className: 'kbcl-btn', 'data-act': 'open-options', 'aria-expanded': options ? 'true' : 'false', onClick: () => setOptions(!options) }, [Ico('sliders', 14), ' ' + kt('Réglages communs', 'Shared settings')])
+        return h('div', { className: 'kbcl-page kbcl-wide', 'data-kb': 'kybernos-call-settings' }, [
+          h('div', { key: 'head', className: 'kbcl-row kbcl-headrow' }, [
+            h('div', { key: 't', className: 'kbcl-grow' }, pageHead({ key: 'top', title: kt('Appels audio et vidéo', 'Audio & Video Calls'), className: 'kbcl-title', after: h(HelpPill, { id: 'kybernos-call', open: open.help === true, onToggle: toggle('help') }) })),
+            optionsBtn
+          ]),
+          open.help === true ? h(HelpBox, { key: 'helpbox', id: 'kybernos-call', lead: LEAD(), lines: helps.setups, open: true }) : null,
           h(CallStats, { key: 'stats', calls: c }),
-          h('div', { key: 'tabs', className: 'kbcl-tabs', role: 'tablist' }, tabs.map((t) => h('button', { key: t[0], type: 'button', role: 'tab', className: 'kbcl-tab', 'data-act': 'tab-' + t[0], 'aria-selected': tab === t[0] ? 'true' : 'false', onClick: () => setTab(t[0]) }, t[1]))),
-          open[tab] === true ? h(HelpBox, { key: 'helpbox', id: tab, lead: LEAD(), lines: helps[tab], open: true }) : null,
+          options ? h('section', { key: 'options', className: 'kbcl-detail kbcl-options', 'data-kb': 'kybernos-call-options' }, [
+            h('div', { key: 'h', className: 'kbcl-row' }, [h('b', { key: 'b', className: 'kbcl-grow' }, kt('Réglages communs à tous les setups', 'Settings shared by every setup')), h('button', { key: 'x', type: 'button', className: 'kbcl-pk-x', 'data-act': 'close-options', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOptions(false) }, Ico('x', 14))]),
+            h(Options, { key: 'o', calls: c })
+          ]) : null,
           c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : ''), role: 'status', 'data-kb': 'kybernos-call-notice' }, c.notice.text) : null,
-          body
+          h(Setups, { key: 'setups', calls: c })
         ])
       }
 
       // ── the seam ──
-      // `openSettings`: Settings › Calls, for a surface that offers a call and has to say where it is set up.
+      // `openSettings`: Settings › Audio & Video Calls, for a surface that offers a call and has to say where it is set up.
       // `registerFaceStage({ id, start({ sampleRate, container, language, name }) → Promise<{ onAudio(pcm16, { at, seconds }), onClear(), close(), element? }> })`: a face for the
       // "full agent" call. It is handed every chunk of the agent's voice (16 kHz, 16-bit mono PCM) and draws into `element`; it returns a function that withdraws it.
       // `wakeFace()`: wakes the card of the Kybernos face ahead of a call (a cold start takes minutes). For the page of a surface that shows a face (« Face » of the spokesperson), when it opens;
@@ -2282,7 +2302,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               { name: 'conversation.session.header.actions', id: 'kybernos-call-header', order: 50 },
               (props) => { try { return h(CallHeader, { sessionId: props !== null && props !== undefined ? props.sessionId : undefined }) } catch (e) { return null } })), 'kybernos-call: call buttons in the chat header')
             ctx.effect(() => slots.inject('settings.section', () => slots.register(
-              { name: 'settings.section', id: 'kybernos-call', order: 31, label: kt('Appels', 'Calls') },
+              { name: 'settings.section', id: 'kybernos-call', order: 31, label: kt('Appels audio et vidéo', 'Audio & Video Calls') },
               () => h(SettingsPage))), 'kybernos-call: settings page')
             // The page closing or reloading ends the call: the server is told, or it bills the call at its longest.
             ctx.effect(() => {

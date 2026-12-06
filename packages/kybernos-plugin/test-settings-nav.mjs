@@ -51,7 +51,7 @@ check('Models & routing holds the models, the routing that picks one, the free o
 check('Agents holds Kaby (drawn only without AI Agent Teams), the automations, the commands and the agent presets, in that order, and no workers (they moved under Models & routing)', inOrder(inGroup('agents'), ['kaby', 'automations', 'commands', 'agent presets']) && inGroup('agents').indexOf('workers') < 0 && inGroup('agents').indexOf('commandes') < inGroup('agents').indexOf('agent presets'))
 check('Skills & tools holds the skills, the tools, the connectors and the web search', inOrder(inGroup('tools'), ['skills', 'tools', 'connectors', 'web search']))
 check('Memory & context holds Memory & Lessons first, then what stays on this computer (Kybernos), then the Atlas', inOrder(inGroup('memory'), ['memory & lessons', 'kybernos', 'atlas']))
-check('Voice & calls holds Voice and Calls', inOrder(inGroup('voice'), ['voice', 'calls']))
+check('Voice & calls holds Voice and Calls', inOrder(inGroup('voice'), ['voice', 'audio & video calls']))
 check('Interface holds Theme (the mode, the look) and Language (the Appearance page is gone: the mode is on Theme)', inOrder(inGroup('look'), ['theme', 'language']) && inGroup('look').indexOf('appearance') < 0)
 check('Remote control then Kybernos Connect sit together, right after the account', inOrder(inGroup('connect'), ['remote control', 'kybernos connect', 'kybernos app']))
 check('Devices & cloud holds the servers and DSH\'s remote connection', inOrder(inGroup('devices'), ['servers', 'remote connection', 'widget']))

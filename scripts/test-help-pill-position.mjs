@@ -53,8 +53,8 @@ console.log('Workers and Calls: the pill left its own row')
   const buttons = wk.slice(wk.indexOf("h('span', { className: 'kbwk-hbtn' },"), wk.indexOf("h('div', { className: 'kbwk-count' }"))
   check('Workers: the buttons row keeps only its own buttons', !/__KB_HELP__/.test(buttons))
   const call = read('kybernos-call', 'client.js')
-  check('Calls: the pill is right after the title text (handed to the title as its tail)', /pageHead\(\{ key: 'top', title: kt\('Appels', 'Calls'\), className: 'kbcl-title', after: h\(HelpPill, \{ id: tab/.test(call) && !/kbcl-top/.test(call))
-  check('Calls: the text it opens stays under the tabs, drawn only when open', /open\[tab\] === true \? h\(HelpBox, \{ key: 'helpbox'/.test(call))
+  check('Calls: the pill is right after the title text (handed to the title as its tail)', /pageHead\(\{ key: 'top', title: kt\('Appels audio et vidéo', 'Audio & Video Calls'\), className: 'kbcl-title', after: h\(HelpPill, \{ id: 'kybernos-call'/.test(call) && !/kbcl-top/.test(call))
+  check('Calls: the text it opens stays under the title, drawn only when open', /open\.help === true \? h\(HelpBox, \{ key: 'helpbox'/.test(call))
 }
 
 console.log(failed === 0 ? '\nOK' : '\n' + failed + ' failure(s)')
