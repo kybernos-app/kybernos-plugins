@@ -12056,7 +12056,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 
     const KB_KABY_SECTIONS = [
       ['', ['overview', 'conversations']],
-      ['team', ['identity', 'roles', 'workflow']],
+      ['team', ['identity', 'instructions', 'roles', 'workflow']],
       ['capabilities', ['skills', 'apps']],
       ['channels', ['messaging', 'widget']],
       ['monitoring', ['insight', 'quality']],
@@ -12072,14 +12072,59 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // The words are the team sheet's own (its tab names and its group names), so the two menus read the same.
     const kbKabySectionWord = (id) => ({
       team: kbe('Team', 'Équipe'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: 'Settings',
-      overview: kbe('Overview', 'Vue d’ensemble'), identity: 'Identity', roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
+      overview: kbe('Overview', 'Vue d’ensemble'), identity: 'Identity', instructions: kbe('Instructions', 'Instructions'), roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
       conversations: kbe('Conversations', 'Conversations'), messaging: kbe('Messaging', 'Messagerie'), widget: kbt('kbw.tab'), insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), danger: 'Danger Zone'
     })[id] || id
-    const KB_KABY_SECTION_ICONS = { overview: 'grid', identity: 'idBadge', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
+    const KB_KABY_SECTION_ICONS = { overview: 'grid', identity: 'idBadge', instructions: 'fileText', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
     // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
     const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
       h('p', null, text),
       (action !== null && action !== undefined ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: action.run }, action.label, ' ', Icon('chevronRight', 14)) : null))
+
+    // Kaby's Instructions page: the person's own instructions (their field, the custom instructions every agent reads, Kaby's suggestions). Kept by the
+    // « Kybernos » plugin (kybernos-cloud) and drawn by its panel, lent through `window.__KB_KY_INSTR__`; Settings › Kybernos only points here.
+    const kbKyInstr = () => { try { const k = window.__KB_KY_INSTR__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k : null } catch (e) { return null } }
+    const KbKabyInstructions = () => {
+      const tickPair = React.useState(0)
+      const k = kbKyInstr()
+      // The plugin may start after this page: look again a few times before saying it is absent.
+      React.useEffect(() => {
+        if (k !== null || tickPair[0] > 8) return undefined
+        const id = setTimeout(() => tickPair[1]((n) => n + 1), 700)
+        return () => clearTimeout(id)
+      }, [tickPair[0], k === null])
+      if (k === null) {
+        return kbKabyNote(kbe('Your instructions come with the “Kybernos” plugin, which is not running here.', 'Tes instructions viennent avec le plugin « Kybernos », qui ne tourne pas ici.'))
+      }
+      const Panel = k.panel()
+      return h('div', { className: 'kb8-kaby-ins', 'data-kb': 'kaby-instructions' }, h(Panel, null))
+    }
+    // On every other agent's Instructions page: the person's custom instructions apply there too. One read-only line, and the way to Kaby's page.
+    const KbCustomNote = () => {
+      const pair = React.useState(null)
+      const text = pair[0]
+      const setText = pair[1]
+      React.useEffect(() => {
+        let alive = true
+        const read = () => {
+          try {
+            const k = kbKyInstr()
+            if (k !== null && typeof k.read === 'function') k.read().then((v) => { if (alive === true) setText(typeof v === 'string' ? v : null) }).catch(() => null)
+          } catch (e) { /* no plugin: no note */ }
+        }
+        read()
+        try { window.addEventListener('kb-ky-instructions', read) } catch (e) { /* no window */ }
+        return () => { alive = false; try { window.removeEventListener('kb-ky-instructions', read) } catch (e) { /* gone */ } }
+      }, [])
+      if (text === null) return null
+      const flat = text.replace(/\s+/g, ' ').trim()
+      const open = () => { try { window.__KB_OPEN__.kaby('instructions') } catch (e) { /* no sheet */ } }
+      return h('div', { className: 'kbm-pe-custom', 'data-kb': 'custom-instructions-note' },
+        Icon('users', 14),
+        h('span', { className: 'kbm-pe-custom-t' }, h('strong', null, kbe('Your custom instructions apply here too.', 'Tes instructions personnalisées s’appliquent aussi ici.')), ' ',
+          h('span', { 'data-kb': 'custom-instructions-quote' }, flat === '' ? kbe('None set.', 'Aucune.') : flat.slice(0, 90) + (flat.length > 90 ? '…' : ''))),
+        h('button', { type: 'button', className: 'kbm-lnk', 'data-kb': 'custom-instructions-edit', onClick: open }, kbe('Edit on Kaby’s page', 'Modifier sur la page de Kaby')))
+    }
 
     // ── Lot C: what the mockup shows that is not built yet, drawn as it will look and said to be coming ─────────────────
     // Every control here is disabled and nothing is saved or sent: the pages give the person the view of what they will
@@ -12291,6 +12336,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kabyHeads = {
         overview: [kbe('Overview', 'Vue d’ensemble'), kbe('What Kaby is and how it is doing.', 'Ce qu’est Kaby et comment il va.')],
         conversations: [kbe('Conversations', 'Conversations'), kbe('What people asked Kaby, and what it answered.', 'Ce qu’on a demandé à Kaby, et ce qu’il a répondu.')],
+        instructions: [kbe('Instructions', 'Instructions'), kbe('What Kaby follows in every chat. The platform’s rules always come first.', 'Ce que Kaby suit dans chaque conversation. Les règles de la plateforme passent toujours avant.')],
         roles: [kbe('Roles', 'Rôles'), kbe('Who does the work.', 'Qui fait le travail.')],
         workflow: [kbe('Workflow', 'Workflow'), kbe('How a request is handled.', 'Comment une demande est traitée.')],
         skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use.', 'Le savoir-faire que Kaby peut utiliser.')],
@@ -12331,6 +12377,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (section === 'overview') return h(KbAgentOverview, { key: 'overview', agent: 'kaby', goConversations: 'conversations', goMessaging: 'messaging', onGo: (id) => set({ kabySection: id }) })
       if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
+      if (section === 'instructions') return h(KbKabyInstructions, { key: 'instructions' })
       if (section === 'roles') return kbKabyNote(kbe('Kaby is one agent, not a crew: it has no roles to share the work. It talks with the model you pick in the chat’s model selector, and hands a request to a team when one fits.', 'Kaby est un seul agent, pas une équipe : il n’a pas de rôles entre lesquels partager le travail. Il parle avec le modèle que tu choisis dans le sélecteur de modèle du chat, et confie une demande à une équipe quand l’une convient.'), null)
       if (section === 'workflow') return kbKabyNote(kbe('Kaby answers directly: it has no steps to run. A request that needs steps goes to a team, which has its own workflow.', 'Kaby répond directement : il n’a pas d’étapes à dérouler. Une demande qui en demande va à une équipe, qui a son propre workflow.'), null)
       if (section === 'skills') return kbKabyNote(kbe('Kaby uses every skill turned on in the app.', 'Kaby utilise toutes les skills activées dans l’app.'), { label: kbe('Open Skills', 'Ouvrir les Skills'), run: () => set({ view: 'skills' }) })
@@ -27326,6 +27373,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const savedWord = ui.saved === 'pending' ? kbe('Unsaved…', 'Non enregistré…') : (ui.saved === 'saving' ? kbe('Saving…', 'Enregistrement…') : (ui.saved === 'ok' ? kbe('Saved in the team’s file', 'Enregistré dans le fichier de l’équipe') : (ui.saved === 'kept' ? kbe('Kept on this page', 'Gardé sur cette page') : (ui.saved === 'err' ? kbe('Not saved: ', 'Non enregistré : ') + String(ui.error || '') : ''))))
       const diffOf = ui.diff >= 0 && ui.diff < versions.length ? kbmLineDiff(versions[ui.diff].text, text) : null
       return h('div', { className: 'kbm-pe', 'data-kb': 'role-prompt-editor' },
+        h(KbCustomNote, null),
         (props.local === true ? h('p', { className: 'kbm-pe-note' }, kbe('This role is a draft of this page: its text is kept here until the role is added to the team.', 'Ce rôle est un brouillon de cette page : son texte reste ici tant que le rôle n’est pas ajouté à l’équipe.')) : null),
         h('div', { className: 'kbm-pe-bar' },
           h('div', { className: 'kbm-rc-seg', role: 'tablist' },
@@ -39069,6 +39117,13 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
 .kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
 .kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
+.kb8-kaby-ins{display:flex;flex-direction:column;min-width:0}
+.kbm-pe-custom{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);margin-bottom:12px}
+.kbm-pe-custom svg{flex:none}
+.kbm-pe-custom-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.kbm-pe-custom-t strong{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbm-root .kbm-pe-custom .kbm-lnk{flex:none;white-space:nowrap;color:var(--dsw-alias-label-primary)}
+@media (max-width:600px){.kbm-pe-custom{flex-wrap:wrap}.kbm-pe-custom .kbm-lnk{margin-inline-start:24px}}
 .kb8-conv-split{display:grid;grid-template-columns:1fr;gap:12px}
 .kb8-conv-split.open{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 @media (max-width:820px){.kb8-conv-split.open{grid-template-columns:1fr}}
