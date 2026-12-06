@@ -1148,7 +1148,7 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('by agent: who answered how much, biggest first, the silent ones left out', by.length === 2 && by[0].name === 'Kaby' && by[0].n === 6 && by[1].name === 'support' && by[1].n === 4, JSON.stringify(by))
   const dash = render([counted, 'wa-c', '', false, '', '', false])
   const tiles = ['conn', 'agents', 'msgs'].map((k) => textOf(one(dash, 'kybernos-kyber-lc-tile-' + k)))
-  ok('the three figures: connections, agents, messages over 7 days with today', /^Connexions 3 1 reliées · 2 à régler$/.test(tiles[0]) && /^Agents reliés 2 Kaby, support$/.test(tiles[1]) && /^Échanges · 7 jours 10 5 aujourd’hui$/.test(tiles[2]), JSON.stringify(tiles))
+  ok('the three figures: connections, agents, messages over 7 days with today and its mini chart in the same tile (2026-12-07)', /^Connexions 3 1 reliées · 2 à régler$/.test(tiles[0]) && /^Agents reliés 2 Kaby, support$/.test(tiles[1]) && /^Échanges · 7 jours 7 j 4 sem\. 10 5 aujourd’hui$/.test(tiles[2]) && all(one(dash, 'kybernos-kyber-lc-tile-msgs')).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-bar').length === 7, JSON.stringify(tiles))
   const bars = all(dash).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-bar')
   ok('seven bars, each focusable and saying its total', bars.length === 7 && bars.every((b) => b.props.tabIndex === 0 && /échanges$/.test(b.props['aria-label'])) && one(dash, 'kybernos-kyber-lc-tip') === undefined)
   ok('no figure until the pointer is on a bar', one(dash, 'kybernos-kyber-lc-tip') === undefined && typeof bars[6].props.onMouseEnter === 'function')
