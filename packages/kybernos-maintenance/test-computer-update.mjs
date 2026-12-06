@@ -102,7 +102,7 @@ const ORD = { ok: true, applicable: true, supported: true, available: true, upda
 }
 
 // ── the dialog, rendered ─────────────────────────────────────────────────────────────────────────────────────────
-for (const [l, words] of [['en', { title: /Update available/, button: 'Update my cloud computer', kept: /files and settings are kept/ }], ['fr', { title: /Mise à jour disponible/, button: 'Mettre à jour mon ordinateur cloud', kept: /fichiers et tes réglages sont gardés/ }]]) {
+for (const [l, words] of [['en', { title: /Update available/, button: 'Update my cloud computer', kept: /files and settings are kept/ }], ['fr', { title: /Mise à jour disponible/, button: 'Mettre à jour mon ordinateur cloud', kept: /fichiers et réglages sont gardés/ }]]) {
   lang = l
   const d = dialogue(T.fusionnerOrdinateur(hosted(), ORD))
   const txt = textOf(d)
@@ -199,7 +199,7 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   const archive = { ...suite, pack: { ...suite.pack, applicable: false } }
   assert.equal(T.modeMiseAJour(suite), 'suite'); assert.equal(T.modeMiseAJour(git), 'git'); assert.equal(T.modeMiseAJour(archive), 'archive')
 
-  for (const [l, go, plain] of [['en', 'Update and restart', /restarts by itself/], ['fr', 'Mettre à jour et redémarrer', /redémarre toute seule/]]) {
+  for (const [l, go, plain] of [['en', 'Update and restart', /restarts by itself/], ['fr', 'Mettre à jour et redémarrer', /redémarre tout seul/]]) {
     lang = l
     const d = dialogue(suite)
     const txt = textOf(d)
@@ -360,22 +360,22 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   assert.equal(T.modeMiseAJour(promue), 'promu')
   ok('on a promoted copy the notice is about dev (N changes waiting), not the published release; an engine fix is kept; nothing newer: nothing announced')
 
-  for (const [l, go, note, nouveau, plus] of [['en', 'Update and restart', /saves your data and settings/, /What.s new/, /and 2 more/], ['fr', 'Mettre à jour et redémarrer', /enregistre tes données et tes réglages/, /Les nouveautés/, /et 2 autres/]]) {
+  for (const [l, go, note, nouveau, plus] of [['en', 'Update and restart', /Your data is kept/, /What.s new/, /and 2 more/], ['fr', 'Mettre à jour et redémarrer', /Tes données sont gardées/, /Les nouveautés/, /et 2 autres/]]) {
     lang = l
     const d = dialogue(promue)
     const txt = textOf(d)
     assert.equal(mainButton(d).textContent, go); assert.equal(mainButton(d).attrs['data-kb'], 'upd-go')
     assert.equal(d.querySelectorAll('.kbmu-steps').length, 0, 'no numbered steps')
-    assert.ok(!/git pull|dsh-lifecycle/.test(txt.replace(textOf(d.querySelector('details.kbmu-dev')), '')), 'no developer vocabulary on show')
+    assert.ok(!/git pull|dsh-lifecycle|stable\.mjs/.test(txt), 'no developer vocabulary, not even folded')
     assert.match(txt, note); assert.match(txt, nouveau); assert.match(txt, plus, 'seven waiting, five shown')
     assert.match(txt, /abc123a\s+→\s+def456d/, 'where this copy is, and where dev is'); assert.match(txt, /7 (changes|changements)/)
     assert.equal(d.querySelector('.kbmu-new').querySelectorAll('li').length, 5); assert.match(textOf(d.querySelector('.kbmu-new')), /a balance of zero draws no row/)
     const bar = d.querySelector('.kbmu-bar'); assert.ok(bar !== null && bar.tag === 'progress' && 'hidden' in bar.attrs)
-    assert.equal(d.querySelector('details.kbmu-dev').querySelectorAll('.kbmu-cmd').length, 1, 'the developer\'s command stays, folded')
-    assert.match(textOf(d.querySelector('details.kbmu-dev')), /stable\.mjs promote --apply/)
+    assert.equal(d.querySelector('details.kbmu-dev'), null, 'no « For developers » box')
+    assert.ok(d.querySelector('details.kbmu-whatsnew').querySelector('.kbmu-new') !== null, 'what is new and the versions are folded under « What\'s new »')
     assert.equal(d.querySelector('a'), null, 'no download page for a clone')
   }
-  ok('a promoted copy\'s dialog: one button, what this copy is on and what dev holds, what is new, the command folded — in both languages')
+  ok('a promoted copy\'s dialog: one button, one line, what is new and the versions folded, no command — in both languages')
 
   T.updPublish(promue); assert.equal(win.__kbUpdate.mode, 'promu'); assert.equal(win.__kbUpdate.version, 'def456d')
   T.updPublish(T.fusionnerPromue(hote, { ...stable, retard: 0 })); assert.equal(win.__kbUpdate, null)

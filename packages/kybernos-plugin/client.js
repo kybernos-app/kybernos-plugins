@@ -32373,13 +32373,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'theme', title: 'theme', group: 'look' },
       { id: 'templates', title: 'templates', group: 'look' },
       { id: 'language', title: 'language', group: 'look' },
-      { id: 'servers', title: 'servers', group: 'devices' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
+      { id: 'servers', title: 'servers', group: 'system' },
       { id: 'about', title: 'about', group: 'system' },
     ])
     /**
@@ -42703,8 +42703,9 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['serveurs', 'servers', 'remote connection', 'widget'] },
-        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'about', 'a propos'] }
+        // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'widget'] },
+        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
       const OUVERT_CLE = 'kybernos.settings.open-group'

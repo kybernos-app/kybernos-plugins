@@ -923,6 +923,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-steps{margin:14px 0 0;padding:0;list-style:none;counter-reset:s}',
         '.kbmu-steps li{position:relative;margin:0 0 8px;padding-inline-start:26px;counter-increment:s}',
         '.kbmu-steps li::before{content:counter(s);position:absolute;inset-inline-start:0;top:1px;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);font-size:11px;font-weight:650;display:flex;align-items:center;justify-content:center}',
+        '.kbmu-whatsnew{margin:12px 0 0;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-whatsnew summary{cursor:pointer;color:var(--dsw-alias-label-primary);font-weight:550}.kbmu-whatsnew .kbmu-rows{margin-top:8px}',
         '.kbmu-dev{margin:12px 0 0;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-dev summary{cursor:pointer}',
         '.kbmu-cmd{display:flex;align-items:center;gap:8px;margin-top:6px;padding:7px 8px 7px 10px;border-radius:10px;background:var(--dsw-alias-bg-base,rgba(0,0,0,.25));font-family:ui-monospace,Menlo,monospace;font-size:12px}',
         '.kbmu-cmd code{flex:1 1 auto;min-width:0;overflow-x:auto;white-space:nowrap}',
@@ -1244,7 +1245,12 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           : (m.cible ? m.installee + '  →  ' + m.cible : m.installee + (m.latest && m.latest !== m.installee ? ' · ' + kt('plus récente publiée : ', 'latest published: ') + m.latest : ' · ' + kt('à jour', 'up to date')))
         row(kt('Moteur', 'Engine'), mv)
       }
-      dlg.appendChild(rows)
+      // With an update waiting, the versions (commits, engine) are detail: they go under « What's new », folded. Up to date, they are the answer.
+      if (p === null) dlg.appendChild(rows)
+      const nouveautes = upEl('details', 'kbmu-whatsnew')
+      nouveautes.appendChild(upEl('summary', null, kt('Les nouveautés', 'What’s new')))
+      let plie = false
+      const plier = () => { if (plie === true) return; plie = true; nouveautes.appendChild(rows); dlg.appendChild(nouveautes) }
 
       let viaSuite = false
       let viaMoteur = false
@@ -1279,31 +1285,26 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (mode === 'ordinateur') {
           // A cloud computer is moved onto the newest version by the platform: one button, nothing to type, nothing to copy.
           viaOrdinateur = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Le bouton fait redémarrer ton ordinateur cloud sur la nouvelle version, en une minute environ. Tes conversations, tes fichiers et tes réglages sont gardés, et cette page se recharge ensuite toute seule.',
-            'The button restarts your cloud computer on the new version, in about a minute. Your chats, files and settings are kept, and this page then reloads by itself.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Environ une minute. Tes conversations, fichiers et réglages sont gardés.', 'About a minute. Your chats, files and settings are kept.')))
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
         } else if (mode === 'promu') {
           // The owner's own app: a promoted clone. One button promotes the newest dev (the host runs stable.mjs, detached: it saves the data, switches, restarts, goes back if the app
           // does not answer). Who is waiting is said; the command stays folded for a developer.
           viaPromu = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Ta copie de Kybernos tourne sur une version enregistrée du code. Kybernos prend la dernière, enregistre tes données et tes réglages, bascule puis redémarre toute seule. Si quelque chose échoue, tout revient à l’état d’avant. Les conversations en cours doivent être terminées.',
-            'Your copy of Kybernos runs a saved version of the code. Kybernos takes the latest, saves your data and settings, switches over and restarts by itself. If anything fails, everything goes back to how it was. Running chats must be finished first.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', (p.retard === 1 ? kt('1 changement est prêt. ', '1 change is ready. ') : kt(p.retard + ' changements sont prêts. ', p.retard + ' changes are ready. '))
+            + kt('Tes données sont gardées et Kybernos redémarre tout seul.', 'Your data is kept and Kybernos restarts by itself.')))
           const quoi = info.stable !== undefined && info.stable !== null && Array.isArray(info.stable.nouveautes) ? info.stable.nouveautes : []
           if (quoi.length > 0) {
-            dlg.appendChild(upEl('p', 'kbmu-note', kt('Les nouveautés', 'What’s new')))
             const liste = upEl('ul', 'kbmu-new')
             for (const sujet of quoi) liste.appendChild(upEl('li', null, String(sujet)))
-            dlg.appendChild(liste)
-            if (p.retard > quoi.length) dlg.appendChild(upEl('p', 'kbmu-more', kt('… et ' + (p.retard - quoi.length) + ' autres', '… and ' + (p.retard - quoi.length) + ' more')))
+            nouveautes.appendChild(liste)
+            if (p.retard > quoi.length) nouveautes.appendChild(upEl('p', 'kbmu-more', kt('… et ' + (p.retard - quoi.length) + ' autres', '… and ' + (p.retard - quoi.length) + ' more')))
           }
+          plier()
           barreMaj = progression(); dlg.appendChild(barreMaj)
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
-          const dev = upEl('details', 'kbmu-dev')
-          dev.appendChild(upEl('summary', null, kt('Pour les développeurs', 'For developers')))
-          dev.appendChild(cmdLine('node scripts/stable.mjs promote --apply'))
-          dlg.appendChild(dev)
         } else if (mode === 'heberge') {
           // A server or container deployment is rebuilt. Replacing files in a running container would be lost at the next redeploy.
           dlg.appendChild(upEl('p', 'kbmu-note', kt('Cette instance tourne sur un serveur ou dans un conteneur (Coolify, Docker…). Elle ne se met pas à jour sur place : elle se reconstruit.', 'This instance runs on a server or in a container (Coolify, Docker…). It is not updated in place: it is rebuilt.')))
@@ -1311,7 +1312,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           step(kt('Garde le volume de données attaché s’il y en a un : tes sessions et réglages y vivent. Sans volume, un redéploiement repart d’une instance vide.', 'Keep the data volume attached if there is one: your sessions and settings live in it. Without a volume, a redeploy starts from an empty instance.'))
         } else if (mode === 'suite') {
           viaSuite = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos télécharge la mise à jour, vérifie qu’elle est authentique, prend une photo de ton installation, l’installe puis redémarre toute seule. En cas d’échec, tout revient à l’état d’avant. Les conversations en cours reprennent après le redémarrage.', 'Kybernos downloads the update, checks that it is genuine, takes a snapshot of your install, installs it and restarts by itself. If anything fails, everything goes back to how it was. Running chats pick up again after the restart.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Tes données sont gardées et Kybernos redémarre tout seul. En cas d’échec, rien ne change.', 'Your data is kept and Kybernos restarts by itself. If anything fails, nothing changes.')))
+          plier()
           barreMaj = progression(); dlg.appendChild(barreMaj)
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
@@ -1332,20 +1334,18 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         } else if (p.kind === 'moteur' && pk.heberge !== true && typeof p.cible === 'string' && p.cible !== '') {
           // The engine is outside what this plugin was tested with: no terminal, one click. The terminal command stays, folded, for developers.
           viaMoteur = true
-          dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos peut remettre le moteur sur la version qu’il a testée (' + p.cible + '). Une photo de ton installation est prise avant, l’appli redémarre toute seule, et en cas d’échec tout revient à l’état d’avant.',
-            'Kybernos can put the engine back on the version it was tested with (' + p.cible + '). A snapshot of your installation is taken first, the app restarts by itself, and if anything fails everything goes back to how it was.')))
+          dlg.appendChild(upEl('p', 'kbmu-note', kt('Kybernos remet le moteur sur la version testée et redémarre tout seul. En cas d’échec, rien ne change.',
+            'Kybernos puts the engine back on the tested version and restarts by itself. If anything fails, nothing changes.')))
+          plier()
           barreMaj = progression(); dlg.appendChild(barreMaj)
           statutMaj = upEl('p', 'kbmu-note'); statutMaj.setAttribute('role', 'status'); statutMaj.setAttribute('data-kb', 'upd-status')
           dlg.appendChild(statutMaj)
-          const dev = upEl('details', 'kbmu-dev')
-          dev.appendChild(upEl('summary', null, kt('Pour les développeurs', 'For developers')))
-          dev.appendChild(cmdLine('node scripts/dsh-lifecycle.mjs upgrade ' + p.cible))
-          dlg.appendChild(dev)
         } else {
           step(kt('Dans un terminal, depuis le dépôt :', 'In a terminal, from the repository:'), 'node scripts/dsh-lifecycle.mjs upgrade')
         }
         if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
         if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true) dlg.appendChild(steps)
+        plier()
       } else if (info !== null && info.checkedAt) {
         let quand = ''
         try { quand = new Date(info.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { quand = '' }
@@ -1357,11 +1357,14 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const foot = upEl('div', 'kbmu-foot')
       if (p !== null && p.requis !== true) {
         foot.appendChild(upBtn(kt('Plus tard', 'Later'), 'kbmu-b', () => { lsSet(KB_UPD_SNOOZE, JSON.stringify({ cible: p.cible, until: Date.now() + 24 * 3600 * 1000 })); close() }))
-        foot.appendChild(upBtn(kt('Ignorer cette version', 'Skip this version'), 'kbmu-b', () => { lsSet(KB_UPD_SKIP, p.cible); updSignal(); close() }))
+        foot.appendChild(upBtn(kt('Ignorer cette version', 'Skip this version'), 'kbmu-link', () => { lsSet(KB_UPD_SKIP, p.cible); updSignal(); close() }))
       }
       const grow = upEl('span', 'grow'); foot.appendChild(grow)
-      const again = upBtn(kt('Vérifier à nouveau', 'Check again'), 'kbmu-link', () => { again.textContent = kt('Vérification…', 'Checking…'); void updCheck(true, true) })
-      foot.appendChild(again)
+      // « Check again » only when there is nothing to install: with an update waiting, the one thing to press is the update.
+      if (p === null) {
+        const again = upBtn(kt('Vérifier à nouveau', 'Check again'), 'kbmu-link', () => { again.textContent = kt('Vérification…', 'Checking…'); void updCheck(true, true) })
+        foot.appendChild(again)
+      }
       if (viaOrdinateur === true) {
         // Once the machine is back on the new version the dialog has nothing left to postpone or skip: only « Close » stays (the page reloads by itself).
         let fini = false

@@ -57,7 +57,7 @@ export async function lireCopiePromue ({ root, racine }, dep) {
     const retard = Number.parseInt((await d.git(source, ['rev-list', '--count', courant + '..dev'])).trim(), 10)
     if (dev === '' || !Number.isInteger(retard) || retard < 0) return null
     const sujets = retard === 0 ? '' : await d.git(source, ['log', '--no-merges', '--format=%s', courant + '..dev'])
-    return { promoted: true, courant, dev, retard, nouveautes: sujets.split('\n').filter(Boolean).slice(0, 5).map((s) => s.slice(0, 90)) }
+    return { promoted: true, courant, dev, retard, nouveautes: sujets.split('\n').filter(Boolean).slice(0, 5).map((s) => (s.length > 90 ? s.slice(0, 89).trimEnd() + '…' : s)) }
   } catch (e) { return null }
 }
 

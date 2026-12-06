@@ -11,7 +11,7 @@ Why it exists and what was found: `docs/dev/servers-page-study-2026-10-19.md`. T
 
 ## What the user sees
 
-Settings › **Servers** (listed in the « Devices & cloud » group):
+Settings › **Servers** (listed in the « System » group):
 
 - the **list**: Kybernos Cloud (« Managed by Kybernos », always there, never removable) and every server added, each with its tags
   (**Active**, **Signed in**) and its actions: **Switch to this server**, **Sign in**, **Details** (the addresses your sign-in goes to,
