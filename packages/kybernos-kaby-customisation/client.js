@@ -508,6 +508,7 @@ const readWake = async () => {
       '.kbkc-embed .kbkc-facebtn:hover:not([aria-pressed="true"]){background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
       '.kbkc-embed .kbkc-facebtn[aria-pressed="true"]{border:2px solid var(--dsw-alias-label-primary,#222);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
       '.kbkc-embed .kbkc-facepic{width:48px;height:48px}',
+      '.kbkc-embed .kbkc-facepic-add{border:1px dashed var(--dsw-alias-border-l2,rgba(127,127,127,.4));border-radius:50%;color:var(--dsw-alias-label-secondary,#666)}.kbkc-embed .kbkc-facepic-add>svg{width:20px;height:20px}',
       '.kbkc-pf{display:inline-flex;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:8px}',
       '.kbkc-pf-d,.kbkc-pf-d>svg{display:block;width:100%;height:100%}',
       '.kbkc-pf>img{width:100%;height:100%;object-fit:cover;border-radius:50%}',
@@ -557,6 +558,7 @@ const readWake = async () => {
       mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
       play: 'M6 4l14 8-14 8z',
       plus: 'M12 5v14M5 12h14',
+      imagePlus: 'M16 5h6M19 2v6M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21M11 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
       check: 'M5 13l4 4L19 7',
       up: 'M12 16V4M7 9l5-5 5 5M4 20h16',
       lock: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3',
@@ -1067,7 +1069,7 @@ const readWake = async () => {
               h('div', { key: 'cl', className: 'kbkc-lab', id: 'kbkc-faces-lab' }, kt('Personnage', 'Character')),
               h('div', { key: 'cr', className: 'kbkc-faces', role: 'group', 'aria-labelledby': 'kbkc-faces-lab', 'data-kb': 'kaby-custom-faces' }, FACE_IDS.concat(['own']).map((id) => {
                 const markup = id === 'own' ? null : faceMarkup(id)
-                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.plus, 22))
+                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.imagePlus, 20))
                   : (markup !== null ? h('span', { dangerouslySetInnerHTML: { __html: markup } }) : h('span', null, faceName(id).charAt(0)))
                 return h('button', { key: id, type: 'button', className: 'kbkc-facebtn', 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id) }, [
                   h('span', { key: 'p', className: 'kbkc-facepic', 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
@@ -1179,10 +1181,10 @@ const readWake = async () => {
               h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', { id: 'kbkc-faces-lab' }, kt('Personnage', 'Character')))),
               h('div', { key: 'g', className: 'kbkc-faces', role: 'group', 'aria-labelledby': 'kbkc-faces-lab', 'data-kb': 'kaby-custom-faces' }, FACE_IDS.concat(['own']).map((id) => {
                 const markup = id === 'own' ? null : faceMarkup(id)
-                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.plus, 22))
+                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.imagePlus, 20))
                   : (markup !== null ? h('span', { dangerouslySetInnerHTML: { __html: markup } }) : h('span', null, faceName(id).charAt(0)))
                 return h('button', { key: id, type: 'button', className: 'kbkc-facebtn', 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id) }, [
-                  h('span', { key: 'p', className: 'kbkc-facepic', 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
+                  h('span', { key: 'p', className: 'kbkc-facepic' + (id === 'own' && kept === null ? ' kbkc-facepic-add' : ''), 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
               }))
             ]),
             h('section', { key: 'nm', className: 'kb8-sp-card' }, [
@@ -1191,7 +1193,7 @@ const readWake = async () => {
                 onChange: (e) => { touched.current.name = true; setNameDraft(e.target.value) }, onBlur: () => { if (nameDraft.trim() !== profile.name) saveName(nameDraft); else touched.current.name = false },
                 onKeyDown: (e) => { if (e.key === 'Enter' && nameDraft.trim() !== profile.name) saveName(nameDraft) } }),
               nameCode !== '' ? h('div', { key: 'ne', className: 'kbkc-err', role: 'alert' }, nameText(nameCode))
-                : h('div', { key: 'nh', className: 'kb8-sp-sub' }, [...nameDraft.trim()].length + ' / ' + NAME_MAX + ' · ' + kt('Dans le menu, le chat et l’accueil.', 'Shown in the menu, the chat and the welcome.'))
+                : h('div', { key: 'nh', className: 'kb8-sp-sub', 'data-kb': 'kaby-custom-name-rule' }, kt('Dans le menu, le chat et l’accueil. ' + NAME_MAX + ' caractères au plus : des lettres, des chiffres, des espaces et des apostrophes.', 'Shown in the menu, the chat and the welcome. ' + NAME_MAX + ' characters at most: letters, digits, spaces and apostrophes.'))
             ]),
             h('section', { key: 'pe', className: 'kb8-sp-card', 'data-kb': 'kaby-custom-persona' }, [
               h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, [h('strong', { key: 't' }, kt('Persona et portrait', 'Persona and portrait')), h('span', { key: 's', className: 'kb8-sp-sub' }, kt('Décris son allure pour générer un portrait, ou importe ta propre image.', 'Describe how it looks to generate a portrait, or import your own image.'))])),
@@ -1268,6 +1270,10 @@ const readWake = async () => {
           profile.customVoice !== null ? h('div', { key: 'l', className: 'kbkc-vgrid' }, [voiceTile({ key: 'custom', voice: 'custom', pressed: profile.voice.pick === 'custom', icon: ICON.mic, label: profile.customVoice.name, sub: kt('à toi', 'yours'), pick: () => pickVoice({ pick: 'custom' }), listen: null })]) : null,
           h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-custom-voice', onClick: () => setCv({ consent: false, sample: null, name: '', recording: '', error: '' }) }, [svg(h, ICON.mic), kt('Enregistrer ou importer ma voix', 'Record or upload my voice')]))
         ], 'kaby-custom-own-voice')
+        // Voice calls: how a call sounds and when it ends is the Calls plugin's own page (Settings › Calls); this card only says so and opens it, where that plugin is there.
+        const callsSeam = () => { try { const c = window.__KB_CALL__; return c !== undefined && c !== null && typeof c.openSettings === 'function' ? c : null } catch (e) { return null } }
+        const eCallsCard = card('vc', kt('Appels vocaux', 'Voice calls'), kt('Langue, message d’accueil, vitesse, interruptions et durée d’un appel : ce n’est pas propre à Kaby, ça se règle dans Réglages › Appels.', 'Language, greeting, speed, interruptions and length of a call: not specific to Kaby, they are set in Settings › Calls.'),
+          callsSeam() !== null ? h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-calls', onClick: () => { const c = callsSeam(); if (c !== null) { try { c.openSettings() } catch (e) { /* the page stays */ } } } }, kt('Ouvrir Réglages › Appels', 'Open Settings › Calls'))) : null, 'kaby-custom-voice-calls')
         // Reset: Kaby cannot be deleted; what can be reset is what this page sets (its look and its voice), never its memory, permissions, conversations or wake-ups.
         const doReset = async () => {
           setResetBusy(true)
@@ -1354,7 +1360,7 @@ const readWake = async () => {
         if (section !== null) {
           const part = {
             identity: [eIdentity],
-            voice: [eVoiceCard, eOwnVoiceCard],
+            voice: [eVoiceCard, eOwnVoiceCard, eCallsCard],
             face: [faceBlock],
             where: [h(WhereCard, { key: 'where', embed: true })],
             wake: [h(WakeCard, { key: 'wake', embed: true })],
