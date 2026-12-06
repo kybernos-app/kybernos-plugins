@@ -146,7 +146,7 @@ console.log('── the page, rendered once ──')
   ok('the two voice groups are named Kybernos voices and Your voice', /Kybernos voices/.test(text(byKb(tree, 'kaby-custom-voice')[0])) && /Your voice/.test(text(byKb(tree, 'kaby-custom-own-voice')[0])))
   ok('the face list shows every provider, the unavailable ones say « soon »', byKb(tree, 'kaby-custom-face-provider').length === FACE_PROVIDERS.length)
   ok('« No face » is in use: the button says so and is off', byKb(tree, 'kaby-custom-face-use')[0].props.disabled === true && /In use/.test(text(byKb(tree, 'kaby-custom-face-use')[0])))
-  ok('the page does not mention Calls as the place to set Kaby’s face keys', /separate from Settings › Calls/.test(text(tree)))
+  ok('the page does not mention Calls as the place to set Kaby’s face keys', /separate from Settings › Audio & Video Calls/.test(text(tree)))
 
   const withPortrait = { ...publicProfile({ ...emptyProfile(), name: 'Léa', portrait: { mime: 'image/png', at: '2026-10-22T10:00:00.000Z', source: 'generated', model: 'm', bytes: 3 } }), }
   T.store.profile = withPortrait

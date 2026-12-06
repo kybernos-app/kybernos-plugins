@@ -105,24 +105,26 @@ const fakeSdk = (rooms) => {
 console.log('kybernos-call: the « ? » card opens with the page description')
 {
   // The page description used to sit under the title; it is now the first paragraph of the « ? » card, and the card follows the tab but the lead does not.
-  assert.ok(/pageHead\(\{ key: 'top', title: kt\('Appels', 'Calls'\), className: 'kbcl-title', after: h\(HelpPill/.test(source) && !source.includes('kbcl-top'), 'the top of the page is the title (through pageHead) with the pill right after its text, and nothing else')
+  assert.ok(/pageHead\(\{ key: 'top', title: kt\('Appels audio et vidéo', 'Audio & Video Calls'\), className: 'kbcl-title', after: h\(HelpPill/.test(source) && !source.includes('kbcl-top'), 'the top of the page is the title (through pageHead) with the pill right after its text, and the shared settings button')
   assert.ok(!/\.kbcl-title\s*[{,]/.test(source) && !/\.kbcl-page h2\s*\{/.test(source), 'no rule of the bundle sizes or weighs the page title: the Settings frame sets it')
   assert.equal((source.match(/kt\('Parler en direct/g) || []).length, 1, 'the description is written once')
   assert.ok(!/kbcl-sub' \}, kt\('Parler en direct/.test(source) && !source.includes('kbcl-tt'), 'nothing of it is left under the title')
-  assert.ok(/h\(HelpBox, \{ key: 'helpbox', id: tab, lead: LEAD\(\), lines: helps\[tab\], open: true \}\)/.test(source), 'the page hands the lead to the card of the active tab')
+  assert.ok(/h\(HelpBox, \{ key: 'helpbox', id: 'kybernos-call', lead: LEAD\(\), lines: helps\.setups, open: true \}\)/.test(source), 'the page hands the lead to its one card')
+  assert.ok(!source.includes("role: 'tablist'") && !source.includes('kbcl-tab'), 'no tabs left: health is in each setup, the shared settings open under a button')
   assert.ok(/\.kbcl-helplead\{font-size:14px;[^}]*color:\$\{T\.text\}/.test(source))
   const en = makeEnv().run().__test
   const fr = makeEnv({ lang: 'fr' }).run().__test
   assert.ok(en.LEAD().startsWith('Talk live to your assistant') && en.LEAD().endsWith('see Voice.'))
   assert.ok(fr.LEAD().startsWith('Parler en direct à ton assistant') && fr.LEAD().endsWith('voir Voix.'))
-  for (const id of ['setups', 'health', 'options']) {
+  assert.deepEqual(Object.keys(en.HELP()), ['setups'])
+  for (const id of ['setups']) {
     const card = en.HelpBox({ open: true, id, lead: en.LEAD(), lines: en.HELP()[id] })
     const first = card.children[0]
     assert.ok(card.props['data-help'] === id && first.props.className === 'kbcl-helplead' && first.children === en.LEAD(), 'the « ' + id + ' » card opens with the description')
     assert.equal(card.children.length, 1 + en.HELP()[id].length, 'and keeps its own lines after it')
   }
   assert.equal(en.HelpBox({ open: false, id: 'setups', lead: en.LEAD(), lines: en.HELP().setups }), null, 'closed: nothing is drawn')
-  ok('the « ? » card of every tab opens with the page description (same lead on each tab, French twin kept), and the title row no longer carries it')
+  ok('the (i) card opens with the page description (French twin kept), and the title row no longer carries it')
 }
 
 console.log('kybernos-call: the plugin object and the seam')
@@ -144,7 +146,7 @@ console.log('kybernos-call: the plugin object and the seam')
     ['settings.section', 'kybernos-call']
   ])
   assert.equal(registered[1].r.meta.order, 50)
-  assert.equal(registered[2].r.meta.label, 'Calls')
+  assert.equal(registered[2].r.meta.label, 'Audio & Video Calls')
   assert.equal(typeof e.win.__KB_CALL__.open, 'function')
   assert.equal(e.win.__KB_CALL__.version, 1)
   assert.equal(e.styles.length, 1)
@@ -252,7 +254,7 @@ console.log('kybernos-call: the member\'s voice')
   assert.doesNotMatch(ft.getState().note, /not used|non utilisée/)
   ok('a recording given to the member is cloned (once, by the host) before the call, and the call asks for it by its id: no audio goes through the page')
 
-  for (const [code, words] of [['upload-off', /sending recordings is off \(Settings › Calls\)/], ['no-key', /no ElevenLabs key/], ['no-sample', /not on this machine/], ['provider', /ElevenLabs answered HTTP 422/]]) {
+  for (const [code, words] of [['upload-off', /sending recordings is off \(Settings › Audio & Video Calls\)/], ['no-key', /no ElevenLabs key/], ['no-sample', /not on this machine/], ['provider', /ElevenLabs answered HTTP 422/]]) {
     const g = makeEnv()
     const gt = g.run().__test
     g.responses.push({ ok: true, secrets: 'posee' }, { ok: false, code: code, error: 'ElevenLabs answered HTTP 422' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { dispatched: true }, meta: { mode: 'voice' } })
@@ -590,11 +592,11 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   apply2.responses.push({ ok: true, secrets: 'absente' })
   await p2.__test.open({ sessionId: 'session-aaaaaaaa', name: 'Alice', mode: 'voice' })
   const fixBtn = find(Panel2(), 'open-settings')
-  assert.ok(fixBtn !== null && /Open Settings › Calls/.test(JSON.stringify(fixBtn)))
+  assert.ok(fixBtn !== null && /Open Settings › Audio & Video Calls/.test(JSON.stringify(fixBtn)))
   fixBtn.props.onClick()
   assert.equal(p2.__test.getState(), null)
   assert.deepEqual(plain(p2.__test.getGoto()), { tab: 'setups' })
-  ok('the panel offers "Open Settings › Calls": it closes itself and asks the Calls page to open on its setups')
+  ok('the panel offers "Open Settings › Audio & Video Calls": it closes itself and asks the Calls page to open on its setups')
   apply2.responses.push({ ok: true, secrets: 'posee' }, { ok: false, error: 'no listen key' })
   await p2.__test.open({ sessionId: 'session-aaaaaaaa', name: 'Alice', mode: 'voice' })
   assert.equal(p2.__test.getState().fix, true)
@@ -782,7 +784,7 @@ console.log('kybernos-call: a member\'s own face')
     if (sent === null) assert.equal(Object.prototype.hasOwnProperty.call(body, 'avatarProvider'), false)
     else assert.equal(body.avatarProvider, sent)
   }
-  ok('a face the surface chose (none, anam, liveavatar) goes to the host as avatarProvider; anything else is left out and Settings › Calls decides')
+  ok('a face the surface chose (none, anam, liveavatar) goes to the host as avatarProvider; anything else is left out and Settings › Audio & Video Calls decides')
 }
 
 console.log('kybernos-call: the panel and the language')

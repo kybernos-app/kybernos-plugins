@@ -4,7 +4,7 @@
 // How the person's assistant looks and sounds, in three blocks, the way Agent Teams draws a member:
 //   Identity   the name, the words that describe the look, a portrait (made by the image model of the person's Models, or imported)
 //   Voice      pills of voices with a Preview, and « Custom voice · record or upload » (a consent and a sample, kept on this computer)
-//   Face       the face of Kaby's video calls: its own provider list and its own keys, in the manner of Settings › Calls › Face — and
+//   Face       the face of Kaby's video calls: its own provider list and its own keys, in the manner of Settings › Audio & Video Calls › Face — and
 //              separate from it, so the two can use different accounts. Providers that no call can use yet are listed as « soon ».
 // and three cards about what Kaby does, drawn from other bundles' answers (this bundle's host keeps none of them):
 //   Where Kaby works   this computer or a cloud computer: the pick of the « Kybernos Connect » page, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
@@ -1143,7 +1143,7 @@ const readWake = async () => {
 
         const faceBlock = h('section', { className: 'kbkc-card', 'data-kb': 'kaby-custom-face' }, [
           h('div', { key: 'c', className: 'kbkc-cap' }, kt('Visage en appel vidéo', 'Face on video calls')),
-          h('div', { key: 'h', className: 'kbkc-help' }, ktn('Le fournisseur de visage de {name} et ses propres clés, séparés de Réglages › Appels : les deux peuvent utiliser des comptes différents.', '{name}’s own face provider and its own keys, separate from Settings › Calls: the two can use different accounts.')),
+          h('div', { key: 'h', className: 'kbkc-help' }, ktn('Le fournisseur de visage de {name} et ses propres clés, séparés de Réglages › Appels audio et vidéo : les deux peuvent utiliser des comptes différents.', '{name}’s own face provider and its own keys, separate from Settings › Audio & Video Calls: the two can use different accounts.')),
           h('div', { key: 'g', className: 'kbkc-grid' }, [
             h('div', { key: 'n', className: 'kbkc-provnav', role: 'group', 'aria-label': kt('Fournisseurs de visage', 'Face providers') }, providers.map((p) => h('button', { key: p.id, type: 'button', className: 'kbkc-provbtn', 'data-kb': 'kaby-custom-face-provider', 'data-provider': p.id, 'aria-current': viewed !== undefined && viewed.id === p.id ? 'true' : 'false', onClick: () => setFaceView(p.id) }, [
               h('i', { key: 'd', className: 'kbkc-dot' + (useFace === p.id ? ' on' : ''), 'aria-hidden': 'true' }), h('span', { key: 'n', style: { flex: '1 1 auto' } }, tx(p.name)), p.available !== true ? h('span', { key: 's', className: 'kbkc-help' }, kt('bientôt', 'soon')) : null]))),
@@ -1151,7 +1151,7 @@ const readWake = async () => {
               h('div', { key: 'hd', className: 'kbkc-row' }, [h('h5', { key: 't' }, tx(viewed.name)), h('span', { key: 'a', className: 'kbkc-chip' }, kt('Visage', 'Face')), h('span', { key: 'b', className: 'kbkc-chip ' + providerState(viewed, profile).cls }, providerState(viewed, profile).chip), useFace === viewed.id ? h('span', { key: 'u', className: 'kbkc-chip ok' }, ktn('Utilisé pour les appels de {name}', 'Used for {name}’s calls')) : null]),
               h('div', { key: 'n', className: 'kbkc-help' }, tx(viewed.note)),
               h('div', { key: 'pr', className: 'kbkc-help' }, tx(viewed.price)),
-              viewed.available !== true ? h('div', { key: 'soon', className: 'kbkc-notice', 'data-kb': 'kaby-custom-face-soon' }, kt('Ce fournisseur est listé pour montrer ce qui est prévu. Il ne peut pas encore être utilisé : sa clé se règlera ici, séparément de Réglages › Appels.', 'This provider is listed to show what is planned. It cannot be used yet: its key will be set here, separately from Settings › Calls.')) : null,
+              viewed.available !== true ? h('div', { key: 'soon', className: 'kbkc-notice', 'data-kb': 'kaby-custom-face-soon' }, kt('Ce fournisseur est listé pour montrer ce qui est prévu. Il ne peut pas encore être utilisé : sa clé se règlera ici, séparément de Réglages › Appels audio et vidéo.', 'This provider is listed to show what is planned. It cannot be used yet: its key will be set here, separately from Settings › Audio & Video Calls.')) : null,
               viewed.kind === 'none' ? h('div', { key: 'none', className: 'kbkc-notice' }, ktn('Les appels avec {name} restent vocaux : le bouton caméra est grisé et dit pourquoi.', 'Calls with {name} stay voice only: the camera button is off and says why.')) : null,
               h('div', { key: 'f', className: 'kbkc-foot' }, [
                 h('span', { key: 's', style: { flex: '1 1 auto' } }),
@@ -1296,12 +1296,12 @@ const readWake = async () => {
           profile.customVoice !== null ? h('div', { key: 'l', className: 'kbkc-vgrid' }, [voiceTile({ key: 'custom', voice: 'custom', pressed: profile.voice.pick === 'custom', icon: ICON.mic, label: profile.customVoice.name, sub: kt('à toi', 'yours'), pick: () => pickVoice({ pick: 'custom' }), listen: null })]) : null,
           h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-custom-voice', onClick: () => setCv({ consent: false, sample: null, name: '', recording: '', error: '' }) }, [svg(h, ICON.mic), kt('Enregistrer ou importer ma voix', 'Record or upload my voice')]))
         ], 'kaby-custom-own-voice')
-        // Voice calls: how a call sounds and when it ends is the Calls plugin's own page (Settings › Calls); this card only says so and opens it, where that plugin is there.
+        // Voice calls: how a call sounds and when it ends is the Calls plugin's own page (Settings › Audio & Video Calls); this card only says so and opens it, where that plugin is there.
         // The calls cards AI Agent Teams offers every agent (language, call mode, test, face): present only inside its sheet, where Kaby's page is drawn as a part of it.
         const agentCalls = () => { try { const c = window.__KB_AGENT_CALLS__; return (c !== undefined && c !== null && typeof c.Voice === 'function' && typeof c.Face === 'function' && typeof c.test === 'function') ? c : null } catch (e) { return null } }
         const callsSeam = () => { try { const c = window.__KB_CALL__; return c !== undefined && c !== null && typeof c.openSettings === 'function' ? c : null } catch (e) { return null } }
-        const eCallsCard = card('vc', kt('Appels vocaux', 'Voice calls'), kt('Langue, message d’accueil, vitesse, interruptions et durée d’un appel : ce n’est pas propre à Kaby, ça se règle dans Réglages › Appels.', 'Language, greeting, speed, interruptions and length of a call: not specific to Kaby, they are set in Settings › Calls.'),
-          callsSeam() !== null ? h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-calls', onClick: () => { const c = callsSeam(); if (c !== null) { try { c.openSettings() } catch (e) { /* the page stays */ } } } }, kt('Ouvrir Réglages › Appels', 'Open Settings › Calls'))) : null, 'kaby-custom-voice-calls')
+        const eCallsCard = card('vc', kt('Appels vocaux', 'Voice calls'), kt('Langue, message d’accueil, vitesse, interruptions et durée d’un appel : ce n’est pas propre à Kaby, ça se règle dans Réglages › Appels audio et vidéo.', 'Language, greeting, speed, interruptions and length of a call: not specific to Kaby, they are set in Settings › Audio & Video Calls.'),
+          callsSeam() !== null ? h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-calls', onClick: () => { const c = callsSeam(); if (c !== null) { try { c.openSettings() } catch (e) { /* the page stays */ } } } }, kt('Ouvrir Réglages › Appels audio et vidéo', 'Open Settings › Audio & Video Calls'))) : null, 'kaby-custom-voice-calls')
         // Reset: Kaby cannot be deleted; what can be reset is what this page sets (its look and its voice), never its memory, permissions, conversations or wake-ups.
         const doReset = async () => {
           setResetBusy(true)
@@ -1389,7 +1389,7 @@ const readWake = async () => {
           const part = {
             identity: [eIdentity],
             // On Kaby's sheet of Agent Teams the calls cards are the ones every agent has (AI Agent Teams, `window.__KB_AGENT_CALLS__`): language, way of calling, test call and face, saved for Kaby.
-            // Without them (this page on its own) the older cards stay: a pointer to Settings › Calls, and Kaby's own face list.
+            // Without them (this page on its own) the older cards stay: a pointer to Settings › Audio & Video Calls, and Kaby's own face list.
             voice: agentCalls() !== null ? [eVoiceCard, eOwnVoiceCard, h(agentCalls().Voice, { key: 'ac-voice', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { voice: agentCalls().kabyVoice() }) })] : [eVoiceCard, eOwnVoiceCard, eCallsCard],
             face: agentCalls() !== null ? [h(agentCalls().Face, { key: 'ac-face', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', portrait: hasPortrait ? profile.portrait.url : '', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { mode: 'video', voice: agentCalls().kabyVoice(), portrait: hasPortrait ? profile.portrait.url : undefined }) })] : [faceBlock],
             // The sheet's Voice & face page (mockup v9): the voice, its language, and the face; the Voice calls card is on the Calls page.

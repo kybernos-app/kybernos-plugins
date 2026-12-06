@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Settings › Calls was split on 2026-12-06: what ONE agent sets (language, call mode, face, test call) lives on its own pages,
+// Settings › Audio & Video Calls was split on 2026-12-06: what ONE agent sets (language, call mode, face, test call) lives on its own pages,
 // what is for the whole app (providers, keys, health, limits, cost) stays in Settings.
 //
 //   node scripts/test-calls-split.mjs
@@ -9,7 +9,7 @@
 // 2. The spokesperson sheet (Overview tile + hero, Voice, Face) and the team's role page use them; the old « same as Settings » face is gone.
 // 3. A call opened for a role or for Kaby carries WHO it is for (`agent`), never the face (the host reads it from the agent's settings).
 // 4. Kaby's sheet takes the cards from the seam, and keeps its own old ones when the call plugin is absent.
-// 5. Settings › Calls keeps no mode or language control, and every whole-app control is still there. Nothing was lost.
+// 5. Settings › Audio & Video Calls keeps no mode or language control, and every whole-app control is still there. Nothing was lost.
 // 6. The cards style with theme tokens only, no uppercase transform, and every text is bilingual.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -59,7 +59,7 @@ check('Voice and Face use the seam cards when the call plugin is there', /agentC
 check('…and keep their old cards when it is not', /: \[eVoiceCard, eOwnVoiceCard, eCallsCard\]/.test(kaby) && /: \[faceBlock\]/.test(kaby))
 check('the Kaby header call says it is for Kaby', /agent: kaby !== null \? 'kaby' : undefined/.test(call))
 
-console.log('Settings › Calls (the whole app)')
+console.log('Settings › Audio & Video Calls (the whole app)')
 const settings = cut(call, 'kybernos-call-per-agent', 'kybernos-call-cost') + call
 check('no call-mode row, no call-language row, no stages fold', !/kybernos-call-mode['"]/.test(call) && !/kybernos-call-language['"]/.test(call) && !/kybernos-call-stages-fold/.test(call))
 check('a pointer says where those controls went, with a button to Kaby\'s voice and face', /kybernos-call-per-agent/.test(call) && /__KB_OPEN__/.test(call))

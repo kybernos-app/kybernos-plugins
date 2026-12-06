@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A5-19: one help affordance, in one place. The « ? How it works » pill is at the top of the page, on the title's line, right after its text
 // (Settings pages: the Suite's Title through each bundle's pageHead, scripts/test-page-titles.mjs; the main views keep the title row), and every page that
-// has a card carries it. Left over after round 2: Settings › Calls and Workers drew it on a row of its own under the tabs / the intro, and
+// has a card carries it. Left over after round 2: Settings › Audio & Video Calls and Workers drew it on a row of its own under the tabs / the intro, and
 // Creations, Workspaces, Dashboards, Tools, Auto Routing and Settings › Automations drew none. (Servers draws it in its page header:
 // scripts/check-servers-live.mjs looks for it.)
 //
@@ -53,8 +53,8 @@ console.log('Workers and Calls: the pill left its own row')
   const buttons = wk.slice(wk.indexOf("h('span', { className: 'kbwk-hbtn' },"), wk.indexOf("h('div', { className: 'kbwk-count' }"))
   check('Workers: the buttons row keeps only its own buttons', !/__KB_HELP__/.test(buttons))
   const call = read('kybernos-call', 'client.js')
-  check('Calls: the pill is right after the title text (handed to the title as its tail)', /pageHead\(\{ key: 'top', title: kt\('Appels', 'Calls'\), className: 'kbcl-title', after: h\(HelpPill, \{ id: tab/.test(call) && !/kbcl-top/.test(call))
-  check('Calls: the text it opens stays under the tabs, drawn only when open', /open\[tab\] === true \? h\(HelpBox, \{ key: 'helpbox'/.test(call))
+  check('Calls: the pill is right after the title text (handed to the title as its tail)', /pageHead\(\{ key: 'top', title: kt\('Appels audio et vidéo', 'Audio & Video Calls'\), className: 'kbcl-title', after: h\(HelpPill, \{ id: 'kybernos-call'/.test(call) && !/kbcl-top/.test(call))
+  check('Calls: the text it opens stays under the title, drawn only when open', /open\.help === true \? h\(HelpBox, \{ key: 'helpbox'/.test(call))
 }
 
 console.log(failed === 0 ? '\nOK' : '\n' + failed + ' failure(s)')

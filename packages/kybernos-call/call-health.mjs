@@ -7,6 +7,7 @@
 // A result is { id, status: 'ok' | 'warn' | 'bad', code, detail?, provider?, ms }. The page turns `code` into a sentence in the
 // user's language; `detail` is the provider's own words, shown as is.
 import { configOf } from './providers.mjs'
+import { applySetup, modeOf, resolveSetup } from './call-setups.mjs'
 const text = (e) => (e && e.message ? String(e.message) : String(e))
 const refusal = (error) => /refus/i.test(String(error ?? ''))
 
@@ -85,16 +86,29 @@ export function createHealth ({ store, services, call, fetch: doFetch = (...a) =
   }
 
   /** `base` is this DSH's own address (http://127.0.0.1:<port>): the voice engine is asked through it, as a call does. `cookie` is the page's own session cookie. */
-  const run = async ({ base, cookie = '' }) => {
-    const [settings, keys] = await Promise.all([store.readSettings(), store.readKeys()])
-    const checks = await Promise.all([
-      guarded('listen', () => listen(settings, keys, base, cookie)),
-      guarded('speak', () => speak(settings, base, cookie)),
-      guarded('face', () => face(settings, keys)),
-      guarded('line', () => line()),
-      guarded('engine', () => engine())
-    ])
-    return { ok: true, at: new Date().toISOString(), checks }
+  // A setup run by the Kybernos agent has nothing on this computer to check but the sign-in: its blocks are the server's.
+  const account = async () => {
+    const signed = typeof call.agentSignedIn === 'function' && call.agentSignedIn() === true
+    return signed ? { status: 'ok', code: 'ok', provider: 'kybernos' } : { status: 'bad', code: 'not-signed-in', provider: 'kybernos' }
+  }
+
+  /**
+   * `setup` (an id): check that setup's blocks, laid over the settings as a call would, following its way of calling: the Kybernos agent
+   * → the account; by stages → listen, speak, face (when it has one), line, engine. Without it: the chain of the settings as they are, every slot.
+   */
+  const run = async ({ base, cookie = '', setup = null }) => {
+    const [saved, keys] = await Promise.all([store.readSettings(), store.readKeys()])
+    const chosen = typeof setup === 'string' ? resolveSetup(saved, setup) : null
+    if (typeof setup === 'string' && chosen === null) return { ok: false, error: 'unknown setup' }
+    const settings = chosen !== null ? applySetup(saved, chosen) : saved
+    const mode = chosen !== null ? modeOf(chosen) : 'stages'
+    const jobs = mode === 'agent' ? [['account', () => account()]]
+      : mode === 'mixed' ? []
+        : [['listen', () => listen(settings, keys, base, cookie)], ['speak', () => speak(settings, base, cookie)]]
+          .concat(chosen !== null && settings.use.face === 'none' ? [] : [['face', () => face(settings, keys)]])
+          .concat([['line', () => line()], ['engine', () => engine()]])
+    const checks = await Promise.all(jobs.map(([id, fn]) => guarded(id, fn)))
+    return { ok: true, at: new Date().toISOString(), setup: chosen !== null ? chosen.id : null, mode, checks }
   }
 
   return { run }

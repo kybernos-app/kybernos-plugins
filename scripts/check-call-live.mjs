@@ -80,7 +80,7 @@ try {
   console.log('2. a call against the real host (the sandbox has no call secrets)')
   await openCall('voice')
   const p2 = await poll(async () => { const p = await panel(); return p && /not ready yet/.test(p.text) ? p : null })
-  check('with no call secrets on this machine the panel says calls are not ready and offers to open Settings › Calls', p2 !== null && p2 !== undefined && /Open Settings › Calls/.test(p2.text), await panel())
+  check('with no call secrets on this machine the panel says calls are not ready and offers to open Settings › Audio & Video Calls', p2 !== null && p2 !== undefined && /Open Settings › Audio & Video Calls/.test(p2.text), await panel())
   check('nothing was asked of the host but its status', posts.length === 0, posts)
   await shot('call-no-secrets')
   await clickHangUp()

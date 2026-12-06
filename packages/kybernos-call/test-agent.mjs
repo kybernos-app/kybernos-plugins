@@ -69,7 +69,7 @@ console.log('kybernos-call agent: asking the server')
     await store.writeSettings({ language: 'es' })
     await sessions.mint({ language: 'Klingon!', purpose: 'whatever' })
     assert.deepEqual(server.seen.requests[2].body, { language: 'es', purpose: 'call' })
-    ok('what the surface did not say is filled from Settings › Calls (the call language), a bad language is replaced, an unknown purpose is a plain call')
+    ok('what the surface did not say is filled from Settings › Audio & Video Calls (the call language), a bad language is replaced, an unknown purpose is a plain call')
 
     const [x, y] = await Promise.all([sessions.mint({}), sessions.mint({})])
     assert.equal(server.seen.requests.length, 4)

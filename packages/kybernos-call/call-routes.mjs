@@ -290,7 +290,11 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
         const elsewhere = typeof req.headers.host === 'string' && req.headers.host !== authority
         const signed = elsewhere ? await call.sessionCookie(authority) : null
         const cookie = signed === null ? (typeof req.headers.cookie === 'string' ? req.headers.cookie : '') : signed.cookie
-        return sendJson(res, 200, await admin.runHealth('http://' + authority, { cookie }))
+        // `{ setup }`: the setup to check (its blocks); none = the default one. A body that cannot be read is no setup.
+        let body = null
+        try { body = await readJsonBody(req, 4096) } catch (e) { body = null }
+        const setup = body !== null && typeof body === 'object' && typeof body.setup === 'string' ? body.setup : null
+        return sendJson(res, 200, await admin.runHealth('http://' + authority, { cookie, setup }))
       } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
     }, 'health')
     post(ROUTES.clone, 'clone', (b) => (b.action === 'delete' ? admin.deleteClone(b.voiceId) : admin.cloneSample({ rootId: b.rootId, voiceId: b.voiceId, name: b.name })))

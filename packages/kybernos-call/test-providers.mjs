@@ -249,6 +249,17 @@ console.log('kybernos-call: the health check')
   assert.equal(by(r).engine.code, 'not-installed')
   ok('no face chosen is fine; a refused key, a refused line and a missing call engine are each named')
 
+  // One setup at a time (the page's « Check » of a setup): its own way of calling decides what is checked.
+  const signedCall = { ...fakeCall, agentSignedIn: () => true }
+  r = await health({ call: signedCall }).run({ base: 'http://127.0.0.1:3080', setup: 'kybernos-video' })
+  assert.deepEqual([r.mode, r.checks.map((c) => c.id + ':' + c.status)], ['agent', ['account:ok']])
+  r = await health({ call: { ...fakeCall, agentSignedIn: () => false } }).run({ base: 'http://127.0.0.1:3080', setup: 'kybernos-voice' })
+  assert.deepEqual(r.checks.map((c) => c.id + ':' + c.code), ['account:not-signed-in'])
+  r = await health().run({ base: 'http://127.0.0.1:3080', setup: 's-mine' })
+  assert.deepEqual([r.mode, r.checks.map((c) => c.id)], ['stages', ['listen', 'speak', 'line', 'engine']], 'a setup without a face is not asked about one')
+  assert.equal((await health().run({ base: 'http://127.0.0.1:3080', setup: 's-gone' })).ok, false)
+  ok('a setup is checked by its own way of calling: the Kybernos agent asks the sign-in only, a chain by stages its blocks; an unknown setup is refused')
+
   // listening with a model of the user's Models, or with the app's dictation
   await fresh.writeSettings({ use: { listen: 'models-asr' } })
   const noModel = await health({ fetch: speakFetch({ ok: true, engine: 'edge' }) }).run({ base: 'http://127.0.0.1:3080' })
