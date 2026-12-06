@@ -12354,7 +12354,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             kbV9Row(kbe('On', 'Actif'), kbV9Switch(false, null, kbe('Wake-up on', 'Réveil actif'), 'agent-wake-on', true), 'on'),
             h('p', { className: 'kb9v-pre', 'data-kb': 'agent-wake-prompt' }, ask),
             h('div', { className: 'kb9v-acts' },
-              kbV9Btn(kbe('Open the automation', 'Ouvrir l’automatisation'), () => kbOpenSettingsPage(['kybernos-automations']), 'outline', 'alarmClock', 'agent-wake-open'),
+              kbV9Btn(kbe('Open the automation', 'Ouvrir l’automatisation'), () => set({ view: 'tasks' }), 'outline', 'alarmClock', 'agent-wake-open'),
               kbV9Btn(kbe('Wake it now', 'Le réveiller maintenant'), () => kbStartChatText(ask), 'outline', 'play', 'agent-wake-now'),
               kbV9Btn(kbe('Open {n}’s chat', 'Ouvrir le chat de {n}').replace('{n}', p.name), () => kbStartChatText(''), 'outline', 'messageCircle', 'agent-wake-chat')),
             h('p', { className: 'kb8-sp-fine' }, kbe('A new automation is off until you approve it on the Automations page. Wake-ups do not cover a cloud computer.', 'Une nouvelle automatisation reste éteinte jusqu’à ce que tu l’approuves sur la page Automatisations. Les réveils ne couvrent pas un ordinateur cloud.'))), kbV9Soon(), 'w', 'agent-wake-card'))
