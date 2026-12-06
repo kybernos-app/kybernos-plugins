@@ -407,7 +407,7 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
   assert.deepEqual(plain(b.face().closed), [1000, 'call ended'])
   assert.equal(b.state().faceNote, 'The face did not start in time: the call stays voice only.')
   assert.equal(b.state().phase, 'live')
-  ok('the wait is the setting of Settings › Calls (here 60 s); a face that never comes is given up after four minutes and its socket is closed; the call goes on')
+  ok('the wait is the setting of Settings › Audio & Video Calls (here 60 s); a face that never comes is given up after four minutes and its socket is closed; the call goes on')
   await b.t.hangUp()
 
   // Busy.

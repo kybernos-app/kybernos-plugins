@@ -115,7 +115,7 @@ try {
   check('Esc closes it', (await ev('!document.querySelector(".kbm-gear-pop")')) === true)
 
   console.log('Team members')
-  check('the toolbar is the app\'s own: search, cards and list, filters, Add a role', (await ev(js(() => { const t = document.querySelector('.kbm-mhead .kb6-toolbar'); return t !== null && t.querySelectorAll('.kb6-tb-vbtn').length === 2 && /Add a role/.test(t.innerText) && t.querySelector('[data-kb=toggle-search]') !== null }))) === true)
+  check('the toolbar is the app\'s own: search, cards and list, filters, Add a member', (await ev(js(() => { const t = document.querySelector('.kbm-mhead .kb6-toolbar'); return t !== null && t.querySelectorAll('.kb6-tb-vbtn').length === 2 && /Add a member/.test(t.innerText) && t.querySelector('[data-kb=toggle-search]') !== null }))) === true)
   const cards = Number(await ev('document.querySelectorAll(".kbm-cwrap").length'))
   const pager = await ev('(document.querySelector(".kb6-pager .kb6-pglabel") || { innerText: "" }).innerText')
   const pages = Number((/\/(\d+)/.exec(pager) || [0, 1])[1])
@@ -173,7 +173,7 @@ try {
   await shot('roles-role')
 
   console.log('Review of unreachable roles')
-  await ev(js(() => { Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === 'Add a role').click() })); await sleep(900)
+  await ev(js(() => { Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === 'Add a member').click() })); await sleep(900)
   check('a role without a model puts a dot on the gear', (await ev('!!document.querySelector("[data-kb=model-management] .kbm-gear-dot")')) === true)
   await ev('document.querySelector("[data-kb=model-management]").click()'); await sleep(400)
   check('the gear says how many roles cannot reach their model', /cannot reach/.test(await ev('(document.querySelector(".kbm-gear-pop") || { innerText: "" }).innerText')))

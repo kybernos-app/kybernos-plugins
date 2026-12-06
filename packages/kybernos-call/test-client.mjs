@@ -596,7 +596,7 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   fixBtn.props.onClick()
   assert.equal(p2.__test.getState(), null)
   assert.deepEqual(plain(p2.__test.getGoto()), { tab: 'setups' })
-  ok('the panel offers "Open Settings › Calls": it closes itself and asks the Calls page to open on its setups')
+  ok('the panel offers "Open Settings › Audio & Video Calls": it closes itself and asks the Calls page to open on its setups')
   apply2.responses.push({ ok: true, secrets: 'posee' }, { ok: false, error: 'no listen key' })
   await p2.__test.open({ sessionId: 'session-aaaaaaaa', name: 'Alice', mode: 'voice' })
   assert.equal(p2.__test.getState().fix, true)
@@ -784,7 +784,7 @@ console.log('kybernos-call: a member\'s own face')
     if (sent === null) assert.equal(Object.prototype.hasOwnProperty.call(body, 'avatarProvider'), false)
     else assert.equal(body.avatarProvider, sent)
   }
-  ok('a face the surface chose (none, anam, liveavatar) goes to the host as avatarProvider; anything else is left out and Settings › Calls decides')
+  ok('a face the surface chose (none, anam, liveavatar) goes to the host as avatarProvider; anything else is left out and Settings › Audio & Video Calls decides')
 }
 
 console.log('kybernos-call: the panel and the language')

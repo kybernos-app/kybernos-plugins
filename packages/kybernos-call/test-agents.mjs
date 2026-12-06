@@ -1,4 +1,4 @@
-// kybernos-call: what ONE agent sets for its own calls (Settings › Calls was split on 2026-12-06: language, mode and face moved into each agent's own pages).
+// kybernos-call: what ONE agent sets for its own calls (Settings › Audio & Video Calls was split on 2026-12-06: language, mode and face moved into each agent's own pages).
 // The store keeps them per agent (`agents`), each falls back to the app default when the agent leaves it out, and the host tells the page (status),
 // the face service (quality) and the speech agent (language) what the agent chose. Fake cloud seam, a temporary DSH_HOME; nothing leaves this computer.
 //
@@ -72,6 +72,23 @@ try {
   assert.deepEqual((await store.readSettings()).agents, { kaby: { language: 'fr' } })
   put('kybernos/kybernos-call/settings.json', '{}')
   ok('a hand-edited file cannot slip a bad agent value in')
+
+  // The agent sheet's Calls page (mockup v9): a setup per channel, channels turned off, languages also understood, the member who speaks for a team.
+  r = await store.writeSettings({ agents: { 'role:team1:lea': { channels: { live: 'kybernos-voice', phone: 'kybernos-video', web: null }, off: ['telegram', 'telegram'], understands: ['en', 'es'] }, 'team:team1': { speaker: 'lea' } } })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.deepEqual(r.settings.agents['role:team1:lea'], { channels: { live: 'kybernos-voice', phone: 'kybernos-video' }, off: ['telegram'], understands: ['en', 'es'] })
+  assert.deepEqual(r.settings.agents['team:team1'], { speaker: 'lea' })
+  assert.equal(effectiveAgent(r.settings, 'role:team1:lea').setup, 'kybernos-voice', 'a call made in the app takes the setup of the live channel')
+  r = await store.writeSettings({ agents: { 'role:team1:lea': { channels: null, off: [], understands: null }, 'team:team1': null } })
+  assert.deepEqual(r.settings.agents, {}, 'null (or an empty list) gives each field back to the app, and an agent with nothing left is forgotten')
+  for (const bad of [
+    { agents: { kaby: { channels: [] } } }, { agents: { kaby: { channels: { fax: 'kybernos-voice' } } } }, { agents: { kaby: { channels: { live: 'no such/setup' } } } },
+    { agents: { kaby: { off: ['fax'] } } }, { agents: { kaby: { off: 'phone' } } }, { agents: { kaby: { understands: ['French'] } } }, { agents: { kaby: { speaker: '../x' } } }
+  ]) {
+    const out = await store.writeSettings(bad)
+    assert.equal(out.ok, false, JSON.stringify(bad))
+  }
+  ok('the Calls page keeps a setup per channel (the live one drives a call made here), channels off, languages understood and a team\'s speaker; bad values are refused')
 
   console.log('kybernos-call agents: what the host tells the page')
   await store.writeSettings({ language: 'es', agents: { kaby: { language: 'fr', callMode: 'stages', face: 'none', faceQuality: 'high' } } })

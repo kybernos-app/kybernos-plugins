@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A5-19: one help affordance, in one place. The « ? How it works » pill is at the top of the page, on the title's line, right after its text
 // (Settings pages: the Suite's Title through each bundle's pageHead, scripts/test-page-titles.mjs; the main views keep the title row), and every page that
-// has a card carries it. Left over after round 2: Settings › Calls and Workers drew it on a row of its own under the tabs / the intro, and
+// has a card carries it. Left over after round 2: Settings › Audio & Video Calls and Workers drew it on a row of its own under the tabs / the intro, and
 // Creations, Workspaces, Dashboards, Tools, Auto Routing and Settings › Automations drew none. (Servers draws it in its page header:
 // scripts/check-servers-live.mjs looks for it.)
 //

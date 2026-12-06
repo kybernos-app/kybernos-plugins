@@ -9,7 +9,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { dirname, join } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
 import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig, configOf, providerById } from './providers.mjs'
-import { MAX_SETUPS, SETUP_ID_RE, applySetup, checkSetup, legacyDefault, legacySetup, managedSetup, resolveSetup } from './call-setups.mjs'
+import { CHANNELS, MAX_SETUPS, SETUP_ID_RE, applySetup, checkSetup, legacyDefault, legacySetup, managedSetup, resolveSetup } from './call-setups.mjs'
 
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9:_./-]{0,127}$/
 const MAX_AGENTS = 64
 export const FACE_QUALITIES = Object.freeze(['smooth', 'high'])
+const CHANNEL_IDS = CHANNELS.map((c) => c.id)
 const isSetupId = (v) => typeof v === 'string' && (managedSetup(v) !== null || SETUP_ID_RE.test(v))
 
 /**
@@ -53,10 +54,12 @@ const isSetupId = (v) => typeof v === 'string' && (managedSetup(v) !== null || S
 const ownOf = (settings, agentId) => (settings.agents !== undefined && settings.agents !== null && typeof agentId === 'string' && Object.prototype.hasOwnProperty.call(settings.agents, agentId)) ? settings.agents[agentId] : {}
 /** The setup an agent's calls use: the one it is linked to, else the app's default (null when neither can be found). */
 export const setupOfAgent = (settings, agentId) => resolveSetup(settings, ownOf(settings, agentId).setup) ?? resolveSetup(settings, settings.defaultSetup)
+/** The setup a call made in the app uses for an agent: the one set for its « live » channel, else its own setup. */
+const liveSetupId = (own) => (own.channels !== null && own.channels !== undefined && typeof own.channels.live === 'string') ? own.channels.live : own.setup
 export const effectiveAgent = (settings, agentId) => {
   const own = ownOf(settings, agentId)
   // An agent linked to a setup takes that setup's way of calling and face; what it set for itself still wins.
-  const linked = resolveSetup(settings, own.setup)
+  const linked = resolveSetup(settings, liveSetupId(own))
   const base = linked !== null ? applySetup(settings, linked) : settings
   const appQuality = configOf('kybernos', settings.providers !== undefined ? settings.providers.kybernos : null).quality === 'high' ? 'high' : 'smooth'
   const setup = linked ?? resolveSetup(settings, settings.defaultSetup)
@@ -75,7 +78,7 @@ export const effectiveAgent = (settings, agentId) => {
  */
 export const settingsForAgent = (settings, agentId) => {
   if (settings === null || typeof agentId !== 'string' || !AGENT_ID_RE.test(agentId)) return settings
-  const linked = resolveSetup(settings, ownOf(settings, agentId).setup)
+  const linked = resolveSetup(settings, liveSetupId(ownOf(settings, agentId)))
   const base = linked !== null ? applySetup(settings, linked) : settings
   const eff = effectiveAgent(settings, agentId)
   return Object.assign({}, base, {
@@ -188,6 +191,23 @@ export function createStore (deps = {}) {
             else if (f === 'face') { if (x === null || availableIds('face').includes(x)) one.face = x; else refused['agents.' + id + '.face'] = 'one of: ' + availableIds('face').join(', ') + ', or null' }
             else if (f === 'faceQuality') { if (x === null || FACE_QUALITIES.includes(x)) one.faceQuality = x; else refused['agents.' + id + '.faceQuality'] = 'smooth, high, or null' }
             else if (f === 'setup') { if (x === null || isSetupId(x)) one.setup = x; else refused['agents.' + id + '.setup'] = 'a setup id, or null' }
+            // The agent sheet's Calls page (mockup v9, 2026-12-06): a setup per channel, the channels turned off, the languages it also
+            // understands and, for a team, the member whose voice it speaks with. Only `channels.live` changes a call made here
+            // (`settingsForAgent`); the others are kept for the server's routing of phone and WhatsApp calls, which does not read them yet.
+            else if (f === 'channels') {
+              if (x === null) { one.channels = null; continue }
+              if (typeof x !== 'object' || Array.isArray(x)) { refused['agents.' + id + '.channels'] = 'an object like { live: "kybernos-video", phone: null }, or null'; continue }
+              const ch = {}
+              let bad = false
+              for (const [c, sid] of Object.entries(x)) {
+                if (!CHANNEL_IDS.includes(c) || (sid !== null && !isSetupId(sid))) { refused['agents.' + id + '.channels.' + c] = 'a channel of ' + CHANNEL_IDS.join(', ') + ' set to a setup id or null'; bad = true; continue }
+                if (sid !== null) ch[c] = sid
+              }
+              if (!bad) one.channels = Object.keys(ch).length > 0 ? ch : null
+            }
+            else if (f === 'off') { if (x === null || (Array.isArray(x) && x.length <= CHANNEL_IDS.length && x.every((c) => CHANNEL_IDS.includes(c)))) one.off = (x === null || x.length === 0) ? null : Array.from(new Set(x)); else refused['agents.' + id + '.off'] = 'a list of channels among ' + CHANNEL_IDS.join(', ') + ', or null' }
+            else if (f === 'understands') { if (x === null || (Array.isArray(x) && x.length <= 12 && x.every((l) => str(l) !== null && LANG_RE.test(l)))) one.understands = (x === null || x.length === 0) ? null : Array.from(new Set(x)); else refused['agents.' + id + '.understands'] = 'a list of language codes like ["en", "es"], or null' }
+            else if (f === 'speaker') { if (x === null || (str(x) !== null && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(x))) one.speaker = x; else refused['agents.' + id + '.speaker'] = 'a role id of the team, or null' }
             else refused['agents.' + id + '.' + f] = 'not a call setting of an agent'
           }
           agents[id] = one

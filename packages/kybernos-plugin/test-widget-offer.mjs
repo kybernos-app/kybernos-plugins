@@ -22,7 +22,7 @@ const on = flag !== null && flag[1] === 'true'
 check('the switch is off while the embed address is app.kybernos.ai (no DNS record, no server half)', on === false || (base !== null && !/app\.kybernos\.ai/.test(base[1])), base && base[1])
 
 // What it takes away when it is off.
-check('the « Widget » tab is not in the Agent Team sheet\'s tab bar unless the switch is on', /KBW_PUBLIC_RUNTIME === true \? kbt\('kbw\.tab'\) : null/.test(SRC) && /'Danger Zone'\]\.filter\(\(t\) => t !== null\)/.test(SRC))
+check('the sheet\'s « Widget » entry opens the real Widget tab only when the switch is on, else the « coming soon » page (mockup v9)', /widget: KBW_PUBLIC_RUNTIME === true \? kbt\('kbw\.tab'\) : 'WidgetSoon'/.test(SRC) && /if \(tab === 'WidgetSoon'\) return h\('div', \{ style: bare \}, h\(KbWidgetSoon/.test(SRC))
 const gate = SRC.indexOf('if (KBW_PUBLIC_RUNTIME === true) {')
 const after = gate < 0 ? '' : SRC.slice(gate, gate + 900)
 check('the composer chip, its styles and the /widget command are mounted only behind the switch', gate > 0 && /KbWidgetChip/.test(after) && /styles\.insert\(KBW_CSS\)/.test(after) && /kbwAssurerSlash\(\)/.test(after))

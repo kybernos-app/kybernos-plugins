@@ -2848,6 +2848,16 @@ const LUCIDE = {
   // sait tracer que des <path>, un rect de la source Lucide ne serait pas peint.
   gift: ['M4 8h16a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 8v13', 'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7', 'M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5'],
   users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  // The agent sheet's menu (mockup v9, 2026-12-06): Lucide `user`, `user-plus`, `shield`, `alarm-clock`, `send`, `sliders-horizontal`, `activity`, `chart-line`, `phone-call`.
+  user: ['M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'M20 21a8 8 0 0 0-16 0'],
+  userPlus: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M19 8v6', 'M22 11h-6'],
+  shield: ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'],
+  alarmClock: ['M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M12 9v4l2 2', 'M5 3 2 6', 'm22 6-3-3', 'M6.38 18.7 4 21', 'M17.64 18.67 20 21'],
+  send: ['M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z', 'm21.854 2.147-10.94 10.939'],
+  sliders: ['M21 4h-7', 'M10 4H3', 'M21 12h-9', 'M8 12H3', 'M21 20h-5', 'M12 20H3', 'M14 2v4', 'M8 10v4', 'M16 18v4'],
+  activity: ['M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2'],
+  chartLine: ['M3 3v16a2 2 0 0 0 2 2h16', 'm19 9-5 5-4-4-3 3'],
+  phoneCall: ['M13 2a9 9 0 0 1 9 9', 'M13 6a5 5 0 0 1 5 5', 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'],
   plug: ['M12 22v-5', 'M9 8V2', 'M15 8V2', 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'],
   zap: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'],
   target: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z', 'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0z'],
@@ -11998,74 +12008,378 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 h('button', { type: 'button', className: 'kb8-chip', disabled: st.pick === '' || st.busy !== '', 'data-kb': 'agent-conversation-link-go', onClick: () => run('link', 'PATCH', actPath, { contactId: st.pick }) }, kbe('Link', 'Lier'))) : null)))),
         (st.error !== '' ? h('div', { className: 'kb8-msg-err', role: 'alert' }, '✗ ' + st.error) : null))
     }
-    // ── Overview: a tile per part of the agent, each leading to its section ──
-    const KbAgentOverview = (props) => {
-      const me = props.agent
-      const pair = React.useState({ todo: null, total: null, conns: null, approval: undefined })
-      const st = pair[0]
-      const setSt = pair[1]
-      const q = (props.quality !== null && typeof props.quality === 'object') ? props.quality : null
+    const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
+
+    // ── The agent sheet, mockup v9 (2026-12-06) ─────────────────────────────────────────────────────────────────────────────────────
+    // The owner: « the same menu for Kaby, a one-member agent and a team; the content adapts, an item never disappears » (mockup v9,
+    // mockups/agent-team-v9.html). The ids below are the sheet's own; Kaby's sheet and a team's sheet each map an id to their page.
+    const KB_V9_MENU = [
+      ['', ['overview', 'conversations']],
+      ['agent', ['identity', 'instructions', 'members', 'workflows']],
+      ['voicecalls', ['vface', 'calls']],
+      ['channels', ['connect', 'widget']],
+      ['capabilities', ['model', 'skills', 'connectors']],
+      ['work', ['where', 'permissions', 'wake']],
+      ['monitoring', ['insight', 'quality']],
+      ['settings', ['settings', 'danger']],
+    ]
+    const KB_V9_IDS = KB_V9_MENU.reduce((a, g) => a.concat(g[1]), [])
+    const KB_V9_ICONS = { overview: 'layoutDashboard', conversations: 'messageCircle', identity: 'user', instructions: 'file', members: 'users', workflows: 'zap', vface: 'mic', calls: 'phone', connect: 'send', widget: 'globe', model: 'cpu', skills: 'sparkles', connectors: 'key', where: 'monitor', permissions: 'shield', wake: 'alarmClock', insight: 'chartLine', quality: 'target', settings: 'wrench', danger: 'triangleAlert' }
+    const kbV9Word = (id) => ({
+      agent: kbe('Agent', 'Agent'), voicecalls: kbe('Voice & calls', 'Voix et appels'), channels: kbe('Channels', 'Canaux'), capabilities: kbe('Capabilities', 'Capacités'), work: kbe('Work', 'Travail'), monitoring: kbe('Monitoring', 'Suivi'), settings: kbe('Settings', 'Réglages'),
+      overview: kbe('Overview', 'Vue d’ensemble'), conversations: kbe('Conversations', 'Conversations'), identity: kbe('Identity', 'Identité'), instructions: kbe('Instructions', 'Instructions'), members: kbe('Members', 'Membres'), workflows: kbe('Workflows', 'Workflows'),
+      vface: kbe('Voice & face', 'Voix et visage'), calls: kbe('Calls', 'Appels'), connect: 'Kybernos Connect', widget: kbe('Widget', 'Widget'), model: kbe('Model', 'Modèle'), skills: kbt('kbui.skills'), connectors: kbe('Connectors', 'Connecteurs'),
+      where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'), insight: kbt('kbui.insight'), quality: kbe('Quality', 'Qualité'), danger: kbe('Danger zone', 'Zone de danger')
+    })[id] || id
+    // An older address (the v7 sheets, Settings › Kaby, another plugin) lands on the page that now holds what it named.
+    const KB_V9_ALIASES = { voice: 'vface', face: 'vface', messaging: 'connect', apps: 'connectors', modelsettings: 'model', reset: 'danger', roles: 'members', workflow: 'workflows' }
+    const kbV9Id = (id) => { if (typeof id !== 'string') return 'overview'; const a = KB_V9_ALIASES[id] !== undefined ? KB_V9_ALIASES[id] : id; return KB_V9_IDS.indexOf(a) >= 0 ? a : 'overview' }
+    // The second menu: `current`, `counts` { id: n }, `dots` { id: 'warn' | 'bad' }, `onPick(id)`, `label`, `hook` (data-kb of each item).
+    const KbV9Nav = (p) => h('nav', { className: 'kb8-snav kb9v-nav', 'aria-label': p.label, 'data-kb': 'agent-menu' },
+      KB_V9_MENU.map((g) => h('div', { key: g[0] || 'top', className: 'kb8-snav-g' },
+        (g[0] !== '' ? h('span', { className: 'kb8-snav-h' }, kbV9Word(g[0])) : null),
+        g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (p.current === id ? ' on' : ''), 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: () => p.onPick(id) },
+          Icon(KB_V9_ICONS[id], 15), h('span', null, kbV9Word(id)),
+          (p.dots !== undefined && p.dots !== null && typeof p.dots[id] === 'string' ? h('span', { className: 'kb9v-dot ' + p.dots[id], 'aria-hidden': 'true' }) : null),
+          (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'kb8-snav-n' }, String(p.counts[id])) : null))))))
+    // A page head: its name, one sentence, and at most a few actions on the right.
+    const kbV9Head = (title, sub, act) => h('div', { className: 'kb8-ph kb8-ph-act', 'data-kb': 'agent-page-head' }, h('div', null, h('h2', null, title), (sub ? h('p', null, sub) : null)), (act !== undefined && act !== null ? h('div', { className: 'kb9v-acts' }, act) : null))
+    const kbV9Btn = (label, onClick, kind, icon, hook, opts) => h('button', Object.assign({ type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-' + (kind || 'outline'), 'data-kb': hook, onClick: onClick }, opts || {}), (icon ? Icon(icon, 14) : null), label)
+    const kbV9Card = (title, sub, body, act, key, hook) => h('section', { key: key, className: 'kb8-sp-card kb9v-card', 'data-kb': hook || 'agent-card' },
+      ((title || sub || act) ? h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, (title ? h('strong', null, title) : null), (sub ? h('span', { className: 'kb8-sp-sub' }, sub) : null)), act || null) : null),
+      body)
+    const kbV9Soon = () => h('span', { className: 'kb8-sp-soon', 'data-kb': 'soon-chip' }, kbe('Coming soon', 'Bientôt'))
+    const kbV9Switch = (on, onClick, label, hook, disabled) => h('button', { type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, className: 'kb8-sp-sw kb9v-sw' + (on ? ' on' : ''), 'data-kb': hook, disabled: disabled === true, onClick: onClick })
+    const kbV9Seg = (opts, val, onPick, label, hook, disabled) => h('div', { className: 'kb8-sp-seg live kb9v-seg', role: 'radiogroup', 'aria-label': label, 'data-kb': hook },
+      opts.map((o) => h('button', { type: 'button', key: o[0], role: 'radio', 'aria-checked': o[0] === val ? 'true' : 'false', className: o[0] === val ? 'on' : '', 'data-value': o[0], disabled: disabled === true, onClick: () => { if (o[0] !== val && typeof onPick === 'function') onPick(o[0]) } }, o[1])))
+    const kbV9Row = (label, body, key) => h('div', { className: 'kb9v-frow', key: key }, h('span', { className: 'kb9v-fl' }, label), h('div', { className: 'kb9v-fv' }, body))
+    const kbV9Face = (name, url, size) => h('span', { className: 'kb9v-face', style: { width: size + 'px', height: size + 'px' }, title: name },
+      h('span', null, (String(name || '?').trim().charAt(0) || '?').toUpperCase()),
+      (typeof url === 'string' && url !== '' ? h('img', { src: url, alt: '', onError: (ev) => { try { ev.currentTarget.remove() } catch (e) { /* img */ } } }) : null))
+    const kbV9Dialog = (p) => h('div', { className: 'kbm-pk-back', 'data-kb': p.hook || 'agent-dialog', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) p.onClose() } },
+      h('div', { className: 'kb9v-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.title, style: p.width ? { width: p.width + 'px' } : undefined },
+        h('div', { className: 'kb9v-dlg-h' }, h('strong', null, p.title), h('span', { className: 'kbm-cb-fill' }), h('button', { type: 'button', className: 'kbm-pk-x', 'aria-label': kbe('Close', 'Fermer'), onClick: p.onClose }, Icon('x', 16))),
+        (p.sub ? h('p', { className: 'kb8-sp-sub kb9v-dlg-sub' }, p.sub) : null),
+        p.children))
+
+    // ── Calls, as one agent sees them: a setup per channel (the setups of Settings › Audio & Video Calls, kybernos-call) ──────────────────────────
+    // `own` is what the Calls plugin keeps for this agent; a channel without its own setup takes the agent's setup, then the app's.
+    const KB_V9_CHANNELS = [['web', 'globe'], ['live', 'monitor'], ['widget', 'messageCircle'], ['phone', 'phone'], ['whatsapp', 'messageSquare'], ['telegram', 'send']]
+    const kbV9ChanWord = (c) => ({ web: kbe('Website', 'Site web'), live: kbe('Live call', 'Appel en direct'), widget: kbe('Widget', 'Widget'), phone: kbe('Phone', 'Téléphone'), whatsapp: kbe('WhatsApp calls', 'Appels WhatsApp'), telegram: kbe('Telegram calls', 'Appels Telegram') })[c] || c
+    const kbV9Calls = (data, agent) => {
+      if (data === null || data === undefined || data.settings === undefined) return null
+      const s = data.settings
+      const own = (s.agents !== undefined && s.agents !== null && s.agents[agent] !== undefined && s.agents[agent] !== null) ? s.agents[agent] : {}
+      const eff = kbCallsEffective(data, agent)
+      const setups = Array.isArray(data.setups) ? data.setups : []
+      const byId = (id) => setups.find((x) => x.id === id) || null
+      const base = byId(typeof own.setup === 'string' ? own.setup : (typeof eff.setup === 'string' ? eff.setup : s.defaultSetup)) || byId(s.defaultSetup) || setups[0] || null
+      const same = own.channels === undefined || own.channels === null
+      const off = Array.isArray(own.off) ? own.off : []
+      const rows = KB_V9_CHANNELS.map((c) => {
+        const st = same ? base : (byId(own.channels[c[0]]) || base)
+        const r = (st !== null && st.channels !== undefined && st.channels[c[0]] !== undefined) ? st.channels[c[0]] : { state: 'no', text: { en: 'No setup.', fr: 'Aucune chaîne.' } }
+        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state !== 'no' }
+      })
+      const used = []
+      for (const r of rows) if (r.on && r.setup !== null && used.indexOf(r.setup) < 0) used.push(r.setup)
+      return { own: own, eff: eff, setups: setups, base: base, same: same, off: off, rows: rows, used: used, on: rows.filter((r) => r.on).length }
+    }
+    const kbV9Money = (s) => (s === null || s === undefined) ? '—' : (s.managed === true && (s.cost === null || s.cost === undefined) ? kbe('billed by Kybernos', 'facturé par Kybernos') : (s.cost === 0 ? kbe('free', 'gratuit') : '$' + (Number(s.cost) / 100).toFixed(3).replace(/0$/, '') + '/min'))
+    const kbV9SetupGlyph = (s, size) => h('span', { className: 'kb9v-glyph' + (s !== null && s.managed === true ? ' k' : ''), style: { width: size + 'px', height: size + 'px' }, 'aria-hidden': 'true' }, s !== null && s.managed === true ? h('b', null, 'K') : Icon(s !== null && s.mode === 'stages' ? 'cpu' : 'zap', 13))
+    // The setup picker of a channel (or of every channel): Kybernos's setups, then the person's own, each with what it can serve there.
+    const KbV9SetupPick = (p) => {
+      const row = (s) => {
+        const r = p.channel === 'all' ? null : (s.channels !== undefined ? s.channels[p.channel] : null)
+        const dis = r !== null && r !== undefined && r.state === 'no'
+        return h('button', { type: 'button', key: s.id, className: 'kb9v-sopt' + (s.id === p.current ? ' on' : '') + (dis ? ' dis' : ''), 'aria-disabled': dis ? 'true' : undefined, 'data-kb': 'agent-calls-setup-option', 'data-setup': s.id, onClick: () => { if (!dis) p.onPick(s.id) } },
+          kbV9SetupGlyph(s, 28),
+          h('span', { className: 'kb9v-grow' }, h('strong', null, kbCallsTx(s.name)), h('span', { className: 'kb8-sp-sub' }, r !== null && r !== undefined ? kbCallsTx(r.text) : kbCallsTx(s.desc || '')),
+            h('span', { className: 'kb9v-mini' }, KB_V9_CHANNELS.map((c) => { const x = s.channels !== undefined ? s.channels[c[0]] : null; return h('span', { key: c[0], className: x !== null && x !== undefined ? x.state : 'no', title: kbV9ChanWord(c[0]) + ': ' + (x !== null && x !== undefined ? kbCallsTx(x.text) : '') }, Icon(c[1], 13)) }))),
+          h('span', { className: 'kb8-sp-sub kbm-mono' }, kbV9Money(s)), (s.id === p.current ? Icon('check', 14) : null))
+      }
+      return h(kbV9Dialog, { title: p.channel === 'all' ? kbe('Setup for every channel', 'Chaîne pour tous les canaux') : kbe('Setup for {c}', 'Chaîne pour {c}').replace('{c}', kbV9ChanWord(p.channel)), onClose: p.onClose, hook: 'agent-calls-setup-picker', width: 560 },
+        h('div', { className: 'kb9v-g6' }, Icon('lock', 13), kbe('Managed by Kybernos', 'Gérées par Kybernos'), h('span', { className: 'kb8-sp-sub' }, kbe('locked · one price per minute, rebilled', 'verrouillées · un prix à la minute, refacturé'))),
+        p.setups.filter((s) => s.managed === true).map(row),
+        h('div', { className: 'kb9v-g6' }, kbe('Your setups', 'Tes chaînes'), h('span', { className: 'kb8-sp-sub' }, kbe('your keys, Kybernos parts rebilled', 'tes clés, les parts Kybernos refacturées'))),
+        (p.setups.filter((s) => s.managed !== true).length === 0 ? h('p', { className: 'kb8-sp-fine' }, kbe('None yet.', 'Aucune pour l’instant.')) : p.setups.filter((s) => s.managed !== true).map(row)),
+        h('div', { className: 'kb9v-row', style: { marginTop: '12px' } }, h('span', { className: 'kb9v-grow' }), kbV9Btn(kbe('Build a setup in Settings › Audio & Video Calls', 'Créer une chaîne dans Réglages › Appels audio et vidéo'), () => { p.onClose(); kbCallsOpenSettings() }, 'outline', 'settings', 'agent-calls-build')))
+    }
+    // Call me to test: the live call works from here; a call to the phone or on WhatsApp needs the server to call out, which it does not do yet.
+    const KbV9CallMe = (p) => {
+      const pickPair = React.useState('live')
+      const pick = pickPair[0]
+      const opts = [['live', 'monitor', kbe('Web call now', 'Appel web maintenant'), kbe('In this window, voice and face when it has one', 'Dans cette fenêtre, la voix et le visage s’il en a un'), true],
+        ['phone', 'phone', kbe('Call my phone', 'Appeler mon téléphone'), kbe('Not yet: the server does not call out to test', 'Pas encore : le serveur n’appelle pas encore pour tester'), false],
+        ['whatsapp', 'messageSquare', kbe('WhatsApp call', 'Appel WhatsApp'), kbe('Not yet: the server does not call out to test', 'Pas encore : le serveur n’appelle pas encore pour tester'), false]]
+      return h(kbV9Dialog, { title: kbe('Call me to test', 'Appelle-moi pour tester'), onClose: p.onClose, hook: 'agent-call-me', width: 480, sub: kbe('{n} calls you with the setup of that channel, its voice and its instructions.', '{n} t’appelle avec la chaîne de ce canal, sa voix et ses instructions.').replace('{n}', p.name) },
+        h('div', { className: 'kb9v-list' }, opts.map((o) => h('button', { type: 'button', key: o[0], className: 'kb9v-it' + (pick === o[0] ? ' on' : '') + (o[4] ? '' : ' soon'), 'aria-pressed': String(pick === o[0]), 'data-kb': 'agent-call-me-option', 'data-channel': o[0], disabled: o[4] !== true, onClick: () => pickPair[1](o[0]) },
+          h('span', { className: 'kb9v-ic' }, Icon(o[1], 16)), h('span', { className: 'kb9v-grow' }, h('strong', null, o[2]), h('span', { className: 'kb8-sp-sub' }, o[3])), (o[4] ? null : kbV9Soon())))),
+        h('div', { className: 'kb9v-row', style: { marginTop: '12px' } }, h('span', { className: 'kb9v-grow' }), kbV9Btn(kbe('Call me', 'Appelle-moi'), () => { p.onClose(); p.onLive() }, 'primary', 'phoneCall', 'agent-call-me-go')))
+    }
+    // The Calls page of an agent. Props: `agent` (its id at the Calls plugin), `name`, `voice` { name, engine } (the agent's voice), `onGo`, `test`.
+    const KbV9CallsPage = (p) => {
+      const c = kbUseAgentCalls(p.agent)
+      const pkPair = React.useState(null)
+      const mePair = React.useState(false)
+      if (c.missing) return h('div', { className: 'kb8-sp' }, kbV9Head(kbV9Word('calls'), kbe('How people reach {n} by voice, channel by channel.', 'Comment on joint {n} à la voix, canal par canal.').replace('{n}', p.name)), kbCallsAbsent('abs'))
+      if (c.data === null) return h('div', { className: 'kb8-sp' }, kbV9Head(kbV9Word('calls'), null), kbCallsLoading('load'))
+      const v = kbV9Calls(c.data, p.agent)
+      const test = typeof p.test === 'function' ? p.test : () => kbCallTest(p.agent, p.name, {})
+      const pickSetup = (channel, id) => {
+        pkPair[1](null)
+        if (channel === 'all') return c.save({ setup: id, channels: null })
+        const ch = {}
+        for (const r of v.rows) ch[r.id] = r.setup !== null ? r.setup.id : null
+        ch[channel] = id
+        return c.save({ channels: ch })
+      }
+      const setSame = (on) => {
+        if (on) return c.save({ channels: null })
+        const ch = {}
+        for (const r of v.rows) ch[r.id] = v.base !== null ? v.base.id : null
+        return c.save({ channels: ch })
+      }
+      const flip = (id) => { const off = v.off.indexOf(id) >= 0 ? v.off.filter((x) => x !== id) : v.off.concat([id]); return c.save({ off: off }) }
+      const setupBtn = (channel, s, small) => h('button', { type: 'button', className: 'kb9v-sbtn' + (small ? ' sm' : ''), 'data-kb': 'agent-calls-setup', 'data-channel': channel, disabled: c.busy, onClick: () => pkPair[1](channel) },
+        kbV9SetupGlyph(s, small ? 22 : 30),
+        h('span', { className: 'kb9v-grow' }, h('strong', null, s !== null ? kbCallsTx(s.name) : kbe('No setup', 'Aucune chaîne')), (small || s === null ? null : h('span', { className: 'kb8-sp-sub' }, kbCallsTx(s.desc || '')))),
+        h('span', { className: 'kb9v-chip' }, (s !== null && s.managed === true ? Icon('lock', 12) : null), kbV9Money(s)), Icon('chevronDown', 14))
+      const voiceName = (p.voice !== undefined && p.voice !== null && typeof p.voice.name === 'string' && p.voice.name !== '') ? p.voice.name : kbe('The app voice', 'La voix de l’app')
+      const fit = (s) => {
+        const sp = (c.data.providers || []).find((x) => x.id === s.blocks.speak) || null
+        if (p.voice === undefined || p.voice === null || typeof p.voice.engine !== 'string' || p.voice.engine === '') return ['ok', kbe('{v} speaks on {s}.', '{v} parle sur {s}.').replace('{v}', voiceName).replace('{s}', sp !== null ? kbCallsTx(sp.name) : s.blocks.speak)]
+        if (sp !== null && (sp.engine === p.voice.engine || (sp.chain === 'agent' && p.voice.engine === 'cartesia'))) return ['ok', kbe('{v} speaks on {s}.', '{v} parle sur {s}.').replace('{v}', voiceName).replace('{s}', kbCallsTx(sp.name))]
+        return ['warn', kbe('{v} is a {e} voice; this setup speaks with {s}: it uses its closest voice.', '{v} est une voix {e} ; cette chaîne parle avec {s} : elle prend sa voix la plus proche.').replace('{v}', voiceName).replace('{e}', p.voice.engine).replace('{s}', sp !== null ? kbCallsTx(sp.name) : s.blocks.speak), 'pickv']
+      }
+      const stIcon = (st) => Icon(st === 'ok' ? 'check' : (st === 'warn' ? 'triangleAlert' : 'x'), 13)
+      const s0 = c.data.settings
+      return h('div', { className: 'kb8-sp', 'data-kb': 'agent-calls-page', 'data-agent': p.agent },
+        kbV9Head(kbV9Word('calls'), kbe('How people reach {n} by voice, channel by channel.', 'Comment on joint {n} à la voix, canal par canal.').replace('{n}', p.name), kbV9Btn(kbe('Call me to test', 'Appelle-moi pour tester'), () => mePair[1](true), 'primary', 'phoneCall', 'agent-calls-call-me')),
+        kbV9Card(null, null, h('div', { className: 'kb9v-col' },
+          h('div', { className: 'kb9v-row' }, h('span', { className: 'kb9v-grow' }, h('strong', null, kbe('Same setup on every channel', 'La même chaîne sur tous les canaux')), h('span', { className: 'kb8-sp-sub kb9v-block' }, kbe('Simplest. Turn it off to choose per channel.', 'Le plus simple. Désactive pour choisir par canal.'))),
+            kbV9Switch(v.same, () => setSame(!v.same), kbe('Same setup on every channel', 'La même chaîne sur tous les canaux'), 'agent-calls-same', c.busy)),
+          (v.same ? setupBtn('all', v.base, false) : null)), null, 'same', 'agent-calls-same-card'),
+        kbV9Card(kbe('Channels', 'Canaux'), kbe('{n} of {t} on', '{n} sur {t} actifs').replace('{n}', String(v.on)).replace('{t}', String(v.rows.length)),
+          h('div', null,
+            h('div', { className: 'kb9v-list box' }, v.rows.map((r) => h('div', { key: r.id, className: 'kb9v-it kb9v-ch ' + r.state + (r.wanted ? '' : ' off'), 'data-kb': 'agent-calls-channel', 'data-channel': r.id, 'data-state': r.state },
+              h('span', { className: 'kb9v-ic' }, Icon(r.icon, 16)),
+              h('span', { className: 'kb9v-grow' }, h('strong', null, kbV9ChanWord(r.id)), h('span', { className: 'kb9v-st ' + r.state }, stIcon(r.state), ' ', r.text)),
+              (v.same ? null : setupBtn(r.id, r.setup, true)),
+              kbV9Switch(r.on, () => flip(r.id), kbV9ChanWord(r.id), 'agent-calls-channel-toggle', c.busy || r.state === 'no')))),
+            h('p', { className: 'kb8-sp-fine' }, kbe('Text on WhatsApp and Telegram is in Kybernos Connect. The phone number and the WhatsApp number come from there too. Only the live call in the app follows the setup of its channel today; phone and WhatsApp follow it once the server routes them.', 'Le texte sur WhatsApp et Telegram est dans Kybernos Connect. Le numéro de téléphone et le numéro WhatsApp en viennent aussi. Aujourd’hui seul l’appel en direct dans l’app suit la chaîne de son canal ; le téléphone et WhatsApp la suivront quand le serveur les routera.'))), null, 'channels', 'agent-calls-channels'),
+        (v.used.length > 0 ? kbV9Card(kbe('{v} on these setups', '{v} sur ces chaînes').replace('{v}', voiceName), kbe('The voice belongs to the agent. Each setup speaks it with its own engine.', 'La voix appartient à l’agent. Chaque chaîne la parle avec son propre moteur.'),
+          h('div', { className: 'kb9v-list box' }, v.used.map((s) => { const f = fit(s); return h('div', { key: s.id, className: 'kb9v-it', 'data-kb': 'agent-calls-voice-fit', 'data-state': f[0] }, kbV9SetupGlyph(s, 28), h('span', { className: 'kb9v-grow' }, h('strong', null, kbCallsTx(s.name)), h('span', { className: 'kb9v-st ' + f[0] }, stIcon(f[0]), ' ', f[1])), (f[2] === 'pickv' ? kbV9Btn(kbe('Pick a voice', 'Choisir une voix'), () => p.onGo('vface'), 'ghost', null, 'agent-calls-pick-voice') : null)) })), null, 'fit', 'agent-calls-fit') : null),
+        (v.used.length > 0 ? kbV9Card(kbe('Cost per minute', 'Coût à la minute'), kbe('Kybernos parts are rebilled on your invoice; your keys are billed by their provider.', 'Les parts Kybernos sont refacturées sur ta facture ; tes clés sont facturées par leur fournisseur.'),
+          h('div', null, h('div', { className: 'kb9v-list box' }, v.used.map((s) => h('div', { key: s.id, className: 'kb9v-it', 'data-kb': 'agent-calls-cost' }, kbV9SetupGlyph(s, 28), h('span', { className: 'kb9v-grow' }, h('strong', null, kbCallsTx(s.name)), h('span', { className: 'kb8-sp-sub' }, s.managed === true ? kbe('One price, everything included', 'Un prix, tout compris') : kbe('Kybernos parts + your keys', 'Parts Kybernos + tes clés'))), h('strong', { className: 'kbm-mono' }, kbV9Money(s))))),
+            h('div', { className: 'kb9v-row', style: { marginTop: '10px' } }, h('span', { className: 'kb9v-grow kb8-sp-sub' }, kbe('Minutes used this month: not counted here yet', 'Minutes utilisées ce mois-ci : pas encore comptées ici')), kbV9Soon())), null, 'cost', 'agent-calls-cost-card') : null),
+        // Voice calls (mockup v9): how a call sounds and when it ends. The way of calling is the setup's; the two limits are the app's (Settings › Audio & Video Calls).
+        kbV9Card(kbe('Voice calls', 'Appels vocaux'), kbe('How a call sounds and when it ends.', 'Comment sonne un appel et quand il se termine.'),
+          h('div', { className: 'kb9v-col' },
+            kbV9Row(kbe('Greeting', 'Accueil'), h('span', { className: 'kb9v-row' }, h('input', { type: 'text', className: 'kb9v-in', disabled: true, placeholder: kbe('Hello, this is {n}. How can I help?', 'Bonjour, ici {n}. Comment puis-je t’aider ?').replace('{n}', p.name) }), kbV9Soon()), 'greet'),
+            kbV9Row(kbe('Speed', 'Vitesse'), h('span', { className: 'kb9v-row' }, h('input', { type: 'range', min: 50, max: 150, defaultValue: 100, disabled: true, className: 'kb9v-grow', 'aria-label': kbe('Speed', 'Vitesse') }), h('span', { className: 'kb8-sp-sub' }, '100 %'), kbV9Soon()), 'speed'),
+            kbV9Row(kbe('Let the caller interrupt', 'Laisser l’appelant couper'), h('span', { className: 'kb9v-row' }, kbV9Switch(true, null, kbe('Let the caller interrupt', 'Laisser l’appelant couper'), 'agent-calls-interrupt', true), kbV9Soon()), 'int'),
+            kbV9Row(kbe('Hold music while it looks something up', 'Musique d’attente pendant une recherche'), h('span', { className: 'kb9v-row' }, kbV9Switch(false, null, kbe('Hold music', 'Musique d’attente'), 'agent-calls-hold', true), kbV9Soon()), 'hold'),
+            kbV9Row(kbe('Record and transcribe', 'Enregistrer et transcrire'), h('span', { className: 'kb9v-row' }, kbV9Switch(false, null, kbe('Record and transcribe', 'Enregistrer et transcrire'), 'agent-calls-record', true), kbV9Soon()), 'rec'),
+            kbV9Row(kbe('Hang up after a silence of', 'Raccrocher après un silence de'), h('span', { className: 'kb9v-row' }, h('input', { type: 'number', min: 1, max: 30, className: 'kb9v-num', 'data-kb': 'agent-calls-silence', value: typeof s0.silenceMinutes === 'number' ? s0.silenceMinutes : 5, onChange: (e) => { const n = Number(e.target.value); if (n >= 1 && n <= 30) kbCallsWrite({ silenceMinutes: n }).then((out) => { if (out !== null && out.ok === true) { kbCallsState.data = Object.assign({}, kbCallsState.data, { settings: out.settings }); kbCallsEmit() } }) } }), h('span', { className: 'kb8-sp-sub' }, kbe('minutes · every agent', 'minutes · tous les agents'))), 'sil'),
+            kbV9Row(kbe('Longest call', 'Appel le plus long'), h('span', { className: 'kb9v-row' }, h('input', { type: 'number', min: 1, max: 240, className: 'kb9v-num', 'data-kb': 'agent-calls-max', value: typeof s0.maxMinutes === 'number' ? s0.maxMinutes : 60, onChange: (e) => { const n = Number(e.target.value); if (n >= 1 && n <= 240) kbCallsWrite({ maxMinutes: n }).then((out) => { if (out !== null && out.ok === true) { kbCallsState.data = Object.assign({}, kbCallsState.data, { settings: out.settings }); kbCallsEmit() } }) } }), h('span', { className: 'kb8-sp-sub' }, kbe('minutes · every agent', 'minutes · tous les agents'))), 'max')), null, 'voice', 'agent-calls-voice-card'),
+        // The phone line (mockup v9): the number comes from Kybernos Connect (numbers ordered in My account); its own greeting and hours are not built yet.
+        h('div', { className: 'kb9v-g6', 'data-kb': 'agent-calls-phone-line' }, Icon('phone', 13), kbe('Phone line', 'Ligne téléphonique')),
+        kbV9Card(null, null, h('div', { className: 'kb9v-col' },
+          h('div', { className: 'kb9v-row' }, h('span', { className: 'kb9v-ic' }, Icon('phone', 15)), h('span', { className: 'kb9v-grow' }, h('strong', null, kbe('No number on this agent yet', 'Pas encore de numéro sur cet agent')), h('span', { className: 'kb8-sp-sub kb9v-block' }, kbe('A Kybernos number is ordered in My account, then given to an agent in Kybernos Connect.', 'Un numéro Kybernos se commande dans Mon compte, puis se donne à un agent dans Kybernos Connect.'))), kbV9Btn('Kybernos Connect', () => kbOpenSettingsPage(['kybernos-kyber']), 'outline', null, 'agent-calls-phone-connect')),
+          kbV9Row(kbe('When does it pick up?', 'Quand décroche-t-il ?'), h('span', { className: 'kb9v-row' }, kbV9Seg([['always', kbe('Always', 'Toujours')], ['hours', kbe('Outside my hours', 'Hors de mes horaires')], ['busy', kbe('If I don’t answer', 'Si je ne réponds pas')]], 'always', null, kbe('When does it pick up?', 'Quand décroche-t-il ?'), 'agent-calls-pickup', true), kbV9Soon()), 'pick')), null, 'line', 'agent-calls-line-card'),
+        (pkPair[0] !== null ? h(KbV9SetupPick, { channel: pkPair[0], setups: v.setups, current: pkPair[0] === 'all' ? (v.base !== null ? v.base.id : '') : ((v.rows.find((r) => r.id === pkPair[0]) || {}).setup || {}).id, onPick: (id) => pickSetup(pkPair[0], id), onClose: () => pkPair[1](null) }) : null),
+        (mePair[0] ? h(KbV9CallMe, { name: p.name, onClose: () => mePair[1](false), onLive: test }) : null),
+        (c.err !== '' ? h('p', { className: 'kb8-sp-fine kb8-ac-err', role: 'alert' }, c.err) : null))
+    }
+
+    // ── Kybernos Connect, as one agent sees it: three figures, then the connections it answers (one agent per connection) ─────────────
+    const KbV9ConnectPage = (p) => {
+      const pair = React.useState(null)
       React.useEffect(() => {
         let alive = true
-        if (q !== null && typeof host !== 'undefined' && host !== null && typeof host.call === 'function') {
-          Promise.resolve(host.call('kybers/quality', { kyberId: q.kyberId, rootId: q.rootId, sessionId: q.sessionId, days: 30 })).then((r) => {
-            if (!alive) return
-            const k = (r !== null && r !== undefined && r.ok === true && r.kpis !== null && r.kpis !== undefined) ? r.kpis : null
-            setSt((o) => Object.assign({}, o, { approval: (k !== null && k.approbation !== undefined && typeof k.approbation.pct === 'number') ? k.approbation.pct : null }))
-          }, () => { if (alive) setSt((o) => Object.assign({}, o, { approval: null })) })
-        }
+        const c = kbConnectSeam()
+        if (c !== null) Promise.resolve(c.list()).then((got) => { if (alive) pair[1]((Array.isArray(got) ? got : []).filter((x) => x !== null && x !== undefined && (typeof x.agent === 'string' && x.agent !== '' ? x.agent : 'kaby') === p.agent).length) }, () => { if (alive) pair[1](null) })
+        return () => { alive = false }
+      }, [p.agent])
+      const kpi = (label, value, soon, key) => h('div', { key: key, className: 'kb9v-kpi', 'data-kb': 'agent-connect-kpi' }, h('span', { className: 'kb8-sp-sub' }, label), h('strong', null, value), (soon ? kbV9Soon() : null))
+      return h('div', { className: 'kb8-sp', 'data-kb': 'agent-connect-page', 'data-agent': p.agent },
+        kbV9Head('Kybernos Connect', p.agent === 'kaby' ? kbe('Kaby answers every connection no other agent holds.', 'Kaby répond sur chaque connexion qu’aucun autre agent ne tient.') : kbe('The connections {n} answers. One agent per connection.', 'Les connexions auxquelles {n} répond. Un agent par connexion.').replace('{n}', p.name),
+          [kbV9Btn(kbe('Add a connection', 'Ajouter une connexion'), () => kbOpenSettingsPage(['kybernos-kyber']), 'primary', 'plus', 'agent-connect-add', { key: 'a' }), kbV9Btn(kbe('Open Kybernos Connect', 'Ouvrir Kybernos Connect'), () => kbOpenSettingsPage(['kybernos-kyber']), 'outline', null, 'agent-connect-open', { key: 'o' })]),
+        h('div', { className: 'kb9v-kpis' }, kpi(kbe('Connections', 'Connexions'), pair[0] === null ? '—' : String(pair[0]), false, 'c'), kpi(kbe('Messages answered · 7 days', 'Messages répondus · 7 jours'), '—', true, 'm'), kpi(kbe('Calls · 7 days', 'Appels · 7 jours'), '—', true, 'k')),
+        kbV9Card(kbe('Connections', 'Connexions'), null, h(KbMessaging, { agent: p.agent }), null, 'list', 'agent-connect-list'))
+    }
+
+    // ── Overview: the agent in one card, then a tile per page, then its latest conversations ─────────────────────────────────────────
+    // Props: `agent` (its id in the CRM and Kybernos Connect), `callAgent` (its id at the Calls plugin), `name`, `kind` ('kaby' | 'one' | 'team'),
+    // `kindWord`, `faces` [{ name, url }], `values` { tile id: text }, `onGo(id)`, `onCall()`, `second` [label, run] or null, `banner`, `quality`.
+    const KB_V9_TILES = [['members', 'users'], ['workflows', 'zap'], ['vface', 'mic'], ['calls', 'phone'], ['connect', 'send'], ['widget', 'globe'], ['model', 'cpu'], ['where', 'monitor'], ['permissions', 'shield'], ['wake', 'alarmClock'], ['quality', 'target'], ['conversations', 'messageCircle']]
+    const KbV9Overview = (p) => {
+      const pair = React.useState({ acts: null, contacts: {}, conns: null, approval: undefined })
+      const st = pair[0]
+      const c = kbUseAgentCalls(p.callAgent)
+      const q = (p.quality !== null && typeof p.quality === 'object') ? p.quality : null
+      React.useEffect(() => {
+        let alive = true
         fetch('/kybernos/crm/data?sync=0', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
           if (!alive || d === null) return
           const data = d.data !== undefined ? d.data : d
-          const mine = (Array.isArray(data.activities) ? data.activities : []).filter((x) => x !== null && x !== undefined && x.agentId === me)
-          setSt((o) => Object.assign({}, o, { todo: mine.filter((x) => x.unhandled === true).length, total: mine.length }))
-        }).catch(() => { /* the tile says nothing it does not know */ })
-        const c = kbConnectSeam()
-        if (c !== null) {
-          Promise.resolve(c.list()).then((got) => {
-            if (!alive) return
-            const list = Array.isArray(got) ? got : []
-            setSt((o) => Object.assign({}, o, { conns: list.filter((x) => x !== null && x !== undefined && (typeof x.agent === 'string' && x.agent !== '' ? x.agent : 'kaby') === me).length }))
-          }).catch(() => { /* idem */ })
+          const contacts = {}
+          for (const x of (Array.isArray(data.contacts) ? data.contacts : [])) if (x !== null && x !== undefined && typeof x.id === 'string') contacts[x.id] = x
+          const mine = (Array.isArray(data.activities) ? data.activities : []).filter((x) => x !== null && x !== undefined && x.agentId === p.agent)
+          pair[1]((o) => Object.assign({}, o, { acts: mine, contacts: contacts }))
+        }).catch(() => { if (alive) pair[1]((o) => Object.assign({}, o, { acts: [] })) })
+        const k = kbConnectSeam()
+        if (k !== null) Promise.resolve(k.list()).then((got) => { if (alive) pair[1]((o) => Object.assign({}, o, { conns: (Array.isArray(got) ? got : []).filter((x) => x !== null && x !== undefined && (typeof x.agent === 'string' && x.agent !== '' ? x.agent : 'kaby') === p.agent).length })) }, () => null)
+        if (q !== null && typeof host !== 'undefined' && host !== null && typeof host.call === 'function') {
+          Promise.resolve(host.call('kybers/quality', { kyberId: q.kyberId, rootId: q.rootId, sessionId: q.sessionId, days: 30 })).then((r) => {
+            const kp = (r !== null && r !== undefined && r.ok === true && r.kpis !== null && r.kpis !== undefined) ? r.kpis : null
+            if (alive) pair[1]((o) => Object.assign({}, o, { approval: (kp !== null && kp.approbation !== undefined && typeof kp.approbation.pct === 'number') ? kp.approbation.pct : null }))
+          }, () => { if (alive) pair[1]((o) => Object.assign({}, o, { approval: null })) })
         }
         return () => { alive = false }
-      }, [me])
-      const tile = (key, icon, title, value, go, extra) => h('button', { type: 'button', key: key, className: 'kb8-ov-tile' + (extra === 'wide' ? ' wide' : ''), 'data-kb': 'agent-overview-tile', 'data-go': go, onClick: () => props.onGo(go) },
-        h('span', { className: 'kb8-ov-h' }, Icon(icon, 14), h('span', null, title), Icon('chevronRight', 14)),
-        h('span', { className: 'kb8-ov-v' }, value))
-      const tiles = []
-      if (Array.isArray(props.faces)) {
-        const bad = typeof props.noModel === 'number' ? props.noModel : 0
-        tiles.push(tile('roles', 'users', 'Roles', h(React.Fragment, null,
-          h('span', { className: 'kb8-ov-faces' }, props.faces.slice(0, 6).map((f, i) => h('span', { key: i, className: 'kb8-ov-face', title: f.name },
-            h('span', null, (String(f.name || '?').trim().charAt(0) || '?').toUpperCase()),
-            (f.url !== '' ? h('img', { src: f.url, alt: '', onError: (ev) => { try { ev.currentTarget.remove() } catch (e) { /* img */ } } }) : null)))),
-          (props.faces.length === 0 ? h('span', null, kbe('No role yet', 'Aucun rôle pour l’instant')) : null),
-          (bad > 0 ? h('span', { className: 'kb8-ov-bad' }, kbe('{n} without a model', '{n} sans modèle').replace('{n}', String(bad))) : null)), props.goRoles))
-      } else if (Array.isArray(props.roles)) {
-        const bad = props.roles.filter((r) => r === null || r === undefined || typeof r.model !== 'string' || r.model === '').length
-        tiles.push(tile('roles', 'users', 'Roles', h(React.Fragment, null, h('span', null, kbPlural(props.roles.length, 'role')), (bad > 0 ? h('span', { className: 'kb8-ov-bad' }, kbe('{n} without a model', '{n} sans modèle').replace('{n}', String(bad))) : null)), props.goRoles))
-      }
-      if (typeof props.steps === 'number' || props.faces !== undefined) tiles.push(tile('workflow', props.faces !== undefined ? 'zap' : 'waypoints', props.faces !== undefined ? kbe('Workflows', 'Workflows') : 'Workflow', typeof props.steps !== 'number' ? '—' : (typeof props.wfName === 'string' && props.wfName !== '' ? kbe('Runs: {name} · {steps}', 'Exécuté : {name} · {steps}').replace('{name}', props.wfName).replace('{steps}', kbPlural(props.steps, 'step')) + (props.wfDrafts > 0 ? ' · ' + kbe('{n} drafts', '{n} brouillons').replace('{n}', String(props.wfDrafts)) : '') : (props.steps > 0 ? kbPlural(props.steps, 'step') : kbe('No steps', 'Aucune étape'))), props.goWorkflow))
-      if (q !== null && typeof props.goQuality === 'string') tiles.push(tile('quality', 'target', kbt('kbui.quality'), st.approval === undefined ? '—' : (st.approval === null ? kbe('Not measured yet', 'Pas encore mesurée') : kbe('{p} % approval', '{p} % d’approbation').replace('{p}', String(st.approval))), props.goQuality))
-      tiles.push(tile('convs', 'list', 'Conversations', st.total === null ? '—' : (st.total === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(st.total)).replace('{n}', String(st.todo))), props.goConversations))
-      tiles.push(tile('msg', 'messageSquare', kbe('Messaging', 'Messagerie'), st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'), props.goMessaging))
-      if (typeof props.goWidget === 'string') tiles.push(tile('widget', props.faces !== undefined ? 'globe' : 'messageCircle', kbt('kbw.tab'), kbe('On your website', 'Sur ton site'), props.goWidget, props.faces !== undefined ? '' : 'wide'))
-      // Kaby's overview (mockup v7): six tiles in this order, the first three and the model ones given by the sheet (`extra`).
-      if (props.kaby === true) {
-        const all = {}
-        for (const t of tiles) all[t.key] = t
-        for (const e of (Array.isArray(props.extra) ? props.extra : [])) all[e[0]] = tile(e[0], e[1], e[2], e[3], e[4])
-        tiles.splice(0, tiles.length, ...['where', 'permissions', 'wake', 'msg', 'model', 'convs'].map((k) => all[k]).filter((t) => t !== undefined))
-      }
-      return h('div', { className: 'kb8-ov' + (props.faces !== undefined || props.kaby === true ? ' kb8-ov-2' : ''), 'data-kb': 'agent-overview', 'data-agent': me },
-        (props.banner !== undefined && props.banner !== null ? h('div', { className: 'kb8-ov-lead' }, props.banner) : null),
-        (typeof props.lead === 'string' && props.lead !== '' ? h('span', { className: 'kb8-sub kb8-ov-lead' }, props.lead) : null),
-        tiles)
+      }, [p.agent])
+      const calls = c.data !== null ? kbV9Calls(c.data, p.callAgent) : null
+      const acts = Array.isArray(st.acts) ? st.acts.slice().sort((a, b) => String(b.time || b.at || '').localeCompare(String(a.time || a.at || ''))) : null
+      const vals = Object.assign({
+        calls: calls === null ? '—' : kbe('{n} of {t} channels on', '{n} sur {t} canaux actifs').replace('{n}', String(calls.on)).replace('{t}', String(calls.rows.length)),
+        connect: st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'),
+        widget: kbe('Not on a website yet', 'Pas encore sur un site'),
+        quality: st.approval === undefined ? kbe('Not measured yet', 'Pas encore mesurée') : (st.approval === null ? kbe('Not measured yet', 'Pas encore mesurée') : kbe('{p} % approval', '{p} % d’approbation').replace('{p}', String(st.approval))),
+        conversations: acts === null ? '—' : (acts.length === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(acts.length)).replace('{n}', String(acts.filter((x) => x.unhandled === true).length)))
+      }, p.values || {})
+      const voice = typeof p.voice === 'string' && p.voice !== '' ? p.voice : kbe('the app voice', 'la voix de l’app')
+      const sub = [p.kindWord, kbe('voice {v}', 'voix {v}').replace('{v}', voice), (calls !== null ? kbPlural(calls.on, kbe('call channel', 'canal d’appel'), kbe('call channels', 'canaux d’appel')) : null), (st.conns !== null ? kbPlural(st.conns, 'connection') : null)].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const faces = Array.isArray(p.faces) ? p.faces : []
+      const tile = (t) => h('button', { type: 'button', key: t[0], className: 'kb9v-tile', 'data-kb': 'agent-overview-tile', 'data-go': t[0], onClick: () => p.onGo(t[0]) },
+        h('span', { className: 'kb9v-tile-h' }, Icon(t[1], 14), h('span', null, kbV9Word(t[0])), (t[0] === 'calls' && calls !== null && calls.same ? h('span', { className: 'kb9v-chip ok' }, kbe('Linked', 'Lié')) : null), h('span', { className: 'kb9v-grow' }), Icon('chevronRight', 14)),
+        h('span', { className: 'kb9v-tile-v' }, t[0] === 'members' && faces.length > 1 ? h('span', { className: 'kb9v-faces' }, faces.slice(0, 5).map((f, i) => h(React.Fragment, { key: i }, kbV9Face(f.name, f.url, 24)))) : null, vals[t[0]] !== undefined ? vals[t[0]] : '—'))
+      const kindIcon = { call: 'phone', sms: 'messageSquare', email: 'mail', note: 'fileText', task: 'check' }
+      return h('div', { className: 'kb8-sp kb9v-ov', 'data-kb': 'agent-overview', 'data-agent': p.agent },
+        (p.banner !== undefined && p.banner !== null ? p.banner : null),
+        h('section', { className: 'kb8-sp-card kb9v-hero', 'data-kb': 'agent-overview-hero' },
+          (faces.length > 1 ? h('span', { className: 'kb9v-faces lg' }, faces.slice(0, 4).map((f, i) => h(React.Fragment, { key: i }, kbV9Face(f.name, f.url, 44)))) : (p.pic !== undefined && p.pic !== null ? p.pic : kbV9Face(p.name, faces.length === 1 ? faces[0].url : '', 56))),
+          h('span', { className: 'kb9v-grow' }, h('strong', { className: 'kb9v-hero-n' }, p.name), h('span', { className: 'kb8-sp-sub kb9v-block' }, sub),
+            h('span', { className: 'kb9v-acts', style: { marginTop: '10px' } },
+              kbV9Btn(kbe('Call me to test', 'Appelle-moi pour tester'), p.onCall, 'primary', 'phoneCall', 'agent-overview-call'),
+              (p.second !== undefined && p.second !== null ? kbV9Btn(p.second[0], p.second[1], 'outline', p.second[2] || null, 'agent-overview-second') : null)))),
+        h('div', { className: 'kb9v-tiles' }, KB_V9_TILES.map(tile)),
+        h('div', { className: 'kb9v-row kb9v-sech' }, h('strong', { className: 'kb9v-grow' }, kbe('Latest conversations', 'Dernières conversations')), h('button', { type: 'button', className: 'kbm-lnk kb9v-lnk', 'data-kb': 'agent-overview-convs-all', onClick: () => p.onGo('conversations') }, kbe('See all', 'Tout voir'))),
+        h('section', { className: 'kb8-sp-card kb9v-card', 'data-kb': 'agent-overview-convs' },
+          (acts === null ? h('p', { className: 'kb8-sp-fine' }, kbe('Reading the CRM…', 'Lecture du CRM…'))
+            : (acts.length === 0 ? h('p', { className: 'kb8-sp-fine', 'data-kb': 'agent-overview-convs-empty' }, kbe('No conversation filed under {n} in the CRM yet.', 'Aucune conversation rangée sous {n} dans le CRM pour l’instant.').replace('{n}', p.name))
+              : h('div', { className: 'kb9v-list' }, acts.slice(0, 4).map((a, i) => {
+                const who = typeof a.contactId === 'string' && st.contacts[a.contactId] !== undefined ? String(st.contacts[a.contactId].name || st.contacts[a.contactId].displayName || '') : ''
+                const what = String(a.subject || a.body || '').replace(/\s+/g, ' ').trim()
+                return h('button', { type: 'button', key: String(a.id || i), className: 'kb9v-it', 'data-kb': 'agent-overview-conv', onClick: () => p.onGo('conversations') },
+                  h('span', { className: 'kb9v-ic' }, Icon(kindIcon[a.type] || 'messageCircle', 15)),
+                  h('span', { className: 'kb9v-grow' }, h('strong', null, who !== '' ? who : kbe('Someone', 'Quelqu’un')), h('span', { className: 'kb8-sp-sub kb9v-block' }, what.length > 90 ? what.slice(0, 87) + '…' : what)),
+                  (a.unhandled === true ? h('span', { className: 'kb9v-chip warn' }, kbe('to handle', 'à traiter')) : null))
+              }))))))
     }
-    // What Kaby's overview says of the pages its settings plugin keeps (where it works, permissions, wake-ups): asked of that plugin's seam, '—' where it is not there.
-    const KbKabyOverview = (props) => {
-      const pair = React.useState(null)
+
+    // ── Members and Workflows of an agent that is one member (Kaby, or an agent of one role) ────────────────────────────────────────────
+    // Props: `name`, `pic`, `job`, `model`, `kaby`, `onAdd`, `onTeam`, `onModel`, `workers` (Kaby: the external workers it may hand work to).
+    const KbV9OneMembers = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-members-one' },
+      kbV9Head(kbV9Word('members'), p.kaby === true ? kbe('Kaby is one member. It can hand coding work to external workers.', 'Kaby est un seul membre. Il peut passer du travail de code à des workers externes.') : kbe('One member today. Add a member and it becomes a team.', 'Un membre aujourd’hui. Ajoute un membre et il devient une équipe.'),
+        (p.kaby === true ? null : kbV9Btn(kbe('Add a member', 'Ajouter un membre'), p.onAdd, 'primary', 'userPlus', 'agent-members-add'))),
+      h('section', { className: 'kb8-sp-card kb9v-hero', 'data-kb': 'agent-member-card' },
+        p.pic, h('span', { className: 'kb9v-grow' }, h('strong', null, p.name), h('span', { className: 'kb8-sp-sub kb9v-block' }, p.job || ''),
+          h('span', { className: 'kb9v-row', style: { marginTop: '6px' } }, h('span', { className: 'kb9v-chip' }, Icon('cpu', 12), p.model || kbe('no model', 'aucun modèle')))),
+        (typeof p.onOpen === 'function' ? kbV9Btn(kbe('Open', 'Ouvrir'), p.onOpen, 'outline', null, 'agent-member-open') : null)),
+      (p.kaby === true ? kbV9Card(kbe('External workers', 'Workers externes'), kbe('Kaby can delegate a coding task to these, with your OK.', 'Kaby peut confier une tâche de code à ceux-ci, avec ton accord.'),
+        h('div', { className: 'kb9v-row kb9v-wrap' }, (Array.isArray(p.workers) && p.workers.length > 0 ? p.workers.map((w) => h('span', { key: w.id, className: 'kb9v-chip' }, Icon('cpu', 12), w.label)) : h('span', { className: 'kb8-sp-sub' }, kbe('None yet.', 'Aucun pour l’instant.'))),
+          h('span', { className: 'kb9v-grow' }), kbV9Btn(kbe('Settings › Workers', 'Réglages › Workers'), () => kbOpenSettingsPage(['kybernos-workers', 'workers']), 'ghost', null, 'agent-members-workers')), null, 'wk', 'agent-members-workers-card') : null))
+    const KbV9OneWorkflows = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-workflows-one' },
+      kbV9Head(kbV9Word('workflows'), kbe('How the members hand work to each other.', 'Comment les membres se passent le travail.')),
+      h('section', { className: 'kb8-sp-card kb9v-card', 'data-kb': 'agent-workflows-one-card' },
+        h('div', { className: 'kb9v-row', style: { alignItems: 'flex-start', gap: '14px' } }, p.pic || null,
+          h('div', { className: 'kb9v-grow' },
+            h('strong', { className: 'kb9v-block' }, kbe('One member: every request goes straight to {n}', 'Un membre : chaque demande va droit à {n}').replace('{n}', p.name)),
+            h('p', { className: 'kb8-sp-sub', style: { margin: '6px 0 10px' } }, kbe('A workflow needs two members or more (qualify, then answer; draft, then check). ', 'Un workflow demande deux membres ou plus (qualifier, puis répondre ; rédiger, puis vérifier). ') + (p.kaby === true ? kbe('Kaby stays one member: build a team and Kaby hands it the requests that match.', 'Kaby reste un seul membre : crée une équipe et Kaby lui passe les demandes qui lui correspondent.') : kbe('Add a member and this page gets its canvas.', 'Ajoute un membre et cette page reçoit son canevas.'))),
+            h('div', { className: 'kb9v-acts' },
+              (p.kaby === true ? kbV9Btn(kbe('Create a team', 'Créer une équipe'), p.onTeam, 'primary', 'users', 'agent-workflows-team') : kbV9Btn(kbe('Add a member', 'Ajouter un membre'), p.onAdd, 'primary', 'userPlus', 'agent-workflows-add')),
+              kbV9Btn(kbe('Propose with Kaby', 'Proposer avec Kaby'), () => kbStartChatText(kbe('Propose a workflow for ' + p.name + ': ', 'Propose un workflow pour ' + p.name + ' : ')), 'outline', 'sparkles', 'agent-workflows-kaby'))))),
+      (p.kaby === true ? kbV9Card(kbe('Hand-over to teams', 'Passage aux équipes'), kbe('When a request matches a team, Kaby passes it on and stays in the loop.', 'Quand une demande correspond à une équipe, Kaby la lui passe et reste dans la boucle.'),
+        h('div', { className: 'kb9v-list box' }, (Array.isArray(p.teams) && p.teams.length > 0 ? p.teams.map((t) => h('div', { key: t.id, className: 'kb9v-it', 'data-kb': 'agent-workflows-team-row' }, h('span', { className: 'kb9v-ic' }, Icon('users', 15)), h('span', { className: 'kb9v-grow' }, h('strong', null, t.name), h('span', { className: 'kb8-sp-sub kb9v-block' }, t.sub || '')), h('span', { className: 'kb9v-chip ok' }, kbe('on', 'actif')))) : h('p', { className: 'kb8-sp-fine' }, kbe('No team yet.', 'Aucune équipe pour l’instant.')))), null, 'hand', 'agent-workflows-handover') : null))
+
+    // ── Who speaks in a team's calls: one member's voice and face; the choice is kept by the Calls plugin under the team ────────────────
+    const kbV9TeamCallsKey = (kyberId) => 'team:' + String(kyberId)
+    const KbV9WhoSpeaks = (p) => {
+      const c = kbUseAgentCalls(kbV9TeamCallsKey(p.kyberId))
+      const own = (c.data !== null && c.data.settings !== undefined && c.data.settings.agents !== undefined && c.data.settings.agents !== null) ? (c.data.settings.agents[kbV9TeamCallsKey(p.kyberId)] || {}) : {}
+      const cur = typeof own.speaker === 'string' && p.roles.some((r) => r.id === own.speaker) ? own.speaker : (p.roles[0] !== undefined ? p.roles[0].id : '')
+      React.useEffect(() => { if (typeof p.onSpeaker === 'function') p.onSpeaker(cur) }, [cur])
+      return kbV9Card(null, null, kbV9Row(kbe('Who speaks', 'Qui parle'), h('div', null,
+        h('div', { className: 'kb9v-row kb9v-wrap', role: 'radiogroup', 'aria-label': kbe('Who speaks', 'Qui parle') }, p.roles.map((r) => h('button', { type: 'button', key: r.id, role: 'radio', 'aria-checked': String(r.id === cur), className: 'kb9v-pick' + (r.id === cur ? ' on' : ''), 'data-kb': 'agent-vface-speaker', 'data-role': r.id, disabled: c.busy || c.missing, onClick: () => { if (r.id !== cur) c.save({ speaker: r.id }) } }, kbV9Face(r.name, r.url, 22), r.name))),
+        h('p', { className: 'kb8-sp-sub', style: { margin: '8px 0 0' } }, kbe('On a call the team speaks with one voice. Each member keeps its own voice for meetings (Members › Voice).', 'En appel l’équipe parle d’une seule voix. Chaque membre garde sa voix pour les réunions (Membres › Voix).'))), 'who'), null, 'who', 'agent-vface-who')
+    }
+
+    // The member who speaks for a team (its calls, its voice and its face), read from the Calls plugin; the first member until one is chosen.
+    const KbV9WithSpeaker = (p) => {
+      const c = kbUseAgentCalls(kbV9TeamCallsKey(p.kyberId))
+      const all = (c.data !== null && c.data.settings !== undefined && c.data.settings.agents !== undefined && c.data.settings.agents !== null) ? c.data.settings.agents : {}
+      const own = all[kbV9TeamCallsKey(p.kyberId)] || {}
+      const sp = typeof own.speaker === 'string' && p.roles.some((r) => r.id === own.speaker) ? own.speaker : (p.roles[0] !== undefined ? p.roles[0].id : '')
+      return p.render(sp)
+    }
+    // ── Pages a team takes from Kaby's own settings, or that have no setting behind them yet ──────────────────────────────────────────
+    const KbV9TeamWhere = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-where-team' },
+      kbV9Head(kbV9Word('where'), kbe('Where the team runs its turns.', 'Où l’équipe fait tourner ses tours.')),
+      kbKabyBanner(kbe('The same setting as Kaby’s.', 'Le même réglage que celui de Kaby.'), kbe('Changing one changes the other.', 'Changer l’un change l’autre.')),
+      (p.Panel !== null ? h('div', { className: 'kb8-kaby-parts' }, h(p.Panel, { section: 'where' })) : kbKabyNote(kbe('This setting comes with the “Kaby, yours” plugin, which is not running here.', 'Ce réglage vient avec le plugin « Kaby, à toi », qui ne tourne pas ici.'))))
+    const KB_V9_RULES = () => [
+      ['answer', 'fileText', kbe('Answer questions', 'Répondre aux questions'), kbe('with your documents', 'avec tes documents'), 'yes'],
+      ['book', 'calendar', kbe('Book an appointment', 'Prendre un rendez-vous'), kbe('in your calendar, free slots only', 'dans ton agenda, créneaux libres seulement'), 'ask'],
+      ['sms', 'messageSquare', kbe('Send a summary text', 'Envoyer un SMS de résumé'), kbe('to the caller, never to another number', 'à l’appelant, jamais à un autre numéro'), 'yes'],
+      ['transfer', 'phone', kbe('Transfer the call to you', 'Te transférer l’appel'), kbe('if the caller asks, during your hours', 'si l’appelant le demande, pendant tes horaires'), 'ask'],
+      ['file', 'user', kbe('Discuss a customer file', 'Parler d’un dossier client'), kbe('only with the person themselves, after an SMS code', 'seulement avec la personne elle-même, après un code SMS'), 'no'],
+      ['price', 'fileText', kbe('Give a firm price', 'Donner un prix ferme'), kbe('otherwise it says you will call back and notes it for you', 'sinon il dit que tu rappelleras et le note pour toi'), 'no']]
+    const KbV9TeamPermissions = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-permissions-team' },
+      kbV9Head(kbV9Word('permissions'), kbe('What {n} may do, who can reach it, and what it may do on this computer.', 'Ce que {n} peut faire, qui peut le joindre, et ce qu’il peut faire sur cet ordinateur.').replace('{n}', p.name)),
+      kbV9Card(kbe('What it can do', 'Ce qu’il peut faire'), kbe('Not applied yet: the team asks before acting outside its chat.', 'Pas encore appliqué : l’équipe demande avant d’agir hors de son chat.'),
+        h('div', null, h('div', { className: 'kb9v-list box' }, KB_V9_RULES().map((r) => h('div', { key: r[0], className: 'kb9v-it', 'data-kb': 'agent-permission-rule' }, h('span', { className: 'kb9v-ic' }, Icon(r[1], 15)), h('span', { className: 'kb9v-grow' }, h('strong', null, r[2]), h('span', { className: 'kb8-sp-sub kb9v-block' }, r[3])),
+          kbV9Seg([['yes', kbe('Yes', 'Oui')], ['ask', kbe('Asks you', 'Te demande')], ['no', kbe('No', 'Non')]], r[4], null, r[2], 'agent-permission-seg', true)))),
+          h('p', { className: 'kb8-sp-fine' }, kbe('“Asks you”: it notifies you on your phone, you approve in one tap, then it confirms to the person.', '« Te demande » : il te prévient sur ton téléphone, tu approuves d’un geste, puis il confirme à la personne.'))), kbV9Soon(), 'can', 'agent-permissions-can'),
+      kbV9Card(kbe('Who can reach it', 'Qui peut le joindre'), null,
+        h('div', { className: 'kb9v-col' }, kbV9Row(kbe('Unknown callers', 'Appelants inconnus'), kbV9Seg([['all', kbe('Everyone', 'Tout le monde')], ['contacts', kbe('My contacts', 'Mes contacts')]], 'all', null, kbe('Unknown callers', 'Appelants inconnus'), 'agent-permission-who', true), 'u')), kbV9Soon(), 'who', 'agent-permissions-who'),
+      kbV9Card(kbe('On this computer', 'Sur cet ordinateur'), kbe('Kaby’s mandate: what any agent may do here.', 'Le mandat de Kaby : ce que tout agent peut faire ici.'),
+        h('div', { className: 'kb9v-row' }, h('span', { className: 'kb9v-grow kb8-sp-sub' }, kbe('Set once, on Kaby’s Permissions page.', 'Réglé une fois, sur la page Autorisations de Kaby.')), kbV9Btn(kbe('Open Kaby’s permissions', 'Ouvrir les autorisations de Kaby'), () => { try { window.__KB_OPEN__.kaby('permissions') } catch (e) { /* no sheet */ } }, 'outline', 'shield', 'agent-permissions-kaby')), null, 'pc', 'agent-permissions-pc'))
+    const KbV9TeamWake = (p) => {
+      const ask = kbe('Take the two oldest open points of todo.md. Work only with what may be done without asking. Tick only what is finished. Never send, publish, pay, install, schedule or switch anything on. End with one short message.', 'Prends les deux points ouverts les plus anciens de todo.md. Ne fais que ce qui peut se faire sans demander. Ne coche que ce qui est fini. N’envoie, ne publie, ne paie, n’installe, ne planifie et n’allume rien. Termine par un message court.')
+      return h('div', { className: 'kb8-sp', 'data-kb': 'agent-wake-team' },
+        kbV9Head(kbV9Word('wake'), kbe('{n} wakes by itself through an ordinary automation. Nothing here is signed or kept.', '{n} se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.').replace('{n}', p.name)),
+        kbV9Card(kbe('Wake-up of {n}', 'Réveil de {n}').replace('{n}', p.name), kbe('Every 4 hours from 08:00 to 20:00 · 10 minutes at most · stops when you write', 'Toutes les 4 heures de 08:00 à 20:00 · 10 minutes au plus · s’arrête quand tu écris'),
+          h('div', { className: 'kb9v-col' },
+            kbV9Row(kbe('On', 'Actif'), kbV9Switch(false, null, kbe('Wake-up on', 'Réveil actif'), 'agent-wake-on', true), 'on'),
+            h('p', { className: 'kb9v-pre', 'data-kb': 'agent-wake-prompt' }, ask),
+            h('div', { className: 'kb9v-acts' },
+              kbV9Btn(kbe('Open the automation', 'Ouvrir l’automatisation'), () => set({ view: 'tasks' }), 'outline', 'alarmClock', 'agent-wake-open'),
+              kbV9Btn(kbe('Wake it now', 'Le réveiller maintenant'), () => kbStartChatText(ask), 'outline', 'play', 'agent-wake-now'),
+              kbV9Btn(kbe('Open {n}’s chat', 'Ouvrir le chat de {n}').replace('{n}', p.name), () => kbStartChatText(''), 'outline', 'messageCircle', 'agent-wake-chat')),
+            h('p', { className: 'kb8-sp-fine' }, kbe('A new automation is off until you approve it on the Automations page. Wake-ups do not cover a cloud computer.', 'Une nouvelle automatisation reste éteinte jusqu’à ce que tu l’approuves sur la page Automatisations. Les réveils ne couvrent pas un ordinateur cloud.'))), kbV9Soon(), 'w', 'agent-wake-card'))
+    }
+    const KbV9TeamInstructions = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-instructions-team' },
+      kbV9Head(kbV9Word('instructions'), kbe('What {n} follows in every chat: what it is, how it speaks, what it does and never does. The platform’s rules always come first.', 'Ce que {n} suit dans chaque conversation : ce qu’il est, comment il parle, ce qu’il fait et ne fait jamais. Les règles de la plateforme passent toujours d’abord.').replace('{n}', p.name),
+        [kbV9Btn(kbe('Improve with Kaby', 'Améliorer avec Kaby'), () => kbStartChatText(kbe('Improve the instructions of ' + p.name + ': ', 'Améliore les instructions de ' + p.name + ' : ')), 'outline', 'sparkles', 'agent-instructions-kaby', { key: 'k' })]),
+      p.editor)
+    // The Model page's head: the sliders open Model settings as a dialog over the page (mockup v9), « Probe all » checks every member.
+    const kbV9ModelHead = (name, onSettings, onProbe) => kbV9Head(kbV9Word('model'), kbe('The model each member of {n} talks with, and its fallback.', 'Le modèle avec lequel chaque membre de {n} parle, et son secours.').replace('{n}', name),
+      [h('button', { type: 'button', key: 's', className: 'kbm-btn kbm-btn-sm kbm-btn-outline kb9v-ib', 'aria-label': kbe('Model settings', 'Réglages des modèles'), title: kbe('Model settings', 'Réglages des modèles'), 'data-kb': 'agent-model-settings', onClick: onSettings }, Icon('sliders', 15)),
+        (typeof onProbe === 'function' ? kbV9Btn(kbe('Probe all', 'Tout sonder'), onProbe, 'outline', 'activity', 'agent-model-probe', { key: 'p' }) : null)])
+
+    // ── Kaby's pages of the v9 sheet ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // Kaby's voice as its settings plugin keeps it: the name the Voice & face page shows, and its engine (for the Calls page's fit card).
+    const kbV9KabyVoice = () => {
+      try {
+        const pr = window.__KB_KABY__.profile()
+        const v = (pr !== null && pr !== undefined && pr.voice !== null && typeof pr.voice === 'object') ? pr.voice : null
+        if (v !== null && v.pick === 'voice' && typeof v.voice === 'string') return { name: typeof v.name === 'string' && v.name !== '' ? v.name : v.voice, engine: typeof v.engine === 'string' ? v.engine : '' }
+      } catch (e) { /* the app voice */ }
+      return null
+    }
+    const KbV9KabyOverview = (props) => {
+      const pair = React.useState({})
       React.useEffect(() => {
         let alive = true
         const ask = () => {
@@ -12077,51 +12391,51 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         try { window.addEventListener('kb-kaby-profile', ask) } catch (e) { /* no window */ }
         return () => { alive = false; try { window.removeEventListener('kb-kaby-profile', ask) } catch (e) { /* gone */ } }
       }, [])
-      const v = pair[0] !== null ? pair[0] : {}
+      const v = pair[0]
       const dash = (x) => (typeof x === 'string' && x !== '' ? x : '—')
-      return h(KbAgentOverview, {
-        agent: 'kaby', kaby: true, goConversations: 'conversations', goMessaging: 'messaging', onGo: props.onGo,
-        banner: kbKabyBanner(kbe('Settings › Kaby moved here.', 'Réglages › Kaby est passé ici.'), kbe('Identity, voice, face, where it works, permissions and wake-ups are the same settings, now beside the other agents. Settings › Kaby opens this page.', 'L’identité, la voix, le visage, où il travaille, les autorisations et les réveils sont les mêmes réglages, maintenant à côté des autres agents. Réglages › Kaby ouvre cette page.')),
-        extra: [
-          ['where', 'monitor', kbe('Where it works', 'Où il travaille'), dash(v.where), 'where'],
-          ['permissions', 'lock', kbe('Permissions', 'Autorisations'), dash(v.permissions), 'permissions'],
-          ['wake', 'clock', kbe('Wake-ups', 'Réveils'), dash(v.wake), 'wake'],
-          ['model', 'cpu', kbe('Model', 'Modèle'), kbe('The one picked in the chat', 'Celui choisi dans le chat'), 'model']
-        ]
+      const voice = kbV9KabyVoice()
+      return h(KbV9Overview, {
+        agent: 'kaby', callAgent: 'kaby', name: props.name, kind: 'kaby', kindWord: kbe('Default agent', 'Agent par défaut'), pic: props.pic, faces: [], onGo: props.onGo,
+        voice: voice !== null ? voice.name : '',
+        onCall: () => kbCallTest('kaby', props.name, { voice: kbKabyCallVoice() }),
+        second: [kbe('Open the chat', 'Ouvrir le chat'), () => kbStartChatText(''), 'messageCircle'],
+        banner: kbKabyBanner(kbe('Settings › Kaby moved here.', 'Réglages › Kaby est passé ici.'), kbe('Identity, voice, face, where it works, permissions and wake-ups are the same settings, now beside the other agents. Settings › Kaby opens this page.', 'Identité, voix, visage, où il travaille, autorisations et réveils sont les mêmes réglages, maintenant à côté des autres agents. Réglages › Kaby ouvre cette page.')),
+        values: {
+          members: kbe('1 member · {n}', '1 membre · {n}').replace('{n}', props.name),
+          workflows: kbe('Hands over to teams', 'Passe la main aux équipes'),
+          vface: voice !== null ? voice.name : kbe('The app voice', 'La voix de l’app'),
+          model: kbe('The one picked in the chat', 'Celui choisi dans le chat'),
+          where: dash(v.where), permissions: dash(v.permissions), wake: dash(v.wake)
+        }
       })
     }
-    const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
-
-    // Kaby's sheet, as the mockup of 2026-12-06 (v7) draws it: the same frame and second menu as a team's sheet, with the groups of a default agent.
-    const KB_KABY_SECTIONS = [
-      ['', ['overview', 'conversations']],
-      ['presence', ['identity', 'instructions', 'voice', 'face']],
-      ['work', ['where', 'permissions', 'wake']],
-      ['channels', ['messaging']],
-      ['capabilities', ['model', 'skills', 'apps']],
-      ['monitoring', ['insight', 'quality']],
-      ['settings', ['modelsettings', 'settings', 'reset']],
-    ]
-    // The parts Kaby's own settings plugin draws (`window.__KB_KABY__.panel()`), one per page of this sheet.
-    const KB_KABY_PARTS = ['identity', 'voice', 'face', 'where', 'permissions', 'wake', 'reset']
-    // An older address (the old Settings › Kaby page, an earlier sheet) lands on the page that now holds what it named.
-    const KB_KABY_ALIASES = { widget: 'overview', roles: 'overview', workflow: 'overview', danger: 'reset' }
-    const kbKabySectionOf = (id) => {
-      if (typeof id !== 'string') return null
-      return KB_KABY_ALIASES[id] !== undefined ? KB_KABY_ALIASES[id] : id
+    // Kaby's external workers: the worker CLIs of this computer that are connected (the Workers plugin's state).
+    const KbV9KabyMembers = (props) => {
+      const pair = React.useState(null)
+      React.useEffect(() => {
+        let alive = true
+        fetch('/kybernos-workers/state', { headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((b) => {
+          if (alive) pair[1](b !== null && b !== undefined && b.ok === true && Array.isArray(b.workers) ? b.workers.filter((w) => w !== null && w.connexion === true).map((w) => ({ id: String(w.id), label: String(w.nom || w.id) })) : [])
+        }).catch(() => { if (alive) pair[1]([]) })
+        return () => { alive = false }
+      }, [])
+      return h(KbV9OneMembers, { kaby: true, name: props.name, pic: props.pic, job: kbe('Default agent · answers whatever no team holds', 'Agent par défaut · répond à tout ce qu’aucune équipe ne prend'), model: kbe('The one picked in the chat', 'Celui choisi dans le chat'), workers: pair[0] || [], onOpen: props.onOpen })
     }
-    // The words are the team sheet's own where a team's menu has the same entry, the mockup's where it has not.
-    const kbKabySectionWord = (id) => ({
-      presence: kbe('Presence', 'Présence'), work: kbe('Work', 'Travail'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: kbe('Settings', 'Réglages'),
-      overview: kbe('Overview', 'Vue d’ensemble'), conversations: kbe('Conversations', 'Conversations'),
-      identity: kbe('Identity', 'Identité'), instructions: kbe('Instructions', 'Instructions'), voice: kbe('Voice', 'Voix'), face: kbe('Face on video calls', 'Visage en appel vidéo'),
-      where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'),
-      messaging: kbe('Messaging', 'Messagerie'),
-      model: kbe('Model', 'Modèle'), skills: kbt('kbui.skills'), apps: kbe('Connectors', 'Connecteurs'),
-      insight: kbt('kbui.insight'), quality: kbe('Quality', 'Qualité'),
-      modelsettings: kbe('Model settings', 'Réglages des modèles'), reset: kbe('Reset', 'Réinitialiser')
-    })[id] || id
-    const KB_KABY_SECTION_ICONS = { overview: 'grid', conversations: 'list', identity: 'idBadge', instructions: 'fileText', voice: 'mic', face: 'eye', where: 'monitor', permissions: 'lock', wake: 'clock', messaging: 'messageSquare', model: 'cpu', skills: 'sparkles', apps: 'plug', insight: 'chart', quality: 'target', modelsettings: 'settings', settings: 'wrench', reset: 'rotateCcw' }
+    const KbV9KabyWorkflows = (props) => {
+      const s = useStore()
+      const teams = []
+      if (s.data !== null && s.data !== undefined) for (const root of s.data.roots || []) for (const k of root.kybers || []) if (k !== null && k !== undefined) teams.push({ id: String(k.id), name: String(k.name || k.id), sub: kbPlural(Array.isArray(k.roles) ? k.roles.length : 0, kbe('member', 'membre'), kbe('members', 'membres')) })
+      return h(KbV9OneWorkflows, { kaby: true, name: props.name, pic: props.pic, teams: teams.slice(0, 8), onTeam: () => set({ view: 'gallery' }) })
+    }
+    const KbV9KabyModel = (props) => {
+      const pair = React.useState(false)
+      return h('div', { className: 'kb8-sp', 'data-kb': 'agent-model-page' },
+        kbV9ModelHead(props.name, () => pair[1](true), null),
+        props.body,
+        (pair[0] ? h(kbV9Dialog, { title: kbe('Model settings', 'Réglages des modèles'), onClose: () => pair[1](false), hook: 'agent-model-settings-dialog', width: 720 }, props.settings) : null))
+    }
+    // The parts Kaby's own settings plugin draws (`window.__KB_KABY__.panel()`) as a page of their own; Voice & face and Danger zone are two more (`vface`, `reset`).
+    const KB_KABY_PARTS = ['identity', 'where', 'permissions', 'wake']
     // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
     const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
       h('p', null, text),
@@ -12197,7 +12511,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 
     // The website widget as the mockup completes it: look, what a visitor can do, who may use it, legal, install help.
     const KbWidgetSoon = (props) => {
-      const who = props.who === 'spokesperson' ? kbe('your spokesperson', 'ton porte-parole') : kbe('this team', 'cette équipe')
+      const who = props.who === 'spokesperson' ? kbe('your spokesperson', 'ton porte-parole') : (props.who === 'kaby' ? 'Kaby' : kbe('this team', 'cette équipe'))
       const tabPair = React.useState('look')
       const tab = tabPair[0]
       const setTab = tabPair[1]
@@ -12349,11 +12663,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const test = typeof props.test === 'function' ? props.test : () => kbCallTest(props.agent, props.name, {})
       return h('section', { className: 'kb8-sp-card', 'data-kb': 'agent-calls-voice', 'data-agent': props.agent },
         h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', null, kbe('Voice calls', 'Appels vocaux')), h('span', { className: 'kb8-sp-sub' }, kbe('How a call with {n} sounds and how it is made.', 'Comment un appel avec {n} sonne et comment il se fait.').replace('{n}', props.name)))),
-        h('div', { className: 'kb8-ac-row' },
+        (props.noLanguage === true ? null : h('div', { className: 'kb8-ac-row' },
           h('span', { className: 'kb8-ac-lab' }, kbe('Language', 'Langue')),
           kbCallsSeg(KB_CALL_LANGS_FIRST.map((l) => [l, langWord[l]]), known ? eff.language : '', (v) => c.save({ language: v }), 'agent-calls-language', kbe('Call language', 'Langue de l’appel'), c.busy),
           h('select', { className: 'kb8-ac-sel', 'data-kb': 'agent-calls-language-more', 'aria-label': kbe('Another language', 'Une autre langue'), value: known ? '' : eff.language, disabled: c.busy, onChange: (e) => { if (e.target.value !== '') c.save({ language: e.target.value }) } },
-            [h('option', { key: '', value: '' }, kbe('Another language…', 'Une autre langue…'))].concat(KB_CALL_LANGS_MORE.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))),
+            [h('option', { key: '', value: '' }, kbe('Another language…', 'Une autre langue…'))].concat(KB_CALL_LANGS_MORE.map((l) => h('option', { key: l[0], value: l[0] }, l[1])))))),
         h('div', { className: 'kb8-ac-row' },
           h('span', { className: 'kb8-ac-lab' }, kbe('Call mode', 'Mode d’appel')),
           kbCallsSeg(modes.map((m) => [m.id, m.id === 'cartesia' ? kbe('Full agent', 'Agent complet') : kbe('By stages', 'Par étages')]), eff.callMode, (v) => c.save({ callMode: v }), 'agent-calls-mode', kbe('Call mode', 'Mode d’appel'), c.busy)),
@@ -12408,7 +12722,33 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (c.err !== '' ? h('p', { className: 'kb8-sp-fine kb8-ac-err', role: 'alert' }, c.err) : null))
     }
     // The Kaby plugin draws Kaby's own pages and takes these two cards from here when they exist (`window.__KB_AGENT_CALLS__`), so that Kaby's Voice and Face pages hold what every agent's do.
-    try { window.__KB_AGENT_CALLS__ = { Voice: KbAgentVoiceCalls, Face: KbAgentFace, kabyVoice: kbKabyCallVoice, test: kbCallTest } } catch (e) { /* no window */ }
+    // The language an agent speaks in calls, and the ones it also understands (mockup v9, Voice & face page). Props: `agent`.
+    // `understands` is kept by the Calls plugin; the call itself does not read it yet (the speech-to-text listens in the call language).
+    const KbV9Language = (props) => {
+      const c = kbUseAgentCalls(props.agent)
+      if (c.missing) return kbCallsAbsent('abs')
+      if (c.data === null) return kbCallsLoading('load')
+      const eff = c.eff
+      const own = (c.data.settings.agents !== undefined && c.data.settings.agents !== null && c.data.settings.agents[props.agent] !== undefined && c.data.settings.agents[props.agent] !== null) ? c.data.settings.agents[props.agent] : {}
+      const also = Array.isArray(own.understands) ? own.understands : []
+      const known = KB_CALL_LANGS_FIRST.indexOf(eff.language) >= 0
+      const word = { auto: kbe('Caller’s language', 'Langue de l’interlocuteur'), fr: kbe('French', 'Français'), en: kbe('English', 'Anglais') }
+      const all = [['fr', kbe('French', 'Français')], ['en', kbe('English', 'Anglais')]].concat(KB_CALL_LANGS_MORE)
+      const flip = (l) => c.save({ understands: also.indexOf(l) >= 0 ? also.filter((x) => x !== l) : also.concat([l]) })
+      return h('section', { className: 'kb8-sp-card', 'data-kb': 'agent-language', 'data-agent': props.agent },
+        h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', null, kbe('Language', 'Langue')), h('span', { className: 'kb8-sp-sub' }, kbe('The language of its calls, and the ones it also understands.', 'La langue de ses appels, et celles qu’il comprend aussi.')))),
+        h('div', { className: 'kb8-ac-row' },
+          h('span', { className: 'kb8-ac-lab' }, kbe('Speaks', 'Parle')),
+          kbCallsSeg(KB_CALL_LANGS_FIRST.map((l) => [l, word[l]]), known ? eff.language : '', (v) => c.save({ language: v }), 'agent-calls-language', kbe('Call language', 'Langue de l’appel'), c.busy),
+          h('select', { className: 'kb8-ac-sel', 'data-kb': 'agent-calls-language-more', 'aria-label': kbe('Another language', 'Une autre langue'), value: known ? '' : eff.language, disabled: c.busy, onChange: (e) => { if (e.target.value !== '') c.save({ language: e.target.value }) } },
+            [h('option', { key: '', value: '' }, kbe('Another language…', 'Une autre langue…'))].concat(KB_CALL_LANGS_MORE.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))),
+        h('div', { className: 'kb8-ac-row' },
+          h('span', { className: 'kb8-ac-lab' }, kbe('Also understands', 'Comprend aussi')),
+          h('div', { className: 'kb9v-row kb9v-wrap' }, all.slice(0, 8).map((l) => h('button', { type: 'button', key: l[0], className: 'kb9v-pick' + (also.indexOf(l[0]) >= 0 ? ' on' : ''), 'aria-pressed': String(also.indexOf(l[0]) >= 0), 'data-kb': 'agent-language-also', 'data-lang': l[0], disabled: c.busy, onClick: () => flip(l[0]) }, (also.indexOf(l[0]) >= 0 ? Icon('check', 12) : null), l[1])))),
+        h('p', { className: 'kb8-sp-fine' }, kbe('Saved for this agent. A call listens in its call language today; the others are used once the call can switch.', 'Enregistré pour cet agent. Un appel écoute aujourd’hui dans sa langue d’appel ; les autres serviront quand l’appel saura changer.')),
+        (c.err !== '' ? h('p', { className: 'kb8-sp-fine kb8-ac-err', role: 'alert' }, c.err) : null))
+    }
+    try { window.__KB_AGENT_CALLS__ = { Voice: KbAgentVoiceCalls, Face: KbAgentFace, Language: KbV9Language, kabyVoice: kbKabyCallVoice, test: kbCallTest } } catch (e) { /* no window */ }
 
     // The spokesperson: one agent that answers your clients on the phone and on your website. Not built yet: its sheet
     // is shown as the mockup draws it, every section marked coming, so the person sees what they will set.
@@ -12536,10 +12876,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       kbUseConnRev()
       const appsScan = kbConnScan()
       const appsCount = appsScan !== null && appsScan.ok === true ? kbConnRowsOf(appsScan, [], () => true).connRows.filter((c) => c.real === true && c.account !== null).length : null
-      const kabyCounts = { messaging: msgPair[0], apps: appsCount }
-      const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
-      const asked = kbKabySectionOf(s.kabySection)
-      const section = all.indexOf(asked) >= 0 ? asked : 'overview'
+      const kabyCounts = { connect: msgPair[0], connectors: appsCount }
+      // Mockup v9: the same twenty pages as any agent's sheet; an older address (voice, face, messaging, apps…) lands on the page that holds it.
+      const section = kbV9Id(s.kabySection)
       let Panel = null
       try { const k = window.__KB_KABY__; Panel = k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { Panel = null }
       const name = kbKabyCardName()
@@ -12557,25 +12896,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         conversations: [kbe('Conversations', 'Conversations'), kbe('What people asked Kaby, and what it answered.', 'Ce qu’on a demandé à Kaby, et ce qu’il a répondu.')],
         identity: [kbe('Identity', 'Identité'), kbe('How your assistant looks. It changes nothing about what Kaby can do, its rules or its memory.', 'Comment ton assistant se présente. Cela ne change rien à ce que Kaby peut faire, ni à ses règles, ni à sa mémoire.')],
         instructions: [kbe('Instructions', 'Instructions'), kbe('What Kaby follows in every chat. The platform’s rules always come first.', 'Ce que Kaby suit dans chaque conversation. Les règles de la plateforme passent toujours avant.')],
-        voice: [kbe('Voice', 'Voix'), kbe('How Kaby speaks: in the chat, on the phone app and in calls.', 'Comment Kaby parle : dans le chat, sur l’app du téléphone et dans les appels.')],
-        face: [kbe('Face on video calls', 'Visage en appel vidéo'), kbe('An animated face for Kaby’s video calls.', 'Un visage animé pour les appels vidéo de Kaby.')],
+        vface: [kbe('Voice & face', 'Voix et visage'), kbe('How Kaby sounds and looks: in the chat, on the phone app and in calls.', 'Comment Kaby sonne et apparaît : dans le chat, sur l’app du téléphone et dans les appels.')],
         where: [kbe('Where it works', 'Où il travaille'), kbe('Where Kaby runs its turns.', 'Où Kaby fait tourner ses tours.')],
         permissions: [kbe('Permissions', 'Autorisations'), kbe('What Kaby may do in its chat on this computer without asking.', 'Ce que Kaby peut faire sans demander, dans son chat sur cet ordinateur.')],
         wake: [kbe('Wake-ups', 'Réveils'), kbe('Kaby wakes by itself through an ordinary automation. Nothing here is signed or kept.', 'Kaby se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.')],
-        messaging: [kbe('Messaging', 'Messagerie'), kbe('Kaby answers every Kybernos Connect connection no other agent holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucun autre agent ne tient.')],
-        model: [kbe('Model', 'Modèle'), kbe('The model Kaby talks with.', 'Le modèle avec lequel Kaby parle.')],
         skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use: the skills turned on in the app.', 'Le savoir-faire que Kaby peut utiliser : les skills activées dans l’app.')],
-        apps: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
+        connectors: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
         insight: [kbt('kbui.insight'), kbe('What Kaby actually did.', 'Ce que Kaby a vraiment fait.')],
         quality: [kbe('Quality', 'Qualité'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
-        modelsettings: [kbe('Model settings', 'Réglages des modèles'), kbe('How Kaby gets its model.', 'Comment Kaby obtient son modèle.')],
         settings: [kbe('Settings', 'Réglages'), kbe('How the agent is filed and how people start talking to it.', 'Comment l’agent est rangé et comment on commence à lui parler.')],
-        reset: [kbe('Reset', 'Réinitialiser'), null]
+        danger: [kbe('Danger zone', 'Zone de danger'), kbe('Kaby cannot be deleted: its settings can be reset.', 'Kaby ne peut pas être supprimé : ses réglages peuvent être réinitialisés.')]
       }
       const kabyHead = kabyHeads[section] !== undefined ? kabyHeads[section] : null
       // The one action a page of the mockup has at the right of its head (the team's Skills and Connectors pages have the same two).
       const kabyHeadAct = section === 'skills' ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto' }, 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, '+ ' + kbt('kbui.skills.browse'))
-        : (section === 'apps' ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto' }, 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, '+ ' + kbe('Connect an app', 'Connecter une app')) : null)
+        : (section === 'connectors' ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto' }, 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, '+ ' + kbe('Connect an app', 'Connecter une app')) : null)
       return h('div', { className: 'kb8-page', 'data-kb': 'kaby-agent-sheet' },
         h('div', { className: 'kb8-th', 'data-kb': 'kaby-head' },
           h('button', { type: 'button', className: 'kb8-th-back', 'data-kb': 'kaby-back', onClick: () => set({ view: 'gallery' }) }, Icon('chevronLeft', 14), kbe('Agent Teams', 'Équipes d’agents')),
@@ -12591,15 +12926,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-th-pill ok', 'data-kb': 'kaby-state' }, h('span', { className: 'd' }), kbe('Ready', 'Prêt')),
             h('button', { type: 'button', className: 'kb8-th-btn', 'data-kb': 'kaby-ask-kaby', onClick: () => kbStartChatText(kbe('About my default agent, ' + kabyHeadName + ': ', 'À propos de mon agent par défaut, ' + kabyHeadName + ' : ')) }, kbe('Ask Kaby', 'Demander à Kaby')))),
         h('div', { className: 'kb8-te', 'data-kb': 'team-sheet' },
-          h('nav', { className: 'kb8-snav', 'aria-label': kbe('Kaby’s sections', 'Sections de Kaby') },
-            KB_KABY_SECTIONS.map((g) => h('div', { key: g[0] || 'top', className: 'kb8-snav-g' },
-              (g[0] !== '' ? h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])) : null),
-              g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
-                Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id)),
-                (typeof kabyCounts[id] === 'number' ? h('span', { className: 'kb8-snav-n', 'data-kb': 'kaby-section-count' }, String(kabyCounts[id])) : null)))))),
+          h(KbV9Nav, { current: section, counts: kabyCounts, label: kbe('Kaby’s sections', 'Sections de Kaby'), hook: 'kaby-section', onPick: (id) => set({ kabySection: id }) }),
           h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
             (kabyHead !== null ? h('div', { className: 'kb8-ph' + (kabyHeadAct !== null ? ' kb8-ph-act' : ''), 'data-kb': 'kaby-page-head' }, h('div', null, h('h2', null, kabyHead[0]), (kabyHead[1] !== null ? h('p', null, kabyHead[1]) : null)), kabyHeadAct) : null),
-            kbKabyPane(section, Panel, typeof kabySid === 'string' ? kabySid : ''))))
+            kbKabyPane(section, Panel, typeof kabySid === 'string' ? kabySid : '', { name: kabyHeadName, face: face }))))
     }
     // A card of Kaby's pages in the spokesperson's and the team's own frame (`kb8-sp-card`): a title, one line, what it holds.
     const kbKabyCard = (title, sub, body, end, key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'kaby-card' },
@@ -12710,26 +13040,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 (act !== null ? h('div', { className: 'kb8-sp-sub', 'data-kb': 'kaby-app-state', style: Object.assign({ flexBasis: '100%' }, act.etat === 'err' ? { color: 'var(--dsw-alias-state-error-primary)' } : {}) }, act.message, (act.lien ? h('a', { href: act.lien, target: '_blank', rel: 'noopener', style: { marginInlineStart: '8px' } }, kbt('kbui.conn.openlink')) : null)) : null))
             })) : null))))
     }
-    const kbKabyPane = (section, Panel, sid) => {
+    const kbKabyPane = (section, Panel, sid, me) => {
       const go = (id) => set({ kabySection: id })
-      if (section === 'overview') return h(KbKabyOverview, { key: 'overview', onGo: go })
-      if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
+      const who = (me !== undefined && me !== null) ? me : { name: 'Kaby', face: null }
+      if (section === 'overview') return h(KbV9KabyOverview, { key: 'overview', onGo: go, name: who.name, pic: who.face })
+      if (section === 'connect') return h(KbV9ConnectPage, { key: 'connect', agent: 'kaby', name: who.name })
+      if (section === 'calls') return h(KbV9CallsPage, { key: 'calls', agent: 'kaby', name: who.name, voice: kbV9KabyVoice(), onGo: go, test: () => kbCallTest('kaby', who.name, { voice: kbKabyCallVoice() }) })
+      if (section === 'members') return h(KbV9KabyMembers, { key: 'members', name: who.name, pic: who.face, onOpen: () => go('identity') })
+      if (section === 'workflows') return h(KbV9KabyWorkflows, { key: 'workflows', name: who.name, pic: who.face })
+      if (section === 'widget') return h(KbWidgetSoon, { key: 'widget', who: 'kaby' })
+      if (section === 'vface') return Panel === null ? h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent avec le plugin « Kaby, à toi », qui ne tourne pas ici.')) : h('div', { className: 'kb8-kaby-parts', key: 'vface' }, h(Panel, { section: 'vface' }))
+      if (section === 'danger') return Panel === null ? null : h('div', { className: 'kb8-kaby-parts', key: 'danger' }, h(Panel, { section: 'reset' }))
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
       if (section === 'instructions') return h(KbKabyInstructions, { key: 'instructions' })
       // Not built for Kaby yet: drawn as the mockup draws them, every control off, and said to be coming (as the spokesperson's pages are).
-      if (section === 'model') return h('div', { className: 'kb8-sp', key: 'model', 'data-kb': 'kaby-model' },
-        kbSoonBanner(kbe('Today Kaby talks with the model you pick in the chat’s model selector. Its own model, with a fallback, will be set here.', 'Aujourd’hui Kaby parle avec le modèle que tu choisis dans le sélecteur de modèle du chat. Son propre modèle, avec un repli, se réglera ici.')),
-        kbSoonCard(kbe('Primary', 'Principal'), kbe('The model Kaby answers with.', 'Le modèle avec lequel Kaby répond.'),
-          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('Picked in the chat', 'Choisi dans le chat'), kbe('The chat’s model selector.', 'Le sélecteur de modèle du chat.'), null, 'p')), 'primary'),
-        kbSoonCard(kbe('Fallback', 'Repli'), kbe('The model that takes over when the primary does not answer.', 'Le modèle qui prend le relais quand le principal ne répond pas.'),
-          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('No fallback', 'Pas de repli'), null, null, 'f')), 'fallback'))
-      if (section === 'modelsettings') return h('div', { className: 'kb8-sp', key: 'modelsettings', 'data-kb': 'kaby-modelsettings' },
-        kbSoonBanner(kbe('How Kaby gets its model. Nothing here works yet.', 'Comment Kaby obtient son modèle. Rien ici ne fonctionne encore.')),
-        kbSoonCard(kbe('Who picks the models', 'Qui choisit les modèles'), null,
-          h('div', { className: 'kb8-sp-form' },
-            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Mode', 'Mode')), kbSoonSeg([['manual', kbe('Manual', 'Manuel')], ['auto', kbe('All auto', 'Tout auto')]], 'manual')),
-            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Priority', 'Priorité')), kbSoonSeg([['cost', kbe('Cost', 'Coût')], ['balanced', kbe('Balanced', 'Équilibré')], ['quality', kbe('Quality', 'Qualité')]], 'balanced'))), 'who'),
-        kbSoonCard(kbe('Replace failed models with equivalent ones', 'Remplacer les modèles en panne par des équivalents'), kbe('When Kaby stops getting answers, it moves to the closest model. Every change is listed and can be undone.', 'Quand Kaby n’obtient plus de réponse, il passe au modèle le plus proche. Chaque changement est listé et peut être défait.'), kbSoonSwitch(false, kbe('Replace failed models', 'Remplacer les modèles en panne')), 'replace'))
+      if (section === 'model') return h(KbV9KabyModel, { key: 'model', name: who.name, body: kabyModelSoon(), settings: kabyModelSetSoon() })
       if (section === 'settings') return h('div', { className: 'kb8-sp', key: 'settings', 'data-kb': 'kaby-settings' },
         kbSoonBanner(kbe('How the agent is filed and how people start talking to it. Nothing here works yet for Kaby.', 'Comment l’agent est rangé et comment on commence à lui parler. Rien ici ne fonctionne encore pour Kaby.')),
         kbSoonCard(kbe('Category', 'Catégorie'), null, kbSoonSeg([['sales', 'Sales'], ['marketing', 'Marketing'], ['support', 'Support'], ['finance', 'Finance'], ['eng', 'Engineering']], 'sales'), 'cat'),
@@ -12737,14 +13062,28 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbSoonCard(kbe('Conversation starters', 'Cartes de départ'), kbe('Up to 10. Each one shows as a card in the chat: icon, name, and what it asks for.', 'Jusqu’à 10. Chacune s’affiche comme une carte dans le chat : icône, nom, et ce qu’elle demande.'), null, 'starters'))
       // What Kaby already does on its own, said in the same cards (nothing to set here: the app holds it).
       if (section === 'skills') return h(KbKabySkills, { key: 'skills', sessionId: sid })
-      if (section === 'apps') return h(KbKabyApps, { key: 'apps' })
+      if (section === 'connectors') return h(KbKabyApps, { key: 'connectors' })
       if (section === 'insight') return h(KbKabyInsight, { key: 'insight', sessionId: sid })
       if (section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
         kbKabyCard(kbe('Not measured for Kaby yet', 'Pas encore mesuré pour Kaby'), kbe('These figures come from a team’s runs.', 'Ces chiffres viennent des exécutions d’une équipe.')))
       if (KB_KABY_PARTS.indexOf(section) < 0) return null
-      if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
+      if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent avec le plugin « Kaby, à toi », qui ne tourne pas ici.'))
       return h('div', { className: 'kb8-kaby-parts', key: section }, h(Panel, { section: section }))
     }
+    // Kaby's Model page and Model settings, drawn as the mockup draws them and said to be coming: Kaby talks with the model picked in the chat.
+    const kabyModelSoon = () => h('div', { className: 'kb8-sp', key: 'model', 'data-kb': 'kaby-model' },
+        kbSoonBanner(kbe('Today Kaby talks with the model you pick in the chat’s model selector. Its own model, with a fallback, will be set here.', 'Aujourd’hui Kaby parle avec le modèle que tu choisis dans le sélecteur de modèle du chat. Son propre modèle, avec un repli, se réglera ici.')),
+        kbSoonCard(kbe('Primary', 'Principal'), kbe('The model Kaby answers with.', 'Le modèle avec lequel Kaby répond.'),
+          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('Picked in the chat', 'Choisi dans le chat'), kbe('The chat’s model selector.', 'Le sélecteur de modèle du chat.'), null, 'p')), 'primary'),
+        kbSoonCard(kbe('Fallback', 'Repli'), kbe('The model that takes over when the primary does not answer.', 'Le modèle qui prend le relais quand le principal ne répond pas.'),
+          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('No fallback', 'Pas de repli'), null, null, 'f')), 'fallback'))
+    const kabyModelSetSoon = () => h('div', { className: 'kb8-sp', key: 'modelsettings', 'data-kb': 'kaby-modelsettings' },
+        kbSoonBanner(kbe('How Kaby gets its model. Nothing here works yet.', 'Comment Kaby obtient son modèle. Rien ici ne fonctionne encore.')),
+        kbSoonCard(kbe('Who picks the models', 'Qui choisit les modèles'), null,
+          h('div', { className: 'kb8-sp-form' },
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Mode', 'Mode')), kbSoonSeg([['manual', kbe('Manual', 'Manuel')], ['auto', kbe('All auto', 'Tout auto')]], 'manual')),
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Priority', 'Priorité')), kbSoonSeg([['cost', kbe('Cost', 'Coût')], ['balanced', kbe('Balanced', 'Équilibré')], ['quality', kbe('Quality', 'Qualité')]], 'balanced'))), 'who'),
+        kbSoonCard(kbe('Replace failed models with equivalent ones', 'Remplacer les modèles en panne par des équivalents'), kbe('When Kaby stops getting answers, it moves to the closest model. Every change is listed and can be undone.', 'Quand Kaby n’obtient plus de réponse, il passe au modèle le plus proche. Chaque changement est listé et peut être défait.'), kbSoonSwitch(false, kbe('Replace failed models', 'Remplacer les modèles en panne')), 'replace'))
 
 
     const TeamsHub = () => {
@@ -15469,9 +15808,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (s.data !== null && s.data !== undefined) {
         for (const root of s.data.roots || []) for (const k of root.kybers || []) if (k.file === s.detailPath) kyber = k
       }
-      // Roles first, then Identity: the roles are what an Agent Team is made of, and the person
-      // asked for that order on 2026-10-30. The first tab is also the one the page opens on.
-      const tabPair = React.useState('Roles')
+      // The sheet opens on its first page, the Overview (mockup v9, 2026-12-06: the same menu as Kaby's sheet).
+      const tabPair = React.useState('Overview')
       const tab = tabPair[0]
       const setTab = tabPair[1]
       const draftPair = React.useState(null)
@@ -15780,8 +16118,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [])
       if (kyber === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.kyber.notfound'))
       if (draft === null) return null
-      // There is no 'Access' tab: it was taken off the bar on a user request (23/09/2026) and its code is gone.
-      const TABS = ['Roles', 'Identity', 'Workflow', 'ModelSettings', kbt('kbui.skills'), kbt('kbui.insight'), kbt('kbui.quality'), kbt('kbui.connecteurs'), KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : null, 'Settings', 'Danger Zone'].filter((t) => t !== null)
+      // Mockup v9: the sheet's twenty pages (KB_V9_MENU) and the tab of this sheet that draws each one.
+      const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
+      const v9Cur = tab === 'ModelSettings' ? 'model' : (Object.keys(v9Tab).find((k) => v9Tab[k] === tab) || 'overview')
+      const v9Members = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.members !== null && typeof kyber.ui.members === 'object') ? kyber.ui.members : {}
+      const v9Roles = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').map((r) => ({ id: String(r.id), name: String(r.name || r.id), prompt: typeof r.prompt === 'string' ? r.prompt : '', url: (v9Members[String(r.id)] !== undefined && v9Members[String(r.id)] !== null) ? kbMemberAvatarUrl(rootId, kyber.id, String(r.id), '0') : '' }))
+      const v9Wf = 1 + ((kyber.ui !== null && kyber.ui !== undefined && Array.isArray(kyber.ui.workflows) === true) ? kyber.ui.workflows.filter((w) => w !== null && typeof w === 'object' && w.id !== 'main' && Array.isArray(w.stages) === true).length : 0)
       const protectedTeam = kyber.id === 'digital-clone'
       // Only a team installed in the person's own DSH home can be removed from here (the host checks the same): a project's team is a file of that project.
       const canDelete = protectedTeam === false && rootId === 'installed'
@@ -15835,15 +16177,44 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         } catch (err) { setSaving('err') }
       }
       const pane = (() => {
+        // Mockup v9: the overview card, a tile per page, the latest conversations. The calls are the member who speaks for the team.
         if (tab === 'Overview') {
-          const topo0 = wfData.etat === 'ok' ? wfData.topo : null
-          const steps0 = topo0 !== null && topo0 !== undefined && Array.isArray(topo0.stages) ? topo0.stages.length : undefined
           const rr1 = Array.isArray(kyber.roles) === true ? kyber.roles : []
           const mm1 = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.members !== null && typeof kyber.ui.members === 'object') ? kyber.ui.members : {}
           const faces1 = rr1.filter((r) => r !== null && r !== undefined).map((r) => ({ name: String(r.name || r.id || ''), url: (mm1[String(r.id)] !== undefined && mm1[String(r.id)] !== null) ? kbMemberAvatarUrl(rootId, kyber.id, String(r.id), '0') : '' }))
-          return h('div', { style: bare }, h(KbAgentOverview, { agent: String(kyber.id), lead: (typeof kyber.mission === 'string' ? kyber.mission : ''), faces: faces1, noModel: rr1.filter((r) => r === null || r === undefined || typeof r.model !== 'string' || r.model === '').length, quality: { kyberId: kyber.id, rootId: rootId, sessionId: (typeof s.sessionId === 'string') ? s.sessionId : '' }, goQuality: kbt('kbui.quality'), roles: rr1, steps: steps0, wfName: (kyber.ui && Array.isArray(kyber.ui.workflows) && kyber.ui.workflows.find((w) => w.id === 'main')) ? String(kyber.ui.workflows.find((w) => w.id === 'main').name || '') : '', wfDrafts: (kyber.ui && Array.isArray(kyber.ui.workflows)) ? kyber.ui.workflows.filter((w) => w.id !== 'main').length : 0, goRoles: 'Roles', goWorkflow: 'Workflow', goConversations: 'Conversations', goMessaging: 'Messaging', goWidget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', onGo: (t) => setTab(t) }))
+          const noModel1 = rr1.filter((r) => r === null || r === undefined || typeof r.model !== 'string' || r.model === '').length
+          const nWf = v9Wf
+          return h(KbV9WithSpeaker, { kyberId: String(kyber.id), roles: v9Roles, render: (sp) => h(KbV9Overview, {
+            agent: String(kyber.id), callAgent: kbCallAgentId(String(kyber.id), sp), name: draft.name || kyber.id, kind: rr1.length > 1 ? 'team' : 'one',
+            kindWord: rr1.length > 1 ? kbe('Team · {n} members', 'Équipe · {n} membres').replace('{n}', String(rr1.length)) : kbe('Agent · 1 member', 'Agent · 1 membre'),
+            faces: faces1, onGo: (id) => setTab(v9Tab[id]), onCall: () => kbCallTest(kbCallAgentId(String(kyber.id), sp), draft.name || kyber.id, { kyberId: String(kyber.id), roleId: sp }),
+            second: [kbe('Try the widget', 'Essayer le widget'), () => setTab(v9Tab.widget), 'globe'],
+            quality: { kyberId: kyber.id, rootId: rootId, sessionId: (typeof s.sessionId === 'string') ? s.sessionId : '' },
+            voice: (v9Roles.find((r) => r.id === sp) || { name: '' }).name,
+            values: {
+              members: rr1.length === 0 ? kbe('No member yet', 'Aucun membre pour l’instant') : h('span', null, kbPlural(rr1.length, kbe('member', 'membre'), kbe('members', 'membres')), (noModel1 > 0 ? h('span', { className: 'kb9v-bad' }, ' · ' + kbe('{n} without a model', '{n} sans modèle').replace('{n}', String(noModel1))) : null)),
+              workflows: rr1.length > 1 ? kbPlural(nWf, kbe('workflow', 'workflow'), kbe('workflows', 'workflows')) : kbe('Straight to {n}', 'Droit à {n}').replace('{n}', String((rr1[0] || {}).name || draft.name || kyber.id)),
+              vface: kbe('{n} speaks', '{n} parle').replace('{n}', (v9Roles.find((r) => r.id === sp) || { name: '—' }).name),
+              model: noModel1 > 0 ? kbe('{n} without a model', '{n} sans modèle').replace('{n}', String(noModel1)) : kbe('Every member has one', 'Chaque membre en a un'),
+              where: kbe('Same as Kaby', 'Comme Kaby'), permissions: kbe('Asks before acting', 'Demande avant d’agir'), wake: kbe('Through automations', 'Par les automatisations')
+            }
+          }) })
         }
-        if (tab === 'Messaging') return h('div', { style: bare }, h(KbMessaging, { agent: String(kyber.id) }))
+        if (tab === 'Instructions') return h(KbV9WithSpeaker, { kyberId: String(kyber.id), roles: v9Roles, render: (sp) => h(KbV9TeamInstructions, { name: draft.name || kyber.id, editor: rolesBlock('prompt', sp) }) })
+        if (tab === 'VoiceFace') return h(KbV9WithSpeaker, { kyberId: String(kyber.id), roles: v9Roles, render: (sp) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-vface-page' },
+          (v9Roles.length > 1 ? h(KbV9WhoSpeaks, { kyberId: String(kyber.id), roles: v9Roles }) : null),
+          rolesBlock('vface', sp),
+          h(KbV9Language, { agent: kbCallAgentId(String(kyber.id), sp) }),
+          h(KbAgentFace, { agent: kbCallAgentId(String(kyber.id), sp), name: (v9Roles.find((r) => r.id === sp) || { name: draft.name || kyber.id }).name, portrait: (v9Roles.find((r) => r.id === sp) || { url: '' }).url })) })
+        if (tab === 'Calls') return h(KbV9WithSpeaker, { kyberId: String(kyber.id), roles: v9Roles, render: (sp) => h(KbV9CallsPage, { key: sp, agent: kbCallAgentId(String(kyber.id), sp), name: draft.name || kyber.id, voice: null, onGo: (id) => setTab(v9Tab[id]), test: () => kbCallTest(kbCallAgentId(String(kyber.id), sp), draft.name || kyber.id, { kyberId: String(kyber.id), roleId: sp }) }) })
+        if (tab === 'Model' || tab === 'ModelSettings') return h('div', { className: 'kb8-sp', 'data-kb': 'agent-model-page' },
+          rolesBlock('model'),
+          (tab === 'ModelSettings' ? h(kbV9Dialog, { title: kbe('Model settings', 'Réglages des modèles'), onClose: () => setTab('Model'), hook: 'agent-model-settings-dialog', width: 860 }, h('div', { className: 'kb9v-msdlg' }, rolesBlock('modelset'))) : null))
+        if (tab === 'Where') return h(KbV9TeamWhere, { Panel: (() => { try { const k = window.__KB_KABY__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { return null } })() })
+        if (tab === 'Permissions') return h(KbV9TeamPermissions, { name: draft.name || kyber.id })
+        if (tab === 'Wake') return h(KbV9TeamWake, { name: draft.name || kyber.id })
+        if (tab === 'Workflow' && v9Roles.length === 1) return h(KbV9OneWorkflows, { name: v9Roles[0].name, pic: kbV9Face(v9Roles[0].name, v9Roles[0].url, 44), onAdd: () => setTab('Roles'), onTeam: () => set({ view: 'gallery' }) })
+        if (tab === 'Messaging') return h(KbV9ConnectPage, { agent: String(kyber.id), name: draft.name || kyber.id })
         if (tab === 'WidgetSoon') return h('div', { style: bare }, h(KbWidgetSoon, { who: 'team' }))
         if (tab === 'Conversations') return h('div', { style: bare }, h(KbConversations, { agent: String(kyber.id), name: String(kyber.name || kyber.id) }))
         if (tab === 'Workflow') {
@@ -16088,7 +16459,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('div', { className: 'kb8-idt-wid' }, h('span', { className: 'kb8-idt-fab' }, kbCfIcon(draft.color, draft.icon || KB_DEFAULT_ICON, idtPic, false, 44)))))
         }
         // A declaration, so Identity (above) can draw the team faces with it.
-        function rolesBlock (part) {
+        function rolesBlock (part, speaker) {
           // Édition du Crew : brouillon par rôle (provider / model / prompt),
           // sélecteurs alimentés par le catalogue du host, sauvegarde via
           // `kybers/save` (écriture ciblée du kyber.yml + .bak). Les états vivent
@@ -16211,22 +16582,19 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             rev: visagesRev,
             lookDe: lookDe,
             part: part,
+            speaker: speaker,
             onRolePage: part === 'members' ? ((v) => setRolePage(v === true)) : undefined,
-            onModelSettings: part === 'members' ? (() => setTab('ModelSettings')) : undefined,
+            onModelSettings: (part === 'members' || part === 'model') ? (() => setTab('ModelSettings')) : undefined,
           })
         }
-        if (tab === 'ModelSettings') return h('div', { style: bare }, rolesBlock('modelset'))
         if (tab === 'Roles') {
-          const rr0 = Array.isArray(kyber.roles) === true ? kyber.roles : []
-          const nFaces = rr0.filter((r) => kyber.ui !== null && kyber.ui !== undefined && kyber.ui.members !== null && typeof kyber.ui.members === 'object' && kyber.ui.members[r.id] !== undefined && kyber.ui.members[r.id] !== null).length
           return h('div', { style: bare },
             rolesBlock('members'),
             roleOn ? null : h('div', { className: 'kb8-rstrip', 'data-kb': 'roles-model-strip' },
               h('span', null, kbe('Each role says who picks its model · priority balance · failed models replaced', 'Chaque rôle dit qui choisit son modèle · priorité équilibrée · modèles en échec remplacés')),
               h('button', { type: 'button', className: 'kb8-rlink', onClick: () => setTab('ModelSettings') }, kbe('Model settings', 'Réglages des modèles'))),
-            roleOn ? null : h('div', { className: 'kb8-rstrip', 'data-kb': 'roles-faces-strip' },
-              h('span', null, kbe('Team faces: ' + nFaces + ' of ' + rr0.length + ' portraits', 'Visages de l’équipe : ' + nFaces + ' portraits sur ' + rr0.length)),
-              h('button', { type: 'button', className: 'kb8-rlink', onClick: () => setTab('Identity') }, kbe('Change in Identity', 'Changer dans Identité'))))
+            // Mockup v9: the team's faces are on this page, under the members (they were a line pointing to Identity).
+            roleOn ? null : rolesBlock('faces'))
         }
         if (tab === kbt('kbui.skills')) {
           // Composant dédié, sans effet : le harnais de tests peut le monter
@@ -16364,7 +16732,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('span', { className: 'kb8-th-txt' },
             h('span', { className: 'kb8-th-l1' },
               h('h1', { className: 'kb8-th-name' }, draft.name || kyber.id),
-              h('span', { className: 'kb8-th-chip' }, kbe('Team · ', 'Équipe · ') + String(teamRoles.length))),
+              h('span', { className: 'kb8-th-chip' }, teamRoles.length === 1 ? kbe('Agent · 1 member', 'Agent · 1 membre') : kbe('Team · {n} members', 'Équipe · {n} membres').replace('{n}', String(teamRoles.length)))),
             h('span', { className: 'kb8-th-sub' }, [teamRoles.map((r) => String(r.name || r.id)).join(', '), (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.category === 'string' && kyber.ui.category.length > 0) ? kyber.ui.category : ''].filter((x) => x !== '').join(' · '))),
           h('span', { className: 'kb8-th-acts' },
             h('span', { className: 'kb8-th-save', style: { color: saveColor } }, saveLabel),
@@ -16380,72 +16748,27 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // The sections are a second menu beside the page, grouped as the mockup of 2026-12-05 drew them (« Agent Teams v5 »): what the team is,
         // what it can use, where it answers, how it does, and its settings. A tab no group names still shows, in a last group of its own.
         h('div', { className: 'kb8-te' + (roleOn ? ' kb8-te-solo' : ''), 'data-kb': 'team-sheet' },
-          (roleOn ? null : h('nav', { className: 'kb8-snav', 'aria-label': kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA') },
-            kbTeamSections(['Overview'].concat(TABS, ['Conversations', 'Messaging'], KBW_PUBLIC_RUNTIME === true ? [] : ['WidgetSoon'])).map((g) => h('div', { key: g.label || 'top', className: 'kb8-snav-g' },
-              (g.label !== '' ? h('span', { className: 'kb8-snav-h' }, g.label) : null),
-              g.tabs.map((t) => h('button', { type: 'button', key: t, className: 'kb8-snav-i' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'team-section', 'data-tab': t, onClick: () => setTab(t) },
-                Icon(kbTeamSectionIcon(t), 15), h('span', null, t === 'WidgetSoon' ? kbt('kbw.tab') : t === 'Workflow' ? kbe('Workflows', 'Workflows') : t === 'ModelSettings' ? kbe('Model settings', 'Réglages des modèles') : t === 'Messaging' ? kbe('Messaging', 'Messagerie') : (t === 'Conversations' ? kbe('Conversations', 'Conversations') : (t === 'Overview' ? kbe('Overview', 'Vue d’ensemble') : (t === 'Danger Zone' ? kbt('kbui.dangerzone') : t)))),
-                (typeof teamCounts[t] === 'number' ? h('span', { className: 'kb8-snav-n' }, String(teamCounts[t])) : null))))))),
+          (roleOn ? null : h(KbV9Nav, { current: v9Cur, counts: { members: teamRoles.length, workflows: v9Wf, skills: teamCounts[kbt('kbui.skills')] }, dots: teamNoModel > 0 ? { model: 'bad' } : null, label: kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA'), hook: 'team-section', tabOf: (id) => v9Tab[id], onPick: (id) => setTab(v9Tab[id]) })),
           h('div', { className: 'kb8-te-pane' },
-            (kbTeamPageHead(tab) !== null && roleOn !== true ? h('div', { className: 'kb8-ph', 'data-kb': 'team-page-head' }, h('h2', null, kbTeamPageHead(tab)[0]), h('p', null, kbTeamPageHead(tab)[1])) : null),
+            (kbTeamPageHead(tab) !== null && roleOn !== true && !(tab === 'Workflow' && v9Roles.length === 1) ? h('div', { className: 'kb8-ph', 'data-kb': 'team-page-head' }, h('h2', null, kbTeamPageHead(tab)[0]), h('p', null, kbTeamPageHead(tab)[1])) : null),
             pane)))
-    }
-    // The groups of an Agent Team's second menu. `tabs` are the labels the sheet shows (some are translated): each is placed by what it is, never by its word.
-    const kbTeamSectionIcon = (t) => {
-      if (t === 'Identity') return 'palette'
-      if (t === 'ModelSettings') return 'settings'
-      if (t === 'Roles') return 'users'
-      if (t === 'Workflow') return 'zap'
-      if (t === 'Settings') return 'wrench'
-      if (t === 'Danger Zone') return 'triangleAlert'
-      if (t === kbt('kbui.skills')) return 'sparkles'
-      if (t === kbt('kbui.connecteurs')) return 'plug'
-      if (t === kbt('kbui.insight')) return 'chart'
-      if (t === kbt('kbui.quality')) return 'target'
-      if (t === kbt('kbw.tab')) return 'messageCircle'
-      if (t === 'Messaging') return 'messageSquare'
-      if (t === 'WidgetSoon') return 'messageCircle'
-      if (t === 'Conversations') return 'list'
-      if (t === 'Overview') return 'grid'
-      return 'more'
     }
     // Each page of an Agent Team opens on its name and one sentence, as the mockup heads them.
     const kbTeamPageHead = (t) => {
       if (t === 'Overview') return [kbe('Overview', 'Vue d’ensemble'), kbe('What this team is and how it is doing.', 'Ce qu’est cette équipe et comment elle va.')]
       if (t === 'Conversations') return [kbe('Conversations', 'Conversations'), kbe('What people asked this team, and what it answered.', 'Ce qu’on a demandé à cette équipe, et ce qu’elle a répondu.')]
-      if (t === 'Roles') return [kbe('Roles', 'Rôles'), kbe('Each role has a persona, instructions and a model.', 'Chaque rôle a une persona, des instructions et un modèle.')]
+      if (t === 'Roles') return [kbe('Members', 'Membres'), kbe('Each member has a persona, instructions and a model.', 'Chaque membre a une persona, des instructions et un modèle.')]
+      if (t === 'VoiceFace') return [kbe('Voice & face', 'Voix et visage'), kbe('How the team sounds and looks in calls.', 'Comment l’équipe sonne et apparaît dans les appels.')]
       if (t === 'Workflow') return [kbe('Workflows', 'Workflows'), kbe('Each workflow is one way the team works, with its trigger.', 'Chaque workflow est une façon de travailler de l’équipe, avec son déclencheur.')]
       if (t === kbt('kbui.skills')) return [kbt('kbui.skills'), kbe('Know-how the team can use. The selection is written to its team file.', 'Le savoir-faire que l’équipe peut utiliser. Le choix est écrit dans son fichier d’équipe.')]
       if (t === kbt('kbui.connecteurs')) return [kbt('kbui.connecteurs'), kbe('The apps the team can use on your behalf.', 'Les apps que l’équipe peut utiliser pour toi.')]
-      if (t === 'Messaging') return [kbe('Messaging', 'Messagerie'), kbe('The Kybernos Connect connections this team answers on.', 'Les connexions Kybernos Connect sur lesquelles cette équipe répond.')]
       if (t === 'WidgetSoon' || t === kbt('kbw.tab')) return [kbt('kbw.tab'), kbe('Your team on a website, in a bubble.', 'Ton équipe sur un site, dans une bulle.')]
       if (t === kbt('kbui.insight')) return [kbt('kbui.insight'), kbe('What the team actually did. Every number comes from its ledger.', 'Ce que l’équipe a vraiment fait. Chaque chiffre vient de son registre.')]
       if (t === kbt('kbui.quality')) return [kbt('kbui.quality'), kbe('A score out of 100, and what moves it.', 'Une note sur 100, et ce qui la fait bouger.')]
-      if (t === 'ModelSettings') return [kbe('Model settings', 'Réglages des modèles'), kbe('How the roles of this team get their model.', 'Comment les rôles de cette équipe obtiennent leur modèle.')]
       if (t === 'Identity') return [kbe('Identity', 'Identité'), kbe('How the team shows up, everywhere it appears.', 'Comment l’équipe se présente, partout où elle apparaît.')]
       if (t === 'Settings') return [kbe('Settings', 'Réglages'), kbe('How the team is filed and how people start talking to it.', 'Comment l’équipe est rangée et comment on commence à lui parler.')]
       if (t === 'Danger Zone') return [kbe('Danger zone', 'Zone de danger'), kbe('What cannot be undone.', 'Ce qui ne se défait pas.')]
       return null
-    }
-    const kbTeamSections = (tabs) => {
-      const groups = [
-        ['', ['Overview', 'Conversations']],
-        [kbe('Team', 'Équipe'), ['Roles', 'Workflow']],
-        [kbe('Capabilities', 'Capacités'), [kbt('kbui.skills'), kbt('kbui.connecteurs')]],
-        [kbe('Channels', 'Canaux'), ['Messaging', kbt('kbw.tab'), 'WidgetSoon']],
-        [kbe('Monitoring', 'Suivi'), [kbt('kbui.insight'), kbt('kbui.quality')]],
-        [kbe('Settings', 'Réglages'), ['Identity', 'ModelSettings', 'Settings', 'Danger Zone']],
-      ]
-      const placed = []
-      const out = []
-      for (const g of groups) {
-        const mine = g[1].filter((t) => tabs.indexOf(t) >= 0 && placed.indexOf(t) < 0)
-        for (const t of mine) placed.push(t)
-        if (mine.length > 0) out.push({ label: g[0], tabs: mine })
-      }
-      const rest = tabs.filter((t) => placed.indexOf(t) < 0)
-      if (rest.length > 0) out.push({ label: kbe('More', 'Plus'), tabs: rest })
-      return out
     }
     // ── onglet Skills de la fiche AI Team ─────────────────────────────────
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
@@ -27463,6 +27786,28 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // The full model picker of a role. The role's needs (type, tier, what goes in and out, what it can do) are its filters: changing
     // them here can be kept on the role. Providers open from one button (only those that have a model for the filters), the sources are tabs,
     // an empty answer says what to relax. Favourites are the chat's own (`kb.model.favorites.v1`).
+    // « Runs on » in the model picker (mockup v9): who runs this member (Kybernos or a worker CLI) and which workers it may hand work to.
+    // The choice is saved by the Workers plugin (harness.json, roleEngines / delegateWorkers); the runtime does not read it yet, and the popover says so.
+    const KbV9RunsOn = (props) => {
+      const wk = props.wk
+      const pair = React.useState(false)
+      const open = pair[0]
+      const insts = Array.isArray(wk.instances) ? wk.instances : []
+      const cur = wk.chosenInst !== null && wk.chosenInst !== undefined ? wk.chosenInst.label : kbe('Kybernos', 'Kybernos')
+      const pick = (id) => { wk.setWorker(id); pair[1](false) }
+      return h('span', { className: 'kb9v-ro' },
+        h('button', { type: 'button', className: 'kbm-pk-prov-btn kb9v-ro-btn' + (open ? ' on' : ''), 'aria-expanded': String(open), 'data-kb': 'model-picker-runs-on', onClick: () => pair[1](!open) }, Icon('cpu', 14), h('span', null, kbe('Runs on', 'Tourne sur') + ' · ' + cur), Icon('chevronDown', 14)),
+        (open ? h('div', { className: 'kbm-pk-pop kb9v-ro-pop', role: 'dialog', 'aria-label': kbe('Runs on', 'Tourne sur'), 'data-kb': 'model-picker-runs-on-pop' },
+          h('div', { className: 'kb9v-ro-h' }, kbe('Runs on', 'Tourne sur')),
+          [{ id: 'kybernos', label: kbe('Kybernos (Built-in)', 'Kybernos (intégré)') }].concat(insts).map((w) => h('button', { type: 'button', key: w.id, className: 'kbm-pk-pv' + (wk.workerId === w.id ? ' on' : ''), 'data-kb': 'model-picker-runs-on-option', 'data-worker': w.id, onClick: () => pick(w.id) },
+            h('span', { className: 'kbm-pk-tile' }, String(w.label || w.id).charAt(0).toUpperCase()), h('span', { className: 'kbm-pk-rl' }, w.label || w.id),
+            (w.id === 'kybernos' ? h('span', { className: 'kb9v-chip ok' }, kbe('ready', 'prêt')) : null), (wk.workerId === w.id ? Icon('check', 14) : null))),
+          (insts.length === 0 ? h('p', { className: 'kb8-sp-fine' }, kbe('No worker CLI on this computer yet (Claude Code, Codex, Gemini CLI…): add one in Settings › Workers.', 'Aucun worker CLI sur cet ordinateur (Claude Code, Codex, Gemini CLI…) : ajoute-en un dans Réglages › Workers.')) : null),
+          (wk.engine === 'llm' && insts.length > 0 ? h(React.Fragment, null,
+            h('div', { className: 'kb9v-ro-h' }, kbe('Can delegate to', 'Peut déléguer à')),
+            h('div', { className: 'kb9v-ro-dg' }, insts.map((w) => { const on = wk.delegateWorkers.indexOf(w.id) >= 0; return h('button', { type: 'button', key: w.id, className: 'kbm-pk-chip' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-kb': 'model-picker-delegate', 'data-worker': w.id, onClick: () => wk.toggleDelegate(w.id) }, (on ? Icon('check', 12) : null), w.label || w.id) }))) : null),
+          h('p', { className: 'kb8-sp-fine', 'data-kb': 'model-picker-runs-on-note' }, kbe('In the app today this choice is saved but not yet applied when the member runs.', 'Dans l’app aujourd’hui ce choix est enregistré mais pas encore appliqué quand le membre travaille.'))) : null))
+    }
     const KbmPicker = (props) => {
       const f = props.f
       const which = props.which === 'fallback' ? 'fallback' : 'primary'
@@ -27629,7 +27974,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               h('div', { className: 'kbm-pk-top' },
                 h('div', { className: 'kbm-pk-search' }, kbmSvg(KBM_I.search, 'currentColor', 14),
                   h('input', { ref: qRef, type: 'text', value: st.q, 'data-kb': 'model-picker-search', placeholder: kbe('Search models…', 'Rechercher un modèle…'), 'aria-label': kbe('Search models', 'Rechercher un modèle'), autoComplete: 'off', spellCheck: false, onChange: (ev) => set({ q: ev.target.value }) })),
-                h('button', { type: 'button', className: 'kbm-pk-prov-btn' + (st.prov !== '' ? ' on' : ''), 'aria-expanded': String(st.pop), 'data-kb': 'model-picker-provider', onClick: () => set({ pop: !st.pop }) }, provBtn, Icon('chevronRight', 14))),
+                h('button', { type: 'button', className: 'kbm-pk-prov-btn' + (st.prov !== '' ? ' on' : ''), 'aria-expanded': String(st.pop), 'data-kb': 'model-picker-provider', onClick: () => set({ pop: !st.pop }) }, provBtn, Icon('chevronRight', 14)),
+                (props.wk !== undefined && props.wk !== null && props.wk.available === true ? h(KbV9RunsOn, { wk: props.wk }) : null)),
               (st.pop ? h('div', { className: 'kbm-pk-pop', role: 'listbox', 'aria-label': kbe('Provider', 'Fournisseur') },
                 h('button', { type: 'button', className: 'kbm-pk-pv' + (st.prov === '' ? ' on' : ''), 'data-kb': 'model-picker-prov', 'data-prov': '', onClick: () => set({ prov: '', pop: false }) }, kbmSvg(KBM_I.layers, 'currentColor', 14), h('span', { className: 'kbm-pk-rl' }, kbe('All providers', 'Tous les fournisseurs'))),
                 provs.map((p) => h('button', { type: 'button', key: p, className: 'kbm-pk-pv' + (st.prov === p ? ' on' : ''), 'data-kb': 'model-picker-prov', 'data-prov': p, onClick: () => set({ prov: p, pop: false }) }, tile(p, 'sm'), h('span', { className: 'kbm-pk-rl' }, p), h('span', { className: 'kbm-pk-rc' }, String(provCount(p)))))) : null),
@@ -27672,6 +28018,45 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'),
         h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' }),
         h(KbmBrowse, { f: f, which: 'fallback' })))
+    // One member on the sheet's Model page (mockup v9): who it is, where it runs, its primary and its fallback, each opening the model picker.
+    const KbV9MemberModel = (props) => {
+      const r = props.r
+      const f = r.mf
+      const wk = r.wkCfg
+      const pair = React.useState(null)
+      const pool = Array.isArray(f.pool) ? f.pool : []
+      const primary = pool.find((m) => m.id === f.primaryId && (!f.primaryProvider || m.provider === f.primaryProvider)) || pool.find((m) => m.id === f.primaryId) || null
+      const fallback = pool.find((m) => m.id === f.fallbackId) || null
+      const nReq = f.req.in.length + f.req.out.length + f.req.caps.length
+      const runsOn = (() => {
+        if (wk === undefined || wk === null) return kbe('Runs on Kybernos', 'Tourne sur Kybernos')
+        const on = wk.chosenInst !== null && wk.chosenInst !== undefined ? wk.chosenInst.label : 'Kybernos'
+        const dg = (Array.isArray(wk.instances) ? wk.instances : []).filter((x) => wk.delegateWorkers.indexOf(x.id) >= 0).map((x) => x.label)
+        return kbe('Runs on {w}', 'Tourne sur {w}').replace('{w}', on) + (dg.length > 0 ? kbe(' · can delegate to {d}', ' · peut déléguer à {d}').replace('{d}', dg.join(', ')) : '')
+      })()
+      const state = r.isAuto === true ? ['ok', kbe('Kybernos picks', 'Kybernos choisit')] : (primary === null && f.primaryId === '' ? ['bad', kbe('no model', 'aucun modèle')] : (r.failed === true ? ['bad', kbe('failed', 'en panne')] : (fallback === null ? ['warn', kbe('no fallback', 'pas de secours')] : ['ok', kbe('ready', 'prêt')])))
+      const row = (which, m) => {
+        const miss = m !== null && nReq > 0 ? kbmMisses(m, f.req) : []
+        const label = which === 'primary' ? kbe('Primary', 'Principal') : kbe('Fallback', 'Secours')
+        return h('div', { className: 'kb9v-mrow', 'data-kb': 'agent-model-slot', 'data-which': which },
+          h('span', { className: 'kb9v-mlab' }, label),
+          (m !== null
+            ? h(React.Fragment, null, h('span', { className: 'kbm-pk-tile kb9v-mlogo' }, String(m.provider || '?').charAt(0).toUpperCase()),
+              h('span', { className: 'kb9v-grow' }, h('strong', { className: 'kbm-mono' }, m.id), h('span', { className: 'kb8-sp-sub kb9v-block' }, [m.provider, m.short].filter((x) => typeof x === 'string' && x !== '').join(' · '))),
+              (nReq > 0 ? (miss.length === 0 ? h('span', { className: 'kb9v-st ok' }, Icon('check', 13), kbe('meets the needs', 'répond aux besoins')) : h('span', { className: 'kb9v-st warn', title: miss.join(', ') }, Icon('triangleAlert', 13), kbe('misses {n}', 'manque {n}').replace('{n}', String(miss.length)))) : null))
+            : h('span', { className: 'kb9v-grow kb8-sp-sub' }, which === 'primary' ? (f.primaryId !== '' ? f.primaryId : kbe('No model yet', 'Pas encore de modèle')) : kbe('None: the member stops if the primary fails', 'Aucun : le membre s’arrête si le principal échoue'))),
+          (which === 'fallback' && m !== null ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kb': 'agent-model-clear', disabled: r.isAuto === true, onClick: f.clearFallback }, kbe('Remove', 'Retirer')) : null),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'model-picker-open', 'data-which': which, disabled: r.isAuto === true, onClick: () => pair[1](which) }, m !== null ? kbe('Change…', 'Changer…') : kbe('Choose…', 'Choisir…')))
+      }
+      return h('section', { className: 'kb8-sp-card kb9v-mcard', 'data-kb': 'agent-model-member', 'data-role': r.id },
+        h('div', { className: 'kb9v-mhead' },
+          h('span', { className: 'kbm-rpage-pic', style: { width: '30px', height: '30px' } }, h('span', null, r.initial), (r.face.avatarUrl !== '' ? h('img', { src: r.face.avatarUrl, alt: '', onError: (ev) => { try { ev.currentTarget.remove() } catch (e) { /* img */ } } }) : null)),
+          h('span', { className: 'kb9v-grow' }, h('strong', { className: 'kb9v-block' }, r.name), h('span', { className: 'kb8-sp-sub' }, r.tag)),
+          h('span', { className: 'kb8-sp-sub kb9v-row', 'data-kb': 'agent-model-runs-on' }, Icon('sparkles', 13), runsOn),
+          h('span', { className: 'kb9v-st ' + state[0], 'data-kb': 'agent-model-state' }, h('span', { className: 'kb9v-sdot ' + state[0] }), state[1])),
+        row('primary', primary), row('fallback', fallback),
+        (pair[0] !== null ? h(KbmPicker, { f: f, which: pair[0], role: f.roleName, wk: wk, onClose: () => pair[1](null) }) : null))
+    }
     // The Model page of a role: who runs it (worker), primary and fallback with the Kybernos models one click away, the needs on one line.
     // The selector (KbmPicker) opens from « All models… » or « Needs »; the role's needs are its filters.
     const KbmModelPage = (props) => {
@@ -28108,7 +28493,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const missing = Array.isArray(m.noModel) ? m.noModel : []
       return h('div', { className: 'kbm-mhead kbm-mhead-v5' },
         h('div', { className: 'kbm-mhead-acts' }, m.trailing,
-          h('button', { type: 'button', className: 'kb8-primary kb8-radd-btn', 'data-kb': 'role-add', onClick: m.onAdd }, Icon('plus', 15), kbe('Add a role', 'Ajouter un rôle'))),
+          h('button', { type: 'button', className: 'kb8-primary kb8-radd-btn', 'data-kb': 'role-add', onClick: m.onAdd }, Icon('plus', 15), kbe('Add a member', 'Ajouter un membre'))),
         (missing.length > 0 ? h('div', { className: 'kb8-rbanner', role: 'status', 'data-kb': 'roles-no-model' }, Icon('triangleAlert', 16),
           h('span', null, h('strong', null, kbe(missing.length === 1 ? '1 role cannot answer. ' : missing.length + ' roles cannot answer. ', missing.length === 1 ? '1 rôle ne peut pas répondre. ' : missing.length + ' rôles ne peuvent pas répondre. ')),
             missing.map((r) => r.name).join(', ') + kbe(missing.length === 1 ? ' has no model. ' : ' have no model. ', missing.length === 1 ? ' n’a pas de modèle. ' : ' n’ont pas de modèle. '),
@@ -28561,11 +28946,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         setTimeout(() => { setUi((old) => Object.assign({}, old, { checking: null })) }, 900)
       }
       // ── aperçu voix : tts/speak réel, joué comme l'action « Read aloud » ───
-      const previewVoice = async (id) => {
+      // `voiceId`: a voice to hear before it is picked (the voice grid of the Voice & face page); the role's own voice otherwise.
+      const previewVoice = async (id, voiceId) => {
         if (ui.previewing !== null) return
         const i = roleList.findIndex((x) => String(x.id) === String(id))
         const rs = roleStateOf(roleList[i < 0 ? 0 : i], i < 0 ? 0 : i)
-        const v = voiceList.find((x) => x.id === rs.voice) || null
+        const v = voiceList.find((x) => x.id === (typeof voiceId === 'string' ? voiceId : rs.voice)) || null
         if (v === null) {
           setFaces({ busy: faces.busy, lastMs: faces.lastMs, one: faces.one, msg: 'choose a voice first' })
           return
@@ -29384,9 +29770,62 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             close: () => setVm(null),
             create: () => vmCreate()
           }
+      // The editor of one role (its foldable sections, or the cards of its own page): also drawn alone by the Model and Voice & face pages of the sheet (mockup v9).
+      const kbmEditorOf = (r) => ((r.expanded) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 16px; padding-top: 14px; border-top: 1px solid #F0F0F0;") }, [kbmSec(r, "identity", "Identity", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start;") }, [h('div', { style: kbmS("width: 96px; height: 96px; border-radius: 14px; overflow: hidden; position: relative; background: " + kbmP(r.color) + ";") }, [((r.face.ready) ? h('svg', { width: "100%", height: "100%", viewBox: "0 0 64 64", "aria-hidden": "true" }, [h('rect', { width: "64", height: "64", fill: r.face.bg }), h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: r.face.shirt }), h('path', { d: "M27 38h10v10H27z", fill: r.face.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: r.face.skin }), h('path', { d: r.face.hairD, fill: r.face.hair }), h('path', { d: r.face.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.6" })]) : null), ((r.face.empty) ? h('span', { style: kbmS("position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 700; font-size: 28px;") }, kbmP(r.initial)) : null), ((r.face.busy) ? h('span', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #3F3F46;") }, "Generating…") : null)]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; min-width: 0;") }, [h('label', { htmlFor: (r.personaId), className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Persona — describe the face before generating"), h('input', { id: r.personaId, type: "text", value: r.persona, onChange: r.onPersona, style: kbmS("height: 38px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 14px; font-family: inherit; color: #16161A; background: #FFFFFF;") }), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: r.regen, disabled: r.face.busy, style: kbmS("height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #16161A; background: #FFFFFF; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DB2777", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z" })), " " + kbmP(r.regenLabel) + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.regenHint))]), kbLookImage({ hint: r.uploadHint, onFile: r.onPortraitFile, hasImage: false, accept: 'image/png,image/jpeg,image/webp,image/gif' })])])), kbmSec(r, "voice", "Voice", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice"), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Voice", style: kbmS("display: flex; gap: 4px; flex-wrap: wrap;") }, kbmList(r.voices).map((vc, idx) => h('button', { key: idx, type: "button", "aria-pressed": vc.pressed, onClick: vc.pick, style: kbmS("height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 6px; " + kbmP(vc.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#B45309", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" })), kbmP(vc.name) + " ", ((vc.custom) ? h('span', { className: "kbm-mono", style: kbmS("font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: #FEF3C7; color: #92400E;") }, "Custom") : null)]))), h('button', { type: "button", onClick: r.preview, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; color: #3F3F46;") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "#16A34A", "aria-hidden": "true" }, h('path', { d: "M7 5l12 7-12 7z" })), kbmP(r.previewLabel)]), h('button', { type: "button", onClick: r.openVoice, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 12.5px; color: #3F3F46; display: flex; align-items: center; gap: 5px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Custom voice · record or upload"]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, "shared by all members · spoken in calls when a voice-cloning service is set in Settings › Audio & Video Calls")])])), kbmSec(r, "calls", "Calls and face", kbmRoleCalls(r)), kbmSec(r, "prompt", kbe("Instructions", "Instructions"), h(KbmPromptEditor, { key: r.promptKey, value: String(r.prompt || ''), onSave: r.setPrompt, storeKey: r.promptKey, roleName: r.name, teamName: r.teamName, teamFile: r.teamFile, local: r.local === true })), kbmSec(r, "req", "Requirements", h('div', { style: kbmS("border: 1px solid #EEEEEE; border-radius: 10px;") }, [h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Type"), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px;") }, [h('div', { role: "group", "aria-label": "Model type", style: kbmS("display: flex; gap: 3px;") }, kbmList(r.types).map((t, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": t.label, "aria-pressed": t.pressed, onClick: t.pick, style: kbmS("width: 30px; height: 30px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(t.style)) }, h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: t.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: t.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(t.label))]))), h('span', { style: kbmS("font-size: 13px; font-weight: 500;") }, kbmP(r.typeLabel))])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Tier"), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px;") }, [h('div', { role: "group", "aria-label": "Tier", style: kbmS("display: flex; gap: 4px;") }, kbmList(r.needs).map((n, idx) => h('button', { key: idx, type: "button", "aria-pressed": n.pressed, onClick: n.pick, className: "kbm-mono", style: kbmS("height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12px; " + kbmP(n.style)) }, kbmP(n.label)))), ((r.showToggle) ? h('span', { style: kbmS("display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: #55555A;") }, [" Kybernos manages this model ", h('button', { type: "button", role: "switch", "aria-checked": r.autoPressed, "aria-label": "Kybernos manages this model", onClick: r.toggleAuto, style: kbmS("width: 36px; height: 22px; border-radius: 999px; border: none; padding: 3px; cursor: pointer; display: flex; align-items: center; " + kbmP(r.trackStyle)) }, h('span', { style: kbmS("width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.25);") }))]) : null)])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Requires"), h('div', { style: kbmS("display: flex; align-items: center; gap: 14px; flex-wrap: wrap;") }, [kbmList(r.filterGroups).map((g, idx) => h('div', { key: idx, style: kbmS("display: flex; align-items: center; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; color: #B0B0B3;") }, kbmP(g.label)), h('div', { role: "group", "aria-label": g.label, style: kbmS("display: flex; gap: 3px;") }, kbmList(g.items).map((f, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": f.aria, "aria-pressed": f.pressed, onClick: f.toggle, style: kbmS("width: 28px; height: 28px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(f.style)) }, h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: f.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: kbmS(kbmP(f.iconStyle)) }, h('path', { d: f.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(f.tip))])))])), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E; margin-left: auto;") }, kbmP(r.filterSummary))])])])), kbmSec(r, "models", "Models", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 10px;") }, [(r.wkCfg && r.wkCfg.available ? h('div', { 'data-kb': 'role-worker-select', style: kbmS("display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;") }, [h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #9A9A9E;") }, "WORKER"), h('select', { 'aria-label': 'Role worker', value: r.wkCfg.workerId, onChange: (ev) => r.wkCfg.setWorker(ev.target.value), style: kbmS("height: 32px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #FFFFFF; color: #16161A;") }, [h('option', { key: 'kybernos', value: 'kybernos' }, 'Kybernos (Built-in)')].concat(r.wkCfg.instances.map((wi) => h('option', { key: wi.id, value: wi.id }, wi.label + ' (External · ' + wi.driverId + ')'))))]), h('span', { style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, r.wkCfg.engine === 'worker' ? "External worker CLI (isolated harness)." : "Kybernos (Built-in) · Skills, Memory & optional delegation to external workers.")]) : null), (r.wkCfg && r.wkCfg.available && r.wkCfg.engine === 'worker' ? h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { className: 'kbm-mf' }, [h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Model'), h('select', { className: 'kbm-cb-field', 'aria-label': 'Worker model', value: r.wkCfg.workerModelId, disabled: r.wkCfg.visModels.length === 0, onChange: (ev) => r.wkCfg.setWorkerModel(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }, (r.wkCfg.visModels.length === 0 ? [h('option', { key: 'native', value: '' }, 'Driver native model')] : r.wkCfg.visModels.map((wm) => h('option', { key: wm.id, value: wm.id }, (wm.label || wm.id) + ' (' + wm.id + ')')))) ]), h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'), h('input', { type: 'text', placeholder: 'Optional Kybernos (Built-in) LLM fallback', value: r.wkCfg.workerFallback, onChange: (ev) => r.wkCfg.setWorkerFallback(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }) ])]), (r.panelVariant && r.wkCfg.chosenInst !== null ? h('aside', { 'aria-label': 'Selected worker details', style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #FFFFFF;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #2563EB;") }, 'SELECTED EXTERNAL WORKER'), h('span', { className: 'kbm-mono', style: kbmS("font-size: 15px; font-weight: 600;") }, r.wkCfg.chosenInst.label), h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, r.wkCfg.chosenInst.driverId + (r.wkCfg.workerModelId ? ' · ' + r.wkCfg.workerModelId : ' · driver native')), h('p', { style: kbmS("margin: 0; font-size: 12px; color: #55555A;") }, 'Runs directly in the shared workspace/worktree using this configured external worker instance.')]) : null)]) : h(React.Fragment, null, [h('div', { style: kbmS("display: flex; align-items: center; justify-content: space-between;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, kbmP(r.listLabel)), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.listHint))]), h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [kbmRoleFields(r.mf), (r.wkCfg && r.wkCfg.available && r.wkCfg.instances.length > 0 ? h('div', { 'data-kb': 'role-delegate-workers', style: kbmS("display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #F0F0F0;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; color: #9A9A9E;") }, 'CAN DELEGATE TO:'), r.wkCfg.instances.map((wi) => { const on = r.wkCfg.delegateWorkers.indexOf(wi.id) >= 0; return h('button', { key: wi.id, type: 'button', 'aria-pressed': String(on), onClick: () => r.wkCfg.toggleDelegate(wi.id), style: kbmS("height: 26px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid " + (on ? "#2563EB" : "#E4E4E4") + "; background: " + (on ? "#EFF6FF" : "#FFFFFF") + "; color: #16161A;") }, [h('span', { style: { width: '7px', height: '7px', borderRadius: '50%', background: wi.accent || '#3b82f6' } }), wi.label]) })]) : null)]), ((r.panelVariant) ? h('aside', { "aria-label": "Selected model details", style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 4px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: " + kbmP(r.panelTagColor) + ";") }, kbmP(r.panelTag)), h('span', { className: "kbm-mono", style: kbmS("font-size: 15px; font-weight: 600;") }, kbmP(r.panel.id)), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, kbmP(r.panel.provider) + (kbmP(r.panel.priceLabel) !== "" ? " · " + kbmP(r.panel.priceLabel) : "") + " · " + kbmP(r.panel.latencyLabel)), h('span', { className: "kbm-mono", style: kbmS("display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid " + kbmP(r.panel.hBorder) + "; background: " + kbmP(r.panel.hBg) + "; color: " + kbmP(r.panel.hColor) + ";") }, [h('span', { style: kbmS("width: 6px; height: 6px; border-radius: 50%; background: " + kbmP(r.panel.hColor) + ";") }), kbmP(r.panel.hLabel)])])]), h('div', { style: kbmS("display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [kbmList(r.panel.inIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)])), h('span', { style: kbmS("color: #B0B0B3;") }, "→"), kbmList(r.panel.outIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; font-size: 12px;") }, kbmList(r.panel.capRows).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 5px; " + kbmP(c.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))), ((r.panel.hasBench) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, "Artificial Analysis"), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.aaScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.aaRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, ["BenchLM ", h('span', { style: kbmS("font-size: 10px; font-weight: 400; color: #A1A1AA;") }, "provisional")]), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.blScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.blRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('span', { style: kbmS("font-size: 11px; line-height: 1.45; color: #77777B;") }, kbmP(r.panel.benchFoot))]) : null), ((r.panel.noBench && kbmP(r.panel.note) !== '') ? h('p', { style: kbmS("margin: 0; padding: 10px; border-radius: 8px; background: #FAFAFA; font-size: 12px; line-height: 1.5; color: #55555A;") }, kbmP(r.panel.note)) : null)]) : null)])]))])), ((r.isAuto) ? h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #F7F7F8; border: 1px solid #EEEEEE; font-size: 13px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Decision"), h('span', { className: "kbm-mono", style: kbmS("font-weight: 600;") }, kbmP(r.pickName)), h('span', { style: kbmS("color: #6B7280;") }, kbmP(r.pickReasonShort)), h('span', { style: kbmS("margin-left: auto; font-size: 12px; color: #9A9A9E;") }, kbmP(r.skipped))]) : null), ((r.showDownWarning) ? h('div', { role: "alert", style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FBD5D5; font-size: 13px; color: #9B1C1C;") }, [h('span', { style: kbmS("flex-grow: 1;") }, kbmP(r.downText)), h('button', { type: "button", onClick: r.enableAuto, style: kbmS("height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #9B1C1C; background: #FFFFFF; color: #9B1C1C; font-size: 12px; font-weight: 600; cursor: pointer;") }, "Let Kybernos manage")]) : null)]) : null)
+      // The custom-voice dialog (consent, then a sample), also opened from the Voice & face page.
+      const kbmVmDialog = () => ((vmView.open) ? h('div', { style: kbmS("position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(22,22,26,0.32);") }, h('div', { role: "dialog", "aria-modal": "true", "aria-labelledby": "vm-title", style: kbmS("position: relative; top: 0; left: 0; transform: none; width: 560px; max-height: 88vh; overflow: auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.25); padding: 24px; display: flex; flex-direction: column; gap: 16px;") }, [h('div', { style: kbmS("display: flex; align-items: flex-start; gap: 12px;") }, [h('div', { style: kbmS("flex-grow: 1; display: flex; flex-direction: column; gap: 6px;") }, [h('h2', { id: "vm-title", style: kbmS("margin: 0; font-size: 20px; font-weight: 700;") }, "Create a custom voice"), h('p', { style: kbmS("margin: 0; font-size: 13.5px; line-height: 1.5; color: #6B7280;") }, ["For ", h('b', { style: kbmS("color: #16161A;") }, kbmP(vmView.roleName)), ". Record or upload a consent recording and a sample. The sample is stored on this machine and shared by every member — no synthesis engine yet, so the voice is selectable but not yet spoken."])]), h('button', { type: "button", className: "kbm-ico-btn", "aria-label": "Close", onClick: vmView.close, style: kbmS("width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: #77777B; display: flex; align-items: center; justify-content: center; padding: 0;") }, h('svg', { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M6 6l12 12M18 6L6 18" })))]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('label', { htmlFor: "vm-name", className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice name"), h('input', { id: "vm-name", type: "text", value: vmView.name, onChange: vmView.onName, placeholder: "My custom voice", style: kbmS("height: 40px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 14px; font-family: inherit; color: #16161A;") })]), kbmList(vmView.steps).map((st, idx) => h('div', { key: idx, style: kbmS("border: 1px solid #EEEEEE; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 3px;") }, [h('span', { style: kbmS("font-size: 14px; font-weight: 600;") }, kbmP(st.title)), h('span', { style: kbmS("font-size: 12.5px; line-height: 1.5; color: #6B7280;") }, kbmP(st.desc))]), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Input method", style: kbmS("display: flex; gap: 2px; padding: 2px; background: #F3F3F4; border-radius: 8px;") }, kbmList(st.modes).map((md, idx) => h('button', { key: idx, type: "button", "aria-pressed": md.pressed, onClick: md.pick, style: kbmS("height: 28px; padding: 0 11px; border: none; border-radius: 6px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; " + kbmP(md.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: md.d })), kbmP(md.label)]))), ((st.showStart) ? h('button', { type: "button", onClick: st.start, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Start recording"]) : null), ((st.showUpload) ? h('button', { type: "button", onClick: st.upload, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 13px; color: #3F3F46; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 16V4M7 9l5-5 5 5M4 20h16" })), "Choose a file · wav, mp3, m4a"]) : null), ((st.recording) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #B91C1C;") }, [h('span', { className: "kbm-busy", style: kbmS("width: 9px; height: 9px; border-radius: 50%; background: #DC2626;") }), "Recording…"]), h('button', { type: "button", onClick: st.stop, style: kbmS("height: 30px; padding: 0 12px; border-radius: 8px; border: none; background: #DC2626; color: #FFFFFF; cursor: pointer; font-size: 12.5px; font-weight: 600;") }, "Stop")] : null), ((st.done) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: #F0FDF4; border: 1px solid #BBF7D0; font-size: 12.5px; color: #15803D;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.4", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M5 12l5 5L20 7" })), kbmP(st.doneLabel)]), h('button', { type: "button", onClick: st.reset, style: kbmS("height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; color: #55555A;") }, "Redo")] : null)])])), h('div', { style: kbmS("display: flex; justify-content: flex-end; gap: 8px;") }, [((vmView.err !== '') ? h('span', { role: "alert", style: kbmS("flex-grow: 1; font-size: 12.5px; line-height: 1.4; color: #9B1C1C; align-self: center;") }, kbmP(vmView.err)) : null), h('button', { type: "button", onClick: vmView.close, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 14px;") }, "Cancel"), h('button', { type: "button", disabled: vmView.cannotCreate, onClick: vmView.create, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: none; font-size: 14px; font-weight: 600; " + kbmP(vmView.createStyle)) }, "Create voice")])])) : null)
       const kbmFacesSection = () => h('section', { className: "kbm-faces", "aria-labelledby": "faces-title", style: kbmS("border: 1px solid #E4E4E4; border-radius: 12px; padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 22px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [h('div', { style: kbmS("position: relative; height: 210px; border-radius: 10px; overflow: hidden; background: linear-gradient(170deg,#F1E6D5 0%,#E2CDAE 70%,#C9AE88 100%); display: flex; align-items: flex-end; justify-content: center; gap: 6px;") }, [h('div', { style: kbmS("position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: #B89468;") }), kbmList(group.faces).map((a, idx) => h('div', { key: idx, style: kbmS("width: 110px; height: 150px; position: relative; " + kbmP(a.groupStyle)) }, h('svg', { width: "100%", height: "100%", viewBox: "4 6 56 58", "aria-hidden": "true" }, [h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: a.shirt }), h('path', { d: "M27 38h10v10H27z", fill: a.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: a.skin }), h('path', { d: a.hairD, fill: a.hair }), h('path', { d: a.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.4" })]))), ((group.busy) ? h('div', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #3F3F46;") }, "Generating team scene…") : null)]), h('span', { className: "kbm-mono", style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, [kbmP(group.status), (group.hasFaces ? [" · ", h('button', { type: "button", className: "kbm-lnk", onClick: () => faceGo(true) }, "Re-crop · free")] : null)])]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 12px; min-width: 0;") }, [h('div', { className: "kbm-facehead" }, h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('h2', { id: "faces-title", style: kbmS("margin: 0; font-size: 15px; font-weight: 600;") }, "Team faces"), h('span', { className: "kbm-tip" }, [h('button', { type: "button", "aria-label": "How team faces are generated", style: kbmS("width: 18px; height: 18px; border-radius: 50%; border: 1px solid #C7C7C9; background: #FFFFFF; color: #77777B; font-size: 10px; font-weight: 700; cursor: help; padding: 0;") }, "i"), h('span', { className: "kbm-tipbox card below left", role: "tooltip" }, h('span', { style: kbmS("display: block; font-size: 12.5px; line-height: 1.5; color: #3F3F46;") }, [h('b', { style: kbmS("color:#16161A;") }, "Group + crop:"), " one image call renders the team scene, then each portrait is cropped locally — free and repeatable. 9 faces max per sheet; beyond that roles keep their initials.", h('br', null), h('br', null), h('b', { style: kbmS("color:#16161A;") }, "Per portrait:"), " one call per role, on click. Sharper faces, cost grows with headcount."]))])]), h('div', { role: "group", "aria-label": "Generation mode", className: "kbm-mode" }, kbmList(faceModes).map((fm, idx) => h('button', { key: idx, type: "button", "aria-pressed": fm.pressed, onClick: fm.pick, className: (fm.pressed === "true" ? "on" : "") }, kbmP(fm.label))))), h(KbmCombo, { cid: "kbm-img", prefix: "Model", label: "Image model", pool: imgRowsAll, value: imageModelId, disabledOf: (m) => (m.health === "down" ? "down: probe failed" : ""), noneText: "No image model on this host", panelMode: false, onPick: (m) => setPrefs({ imageModel: m.id }) }), ((panelVariant && faceNote.note !== '') ? h('div', { style: kbmS("padding: 10px 12px; border-radius: 8px; background: #F7F7F8; font-size: 12px; line-height: 1.5; color: #55555A;") }, [h('span', { className: "kbm-mono", style: kbmS("font-weight: 600; color: #16161A;") }, kbmP(faceNote.id)), " — " + kbmP(faceNote.note)]) : null), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: group.generate, style: kbmS("white-space: normal; text-align: left; min-height: 38px; padding: 6px 16px; border-radius: 9px; border: none; background: #16161A; color: #FFFFFF; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;") }, [h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "#F9A8D4", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" })), " " + kbmP(group.cta) + (kbmP(group.est) !== "" ? " · " + kbmP(group.est) : "") + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(group.calls))])])])
       if (p.part === 'faces') return h('div', { className: 'kbm-root' }, [h('style', { key: 'kbm-css' }, KBM_CSS), kbmFacesSection()])
       if (p.part === 'modelset') return h('div', { className: 'kbm-root' }, [h('style', { key: 'kbm-css' }, KBM_CSS), h(React.Fragment, { key: 'ms' }, kbmModelSettingsPage({ modes: modes, priorities: priorities, summary: modeSummary, stats: mmStats, review: updView, rep: repView })), h(React.Fragment, { key: 'dlg' }, kbmReviewDialog(updView))])
+      // The sheet's Model page (mockup v9): one card per member, who runs it and its primary and fallback; « Runs on » and « Can delegate to » are in the model picker.
+      if (p.part === 'model') {
+        const first = rvm.map((r) => (Array.isArray(r.mf.pool) ? r.mf.pool : []).find((m) => m.id === r.mf.primaryId) || null).find((m) => m !== null) || null
+        return h('div', { className: 'kbm-root kb9v-model', 'data-kb': 'agent-model-members' }, [h('style', { key: 'kbm-css' }, KBM_CSS),
+          h(React.Fragment, { key: 'head' }, kbV9ModelHead(String(kyber.name || kyber.id || ''), typeof p.onModelSettings === 'function' ? p.onModelSettings : () => null, () => rvm.forEach((r) => { try { r.mf.runCheck() } catch (e) { /* one probe */ } }))),
+          h(React.Fragment, { key: 'list' }, rvm.map((r) => h(KbV9MemberModel, { key: r.id, r: r }))),
+          h('p', { key: 'foot', className: 'kb8-sp-fine' }, h('button', { type: 'button', className: 'kbm-lnk kb9v-lnk', 'data-kb': 'agent-model-settings-link', onClick: typeof p.onModelSettings === 'function' ? p.onModelSettings : undefined }, kbe('Model settings', 'Réglages des modèles')), ' ', kbe('(icon at the top) · each member says who picks · failed models can be replaced', '(icône en haut) · chaque membre dit qui choisit · les modèles en panne peuvent être remplacés')),
+          (first !== null ? h('details', { key: 'det', className: 'kbm-mp-det', 'data-kb': 'agent-model-details' }, h('summary', null, kbe('Details of {m}', 'Détails de {m}').replace('{m}', first.id)), kbmCardBody(first)) : null),
+          h(React.Fragment, { key: 'dlg' }, kbmReviewDialog(updView))])
+      }
+      // The sheet's Instructions page (mockup v9): one member's prompt in the role's own editor (Write, Preview, Try, Versions); a team picks the member.
+      if (p.part === 'prompt') {
+        const sel = typeof ui.pr === 'string' && rvm.some((r) => r.id === ui.pr) ? ui.pr : (rvm.some((r) => r.id === p.speaker) ? p.speaker : (rvm[0] !== undefined ? rvm[0].id : ''))
+        const r = rvm.find((x) => x.id === sel)
+        if (r === undefined) return null
+        return h('div', { className: 'kbm-root kb9v-prompt', 'data-kb': 'agent-instructions-editor' }, [h('style', { key: 'kbm-css' }, KBM_CSS),
+          (rvm.length > 1 ? h('div', { key: 'who', className: 'kb9v-chips', role: 'group', 'aria-label': kbe('Member', 'Membre'), 'data-kb': 'agent-instructions-who' }, rvm.map((x) => h('button', { key: x.id, type: 'button', className: 'kb9v-chip' + (x.id === sel ? ' on' : ''), 'aria-pressed': x.id === sel ? 'true' : 'false', onClick: () => setUi((old) => Object.assign({}, old, { pr: x.id })) }, x.name))) : null),
+          h(KbmPromptEditor, { key: r.promptKey, value: String(r.prompt || ''), onSave: r.setPrompt, storeKey: r.promptKey, roleName: r.name, teamName: r.teamName, teamFile: r.teamFile, local: r.local === true })])
+      }
+      // The sheet's Voice & face page (mockup v9): the voice of the member who speaks in calls, drawn by its own role editor.
+      if (p.part === 'vface') {
+        const idx = Math.max(0, rvm.findIndex((r) => r.id === p.speaker))
+        const who = rvm[idx]
+        if (who === undefined) return null
+        const cur = roleStateOf(roleList[idx], idx).voice
+        const q = typeof ui.vq === 'string' ? ui.vq.trim().toLowerCase() : ''
+        const lang = typeof ui.vlang === 'string' ? ui.vlang : ''
+        const langs = Array.from(new Set(voiceList.map((v) => (typeof v.lang === 'string' && v.lang !== '' ? v.lang.slice(0, 2) : '')).filter((x) => x !== ''))).slice(0, 6)
+        const langWord = (l) => { try { const d = new Intl.DisplayNames([kbLocaleTag()], { type: 'language' }); const w = d.of(l); return w.charAt(0).toUpperCase() + w.slice(1) } catch (e) { return l } }
+        const shown = voiceList.filter((v) => (q === '' || (v.name + ' ' + (v.engineName || '')).toLowerCase().indexOf(q) >= 0) && (lang === '' || v.custom === true || String(v.lang || '').slice(0, 2) === lang)).slice(0, 24)
+        const engines = Array.from(new Set(engineVoices.map((v) => v.engineName))).filter((x) => x !== '')
+        const card = (v) => h('div', { key: v.id, className: 'kb9v-vcard' + (v.id === cur ? ' on' : ''), 'data-kb': 'agent-voice-card', 'data-voice': v.id },
+          h('button', { type: 'button', className: 'kb9v-play', 'aria-label': kbe('Listen to {v}', 'Écouter {v}').replace('{v}', v.name), 'data-kb': 'agent-voice-play', disabled: ui.previewing !== null, onClick: () => previewVoice(who.id, v.id) }, Icon(ui.previewing === who.id ? 'activity' : 'play', 13)),
+          h('button', { type: 'button', className: 'kb9v-vpick', 'aria-pressed': String(v.id === cur), 'data-kb': 'agent-voice-pick', onClick: () => patchRole(who.id, { voice: v.id }) },
+            h('strong', null, v.name, (v.custom === true ? h('span', { className: 'kb9v-yours' }, kbe('yours', 'à toi')) : null)),
+            h('span', { className: 'kb8-sp-sub kb9v-block' }, [v.lang ? langWord(String(v.lang).slice(0, 2)) : '', v.custom === true ? kbe('custom voice', 'voix personnalisée') : v.engineName].filter((x) => x !== '').join(' · '))),
+          (v.id === cur ? Icon('check', 14) : null))
+        return h('div', { className: 'kbm-root kb9v-vface', 'data-kb': 'agent-vface-voice', 'data-role': who.id }, [h('style', { key: 'kbm-css' }, KBM_CSS),
+          h('input', { key: 'kbm-file', ref: fileRef, type: 'file', accept: 'audio/*', style: { display: 'none' }, onChange: vmOnFile }),
+          h('section', { key: 'voice', className: 'kb8-sp-card kb9v-card', 'data-kb': 'agent-voice-grid' },
+            h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', null, kbe('Voice', 'Voix')))),
+            h('div', { className: 'kb9v-row kb9v-wrap' },
+              h('label', { className: 'kb9v-search' }, Icon('search', 14), h('input', { type: 'search', value: typeof ui.vq === 'string' ? ui.vq : '', placeholder: kbe('Search {n} voices', 'Chercher parmi {n} voix').replace('{n}', String(voiceList.length)), 'aria-label': kbe('Search a voice', 'Chercher une voix'), onChange: (e) => setUi((old) => Object.assign({}, old, { vq: e.target.value })) })),
+              kbV9Seg([['', kbe('All', 'Toutes')]].concat(langs.map((l) => [l, langWord(l)])), lang, (v) => setUi((old) => Object.assign({}, old, { vlang: v })), kbe('Language', 'Langue'), 'agent-voice-lang')),
+            (shown.length === 0 ? h('p', { className: 'kb8-sp-fine' }, voiceList.length === 0 ? kbe('No voice engine answers on this computer yet: Settings › Audio & Video Calls.', 'Aucun moteur de voix ne répond sur cet ordinateur : Réglages › Appels audio et vidéo.') : kbe('No voice matches.', 'Aucune voix ne correspond.')) : h('div', { className: 'kb9v-vgrid' }, shown.map(card))),
+            h('div', { className: 'kb9v-row kb9v-wrap' }, h('span', { className: 'kb8-sp-sub' }, engines.length > 0 ? kbe('Voices by {e}.', 'Voix de {e}.').replace('{e}', engines.join(', ')) : ''),
+              h('button', { type: 'button', className: 'kbm-lnk kb9v-lnk', 'data-kb': 'agent-voice-custom', onClick: who.openVoice }, Icon('mic', 13), ' ', kbe('Create a custom voice', 'Créer une voix personnalisée')))),
+          h(React.Fragment, { key: 'vm' }, kbmVmDialog())])
+      }
       return h('div', { className: 'kbm-root' }, [
         h('style', { key: 'kbm-css' }, KBM_CSS),
         // Le seul élément absent de la maquette : le sélecteur de fichier réel
@@ -29395,7 +29834,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           key: 'kbm-file', ref: fileRef, type: 'file', accept: 'audio/*',
           style: { display: 'none' }, onChange: vmOnFile
         }),
-        [h('div', { style: kbmS("display: grid; gap: 24px; align-items: start; " + kbmP(gridStyle)) }, h('div', { className: "kbm-col", style: kbmS("display: flex; flex-direction: column; gap: 18px; min-width: 0;") }, [(p.part === 'members' ? null : kbmFacesSection()), (rolePageOn ? null : kbmFailBanner(repView)), (rolePageOn ? null : kbmMembersHead({ tb: tbState, onUpdate: tbUpdate, sortOptions: tbSortOptions, facets: tbFacets, onAdd: addRole, onChoose: p.onModelSettings, noModel: kbmList(shownRoles).filter((r) => r.tip.primary === '' && r.isAuto !== true), trailing: (typeof p.onModelSettings === 'function' ? h('button', { type: 'button', className: 'kbm-ms-link' + ((updRows.length > 0 || repView.failedCount > 0) ? ' att' : ''), 'data-kb': 'roles-model-settings', title: gearTitle, onClick: p.onModelSettings }, Icon('settings', 14), ' Model settings') : h(KbmGear, { label: "Model management", title: gearTitle, attention: (updRows.length > 0 || repView.failedCount > 0) }, kbmMmPanel({ modes: modes, priorities: priorities, summary: modeSummary, stats: mmStats, review: updView, rep: repView }))) })), h('div', { className: (rolePageOn ? "kbm-members kbm-v-page" : (memberView === 'list' ? "kbm-members kbm-v-list" : "kb8-grid kb8-cmp kbm-members kbm-v-cards")) }, kbmList(rolePageOn ? kbmList(shownRoles).filter((x) => x.expanded === true) : pageRoles).map((r, idx) => kbmRoleItem(r, rolePageOn ? 'page' : memberView, ((r.expanded) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 16px; padding-top: 14px; border-top: 1px solid #F0F0F0;") }, [kbmSec(r, "identity", "Identity", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start;") }, [h('div', { style: kbmS("width: 96px; height: 96px; border-radius: 14px; overflow: hidden; position: relative; background: " + kbmP(r.color) + ";") }, [((r.face.ready) ? h('svg', { width: "100%", height: "100%", viewBox: "0 0 64 64", "aria-hidden": "true" }, [h('rect', { width: "64", height: "64", fill: r.face.bg }), h('path', { d: "M8 64c2-12 12-18 24-18s22 6 24 18z", fill: r.face.shirt }), h('path', { d: "M27 38h10v10H27z", fill: r.face.skin }), h('ellipse', { cx: "32", cy: "28", rx: "11", ry: "13", fill: r.face.skin }), h('path', { d: r.face.hairD, fill: r.face.hair }), h('path', { d: r.face.glassesD, fill: "none", stroke: "#1F2937", strokeWidth: "1.6" })]) : null), ((r.face.empty) ? h('span', { style: kbmS("position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 700; font-size: 28px;") }, kbmP(r.initial)) : null), ((r.face.busy) ? h('span', { className: "kbm-busy", style: kbmS("position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #3F3F46;") }, "Generating…") : null)]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; min-width: 0;") }, [h('label', { htmlFor: (r.personaId), className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Persona — describe the face before generating"), h('input', { id: r.personaId, type: "text", value: r.persona, onChange: r.onPersona, style: kbmS("height: 38px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 14px; font-family: inherit; color: #16161A; background: #FFFFFF;") }), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('button', { type: "button", onClick: r.regen, disabled: r.face.busy, style: kbmS("height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #16161A; background: #FFFFFF; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DB2777", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z" })), " " + kbmP(r.regenLabel) + " "]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.regenHint))]), kbLookImage({ hint: r.uploadHint, onFile: r.onPortraitFile, hasImage: false, accept: 'image/png,image/jpeg,image/webp,image/gif' })])])), kbmSec(r, "voice", "Voice", h('div', { style: kbmS("display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice"), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Voice", style: kbmS("display: flex; gap: 4px; flex-wrap: wrap;") }, kbmList(r.voices).map((vc, idx) => h('button', { key: idx, type: "button", "aria-pressed": vc.pressed, onClick: vc.pick, style: kbmS("height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 6px; " + kbmP(vc.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#B45309", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" })), kbmP(vc.name) + " ", ((vc.custom) ? h('span', { className: "kbm-mono", style: kbmS("font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: #FEF3C7; color: #92400E;") }, "Custom") : null)]))), h('button', { type: "button", onClick: r.preview, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; color: #3F3F46;") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "#16A34A", "aria-hidden": "true" }, h('path', { d: "M7 5l12 7-12 7z" })), kbmP(r.previewLabel)]), h('button', { type: "button", onClick: r.openVoice, style: kbmS("height: 30px; padding: 0 11px; border-radius: 8px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 12.5px; color: #3F3F46; display: flex; align-items: center; gap: 5px;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Custom voice · record or upload"]), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, "shared by all members · spoken in calls when a voice-cloning service is set in Settings › Audio & Video Calls")])])), kbmSec(r, "calls", "Calls and face", kbmRoleCalls(r)), kbmSec(r, "prompt", kbe("Instructions", "Instructions"), h(KbmPromptEditor, { key: r.promptKey, value: String(r.prompt || ''), onSave: r.setPrompt, storeKey: r.promptKey, roleName: r.name, teamName: r.teamName, teamFile: r.teamFile, local: r.local === true })), kbmSec(r, "req", "Requirements", h('div', { style: kbmS("border: 1px solid #EEEEEE; border-radius: 10px;") }, [h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Type"), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px;") }, [h('div', { role: "group", "aria-label": "Model type", style: kbmS("display: flex; gap: 3px;") }, kbmList(r.types).map((t, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": t.label, "aria-pressed": t.pressed, onClick: t.pick, style: kbmS("width: 30px; height: 30px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(t.style)) }, h('svg', { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: t.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: t.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(t.label))]))), h('span', { style: kbmS("font-size: 13px; font-weight: 500;") }, kbmP(r.typeLabel))])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #F3F3F4;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Tier"), h('div', { style: kbmS("display: flex; align-items: center; gap: 12px;") }, [h('div', { role: "group", "aria-label": "Tier", style: kbmS("display: flex; gap: 4px;") }, kbmList(r.needs).map((n, idx) => h('button', { key: idx, type: "button", "aria-pressed": n.pressed, onClick: n.pick, className: "kbm-mono", style: kbmS("height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-size: 12px; " + kbmP(n.style)) }, kbmP(n.label)))), ((r.showToggle) ? h('span', { style: kbmS("display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: #55555A;") }, [" Kybernos manages this model ", h('button', { type: "button", role: "switch", "aria-checked": r.autoPressed, "aria-label": "Kybernos manages this model", onClick: r.toggleAuto, style: kbmS("width: 36px; height: 22px; border-radius: 999px; border: none; padding: 3px; cursor: pointer; display: flex; align-items: center; " + kbmP(r.trackStyle)) }, h('span', { style: kbmS("width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.25);") }))]) : null)])]), h('div', { style: kbmS("display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 9px 14px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Requires"), h('div', { style: kbmS("display: flex; align-items: center; gap: 14px; flex-wrap: wrap;") }, [kbmList(r.filterGroups).map((g, idx) => h('div', { key: idx, style: kbmS("display: flex; align-items: center; gap: 6px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; color: #B0B0B3;") }, kbmP(g.label)), h('div', { role: "group", "aria-label": g.label, style: kbmS("display: flex; gap: 3px;") }, kbmList(g.items).map((f, idx) => h('span', { key: idx, className: "kbm-tip" }, [h('button', { type: "button", "aria-label": f.aria, "aria-pressed": f.pressed, onClick: f.toggle, style: kbmS("width: 28px; height: 28px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; " + kbmP(f.style)) }, h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: f.color, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: kbmS(kbmP(f.iconStyle)) }, h('path', { d: f.d }))), h('span', { className: "kbm-tipbox", role: "tooltip" }, kbmP(f.tip))])))])), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E; margin-left: auto;") }, kbmP(r.filterSummary))])])])), kbmSec(r, "models", "Models", h('div', { style: kbmS("display: flex; flex-direction: column; gap: 10px;") }, [(r.wkCfg && r.wkCfg.available ? h('div', { 'data-kb': 'role-worker-select', style: kbmS("display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;") }, [h('div', { style: kbmS("display: flex; align-items: center; gap: 8px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #9A9A9E;") }, "WORKER"), h('select', { 'aria-label': 'Role worker', value: r.wkCfg.workerId, onChange: (ev) => r.wkCfg.setWorker(ev.target.value), style: kbmS("height: 32px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #FFFFFF; color: #16161A;") }, [h('option', { key: 'kybernos', value: 'kybernos' }, 'Kybernos (Built-in)')].concat(r.wkCfg.instances.map((wi) => h('option', { key: wi.id, value: wi.id }, wi.label + ' (External · ' + wi.driverId + ')'))))]), h('span', { style: kbmS("font-size: 11.5px; color: #9A9A9E;") }, r.wkCfg.engine === 'worker' ? "External worker CLI (isolated harness)." : "Kybernos (Built-in) · Skills, Memory & optional delegation to external workers.")]) : null), (r.wkCfg && r.wkCfg.available && r.wkCfg.engine === 'worker' ? h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { className: 'kbm-mf' }, [h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Model'), h('select', { className: 'kbm-cb-field', 'aria-label': 'Worker model', value: r.wkCfg.workerModelId, disabled: r.wkCfg.visModels.length === 0, onChange: (ev) => r.wkCfg.setWorkerModel(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }, (r.wkCfg.visModels.length === 0 ? [h('option', { key: 'native', value: '' }, 'Driver native model')] : r.wkCfg.visModels.map((wm) => h('option', { key: wm.id, value: wm.id }, (wm.label || wm.id) + ' (' + wm.id + ')')))) ]), h('div', { className: 'kbm-mf-row' }, [h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'), h('input', { type: 'text', placeholder: 'Optional Kybernos (Built-in) LLM fallback', value: r.wkCfg.workerFallback, onChange: (ev) => r.wkCfg.setWorkerFallback(ev.target.value), style: kbmS("height: 38px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 13px; background: #FFFFFF; color: #16161A; width: 100%;") }) ])]), (r.panelVariant && r.wkCfg.chosenInst !== null ? h('aside', { 'aria-label': 'Selected worker details', style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #FFFFFF;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: #2563EB;") }, 'SELECTED EXTERNAL WORKER'), h('span', { className: 'kbm-mono', style: kbmS("font-size: 15px; font-weight: 600;") }, r.wkCfg.chosenInst.label), h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, r.wkCfg.chosenInst.driverId + (r.wkCfg.workerModelId ? ' · ' + r.wkCfg.workerModelId : ' · driver native')), h('p', { style: kbmS("margin: 0; font-size: 12px; color: #55555A;") }, 'Runs directly in the shared workspace/worktree using this configured external worker instance.')]) : null)]) : h(React.Fragment, null, [h('div', { style: kbmS("display: flex; align-items: center; justify-content: space-between;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, kbmP(r.listLabel)), h('span', { style: kbmS("font-size: 12px; color: #9A9A9E;") }, kbmP(r.listHint))]), h('div', { className: "kbm-mgrid", style: kbmS("display: grid; gap: 12px; align-items: start; " + kbmP(r.listGrid)) }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px;") }, [kbmRoleFields(r.mf), (r.wkCfg && r.wkCfg.available && r.wkCfg.instances.length > 0 ? h('div', { 'data-kb': 'role-delegate-workers', style: kbmS("display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #F0F0F0;") }, [h('span', { className: 'kbm-mono', style: kbmS("font-size: 10.5px; color: #9A9A9E;") }, 'CAN DELEGATE TO:'), r.wkCfg.instances.map((wi) => { const on = r.wkCfg.delegateWorkers.indexOf(wi.id) >= 0; return h('button', { key: wi.id, type: 'button', 'aria-pressed': String(on), onClick: () => r.wkCfg.toggleDelegate(wi.id), style: kbmS("height: 26px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid " + (on ? "#2563EB" : "#E4E4E4") + "; background: " + (on ? "#EFF6FF" : "#FFFFFF") + "; color: #16161A;") }, [h('span', { style: { width: '7px', height: '7px', borderRadius: '50%', background: wi.accent || '#3b82f6' } }), wi.label]) })]) : null)]), ((r.panelVariant) ? h('aside', { "aria-label": "Selected model details", style: kbmS("border: 1px solid #E4E4E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 4px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 10.5px; letter-spacing: 0.08em; color: " + kbmP(r.panelTagColor) + ";") }, kbmP(r.panelTag)), h('span', { className: "kbm-mono", style: kbmS("font-size: 15px; font-weight: 600;") }, kbmP(r.panel.id)), h('div', { style: kbmS("display: flex; align-items: center; gap: 8px; flex-wrap: wrap;") }, [h('span', { style: kbmS("font-size: 12px; color: #77777B;") }, kbmP(r.panel.provider) + (kbmP(r.panel.priceLabel) !== "" ? " · " + kbmP(r.panel.priceLabel) : "") + " · " + kbmP(r.panel.latencyLabel)), h('span', { className: "kbm-mono", style: kbmS("display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid " + kbmP(r.panel.hBorder) + "; background: " + kbmP(r.panel.hBg) + "; color: " + kbmP(r.panel.hColor) + ";") }, [h('span', { style: kbmS("width: 6px; height: 6px; border-radius: 50%; background: " + kbmP(r.panel.hColor) + ";") }), kbmP(r.panel.hLabel)])])]), h('div', { style: kbmS("display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [kbmList(r.panel.inIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)])), h('span', { style: kbmS("color: #B0B0B3;") }, "→"), kbmList(r.panel.outIcons).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: " + kbmP(c.tint) + ";") }, [h('svg', { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; font-size: 12px;") }, kbmList(r.panel.capRows).map((c, idx) => h('span', { key: idx, style: kbmS("display: inline-flex; align-items: center; gap: 5px; " + kbmP(c.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: c.c, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: c.d })), kbmP(c.label)]))), ((r.panel.hasBench) ? h('div', { style: kbmS("display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0;") }, [h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, "Artificial Analysis"), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.aaScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.aaRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('div', { style: kbmS("background: #1F1F22; color: #F4F4F5; border-radius: 8px; padding: 10px 12px;") }, [h('div', { style: kbmS("display: flex; align-items: baseline; gap: 6px;") }, [h('span', { style: kbmS("font-size: 12px; font-weight: 600; flex-grow: 1;") }, ["BenchLM ", h('span', { style: kbmS("font-size: 10px; font-weight: 400; color: #A1A1AA;") }, "provisional")]), h('span', { style: kbmS("font-size: 18px; font-weight: 700;") }, kbmP(r.panel.blScore))]), h('div', { style: kbmS("display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin-top: 6px; font-size: 11px;") }, kbmList(r.panel.blRows).map((b, idx) => h('div', { key: idx, style: kbmS("display: flex; justify-content: space-between; gap: 4px;") }, [h('span', { style: kbmS("color: #A1A1AA;") }, kbmP(b.k)), h('span', null, kbmP(b.v))])))]), h('span', { style: kbmS("font-size: 11px; line-height: 1.45; color: #77777B;") }, kbmP(r.panel.benchFoot))]) : null), ((r.panel.noBench && kbmP(r.panel.note) !== '') ? h('p', { style: kbmS("margin: 0; padding: 10px; border-radius: 8px; background: #FAFAFA; font-size: 12px; line-height: 1.5; color: #55555A;") }, kbmP(r.panel.note)) : null)]) : null)])]))])), ((r.isAuto) ? h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #F7F7F8; border: 1px solid #EEEEEE; font-size: 13px;") }, [h('span', { className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Decision"), h('span', { className: "kbm-mono", style: kbmS("font-weight: 600;") }, kbmP(r.pickName)), h('span', { style: kbmS("color: #6B7280;") }, kbmP(r.pickReasonShort)), h('span', { style: kbmS("margin-left: auto; font-size: 12px; color: #9A9A9E;") }, kbmP(r.skipped))]) : null), ((r.showDownWarning) ? h('div', { role: "alert", style: kbmS("display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FBD5D5; font-size: 13px; color: #9B1C1C;") }, [h('span', { style: kbmS("flex-grow: 1;") }, kbmP(r.downText)), h('button', { type: "button", onClick: r.enableAuto, style: kbmS("height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #9B1C1C; background: #FFFFFF; color: #9B1C1C; font-size: 12px; font-weight: 600; cursor: pointer;") }, "Let Kybernos manage")]) : null)]) : null))).concat((memberView === 'list' || rolePageOn) ? [] : [h('button', { type: 'button', key: 'kb8-radd', className: 'kb8-radd-card', 'data-kb': 'role-add-card', onClick: addRole }, Icon('plus', 15), kbe('Add a role', 'Ajouter un rôle'))])), (rolePageOn ? null : h(KbPager, { page: memberPage, setPage: (n) => setUi((old) => Object.assign({}, old, { page: n })), pages: memberPages }))])), kbmReviewDialog(updView), ((vmView.open) ? h('div', { style: kbmS("position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(22,22,26,0.32);") }, h('div', { role: "dialog", "aria-modal": "true", "aria-labelledby": "vm-title", style: kbmS("position: relative; top: 0; left: 0; transform: none; width: 560px; max-height: 88vh; overflow: auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.25); padding: 24px; display: flex; flex-direction: column; gap: 16px;") }, [h('div', { style: kbmS("display: flex; align-items: flex-start; gap: 12px;") }, [h('div', { style: kbmS("flex-grow: 1; display: flex; flex-direction: column; gap: 6px;") }, [h('h2', { id: "vm-title", style: kbmS("margin: 0; font-size: 20px; font-weight: 700;") }, "Create a custom voice"), h('p', { style: kbmS("margin: 0; font-size: 13.5px; line-height: 1.5; color: #6B7280;") }, ["For ", h('b', { style: kbmS("color: #16161A;") }, kbmP(vmView.roleName)), ". Record or upload a consent recording and a sample. The sample is stored on this machine and shared by every member — no synthesis engine yet, so the voice is selectable but not yet spoken."])]), h('button', { type: "button", className: "kbm-ico-btn", "aria-label": "Close", onClick: vmView.close, style: kbmS("width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: #77777B; display: flex; align-items: center; justify-content: center; padding: 0;") }, h('svg', { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, h('path', { d: "M6 6l12 12M18 6L6 18" })))]), h('div', { style: kbmS("display: flex; flex-direction: column; gap: 6px;") }, [h('label', { htmlFor: "vm-name", className: "kbm-mono", style: kbmS("font-size: 11px; letter-spacing: 0.08em; color: #9A9A9E;") }, "Voice name"), h('input', { id: "vm-name", type: "text", value: vmView.name, onChange: vmView.onName, placeholder: "My custom voice", style: kbmS("height: 40px; padding: 0 12px; border: 1px solid #E4E4E4; border-radius: 9px; font-size: 14px; font-family: inherit; color: #16161A;") })]), kbmList(vmView.steps).map((st, idx) => h('div', { key: idx, style: kbmS("border: 1px solid #EEEEEE; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;") }, [h('div', { style: kbmS("display: flex; flex-direction: column; gap: 3px;") }, [h('span', { style: kbmS("font-size: 14px; font-weight: 600;") }, kbmP(st.title)), h('span', { style: kbmS("font-size: 12.5px; line-height: 1.5; color: #6B7280;") }, kbmP(st.desc))]), h('div', { style: kbmS("display: flex; align-items: center; gap: 10px; flex-wrap: wrap;") }, [h('div', { role: "group", "aria-label": "Input method", style: kbmS("display: flex; gap: 2px; padding: 2px; background: #F3F3F4; border-radius: 8px;") }, kbmList(st.modes).map((md, idx) => h('button', { key: idx, type: "button", "aria-pressed": md.pressed, onClick: md.pick, style: kbmS("height: 28px; padding: 0 11px; border: none; border-radius: 6px; cursor: pointer; font-size: 12.5px; display: flex; align-items: center; gap: 5px; " + kbmP(md.style)) }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: md.d })), kbmP(md.label)]))), ((st.showStart) ? h('button', { type: "button", onClick: st.start, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#DC2626", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" })), "Start recording"]) : null), ((st.showUpload) ? h('button', { type: "button", onClick: st.upload, style: kbmS("height: 34px; padding: 0 14px; border-radius: 9px; border: 1px dashed #C7C7C9; background: #FAFAFA; cursor: pointer; font-size: 13px; color: #3F3F46; display: flex; align-items: center; gap: 6px;") }, [h('svg', { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "#2563EB", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M12 16V4M7 9l5-5 5 5M4 20h16" })), "Choose a file · wav, mp3, m4a"]) : null), ((st.recording) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #B91C1C;") }, [h('span', { className: "kbm-busy", style: kbmS("width: 9px; height: 9px; border-radius: 50%; background: #DC2626;") }), "Recording…"]), h('button', { type: "button", onClick: st.stop, style: kbmS("height: 30px; padding: 0 12px; border-radius: 8px; border: none; background: #DC2626; color: #FFFFFF; cursor: pointer; font-size: 12.5px; font-weight: 600;") }, "Stop")] : null), ((st.done) ? [h('span', { style: kbmS("display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: #F0FDF4; border: 1px solid #BBF7D0; font-size: 12.5px; color: #15803D;") }, [h('svg', { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.4", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h('path', { d: "M5 12l5 5L20 7" })), kbmP(st.doneLabel)]), h('button', { type: "button", onClick: st.reset, style: kbmS("height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 12.5px; color: #55555A;") }, "Redo")] : null)])])), h('div', { style: kbmS("display: flex; justify-content: flex-end; gap: 8px;") }, [((vmView.err !== '') ? h('span', { role: "alert", style: kbmS("flex-grow: 1; font-size: 12.5px; line-height: 1.4; color: #9B1C1C; align-self: center;") }, kbmP(vmView.err)) : null), h('button', { type: "button", onClick: vmView.close, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #E4E4E4; background: #FFFFFF; cursor: pointer; font-size: 14px;") }, "Cancel"), h('button', { type: "button", disabled: vmView.cannotCreate, onClick: vmView.create, style: kbmS("height: 38px; padding: 0 16px; border-radius: 9px; border: none; font-size: 14px; font-weight: 600; " + kbmP(vmView.createStyle)) }, "Create voice")])])) : null)]
+        [h('div', { style: kbmS("display: grid; gap: 24px; align-items: start; " + kbmP(gridStyle)) }, h('div', { className: "kbm-col", style: kbmS("display: flex; flex-direction: column; gap: 18px; min-width: 0;") }, [(p.part === 'members' ? null : kbmFacesSection()), (rolePageOn ? null : kbmFailBanner(repView)), (rolePageOn ? null : kbmMembersHead({ tb: tbState, onUpdate: tbUpdate, sortOptions: tbSortOptions, facets: tbFacets, onAdd: addRole, onChoose: p.onModelSettings, noModel: kbmList(shownRoles).filter((r) => r.tip.primary === '' && r.isAuto !== true), trailing: (typeof p.onModelSettings === 'function' ? null : h(KbmGear, { label: "Model management", title: gearTitle, attention: (updRows.length > 0 || repView.failedCount > 0) }, kbmMmPanel({ modes: modes, priorities: priorities, summary: modeSummary, stats: mmStats, review: updView, rep: repView }))) })), h('div', { className: (rolePageOn ? "kbm-members kbm-v-page" : (memberView === 'list' ? "kbm-members kbm-v-list" : "kb8-grid kb8-cmp kbm-members kbm-v-cards")) }, kbmList(rolePageOn ? kbmList(shownRoles).filter((x) => x.expanded === true) : pageRoles).map((r, idx) => kbmRoleItem(r, rolePageOn ? 'page' : memberView, kbmEditorOf(r))).concat((memberView === 'list' || rolePageOn) ? [] : [h('button', { type: 'button', key: 'kb8-radd', className: 'kb8-radd-card', 'data-kb': 'role-add-card', onClick: addRole }, Icon('plus', 15), kbe('Add a member', 'Ajouter un membre'))])), (rolePageOn ? null : h(KbPager, { page: memberPage, setPage: (n) => setUi((old) => Object.assign({}, old, { page: n })), pages: memberPages }))])), kbmReviewDialog(updView), kbmVmDialog()]
       ])
     }
     const ManifestView = (props) => {
@@ -39834,6 +40273,118 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 /* The calls of one agent (Voice calls, Face on video calls): the spokesperson's cards, live. */
 .kb8-sp-seg.live button{cursor:pointer}
 .kb8-sp-seg.live button:disabled{opacity:.6;cursor:not-allowed}
+.kb9v-sw:not(:disabled){opacity:1;cursor:pointer}
+.kb9v-grow{flex:1 1 auto;min-width:0}
+.kb9v-block{display:block}
+.kb9v-row{display:flex;align-items:center;gap:8px}
+.kb9v-wrap{flex-wrap:wrap}
+.kb9v-col{display:flex;flex-direction:column;gap:12px}
+.kb9v-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kb9v-acts .kbm-btn,.kb9v-row .kbm-btn{display:inline-flex;align-items:center;gap:6px}
+.kb9v-ib{width:32px;padding:0;justify-content:center}
+.kb9v-nav .kb8-snav-i{position:relative}
+.kb9v-dot{width:7px;height:7px;border-radius:50%;margin-left:auto;background:var(--dsw-alias-state-warning-primary)}
+.kb9v-dot.bad{background:var(--dsw-alias-state-error-primary)}
+.kb9v-list{display:flex;flex-direction:column}
+.kb9v-it{display:flex;align-items:center;gap:12px;padding:10px 2px;border:0;background:none;text-align:left;color:inherit;font:inherit;width:100%}
+.kb9v-it+.kb9v-it{border-top:1px solid var(--dsw-alias-border-l1)}
+button.kb9v-it{cursor:pointer}
+button.kb9v-it:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.kb9v-it strong{font-size:13px;font-weight:600;display:block}
+.kb9v-it.on{background:var(--dsw-alias-bg-layer-2)}
+.kb9v-it.soon{opacity:.6;cursor:not-allowed}
+.kb9v-it.off .kb9v-ic{opacity:.5}
+.kb9v-ic{width:32px;height:32px;flex:none;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);display:inline-grid;place-items:center}
+.kb9v-st{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kb9v-st.ok{color:var(--dsw-alias-state-success-primary)}
+.kb9v-st.warn{color:var(--dsw-alias-state-warning-primary)}
+.kb9v-st.no{color:var(--dsw-alias-label-tertiary)}
+.kb9v-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.kb9v-chips{display:flex;gap:6px;flex-wrap:wrap}
+button.kb9v-chip{background:none;cursor:pointer;font:inherit;font-size:12.5px;padding:4px 12px}
+button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}
+.kb9v-chip.ok{color:var(--dsw-alias-state-success-primary);border-color:currentColor}
+.kb9v-chip.warn{color:var(--dsw-alias-state-warning-primary);border-color:currentColor}
+.kb9v-glyph{flex:none;border-radius:8px;display:inline-grid;place-items:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+.kb9v-glyph.k{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
+.kb9v-glyph.k b{font-size:13px}
+.kb9v-sbtn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kb9v-sbtn.sm{width:auto;max-width:260px;padding:5px 8px;gap:6px;border-radius:9px}
+.kb9v-sbtn strong{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb9v-sbtn:disabled{opacity:.6;cursor:not-allowed}
+.kb9v-mini{display:flex;gap:6px;margin-top:4px}
+.kb9v-mini span{display:inline-grid;place-items:center;color:var(--dsw-alias-label-tertiary)}
+.kb9v-mini span.ok{color:var(--dsw-alias-state-success-primary)}
+.kb9v-mini span.warn{color:var(--dsw-alias-state-warning-primary)}
+.kb9v-mini span.no{opacity:.4}
+.kb9v-g6{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kb9v-g6 .kb8-sp-sub{text-transform:none;letter-spacing:0;font-weight:400}
+.kb9v-sopt{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;margin-bottom:6px}
+.kb9v-sopt.on{border-color:var(--dsw-alias-label-primary)}
+.kb9v-sopt.dis{opacity:.5;cursor:not-allowed}
+.kb9v-sopt strong{display:block;font-size:13px}
+.kb9v-dlg{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:16px;box-shadow:0 20px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 25%,transparent);max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);overflow:auto;padding:18px 20px}
+.kb9v-dlg-h{display:flex;align-items:center;gap:8px;font-size:15px}
+.kb9v-dlg-sub{margin:6px 0 10px}
+.kb9v-frow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kb9v-fl{flex:0 0 220px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kb9v-fv{flex:1 1 220px;min-width:0}
+.kb9v-num{width:72px;height:32px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:inherit;padding:0 8px}
+.kb9v-in{flex:1;min-width:0;height:32px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:inherit;padding:0 10px}
+.kb9v-face{position:relative;flex:none;border-radius:50%;overflow:hidden;display:inline-grid;place-items:center;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;border:2px solid var(--dsw-alias-bg-layer-1)}
+.kb9v-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.kb9v-faces{display:inline-flex;align-items:center}
+.kb9v-faces .kb9v-face+.kb9v-face{margin-left:-8px}
+.kb9v-faces.lg{display:grid;grid-template-columns:repeat(2,44px);gap:3px}
+.kb9v-faces.lg .kb9v-face{border-radius:10px;border:0}
+.kb9v-faces.lg .kb9v-face:nth-child(3):last-child{grid-column:1/3;justify-self:center}
+.kb9v-hero{display:flex;flex-direction:row;align-items:center;gap:16px;flex-wrap:wrap;background:var(--dsw-alias-bg-layer-2);border-color:transparent}
+.kb9v-hero-n{display:block;font-size:17px;font-weight:650}
+.kb9v-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kb9v-sech{margin-top:6px}
+.kb9v-lnk{border:0;background:none;color:var(--dsw-alias-label-link);cursor:pointer;font:inherit;font-size:13px}
+.kb9v-tile{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:78px}
+.kb9v-tile:hover{border-color:var(--dsw-alias-label-tertiary)}
+.kb9v-tile-h{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.kb9v-tile-v{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.kb9v-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.kb9v-kpi{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
+.kb9v-kpi strong{font-size:20px}
+.kb9v-kpi .kb8-sp-soon{align-self:flex-start}
+.kb9v-pick{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.kb9v-pick.on{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1);font-weight:600}
+.kb9v-pick .kb9v-face{border:0}
+.kb9v-bad{color:var(--dsw-alias-state-error-primary)}
+.kb9v-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0}
+.kb9v-vcard{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+.kb9v-vcard.on{border-color:var(--dsw-alias-label-primary)}
+.kb9v-play{width:30px;height:30px;flex:none;border-radius:50%;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;display:inline-grid;place-items:center;cursor:pointer}
+.kb9v-vpick{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.kb9v-vpick strong{font-size:13px;display:flex;align-items:center;gap:6px}
+.kb9v-yours{font-size:10.5px;font-weight:600;color:var(--dsw-alias-label-link);background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:1px 6px}
+.kb9v-search{display:flex;align-items:center;gap:6px;flex:1 1 200px;height:34px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:0 10px;color:var(--dsw-alias-label-secondary)}
+.kb9v-search input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
+.kb9v-pre{white-space:pre-wrap;margin:0;font-size:13px;line-height:1.5}
+.kb9v-mcard{gap:0}
+.kb9v-mrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--dsw-alias-border-l1)}
+.kb9v-mlab{flex:0 0 74px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kb9v-mlogo{width:28px;height:28px;flex:none}
+.kb9v-sdot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;margin-right:4px}
+.kb9v-st.bad{color:var(--dsw-alias-state-error-primary)}
+.kb9v-model{display:flex;flex-direction:column;gap:12px}
+.kb9v-mhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px}
+.kb9v-mhead strong{font-size:14px}
+.kb9v-model .kbm-rpage-card{border:0;padding:0;background:none}
+.kb9v-ro{position:relative;display:inline-flex}
+.kb9v-ro-btn{white-space:nowrap}
+.kb9v-ro-pop{left:auto;right:0;min-width:280px;padding:8px}
+.kb9v-ro-h{font-size:11px;font-weight:600;color:var(--kbm-text-3);margin:8px 6px 4px}
+.kb9v-ro-dg{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px}
+.kb9v-msdlg .kbm-root{max-width:none}
+.kb8-ph-act>.kb9v-acts{flex:0 0 auto;min-width:0}
+.kb9v-list.box{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:0 14px}
+.kb9v-list.box .kb9v-it{padding:12px 0}
+@media (max-width:760px){.kb9v-tiles{grid-template-columns:minmax(0,1fr)}.kb9v-fl{flex-basis:100%}.kb9v-sbtn.sm{max-width:none;width:100%}}
 .kb8-sp-tag.ok{color:var(--dsw-alias-state-success-primary);border:1px solid var(--dsw-alias-state-success-primary);background:none}
 .kb8-sp-tag.warn{color:var(--dsw-alias-state-warning-primary);border:1px solid var(--dsw-alias-state-warning-primary);background:none}
 .kb8-ac-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

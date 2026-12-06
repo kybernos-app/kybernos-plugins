@@ -4,7 +4,7 @@ Status: **app side built and tested against stand-ins (2026-12-06); the server s
 
 ## What it is
 
-A call can be made two ways (Settings › Calls › Options › Call mode, `use.agent` in `settings.json`):
+A call can be made two ways (Settings › Audio & Video Calls › Options › Call mode, `use.agent` in `settings.json`):
 
 | Mode | Setting | What happens |
 |---|---|---|
@@ -32,7 +32,7 @@ Request body (JSON, at most 16 KB on the call paths, 8 KB elsewhere):
 
 | Field | Type | Meaning |
 |---|---|---|
-| `language` | `"auto"` or a language code (`fr`, `en`, `pt-BR`…) | The call language of Settings › Calls. `auto` = the server decides (the person's profile language). |
+| `language` | `"auto"` or a language code (`fr`, `en`, `pt-BR`…) | The call language of Settings › Audio & Video Calls. `auto` = the server decides (the person's profile language). |
 | `purpose` | `"call"` or `"test"` | `test` is the « Call me to test » button: the server may apply a shorter cap and a daily count. |
 | `name` | string, optional, ≤ 60 chars | The name to answer as, when the surface has one. |
 | `instructions` | string, optional, ≤ 6000 chars | The system prompt of this call, built by the host (role or Kaby instructions, call rules, and the `ask_agent` paragraph when `sessionId` is set). Used when the server opens a managed-agent session (`config_overrides.instructions`). Never logged. |
@@ -49,7 +49,7 @@ Answer `201` (or `200`), JSON:
 | `call_id` | yes (a UUID) | The id of this call: the app sends it back in `POST /v1/calls/end`. Without one (an older server) the app has nothing to end. |
 | `voice_id` | no | The voice to speak with (sent as `config.voice_id` in the `start` event). Absent: the agent's own. |
 | `introduction` | no | The first sentence, ≤ 400 characters (sent as `agent.introduction`). Absent: the agent's own. |
-| `max_seconds` | no | 30–3600: the server's cap on this call. The page hangs up at the smaller of it and Settings › Calls › maximum length. |
+| `max_seconds` | no | 30–3600: the server's cap on this call. The page hangs up at the smaller of it and Settings › Audio & Video Calls › maximum length. |
 | `expires_in` | no | 10–3600: how long the session may wait to be used. |
 
 Any other field is dropped by the host.
@@ -60,7 +60,7 @@ The body of an error is `{ "error": "<snake_case code>", "message", "request_id"
 
 | Status | Code | The person reads (English; the French is in `client.js`) |
 |---|---|---|
-| 401 | — | « Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Calls. » |
+| 401 | — | « Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Audio & Video Calls. » |
 | 402 | `call_budget_exhausted` | « The call budget of your account is used up. » |
 | 403 | `call_not_in_plan` | « Your plan does not include the full agent. » |
 | 403 | `workspace_not_allowed` | « You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again. » |
@@ -81,7 +81,7 @@ The server is where the **caps and the bill live** (budget, daily count, test ca
 
 Without it the server bills a call at its **longest** (`max_seconds`, plus the face's tail): it measures the duration itself, from the session's opening to this request, never more than `max_seconds`. So the app sends it at **every** end of a full-agent call, once per session:
 
-- hang-up, an agent or socket error, a socket that never opened, a browser that cannot play audio, the cap (`max_seconds` or Settings › Calls › « at the most »);
+- hang-up, an agent or socket error, a socket that never opened, a browser that cannot play audio, the cap (`max_seconds` or Settings › Audio & Video Calls › « at the most »);
 - a new call, which first ends the one in progress;
 - the page closing or reloading (`pagehide`): a `fetch` with `keepalive`, else `navigator.sendBeacon`, to the host's `/kybernos-call/agent-end`; the page does not wait for the answer; the plugin being switched off during a call does the same;
 - a host that does not answer is asked once more after 1.5 s; the server treats a repeat as a success that changes nothing.
@@ -107,19 +107,19 @@ Left alone the speech agent speaks with the prompt of the phone line it was made
 |---|---|---|
 | A team member | `<DSH home>/kybers/<kyberId>/kyber.yml`: the role's `prompt` (and `role` / `name`), the team's `mission` | « Your instructions », « Your team's mission » |
 | Kaby (no role), or a role with no prompt | the person's custom instructions: the marked section of `<DSH home>/AGENTS.md` (Kaby › Instructions) | « The person's own instructions for every assistant » |
-| Always | the name (the member's, else Kaby), the call language (Settings › Calls; `auto` = the person's own), how a spoken answer sounds (one to three short sentences, no lists, markdown or links), and what this call cannot do | the fixed part, never cut |
+| Always | the name (the member's, else Kaby), the call language (Settings › Audio & Video Calls; `auto` = the person's own), how a spoken answer sounds (one to three short sentences, no lists, markdown or links), and what this call cannot do | the fixed part, never cut |
 
 Rules: at most **6000 characters** (the person's text is cut at a word, with a mark: instructions 3200, mission 600, general instructions 1400; the fixed part always stays), control characters removed, **nothing that looks like a key, a token, a password or a private key** (replaced by `[hidden]`), and an id reaches a path only if it is of the plain shape (no `/`, no `..`). The first sentence is a greeting in the call's language (`auto`: the interface language) unless the server gave its own `introduction`; for a language with no greeting the agent's own stays.
 
 The text **does leave this computer**: it goes to the speech service the person is calling, as in any full-agent call, and nowhere else.
 
-**What is NOT inherited, said plainly** (here, in the agent's own prompt, in Settings › Calls and on the call panel):
+**What is NOT inherited, said plainly** (here, in the agent's own prompt, in Settings › Audio & Video Calls and on the call panel):
 
 - the Kybernos **tools, files, memory and apps** of the session: the agent cannot use them during the call; the prompt tells it to say so in one sentence and offer to do it in the chat afterwards;
 - the speech agent's **own tools** (the phone line's appointments) stay attached to every call for now: a prompt cannot detach them. The prompt tells the agent not to offer them unless the role's instructions are about that. Detaching them is a change of the agent on the speech service, not of the app;
 - the session's **thread**: the words of a full-agent call do not enter it.
 
-The panel says it on every full-agent call (« voice agent: follows the role's instructions, without its tools »), and Settings › Calls › Call mode says it in full.
+The panel says it on every full-agent call (« voice agent: follows the role's instructions, without its tools »), and Settings › Audio & Video Calls › Call mode says it in full.
 
 ## Plan: the agent uses ITS tools and skills (a client tool, `ask_agent`)
 
@@ -185,14 +185,14 @@ still shows) and stops at the result, on an error, and when the call ends. The f
 ## What the app adds on its own side
 
 - `GET /kybernos-call/status` also says `callMode`, `agentSignedIn`, `defaultMode`, `limits`, and for the face `faceProvider`, `faceQuality`, `faceWaitSeconds` (no secret).
-- Cap: the page hangs up at the smaller of the server's `max_seconds` and Settings › Calls › « at the most » minutes.
+- Cap: the page hangs up at the smaller of the server's `max_seconds` and Settings › Audio & Video Calls › « at the most » minutes.
 - **A face on top**, two ways: Kybernos's own face (next section, built), or a stage another bundle registers (`registerFaceStage`, last section).
 
 ## The Kybernos face (FlashHead on a rented card)
 
 Status: **app side built and tested against stand-ins (2026-12-06); neither the server routes nor the face service are deployed.** Nothing here was run against a real card.
 
-It applies to a **video call in full agent mode** with the Kybernos face chosen (Settings › Calls › Providers › Face › « Kybernos face », or `open({ face: 'kybernos' })`). It never applies to the chain of stages.
+It applies to a **video call in full agent mode** with the Kybernos face chosen (Settings › Audio & Video Calls › Providers › Face › « Kybernos face », or `open({ face: 'kybernos' })`). It never applies to the chain of stages.
 
 ### Who asks what, and when
 
@@ -234,7 +234,7 @@ Written from the prototype (`avatar-proto/flashhead/fh_modal.py`, `fh.html`, mea
 |---|---|
 | Face asked | the video area opens, « The face is starting… 12 s » on it and « (the voice already works) » under the header; the agent's voice is heard directly |
 | Face ready | the face is drawn (512 × 512, centred); the voice now plays from the face's chunks |
-| Not ready after `faceWaitSeconds` (Settings › Calls, 25 s by default, 5–240) | the area folds, « The face is not ready yet: the call goes on as voice only. It will show as soon as it is ready. »; a face that comes later still shows. Given up after four minutes (the socket is closed) |
+| Not ready after `faceWaitSeconds` (Settings › Audio & Video Calls, 25 s by default, 5–240) | the area folds, « The face is not ready yet: the call goes on as voice only. It will show as soon as it is ready. »; a face that comes later still shows. Given up after four minutes (the socket is closed) |
 | `busy` | « The face is busy: another conversation is using it. Voice only call. » |
 | Refused session | one sentence per reason (budget, plan, too many, server too old, not set up, unreachable), always « voice only call » |
 | No portrait / unreadable | « No portrait for this face: voice only call. » |
