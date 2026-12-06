@@ -14,8 +14,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const src = readFileSync(join(here, 'client.js'), 'utf8')
 
 // ── the section of Kaby's sheet ──
-assert.match(src, /\['presence', \['identity', 'instructions', 'voice', 'face'\]\]/, 'the Instructions section sits in the Presence group of Kaby\'s menu')
-assert.match(src, /instructions: 'fileText'/, 'it has an icon')
+assert.match(src, /\['agent', \['identity', 'instructions', 'members', 'workflows'\]\]/, 'the Instructions section sits in the Agent group of the sheet\'s menu (mockup v9, shared by Kaby and the teams)')
+assert.match(src, /instructions: 'file'/, 'it has an icon')
 assert.match(src, /if \(section === 'instructions'\) return h\(KbKabyInstructions/, 'the pane draws the instructions page')
 assert.match(src, /instructions: \[kbe\('Instructions', 'Instructions'\), kbe\('What Kaby follows in every chat\./, 'its head says what the page is')
 assert.ok(/const k = window\.__KB_KY_INSTR__/.test(src) && /k\.panel\(\)/.test(src), 'the panel is the Kybernos plugin\'s (one source of truth)')

@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     const FACE_IDS = ['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar']
     const TAB_IDS = ['identity', 'voice', 'face', 'work', 'permissions']
     // The parts the Kaby sheet of AI Agent Teams draws one at a time (« work » is two there: where it works, and its wake-ups).
-    const EMBED_SECTIONS = ['identity', 'voice', 'face', 'where', 'wake', 'permissions', 'reset']
+    const EMBED_SECTIONS = ['identity', 'voice', 'face', 'vface', 'where', 'wake', 'permissions', 'reset']
 
     const lang = () => {
       try {
@@ -1392,6 +1392,8 @@ const readWake = async () => {
             // Without them (this page on its own) the older cards stay: a pointer to Settings › Calls, and Kaby's own face list.
             voice: agentCalls() !== null ? [eVoiceCard, eOwnVoiceCard, h(agentCalls().Voice, { key: 'ac-voice', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { voice: agentCalls().kabyVoice() }) })] : [eVoiceCard, eOwnVoiceCard, eCallsCard],
             face: agentCalls() !== null ? [h(agentCalls().Face, { key: 'ac-face', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', portrait: hasPortrait ? profile.portrait.url : '', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { mode: 'video', voice: agentCalls().kabyVoice(), portrait: hasPortrait ? profile.portrait.url : undefined }) })] : [faceBlock],
+            // The sheet's Voice & face page (mockup v9): the voice, its language, and the face; the Voice calls card is on the Calls page.
+            vface: agentCalls() !== null ? [eVoiceCard, eOwnVoiceCard].concat(typeof agentCalls().Language === 'function' ? [h(agentCalls().Language, { key: 'ac-lang', agent: 'kaby' })] : []).concat([h(agentCalls().Face, { key: 'ac-face', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', portrait: hasPortrait ? profile.portrait.url : '', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { mode: 'video', voice: agentCalls().kabyVoice(), portrait: hasPortrait ? profile.portrait.url : undefined }) })]) : [eVoiceCard, eOwnVoiceCard, faceBlock],
             where: [h(WhereCard, { key: 'where', embed: true })],
             wake: [h(WakeCard, { key: 'wake', embed: true })],
             permissions: [h(MandateCard, { key: 'mandate', embed: true })],

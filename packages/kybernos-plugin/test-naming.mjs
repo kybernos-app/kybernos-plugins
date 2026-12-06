@@ -157,11 +157,12 @@ ok('the help says: an AI Agent Team is defined by a kyber.yml and run by DSH’s
 
 // 8. a team's page: its roles tab is not called « Team », and Roles comes before Identity
 //    (the person asked for that order on 2026-10-30; the first tab is also the one the page opens on)
-assert.ok(src.includes("const TABS = ['Roles', 'Identity', 'Workflow',"), 'the Agent Team page has a « Roles · Identity · Workflow… » tab bar')
-assert.ok(src.includes("const tabPair = React.useState('Roles')"), 'an Agent Team opens on its first tab, Roles')
-assert.ok(!/const TABS = \['(?:Roles|Identity)', 'Team'/.test(src))
+//    Since mockup v9 (2026-12-06) the page has the sheet's menu: Overview first, then Identity, Instructions, Members (the roles), Workflows…
+assert.ok(src.includes("['agent', ['identity', 'instructions', 'members', 'workflows']]"), 'the Agent Team menu has « Identity · Instructions · Members · Workflows »')
+assert.ok(src.includes("const tabPair = React.useState('Overview')"), 'an Agent Team opens on its first page, the Overview')
+assert.ok(src.includes("members: kbe('Members', 'Membres')") && !/team: kbe\('Team'/.test(src), 'the roles are « Members », never « Team »')
 assert.equal(dict.get('kbui.insight').en, 'Insight')
-ok('an Agent Team’s tabs are Roles · Identity · Workflow · … · Insight (« Team » is the plan)')
+ok('an Agent Team’s menu is Overview · Identity · Instructions · Members · Workflows · … · Insight (« Team » is the plan)')
 
 // 9. the marketplace is one word, and the page header does not change with the tab
 assert.ok(!dict.has('kbui.marketplace.title'), 'no second title for the Marketplace tab (the header moved when it was swapped)')
