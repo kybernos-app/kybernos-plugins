@@ -138,8 +138,8 @@ try {
   const withHealth = createAdmin({ store, services: providerServices, call, health: { run: async (args) => { healthRuns.push(args); return { ok: true, checks: [] } } }, env: {} })
   await withHealth.runHealth('http://127.0.0.1:3080', { cookie: 'dsh-auth-x=v1.page-cookie' })
   await withHealth.runHealth('http://127.0.0.1:3080')
-  await withHealth.runHealth('http://127.0.0.1:3080', { cookie: 42 })
-  assert.deepEqual(healthRuns, [{ base: 'http://127.0.0.1:3080', cookie: 'dsh-auth-x=v1.page-cookie' }, { base: 'http://127.0.0.1:3080', cookie: '' }, { base: 'http://127.0.0.1:3080', cookie: '' }])
+  await withHealth.runHealth('http://127.0.0.1:3080', { cookie: 42, setup: 's-mine' })
+  assert.deepEqual(healthRuns, [{ base: 'http://127.0.0.1:3080', cookie: 'dsh-auth-x=v1.page-cookie', setup: null }, { base: 'http://127.0.0.1:3080', cookie: '', setup: null }, { base: 'http://127.0.0.1:3080', cookie: '', setup: 's-mine' }])
   ok('the health check receives the address and the page\'s cookie, and never a cookie it was not given')
 
   console.log('kybernos-call admin: cloning a recording')

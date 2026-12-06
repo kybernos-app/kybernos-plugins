@@ -57,7 +57,7 @@ export function createAdmin ({ store, services, call, health = null, installer =
   }
 
   /** The health check. `base` is this DSH's own address, taken from the request's socket by the route; `auth.cookie` is the page's own session cookie, handed on to the core routes the check asks. */
-  const runHealth = async (base, auth = {}) => (health === null ? { ok: false, error: 'the health check is not available' } : health.run({ base, cookie: typeof auth.cookie === 'string' ? auth.cookie : '' }))
+  const runHealth = async (base, auth = {}) => (health === null ? { ok: false, error: 'the health check is not available' } : health.run({ base, cookie: typeof auth.cookie === 'string' ? auth.cookie : '', setup: typeof auth.setup === 'string' ? auth.setup : null }))
 
   const patchSettings = async (patch) => {
     const out = await store.writeSettings(patch)
@@ -85,9 +85,9 @@ export function createAdmin ({ store, services, call, health = null, installer =
     const clones = await store.readClones()
     if (clones[voiceId] !== undefined) return { ok: true, remote: { provider: clones[voiceId].provider, id: clones[voiceId].remoteId }, already: true }
     const settings = await store.readSettings()
-    if (settings.cloneUpload !== true) return { ok: false, code: 'upload-off', error: 'sending recordings to the clone provider is off (Settings › Calls)' }
+    if (settings.cloneUpload !== true) return { ok: false, code: 'upload-off', error: 'sending recordings to the clone provider is off (Settings › Audio & Video Calls)' }
     const keys = await store.readKeys()
-    if (!keys.ELEVENLABS_API_KEY) return { ok: false, code: 'no-key', error: 'no ElevenLabs key is set (Settings › Calls › Service)' }
+    if (!keys.ELEVENLABS_API_KEY) return { ok: false, code: 'no-key', error: 'no ElevenLabs key is set (Settings › Audio & Video Calls › Service)' }
     if (typeof rootId !== 'string' || !ROOT_RE.test(rootId)) return { ok: false, code: 'no-sample', error: 'unknown project' }
     // The recording is the one the app kept on this machine for that voice.
     let sample = null

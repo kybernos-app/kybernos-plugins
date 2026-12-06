@@ -40,7 +40,6 @@ const PLACES = {
   'knowledge base': ['base de connaissances'],
   'learned skills': ['compétences apprises'],
   models: ['modèles', 'modelos'],
-  kybernos: [],
   about: ['à propos'],
   servers: ['serveurs'],
   'auto routing': ['routage auto'],
@@ -61,7 +60,7 @@ const PLACES = {
   tools: ['outils', 'herramientas'],
   workers: [],
   connectors: ['connecteurs'],
-  calls: ['appels'],
+  'audio & video calls': ['appels audio et vidéo'],
   kaby: [],
   usage: [],
   widget: [],
@@ -72,7 +71,7 @@ const PLACES = {
 }
 // A page that lives INSIDE another one under the same name as a page of the menu (a tab or a row, not a second entry): the Voice
 // tab of Calls, the Language row of General (it opens the Language page), the Models list of the AI provider page.
-const NESTED_OK = new Set(['calls>voice', 'general>language', 'general>langue', 'ai provider and models>models', 'fournisseur ia et modèles>models'])
+const NESTED_OK = new Set(['audio & video calls>voice', 'general>language', 'general>langue', 'ai provider and models>models', 'fournisseur ia et modèles>models'])
 // The sidebar rows (a flat list; « Kybernos » is the wordmark on top, not a menu).
 const SIDEBAR_ROWS = ['kaby', 'dashboards', 'tableaux de bord', 'ai agent teams', 'équipes d’agents ia', 'workspaces', 'creations', 'automations', 'automatisations', 'skills', 'compétences', 'connectors', 'connecteurs']
 // Pointers that are NOT ours, by the snippet that follows the arrow: the Composio dashboard's own menu.
@@ -154,9 +153,9 @@ console.log('the checker')
   check('it refuses a Plugins page that does not exist', bad('Add your key under Settings → Plugins → kybernos-composio to enable connections.') && bad('Réglages › Plugins › Ordinateurs cloud'))
   check('it refuses Usage under Kybernos (a page of its own)', bad('Settings › Kybernos › Usage') && bad('Réglages › Kybernos › Usage pour le détail par jour'))
   check('it refuses a card taken for a page (Kybernos Settings, Starter kit, Mobile)', bad('Settings → Kybernos Settings → Starter kit → Open') && bad('the Settings › Mobile page') && bad('Settings → Starter kit'))
-  check('it refuses a page of the menu put inside another one', bad('Settings › General › Usage') && bad('Réglages › Appels › Atlas'))
+  check('it refuses a page of the menu put inside another one', bad('Settings › General › Usage') && bad('Réglages › Appels audio et vidéo › Atlas'))
   check('it refuses a sidebar that has a Kybernos level', bad('Sidebar › Kybernos › Skills') && bad('Barre latérale › Kybernos'))
-  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Remote control and the sidebar') && !bad('Sidebar › Skills'))
+  check('it accepts the pages of the menu, at any depth and in a sentence', !bad('Settings › Connectors') && !bad('Settings › Audio & Video Calls › Voice marks the online engines') && !bad('Réglages › Général › Langue') && !bad('Settings › General › Kybernos Settings') && !bad('Réglages › Fournisseur IA et modèles') && !bad('Settings → **Memory & Lessons** (in the Kybernos group)') && !bad('Settings ▸ Remote control and the sidebar') && !bad('Sidebar › Skills'))
   check('it knows a renamed page by the words the menu writes now, and no longer by the old one', !bad('Settings › More themes') && !bad('Réglages › Plus de thèmes') && bad('Settings › Templates') && !bad('Réglages › Modèles & routage'))
   check('it leaves System Settings and the Composio dashboard alone', !bad('Screen Recording (System Settings > Privacy)') && !bad('Menu Settings ▸ API Keys, then Generate new key.') && !bad('Right sidebar › Files tab'))
   check('it leaves the label of a link that ends with its chevron alone, and still refuses a signpost that names nothing real', !bad("'kbld.settings': { kybernos: 'Réglages ›', en: 'Settings ›' },") && bad('Open Settings › and tick the goals') && bad("tick some goals (Settings › Profile) or install"))

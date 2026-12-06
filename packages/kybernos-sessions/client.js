@@ -2859,20 +2859,7 @@ window.__ModuleLoader__.load({
       choixEtude.push({ value: 'none', label: kt('Aucun', 'None') })
       return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' },
         pageHead({ id: 'kybernos-sessions', title: kt('Réglages Kybernos', 'Kybernos Settings') }),
-        // ── at the very top: replay the onboarding ───────────────────────────
-        // The wizard lives in the @local/kybernos bundle: we only emit the
-        // window event it listens to — it POSTs {action:'replay'} to the host
-        // and reopens its pages. No new CSS: the kbr-row / kbr-choix classes of
-        // this page are enough.
-        h('div', { className: natif ? natif.row : 'kbr-row', 'data-kbr': 'onboarding-replay' },
-          h('div', { className: natif ? natif.rowText : 'kbr-txt' },
-            h('div', { className: natif ? natif.title : undefined }, kt('Premiers pas', 'Onboarding')),
-            h('div', { className: natif ? natif.desc : undefined }, kt('Les pages d’accueil sont passées à l’installation du plugin. Rejoue-les pour refaire ton domaine, ton objectif et ton kit de départ.',
-              'The welcome pages ran when the plugin was installed. Replay them to redo your field of work, your goal and your starter kit.'))),
-          h('button', {
-            type: 'button', className: 'kbr-choix on', 'data-kbr': 'onboarding-replay-btn',
-            onClick: () => { try { window.dispatchEvent(new CustomEvent('kybernos:onboarding', { detail: { action: 'replay' } })) } catch (e) { /* context without a window */ } }
-          }, kt('Rejouer', 'Replay'))),
+        // « Onboarding » (replay the welcome) used to sit here: it was the same button as System › About › « Replay welcome », which stays (owner, 2026-12-06).
         // The block of switches has its own heading (audit C-06): the sentence below used to introduce Name each chat… / Study model /
         // Permission / Language / Font size with nothing above it to say what the block is.
         h('h5', { className: 'kbr-sub', 'data-kbr': 'behaviour-title' }, kt('Comportement', 'Behaviour')),

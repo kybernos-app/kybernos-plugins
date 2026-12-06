@@ -27,7 +27,7 @@ import { openLivePage, waitFor, openSettings } from './live-page.mjs'
 // these. scripts/test-live-checks.mjs keeps both in line with GROUPES.
 const NAV_GROUP = 'Memory & context'
 const NAV_ABOVE = []
-const NAV_BELOW = ['Kybernos', 'Atlas']
+const NAV_BELOW = ['Atlas']
 const PAGE_TITLE = 'Memory & Lessons'
 const MEM_STEP = 8   // the notes Manage draws before « Show more »
 

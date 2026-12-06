@@ -1,4 +1,4 @@
-// kybernos-call: what ONE agent sets for its own calls (Settings › Calls was split on 2026-12-06: language, mode and face moved into each agent's own pages).
+// kybernos-call: what ONE agent sets for its own calls (Settings › Audio & Video Calls was split on 2026-12-06: language, mode and face moved into each agent's own pages).
 // The store keeps them per agent (`agents`), each falls back to the app default when the agent leaves it out, and the host tells the page (status),
 // the face service (quality) and the speech agent (language) what the agent chose. Fake cloud seam, a temporary DSH_HOME; nothing leaves this computer.
 //

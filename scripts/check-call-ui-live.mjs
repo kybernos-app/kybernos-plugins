@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The call button of a session and the Settings › Calls page (packages/kybernos-call), end to end, in a real GUI.
+// The call button of a session and the Settings › Audio & Video Calls page (packages/kybernos-call), end to end, in a real GUI.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-call-ui-live.mjs [--shots <dir>]
 //
@@ -10,7 +10,7 @@
 // What it checks:
 //   1. in a real session, the composer holds a "Call" button; it opens a call with the session's assistant (no team),
 //      the panel says where to set the keys, the button turns into "Hang up" and closes the call;
-//   2. Settings › Calls exists, with its three tabs; a setting is saved through the page and is on disk;
+//   2. Settings › Audio & Video Calls exists, with its three tabs; a setting is saved through the page and is on disk;
 //   3. a key typed in the Service tab is saved, is NOT shown back anywhere in the page, and can be removed;
 //   4. the connection test says what is missing; the Engines tab lists the app's own voice engine.
 //
@@ -169,7 +169,7 @@ try {
   await sleep(500)
 
   // With nothing set up there is no pop-up to run: the panel (and the gear) lead to the one page where everything is set up.
-  console.log('1d. the call panel and the gear lead to Settings › Calls')
+  console.log('1d. the call panel and the gear lead to Settings › Audio & Video Calls')
   const settingsShown = () => val(`!!document.querySelector('[data-kb="kybernos-call-settings"]')`)
   const closeSettings = async () => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); return (await poll(async () => (await settingsShown()) === false, 6000)) === true }
   await click('[data-act="call-menu"]')
@@ -180,7 +180,7 @@ try {
   const notReady = await poll(async () => { const t = await panel(); return typeof t === 'string' && /not ready yet/.test(t) ? t : null }, 15000)
   check('with nothing set up, the voice button shows the call panel saying calls are not ready (no pop-up)', typeof notReady === 'string', notReady)
   check('and nothing that acts was sent to the host (the video window above is the only call that got as far as the token)', blocked.length === blockedBefore1d, blocked)
-  check('the panel offers a button to Settings › Calls', (await val(`!!document.querySelector('[data-kb="kybernos-call-panel"] [data-act="open-settings"]')`)) === true)
+  check('the panel offers a button to Settings › Audio & Video Calls', (await val(`!!document.querySelector('[data-kb="kybernos-call-panel"] [data-act="open-settings"]')`)) === true)
   await shot('call-not-ready')
   await click('[data-act="open-settings"]')
   check('it opens the Calls page, and the panel is gone', (await poll(settingsShown, 12000)) === true && (await panel()) === null)
@@ -192,7 +192,7 @@ try {
   check('a Set up button leads to that provider\'s page', (await poll(() => val(`!!document.querySelector('[data-provider="livekit"]')`), 8000)) === true)
   await click('[data-act="tab-overview"]')
 
-  console.log('2. Settings › Calls › Overview')
+  console.log('2. Settings › Audio & Video Calls › Overview')
   const opened2 = await poll(() => val(`!!document.querySelector('[data-kb="kybernos-call-settings"]')`), 10000)
   check('the Calls page is open', opened2 === true)
   const iconsOf = () => val(`JSON.stringify(Array.from(document.querySelectorAll('[class*="navCell"]')).map((c) => [c.textContent.trim(), (c.querySelector('svg') || { dataset: {} }).dataset.kbIcon || null]).filter((x) => ['Calls', 'Workers', 'Kybernos Suite', 'Auto Routing'].includes(x[0])))`)
@@ -226,7 +226,7 @@ try {
   check('a preset fills the slots at once: no face, an Edge voice', live !== null && live !== undefined)
   check('and it shows as the active one', (await poll(() => val(`document.querySelector('[data-act="preset-live"]').getAttribute('aria-pressed') === 'true'`), 8000)) === true)
 
-  console.log('3. Settings › Calls › Providers')
+  console.log('3. Settings › Audio & Video Calls › Providers')
   await click('[data-act="tab-providers"]')
   await click('[data-act="slot-listen"]')
   await click('[data-act="prov-groq"]')
@@ -326,7 +326,7 @@ try {
   const expectSpeak = audioModels.providers.flatMap((g) => g.models.filter((m) => m.kind === 'speak' && !/voiceclone|voicedesign/i.test(m.id)).map((m) => g.provider + ':' + m.id))
   check('the Speak slot offers the voice models found in Models as the voices of the "models" engine', expectSpeak.length === 0 ? true : JSON.stringify(JSON.parse(speakModels).sort()) === JSON.stringify(expectSpeak.sort()), { speakModels, expectSpeak })
 
-  console.log('4. Settings › Calls › Health')
+  console.log('4. Settings › Audio & Video Calls › Health')
   await click('[data-act="tab-health"]')
   await poll(() => val(`!!document.querySelector('[data-act="run-health"]')`), 8000)
   await click('[data-act="run-health"]')

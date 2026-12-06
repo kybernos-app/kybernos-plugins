@@ -972,6 +972,21 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
 .kbsl-lrow:hover .kbsl-lacts,.kbsl-lrow:focus-within .kbsl-lacts,.kbsl-lrow.kbsl-flash .kbsl-lacts{opacity:1}
 @media (hover:none){.kbsl-lacts{opacity:1}}
 .kbsl-lrow-ask{background:color-mix(in srgb,var(--kb-danger) 10%,transparent)}
+/* Settings › Commands reads like the other pages of the Suite (owner, 2026-12-06: « le css est différent, ça prend beaucoup de place »): rows of one
+   compact height, a small tile, 13 px titles and 12 px lines, the command in the secondary ink instead of a large accent, the buttons of the toolbar at 30 px. */
+.kbsl-page .kbsl-list{border-radius:12px}
+.kbsl-page .kbsl-lrow{min-height:48px;gap:10px;padding:6px 8px 6px 12px}
+.kbsl-page .kbsl-lrow:first-child{border-radius:12px 12px 0 0}
+.kbsl-page .kbsl-lrow:last-child{border-radius:0 0 12px 12px}
+.kbsl-page .kbsl-lrow:only-child{border-radius:12px}
+.kbsl-page .kbsl-lrow .kbsl-tile.sm{width:28px;height:28px;border-radius:8px}
+.kbsl-page .kbsl-lmain{gap:1px}
+.kbsl-page .kbsl-ltitle{gap:8px;font-size:13px}
+.kbsl-page .kbsl-slug{font-size:12px;color:var(--kb-ink2)}
+.kbsl-page .kbsl-lmain .kbsl-desc{font-size:12px}
+.kbsl-page .kbsl-meta{min-width:84px;font-size:11.5px}
+.kbsl-page .kbsl-tabs .kbsl-btn.sm{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px}
+.kbsl-page .kbsl-search{height:30px;border-radius:8px}
 .kbsl-ask{flex:1;font-size:13.5px}
 .kbsl-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:44px 24px;text-align:center;color:var(--kb-ink2);font-size:13.5px;line-height:1.5}
 .kbsl-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--kb-muted)}
@@ -998,6 +1013,8 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
    la barre de titre, lui, se regle en bornant la hauteur (voir KbComposerDock),
    pas en montant le plan. */
 .kbsl-dock{position:absolute;left:8px;right:8px;top:0;transform:translateY(calc(-100% - 8px));z-index:7;display:flex;flex-direction:column;gap:10px}
+/* Too little room above (the composer of a new chat sits high on the page): the panel opens BELOW it instead, where the page has room. */
+.kbsl-dock.below{top:100%;transform:none}
 
 /* toast */
 .kbsl-toastwrap{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1150;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;background:var(--kb-toast);color:var(--kb-toast-ink);border-radius:14px;font-size:14px;box-shadow:var(--kb-elev)}
@@ -1458,6 +1475,11 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
         const max = React.useState(0)
         const hauteurUtile = max[0]
         const setHauteurUtile = max[1]
+        const sous = React.useState(false)
+        const dessous = sous[0]
+        const setDessous = sous[1]
+        const dec = React.useState(0)
+        const setDecalage = dec[1]
         React.useEffect(() => {
           // etat.valeur: last height set. etat.reduit: a correction has
           // already been applied for this panel. Without this lock, the next
@@ -1467,8 +1489,24 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
           const mesurer = (neuf) => {
             const el = document.querySelector('[data-composer-input]')
             if (el === null || el === undefined) return
-            // The window stops at the composer: that is the first bound.
-            let cible = Math.max(200, Math.round(el.getBoundingClientRect().top - 24))
+            // The window stops at the composer: that is the first bound. A new chat's composer sits high on the page: above it there is room for
+            // the header, the two create rows and the footer, and the list itself got one cut row (2026-12-06). When the room above is short and
+            // there is more below, the panel opens below the composer instead (`below`), bounded by the bottom of the window.
+            const box = el.getBoundingClientRect()
+            const dock = document.querySelector('.kbsl-dock')
+            // The dock hangs from a zero-height anchor at the TOP of the composer card: the card is the first ancestor with a height.
+            let carte = dock !== null && dock !== undefined ? dock.parentElement : null
+            while (carte !== null && carte.getBoundingClientRect().height < 2) carte = carte.parentElement
+            const anchor = carte !== null ? carte.getBoundingClientRect() : box
+            const base = dock !== null && dock !== undefined && dock.offsetParent !== null ? dock.offsetParent.getBoundingClientRect().top : anchor.top
+            setDecalage(Math.round(anchor.bottom - base + 8))
+            const dessusLibre = Math.round(box.top - 24)
+            const dessousLibre = Math.round(window.innerHeight - anchor.bottom - 24)
+            const enDessous = dessusLibre < 340 && dessousLibre > dessusLibre
+            setDessous(enDessous)
+            if (enDessous) { etat.valeur = Math.max(200, dessousLibre); diag.dockMax = etat.valeur; diag.dockBelow = true; setHauteurUtile(etat.valeur); return }
+            diag.dockBelow = false
+            let cible = Math.max(200, dessusLibre)
             // The application's title bar is painted ABOVE the
             // composer's overlay (imposed stacking context). We probe what
             // covers the top of our panel and remove exactly the
@@ -1501,9 +1539,11 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
           return () => { window.removeEventListener('resize', onResize); clearTimeout(t) }
         }, [ui.palette, pend === null])
         const style = hauteurUtile > 0 ? { '--kb-dock-max': String(hauteurUtile) + 'px' } : null
-        if (pal !== null) return h('div', { className: 'kbsl-scope kbsl-dock', style: style }, pal)
+        if (style !== null && dessous) style.top = String(dec[0]) + 'px'
+        const cls = 'kbsl-scope kbsl-dock' + (dessous ? ' below' : '')
+        if (pal !== null) return h('div', { className: cls, style: style }, pal)
         if (sheet === null) return null
-        return h('div', { className: 'kbsl-scope kbsl-dock', style: style }, sheet)
+        return h('div', { className: cls, style: style }, sheet)
       }
 
       // The rows the palette shows. A single definition, so that the
@@ -2231,9 +2271,9 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
             h('div', { className: 'kbsl-segtabs', role: 'group', 'aria-label': L({ fr: 'Type de commande', en: 'Kind of command' }) },
               tabBtn('slash', L({ fr: 'Commandes slash', en: 'Slash commands' }), nSlash),
               tabBtn('action', L({ fr: 'Actions de message', en: 'Message actions' }), nAction)),
-            h('label', { className: 'kbsl-search', style: { marginInlineStart: 'auto', flex: '1 1 150px', minWidth: '150px', maxWidth: '260px' } },
+            h('label', { className: 'kbsl-search', style: { marginInlineStart: 'auto', flex: '1 1 120px', minWidth: '120px', maxWidth: '240px' } },
               h(KbIcon, { name: 'search', size: 15, weight: 2 }),
-              h('input', { className: 'kbsl-searchin', type: 'search', value: q, placeholder: L({ fr: 'Rechercher une commande…', en: 'Search for a command…' }), 'aria-label': L({ fr: 'Rechercher une commande', en: 'Search for a command' }), onChange: (e) => setQ(e.target.value) })),
+              h('input', { className: 'kbsl-searchin', type: 'search', value: q, placeholder: L({ fr: 'Rechercher…', en: 'Search…' }), 'aria-label': L({ fr: 'Rechercher une commande', en: 'Search for a command' }), onChange: (e) => setQ(e.target.value) })),
             h('button', { type: 'button', className: 'kbsl-btn kbsl-outline sm', onClick: () => kbStartWithAI('') },
               h(KbIcon, { name: 'wand-sparkles', size: 15, weight: 2 }), L({ fr: 'Créer avec l’IA', en: 'Create with AI' })),
             h('button', { type: 'button', className: 'kbsl-btn kbsl-primary sm', onClick: () => kbOpenEditor('create', tab === 'action' ? 'action' : 'slash', null, {}) },
@@ -2264,7 +2304,7 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
         const form = runOf(e) === 'form'
         const n = (e.fields || []).length
         return h('div', { className: 'kbsl-lrow' + (ui.flashId === id ? ' kbsl-flash' : '') },
-          h('span', { className: 'kbsl-tile sm' }, h(KbIcon, { name: e.icon || 'terminal', size: 18 })),
+          h('span', { className: 'kbsl-tile sm' }, h(KbIcon, { name: e.icon || 'terminal', size: 15 })),
           // The row cuts its name and description with an ellipsis (the whole line at 390 px): the title is the way to read them.
           h('button', { type: 'button', className: 'kbsl-lmain', title: (e.kind === 'action' ? '' : '/' + nameOf(e) + ' · ') + title + (L(e.description) ? ' — ' + L(e.description) : ''), onClick: () => kbOpenEditor('edit', e.kind === 'action' ? 'action' : 'slash', e) },
             h('span', { className: 'kbsl-ltitle' },

@@ -260,8 +260,8 @@ export function createStore (deps = {}) {
     // Once a default setup is saved, it is what decides these: a write of them would be undone on the next read, so it is refused, not ignored.
     if (setupsSaved(saved) || touchesSetups) {
       const ruled = {}
-      if (kept.defaultVoice !== undefined) ruled.defaultVoice = 'set by the default setup (Settings › Calls)'
-      for (const slot of Object.keys(kept.use ?? {})) ruled['use.' + slot] = 'set by the default setup (Settings › Calls)'
+      if (kept.defaultVoice !== undefined) ruled.defaultVoice = 'set by the default setup (Settings › Audio & Video Calls)'
+      for (const slot of Object.keys(kept.use ?? {})) ruled['use.' + slot] = 'set by the default setup (Settings › Audio & Video Calls)'
       if (Object.keys(ruled).length > 0) return { ok: false, error: 'invalid settings', refused: ruled }
     }
     const next = compose(await readSettings(), kept)

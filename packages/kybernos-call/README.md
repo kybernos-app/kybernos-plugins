@@ -15,12 +15,12 @@ reach this bundle through one seam.
 - **Call / Video on a team member's card** (the crew view of `@local/kybernos`): that member, with its own voice. These two buttons
   call `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice })`; without this bundle the seam does not exist and
   the buttons are hidden.
-- **Each agent's own pages** (Settings › Calls used to hold these for everyone): its **Voice** page has the call language, the call mode and
+- **Each agent's own pages** (Settings › Audio & Video Calls used to hold these for everyone): its **Voice** page has the call language, the call mode and
   « Call me to test »; its **Face** page has the face provider, the Kybernos face quality, « Use for … » and « Test a video call ». The cards are
   built by the core `@local/kybernos` client and shared as `window.__KB_AGENT_CALLS__` (`Voice`, `Face`, `kabyVoice`, `test`): they are on the
   spokesperson's sheet, on a team role's « Calls and face » section and on Kaby's sheet (Kaby's own old cards stay as the fall-back when this
   bundle is absent). Each saves only that agent's values; a field the agent leaves out follows the app (below).
-- **Settings › Calls**, in three tabs and a "?" that explains each (setups since 2026-12-06, `call-setups.mjs`):
+- **Settings › Audio & Video Calls**, in three tabs and a "?" that explains each (setups since 2026-12-06, `call-setups.mjs`):
   - **Setups**: laid out like Settings › Kybernos Connect: three tiles (setups, the default one, linked agents), the list (search, filters
     All / Kybernos / Web / Phone / To set up; « Managed by Kybernos » first, then « Your setups ») and the selected setup's page. A setup is a
     whole call chain with a name: Listen, Think, Speak, Face (optional) and a Line of one or more transports. Its page shows the **channels**
@@ -36,8 +36,8 @@ reach this bundle through one seam.
     one click**. It checks the default setup.
   - **Options**: what holds for every setup: small sounds, when a call hangs up by itself, the wait for the Kybernos face, the audio
     models found in Models (« Check these models ») and the cloned voices (ElevenLabs: key, model, the upload switch, the clones).
-- **One place to set things up: Settings › Calls.** There is no pop-up wizard. When a call cannot start for want of a key or a setting,
-  the panel says so and has an "Open Settings › Calls" button; the arrow beside the phone at the top right of a chat (« Call settings… ») goes to
+- **One place to set things up: Settings › Audio & Video Calls.** There is no pop-up wizard. When a call cannot start for want of a key or a setting,
+  the panel says so and has an "Open Settings › Audio & Video Calls" button; the arrow beside the phone at the top right of a chat (« Call settings… ») goes to
   the same page, on its Setups tab. The face is optional: without one a video call is a voice call, and the « Call in the app » channel
   says so.
 
@@ -45,7 +45,7 @@ reach this bundle through one seam.
 
 Per agent: its Voice page › **Call mode** (the app default is the full agent since 2026-12-06). **By stages** (everything above) is the chain: LiveKit, a listening worker, the session's own model, the app's voice engine, an optional LiveAvatar face. **Full agent** is the other way (its prompt for each call is built here from the role's or Kaby's instructions and sent in the `start` event; the Kybernos tools and the speech agent's own appointment tool are **not** handled, see the contract): ONE speech agent (Cartesia) listens, thinks and speaks by itself, like on the phone line. The page talks to it directly over a websocket (`client.js`: microphone as 16 kHz PCM through an AudioWorklet, the agent's voice played as it arrives, a barge-in clears the queue). It needs no LiveKit, no worker and no Groq key, and no key at all: the host asks the **Kybernos server** for a short session `{ url, token }` through the `kybernos.cloud` seam (`call-agent.mjs`; `POST /v1/calls/agent-sessions`), so the person must be signed in, and the speech service's key never reaches the app or the page. The contract, the refusals and the socket are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md). The server route does not exist yet (the app side is tested against stand-ins), so the mode only works once a server offers it; until then picking it says « This Kybernos server does not offer the full agent yet ».
 
-A **face** for that mode, built 2026-12-06 (against stand-ins: no real card has run it): **Kybernos face** (Settings › Calls › Providers › Face). On a video call, the page opens a websocket to Kybernos's own face service (FlashHead on a rented card; its address and a short token come from the Kybernos server through the same seam: `face-session`), sends it the portrait (`open({ portrait })`, the spokesperson's Identity, resized to 512 × 512 in the page) and the agent's voice, and plays what comes back (voice and pictures together, so the lips and the sound stay aligned). The card takes minutes to start cold, so it is woken at the click on the call button (`face-wake`; `window.__KB_CALL__.wakeFace()` for a page that shows a face before any call); the call begins as voice only (« The face is starting… »), the face joins when it is ready, and after the wait of Settings (25 s by default) or if it is busy, refused or lost the call goes on as voice only with a sentence. Quality: **Smooth** (default, the small card) or **High quality** (the big card, only when Settings says so). The contract, the socket and the states are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md); the server routes do not exist yet. Another bundle can still register its own face with `window.__KB_CALL__.registerFaceStage({ id, start })`: it is started on a video call when the Kybernos face is not the chosen one.
+A **face** for that mode, built 2026-12-06 (against stand-ins: no real card has run it): **Kybernos face** (Settings › Audio & Video Calls › Providers › Face). On a video call, the page opens a websocket to Kybernos's own face service (FlashHead on a rented card; its address and a short token come from the Kybernos server through the same seam: `face-session`), sends it the portrait (`open({ portrait })`, the spokesperson's Identity, resized to 512 × 512 in the page) and the agent's voice, and plays what comes back (voice and pictures together, so the lips and the sound stay aligned). The card takes minutes to start cold, so it is woken at the click on the call button (`face-wake`; `window.__KB_CALL__.wakeFace()` for a page that shows a face before any call); the call begins as voice only (« The face is starting… »), the face joins when it is ready, and after the wait of Settings (25 s by default) or if it is busy, refused or lost the call goes on as voice only with a sentence. Quality: **Smooth** (default, the small card) or **High quality** (the big card, only when Settings says so). The contract, the socket and the states are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md); the server routes do not exist yet. Another bundle can still register its own face with `window.__KB_CALL__.registerFaceStage({ id, start })`: it is started on a video call when the Kybernos face is not the chosen one.
 
 The microphone is now asked for **first**, in both ways, before a room, a worker or a session is asked for: a blocked, missing or busy one is a sentence in the panel (« The microphone is blocked. Allow it in the browser… ») with « Try again ». A LiveKit line that does not answer is « The LiveKit line is not answering… », not « HTTP 0 ».
 
@@ -69,11 +69,11 @@ once if it stops working.
 
 ## First call
 
-1. Click the phone in the chat header (open « Show chat tools » first if the header is folded; the arrow beside it is for the video call and the call settings). On a machine with nothing set up the panel says so and opens Settings › Calls: the Overview lists what is missing, each with a "Set up" button.
-   By hand, the same things are in Settings › Calls › Providers: the LiveKit address, key and secret (a free LiveKit Cloud project is
+1. Click the phone in the chat header (open « Show chat tools » first if the header is folded; the arrow beside it is for the video call and the call settings). On a machine with nothing set up the panel says so and opens Settings › Audio & Video Calls: the Overview lists what is missing, each with a "Set up" button.
+   By hand, the same things are in Settings › Audio & Video Calls › Providers: the LiveKit address, key and secret (a free LiveKit Cloud project is
    enough), and the Groq key (listening). Each has a **Test** button. Keys are written to `kybernos/livekit.env` (private file) and are
    never shown again.
-2. The worker's Python environment, once: Settings › Calls › Health › **Install in one click** (it runs `uv venv` and `uv pip install -r
+2. The worker's Python environment, once: Settings › Audio & Video Calls › Health › **Install in one click** (it runs `uv venv` and `uv pip install -r
    agent/requirements.txt` for you, under `$DSH_HOME/kybernos/appel-venv`; with no `uv` it uses a Python 3.10+, and with neither it says what to
    install). The host starts the worker itself at the first call.
 3. Click Call. Allow the microphone. Speak. With several microphones (a laptop and a headset) the panel lets you switch to the right one during the call. If the worker could not start, the panel says why (for instance a missing worker environment) instead of staying silent.
@@ -81,7 +81,7 @@ once if it stops working.
 When the host half does not answer, the panel tells the two cases apart. A refused connection (DSH restarting), a 500, a page that is
 not JSON or `ok:false` say "Cannot reach the call service — try again" with a **Try again** button that re-runs the same call; only a
 404 (the routes are not mounted: DSH was not restarted after an update) says "Calls are not loaded yet: restart DSH once". The
-panel of a call that never started closes with "Close", not "Hang up". Settings › Calls saves say the same instead of "refused".
+panel of a call that never started closes with "Close", not "Hang up". Settings › Audio & Video Calls saves say the same instead of "refused".
 
 A face (a `video` call) needs the LiveAvatar provider chosen, with its key and avatar id (Providers › Face); without them, or with "No face", the call stays voice only. A member's own voice
 needs nothing: it is the one chosen on its card. A voice made from a recording needs an ElevenLabs key and the switch on its provider page.
@@ -136,7 +136,7 @@ needs nothing: it is the one chosen on its card. A voice made from a recording n
    language), the app's engine behind it. This happens only if the switch in Essentials is on AND an ElevenLabs key is set: the
    recording leaves the machine, and the settings say so. Without them the member keeps the default voice and the panel says why.
    Deleting the clone (Service tab) removes it at the provider; the original recording stays here.
-7. A call hangs up by itself after the silence or the maximum length of Settings › Calls (the worker deletes the room).
+7. A call hangs up by itself after the silence or the maximum length of Settings › Audio & Video Calls (the worker deletes the room).
 
 ## Routes (all under `/kybernos-call/`)
 
@@ -193,7 +193,7 @@ The providers, the keys, the health, the limits and the price stay for the whole
   `LIVEAVATAR_AVATAR_ID`, `LIVEAVATAR_SANDBOX`, `ELEVENLABS_API_KEY`. Any other line (the worker's `KYBER_*` options, comments) is left
   untouched when the page changes a key.
 - `kybernos/kybernos-call/settings.json` and `clones.json` (chmod 600): the settings (which provider fills a slot, each provider's own settings, the voice, the language, the limits); the clones (a recording id → a provider voice id; no key).
-- `kybernos/kybernos-call/usage.json` (chmod 600): how many calls were started each day (local date) and with which setup, counts only, 30 days kept; the strip under the title of Settings › Calls draws it.
+- `kybernos/kybernos-call/usage.json` (chmod 600): how many calls were started each day (local date) and with which setup, counts only, 30 days kept; the strip under the title of Settings › Audio & Video Calls draws it.
 - `kybernos/logs/engine-install.log` and `.json`: the call engine's install, and how it is going.
 - `kybernos/logs/appel-agent.log` and `appel-agent.json`: the worker's log and its per-call marks.
 - `kybernos/appel-venv/`: the worker's Python environment.
@@ -243,20 +243,20 @@ button is clicked.
   the first Python that can import it (`packages/kybernos-plugin/tts-python.mjs`: the PATH's `python3`, then `/usr/bin/python3` and the Homebrew ones). Before
   that, DSH started with Homebrew's `python3` reported Piper as ready and then failed, and Edge and Supertonic as absent although they were installed.
 - Voice quality is the engine's: `say` is robotic (flat intonation); Piper (local, ~1 s a sentence), Supertonic (local) and Edge (online, the text goes to
-  Microsoft) are neural. Settings › Calls › Voice marks the online engines and has a Listen button to compare them.
+  Microsoft) are neural. Settings › Audio & Video Calls › Voice marks the online engines and has a Listen button to compare them.
 
 ## Tests
 
 `node packages/kybernos-call/test-*.mjs`: `test-host` (the token, the dispatch, the settings a call uses), `test-store` (settings, secrets,
 clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-agents` (what one agent sets: the store, the status, the face quality, the speech agent's language), `test-routes`, `test-speech-feed`,
 `test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, LiveAvatar, the health check), `test-setups` (setups: the model, the channels worked out from the blocks, the store and the migration of the settings from before, the Calls page and its block picker), `test-engine` (the one-click install, with a fake shell),
-`test-agent-tool` (the `ask_agent` client tool: a request run as a turn of the call's session, the answer, caps, timeouts), `test-persona` (who the full agent is on a call: its system prompt and first sentence from the role's or Kaby's instructions, capped, nothing secret), `test-agent` (the full-agent session asked of a fake Kybernos server through a stand-in of the cloud seam, and a real websocket to a fake agent), `test-client-agent` (the page's full-agent call, the microphone refusals, the face hook), `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
+`test-agent-tool` (the `ask_agent` client tool: a request run as a turn of the call's session, the answer, caps, timeouts), `test-persona` (who the full agent is on a call: its system prompt and first sentence from the role's or Kaby's instructions, capped, nothing secret), `test-agent` (the full-agent session asked of a fake Kybernos server through a stand-in of the cloud seam, and a real websocket to a fake agent), `test-client-agent` (the page's full-agent call, the microphone refusals, the face hook), `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Audio & Video Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
 process, Unix only), `test-anam-avatar` (the Anam adapter against a fake API, and which face a call may get), `test-agent-meta` (the worker's Python
 tests through `python3`: `call_meta`, `call_voice`, `call_stt`, `call_face`, and the LiveKit-facing worker whose tests
 are skipped without the worker's venv; run `<venv>/bin/python agent/test_call_agent.py` to run them). None needs DSH, a browser or the
 network. In `@local/kybernos`, `test-call-seam.mjs` checks the member card's side.
 
 On a real DSH (a sandbox: `scripts/sandbox/setup.sh` then `start.sh`, then `source scripts/sandbox/env.sh`):
-`scripts/check-call-live.mjs` (the panel), `check-call-ui-live.mjs` (the header buttons, where they sit, and Settings › Calls), `check-call-team-live.mjs`
+`scripts/check-call-live.mjs` (the panel), `check-call-ui-live.mjs` (the header buttons, where they sit, and Settings › Audio & Video Calls), `check-call-team-live.mjs`
 (a team's member cards), `check-call-brain-live.mjs` (the session's events reach the call), `check-call-voice-live.mjs` (the worker asks the
 app's real voice engine), `check-call-engine-live.mjs` (the one-click install, for real: start the sandbox with `UV_CACHE_DIR` and `UV_PYTHON_INSTALL_DIR` pointing at the real ones to keep it to seconds). A real call needs a microphone: run it on the sandbox, never on your own GUI while it holds a conversation.

@@ -42,18 +42,19 @@ for (const gone of ["callLocal('/memory", 'memoAct', "t('memoTitle')", 'setMemoR
   assert.equal(clientSource.includes(gone), false, 'removed with the account pages of Settings, must not come back: ' + gone)
 }
 sok('les anciennes pages du compte ne reviennent pas : ni leurs sections, ni la memoire, ni les lectures legal/referral directes, ni le profil local')
-// The bundle's Settings sections: « Kybernos » (what stays on THIS computer: the custom instructions through the host's two routes, the re-import of the
-// active server's models, the send of the DSH chats; nothing of the account), and the account's two pages.
-assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 3, 'trois sections de Reglages : Kybernos, My account, Referral')
-for (const id of ['kybernos-local', 'kybernos-my-account', 'kybernos-referral']) assert.ok(clientSource.includes("id: '" + id + "'"), 'la section ' + id + ' (cle de nav connue du plugin de base)')
+// The bundle's Settings sections: the account's two pages. « Kybernos » (what stayed on this computer) is gone (2026-12-06): the instructions are on Kaby's
+// Instructions page, the models of the plan and the send of the chats are rows of My account.
+assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 2, 'deux sections de Reglages : My account, Referral')
+assert.ok(!clientSource.includes("id: 'kybernos-local'"), 'plus de section Kybernos')
+for (const id of ['kybernos-my-account', 'kybernos-referral']) assert.ok(clientSource.includes("id: '" + id + "'"), 'la section ' + id + ' (cle de nav connue du plugin de base)')
 // The account pages read the host's own routes and nothing else of the account; the code is the one write.
 for (const needle of ["useAccountRead('/account')", "useAccountRead('/account/referral')", "callLocal('/account/redeem', 'POST', { code })"]) {
   assert.ok(clientSource.includes(needle), 'cablage des pages du compte manquant: ' + needle)
 }
 for (const needle of ["callLocal('/instructions', 'GET')", "callLocal('/instructions/save', 'POST', { text: text })", "run('models', '/models/sync')", "run('chats', '/chats/push')"]) {
-  assert.ok(clientSource.includes(needle), 'cablage de la section Kybernos manquant: ' + needle)
+  assert.ok(clientSource.includes(needle), 'cablage des instructions, des modeles et des chats manquant: ' + needle)
 }
-sok('section Kybernos : instructions (lecture + enregistrement par la route hote), reimport des modeles, envoi des chats DSH')
+sok('instructions (lecture + enregistrement par la route hote), reimport des modeles, envoi des chats DSH')
 
 // Dictionnaires : toute clé littérale `t('…')` doit exister en fr ET en en.
 const frStart = clientSource.indexOf('      fr: {')
@@ -433,12 +434,12 @@ assert.ok(inserted[0].textContent.includes('.kbc-scrim'), 'le CSS de la carte do
 assert.ok(inserted[0].textContent.includes('.kbf-root'), 'le CSS de la rangee d identite doit etre injecte')
 ok('CSS injecte via styles.insert')
 
-// Our Settings sections: « Kybernos » (what stays on this computer), then the account's two pages.
+// Our Settings sections: the account's two pages.
 const settingsSections = registrations.filter((r) => r.options.name === 'settings.section')
-assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-local', 'kybernos-my-account', 'kybernos-referral'], 'this bundle registers three Settings sections')
-assert.deepEqual(settingsSections.map((r) => r.options.label), ['Kybernos', 'My account', 'Referral'])
-assert.deepEqual(settingsSections.map((r) => r.options.order), [11, 12, 13])
-ok('trois sections Settings : Kybernos (ce qui reste sur cet ordinateur), My account, Referral')
+assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-my-account', 'kybernos-referral'], 'this bundle registers two Settings sections')
+assert.deepEqual(settingsSections.map((r) => r.options.label), ['My account', 'Referral'])
+assert.deepEqual(settingsSections.map((r) => r.options.order), [12, 13])
+ok('deux sections Settings : My account, Referral')
 
 // ── Rendu réel du composant (React) ─────────────────────────────────────────
 // L'état de connexion vient d'un effet fetch : au premier rendu la rangée est
@@ -650,99 +651,71 @@ racine2.unmount()
 ok('carte : l espace personnel n a plus de jauge de quota (lu a l hote, mais jamais dessine) ; l equipe garde son compteur (voir la carte du plan par role)')
 
 
-// ── The « Kybernos » section of Settings, rendered for real ─────────────────────────────────────────────────────────────────────────
-// Signed out: the instructions are there (read and saved through the host's own file routes, no server involved), the two actions that need a server say so and
-// are disabled. Signed in: the models line says what the last import did, the chats line what the last send did, and the buttons run their routes.
+// ── What Settings › Kybernos held for the account, now rows of My account (2026-12-06) ────────────────────────────────────────────
+// The models of the plan (count, last import, Re-import) under the plan, and « Send Kybernos chats » (asked first) in Your data: the same host routes.
 {
-  const Section = settingsSections[0].component
+  const MyAccount = settingsSections[0].component
+  const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
+  const find = (n, pred) => {
+    if (n.nodeType === 1 && pred(n)) return n
+    for (const c of (n.childNodes || [])) { const r = find(c, pred); if (r !== null) return r }
+    return null
+  }
+  const byKb = (name) => (n) => n.attributes !== undefined && n.attributes['data-kb'] === name
   const calls = []
   let cloud = { ok: true, connected: false }
-  let instructions = { ok: true, present: true, text: 'Be direct.', file: '/home/dev/.dsh/AGENTS.md' }
+  const account = { ok: true, connected: true, profile: { email: 'ada@example.test', name: 'Ada', plan: 'free', mfa: false, has_password: true }, plan: { workspace_id: 'w', key: 'free', label: 'Free', usage: null }, devices: null }
   const answer = (url, init) => {
     const path = new URL(url, 'http://localhost').pathname.replace(/^.*\/kybernos-cloud/, '')
     const method = init && init.method ? init.method : 'GET'
-    calls.push(method + ' ' + path + (init && init.body ? ' ' + init.body : ''))
+    calls.push(method + ' ' + path)
     if (path === '/status') return cloud
-    if (path === '/instructions') return instructions
-    if (path === '/instructions/save') return { ok: true, present: true, changed: true, file: instructions.file }
+    if (path === '/account') return account
+    if (path === '/legal') return { ok: true, terms: null, privacy: null }
     if (path === '/models/sync') return { ok: true, models: { count: 7, plan: 'free', settings: true } }
     if (path === '/chats/push') return { ok: true, scanned: 3, pushed: 3 }
     return { ok: false, error: 'inconnu' }
   }
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, init) => ({ ok: true, status: 200, json: async () => answer(String(url), init) })
-  const root = element(doc)
-  const r = ReactClient.createRoot(root)
-  await act(async () => { r.render(createElement(Section, null)); await new Promise((res) => setTimeout(res, 30)) })
-  let html = htmlDe(root)
-  assert.ok(html.includes('data-kb="ky-section"') && html.includes('data-kb="ky-instructions"') && html.includes('data-kb="ky-models"') && html.includes('data-kb="ky-advanced"') && !html.includes('data-kb="ky-chats"'), 'the instructions, the models and a folded Advanced')
-  // ux: the sentence no longer shows the file's path (a person reads "Kept on this computer"); the path is the tooltip of that line.
-  assert.ok(html.includes('Kept on this computer: every agent reads them, in new chats.') && !/Kept on this computer, in /.test(html) && html.includes('title="/home/dev/.dsh/AGENTS.md"'), 'la page dit ou sont gardees les instructions : sur cet ordinateur, le chemin en infobulle')
-  assert.ok(html.includes('data-kb="ky-signed-out"'), 'deconnecte : les actions qui demandent un serveur le disent')
   const tag = (h, k) => { const i = h.indexOf('data-kb="' + k + '"'); return i < 0 ? '' : h.slice(h.lastIndexOf('<', i), h.indexOf('>', i)) }
-  // N-07: the two developer actions (re-import the models, send the DSH chats) are not on the page a newcomer reads: they sit under a folded « Advanced ».
-  assert.ok(/aria-expanded="false"/.test(tag(html, 'ky-adv-toggle')) && html.includes('>Advanced<'), 'the server actions are behind a folded Advanced')
-  assert.ok(!html.includes('data-kb="ky-models-run"') && !html.includes('data-kb="ky-chats-run"') && !html.includes('Send Kybernos chats') && !html.includes('Re-import') && !html.includes('Import models'), 'folded: neither Re-import nor Send Kybernos chats is on screen')
-  assert.ok(html.includes('The list updates by itself when your plan or your server changes.'), 'the models update by themselves, and the page says so')
-  assert.equal(html.includes('Re-reads the active server'), false, 'the button\'s sentence is not on the page as it opens')
-  assert.equal(html.includes('kybernos-account') || html.includes('Referral') || html.includes('Security'), false, 'rien du compte dans la section')
-  assert.ok(calls.includes('GET /instructions') && !calls.some((c) => c.startsWith('POST /models/sync') || c.startsWith('POST /chats/push')), 'rien n est envoye a la lecture')
-  // The page's description: no Suite → under the title (the fallback, as it always was); with the Suite's Help it moves into the « ? » card (`lead`) and is not drawn under the title.
-  assert.ok(html.includes('class="kb8-sub">What Kybernos keeps on this computer.<'), 'no Suite: the description stays under the title')
+  // The local half reads « signed out » (the host lost its session): the two buttons are there, disabled.
+  let root = element(doc)
+  let r = ReactClient.createRoot(root)
+  await act(async () => { r.render(createElement(MyAccount, null)); await new Promise((res) => setTimeout(res, 40)) })
+  let html = htmlDe(root)
+  assert.ok(html.includes('data-kb="acc-models"') && html.includes('No models imported') && html.includes('The list updates by itself when your plan or your server changes.'), 'the models row under the plan')
+  assert.ok(html.includes('data-kb="ky-chats"') && html.includes('Nothing is sent until you confirm.') && html.includes('Send Kybernos chats'), 'the chats row in Your data, with what is sent')
+  assert.ok(/disabled/.test(tag(html, 'ky-models-run')) && /disabled/.test(tag(html, 'ky-chats-run')), 'no local session: both buttons are disabled')
+  assert.ok(!calls.some((c) => c.startsWith('POST /models/sync') || c.startsWith('POST /chats/push')), 'nothing is sent at the read')
   r.unmount()
-  {
-    const asked = []
-    globalThis.window.__KB_HELP__ = { version: 1, ...fakeHelp({ createElement }, (props) => { asked.push(props); return createElement('span', { 'data-fake-help': props.id }) }) }
-    const rootHelp = element(doc)
-    const rHelp = ReactClient.createRoot(rootHelp)
-    await act(async () => { rHelp.render(createElement(Section, null)); await new Promise((res) => setTimeout(res, 30)) })
-    const htmlHelp = htmlDe(rootHelp)
-    const last = asked[asked.length - 1]
-    assert.ok(last !== undefined && last.id === 'kybernos-cloud' && last.page === 'kybernos' && last.lead === 'What Kybernos keeps on this computer.' && last.title === 'Kybernos', 'with the Suite: the page hands its description to the « ? » card as `lead`, and its title as `title`')
-    assert.ok(htmlHelp.includes('data-fake-help="kybernos-cloud"') && !htmlHelp.includes('What Kybernos keeps on this computer.') && !htmlHelp.includes('kb8-sub'), 'with the Suite: the description is no longer drawn under the title')
-    assert.ok(/class="kbhp-title"[^>]*>Kybernos<\/\w+><\w+ data-fake-help="kybernos-cloud">/.test(htmlHelp), 'with the Suite: the title and its « ? » are one head (the Suite\'s Title), the button right after the text: ' + htmlHelp.slice(htmlHelp.indexOf('kbl-head'), htmlHelp.indexOf('kbl-head') + 300))
-    rHelp.unmount()
-    delete globalThis.window.__KB_HELP__
-  }
-  // Unfolded (the page can start open): the two actions, their sentences, and disabled while signed out.
-  const rootAdv = element(doc)
-  const rAdv = ReactClient.createRoot(rootAdv)
-  await act(async () => { rAdv.render(createElement(Section, { advanced: true })); await new Promise((res) => setTimeout(res, 30)) })
-  const htmlAdv = htmlDe(rootAdv)
-  assert.ok(/aria-expanded="true"/.test(tag(htmlAdv, 'ky-adv-toggle')), 'unfolded: the toggle says so')
-  assert.ok(/disabled/.test(tag(htmlAdv, 'ky-models-run')) && /disabled/.test(tag(htmlAdv, 'ky-chats-run')), 'signed out: the server buttons are disabled')
-  assert.ok(htmlAdv.includes('Re-reads the active server') && htmlAdv.includes('Import models'), 'unfolded: the models button and what it does')
-  assert.ok(htmlAdv.includes('Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so they appear in the “DSH conversations” list of the web app. Nothing is sent until you confirm.'), 'unfolded: one sentence says what is sent, why, and that nothing goes without a yes')
-  assert.ok(htmlAdv.includes('Send Kybernos chats') && !htmlAdv.includes('data-kb="ky-chats-confirm"'), 'unfolded: the button is there, the confirmation is not open')
-  rAdv.unmount()
-
-  // Signed in: what the last import and the last send did.
-  cloud = { ok: true, connected: true, state: { user: { email: 'dev@example.test' }, models: { count: 5, plan: 'free', settings: true, imported_at: '2026-10-14T10:00:00Z' }, chats_last_push: { ok: true, pushed: 2, at: '2026-10-14T11:00:00Z' } } }
+  // Signed in: what the last import and the last send did; Re-import runs its route; Send asks first, Cancel sends nothing, Yes sends.
+  cloud = { ok: true, connected: true, state: { models: { count: 5, plan: 'free', settings: true, imported_at: '2026-10-14T10:00:00Z' }, chats_last_push: { ok: true, pushed: 2, at: '2026-10-14T11:00:00Z' } } }
   calls.length = 0
-  const root2 = element(doc)
-  const r2 = ReactClient.createRoot(root2)
-  await act(async () => { r2.render(createElement(Section, { advanced: true })); await new Promise((res) => setTimeout(res, 30)) })
-  html = htmlDe(root2)
-  assert.equal(html.includes('data-kb="ky-signed-out"'), false, 'connecte : aucune note de connexion')
-  assert.ok(html.includes('5 models · plan free'), 'le nombre de modeles et la formule du dernier import')
-  assert.ok(html.includes('Last send · 2'), 'le dernier envoi des chats')
-  assert.ok(html.includes('Re-import'), 'avec des modeles, le bouton dit Re-import')
+  root = element(doc)
+  r = ReactClient.createRoot(root)
+  await act(async () => { r.render(createElement(MyAccount, null)); await new Promise((res) => setTimeout(res, 40)) })
+  html = htmlDe(root)
+  assert.ok(html.includes('5 models · plan free') && html.includes('Last send · 2') && html.includes('Re-import'), 'the last import and the last send')
   assert.ok(!/disabled/.test(tag(html, 'ky-models-run')) && !/disabled/.test(tag(html, 'ky-chats-run')), 'signed in: both buttons are active')
-  r2.unmount()
-  // Folded, signed in: the models line is still the page's, and neither action is.
-  const root3 = element(doc)
-  const r3 = ReactClient.createRoot(root3)
-  await act(async () => { r3.render(createElement(Section, null)); await new Promise((res) => setTimeout(res, 30)) })
-  html = htmlDe(root3)
-  assert.ok(html.includes('5 models · plan free') && !html.includes('Last send') && !html.includes('data-kb="ky-chats-run"') && !html.includes('Re-import'), 'folded: the models line stays, no action')
-  r3.unmount()
+  await act(async () => { propsOf(find(root, byKb('ky-models-run'))).onClick({}); await new Promise((res) => setTimeout(res, 40)) })
+  assert.ok(calls.includes('POST /models/sync'), 'Re-import runs the host route')
+  await act(async () => { propsOf(find(root, byKb('ky-chats-run'))).onClick({}); await new Promise((res) => setTimeout(res, 20)) })
+  assert.ok(find(root, byKb('ky-chats-confirm')) !== null && !calls.includes('POST /chats/push'), 'Send asks first')
+  await act(async () => { propsOf(find(root, byKb('ky-chats-no'))).onClick({}); await new Promise((res) => setTimeout(res, 20)) })
+  assert.ok(find(root, byKb('ky-chats-confirm')) === null && !calls.includes('POST /chats/push'), 'Cancel sends nothing')
+  await act(async () => { propsOf(find(root, byKb('ky-chats-run'))).onClick({}); await new Promise((res) => setTimeout(res, 20)) })
+  await act(async () => { propsOf(find(root, byKb('ky-chats-yes'))).onClick({}); await new Promise((res) => setTimeout(res, 40)) })
+  assert.ok(calls.includes('POST /chats/push'), 'Yes sends')
+  r.unmount()
   globalThis.fetch = realFetch
 }
-ok('section Kybernos : instructions lues sur l hote, deconnecte (actions serveur desactivees et dites) puis connecte (dernier import, dernier envoi)')
+ok('Mon compte : les modeles de la formule (Reimporter) et l envoi des chats Kybernos (demande d abord), repris de l ancienne page Kybernos')
 
 // Kaby's suggested section of the custom instructions (the ledger of the core plugin): a dashed block under the instructions, Add / Edit / Discard, nothing saved before a click.
 {
-  const Section = settingsSections[0].component
+  const Panel = globalThis.window.__KB_KY_INSTR__.panel()
+  const Section = () => createElement(Panel, { inline: true })
   const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
   const find = (n, pred) => {
     if (n.nodeType === 1 && pred(n)) return n
@@ -811,10 +784,8 @@ ok('section Kybernos : instructions lues sur l hote, deconnecte (actions serveur
 }
 ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (a la suite, sous un titre et la date, par le Save ordinaire) / Modifier / Ecarter, rien de sauve avant un clic')
 
-// The person's instructions live on Kaby's Instructions page (2026-12-06): the cloud bundle lends the panel (`window.__KB_KY_INSTR__`), Settings › Kybernos only points there
-// when Kaby's sheet exists (`window.__KB_OPEN__.kaby`) and keeps the editors itself where it does not. One storage: the same routes either way.
+// The person's instructions live on Kaby's Instructions page (2026-12-06): the cloud bundle lends the panel (`window.__KB_KY_INSTR__`). One storage: the same routes.
 {
-  const Section = settingsSections[0].component
   const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
   const find = (n, pred) => {
     if (n.nodeType === 1 && pred(n)) return n
@@ -842,21 +813,6 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
   const seam = win.__KB_KY_INSTR__
   assert.ok(seam !== undefined && seam.v === 1 && typeof seam.panel === 'function' && typeof seam.read === 'function', 'the plugin lends the panel and a read of the text to Kaby\'s sheet')
   assert.equal(await seam.read(), 'Be direct. Short sentences.', 'read() gives the text of the instructions file')
-  // Kaby's sheet exists: Settings points there and draws none of the editors.
-  const opened = []
-  win.__KB_OPEN__ = { kaby: (id) => { opened.push(id) } }
-  {
-    const root = element(doc)
-    const r = ReactClient.createRoot(root)
-    await act(async () => { r.render(createElement(Section, null)); await new Promise((res) => setTimeout(res, 40)) })
-    const html = htmlDe(root)
-    assert.ok(html.includes('data-kb="ky-moved"') && html.includes('Open Kaby › Instructions'), 'Settings › Kybernos points to Kaby › Instructions')
-    for (const k of ['ky-guidance', 'ky-instr-field', 'ky-instructions', 'ky-instr-suggested']) assert.equal(html.includes('data-kb="' + k + '"'), false, k + ' is not drawn twice')
-    assert.ok(html.includes('data-kb="ky-models"'), 'the rest of the page stays')
-    await act(async () => { propsOf(find(root, byKb('ky-moved-open'))).onClick({ preventDefault () {} }); await new Promise((res) => setTimeout(res, 10)) })
-    assert.deepEqual(opened, ['instructions'], 'the button opens Kaby\'s Instructions page')
-    r.unmount()
-  }
   // The panel Kaby's page draws: banner, the field (600), the custom instructions (2000, shared badge), the dashed suggestion with its two main actions.
   {
     const Panel = seam.panel()
@@ -881,17 +837,16 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
     win.dispatchEvent = realDispatch
     r.unmount()
   }
-  delete win.__KB_OPEN__
   globalThis.fetch = realFetch
 }
-ok('instructions de la personne : le panneau prete a la page Instructions de Kaby (bandeau, ton metier 600, instructions 2000 partagees, suggestion), Reglages › Kybernos y renvoie sans doublon, repli en ligne sans la feuille de Kaby')
+ok('instructions de la personne : le panneau prete a la page Instructions de Kaby (bandeau, ton metier 600, instructions 2000 partagees, suggestion)')
 
 // ── Settings › « My account » and « Referral », rendered for real ────────────────────────────────────────────────────────────────
 // Both read the host's own routes; what commits the account leaves for the web through the console link. The words and the controls follow the answers: nothing is
 // stated that the server did not say, nothing is promised that it may refuse.
 {
-  const MyAccount = settingsSections[1].component
-  const Referral = settingsSections[2].component
+  const MyAccount = settingsSections[0].component
+  const Referral = settingsSections[1].component
   const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
   const find = (n, pred) => {
     if (n.nodeType === 1 && pred(n)) return n

@@ -121,7 +121,7 @@ try {
   console.log('2. a click on a member says calls are not ready when nothing is set up (real host: no keys in the sandbox)')
   await val(`(() => { document.querySelector('[aria-label^="Voice call with"]').click() })()`)
   const notReady = await poll(async () => { const t = await panel(); return typeof t === 'string' && /not ready yet/.test(t) ? t : null }, 15000)
-  check('the call panel says calls are not ready, with a way to Settings › Calls (no pop-up)', typeof notReady === 'string' && /Open Settings › Calls/.test(notReady), notReady)
+  check('the call panel says calls are not ready, with a way to Settings › Audio & Video Calls (no pop-up)', typeof notReady === 'string' && /Open Settings › Audio & Video Calls/.test(notReady), notReady)
   await shot('team-call-opened')
   await val(`(() => { const b = document.querySelector('[data-kb="kybernos-call-panel"] [data-act="hangup"]'); if (b) b.click() })()`)
   await poll(async () => (await panel()) === null, 5000)

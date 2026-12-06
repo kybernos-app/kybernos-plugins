@@ -663,9 +663,6 @@ window.__ModuleLoader__.load({
         oaDenied: 'Refusé : rien n’a été envoyé.',
         oaLate: 'Déjà répondu, ou expiré.',
         oaFailed: 'Rien n’a été envoyé ({code}).',
-        kyNav: 'Kybernos',
-        kyTitle: 'Kybernos',
-        kySub: 'Ce que Kybernos garde sur cet ordinateur.',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'Mon compte',
         myaLead: 'Ton compte Kybernos : formule, connexion, appareils et données. Ce qui engage le compte se change sur le web.',
@@ -794,17 +791,12 @@ window.__ModuleLoader__.load({
         kyShared: 'Partagées avec tous les agents',
         kySugAddMine: 'Ajouter à mes instructions personnalisées',
         kySugNotNow: 'Pas maintenant',
-        kyMovedBanner: 'Ton métier et tes instructions personnalisées ont déménagé ici depuis Réglages › Kybernos.',
-        kyMovedBannerNote: 'Ce sont les mêmes réglages, maintenant sur la page de l’agent que chaque nouvelle conversation ouvre. Réglages › Kybernos ouvre cette page.',
-        kyMovedTitle: 'Tes instructions',
-        kyMovedNote: 'Ton métier, tes instructions personnalisées et les suggestions de Kaby sont sur la page Instructions de Kaby.',
-        kyMovedOpen: 'Ouvrir Kaby › Instructions',
+        kyMovedBanner: 'Ton métier et tes instructions personnalisées ont déménagé ici (ils étaient dans les réglages).',
+        kyMovedBannerNote: 'Ce sont les mêmes réglages, maintenant sur la page de l’agent que chaque nouvelle conversation ouvre.',
         kyInstrNone: 'Le fichier des instructions n\'a pas pu être lu sur cet ordinateur.',
         kySugTitle: 'Kaby suggère d’ajouter ceci',
         kySugHeading: 'Appris de ton travail',
-        kySugAdd: 'Ajouter',
         kySugEdit: 'Modifier',
-        kySugDiscard: 'Écarter',
         kySugNote: 'Issu de « Apprendre mon métier ». Cela devient du texte simple dans le champ ci-dessus : modifie-le ou supprime-le quand tu veux.',
         kyInstrErr: 'Pas enregistrées : {why}.',
         kyWhyReserved: 'le texte contient un repère réservé de Kybernos',
@@ -819,7 +811,6 @@ window.__ModuleLoader__.load({
         kyModelsCount: '{n} modèles · formule {plan}',
         kyModelsNone: 'Aucun modèle importé',
         kyLastOn: 'dernier import le {date}',
-        kyModelsNote: 'Relit le catalogue de modèles du serveur actif et ajoute ceux que ta formule inclut dans Réglages › Fournisseur IA et modèles.',
         kyModelsWarn: 'Import partiel : la route du fournisseur n\'a pas pu être écrite dans les réglages — « Réimporter » réessaie.',
         kyModelsFail: 'Réimport impossible — réessaie.',
         kyImport: 'Importer les modèles',
@@ -831,12 +822,10 @@ window.__ModuleLoader__.load({
         kyChatsAsk: 'Envoyer la liste maintenant ?',
         kyChatsYes: 'Oui, envoyer',
         kyChatsNo: 'Annuler',
-        kyAdvanced: 'Avancé',
         kyModelsAuto: 'La liste se met à jour toute seule quand ta formule ou ton serveur change.',
         kyChatsSending: 'Envoi…',
         kyChatsLast: 'Dernier envoi',
         kyChatsFail: 'Envoi impossible — réessaie.',
-        kyNeedServer: 'Demande un serveur Kybernos : connecte-toi d\'abord (le bouton en bas de la barre latérale).',
       },
       en: {
         menu: 'Kybernos Cloud',
@@ -1426,9 +1415,6 @@ window.__ModuleLoader__.load({
         oaDenied: 'Denied: nothing was sent.',
         oaLate: 'Already answered, or expired.',
         oaFailed: 'Nothing was sent ({code}).',
-        kyNav: 'Kybernos',
-        kyTitle: 'Kybernos',
-        kySub: 'What Kybernos keeps on this computer.',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'My account',
         myaLead: 'Your Kybernos account: plan, sign-in, devices and data. What commits your account is changed on the web.',
@@ -1557,17 +1543,12 @@ window.__ModuleLoader__.load({
         kyShared: 'Shared with all agents',
         kySugAddMine: 'Add to my custom instructions',
         kySugNotNow: 'Not now',
-        kyMovedBanner: 'Your field and custom instructions moved here from Settings › Kybernos.',
-        kyMovedBannerNote: 'They are the same settings, now on the page of the agent every new chat opens. Settings › Kybernos opens this page.',
-        kyMovedTitle: 'Your instructions',
-        kyMovedNote: 'Your field, your custom instructions and Kaby’s suggestions are on Kaby’s Instructions page.',
-        kyMovedOpen: 'Open Kaby › Instructions',
+        kyMovedBanner: 'Your field and custom instructions moved here (they were in Settings).',
+        kyMovedBannerNote: 'They are the same settings, now on the page of the agent every new chat opens.',
         kyInstrNone: 'The instructions file could not be read on this computer.',
         kySugTitle: 'Kaby suggests adding this',
         kySugHeading: 'Learned from your work',
-        kySugAdd: 'Add',
         kySugEdit: 'Edit',
-        kySugDiscard: 'Discard',
         kySugNote: 'From « Learn my business ». It becomes plain text in the box above: edit or delete it whenever you want.',
         kyInstrErr: 'Not saved: {why}.',
         kyWhyReserved: 'the text contains a reserved Kybernos marker',
@@ -1582,7 +1563,6 @@ window.__ModuleLoader__.load({
         kyModelsCount: '{n} models · plan {plan}',
         kyModelsNone: 'No models imported',
         kyLastOn: 'last import on {date}',
-        kyModelsNote: 'Re-reads the active server\'s model catalogue and adds the ones your plan includes to Settings › AI provider and models.',
         kyModelsWarn: 'Partial import: the provider route could not be written to settings — "Re-import" tries again.',
         kyModelsFail: 'Re-import failed — try again.',
         kyImport: 'Import models',
@@ -1594,12 +1574,10 @@ window.__ModuleLoader__.load({
         kyChatsAsk: 'Send the list now?',
         kyChatsYes: 'Yes, send',
         kyChatsNo: 'Cancel',
-        kyAdvanced: 'Advanced',
         kyModelsAuto: 'The list updates by itself when your plan or your server changes.',
         kyChatsSending: 'Sending…',
         kyChatsLast: 'Last send',
         kyChatsFail: 'Send failed — try again.',
-        kyNeedServer: 'Needs a Kybernos server: sign in first (the button at the bottom of the sidebar).',
       },
     }
 
@@ -2152,7 +2130,7 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-ctt strong{font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbl-cts{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
 .kbl-badge{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;color:color-mix(in srgb,var(--dsw-alias-brand-primary) 70%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}
-.kbl-banner{padding:11px 14px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 8%,var(--dsw-alias-bg-layer-1));border:1px solid color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 32%,var(--dsw-alias-bg-layer-1))}
+.kbl-banner{padding:11px 14px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-state-info-primary) 8%,var(--dsw-alias-bg-layer-1));border:1px solid color-mix(in srgb,var(--dsw-alias-state-info-primary) 32%,var(--dsw-alias-bg-layer-1))}
 .kbl-ins{max-width:none}
 .kbl-line{margin:0;font-size:14px;color:var(--dsw-alias-label-primary)}
 .kbl-note{margin:0}
@@ -2303,10 +2281,6 @@ ${PADLOCK_CSS}
     const UpgradeIcon = (props) => svgIcon(() => [
       h('circle', { key: 'a', cx: 12, cy: 12, r: 9, stroke: 'currentColor', strokeWidth: 1.75 }),
       h('path', { key: 'b', d: 'M12 16.5v-9M8.5 11l3.5-3.5 3.5 3.5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-    ], props)
-
-    const ChevronIcon = (props) => svgIcon(() => [
-      h('path', { key: 'a', d: 'M6 9l6 6 6-6', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }),
     ], props)
 
     const PlusIcon = (props) => svgIcon(() => [
@@ -6782,8 +6756,8 @@ ${PADLOCK_CSS}
         }
         /**
          * The person's own instructions, in ONE place: « Your field » (`ai.guidance`), the custom instructions (the marked section of <DSH home>/AGENTS.md) and the
-         * section Kaby suggests. They are drawn on Kaby's sheet in Agent Teams (page « Instructions », through `window.__KB_KY_INSTR__.panel()`); Settings › Kybernos only
-         * points there, and draws the same panel itself where that page does not exist. The same storage as before: nothing is copied.
+         * section Kaby suggests. They are drawn on Kaby's sheet in Agent Teams (page « Instructions », through `window.__KB_KY_INSTR__.panel()`).
+         * The same storage as before: nothing is copied.
          */
         const KyInstructions = (props) => {
           const inline = props !== null && props !== undefined && props.inline === true
@@ -6905,10 +6879,13 @@ ${PADLOCK_CSS}
         const kyInstrSeam = { v: 1, panel: () => KyInstructions, read: async () => { try { const r = await callLocal('/instructions', 'GET'); return r !== null && r.ok === true && typeof r.text === 'string' ? r.text : null } catch (e) { return null } } }
         ctx.effect(() => { try { window.__KB_KY_INSTR__ = kyInstrSeam } catch (e) { return undefined } return () => { try { if (window.__KB_KY_INSTR__ === kyInstrSeam) delete window.__KB_KY_INSTR__ } catch (e) { /* gone */ } } }, 'kybernos-cloud: the person\'s instructions, for Kaby\'s sheet')
 
-        const KybernosSection = (props) => {
-          // « Advanced » (the two actions for a person who knows what they do) starts folded; a page may start it open (tests, and a link that points at it).
-          const [adv, setAdv] = React.useState(props !== null && props !== undefined && props.advanced === true)
-          const [ask, setAsk] = React.useState(false)
+        // ── What stayed on this computer for the account (2026-12-06) ─────────────────────────────────────────────────────────────────────────
+        // Settings › Memory & context › « Kybernos » is gone (owner: « devient inutile, tout a fusionné dans d'autres surfaces »). What it held went:
+        //   - the person's instructions: Kaby's sheet › Instructions (it only pointed there already, `window.__KB_KY_INSTR__.panel()`);
+        //   - the models of the plan (count, last import, Re-import): Settings › My account, under the plan;
+        //   - « Send Kybernos chats » (the titles and dates, to the web app's list): Settings › My account › Your data.
+        // The same host routes as before (/status, /models/sync, /chats/push); nothing is copied.
+        const useKyLocal = () => {
           const [conn, setConn] = React.useState('loading')
           const [models, setModels] = React.useState(null)
           const [lastPush, setLastPush] = React.useState(null)
@@ -6916,9 +6893,6 @@ ${PADLOCK_CSS}
           const [fail, setFail] = React.useState({ models: false, chats: false })
           const live = React.useRef(true)
           React.useEffect(() => () => { live.current = false }, [])
-          // True where Kaby's sheet exists (kybernos-plugin): the instructions are edited there.
-          const kabyHome = (() => { try { return typeof window.__KB_OPEN__.kaby === 'function' } catch (e) { return false } })()
-
           const readStatus = React.useCallback(async () => {
             let st = null
             try { st = await callLocal('/status', 'GET') } catch (e) { st = null }
@@ -6928,108 +6902,22 @@ ${PADLOCK_CSS}
               setConn('in')
               setModels(s.models !== undefined ? s.models : null)
               setLastPush(s.chats_last_push !== undefined ? s.chats_last_push : null)
-            } else {
-              setConn('out')
-            }
+            } else setConn('out')
           }, [])
           React.useEffect(() => { void readStatus() }, [readStatus])
-          // The page follows the card: a connection made or ended there is seen here without leaving the section.
-          React.useEffect(() => {
-            const again = () => { void readStatus() }
-            window.addEventListener('focus', again)
-            return () => { window.removeEventListener('focus', again) }
-          }, [readStatus])
-
-
           const run = async (which, path) => {
             if (busy !== '' || conn !== 'in') return
             setBusy(which)
             setFail((f) => Object.assign({}, f, { [which]: false }))
             let bad = false
-            try {
-              const r = await callLocal(path, 'POST')
-              bad = r === null || r.ok !== true
-            } catch (e) { bad = true }
+            try { const r = await callLocal(path, 'POST'); bad = r === null || r.ok !== true } catch (e) { bad = true }
             await readStatus()
             if (live.current !== true) return
             setFail((f) => Object.assign({}, f, { [which]: bad }))
             setBusy('')
           }
-
-          const count = models !== null && typeof models.count === 'number' ? models.count : 0
-          const when = models !== null ? fmtDate(models.imported_at) : null
-          const signedOut = conn === 'out'
-          const needSignIn = signedOut ? h('p', { className: 'kbm-setform-unavailable kbl-note', 'data-kb': 'ky-signed-out' }, t('kyNeedServer')) : null
-          // True where the Suite's « ? » card does not exist (read at render time): only then is the page's description drawn under its title.
-          const helpAbsent = (() => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } })()
-
-          return h('div', { className: 'kbl-page', 'data-kb': 'ky-section' },
-            h('div', { className: 'kbl-head' },
-              pageHead({ id: 'kybernos-cloud', page: 'kybernos', lead: t('kySub'), title: t('kyTitle') }),
-              // The description lives in the « ? » card (`lead`); it stays under the title only where the Suite's Help does not exist.
-              helpAbsent ? h('p', { className: 'kb8-sub' }, t('kySub')) : null),
-
-            // Your field, the custom instructions and Kaby's suggestions live on Kaby's Instructions page (same storage); where that page does not exist they stay here.
-            kabyHome ? h('div', { className: 'kbl-card', 'data-kb': 'ky-moved' },
-              h('div', { className: 'kbl-sect' }, t('kyMovedTitle')),
-              h('p', { className: 'kbl-line' }, t('kyMovedNote')),
-              h('div', { className: 'kbl-actions' },
-                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kb': 'ky-moved-open', onClick: () => { try { window.__KB_OPEN__.kaby('instructions') } catch (e) { /* no sheet */ } } }, t('kyMovedOpen'))))
-              : h(KyInstructions, { inline: true }),
-
-            h('div', { className: 'kbl-card', 'data-kb': 'ky-models' },
-              h('div', { className: 'kbl-sect' }, t('kyModelsTitle')),
-              h('p', { className: 'kbl-line', 'data-kb': 'ky-models-state' },
-                count > 0
-                  ? quotaCount(t, 'kyModelsCount', count, { plan: (models !== null && models.plan) || t('none') }) + (when !== null ? ' · ' + quotaFill(t('kyLastOn'), { date: when }) : '')
-                  : (signedOut ? '—' : t('kyModelsNone'))),
-              // The list keeps itself up to date (the host re-imports at the connection, at a server switch and when the catalogue changes): nothing to press here.
-              h('p', { className: 'kbm-setform-unavailable kbl-note', 'data-kb': 'ky-models-auto' }, t('kyModelsAuto')),
-              count > 0 && models.settings !== true ? h('p', { className: 'kbm-setfield-invalid kbl-note', 'data-kb': 'ky-models-warn' }, t('kyModelsWarn')) : null,
-              needSignIn),
-
-            // The two actions that are for a person who knows what they do (re-reading the catalogue by hand, sending the chat directory) sit under a folded « Advanced ».
-            h('div', { className: 'kbl-adv', 'data-kb': 'ky-advanced' },
-              h('button', { type: 'button', className: 'kbl-advb', 'aria-expanded': adv ? 'true' : 'false', 'aria-controls': 'ky-adv-body', 'data-kb': 'ky-adv-toggle', onClick: () => { setAdv(!adv); setAsk(false) } },
-                h('span', { className: 'kbl-advc' + (adv ? ' open' : '') }, ChevronIcon({ size: 14 })), h('span', null, t('kyAdvanced'))),
-              adv ? h('div', { className: 'kbl-advbody', id: 'ky-adv-body' },
-                h('div', { className: 'kbl-card', 'data-kb': 'ky-models-adv' },
-                  h('div', { className: 'kbl-sect' }, t('kyModelsTitle')),
-                  h('p', { className: 'kbm-setform-unavailable kbl-note' }, t('kyModelsNote')),
-                  fail.models === true ? h('p', { className: 'kbm-setfield-invalid kbl-note', 'data-kb': 'ky-models-error' }, t('kyModelsFail')) : null,
-                  h('div', { className: 'kbl-actions' },
-                    h('button', {
-                      type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', disabled: conn !== 'in' || busy !== '', 'data-kb': 'ky-models-run',
-                      onClick: () => { void run('models', '/models/sync') },
-                    }, busy === 'models' ? t('kyImporting') : (count > 0 ? t('kyReimport') : t('kyImport'))))),
-
-                h('div', { className: 'kbl-card', 'data-kb': 'ky-chats' },
-                  h('div', { className: 'kbl-sect' }, t('kyChatsTitle')),
-                  h('p', { className: 'kbl-line', 'data-kb': 'ky-chats-state' },
-                    lastPush !== null && lastPush.ok === true
-                      ? t('kyChatsLast') + ' · ' + String(lastPush.pushed === undefined ? 0 : lastPush.pushed) + (fmtDate(lastPush.at) !== null ? ' · ' + fmtDate(lastPush.at) : '')
-                      : (lastPush !== null && lastPush.ok === false ? t('kyChatsFail') : '—')),
-                  // What is sent, and why, in one sentence; and nothing is sent until the person has said yes to THAT.
-                  h('p', { className: 'kbm-setform-unavailable kbl-note', 'data-kb': 'ky-chats-note' }, t('kyChatsNote')),
-                  fail.chats === true ? h('p', { className: 'kbm-setfield-invalid kbl-note', 'data-kb': 'ky-chats-error' }, t('kyChatsFail')) : null,
-                  needSignIn,
-                  ask === true && busy !== 'chats'
-                    ? h('div', { className: 'kbl-actions', 'data-kb': 'ky-chats-confirm', role: 'group', 'aria-label': t('kyChatsAsk') },
-                      h('span', { className: 'kbl-line' }, t('kyChatsAsk')),
-                      h('button', {
-                        type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: conn !== 'in' || busy !== '', 'data-kb': 'ky-chats-yes',
-                        onClick: () => { setAsk(false); void run('chats', '/chats/push') },
-                      }, t('kyChatsYes')),
-                      h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'ky-chats-no', onClick: () => setAsk(false) }, t('kyChatsNo')))
-                    : h('div', { className: 'kbl-actions' },
-                      h('button', {
-                        type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', disabled: conn !== 'in' || busy !== '', 'data-kb': 'ky-chats-run',
-                        onClick: () => { setAsk(true) },
-                      }, busy === 'chats' ? t('kyChatsSending') : t('kyChatsSend'))))) : null))
+          return { conn, models, lastPush, busy, fail, run }
         }
-        ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-local', order: 11, label: t('kyNav') }, KybernosSection)),
-        'kybernos-cloud: Kybernos section of the settings (what stays on this computer)')
 
         // ── Settings › Account: « My account » and « Referral » (the person's single entry point, 2026-11-26) ──────────────────────────────
         // Read through the host (the device token never reaches this page). What commits the account (password, second factor, signing a device out,
@@ -7126,6 +7014,8 @@ ${PADLOCK_CSS}
 
         const MyAccountSettings = () => {
           const [data, again] = useAccountRead('/account')
+          const ky = useKyLocal()
+          const [askChats, setAskChats] = React.useState(false)
           // Where the server publishes its terms and its privacy policy (public; a server of one's own may publish neither).
           const [legal] = useAccountRead('/legal')
           const page = (...kids) => accPage('acc-page', pageHead({ id: 'kybernos-cloud', page: 'my-account', lead: t('myaLead'), title: t('myaNav') }), t('myaLead'), ...kids)
@@ -7149,6 +7039,8 @@ ${PADLOCK_CSS}
               ? quotaFill(t('myaLeft'), { n: 100 - use.used_percent, window: quotaWindowLabel(use.window_seconds, t) })
               : quotaFill(t('myaUsed'), { n: use.used_percent }))
           }
+          const kyCount = ky.models !== null && typeof ky.models.count === 'number' ? ky.models.count : 0
+          const kyWhen = ky.models !== null ? fmtDate(ky.models.imported_at) : null
           const password = profile.has_password
           const mfa = profile.mfa
           // The server calls a browser it cannot name « Browser ».
@@ -7187,7 +7079,15 @@ ${PADLOCK_CSS}
                 webButton('acc-password-open', password === true ? t('myaPwChange') : (password === false ? t('myaPwSetAction') : t('myaManage')), 'security')),
               accRow('acc-mfa', t('myaMfa'),
                 mfa === true ? t('myaMfaOn') : (mfa === false ? (password === false ? t('myaMfaNeedsPassword') : t('myaMfaOff')) : null),
-                webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security'))),
+                webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security')),
+              // The models the plan brings (they used to be on Settings › Kybernos): the list keeps itself up to date; Re-import reads the catalogue again by hand.
+              accRow('acc-models', t('kyModelsTitle'),
+                h(React.Fragment, null,
+                  kyCount > 0
+                    ? quotaCount(t, 'kyModelsCount', kyCount, { plan: (ky.models !== null && ky.models.plan) || t('none') }) + (kyWhen !== null ? ' · ' + quotaFill(t('kyLastOn'), { date: kyWhen }) : '')
+                    : t('kyModelsNone'),
+                  h('br', null), ky.fail.models === true ? t('kyModelsFail') : (kyCount > 0 && ky.models.settings !== true ? t('kyModelsWarn') : t('kyModelsAuto'))),
+                accButton('ky-models-run', ky.busy === 'models' ? t('kyImporting') : (kyCount > 0 ? t('kyReimport') : t('kyImport')), () => { void ky.run('models', '/models/sync') }, undefined, { disabled: ky.conn !== 'in' || ky.busy !== '' }))),
 
             // The list of the browsers and apps signed in is a web-account matter, not the app's: off this page (the « Manage » of the account page on the web has it). `window.__KB_ACCOUNT_DEVICES__ = true` brings it back.
             window.__KB_ACCOUNT_DEVICES__ !== true ? null : accSection('acc-devices', t('myaDevices'), t('myaDevicesHint'),
@@ -7199,7 +7099,19 @@ ${PADLOCK_CSS}
 
             accSection('acc-data', t('myaData'), t('myaDataHint'),
               accRow('acc-export', t('myaExport'), t('myaExportText'), webButton('acc-export-open', t('myaExportAction'), 'data')),
-              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data', 'quiet'))),
+              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data', 'quiet')),
+              // The chat directory (titles and dates, never what is said) sent to the web app's list: nothing leaves until the person says yes to THAT.
+              accRow('ky-chats', t('kyChatsTitle'),
+                h(React.Fragment, null, t('kyChatsNote'),
+                  ky.lastPush !== null && ky.lastPush.ok === true
+                    ? h(React.Fragment, null, h('br', null), t('kyChatsLast') + ' · ' + String(ky.lastPush.pushed === undefined ? 0 : ky.lastPush.pushed) + (fmtDate(ky.lastPush.at) !== null ? ' · ' + fmtDate(ky.lastPush.at) : ''))
+                    : null,
+                  ky.fail.chats === true || (ky.lastPush !== null && ky.lastPush.ok === false) ? h(React.Fragment, null, h('br', null), t('kyChatsFail')) : null),
+                askChats === true && ky.busy !== 'chats'
+                  ? h('div', { className: 'kbl-actions', 'data-kb': 'ky-chats-confirm', role: 'group', 'aria-label': t('kyChatsAsk') },
+                    accButton('ky-chats-yes', t('kyChatsYes'), () => { setAskChats(false); void ky.run('chats', '/chats/push') }, 'primary', { disabled: ky.conn !== 'in' || ky.busy !== '' }),
+                    accButton('ky-chats-no', t('kyChatsNo'), () => setAskChats(false), 'quiet'))
+                  : accButton('ky-chats-run', ky.busy === 'chats' ? t('kyChatsSending') : t('kyChatsSend'), () => setAskChats(true), undefined, { disabled: ky.conn !== 'in' || ky.busy !== '' }))),
 
             accSmall('acc-note', t('myaWebNote')),
             // The documents the server publishes; where it publishes none, the web page that says who to ask.

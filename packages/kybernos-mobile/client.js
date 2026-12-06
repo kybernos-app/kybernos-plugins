@@ -1947,7 +1947,36 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbmr-page kbpc-page', 'data-kb': 'mobile-page' },
             head({ chip: planChip }),
             introNode(),
-            h(RemoteCard, { r, web, onSwitchServer: switchServer }))
+            h(RemoteCard, { r, web, onSwitchServer: switchServer }),
+            h(BrowserCard))
+        }
+
+        // « Remote connection » (DSH's own page: a private link or a QR code that signs another browser in, on the same network, with no account) was a second
+        // menu entry beside this one for the same need (owner, 2026-12-06): the menu now has one entry, and DSH's page opens from here. The organiser hides its cell
+        // (`remote connection`, KB_NAV_MERGED in the core plugin); a cell hidden by CSS still takes a click.
+        const openRemoteConnection = () => {
+          try {
+            const cell = document.querySelector('[class*="navList"] [data-kb-t="remote connection"]')
+            if (cell === null) return false
+            cell.click()
+            return true
+          } catch (e) { return false }
+        }
+        const BrowserCard = () => {
+          // DSH's page is there only where its plugin is mounted (the web bundle): no cell, no card.
+          const [there, setThere] = React.useState(() => { try { return document.querySelector('[class*="navList"] [data-kb-t="remote connection"]') !== null } catch (e) { return false } })
+          React.useEffect(() => {
+            if (there) return undefined
+            const t = setTimeout(() => { try { setThere(document.querySelector('[class*="navList"] [data-kb-t="remote connection"]') !== null) } catch (e) { /* no DOM */ } }, 800)
+            return () => clearTimeout(t)
+          }, [there])
+          if (!there) return null
+          return h('section', { className: 'kbpc-card', 'data-kb': 'remote-browser' },
+            h('div', { className: 'kbpc-swrow' },
+              h('div', { className: 'kbpc-swtext' },
+                h('b', null, kt('Connecter un autre navigateur', 'Sign in another browser')),
+                h('span', { className: 'kbmr-sub' }, kt('Sur le même réseau, sans compte : un code QR qui ouvre un lien privé, ou une demande à autoriser.', 'On the same network, with no account: a QR code that opens a private link, or a request to allow.'))),
+              h('button', { type: 'button', className: 'kbmr-btn', 'data-kb': 'remote-browser-open', onClick: () => { openRemoteConnection() } }, kt('Ouvrir', 'Open'))))
         }
 
         const CSS = `

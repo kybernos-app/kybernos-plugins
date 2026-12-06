@@ -17,8 +17,8 @@
       "en": "The bottom of the sidebar shows your workspace and plan; click it for “Account”, “Settings” or “Sign out”."
     },
     {
-      "fr": "Réglages › Kybernos : tes instructions, le réimport des modèles, l'envoi des chats Kybernos. Souvenirs du compte : Memory & Lessons.",
-      "en": "Settings › Kybernos: your instructions, model re-import, Kybernos chats. Account memories: Settings › Memory & Lessons."
+      "fr": "Instructions : AI Agent Team › Kaby. Modèles et envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
+      "en": "Instructions: AI Agent Team › Kaby. Model re-import and chats: Settings › My account. Memories: Settings › Memory & Lessons."
     }
   ],
   "where": {
@@ -32,52 +32,23 @@
   },
   "url": "https://help.kybernos.app/{lang}/get-started/connect-your-computer/",
   "pages": {
-    "kybernos": {
-      "title": {
-        "fr": "Réglages › Kybernos",
-        "en": "Settings › Kybernos"
-      },
-      "what": {
-        "fr": "Ce qui reste sur cet ordinateur : les instructions que tes agents lisent à chaque conversation, l’import de tes modèles Kybernos, et l’envoi de tes chats Kybernos vers ton compte.",
-        "en": "What stays on this computer: the instructions your agents read in every conversation, the import of your Kybernos models, and the sending of your Kybernos chats to your account."
-      },
-      "steps": [
-        {
-          "fr": "Écris tes instructions dans le cadre, puis « Enregistrer » : elles sont gardées dans un fichier local que l’agent lit à chaque conversation.",
-          "en": "Write your instructions in the box, then “Save”: they are kept in a local file the agent reads at the start of every conversation."
-        },
-        {
-          "fr": "Ouvre « Avancé » : « Réimporter » remet à jour la liste de ta formule sans changer de compte.",
-          "en": "Open “Advanced”: “Re-import” refreshes your plan’s list without changing account."
-        },
-        {
-          "fr": "« Envoyer les chats Kybernos » demande d’abord confirmation : la page annonce ce qui part, et un refus ne touche à rien.",
-          "en": "“Send Kybernos chats” asks for confirmation first: the page says what goes, and refusing changes nothing."
-        }
-      ],
-      "where": {
-        "fr": "Réglages › Kybernos",
-        "en": "Settings › Kybernos",
-        "page": true
-      },
-      "good": {
-        "fr": "Tes instructions restent sur cet ordinateur : seule une action d’envoi, que tu lances et confirmes, fait partir quelque chose.",
-        "en": "Your instructions stay on this computer: only a send action, which you start and confirm, makes anything leave it."
-      }
-    },
     "my-account": {
       "title": {
         "fr": "Réglages › Mon compte",
         "en": "Settings › My account"
       },
       "what": {
-        "fr": "Ton compte Kybernos au même endroit : ta formule, ta connexion, tes appareils connectés et tes données.",
-        "en": "Your Kybernos account in one place: your plan, your sign-in, your signed-in devices and your data."
+        "fr": "Ton compte Kybernos au même endroit : ta formule et ses modèles, ta connexion, tes appareils connectés et tes données.",
+        "en": "Your Kybernos account in one place: your plan and its models, your sign-in, your signed-in devices and your data."
       },
       "steps": [
         {
           "fr": "Regarde ta formule et la part déjà utilisée, puis tes appareils connectés.",
           "en": "Check your plan and how much of it is used, then your signed-in devices."
+        },
+        {
+          "fr": "Sous la formule, « Réimporter » relit tes modèles ; « Envoyer les chats Kybernos » demande d’abord confirmation.",
+          "en": "Under the plan, “Re-import” reads your models again; “Send Kybernos chats” asks for confirmation first."
         },
         {
           "fr": "Un bouton marqué ↗ ouvre ton navigateur, déjà connecté, sur la bonne page : mot de passe, appareils, export ou suppression.",
@@ -89,8 +60,8 @@
         }
       ],
       "where": {
-        "fr": "Réglages › Mon compte (groupe Compte)",
-        "en": "Settings › My account (Account group)",
+        "fr": "Réglages › Mon compte",
+        "en": "Settings › My account",
         "page": true
       },
       "good": {
@@ -118,8 +89,8 @@
         }
       ],
       "where": {
-        "fr": "Réglages › Parrainage (groupe Compte)",
-        "en": "Settings › Referral (Account group)",
+        "fr": "Réglages › Parrainage",
+        "en": "Settings › Referral",
         "page": true
       },
       "good": {
