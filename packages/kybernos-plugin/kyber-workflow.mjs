@@ -53,6 +53,46 @@ export const cleanStages = (raw, roleIds) => {
   return { ok: true, stages: out }
 }
 
+export const TRIGGERS = ['manual', 'conversation', 'inbound', 'scheduled']
+
+/**
+ * The team's list of workflows, kept beside kyber.yml in `.kyber-ui.json` (the UI file). The entry `main` names the workflow
+ * kyber.yml holds (its steps stay in kyber.yml, the one the engine runs); every other entry is a draft with its own steps, which
+ * nothing runs until the person makes it the main one. Returns `{ ok: true, workflows }` or `{ ok: false, error }`.
+ * @param {unknown} raw
+ */
+export const cleanWorkflowList = (raw) => {
+  if (Array.isArray(raw) !== true) return { ok: false, error: 'workflows: a list is expected' }
+  if (raw.length > 12) return { ok: false, error: 'workflows: at most 12' }
+  const out = []
+  const seen = new Set()
+  for (const w of raw) {
+    if (w === null || typeof w !== 'object') return { ok: false, error: 'workflows: an object per workflow' }
+    const id = typeof w.id === 'string' ? w.id.trim() : ''
+    if (id.length > 48 || ID.test(id) !== true) return { ok: false, error: 'workflow id "' + id.slice(0, 48) + '" is not a valid id' }
+    if (seen.has(id)) return { ok: false, error: 'workflow id "' + id + '" is used twice' }
+    seen.add(id)
+    const name = typeof w.name === 'string' ? w.name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) : ''
+    if (name === '') return { ok: false, error: 'workflow "' + id + '": a name is needed' }
+    const trigger = TRIGGERS.indexOf(w.trigger) >= 0 ? w.trigger : 'manual'
+    if (id === 'main') { out.push({ id: id, name: name, trigger: trigger }); continue }
+    const topology = TOPOLOGIES.indexOf(w.topology) >= 0 ? w.topology : 'pipeline'
+    const refs = []
+    if (Array.isArray(w.stages) === true) for (const s of w.stages) if (s !== null && typeof s === 'object' && Array.isArray(s.roles) === true) for (const r of s.roles) if (typeof r === 'string') refs.push(r.trim())
+    const st = cleanStages(w.stages, refs)
+    if (st.ok !== true) return { ok: false, error: 'workflow "' + id + '": ' + st.error }
+    out.push({ id: id, name: name, trigger: trigger, topology: topology, stages: st.stages })
+  }
+  return { ok: true, workflows: out }
+}
+
+/** What a reader keeps of a stored list: a broken list reads as none (the main workflow is still kyber.yml's). */
+export const readWorkflowList = (raw) => {
+  if (raw === null || raw === undefined) return []
+  const r = cleanWorkflowList(raw)
+  return r.ok === true ? r.workflows : []
+}
+
 const listOf = (a) => '[' + a.join(', ') + ']'
 const keyLines = (s, pad) => {
   const out = [pad + 'roles: ' + listOf(s.roles), pad + 'mode: ' + s.mode]

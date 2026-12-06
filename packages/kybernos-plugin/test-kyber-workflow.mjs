@@ -1,5 +1,5 @@
 // node packages/kybernos-plugin/test-kyber-workflow.mjs — the workflow editor's patch of kyber.yml (kyber-workflow.mjs).
-import { applyWorkflow, cleanStages } from './kyber-workflow.mjs'
+import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 
 let ok = 0
 let ko = 0
@@ -90,6 +90,20 @@ console.log('── a file with no stages, and refusals ──')
   t('untilConverged needs maxRounds', cleanStages([{ id: 'a', roles: ['auditeur'], mode: 'untilConverged' }], ROLES).ok === false)
   t('underscore refused (the engine reads kebab-case)', cleanStages([{ id: 'a_b', roles: ['auditeur'] }], ROLES).ok === false)
   t('maxRounds only for untilConverged', clean([{ id: 'a', roles: ['auditeur'], mode: 'once', maxRounds: 4 }])[0].maxRounds === null)
+}
+
+{
+  console.log('the team\'s list of workflows (UI file)')
+  const st = [{ id: 'a', roles: ['x'], mode: 'once', inputs: [] }, { id: 'b', roles: ['y'], mode: 'forEach', inputs: ['a'] }]
+  const r = cleanWorkflowList([{ id: 'main', name: ' Audit ', trigger: 'nope' }, { id: 'wf-2', name: 'Night', trigger: 'scheduled', topology: 'loop', stages: st }])
+  t('a good list is kept', r.ok === true && r.workflows.length === 2)
+  t('the main entry keeps only its name and trigger', r.ok === true && r.workflows[0].name === 'Audit' && r.workflows[0].trigger === 'manual' && r.workflows[0].stages === undefined)
+  t('a draft keeps its cleaned steps', r.ok === true && r.workflows[1].stages[1].mode === 'forEach' && r.workflows[1].topology === 'loop')
+  t('a nameless workflow is refused', cleanWorkflowList([{ id: 'w', name: '  ', stages: st }]).ok === false)
+  t('a twice-used id is refused', cleanWorkflowList([{ id: 'w', name: 'A', stages: st }, { id: 'w', name: 'B', stages: st }]).ok === false)
+  t('a draft with a broken step is refused', cleanWorkflowList([{ id: 'w', name: 'A', stages: [{ id: 'a', roles: [], mode: 'once' }] }]).ok === false)
+  t('more than 12 is refused', cleanWorkflowList(Array.from({ length: 13 }, (_, i) => ({ id: 'w' + i, name: 'W', stages: st }))).ok === false)
+  t('a broken stored list reads as none', readWorkflowList([{ id: 'BAD' }]).length === 0 && readWorkflowList(undefined).length === 0)
 }
 
 console.log('\n' + ok + ' ✓  ' + ko + ' ✗')

@@ -12,7 +12,7 @@ import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
-import { applyWorkflow, cleanStages } from './kyber-workflow.mjs'
+import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
@@ -7394,7 +7394,7 @@ function boot(ctx) {
         if (uiMap !== null && typeof uiMap === 'object') {
           for (const k of root.kybers) {
             const u = uiMap[k.id]
-            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
+            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), workflows: readWorkflowList(u.workflows), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
           }
         }
       } catch (e) { /* sidecar d identite optionnel */ }
@@ -9367,6 +9367,15 @@ function boot(ctx) {
         } catch (e) { /* fichier absent -> nouvelle map */ }
         const prev = (data[kyberId] !== null && data[kyberId] !== undefined && typeof data[kyberId] === 'object') ? data[kyberId] : {}
         const next = Object.assign({}, prev)
+        // `onlyWorkflows`: the Workflows page writes its list alone (the other keys stay as they are).
+        if (req.onlyWorkflows === true) {
+          const wl = cleanWorkflowList(req.workflows)
+          if (wl.ok !== true) return { ok: false, error: wl.error }
+          next.workflows = wl.workflows.length === 0 ? null : wl.workflows
+          data[kyberId] = next
+          await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))
+          return { ok: true, path: uiPath }
+        }
         next.name = name === '' ? null : name
         next.icon = icon === '' ? null : icon
         next.color = color === '' ? null : color
@@ -9382,7 +9391,7 @@ function boot(ctx) {
           next.avatar = null
           next.avatarAt = null
         }
-        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined)
+        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0)
         if (allEmpty === true) delete data[kyberId]
         else data[kyberId] = next
         await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))
