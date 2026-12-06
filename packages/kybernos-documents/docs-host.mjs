@@ -1,15 +1,19 @@
 // kybernos-documents, the disk half: what Kaby filed for the person in its knowledge folder (<DSH_HOME>/kybernos/kyby/knowledge, the folder `kaby_knowledge` reads),
-// listed and read, never written. The only file this plugin writes is the person's list of favourites, in its own folder (<DSH_HOME>/kybernos/documents/favorites.json).
+// listed and read. Two things are written, and nothing else: the person's list of favourites, in this plugin's own folder (<DSH_HOME>/kybernos/documents/favorites.json), and a file the
+// person sends to Kaby from the page, which lands in the folder `Inbox` (INBOX) of the knowledge folder, never over another file, for Kaby to file (its tool `kaby_file`).
 //
 // Read-only and contained: every path the page sends is RELATIVE to the knowledge folder, refused when it climbs out (`..`, an absolute path, a NUL), when a part of it is
 // hidden or a secret (`.env`, `*.key`, `*.pem`, `.credentials*`, as kybernos-knowledge skips them), and when its real path (symbolic links resolved) is not inside the folder.
 // A symbolic link is never listed. The listing is bounded (depth, entries) so a huge folder cannot stall the page.
 import { join, relative, resolve, sep, extname, basename } from 'node:path'
+import { constants } from 'node:fs'
 
 export const MAX_DEPTH = 4
 export const MAX_ENTRIES = 5000
 export const MAX_FILE = 20 * 1024 * 1024
 export const MAX_FAVORITES = 500
+export const INBOX = 'Inbox'
+const BLOCKED_EXT = new Set(['.sh', '.bash', '.zsh', '.command', '.exe', '.bat', '.cmd', '.com', '.msi', '.app', '.dmg', '.pkg', '.scpt', '.jar', '.ps1', '.vbs'])
 
 const SECRET = /^(\.env.*|.*\.key|.*\.pem|\.credentials.*|id_rsa.*|id_ed25519.*)$/i
 
@@ -95,7 +99,7 @@ export function createDocsHost ({ fs, home, log = () => {} }) {
         }
       }
     }
-    await walk(base, '', 1)
+    await walk(base, '', 0)
     return { ok: true, exists: true, folders, files, truncated, favorites: [...favorites].filter((p) => files.some((f) => f.path === p)) }
   }
 
@@ -133,5 +137,35 @@ export function createDocsHost ({ fs, home, log = () => {} }) {
     return { ok: true, favorites: list }
   }
 
-  return { root, list, file, favorite, relativeOf: (real) => relative(root, real) }
+  /** Puts a file the person sent into INBOX: a clean name, a taken name numbered, never over another file. `bytes` is a Buffer. */
+  async function upload (rawName, bytes) {
+    const name = String(rawName ?? '').replace(/[\\/\0-\x1f]/gu, '-').replace(/\s+/gu, ' ').trim().slice(0, 120)
+    if (name === '' || name === '.' || name === '..' || name.startsWith('.') || SECRET.test(name)) return { ok: false, status: 400, code: 'bad-name' }
+    if (BLOCKED_EXT.has(extname(name).toLowerCase())) return { ok: false, status: 415, code: 'not-allowed' }
+    if (!Buffer.isBuffer(bytes) || bytes.length === 0) return { ok: false, status: 400, code: 'empty' }
+    if (bytes.length > MAX_FILE) return { ok: false, status: 413, code: 'too-large' }
+    await fs.mkdir(root, { recursive: true, mode: 0o700 })
+    const realBase = await fs.realpath(root)
+    const dir = join(realBase, INBOX)
+    let st = null
+    try { st = await fs.lstat(dir) } catch (e) { st = null }
+    if (st === null) await fs.mkdir(dir, { mode: 0o700 })
+    else if (st.isSymbolicLink() || !st.isDirectory()) return { ok: false, status: 409, code: 'inbox-blocked' }
+    const ext = extname(name)
+    const stem = ext === '' ? name : name.slice(0, -ext.length)
+    for (let i = 1; i < 1000; i += 1) {
+      const candidate = i === 1 ? name : stem + ' (' + i + ')' + ext
+      try {
+        await fs.writeFile(join(dir, candidate), bytes, { flag: constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, mode: 0o600 })
+        log('upload: ' + INBOX + '/' + candidate)
+        return { ok: true, path: INBOX + '/' + candidate, folder: INBOX }
+      } catch (e) {
+        if (e && e.code === 'EEXIST') continue
+        return { ok: false, status: 500, code: 'write-failed' }
+      }
+    }
+    return { ok: false, status: 409, code: 'too-many' }
+  }
+
+  return { root, list, file, favorite, upload, relativeOf: (real) => relative(root, real) }
 }
