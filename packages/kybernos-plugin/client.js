@@ -26842,7 +26842,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-pk-act{margin-top:auto;padding-top:8px}
 .kbm-pk-use{width:100%;height:34px;border:0;border-radius:8px;background:var(--kbm-strong);color:var(--kbm-on-strong);font-size:13px;font-weight:600;cursor:pointer}
 .kbm-pk-use:disabled{opacity:.45;cursor:default}
-@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:42vh}.kbm-pk-kbd{display:none}.kbm-pk-pop{grid-template-columns:1fr}.kbm-pk-top{flex-wrap:wrap}.kbm-mp-slot .kbm-mp-main{flex-wrap:wrap}.kbm-pk-fxr{flex-direction:column;gap:2px}}
+@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:34vh}.kbm-pk-kbd{display:none}.kbm-pk-pop{grid-template-columns:1fr}.kbm-pk-top{flex-wrap:wrap}.kbm-mp-slot .kbm-mp-main{flex-wrap:wrap}.kbm-pk-fxr{flex-direction:column;gap:2px}}
 `
     // ── Model field: one searchable line instead of a list ───────────────────
     // A model is one line (health dot, id, provider, short price). Typing filters, ↑ ↓ ⏎ picks, Esc closes. Price and
