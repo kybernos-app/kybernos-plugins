@@ -1358,7 +1358,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-st .kbcl-mini{margin-bottom:3px}
 @media (max-width:640px){.kbcl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kbcl-st:nth-child(3){border-left:0}.kbcl-st:nth-child(n+3){border-top:1px solid ${T.line}}}
 .kbcl-page.kbcl-wide{container-type:inline-size}
-.kbcl-lc{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
+/* The Suite caps every settings section at 720 px; this page lays the list beside the setup, so it takes the width Models takes. */
+[class$="_options"] [data-slot="settings.section"] .kbcl-page.kbcl-wide{max-width:1120px}
+.kbcl-lc{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:14px;align-items:start}
 .kbcl-list{min-width:0;display:flex;flex-direction:column;gap:8px;position:sticky;top:0}
 @container (max-width:700px){.kbcl-lc{grid-template-columns:minmax(0,1fr)}.kbcl-list{position:static}}
 .kbcl-headrow{flex-wrap:nowrap}
@@ -1449,6 +1451,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-pk-sidefoot{padding:12px;border-top:1px solid ${T.line}}
 .kbcl-pk-use{width:100%;height:38px;font-size:13.5px;font-weight:600}
 @media (max-width:900px){.kbcl-list{max-width:none}}
+@container (max-width:540px){.kbcl-ch-n{display:none}.kbcl-ch{padding:0 3px}}
 @container (max-width:460px){.kbcl-blk{grid-template-columns:84px minmax(0,1fr);gap:6px}.kbcl-pick-note{display:none}}
 @media (max-width:640px){.kbcl-pk-back{padding:0}.kbcl-pk{height:100%;border-radius:0}.kbcl-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbcl-pk-side{border-left:0;border-top:1px solid ${T.line};max-height:50vh}}
 `
