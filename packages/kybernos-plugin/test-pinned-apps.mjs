@@ -319,12 +319,43 @@ test('PATCH /kybernos/pinned-apps/:id goes through the handler (200, 400, 404)',
 
 test('the client draws a pinned icon NAME as an icon (never the word), the menu glyphs exist, and the host reads a PATCH body', () => {
   const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
-  assert.match(src, /h\('span', \{ 'aria-hidden': 'true', className: 'kb-pin-ico' \}, kbPinnedIconOf\(app\)\)/)
-  assert.match(src, /\.kb-pin-ico\{[^']*width:15px;height:15px/)
+  assert.match(src, /h\('span', \{ 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf\(app\)[^\n]*\}, kbPinnedIconOf\(app\)\)/)
+  // The stylesheet is a file of its own, served by the host and linked by the client (client.js stays under its 4 MB cap).
+  const css = readFileSync(new URL('./pinned-apps.css', import.meta.url), 'utf8')
+  assert.match(css, /\.kb-pin-ico\{[^}]*width:15px;height:15px/)
+  // The row is as wide as the menu, padding included: wider, its last button (Unpin) sat under the menu's clipped edge.
+  assert.match(css, /\.kb-pin-row\{[^}]*box-sizing:border-box/)
+  assert.match(src, /link\.href = '\/kybernos-technique\/pinned-apps\.css'/)
   assert.match(src, /method: 'PATCH'/)
   assert.match(src, /data-kb': 'pinned-app-edit'/)
   const table = src.slice(src.indexOf('const LUCIDE = {'), src.indexOf('const Icon = (name, size)'))
   for (const n of ['kbBolt', 'kbApps', 'kbSpark', 'kbTeam', 'kbCube', 'kbGlobe', 'kbDash', 'kbDoc', 'kbScreen', 'kbBot']) assert.match(table, new RegExp('^  ' + n + ': \\[', 'm'), n)
   const host = readFileSync(new URL('./index.js', import.meta.url), 'utf8')
   assert.match(host, /req\.method === 'POST' \|\| req\.method === 'PATCH'/)
+  assert.match(host, /'\/kybernos-technique\/pinned-apps\.css': \['pinned-apps\.css', 'text\/css; charset=utf-8'\]/)
+})
+
+test('PATCH sets, keeps and resets the icon and its colour (« Reset icon and color »), and refuses a bad one', () => {
+  const { dir, file } = makeTempFile()
+  try {
+    const a = addPinnedApp(file, { title: 'A', url: 'https://a.example.com', icon: 'users' }).app
+    const set = updatePinnedApp(file, a.id, { icon: 'briefcase', color: '#3B82F6' })
+    assert.equal(set.ok, true)
+    assert.equal(set.app.icon, 'briefcase')
+    assert.equal(set.app.color, '#3b82f6')
+    // A rename alone keeps both.
+    const renamed = updatePinnedApp(file, a.id, { title: 'B' })
+    assert.equal(renamed.app.icon, 'briefcase')
+    assert.equal(renamed.app.color, '#3b82f6')
+    assert.equal(updatePinnedApp(file, a.id, { color: 'red' }).error, 'invalid_color')
+    assert.equal(updatePinnedApp(file, a.id, { icon: 'x'.repeat(40) }).error, 'invalid_icon')
+    assert.equal(readPinnedApps(file)[0].color, '#3b82f6', 'a refused patch changes nothing')
+    const reset = updatePinnedApp(file, a.id, { icon: '', color: '' })
+    assert.equal(reset.ok, true)
+    assert.equal('icon' in reset.app, false)
+    assert.equal('color' in reset.app, false)
+    // A colour given when pinning is kept; a bad one is dropped.
+    assert.equal(addPinnedApp(file, { title: 'C', url: 'https://c.example.com', color: '#ff0000' }).app.color, '#ff0000')
+    assert.equal('color' in addPinnedApp(file, { title: 'D', url: 'https://d.example.com', color: 'javascript:x' }).app, false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

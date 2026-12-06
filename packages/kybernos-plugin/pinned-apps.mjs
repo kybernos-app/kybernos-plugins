@@ -30,6 +30,19 @@ const CTRL_RE = /[\u0000-\u001f\u007f]/
 const MAX_URL_LEN = 2048
 const MAX_TITLE_LEN = 80
 const MAX_ICON_LEN = 32
+// The tint of a pinned app's icon, chosen in the « Icon and color » picker: a #rrggbb colour, nothing else.
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/
+
+/** A clean icon (a name or an emoji, short, no control character) or '' when there is none. */
+function cleanIconOf (raw) {
+  if (typeof raw !== 'string') return ''
+  const t = raw.trim()
+  return t !== '' && t.length <= MAX_ICON_LEN && !CTRL_RE.test(t) ? t : ''
+}
+/** A #rrggbb colour in lower case, or '' when there is none. */
+function cleanColorOf (raw) {
+  return typeof raw === 'string' && COLOR_RE.test(raw.trim()) ? raw.trim().toLowerCase() : ''
+}
 
 /**
  * Strictly validates and normalizes an app URL.
@@ -94,13 +107,8 @@ export function validatePinnedApp (input, opts = {}) {
   const rawPinnedBy = typeof input.pinnedBy === 'string' ? input.pinnedBy.trim().toLowerCase() : defaultPinnedBy
   const pinnedBy = PINNED_BY.includes(rawPinnedBy) ? rawPinnedBy : defaultPinnedBy
 
-  let icon
-  if (typeof input.icon === 'string' && input.icon.trim() !== '') {
-    const cleanIcon = input.icon.trim()
-    if (cleanIcon.length <= MAX_ICON_LEN && !CTRL_RE.test(cleanIcon)) {
-      icon = cleanIcon
-    }
-  }
+  const icon = cleanIconOf(input.icon)
+  const color = cleanColorOf(input.color)
 
   let id = ''
   if (typeof input.id === 'string' && ID_RE.test(input.id.trim())) {
@@ -110,7 +118,8 @@ export function validatePinnedApp (input, opts = {}) {
   }
 
   const app = { id, title, source, url: urlRes.url, pinnedBy }
-  if (icon !== undefined) app.icon = icon
+  if (icon !== '') app.icon = icon
+  if (color !== '') app.color = color
   if (typeof input.pinnedAt === 'string' && input.pinnedAt.trim() !== '') {
     app.pinnedAt = input.pinnedAt.trim()
   } else {
@@ -244,9 +253,10 @@ export function removePinnedApp (filePath, id) {
 }
 
 /**
- * Renames a pinned app and/or changes its link, in place: the id, the icon, who pinned it and when stay as they were (a POST with the same id
+ * Renames a pinned app, changes its link, its icon or its colour, in place: the id, who pinned it and when stay as they were (a POST with the same id
  * would rebuild the entry and lose them). An app that ships with Kybernos (`builtin`) and is pointed at another address becomes an `external`
- * one: nothing else may carry the `builtin` label. Two apps never share an address.
+ * one: nothing else may carry the `builtin` label. Two apps never share an address. An `icon` or `color` of '' takes it away (« Reset icon and
+ * color »); an icon or colour that is not valid is refused, never stored half-way.
  */
 export function updatePinnedApp (filePath, id, patch) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
@@ -269,6 +279,18 @@ export function updatePinnedApp (filePath, id, patch) {
   if (apps.some((a, i) => i !== idx && a.url === url)) return { ok: false, error: 'duplicate_url' }
   const source = current.source === 'builtin' && !url.startsWith('/kybernos/apps/') ? 'external' : current.source
   const updated = { ...current, title, url, source }
+  if (patch.icon !== undefined) {
+    const icon = cleanIconOf(patch.icon)
+    if (icon === '' && typeof patch.icon === 'string' && patch.icon.trim() !== '') return { ok: false, error: 'invalid_icon' }
+    if (icon === '') delete updated.icon
+    else updated.icon = icon
+  }
+  if (patch.color !== undefined) {
+    const color = cleanColorOf(patch.color)
+    if (color === '' && typeof patch.color === 'string' && patch.color.trim() !== '') return { ok: false, error: 'invalid_color' }
+    if (color === '') delete updated.color
+    else updated.color = color
+  }
   apps[idx] = updated
   writePinnedApps(filePath, apps)
   return { ok: true, app: updated, apps }
@@ -278,7 +300,7 @@ export function updatePinnedApp (filePath, id, patch) {
  * Pure HTTP handler for:
  *   GET    /kybernos/pinned-apps
  *   POST   /kybernos/pinned-apps
- *   PATCH  /kybernos/pinned-apps/:id   { title?, url? }
+ *   PATCH  /kybernos/pinned-apps/:id   { title?, url?, icon?, color? }
  *   DELETE /kybernos/pinned-apps/:id
  */
 export function handlePinnedAppsRequest (filePath, method, pathname, body) {
