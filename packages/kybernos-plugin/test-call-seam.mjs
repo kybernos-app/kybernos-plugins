@@ -83,7 +83,17 @@ assert.equal((client.match(/hasCall: kbCallSeam\(\) !== null/g) ?? []).length, 1
 assert.equal((client.match(/const calls = \(r\.hasCall === true\) \? h\('div', \{ className: 'kb8-cardacts' \}/g) ?? []).length, 1)
 assert.equal((client.match(/'aria-label': r\.(voice|video)CallLabel, onClick: \(ev\) => \{ ev\.stopPropagation\(\); r\.call(Voice|Video)\(\) \}/g) ?? []).length, 2)
 assert.ok(client.includes('callVoice: () => kbOpenCall(id, rs.name, \'voice\', activeVoice)'))
-assert.ok(client.includes('callVideo: () => kbOpenCall(id, rs.name, \'video\', activeVoice)'))
+assert.ok(client.includes('callVideo: () => kbOpenCall(id, rs.name, \'video\', activeVoice, { portrait: (face.avatarUrl !== \'\' ? face.avatarUrl : undefined) })'), 'a video call carries the role\'s portrait: the Kybernos face is drawn from it')
 ok('both buttons are hidden unless the seam exists, and both call it with their mode')
+
+console.log('the portrait of a role: the person\'s own picture')
+// The Persona section offers the existing upload chip next to « Generate portrait », with the same 3 MB limit as the team picture, and says what the picture is for.
+assert.ok(client.includes("kbLookImage({ hint: r.uploadHint, onFile: r.onPortraitFile, hasImage: false, accept: 'image/png,image/jpeg,image/webp,image/gif' })"))
+assert.ok(client.includes("uploadHint: 'The face of its video calls is drawn from this picture"))
+assert.ok(client.includes("const facePick = (id, e) =>") && client.includes('file.size > 3145728'))
+// Both portrait routes are mapped to the host (member-portrait was not: « Generate portrait » never left the page) and are POSTs.
+assert.ok(client.includes("'kybers/member-portrait': 'member-portrait', 'kybers/member-avatar-save': 'member-avatar-save'"))
+assert.ok(client.includes("name === 'kybers/member-portrait' || name === 'kybers/member-avatar-save'"))
+ok('the role page has the upload chip next to Generate (3 MB, PNG/JPG/WebP/GIF, with its hint), and both portrait routes are mapped as POSTs')
 
 console.log('\nkybernos core ↔ kybernos-call seam: ' + pass + ' checks')

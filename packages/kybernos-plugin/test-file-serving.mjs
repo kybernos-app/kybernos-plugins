@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { sessionSource } from './session-guard.mjs'
-import { SESSION_SECRET } from './lib-session-test.mjs'
+import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'kb-plugin-file-serving-')))
@@ -268,6 +268,53 @@ try {
   assert.equal((await request('GET', '/kybernos/avatar?' + q({ rootId: 'workspace', kyberId: 'nobody' }), undefined)).status, 404)
   assert.equal((await request('GET', '/kybernos/voice-sample-audio?' + q({ rootId: 'workspace', voiceId: 'nobody' }), undefined)).status, 404)
   ok('an avatar or a sample that does not exist is still a 404')
+
+  // ── 2b. THE PERSON'S OWN PORTRAIT for a role (POST /kybernos/member-avatar-save): stored where a generated one is, served by the same route ──
+  fsSvc.writeText = async (h, content) => { mkdirSync(dirname(h.p), { recursive: true }); writeFileSync(h.p, content) }
+  const save = (body, withCookie = true) => new Promise((resolve) => {
+    const payload = JSON.stringify(body)
+    const headers = { host: own, origin, 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) }
+    if (withCookie) headers.cookie = sessionCookie(own)
+    const req = http.request({ host: '127.0.0.1', port, path: '/kybernos/member-avatar-save', method: 'POST', headers }, (res) => {
+      const chunks = []
+      res.on('data', (c) => chunks.push(c))
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') }))
+    })
+    req.on('error', () => resolve({ status: 0, json: {} }))
+    req.write(payload)
+    req.end()
+  })
+  const dataUrl = (mime, bytes) => 'data:' + mime + ';base64,' + bytes.toString('base64')
+  await row('own portrait: a JPEG is stored for the role, the sidecar names it, and the member-avatar route serves it back', async () => {
+    const r = await save({ rootId: 'workspace', kyberId: 't-own', memberId: 'lead', dataUrl: dataUrl('image/jpeg', JPEG) })
+    assert.equal(r.json.ok, true, JSON.stringify(r.json))
+    assert.equal(r.json.avatar, '.kyber-avatars/t-own-lead.jpg.b64')
+    assert.equal(readFileSync(join(kybers, '.kyber-avatars', 't-own-lead.jpg.b64'), 'utf8'), JPEG.toString('base64'))
+    const side = JSON.parse(readFileSync(join(kybers, '.kyber-ui.json'), 'utf8'))
+    assert.equal(side['t-own'].members.lead.avatar, '.kyber-avatars/t-own-lead.jpg.b64')
+    assert.equal(side['t-members'].members.face.avatar, '.kyber-avatars/t-members-face.png.b64', 'the other teams and roles are left alone')
+    const back = await request('GET', '/kybernos/member-avatar?' + q({ rootId: 'workspace', kyberId: 't-own', memberId: 'lead' }), undefined)
+    assert.equal(back.status, 200)
+    assert.ok(back.body.equals(JPEG), 'the bytes served are the picture sent')
+  })
+  await row('own portrait: no signed session is a 401/403, a vector picture, a page, a huge file, a bad id or an unknown root are refused and write nothing', async () => {
+    const noCookie = await save({ rootId: 'workspace', kyberId: 't-own', memberId: 'x1', dataUrl: dataUrl('image/png', PNG) }, false)
+    assert.ok(noCookie.status === 401 || noCookie.status === 403, 'status ' + noCookie.status)
+    for (const [label, body] of [
+      ['an SVG', { rootId: 'workspace', kyberId: 't-own', memberId: 'x2', dataUrl: dataUrl('image/svg+xml', SVG_SCRIPT) }],
+      ['a text type', { rootId: 'workspace', kyberId: 't-own', memberId: 'x3', dataUrl: dataUrl('text/html', HTML) }],
+      ['over 3 MB', { rootId: 'workspace', kyberId: 't-own', memberId: 'x4', dataUrl: dataUrl('image/png', Buffer.alloc(3145729, 1)) }],
+      ['a role id with a slash', { rootId: 'workspace', kyberId: 't-own', memberId: '../x', dataUrl: dataUrl('image/png', PNG) }],
+      ['a team id with a dot-dot', { rootId: 'workspace', kyberId: '../t', memberId: 'x5', dataUrl: dataUrl('image/png', PNG) }],
+      ['an unknown root', { rootId: 'no-such-root', kyberId: 't-own', memberId: 'x6', dataUrl: dataUrl('image/png', PNG) }],
+      ['no picture', { rootId: 'workspace', kyberId: 't-own', memberId: 'x7' }],
+    ]) {
+      const r = await save(body)
+      assert.equal(r.json.ok, false, label + ' -> ' + JSON.stringify(r.json).slice(0, 120))
+    }
+    const files = readdirSync(join(kybers, '.kyber-avatars')).filter((f) => /t-own-x/.test(f))
+    assert.deepEqual(files, [], 'nothing was written for a refused picture')
+  })
 
   // ── 3. BUILT-IN APPS: the CRM page is sent by the plugin itself, as text for the sidebar frame, never as a page that runs on this origin ──
   const crmFile = readFileSync(join(here, 'apps', 'crm', 'index.html'))

@@ -540,8 +540,17 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
     ok('without the customisation bundle, with a profile not read yet, a seam that throws, or without Kaby\'s chat bundle, nothing changes')
     w.__KB_KYBER__ = seen.kyby
     w.__KB_KABY__ = seen.kaby
-    assert.ok(/const kaby = kabyCallOf\(sessionId\); return open\(\{ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null \? 'kaby' : undefined, name: kaby !== null \? kaby\.name : kt\('Assistant', 'Assistant'\), mode: mode, voice: kaby !== null \? kaby\.voice : null \}\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')))
+    assert.ok(/const kaby = kabyCallOf\(sessionId\); return open\(\{ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null \? 'kaby' : undefined, name: kaby !== null \? kaby\.name : kt\('Assistant', 'Assistant'\), mode: mode, voice: kaby !== null \? kaby\.voice : null, portrait: kaby !== null \? kaby\.portrait : undefined \}\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')))
     ok('the header\'s button starts the call through that reader')
+    // Kaby's own picture is the portrait its face is drawn from.
+    w.__KB_KYBER__ = { isKybySession: (x) => x === 'session-kkkkkkkk' }
+    w.__KB_KABY__ = { profile: () => ({ name: 'Léa', voice: { pick: 'default' }, portrait: { url: '/kaby/portrait.png' } }) }
+    assert.equal(t.kabyCallOf('session-kkkkkkkk').portrait, '/kaby/portrait.png')
+    w.__KB_KABY__ = { profile: () => ({ name: 'Léa', voice: { pick: 'default' }, portrait: null }) }
+    assert.equal(t.kabyCallOf('session-kkkkkkkk').portrait, undefined)
+    w.__KB_KYBER__ = seen.kyby
+    w.__KB_KABY__ = seen.kaby
+    ok('Kaby\'s own portrait, when it has one, goes with the call: the face is drawn from it')
   }
   const active = t.CallHeader({ sessionId: 'session-aaaaaaaa' })
   assert.equal(active.children.props['data-act'], 'hangup-header')

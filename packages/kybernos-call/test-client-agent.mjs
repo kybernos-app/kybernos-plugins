@@ -768,6 +768,22 @@ console.log('kybernos-call client (full agent): who the agent is on this call')
     assert.match(JSON.stringify(PanelFr()), /agent vocal : suit les consignes du rôle, sans ses outils/)
     await pf.__test.hangUp()
     ok('the panel of a full-agent call says, in English and in French, that it follows the role\'s instructions but has no tools')
+    {
+      const e2 = makeEnv()
+      const p2 = e2.run()
+      e2.responses.push(STATUS, Object.assign({}, SESSION, { url: 'wss://api.cartesia.ai/v1/agents/websocket/app-agent', protocol: 'v1', tools: ['ask_agent'] }))
+      await p2.__test.open(Object.assign({}, OPEN, { sessionId: 'session-aaaaaaaa' }))
+      e2.sockets[0].open(); e2.sockets[0].say({ type: 'session_ready', call_id: 'c', agent_id: 'a', agent_version_id: 'v', audio: {} })
+      let Panel2 = null
+      p2.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') Panel2 = c; return {} } }, effect: (fn) => fn() })
+      const drawn2 = JSON.stringify(Panel2())
+      assert.match(drawn2, /asks the assistant for its tools and skills/, 'with the tool the panel says so')
+      assert.match(drawn2, /"data-agent":"app"/)
+      assert.equal(drawn2.includes('without its tools'), false)
+      assert.match(drawn, /"data-agent":"phone"/, 'the phone-line agent says it has none')
+      await p2.__test.hangUp()
+      ok('the panel tells which agent the call has: with `ask_agent` (data-agent=app) or the phone-line one without tools (data-agent=phone)')
+    }
   }
 }
 

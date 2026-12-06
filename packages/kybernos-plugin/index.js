@@ -10315,6 +10315,46 @@ function boot(ctx) {
       return { ok: true, generated: true, memberId: memberId, model: r.model, ms: r.ms, separator: 0, faces: r.face === true ? 1 : 0, avatars: 1, avatar: r.rel }
     }
 
+    /**
+     * `POST /kybernos/member-avatar-save`: the person's OWN picture as a role's portrait (the face of its video calls is drawn from it), stored where a generated
+     * portrait is (`.kyber-avatars/<team>-<role>.<ext>.b64` and the `members` entry of `.kyber-ui.json`), so every reader of a portrait sees it. Same limits as the
+     * team's picture: a base64 data URL, 3 MB at most; an SVG is refused (a face cannot be drawn from a vector).
+     */
+    const saveMemberAvatar = async (args) => {
+      try {
+        const req = args !== null && args !== undefined && typeof args === 'object' ? args : {}
+        const rootId = str(req.rootId)
+        const kyberId = str(req.kyberId)
+        const memberId = str(req.memberId)
+        if (rootId === null || kyberId === null || memberId === null) return { ok: false, error: 'rootId, kyberId and memberId required' }
+        if (/^[a-z0-9][a-z0-9-]*$/.test(kyberId) === false || /^[a-z0-9][a-z0-9-]{0,63}$/.test(memberId) === false) return { ok: false, error: 'invalid identifier' }
+        const dataUrl = str(req.dataUrl)
+        if (dataUrl === null || dataUrl.length < 32) return { ok: false, error: 'image required' }
+        const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl)
+        if (m === null) return { ok: false, error: 'invalid image format (base64 data URL expected)' }
+        const ext = extForMime(m[1])
+        if (ext === null || ext === 'svg') return { ok: false, error: 'unsupported image type (png, jpg, webp, gif)' }
+        const b64 = m[2].replace(/\s+/g, '')
+        const bytes = Buffer.from(b64, 'base64')
+        if (bytes.length === 0) return { ok: false, error: 'empty image' }
+        if (bytes.length > 3145728) return { ok: false, error: 'image too large (max 3 MB)' }
+        const rootsUi = await rootsFor()
+        let rootPath = null
+        for (const r of rootsUi) { if (r.id === rootId) rootPath = r.path }
+        if (rootPath === null) return { ok: false, error: 'unknown root' }
+        const side = await kbSidecarRead(rootPath)
+        const entry = (side.data[kyberId] !== null && side.data[kyberId] !== undefined && typeof side.data[kyberId] === 'object') ? side.data[kyberId] : {}
+        const rel = kbMemberAvatarRelFor(ext, kyberId, memberId)
+        await writeTextScoped(rootPath, joinPath(rootPath, rel), b64)
+        const now = nowIso()
+        const next = Object.assign({}, entry)
+        next.members = Object.assign({}, kbUiMembersRead(entry.members), { [memberId]: { avatar: rel, avatarAt: now } })
+        side.data[kyberId] = next
+        await writeTextScoped(rootPath, side.path, JSON.stringify(side.data, null, 2) + String.fromCharCode(10))
+        return { ok: true, avatar: rel, avatarAt: now, uploaded: true }
+      } catch (e) { return { ok: false, error: errText(e) } }
+    }
+
     // ── Voix : dictée (ASR) et message vocal ────────────────────────────────
     // Le navigateur ne peut pas porter la clé du fournisseur. Le host résout la
     // référence à CHAQUE appel (contrat `ctx.credentials` : une clé changée
@@ -12785,6 +12825,14 @@ function boot(ctx) {
         if (body === null || typeof body !== 'object') return sendJson(res, 400, { ok: false, error: 'JSON body required' })
         sendJson(res, 200, await memberPortrait(body))
       } }), 'kybernos: route member-portrait')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/member-avatar-save', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) !== true) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // Same guard as the other portrait writes: DSH's signed session, not only a strict Origin.
+        const refused = writeGuard(req)
+        if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+        sendJson(res, 200, await saveMemberAvatar(await readJsonBody(req, 6291456)))
+      } }), 'kybernos: route member-avatar-save')
       // Échantillon d'une voix custom : l'audio est enfin conservé (voir `kbSampleSave`).
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/voice-sample', handler: async (req, res) => {
         if (req.method === 'GET') return sendJson(res, 200, await kbSampleList(queryOf(req)))

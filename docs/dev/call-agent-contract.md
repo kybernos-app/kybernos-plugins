@@ -154,6 +154,22 @@ Status: **plan written 2026-12-06 from the Cartesia docs; the app side is built 
 - On `client_tool_call` for `ask_agent` (one at a time per session), the page posts `{ request }` to the host's `/kybernos-call/agent-tool`; the host sends it to the call's session as a turn, collects the assistant's text until the turn ends, and answers it (≤ 4000 characters); the page sends `client_tool_result`. Failures are results with `is_error: true` and a plain sentence (« there is no session to ask », « the assistant did not answer in time », « the assistant could not be asked »). Any other tool name is an `is_error` result. A call with no session (opened outside a chat) cannot ask: the prompt then does not mention the tool.
 - The prompt says what the tool is and what a filler is when the session has `tools: ["ask_agent"]`, and keeps the « tools are not connected » sentence otherwise.
 
+## Which agent did this call use? (and the portrait the face needs)
+
+Two ways to tell, without reading a log.
+
+- **The panel.** A full-agent call shows one line under the buttons (`data-kb="kybernos-call-agent-limits"`):
+  « voice agent: follows the role's instructions **and asks the assistant for its tools and skills** » (`data-agent="app"`: the managed-agent endpoint, `ask_agent` is attached) or
+  « voice agent: follows the role's instructions, **without its tools** » (`data-agent="phone"`: the phone-line agent on the stream endpoint). The line is drawn from what the server's answer really carried
+  (`protocol: "v1"` and `tools` containing `ask_agent`), never from a setting.
+- **The session answer.** `POST /kybernos-call/agent-session` returns `protocol: "v1"` and `tools: ["ask_agent"]` for the in-app agent, nothing of the two for the phone-line one. The `url` tells the same:
+  `…/v1/agents/websocket/…` (in-app) or `…/agents/stream/…` (phone line). A call with the phone-line agent means the server answered with `CARTESIA_AGENT_ID`, not `CARTESIA_APP_AGENT_ID`
+  (not set, or an older server): the page cannot choose, it follows the answer.
+
+**The face is drawn from a picture, so a video call needs a portrait.** The surface that opens the call gives it (`portrait`: an address or a data URL): a team member's call passes the role's portrait (generated, or
+**the person's own picture** uploaded on the role's Persona page, `POST /kybernos/member-avatar-save`, 3 MB at most, PNG/JPG/WebP/GIF), Kaby's call passes Kaby's own portrait. With none, the call is **voice only
+and the panel says so** (« This member has no portrait yet: … add one on its Persona page », or « Kaby has no portrait yet … ») and **no face card is woken or asked for**, so nothing is billed for a face that cannot be drawn.
+
 ## What the app adds on its own side
 
 - `GET /kybernos-call/status` also says `callMode`, `agentSignedIn`, `defaultMode`, `limits`, and for the face `faceProvider`, `faceQuality`, `faceWaitSeconds` (no secret).

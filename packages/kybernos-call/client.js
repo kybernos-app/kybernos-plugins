@@ -290,7 +290,7 @@ window.__ModuleLoader__.load({
           const p = seam !== undefined && seam !== null && typeof seam.profile === 'function' ? seam.profile() : null
           if (p === null || p === undefined || typeof p.name !== 'string' || p.name === '') return null
           const v = p.voice !== null && typeof p.voice === 'object' ? p.voice : { pick: 'default' }
-          return { name: p.name, voice: v.pick === 'voice' && typeof v.engine === 'string' && typeof v.voice === 'string' ? { engine: v.engine, voice: v.voice, lang: typeof v.lang === 'string' ? v.lang : '' } : { app: true } }
+          return { name: p.name, portrait: p.portrait !== null && typeof p.portrait === 'object' && typeof p.portrait.url === 'string' && p.portrait.url !== '' ? p.portrait.url : undefined, voice: v.pick === 'voice' && typeof v.engine === 'string' && typeof v.voice === 'string' ? { engine: v.engine, voice: v.voice, lang: typeof v.lang === 'string' ? v.lang : '' } : { app: true } }
         } catch (e) { return null }
       }
       const cloneNote = (c) => {
@@ -762,8 +762,13 @@ window.__ModuleLoader__.load({
         // Kybernos's own face: chosen by the surface (`o.face === 'kybernos'`) or, failing that, by Settings › Calls › Face. Only on a video call.
         const faceChoice = typeof o.face === 'string' && o.face !== '' ? o.face : (typeof status.faceProvider === 'string' ? status.faceProvider : 'none')
         const kybernosFace = video && faceChoice === 'kybernos'
+        // The Kybernos face is DRAWN from a picture the surface gives (`o.portrait`): the role's portrait, or Kaby's own. Without one there is nothing to draw: no face is woken or paid for, and the panel says why.
+        const hasPortrait = typeof o.portrait === 'string' && o.portrait.trim() !== ''
+        const noPortraitNote = () => (o.agent === 'kaby'
+          ? kt('Kaby n’a pas encore de portrait : appel en voix seule. Ajoutes-en un dans Kaby › Nom, portrait et voix (le visage est dessiné à partir de cette image).', 'Kaby has no portrait yet: voice only call. Add one in Kaby › Name, portrait and voice (the face is drawn from that picture).')
+          : kt('Ce membre n’a pas encore de portrait : appel en voix seule. Ajoutes-en un sur sa page Persona (le visage est dessiné à partir de cette image).', 'This member has no portrait yet: voice only call. Add one on its Persona page (the face is drawn from that picture).'))
         // The card of the face takes minutes to start cold: it is woken now, at the click (the microphone was just granted), while the session is asked for. The host sends at most one wake a minute.
-        if (kybernosFace) { try { post('/face-wake', { agent: agentIdOf(o.agent) ?? undefined }).catch(() => {}) } catch (e) { /* the face is optional */ } }
+        if (kybernosFace && hasPortrait) { try { post('/face-wake', { agent: agentIdOf(o.agent) ?? undefined }).catch(() => {}) } catch (e) { /* the face is optional */ } }
         patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
         const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined, sessionId: typeof o.sessionId === 'string' ? o.sessionId : undefined, roleId: typeof o.roleId === 'string' ? o.roleId : undefined, kyberId: typeof o.kyberId === 'string' ? o.kyberId : undefined, uiLanguage: lang().slice(0, 2).toLowerCase() })
         if (got === null || got.ok !== true) {
@@ -780,7 +785,7 @@ window.__ModuleLoader__.load({
         const v1 = got.protocol === 'v1'
         // Kybernos's face: its address and token are asked now, in the background, so the face can start at once (the call is voice only until it is ready).
         let faceInfo = null
-        if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined }) } catch (e) { faceInfo = null } }
+        if (kybernosFace && hasPortrait) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined }) } catch (e) { faceInfo = null } }
         const Ctx = window.AudioContext || window.webkitAudioContext
         const Sock = window.WebSocket
         if (typeof Ctx !== 'function' || typeof Sock !== 'function') {
@@ -892,6 +897,8 @@ window.__ModuleLoader__.load({
           } catch (e) { /* no meter: the call goes on */ }
           const url = got.url + '?cartesia_version=' + encodeURIComponent(got.version || '2026-08-14') + '&access_token=' + encodeURIComponent(got.token)
           ws = new Sock(url)
+          // What this call REALLY has, said in the panel: the managed-agent endpoint with the `ask_agent` tool (the assistant's own tools and skills), or the phone-line agent (its instructions only).
+          patch({ agentTools: v1 && Array.isArray(got.tools) && got.tools.indexOf('ask_agent') >= 0 })
           beginKybernosFace()
           live = {
             agentCall: true, meter: null, room: { disconnect: teardown, localParticipant: { setMicrophoneEnabled: (on) => { try { stream.getAudioTracks().forEach((t) => { t.enabled = on === true }) } catch (e) { /* no tracks */ } return Promise.resolve() } } },
@@ -985,7 +992,9 @@ window.__ModuleLoader__.load({
         // seconds, and under it), then the face; after the wait of Settings (25 s by default) « voice only for now, the face will show when ready »; a busy, refused or lost face is
         // a sentence and the call goes on as voice only. A face that comes after the wait still joins, up to FACE_LATE_MS (its card is already starting, and billed).
         function beginKybernosFace () {
-          if (faceInfo === null || ended) return
+          if (ended) return
+          if (!hasPortrait) { patch({ mode: 'voice', faceNote: noPortraitNote() }); return }
+          if (faceInfo === null) return
           const waitMs = Math.max(5, Math.min(240, Number.isInteger(status.faceWaitSeconds) ? status.faceWaitSeconds : FACE_WAIT_S)) * 1000
           const startedAt = Date.now()
           const starting = kt('Le visage démarre…', 'The face is starting…')
@@ -1159,7 +1168,9 @@ window.__ModuleLoader__.load({
             h('button', { key: 'snd', type: 'button', 'data-act': 'sounds', 'aria-pressed': s.sounds === true ? 'true' : 'false', title: kt('Petits sons : connexion, « j’ai entendu », fin d’appel', 'Small sounds: connected, “heard you”, call ended'), onClick: toggleSounds, style: css.ghost }, s.sounds === true ? kt('Sons : oui', 'Sounds: on') : kt('Sons : non', 'Sounds: off')),
             // By stages, what is said is a real turn of the session; the full agent keeps its own conversation (nothing enters the thread).
             s.agentCall === true
-              ? h('span', { key: 'hint', style: css.mono, 'data-kb': 'kybernos-call-agent-limits' }, kt('agent vocal : suit les consignes du rôle, sans ses outils', 'voice agent: follows the role’s instructions, without its tools'))
+              ? h('span', { key: 'hint', style: css.mono, 'data-kb': 'kybernos-call-agent-limits', 'data-agent': s.agentTools === true ? 'app' : 'phone' }, s.agentTools === true
+                ? kt('agent vocal : suit les consignes du rôle et demande ses outils et compétences à l’assistant (comme dans le chat)', 'voice agent: follows the role’s instructions and asks the assistant for its tools and skills (like in the chat)')
+                : kt('agent vocal : suit les consignes du rôle, sans ses outils', 'voice agent: follows the role’s instructions, without its tools'))
               : h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
           ]) : null
         ])
@@ -1340,7 +1351,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         // A call that never started or already ended (the panel says « error » or « call ended », with its own « Close ») is nothing to hang up: only a call being set up or live is (A5-22).
         const active = current !== null && current.phase !== 'error' && current.phase !== 'ended'
         const sessionId = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : null
-        const start = (mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null }) }
+        const start = (mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null, portrait: kaby !== null ? kaby.portrait : undefined }) }
         if (active) {
           return h('div', { className: 'kbcl-hdr', 'data-kb': 'kybernos-call-header' },
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))

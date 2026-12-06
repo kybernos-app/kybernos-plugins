@@ -152,6 +152,7 @@ const startCall = async (overrides = {}, openAs = {}, envOptions = {}) => {
   const plugin = e.run()
   const t = plugin.__test
   e.api['/status'] = Object.assign({}, STATUS, overrides.status ?? {})
+  if (typeof openAs.agent === 'string') e.api['/status?agent=' + encodeURIComponent(openAs.agent)] = e.api['/status']
   e.api['/agent-session'] = overrides.session ?? SESSION
   e.api['/face-session'] = overrides.face ?? FACE
   e.api['/face-wake'] = { ok: true, state: 'requested' }
@@ -478,8 +479,14 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
 
   // No usable portrait.
   const p = await startCall({}, { portrait: undefined })
-  assert.equal(p.state().faceNote, 'No portrait for this face: voice only call.')
+  assert.equal(p.state().faceNote, 'This member has no portrait yet: voice only call. Add one on its Persona page (the face is drawn from that picture).', 'a member with no picture: said plainly, with where to add one')
+  assert.equal(p.state().mode, 'voice')
   assert.equal(p.face(), undefined)
+  assert.deepEqual(paths(p.e), ['/agent-session'], 'no portrait, no face to draw: the face card is neither woken nor asked for (nothing billed for a face that cannot be drawn)')
+  const kb = await startCall({}, { portrait: '', agent: 'kaby', name: 'Kaby' })
+  assert.match(kb.state().faceNote, /^Kaby has no portrait yet: voice only call\. Add one in Kaby › Name, portrait and voice/)
+  assert.deepEqual(paths(kb.e), ['/agent-session'])
+  await kb.t.hangUp()
   const q = await startCall({}, {}, { portraitFails: true })
   assert.equal(q.state().faceNote, 'No portrait for this face: voice only call.')
   assert.equal(q.face(), undefined)

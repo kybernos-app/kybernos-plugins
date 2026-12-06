@@ -97,6 +97,7 @@ const WRITES = [
   ['/kybernos/insight-save', { rootId: 'no-such-root', kyberId: 'write-guard-test', insight: {} }],
   ['/kybernos/team-portraits', { rootId: 'no-such-root', kyberId: 'write-guard-test' }],
   ['/kybernos/member-portrait', { rootId: 'no-such-root', kyberId: 'write-guard-test', memberId: 'lead' }],
+  ['/kybernos/member-avatar-save', { rootId: 'no-such-root', kyberId: 'write-guard-test', memberId: 'lead', dataUrl: 'data:image/png;base64,' + 'A'.repeat(48) }],
   ['/kybernos/voice-sample', { rootId: 'no-such-root', kyberId: 'write-guard-test', name: 'My voice', consent: true, sample: 'data:audio/webm;base64,AAAA' }],
   // Creations file actions (delete = rm -f, rename = mv, duplicate = cp): the path is outside every known workspace, so the real pair reaches the handler and it refuses at once.
   ['/kybernos/art-action', { action: 'delete', path: '/no/such/workspace/file.md' }],
