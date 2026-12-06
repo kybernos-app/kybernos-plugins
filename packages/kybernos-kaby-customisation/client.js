@@ -545,7 +545,7 @@ const readWake = async () => {
       '.kbkc-wrow:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:-2px}',
       '.kbkc-radio{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.5));display:inline-flex;align-items:center;justify-content:center}',
       '.kbkc-radio.on{background:var(--dsw-alias-label-primary,#222);border-color:var(--dsw-alias-label-primary,#222);color:var(--dsw-alias-bg-layer-1,#fff)}',
-      '.kb8-sp-card.kbkc-erow,.kbkc-erow{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}',
+      '.kbkc-erow.kbkc-erow{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}',
       '@media (max-width:760px){.kbkc-vgrid{grid-template-columns:minmax(0,1fr)}}'
     ].join('\n')
 
