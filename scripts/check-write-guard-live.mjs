@@ -258,15 +258,14 @@ try {
     const back = await readJson('/kybernos-memory/settings')
     check('Memory & Lessons: the host stored the lessons\' context as it was', back !== null && back.settings && back.settings.context === was, back)
 
-    // L3-04: the Account page's custom instructions (the « Kybernos » section of Settings), typed and saved with real clicks. The page's POST to /kybernos-cloud/instructions/save carries the
+    // L3-04: the person's custom instructions (Kaby › Instructions, drawn by kybernos-cloud's panel), typed and saved with real clicks. The page's POST to /kybernos-cloud/instructions/save carries the
     // Origin and DSH's session cookie by itself, and the host writes the marked section of THIS instance's AGENTS.md (what every agent reads); the same text sent by a bare program was refused above.
-    const openKey = (key) => ev(`(() => { const c = [...document.querySelectorAll('[class*="navCell"]')].find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n !== undefined && e[n].key === ${q(key)} }); if (!c) return false; c.scrollIntoView({ block: 'center' }); c.click(); return true })()`)
     const setInstructions = (value) => ev(`(() => { const t = document.querySelector('[data-kb="ky-instr-field"]'); if (!t) return false; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${q(value)}); t.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
     const saveInstructions = async () => {
       await waitFor(page, `(() => { const b = document.querySelector('[data-kb="ky-instr-save"]'); return !!b && !b.disabled })()`, 6000)
       return ev(`(() => { const b = document.querySelector('[data-kb="ky-instr-save"]'); if (!b || b.disabled) return false; b.click(); return true })()`)
     }
-    check('Account: the Kybernos section of Settings opens', await openKey('kybernos-local') === true)
+    check('Account: Kaby › Instructions opens', await ev(`(() => { try { window.__KB_OPEN__.kaby('instructions'); return true } catch (e) { return false } })()`) === true)
     await waitFor(page, `(() => { const n = document.querySelector('[data-kb="ky-instr-note"]'); return !!document.querySelector('[data-kb="ky-instr-field"]') && !!n && !/Loading/.test(n.innerText) })()`, 12000)
     const agentsFile = join(process.env.DSH_HOME || '', 'AGENTS.md')
     const LINE = 'Answer in short sentences (write-guard live check).'

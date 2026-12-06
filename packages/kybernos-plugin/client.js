@@ -12438,7 +12438,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       (action !== null && action !== undefined ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: action.run }, action.label, ' ', Icon('chevronRight', 14)) : null))
 
     // Kaby's Instructions page: the person's own instructions (their field, the custom instructions every agent reads, Kaby's suggestions). Kept by the
-    // « Kybernos » plugin (kybernos-cloud) and drawn by its panel, lent through `window.__KB_KY_INSTR__`; Settings › Kybernos only points here.
+    // « Kybernos » plugin (kybernos-cloud) and drawn by its panel, lent through `window.__KB_KY_INSTR__`.
     const kbKyInstr = () => { try { const k = window.__KB_KY_INSTR__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k : null } catch (e) { return null } }
     const KbKabyInstructions = () => {
       const tickPair = React.useState(0)

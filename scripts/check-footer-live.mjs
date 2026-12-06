@@ -196,8 +196,15 @@ const reload = async () => {
   await dismissGetStarted() // live-page's own observer presses it whenever it shows up; this is the second hand
   await settle()
 }
-// The section draws its three blocks at once and fills them when the host has answered (the note says « Loading… » until then).
-const kySectionLoaded = () => waitFor(page, `['ky-section', 'ky-instructions', 'ky-models', 'ky-advanced', 'ky-instr-field'].every((k) => document.querySelector('[data-kb="' + k + '"]') !== null) && !/Loading/.test((document.querySelector('[data-kb="ky-instr-note"]') || { innerText: 'Loading' }).innerText)`, 8000)
+// Kaby › Instructions (drawn by kybernos-cloud's panel) fills its field once the host has answered (the note says « Loading… » until then).
+const kyInstrLoaded = () => waitFor(page, `document.querySelector('[data-kb="ky-instr-field"]') !== null && !/Loading/.test((document.querySelector('[data-kb="ky-instr-note"]') || { innerText: 'Loading' }).innerText)`, 8000)
+// The person's instructions live on Kaby's sheet, page « Instructions » (`window.__KB_OPEN__.kaby`); the models and the chat directory are rows of Settings › My account.
+const openKabyInstructions = async () => {
+  await until(() => val(`!!(window.__KB_OPEN__ && typeof window.__KB_OPEN__.kaby === 'function')`), 10000)
+  await val(`window.__KB_OPEN__.kaby('instructions')`)
+  return kyInstrLoaded()
+}
+const openMyAccountCell = () => val(`(() => { const c = Array.from(document.querySelectorAll('[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n !== undefined && e[n].key === 'kybernos-my-account' }); if (!c) return false; c.click(); return true })()`)
 // The core's seam is installed a moment after the page (longer on a busy machine): wait for it, call it, and call it again if the dialog did not come.
 const openDshSettings = async () => {
   for (let i = 0; i < 3; i += 1) {
@@ -345,15 +352,16 @@ try {
     check('and closes our menu', !(await exists('[data-kb="off-menu"]')))
     check('no native popover appeared on the way', (await nativeSeen()).length === 0, await nativeSeen())
     await shot('3-settings-from-menu')
-    // The « Kybernos » section of Settings shows whether connected or not: the instructions need no server, the two other actions say so.
-    await val(`(() => { const c = Array.from(document.querySelectorAll('[class*="navCell"]')).find((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return n !== undefined && e[n].key === 'kybernos-local' }); if (c) c.click() })()`)
-    await kySectionLoaded()
-    check('signed out: the Kybernos section opens (instructions, models, a folded Advanced: no Re-import and no Send DSH chats on the page)', (await exists('[data-kb="ky-instructions"]')) && (await exists('[data-kb="ky-models"]')) && (await exists('[data-kb="ky-advanced"]')) && !(await exists('[data-kb="ky-chats"]')) && !(await exists('[data-kb="ky-models-run"]')))
-    await jsClick('[data-kb="ky-adv-toggle"]'); await until(() => exists('[data-kb="ky-chats-run"]'), 4000)
-    check('signed out: the two actions that need a server say so, and cannot be pressed', (await val(`document.querySelectorAll('[data-kb="ky-signed-out"]').length`)) === 2
+    // Signed out, My account (at the root of Settings) still lists the models and the chat directory; the two actions need a server and cannot be pressed.
+    await openMyAccountCell()
+    await until(() => exists('[data-kb="ky-models-run"]'), 8000)
+    check('signed out: My account holds the models row and the « Send Kybernos chats » row, both actions off', (await exists('[data-kb="acc-models"]')) && (await exists('[data-kb="ky-chats"]'))
       && (await val(`document.querySelector('[data-kb="ky-models-run"]').disabled === true && document.querySelector('[data-kb="ky-chats-run"]').disabled === true`)) === true)
-    check('signed out: the instructions field is still usable (it is a file of this computer)', (await val(`document.querySelector('[data-kb="ky-instr-field"]').disabled`)) === false && /on this computer/i.test((await text('[data-kb="ky-instr-note"]')) || ''), await text('[data-kb="ky-instr-note"]'))
-    await shot('3b-kybernos-section-signed-out')
+    await clean()
+    // The instructions need no server: Kaby › Instructions, usable signed out (a file of this computer).
+    await openKabyInstructions()
+    check('signed out: the instructions field on Kaby › Instructions is usable (it is a file of this computer)', (await val(`document.querySelector('[data-kb="ky-instr-field"]').disabled`)) === false && /on this computer/i.test((await text('[data-kb="ky-instr-note"]')) || ''), await text('[data-kb="ky-instr-note"]'))
+    await shot('3b-instructions-and-account-signed-out')
     await clean()
 
     // ── 2. What the other plugins do: click the old trigger from a script ───────────────────────────────────
@@ -798,7 +806,7 @@ try {
     await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 9`, 6000) // the organiser draws the headers a moment after the cells
     const flow = (await val(`(() => { const list = Array.from(document.querySelectorAll('[class*="navList"]')).find((l) => l.querySelector('[class*="navCell"]')); return Array.from(list.children).filter((c) => c.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((c) => { const n = Object.keys(c).find((k) => k.indexOf('__reactFiber$') === 0); return { t: (c.textContent || '').trim(), key: n ? c[n].key : null, head: c.dataset.kb === 'settings-group' } }) })()`)) || []
     const heads = flow.filter((x) => x.head).map((x) => x.t)
-    check('the group headers are the nine folds, in order, « Account » first, and none named like a page (« Kybernos »)', heads.join('|') === 'Account|Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Kybernos'), heads)
+    check('the group headers are the eight folds, in order (My account and Referral sit at the root), and none named like a page (« Kybernos »)', heads.join('|') === 'Models & routing|Agents|Skills & tools|Memory & context|Voice & calls|Interface|Devices & cloud|System' && !heads.includes('Kybernos'), heads)
     const at = flow.findIndex((x) => x.head && x.t === 'Devices & cloud')
     // On a frozen build (--frozen, docs/tests/soft-takeoff/plugins.json) the Servers page is off: the fold then opens on the next page, which is not a defect.
     if (process.argv.includes('--frozen') && !flow.some((x) => x.key === 'kybernos-servers')) console.log('  ○ Servers is not in the menu of this frozen build: its place under Devices & cloud is not checked')
@@ -806,7 +814,7 @@ try {
     const mem = flow.findIndex((x) => x.head && x.t === 'Memory & context')
     const memEnd = flow.findIndex((x, i) => i > mem && x.head)
     const memGroup = flow.slice(mem + 1, memEnd < 0 ? flow.length : memEnd).map((x) => x.key)
-    check('the section of what stays on this computer is under Memory & context, after Memory & Lessons', mem >= 0 && memGroup[0] === 'kybernos-memory' && memGroup.indexOf('kybernos-local') > 0, memGroup)
+    check('Memory & context opens on Memory & Lessons, and the « Kybernos » page is gone (its parts are on Kaby › Instructions and My account)', mem >= 0 && memGroup[0] === 'kybernos-memory' && memGroup.indexOf('kybernos-local') < 0, memGroup)
     // Each of the remaining ones still opens: pick General and Remote control by key and read the page that comes up.
     const pageText = async () => (await val(`(() => { let n = document.querySelector('[data-slot="settings.section"]') || document.querySelector('[class*="settingsContent"]'); while (n && n.parentElement && getComputedStyle(n).display === 'contents') n = n.parentElement; return n ? n.innerText : '' })()`)) || ''
     const openCell = async (cellKey) => {
@@ -828,11 +836,10 @@ try {
     await until(async () => (await modeIds()) === 'light,dark,system', 8000)
     check('Theme opens, and its advanced editor sets the mode: Light, Dark, System', /theme/i.test(themePage) && (await modeIds()) === 'light,dark,system', { modes: await modeIds(), page: themePage.slice(0, 160) })
 
-    // ── The « Kybernos » section: the custom instructions through the host's file routes, the model re-import, the DSH chats ─────────────────────────────────
-    console.log('The Kybernos section of Settings — what stays on this computer')
-    await openCell('kybernos-local')
-    await kySectionLoaded()
-    check('the section opens: instructions and models are there, and a folded Advanced', (await exists('[data-kb="ky-instructions"]')) && (await exists('[data-kb="ky-models"]')) && (await exists('[data-kb="ky-advanced"]')) && !(await exists('[data-kb="ky-chats"]')))
+    // ── The person's instructions (Kaby › Instructions) through the host's file routes; the model re-import and the chat directory on My account ─────────────────
+    console.log('Kaby › Instructions and My account — what stays on this computer')
+    await openKabyInstructions()
+    check('Kaby › Instructions opens with the field', await exists('[data-kb="ky-instructions"]'))
     const AGENTS = join(DSH_HOME, 'AGENTS.md')
     const note = (await text('[data-kb="ky-instr-note"]')) || ''
     // The file is the note's tooltip (title), not part of its text.
@@ -850,16 +857,7 @@ try {
     const written = existsSync(AGENTS) ? readFileSync(AGENTS, 'utf8') : ''
     check('and the host wrote the marked section of AGENTS.md (what every agent reads)', written.includes('<!-- kybernos:custom-instructions v1 -->') && written.includes(INSTR), written.slice(0, 200))
     await reload()
-    await openDshSettings()
-    // After a reload the dialog and its cell are drawn a moment after the page: a press lost to a redraw (or a dialog that closed again), seen twice in twelve runs on a busy machine with the
-    // section never drawn, is made again (the dialog opened first when it is not there), up to three times.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (attempt > 0 && !(await settingsOpen())) await openDshSettings()
-      await showAllSettingsPages(page) // the reload folded the navigation again
-      await openCell('kybernos-local')
-      if ((await waitFor(page, `document.querySelector('[data-kb="ky-section"]') !== null`, 8000)) !== null) break
-    }
-    await kySectionLoaded()
+    await openKabyInstructions()
     // The field is filled from the file once the host has answered: awaited until it holds the text (20 s), not read at the moment the section is drawn.
     await waitFor(page, `document.querySelector('[data-kb="ky-instr-field"]') !== null && document.querySelector('[data-kb="ky-instr-field"]').value === ${JSON.stringify(INSTR)}`, 20000)
     check('after a reload the field reads it back from the file', (await field()) === INSTR, await field())
@@ -875,27 +873,29 @@ try {
     check('a reserved marker in the text is refused, with the reason', /reserved Kybernos marker/.test((await text('[data-kb="ky-instr-error"]')) || ''), await text('[data-kb="ky-instr-error"]'))
     await setField('')
 
-    // Models and chats: the host's routes are answered in the page; the section runs them and says what happened.
+    // Models and chats: the host's routes are answered in the page; My account runs them and says what happened.
+    await openDshSettings()
+    await openMyAccountCell()
+    await until(() => exists('[data-kb="ky-chats-run"]'), 8000)
     fake.sync = { ok: true, models: { count: 3, plan: 'free', settings: true } }
     fake.push = { ok: true, scanned: 4, pushed: 4 }
     fake.calls.length = 0
-    await jsClick('[data-kb="ky-adv-toggle"]'); await until(() => exists('[data-kb="ky-chats-run"]'), 4000)
-    check('connected: the two server actions can be pressed and no sign-in note is shown', (await exists('[data-kb="ky-signed-out"]')) === false && (await val(`document.querySelector('[data-kb="ky-models-run"]').disabled === false && document.querySelector('[data-kb="ky-chats-run"]').disabled === false`)) === true)
+    check('connected: the two server actions can be pressed', (await val(`document.querySelector('[data-kb="ky-models-run"]').disabled === false && document.querySelector('[data-kb="ky-chats-run"]').disabled === false`)) === true)
     await jsClickReady('[data-kb="ky-models-run"]'); await until(() => fake.calls.includes('models-sync'), 5000)
     check('Import models asks the host to re-import the catalogue', fake.calls.includes('models-sync'), fake.calls)
     await jsClickReady('[data-kb="ky-chats-run"]'); await until(() => exists('[data-kb="ky-chats-confirm"]'), 5000)
-    check('Send DSH chats asks first, with the sentence that says what is sent and why: nothing is sent yet', !fake.calls.includes('chats-push') && (await exists('[data-kb="ky-chats-confirm"]')) && /never what is said in them/.test((await text('[data-kb="ky-chats-note"]')) || ''), fake.calls)
+    check('Send Kybernos chats asks first, with the sentence that says what is sent and why: nothing is sent yet', !fake.calls.includes('chats-push') && (await exists('[data-kb="ky-chats-confirm"]')) && /never what is said in them/.test((await text('[data-kb="ky-chats"]')) || ''), fake.calls)
     await jsClickReady('[data-kb="ky-chats-no"]'); await until(gone('[data-kb="ky-chats-confirm"]'), 4000)
     check('Cancel sends nothing and closes the question', !fake.calls.includes('chats-push') && !(await exists('[data-kb="ky-chats-confirm"]')) && (await exists('[data-kb="ky-chats-run"]')), fake.calls)
     await jsClickReady('[data-kb="ky-chats-run"]'); await until(() => exists('[data-kb="ky-chats-yes"]'), 4000)
     await jsClickReady('[data-kb="ky-chats-yes"]'); await until(() => fake.calls.includes('chats-push'), 5000)
-    check('Send DSH chats asks the host to send the directory only after the yes', fake.calls.includes('chats-push'), fake.calls)
+    check('Send Kybernos chats asks the host to send the directory only after the yes', fake.calls.includes('chats-push'), fake.calls)
     fake.sync = { ok: false, error: 'reseau' }
-    await jsClickReady('[data-kb="ky-models-run"]'); await until(() => exists('[data-kb="ky-models-error"]'), 5000)
-    check('a refused re-import says so (and offers to try again)', (await exists('[data-kb="ky-models-error"]')) && (await val(`document.querySelector('[data-kb="ky-models-run"]').disabled`)) === false, await text('[data-kb="ky-models"]'))
+    await jsClickReady('[data-kb="ky-models-run"]'); await until(async () => /failed|impossible/i.test((await text('[data-kb="acc-models"]')) || ''), 5000)
+    check('a refused re-import says so on the row (and offers to try again)', /failed|impossible/i.test((await text('[data-kb="acc-models"]')) || '') && (await val(`document.querySelector('[data-kb="ky-models-run"]').disabled`)) === false, await text('[data-kb="ky-models"]'))
     fake.sync = null
     fake.push = null
-    await shot('11b-kybernos-section')
+    await shot('11b-instructions-and-account')
     await clean()
 
     check('and no native popover showed in any of these scenes', (await nativeSeen()).length === 0, await nativeSeen())

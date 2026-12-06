@@ -6756,8 +6756,8 @@ ${PADLOCK_CSS}
         }
         /**
          * The person's own instructions, in ONE place: « Your field » (`ai.guidance`), the custom instructions (the marked section of <DSH home>/AGENTS.md) and the
-         * section Kaby suggests. They are drawn on Kaby's sheet in Agent Teams (page « Instructions », through `window.__KB_KY_INSTR__.panel()`); Settings › Kybernos only
-         * points there, and draws the same panel itself where that page does not exist. The same storage as before: nothing is copied.
+         * section Kaby suggests. They are drawn on Kaby's sheet in Agent Teams (page « Instructions », through `window.__KB_KY_INSTR__.panel()`).
+         * The same storage as before: nothing is copied.
          */
         const KyInstructions = (props) => {
           const inline = props !== null && props !== undefined && props.inline === true
