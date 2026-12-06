@@ -284,7 +284,6 @@ const SWITCHES = [
   ['kybernos-skills/client.js', '.kbs-root .kb-sw', '.kbs-root .kb-sw i'],
   ['kybernos-kyber/client.js', '.kbky-sw', '.kbky-swk'],
   ['kybernos-plugin/client.js', '.kbw-sw', '.kbw-sw-kn'],
-  ['kybernos-plugin/client.js', '.kbu-sw', '.kbu-sw-dot'],
   ['kybernos-hub/client.js', '.kbsu-sw', '.kbsu-sw i'],
   ['kybernos-workers/client.js', '.kbwk-sw', '.kbwk-sw i'],
   ['kybernos-maintenance/client.js', '.kbmz-sw', '.kbmz-sw i'],
@@ -386,8 +385,6 @@ ok('A1-01: every accent control of the Suite, Workers, the core switch and the C
   read('kybernos-workers/client.js', '.kbwk-todo>li.cur .kbwk-n', 'background', ACC)
   read('kybernos-workers/client.js', '.kbwk-tabs button[aria-current="step"] .kbwk-n', 'background', ACC)
   read('kybernos-workers/client.js', '.kbwk-prog i', 'background', ACC)
-  read('kybernos-plugin/client.js', '.kbu-sw.on', 'background', ACC)
-  read('kybernos-plugin/client.js', '.kbu-sw.on .kbu-sw-dot', 'background', ON)
   read('kybernos-composio/client.js', '.kbcp-kbfpill.on', 'background', ACC)
   read('kybernos-composio/client.js', '.kbcp-kbfpill.on', 'color', ON)
 })

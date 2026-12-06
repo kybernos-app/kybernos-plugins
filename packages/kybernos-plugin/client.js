@@ -7641,9 +7641,6 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kbg-av-ws{background:var(--dsw-alias-bg-layer-2)}
 .kbg-av-file{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
 .kbg-drawer{position:fixed;top:0;left:0;bottom:0;width:min(1150px,78vw);z-index:60;background:var(--dsw-alias-bg-base);border-right:1px solid var(--dsw-alias-border-l2);pointer-events:auto;overflow:hidden;display:flex;flex-direction:column}
-.kb3-nav{width:250px;flex:none;border-right:1px solid var(--dsw-alias-border-l1);padding:12px 0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
-.kb3-content{flex:1;min-width:0;overflow-y:auto}
-.kb3-convlist{overflow-y:auto;flex:1;padding-bottom:14px}
 .kbg-collapse{border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);border-radius:8px;width:30px;height:30px;font:inherit;font-size:14px;cursor:pointer;flex:none}
 .kbg-collapse:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}
 .kbg-drawer .kbg-root{padding:16px 18px 30px;max-width:none}
@@ -11834,18 +11831,54 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (st.error !== '' && st.state === 'ready' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + st.error) : null),
         (st.state !== 'absent' ? h('p', { className: 'kb8-sub kb8-msg-foot' }, foot) : null))
     }
-    // ── Conversations: what the CRM filed under an agent ─────────────────────
+    // ── Conversations: what the CRM filed under an agent (mockup v9: CRM bar, filter chips, list | conversation | record) ──
     // The CRM (the Agentic Workspace's records) keeps every call, SMS, e-mail and note on its timeline; an activity may name the agent
-    // that handled it (`agentId`: 'kaby' or a team's id, crm-store.mjs). This section reads that timeline and shows this agent's part.
-    // It is a view of the CRM, not a store of its own: deleting a team deletes none of it.
-    const KB_CONV_KINDS = [['all', 'All', 'Tout'], ['call', 'Calls', 'Appels'], ['sms', 'SMS', 'SMS'], ['email', 'E-mails', 'E-mails'], ['note', 'Notes', 'Notes'], ['todo', 'To handle', 'À traiter']]
-    const KB_CONV_ICONS = { call: 'phone', sms: 'messageSquare', email: 'mail', note: 'fileText', task: 'check' }
+    // that handled it (`agentId`: 'kaby' or a team's id, crm-store.mjs). This page reads that timeline and shows one agent's part.
+    // It is a view of the CRM, not a store of its own: deleting a team deletes none of it. Every change goes through the CRM's own
+    // routes (PATCH/POST /kybernos/crm/…), so it is in the CRM's journal and can be undone there.
+    const KB_CONV_CHANS = { phone: ['Phone', 'Téléphone', 'phone'], widget: ['Widget', 'Widget', 'globe'], whatsapp: ['WhatsApp', 'WhatsApp', 'messageCircle'], telegram: ['Telegram', 'Telegram', 'send'], session: ['Chat sessions', 'Sessions de chat', 'messageCircle'], sms: ['SMS', 'SMS', 'messageSquare'], email: ['E-mails', 'E-mails', 'mail'], note: ['Notes', 'Notes', 'fileText'] }
+    // The four channels the mockup always offers; the others show once the CRM holds one of them.
+    const KB_CONV_ALWAYS = ['phone', 'widget', 'whatsapp', 'session']
+    const kbConvChan = (a) => {
+      const s = String(a.source || '').toLowerCase()
+      if (s.indexOf('widget') >= 0) return 'widget'
+      if (s.indexOf('whatsapp') >= 0) return 'whatsapp'
+      if (s.indexOf('telegram') >= 0) return 'telegram'
+      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0) return 'session'
+      if (a.type === 'call') return 'phone'
+      if (a.type === 'sms' || a.type === 'email') return a.type
+      return 'note'
+    }
+    const kbConvIcon = (a) => Icon(KB_CONV_CHANS[kbConvChan(a)][2], 14)
+    const KB_CRM_STAGE_WORDS = { Lead: ['Lead', 'Prospect'], Qualified: ['Qualified', 'Qualifié'], Proposal: ['Proposal', 'Proposition'], Customer: ['Customer', 'Client'] }
     const kbCrmApp = () => {
       try { return (kbPinnedAppsState.apps || []).find((a) => a !== null && a !== undefined && typeof a.url === 'string' && a.url.indexOf('/kybernos/apps/crm') >= 0) || null } catch (e) { return null }
     }
+    const kbOpenCrm = () => { const crm = kbCrmApp(); if (crm !== null) set({ view: 'pinned-app', pinnedAppId: crm.id }) }
+    // The page head of Conversations, the same for Kaby and a team: which agent the CRM is filtered on, and the way to the CRM itself.
+    const kbConvHeadSub = (who) => [kbe('They live in the CRM, filtered here on ', 'Elles vivent dans le CRM, filtrées ici sur '), h('strong', { key: 'w' }, who), kbe('. Deleting an agent does not delete them.', '. Supprimer un agent ne les supprime pas.')]
+    const kbConvHeadAct = () => kbCrmApp() === null ? null : h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'agent-conversations-crm', onClick: kbOpenCrm }, Icon('externalLink', 14), ' ' + kbe('Open the CRM', 'Ouvrir le CRM'))
+    const kbCrmWrite = async (method, path, body) => {
+      try {
+        const r = await fetch(path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        let d = null
+        try { d = await r.json() } catch (e) { d = null }
+        if (r.ok && d !== null && d.ok === true) return { ok: true, data: d }
+        return { ok: false, error: d !== null && typeof d.error === 'string' ? d.error : 'HTTP ' + String(r.status) }
+      } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) } }
+    }
+    // A transcript written « Name: text » line by line becomes bubbles (the agent's on the right); any other text is shown as it is.
+    const kbConvMsgs = (body, agentName) => {
+      const lines = String(body || '').split(/\n+/).map((l) => l.trim()).filter((l) => l !== '')
+      const said = lines.map((l) => /^([^:]{1,40}):\s+(.+)$/.exec(l))
+      if (lines.length < 2 || said.some((m) => m === null)) return [h('div', { key: 't', className: 'kb9-convtext' }, String(body || ''))]
+      const mine = (w) => /^(agent|ai|assistant|bot|kaby|me)$/i.test(w.trim()) || w.trim().toLowerCase() === String(agentName || '').toLowerCase()
+      return said.map((m, i) => h('div', { key: i, className: 'msg ' + (mine(m[1]) ? 'me' : 'them') }, m[2]))
+    }
+    const kbInitials = (name) => String(name || '?').split(/\s+/).filter((x) => x !== '').slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?'
     const KbConversations = (props) => {
-      const me = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
-      const pair = React.useState({ state: 'loading', acts: [], contacts: {}, all: [], error: '', kind: 'all', sel: '' })
+      const mine = typeof props.agent === 'string' && props.agent !== '' ? props.agent : 'kaby'
+      const pair = React.useState({ state: 'loading', contacts: {}, companies: {}, all: [], error: '', kind: 'all', sel: '', agent: mine })
       const st = pair[0]
       const setSt = pair[1]
       const revPair = React.useState(0)
@@ -11858,61 +11891,55 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           .then((d) => {
             if (!alive) return
             const data = (d !== null && d !== undefined && d.data !== undefined) ? d.data : d
-            const contacts = {}
-            for (const c of (data !== null && data !== undefined && Array.isArray(data.contacts) ? data.contacts : [])) { if (c !== null && typeof c.id === 'string') contacts[c.id] = c }
-            const time = (x) => Date.parse(x.createdAt) || 0
+            const byId = (list) => { const o = {}; for (const c of (Array.isArray(list) ? list : [])) { if (c !== null && typeof c === 'object' && typeof c.id === 'string') o[c.id] = c } return o }
             const all = (data !== null && data !== undefined && Array.isArray(data.activities) ? data.activities : []).filter((a) => a !== null && a !== undefined && typeof a.id === 'string')
-            const acts = all.filter((a) => a.agentId === me).sort((x, y) => time(y) - time(x))
-            setSt((old) => Object.assign({}, old, { state: 'ready', acts: acts, contacts: contacts, all: all, error: '' }))
+              .sort((x, y) => (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0))
+            setSt((old) => Object.assign({}, old, { state: 'ready', contacts: byId(data && data.contacts), companies: byId(data && data.companies), all: all, error: '' }))
           })
           .catch((e) => { if (alive) setSt((old) => Object.assign({}, old, { state: 'error', error: String(e && e.message ? e.message : e) })) })
         return () => { alive = false }
-      }, [me, revPair[0]])
-      const selAct = st.sel !== '' ? (st.acts.find((a) => a.id === st.sel) || null) : null
-      const shown = st.acts.filter((a) => st.kind === 'all' || (st.kind === 'todo' ? a.unhandled === true : a.type === st.kind))
-      const todo = st.acts.filter((a) => a.unhandled === true).length
-      const crm = kbCrmApp()
-      const who = me === 'kaby' ? 'Kaby' : (typeof props.name === 'string' && props.name !== '' ? props.name : me)
-      return h('div', { className: 'kb8-conv', 'data-kb': 'agent-conversations', 'data-agent': me },
-        h('div', { className: 'kb8-conv-head' },
-          h('span', { className: 'kb8-sub' }, kbe('What the CRM filed under {who}: calls, SMS, e-mails and notes. They live in the CRM, so deleting a team deletes none of them.', 'Ce que le CRM a classé sous {who} : appels, SMS, e-mails et notes. Ils vivent dans le CRM : supprimer une équipe n’en supprime aucun.').replace('{who}', who)),
-          (crm !== null ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'agent-conversations-crm', onClick: () => set({ view: 'pinned-app', pinnedAppId: crm.id }) }, kbe('Open the CRM', 'Ouvrir le CRM'), ' ', Icon('chevronRight', 14)) : null)),
-        (st.state === 'loading' ? h('span', { className: 'kb8-sub' }, kbe('Reading the CRM…', 'Lecture du CRM…'))
-          : st.state === 'error' ? h('div', { className: 'kb8-msg-err' }, '✗ ' + kbe('The CRM could not be read: ', 'Le CRM n’a pas pu être lu : ') + st.error)
-            : st.acts.length === 0 ? h('div', { className: 'kb8-msg-empty', 'data-kb': 'agent-conversations-empty' }, kbe('Nothing in the CRM names {who} yet. A call, an SMS or an e-mail is filed under the agent that handled it when that agent names itself.', 'Rien dans le CRM ne nomme encore {who}. Un appel, un SMS ou un e-mail est classé sous l’agent qui l’a traité quand cet agent se nomme.').replace('{who}', who))
-              : h(React.Fragment, null,
-                h('div', { className: 'kb8-conv-kinds', role: 'radiogroup', 'aria-label': kbe('Show', 'Afficher') },
-                  KB_CONV_KINDS.map((k) => h('button', { key: k[0], type: 'button', role: 'radio', 'aria-checked': String(st.kind === k[0]), className: 'kb8-conv-kind' + (st.kind === k[0] ? ' on' : ''), 'data-kb': 'agent-conversations-kind', 'data-kind': k[0], onClick: () => setSt((old) => Object.assign({}, old, { kind: k[0] })) },
-                    kbe(k[1], k[2]) + (k[0] === 'todo' && todo > 0 ? ' · ' + String(todo) : '')))),
-                (shown.length === 0 ? h('div', { className: 'kb8-msg-empty' }, kbe('Nothing of this kind.', 'Rien de ce type.'))
-                  : h('div', { className: 'kb8-conv-split' + (selAct !== null ? ' open' : '') }, h('div', { className: 'kb8-msg-list' }, shown.slice(0, 50).map((a) => {
-                    const ct = st.contacts[a.contactId]
-                    const title = ct !== undefined ? ct.name : (typeof a.remoteAddress === 'string' && a.remoteAddress !== '' ? a.remoteAddress : kbe('No record', 'Sans fiche'))
-                    const text = String(a.subject || a.body || '')
-                    return h('button', { type: 'button', key: a.id, className: 'kb8-msg-it kb8-conv-row' + (st.sel === a.id ? ' on' : ''), 'aria-pressed': String(st.sel === a.id), 'data-kb': 'agent-conversations-row', 'data-id': a.id, onClick: () => setSt((old) => Object.assign({}, old, { sel: old.sel === a.id ? '' : a.id })) },
-                      h('span', { className: 'kb8-msg-ic' }, Icon(KB_CONV_ICONS[a.type] || 'fileText', 16)),
-                      h('span', { className: 'kb8-msg-tx' },
-                        h('strong', null, title),
-                        h('span', { className: 'kb8-sub kb8-conv-line' }, text.length > 140 ? text.slice(0, 140) + '…' : text)),
-                      h('span', { className: 'kb8-conv-end' },
-                        h('span', { className: 'kb8-sub' }, String(a.time || '')),
-                        (a.unhandled === true ? h('span', { className: 'kb8-conv-todo' }, kbe('To handle', 'À traiter')) : null)))
-                  })), (selAct !== null ? h(KbConvDetail, { key: selAct.id, act: selAct, contacts: st.contacts, all: st.all, onChanged: () => setRev((n) => n + 1), onClose: () => setSt((old) => Object.assign({}, old, { sel: '' })) }) : null))),
-                (shown.length > 50 ? h('p', { className: 'kb8-sub kb8-msg-foot' }, kbe('The 50 most recent. The CRM has them all.', 'Les 50 plus récents. Le CRM les a tous.')) : null))))
+      }, [mine, revPair[0]])
+      const who = mine === 'kaby' ? 'Kaby' : (typeof props.name === 'string' && props.name !== '' ? props.name : mine)
+      const agentName = (id) => id === 'kaby' ? 'Kaby' : id === mine ? who : ((st.all.find((a) => a.agentId === id && typeof a.agentName === 'string') || { agentName: id }).agentName)
+      const acts = st.all.filter((a) => st.agent === '' ? typeof a.agentId === 'string' : a.agentId === st.agent)
+      const agents = [mine].concat(st.all.map((a) => a.agentId).filter((x) => typeof x === 'string' && x !== mine)).filter((x, i, arr) => arr.indexOf(x) === i)
+      const chans = KB_CONV_ALWAYS.concat(Object.keys(KB_CONV_CHANS).filter((c) => KB_CONV_ALWAYS.indexOf(c) < 0 && acts.some((a) => kbConvChan(a) === c)))
+      const todo = acts.filter((a) => a.unhandled === true).length
+      const shown = acts.filter((a) => st.kind === 'all' || (st.kind === 'todo' ? a.unhandled === true : kbConvChan(a) === st.kind))
+      const selAct = shown.find((a) => a.id === st.sel) || shown[0] || null
+      const pick = (o) => setSt((old) => Object.assign({}, old, o))
+      const title = (a) => { const ct = st.contacts[a.contactId]; return ct !== undefined ? ct.name : kbe('Unknown', 'Inconnu') }
+      return h('div', { 'data-kb': 'agent-conversations', 'data-agent': mine },
+        h('div', { className: 'crmbar' },
+          h('span', { className: 'crmt' }, Icon('users', 14), ' CRM'), h('span', { className: 'sub' }, '›'), h('span', null, kbe('Conversations', 'Conversations')), h('span', { className: 'grow' }),
+          h('label', { className: 'sub', htmlFor: 'kb9-conv-agent' }, kbe('Agent', 'Agent')),
+          h('select', { className: 'field', id: 'kb9-conv-agent', style: { maxWidth: '230px' }, 'data-kb': 'agent-conversations-agent', value: st.agent, onChange: (e) => pick({ agent: e.target.value, sel: '' }) },
+            h('option', { value: '' }, kbe('All agents', 'Tous les agents')),
+            agents.map((id) => h('option', { key: id, value: id }, agentName(id))))),
+        (st.state === 'loading' ? h('p', { className: 'sub' }, kbe('Reading the CRM…', 'Lecture du CRM…'))
+          : st.state === 'error' ? h('div', { className: 'banner bad', role: 'alert' }, Icon('triangleAlert', 16), h('span', null, kbe('The CRM could not be read: ', 'Le CRM n’a pas pu être lu : ') + st.error))
+            : h(React.Fragment, null,
+              h('div', { className: 'chips', style: { marginBottom: '12px' }, role: 'radiogroup', 'aria-label': kbe('Show', 'Afficher') },
+                [['all', kbe('All', 'Tout')], ['todo', kbe('To handle', 'À traiter') + (todo > 0 ? ' · ' + String(todo) : '')]].concat(chans.map((c) => [c, kbe(KB_CONV_CHANS[c][0], KB_CONV_CHANS[c][1])]))
+                  .map((k) => h('button', { key: k[0], type: 'button', role: 'radio', 'aria-checked': String(st.kind === k[0]), className: 'chip' + (st.kind === k[0] ? ' on' : ''), 'data-kb': 'agent-conversations-kind', 'data-kind': k[0], onClick: () => pick({ kind: k[0], sel: '' }) }, k[1]))),
+              (acts.length === 0 ? h('div', { className: 'empty', 'data-kb': 'agent-conversations-empty' }, kbe('Nothing in the CRM names {who} yet. A call, an SMS or an e-mail is filed under the agent that handled it when that agent names itself.', 'Rien dans le CRM ne nomme encore {who}. Un appel, un SMS ou un e-mail est classé sous l’agent qui l’a traité quand cet agent se nomme.').replace('{who}', st.agent === '' ? kbe('an agent', 'un agent') : agentName(st.agent)))
+                : shown.length === 0 ? h('div', { className: 'empty' }, kbe('Nothing of this kind.', 'Rien de ce type.'))
+                  : h('div', { className: 'crm5' },
+                    h('div', { className: 'crml5' }, shown.slice(0, 50).map((a) => h('button', { type: 'button', key: a.id, className: 'cv5' + (selAct !== null && selAct.id === a.id ? ' on' : ''), 'aria-pressed': String(selAct !== null && selAct.id === a.id), 'data-kb': 'agent-conversations-row', 'data-id': a.id, onClick: () => pick({ sel: a.id }) },
+                      h('span', { className: 'cvi' }, kbConvIcon(a)),
+                      h('span', { className: 'grow' },
+                        h('span', { className: 'cvt' }, h('strong', null, title(a)), h('span', { className: 'sub' }, String(a.time || ''))),
+                        h('span', { className: 'sub ell' }, String(a.subject || a.body || '')),
+                        (a.unhandled === true ? h('span', { className: 'chip ask' }, kbe('To handle', 'À traiter')) : st.contacts[a.contactId] === undefined ? h('span', { className: 'chip' }, kbe('No record', 'Sans fiche')) : null))))
+                      .concat(shown.length > 50 ? [h('p', { key: 'more', className: 'fine' }, kbe('The 50 most recent. The CRM has them all.', 'Les 50 plus récentes. Le CRM les a toutes.'))] : [])),
+                    (selAct !== null ? h(KbConvDetail, { key: selAct.id, act: selAct, agentName: agentName(selAct.agentId), contacts: st.contacts, companies: st.companies, all: st.all, onPick: (id) => pick({ sel: id, kind: 'all', agent: '' }), onChanged: () => setRev((n) => n + 1) }) : null))))),
+        h('details', { className: 'hlp' }, h('summary', null, kbe('How a conversation lands on a record', 'Comment une conversation arrive sur une fiche')),
+          h('div', { className: 'hb' },
+            h('p', null, kbe('A call or a message is filed on the record whose phone number or e-mail matches it. A chat session goes to the record it names.', 'Un appel ou un message est classé sur la fiche dont le numéro ou l’e-mail correspond. Une session de chat va sur la fiche qu’elle nomme.')),
+            h('p', null, kbe('With no match, the conversation stays “No record”: nothing is created without you. Every filing is written to the CRM journal and can be undone.', 'Sans correspondance, la conversation reste « Sans fiche » : rien n’est créé sans toi. Chaque classement va dans le journal du CRM et s’y annule.')))))
     }
 
-    // ── One conversation: its full text, its recording, and the CRM record it belongs to ──
-    // Every change goes through the CRM's own routes (PATCH/POST /kybernos/crm/…), so it is in the CRM's journal and can be undone there.
-    const KB_CRM_STAGE_WORDS = { Lead: ['Lead', 'Prospect'], Qualified: ['Qualified', 'Qualifié'], Proposal: ['Proposal', 'Proposition'], Customer: ['Customer', 'Client'] }
-    const kbCrmWrite = async (method, path, body) => {
-      try {
-        const r = await fetch(path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-        let d = null
-        try { d = await r.json() } catch (e) { d = null }
-        if (r.ok && d !== null && d.ok === true) return { ok: true, data: d }
-        return { ok: false, error: d !== null && typeof d.error === 'string' ? d.error : 'HTTP ' + String(r.status) }
-      } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) } }
-    }
+    // ── One conversation: its text and recording (middle), and the CRM record it belongs to (right) ──
     const KbConvDetail = (props) => {
       const a = props.act
       const ct = props.contacts[a.contactId]
@@ -11934,9 +11961,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const actPath = '/kybernos/crm/activities/' + encodeURIComponent(a.id)
       const eventId = typeof a.assetEventId === 'string' && a.assetEventId !== '' ? a.assetEventId : ''
       const recSrc = eventId !== '' ? '/kybernos/crm/recording/' + encodeURIComponent(eventId) : (typeof a.recordingUrl === 'string' && a.recordingUrl.indexOf('/kybernos/crm/recording/') === 0 ? a.recordingUrl : '')
-      const others = ct !== undefined ? props.all.filter((x) => x.contactId === ct.id && x.id !== a.id).sort((x, y) => (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0)) : []
+      const mineToo = ct !== undefined ? props.all.filter((x) => x.contactId === ct.id) : []
+      const others = mineToo.filter((x) => x.id !== a.id && typeof x.agentId === 'string')
       const contactList = Object.keys(props.contacts).map((k) => props.contacts[k]).sort((x, y) => String(x.name).localeCompare(String(y.name)))
       const remote = typeof a.remoteAddress === 'string' ? a.remoteAddress : ''
+      const chan = KB_CONV_CHANS[kbConvChan(a)]
+      const co = ct !== undefined && typeof ct.companyId === 'string' ? props.companies[ct.companyId] : undefined
       const createRecord = () => run('create', 'POST', '/kybernos/crm/contacts', {
         name: remote !== '' ? remote : kbe('New contact', 'Nouveau contact'),
         phone: /^[+0-9][0-9 .()-]{4,}$/.test(remote) ? remote : '',
@@ -11944,43 +11974,55 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         needsAction: a.unhandled === true,
         source: 'agent-teams'
       }, (d) => (d.contact !== undefined && d.contact !== null ? kbCrmWrite('PATCH', actPath, { contactId: d.contact.id }) : { ok: false, error: 'no contact' }))
-      return h('div', { className: 'kb8-convd', 'data-kb': 'agent-conversation-detail', 'data-id': a.id },
-        h('div', { className: 'kb8-convd-hd' },
-          h('span', { className: 'kb8-msg-ic' }, Icon(KB_CONV_ICONS[a.type] || 'fileText', 16)),
-          h('span', { className: 'kb8-msg-tx' },
-            h('strong', null, ct !== undefined ? ct.name : (remote !== '' ? remote : kbe('No record', 'Sans fiche'))),
-            h('span', { className: 'kb8-sub' }, [String(a.direction || ''), String(a.time || ''), (typeof a.duration === 'string' ? a.duration : '')].filter((x) => x !== '').join(' · '))),
-          h('button', { type: 'button', className: 'kb8-convd-x', 'aria-label': kbe('Close', 'Fermer'), 'data-kb': 'agent-conversation-close', onClick: props.onClose }, Icon('x', 15))),
-        (typeof a.summary === 'string' && a.summary !== '' ? h('p', { className: 'kb8-convd-sum' }, a.summary) : null),
-        h('div', { className: 'kb8-convd-body', 'data-kb': 'agent-conversation-text' }, String(a.body || a.subject || '')),
-        h('div', { className: 'kb8-convd-acts' },
-          (recSrc !== '' ? (st.listen === true
-            ? h('audio', { controls: true, autoPlay: true, preload: 'none', src: recSrc, className: 'kb8-convd-audio', 'data-kb': 'agent-conversation-audio' })
-            : h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'agent-conversation-listen', onClick: () => setSt((o) => Object.assign({}, o, { listen: true })) }, Icon('play', 13), ' ', kbe('Listen', 'Écouter'))) : null),
-          (a.unhandled === true ? h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-handled', onClick: () => run('handled', 'PATCH', actPath, { unhandled: false }) }, Icon('check', 13), ' ', kbe('Mark as handled', 'Marquer traité')) : null)),
-        h('div', { className: 'kb8-convd-card', 'data-kb': 'agent-conversation-contact' },
+      const linker = st.linking === true ? h('div', { className: 'row', style: { gap: '8px', marginTop: '8px' } },
+        h('select', { className: 'field grow', 'aria-label': kbe('Contact', 'Contact'), 'data-kb': 'agent-conversation-pick', value: st.pick, onChange: (e) => { const v = e.target.value; setSt((o) => Object.assign({}, o, { pick: v })) } },
+          h('option', { value: '' }, kbe('Choose a contact…', 'Choisir un contact…')),
+          contactList.map((c) => h('option', { key: c.id, value: c.id }, c.name))),
+        h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: st.pick === '' || st.busy !== '', 'data-kb': 'agent-conversation-link-go', onClick: () => run('link', 'PATCH', actPath, { contactId: st.pick }) }, kbe('Link', 'Lier'))) : null
+      const toggleLink = () => setSt((o) => Object.assign({}, o, { linking: !o.linking }))
+      return h(React.Fragment, null,
+        h('div', { className: 'crmm5', 'data-kb': 'agent-conversation-detail', 'data-id': a.id },
+          h('div', { className: 'row', style: { marginBottom: '10px' } },
+            h('span', { className: 'pill' }, Icon(chan[2], 14), ' ' + [kbe(chan[0], chan[1]).replace(/s$/, ''), typeof a.duration === 'string' ? a.duration : ''].filter((x) => x !== '').join(' · ')),
+            h('span', { className: 'grow' }),
+            (recSrc !== '' && st.listen !== true ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kb': 'agent-conversation-listen', onClick: () => setSt((o) => Object.assign({}, o, { listen: true })) }, Icon('play', 14), ' ' + kbe('Listen', 'Écouter')) : null)),
+          (st.listen === true && recSrc !== '' ? h('audio', { controls: true, autoPlay: true, preload: 'none', src: recSrc, style: { width: '100%', marginBottom: '10px' }, 'data-kb': 'agent-conversation-audio' }) : null),
+          h('div', { className: 'sub', style: { margin: '-4px 0 10px' } }, [props.agentName, String(a.subject || '')].filter((x) => x !== '').join(' · ')),
+          h('div', { className: 'msgs', 'data-kb': 'agent-conversation-text' },
+            kbConvMsgs(a.body || a.subject, props.agentName),
+            (typeof a.summary === 'string' && a.summary !== '' ? h('div', { className: 'msys' }, a.summary) : null)),
+          (a.unhandled === true ? h('div', { className: 'acts2' },
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', disabled: st.busy !== '', 'data-kb': 'agent-conversation-handled', onClick: () => run('handled', 'PATCH', actPath, { unhandled: false }) }, Icon('check', 14), ' ' + kbe('Mark as handled', 'Marquer traité'))) : null),
+          (st.error !== '' ? h('div', { className: 'banner bad', role: 'alert', style: { marginTop: '10px' } }, Icon('triangleAlert', 16), h('span', null, st.error)) : null)),
+        h('aside', { className: 'crmr5', 'data-kb': 'agent-conversation-contact' },
           (ct !== undefined
             ? h(React.Fragment, null,
-              h('div', { className: 'kb8-convd-ct' },
-                h('strong', null, ct.name),
-                h('span', { className: 'kb8-sub' }, [ct.role, ct.phone, ct.email].filter((x) => typeof x === 'string' && x !== '').join(' · '))),
-              h('div', { className: 'kb8-convd-stages', role: 'radiogroup', 'aria-label': kbe('Stage in the CRM', 'Étape dans le CRM') },
-                Object.keys(KB_CRM_STAGE_WORDS).map((k) => h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(ct.stage === k), disabled: st.busy !== '', className: 'kb8-conv-kind' + (ct.stage === k ? ' on' : ''), 'data-kb': 'agent-conversation-stage', 'data-stage': k, onClick: () => { if (ct.stage !== k) run('stage', 'PATCH', '/kybernos/crm/contacts/' + encodeURIComponent(ct.id), { stage: k }) } }, kbe(KB_CRM_STAGE_WORDS[k][0], KB_CRM_STAGE_WORDS[k][1])))),
-              (others.length > 0 ? h('div', { className: 'kb8-convd-others' },
-                h('span', { className: 'kb8-snav-h' }, kbe('Also with this contact', 'Aussi avec ce contact')),
-                others.slice(0, 5).map((x) => h('span', { key: x.id, className: 'kb8-sub kb8-conv-line' }, Icon(KB_CONV_ICONS[x.type] || 'fileText', 12), ' ', String(x.time || ''), ' · ', String(x.subject || x.body || '').slice(0, 90)))) : null),
-              h('p', { className: 'kb8-sub kb8-msg-foot' }, kbe('Changes are written to the CRM’s journal and can be undone there.', 'Les changements vont dans le journal du CRM et s’y annulent.')))
+              h('div', { className: 'row', style: { gap: '10px' } },
+                h('span', { className: 'av' }, kbInitials(ct.name)),
+                h('div', { className: 'grow', style: { minWidth: 0 } }, h('strong', null, ct.name), h('div', { className: 'sub ell' }, [ct.role, co !== undefined ? co.name : ''].filter((x) => typeof x === 'string' && x !== '').join(' · '))),
+                (kbCrmApp() !== null ? h('button', { type: 'button', className: 'iconbtn', 'aria-label': kbe('Open in the CRM', 'Ouvrir dans le CRM'), onClick: kbOpenCrm }, Icon('externalLink', 14)) : null)),
+              h('select', { className: 'field stsel', 'aria-label': kbe('Stage in the CRM', 'Étape dans le CRM'), 'data-kb': 'agent-conversation-stage', disabled: st.busy !== '', value: ct.stage, onChange: (e) => { const k = e.target.value; if (ct.stage !== k) run('stage', 'PATCH', '/kybernos/crm/contacts/' + encodeURIComponent(ct.id), { stage: k }) } },
+                Object.keys(KB_CRM_STAGE_WORDS).map((k) => h('option', { key: k, value: k }, kbe(KB_CRM_STAGE_WORDS[k][0], KB_CRM_STAGE_WORDS[k][1])))),
+              h('dl', { className: 'kv' },
+                [[kbe('Amount', 'Montant'), typeof ct.dealValue === 'number' && ct.dealValue > 0 ? ct.dealValue.toLocaleString() : ''], [kbe('Phone', 'Téléphone'), ct.phone], ['Email', ct.email], [kbe('Followed by', 'Suivi par'), ct.agent]]
+                  .filter((r) => typeof r[1] === 'string' && r[1] !== '').map((r) => [h('dt', { key: r[0] + 't' }, r[0]), h('dd', { key: r[0] + 'd' }, r[1])])),
+              h('h4', null, kbe('Activity', 'Activité')),
+              h('div', { className: 'tl' }, mineToo.slice(0, 6).map((x) => h('div', { key: x.id, className: 'tli' }, kbConvIcon(x), h('div', null, h('div', null, (x.type === 'call' ? [kbe(String(x.direction || 'Inbound') + ' call', 'Appel ' + (String(x.direction || '') === 'Outbound' ? 'sortant' : 'entrant')), typeof x.duration === 'string' ? x.duration : ''].filter((y) => y !== '').join(' · ') : String(x.body || x.subject || '')).slice(0, 120)), h('div', { className: 'sub' }, String(x.time || '')))))),
+              (others.length > 0 ? h(React.Fragment, null,
+                h('h4', null, kbe('Other conversations', 'Autres conversations')),
+                h('div', { className: 'tl' }, others.slice(0, 5).map((x) => h('button', { key: x.id, type: 'button', className: 'tli lk', onClick: () => props.onPick(x.id) }, kbConvIcon(x),
+                  h('div', null, h('div', null, String(x.subject || x.body || '').slice(0, 90)), h('div', { className: 'sub' }, [kbe(KB_CONV_CHANS[kbConvChan(x)][0], KB_CONV_CHANS[kbConvChan(x)][1]), x.agentName || x.agentId, String(x.time || '')].filter((y) => y !== '').join(' · '))))))) : null),
+              h('p', { className: 'fine' }, h('button', { type: 'button', className: 'link', 'data-kb': 'agent-conversation-link', onClick: toggleLink }, kbe('Not the right person? Link to another contact', 'Pas la bonne personne ? Lier à un autre contact'))),
+              linker)
             : h(React.Fragment, null,
-              h('span', { className: 'kb8-sub' }, kbe('This conversation has no record in the CRM yet.', 'Cette conversation n’a pas encore de fiche dans le CRM.')),
-              h('div', { className: 'kb8-convd-acts' },
-                h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-create', onClick: createRecord }, Icon('plus', 13), ' ', kbe('Create the record', 'Créer la fiche')),
-                (contactList.length > 0 ? h('button', { type: 'button', className: 'kb8-chip', disabled: st.busy !== '', 'data-kb': 'agent-conversation-link', onClick: () => setSt((o) => Object.assign({}, o, { linking: !o.linking })) }, Icon('link', 13), ' ', kbe('Link to a contact', 'Lier à un contact')) : null)),
-              (st.linking === true ? h('div', { className: 'kb8-convd-acts' },
-                h('select', { className: 'kb8-convd-sel', 'aria-label': kbe('Contact', 'Contact'), 'data-kb': 'agent-conversation-pick', value: st.pick, onChange: (e) => { const v = e.target.value; setSt((o) => Object.assign({}, o, { pick: v })) } },
-                  h('option', { value: '' }, kbe('Choose a contact…', 'Choisir un contact…')),
-                  contactList.map((c) => h('option', { key: c.id, value: c.id }, c.name))),
-                h('button', { type: 'button', className: 'kb8-chip', disabled: st.pick === '' || st.busy !== '', 'data-kb': 'agent-conversation-link-go', onClick: () => run('link', 'PATCH', actPath, { contactId: st.pick }) }, kbe('Link', 'Lier'))) : null)))),
-        (st.error !== '' ? h('div', { className: 'kb8-msg-err', role: 'alert' }, '✗ ' + st.error) : null))
+              h('div', { className: 'row', style: { gap: '10px' } },
+                h('span', { className: 'av' }, '?'),
+                h('div', { className: 'grow', style: { minWidth: 0 } }, h('strong', null, kbe('No record', 'Sans fiche')), h('div', { className: 'sub ell' }, remote !== '' ? remote : kbe('Unknown caller', 'Appelant inconnu')))),
+              h('p', { className: 'sub', style: { margin: '10px 0' } }, kbe('This conversation has no record in the CRM yet. Nothing is created without you.', 'Cette conversation n’a pas encore de fiche dans le CRM. Rien n’est créé sans toi.')),
+              h('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', disabled: st.busy !== '', 'data-kb': 'agent-conversation-create', onClick: createRecord }, Icon('plus', 14), ' ' + kbe('Create the record', 'Créer la fiche')),
+                (contactList.length > 0 ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: st.busy !== '', 'data-kb': 'agent-conversation-link', onClick: toggleLink }, Icon('link', 14), ' ' + kbe('Link to a contact', 'Lier à un contact')) : null)),
+              linker))))
     }
     const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
 
@@ -12500,6 +12542,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const tabPair = React.useState('look')
       const tab = tabPair[0]
       const setTab = tabPair[1]
+      // The page opens on the list of widgets, as the mockup does; « New widget » shows the editor, which saves nothing yet.
+      const editPair = React.useState(false)
       const TABS5 = [['look', kbe('Appearance', 'Apparence')], ['caps', kbe('Capabilities', 'Capacités')], ['access', kbe('Access', 'Accès')], ['legal', kbe('Legal', 'Légal')], ['install', kbe('Install', 'Installer')]]
       const launchers = [['messageCircle', kbe('Chat', 'Discussion')], ['phone', kbe('Phone', 'Téléphone')], ['sparkles', kbe('Sparkles', 'Étincelles')], ['fileText', kbe('Document', 'Document')], ['circleHelp', kbe('Help', 'Aide')]]
       let body = null
@@ -12542,7 +12586,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           kbSoonRow('globe', 'Wix', kbe('Its custom code, at the end of Body', 'Son code personnalisé, à la fin du corps'), null, 'wix'),
           kbSoonRow('globe', 'Shopify', kbe('Theme, then Edit code, in theme.liquid', 'Thème, puis Modifier le code, dans theme.liquid'), null, 'shop')),
         h('button', { type: 'button', className: 'kb8-chip', disabled: true, style: { marginTop: '10px' } }, kbe('Check the installation', 'Vérifier l’installation')))
+      if (editPair[0] !== true) return h('div', { 'data-kb': 'widget-soon' },
+        h('div', { className: 'row', style: { marginBottom: '10px' } },
+          h('p', { className: 'hint grow', style: { margin: 0 } }, kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website.', ', posée sur un site.')),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'widget-new', onClick: () => editPair[1](true) }, Icon('plus', 14), ' ' + kbe('New widget', 'Nouveau widget'))),
+        h('div', { className: 'empty', 'data-kb': 'widget-soon-empty' }, kbV9Soon(), ' ', kbe('No widget yet. New widget shows what you will set; nothing works yet.', 'Aucun widget pour l’instant. Nouveau widget montre ce que tu régleras ; rien ne fonctionne encore.')),
+        h('details', { className: 'hlp' }, h('summary', null, kbe('How a widget works', 'Comment marche un widget')),
+          h('div', { className: 'hb' },
+            h('p', null, kbe('The visitor opens the bubble on your website, then writes or calls. Every exchange lands in Conversations, on the contact’s record.', 'Le visiteur ouvre la bulle sur ton site, puis écrit ou appelle. Chaque échange arrive dans Conversations, sur la fiche du contact.')),
+            h('p', null, kbe('The slug is the door’s public identity: it appears in the link and in the line you paste on the website.', 'Le slug est l’identité publique de la porte : il apparaît dans le lien et dans la ligne à coller sur le site.')))))
       return h('div', { className: 'kb8-sp', 'data-kb': 'widget-soon' },
+        h('button', { type: 'button', className: 'link', style: { alignSelf: 'flex-start' }, 'data-kb': 'widget-back', onClick: () => editPair[1](false) }, Icon('chevronLeft', 14), ' ' + kbe('All widgets', 'Tous les widgets')),
         kbSoonBanner(kbe('A widget is a public door to ' , 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Here is what you will set; nothing works yet.', ', posée sur un site : discussion écrite, appel vocal, visage. Voici ce que tu régleras ; rien ne fonctionne encore.')),
         h('div', { className: 'kb8-sp-wed' },
           h('div', { className: 'c4' },
@@ -12878,7 +12932,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kabyHeadName = (typeof name === 'string' && name !== '') ? name : 'Kaby'
       const kabyHeads = {
         overview: [kbe('Overview', 'Vue d’ensemble'), kbe('Your assistant. The default agent of Agent Teams: it cannot be deleted, everything else is set here like any agent.', 'Ton assistant. L’agent par défaut des équipes d’agents : il ne peut pas être supprimé, tout le reste se règle ici comme pour n’importe quel agent.')],
-        conversations: [kbe('Conversations', 'Conversations'), kbe('What people asked Kaby, and what it answered.', 'Ce qu’on a demandé à Kaby, et ce qu’il a répondu.')],
+        conversations: [kbe('Conversations', 'Conversations'), kbConvHeadSub(kabyHeadName)],
         identity: [kbe('Identity', 'Identité'), kbe('How your assistant looks. It changes nothing about what Kaby can do, its rules or its memory.', 'Comment ton assistant se présente. Cela ne change rien à ce que Kaby peut faire, ni à ses règles, ni à sa mémoire.')],
         instructions: [kbe('Instructions', 'Instructions'), kbe('What Kaby follows in every chat. The platform’s rules always come first.', 'Ce que Kaby suit dans chaque conversation. Les règles de la plateforme passent toujours avant.')],
         vface: [kbe('Voice & face', 'Voix et visage'), kbe('How Kaby sounds and looks: in the chat, on the phone app and in calls.', 'Comment Kaby sonne et apparaît : dans le chat, sur l’app du téléphone et dans les appels.')],
@@ -12894,7 +12948,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       const kabyHead = kabyHeads[section] !== undefined ? kabyHeads[section] : null
       // The one action a page of the mockup has at the right of its head (the team's Skills and Connectors pages have the same two).
-      const kabyHeadAct = section === 'skills' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, Icon('externalLink', 14), ' ' + kbe('Browse the repository', 'Parcourir le dépôt'))
+      const kabyHeadAct = section === 'conversations' ? kbConvHeadAct() : section === 'skills' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, Icon('externalLink', 14), ' ' + kbe('Browse the repository', 'Parcourir le dépôt'))
         : (section === 'connectors' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, Icon('plus', 14), ' ' + kbe('Connect an app', 'Connecter une app')) : null)
       // The frame of the mockup v9, the same as any agent's sheet: header (crumb, face, name, state, Ask Kaby), then the menu beside the page.
       return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb': 'kaby-agent-sheet' },
@@ -12926,11 +12980,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const ctxPair = React.useState('projet')
       const ctx = ctxPair[0]
       const tabs = [{ cle: 'projet', nom: kbe('Project', 'Projet') }, { cle: 'ws', nom: kbe('Workspace', 'Espace de travail') }]
-      return h('div', { className: 'kbi-root', 'data-kb': 'kaby-insight' },
-        h('div', { className: 'kbi-ctx-pills', role: 'tablist', 'aria-label': kbe('Dashboard context', 'Contexte du tableau de bord') },
-          tabs.map((o) => h('button', { key: o.cle, type: 'button', role: 'tab', 'aria-selected': ctx === o.cle ? 'true' : 'false', className: ctx === o.cle ? 'kbm-pill kbm-pill-interactive kbm-pill-active' : 'kbm-pill kbm-pill-interactive', 'data-kb': 'kaby-insight-ctx-' + o.cle, onClick: () => ctxPair[1](o.cle) }, o.nom))),
-        h('span', { className: 'kb8-sub', 'data-kb': 'kaby-insight-note' }, kbe('The figures are the project’s and the workspace’s: the ledger keeps them per team, and Kaby is not one.', 'Les chiffres sont ceux du projet et de l’espace de travail : le registre les garde par équipe, et Kaby n’en est pas une.')),
-        h(KbiProjetWsInsight, { key: ctx, variante: ctx, kyberId: null, rootId: null, sessionId: props.sessionId }))
+      return h('div', { 'data-kb': 'kaby-insight' },
+        h('div', { className: 'row wrap4', style: { marginBottom: '14px' } },
+          h('div', { className: 'seg', role: 'radiogroup', 'aria-label': kbe('Dashboard context', 'Contexte du tableau de bord') },
+            tabs.map((o) => h('button', { key: o.cle, type: 'button', role: 'radio', 'aria-checked': String(ctx === o.cle), className: ctx === o.cle ? 'on' : '', 'data-kb': 'kaby-insight-ctx-' + o.cle, onClick: () => ctxPair[1](o.cle) }, o.nom)))),
+        h('p', { className: 'fine', 'data-kb': 'kaby-insight-note' }, kbe('The figures are the project’s and the workspace’s: the ledger keeps them per team, and Kaby is not one.', 'Les chiffres sont ceux du projet et de l’espace de travail : le registre les garde par équipe, et Kaby n’en est pas une.')),
+        h('div', { className: 'kbi-root' }, h(KbiProjetWsInsight, { key: ctx, variante: ctx, kyberId: null, rootId: null, sessionId: props.sessionId })))
     }
     // Kaby's Skills page: the skills the app has, as the Skills page of the app keeps them (`/kybernos-skills/skills`, with the toggle that renames SKILL.md). Kaby has no team
     // file to write: it uses every skill that is turned on, so « attached » here is « turned on » and « add » is « turn on ».
@@ -14432,21 +14487,20 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // Espace de travail). L'onglet Kyber est l'écran existant, inchangé.
     const KbiOngletsInsight = (props) => {
       const onglets = [
-        { cle: 'kyber', nom: kbe('AI Agent Team', 'Équipe d’agents IA') },
-        { cle: 'projet', nom: kbe('Project') },
-        { cle: 'ws', nom: kbe('Workspace') }
+        { cle: 'kyber', nom: kbe('This agent', 'Cet agent') },
+        { cle: 'projet', nom: kbe('Project', 'Projet') },
+        { cle: 'ws', nom: kbe('Workspace', 'Espace de travail') }
       ]
       const [ctx, setCtx] = React.useState('kyber')
-      return h('div', { className: 'kbi-root', 'data-kb': 'insight-contextes' },
-        h('div', { className: 'kbi-ctx-pills', role: 'tablist', 'aria-label': kbe('Dashboard context') },
-          onglets.map((o) => h('button', {
-            key: o.cle, type: 'button', role: 'tab', 'aria-selected': ctx === o.cle ? 'true' : 'false',
-            className: (ctx === o.cle ? 'kbm-pill kbm-pill-interactive kbm-pill-active' : 'kbm-pill kbm-pill-interactive'),
-            'data-kb': 'insight-ctx-' + o.cle, onClick: () => setCtx(o.cle)
-          }, o.nom))),
-        (ctx === 'kyber' ? h(TeamInsightTab, { kyber: props.kyber, rootId: props.rootId, sessionId: props.sessionId }) : null),
-        (ctx === 'projet' ? h(KbiProjetWsInsight, { variante: 'projet', kyberId: props.kyber !== null && props.kyber !== undefined ? props.kyber.id : null, rootId: props.rootId, sessionId: props.sessionId }) : null),
-        (ctx === 'ws' ? h(KbiProjetWsInsight, { variante: 'ws', kyberId: props.kyber !== null && props.kyber !== undefined ? props.kyber.id : null, rootId: props.rootId, sessionId: props.sessionId }) : null))
+      const scope = h('div', { className: 'seg', role: 'radiogroup', 'aria-label': kbe('Dashboard context', 'Contexte du tableau de bord'), 'data-kb': 'insight-contextes' },
+        onglets.map((o) => h('button', { key: o.cle, type: 'button', role: 'radio', 'aria-checked': String(ctx === o.cle), className: ctx === o.cle ? 'on' : '', 'data-kb': 'insight-ctx-' + o.cle, onClick: () => setCtx(o.cle) }, o.nom)))
+      const kyberId = props.kyber !== null && props.kyber !== undefined ? props.kyber.id : null
+      if (ctx === 'kyber') return h(TeamInsightTab, { kyber: props.kyber, rootId: props.rootId, sessionId: props.sessionId, scope: scope })
+      // The project and the workspace keep their own dashboard, under the same head and the same scope switch.
+      return h('div', null,
+        h('div', { className: 'ph', 'data-kb': 'team-page-head' }, h('div', { className: 'grow' }, h('h2', null, kbt('kbui.insight')), h('p', null, ctx === 'projet' ? kbe('What the project around this agent did.', 'Ce que le projet autour de cet agent a fait.') : kbe('What the whole workspace did.', 'Ce que tout l’espace de travail a fait.')))),
+        h('div', { className: 'row wrap4', style: { marginBottom: '14px' } }, scope),
+        h('div', { className: 'kbi-root' }, h(KbiProjetWsInsight, { key: ctx, variante: ctx, kyberId: kyberId, rootId: props.rootId, sessionId: props.sessionId })))
     }
     // Un composant, deux contextes : projet (payload project-data) et espace de
     // travail (runs-index). Mêmes gestes que l'onglet Kyber : Cacher / Par
@@ -14804,6 +14858,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           persist(Object.assign({}, f, { gross: res.salary, currency: typeof res.currency === 'string' && res.currency.length >= 3 ? res.currency : f.currency, country: known !== null ? known : (typeof res.country === 'string' && res.country.length > 0 ? res.country : f.country) }))
         }, () => setDet(kbe('Detection unavailable')))
       }
+      // The view menu's open state (declared before the early return: a hook never follows one).
+      const menuPair = React.useState(false)
+      const menuOpen = menuPair[0]
+      const setMenuOpen = menuPair[1]
       if (kyber === null || kyber === undefined) return h('div', { className: 'kbi-empty' }, kbt('kbui.ins.empty'))
       const key = data !== null && data !== undefined && data.key !== null && data.key !== undefined ? data.key : {}
       const charts = data !== null && data !== undefined && data.charts !== null && data.charts !== undefined ? data.charts : {}
@@ -14828,27 +14886,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const usersTotal = usersSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
       const msgTotal = msgSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
       const llmReady = llm !== null && (llm.calls > 0 || llm.tokensTotal > 0)
-      const card = (extra) => Object.assign({ border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', background: 'var(--dsw-alias-bg-layer-1)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '6px' }, extra === undefined ? {} : extra)
-      const hcard = (label, value, sub, title) => h('div', { className: 'kbi-card', style: card(), title: title === undefined ? undefined : title },
-        h('span', { className: 'kbi-lab' }, label),
-        h('span', { className: 'kbi-val' }, value),
-        (sub !== null && sub !== undefined && sub !== '' ? h('span', { className: 'kbi-sub' }, sub) : null))
-      const section = (blocNom, title, ...kids) => h('section', { 'data-kb-bloc': blocNom, className: 'kbi-sec' },
-        h('h4', { className: 'kbi-sec-t' }, title),
-        kids)
-      const usageCard = (label, series, total, emptyLabel, tint) => h('div', { className: 'kbi-card', style: card({ flex: '1 1 260px', minWidth: '240px' }) },
-        h('div', { className: 'kbi-card-h' },
-          h('span', { className: 'kbi-lab' }, label),
-          h('span', { className: 'kbi-pill' }, kbt(days === 7 ? 'kbui.ins.d7' : (days === 90 ? 'kbui.ins.d90' : 'kbui.ins.d30')))),
-        kbiChart(series, tint),
-        (total <= 0 ? h('span', { className: 'kbi-empty-in' }, emptyLabel) : h('span', { className: 'kbi-sub' }, kbiNum(total) + ' ' + kbe('in total'))))
-      const topCard = (label, rows, emptyLabel) => h('div', { className: 'kbi-card', style: card({ flex: '1 1 240px', minWidth: '220px' }) },
-        h('div', { className: 'kbi-card-h' }, h('span', { className: 'kbi-lab' }, label), h('span', { className: 'kbi-pill' }, kbt(days === 7 ? 'kbui.ins.d7' : (days === 90 ? 'kbui.ins.d90' : 'kbui.ins.d30')))),
-        (Array.isArray(rows) === true && rows.length > 0
-          ? h('div', { className: 'kbi-rows' }, rows.map((r, i) => h('div', { key: (r !== null && (r.name !== undefined || r.id !== undefined) ? String(r.name !== undefined ? r.name : r.id) : 'l') + i, className: 'kbi-row' },
-            h('span', { className: 'kbi-row-n' }, r !== null && r.name !== undefined ? String(r.name) : (r !== null && r.id !== undefined ? String(r.id) : '?')),
-            h('span', { className: 'kbi-row-v' }, kbiNum(r !== null && typeof r.uses === 'number' ? r.uses : (r !== null && typeof r.runs === 'number' ? r.runs : 0))))))
-          : h('span', { className: 'kbi-empty-in' }, emptyLabel)))
       // ── Insight dynamique : cartes de vues, actions, lectures ───────────────
       // Principe validé (maquette-v4) : une carte par vue (icône + couleur), la
       // sélection repeint le dashboard, le survol est un aperçu silencieux, les
@@ -14857,8 +14894,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // tomber le rendu des vues (constaté au harnais, rouge sur HEAD).
       const vE = (vEtat !== null && vEtat !== undefined) ? vEtat : { appliquee: 'initiale', defaut: 'initiale', cachees: [], archivees: [], copies: [] }
       const baseNom = (cle) => cle.replace(/-copie[0-9]+$/, '')
-      const iconeDe = (cle) => KBI_VUE_ICONES[baseNom(cle)] !== undefined ? KBI_VUE_ICONES[baseNom(cle)] : KBI_VUE_ICONES.initiale
-      const couleurDe = (cle) => KBI_VUE_COULEURS[baseNom(cle)] !== undefined ? KBI_VUE_COULEURS[baseNom(cle)] : KBI_VUE_COULEURS.initiale
       const KBI_LIB_BLOCS = { cles: kbe('keys'), usage: 'usage', engagement: 'engagement', llm: 'LLM', roi: 'ROI', budget: 'budget', top: 'top', sources: 'sources' }
       const vuesCopies = (Array.isArray(vE.copies) === true ? vE.copies : []).map((c) => ({ cle: c.cle, nom: c.nom, blocs: c.blocs, lecture: typeof c.lecture === 'string' ? c.lecture : null, archivee: (Array.isArray(vE.archivees) === true ? vE.archivees.indexOf(c.cle) >= 0 : false), cachee: (Array.isArray(vE.cachees) === true ? vE.cachees.indexOf(c.cle) >= 0 : false) }))
       const vuesToutes = KBI_VUES_KYBER.map((v) => Object.assign({}, v, { archivee: (Array.isArray(vE.archivees) === true ? vE.archivees.indexOf(v.cle) >= 0 : false), cachee: (Array.isArray(vE.cachees) === true ? vE.cachees.indexOf(v.cle) >= 0 : false) })).concat(vuesCopies)
@@ -14909,33 +14944,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           : kbe('using the skill \'insight-principe\', improve the dashboard \'View ') + nom + kbe('\' for the AI Agent Team \'') + kyberId + "'."
         try { kbStartChatText(msg); setAnno(kbe('New chat opened with the pre-message.')) } catch (e) { setAnno(msg) }
       }
-      const kbiCarteVue = (v) => h('div', { key: v.cle, className: 'kbi-card-vue' + (v.archivee === true ? ' kbi-card-vue-archivee' : ''), 'data-kb': 'preset-' + v.cle, 'data-sel': vE.appliquee === v.cle ? '1' : '0', 'data-ouvert': ouvert === v.cle ? '1' : '0', style: { '--kbi-c': couleurDe(v.cle) }, onMouseEnter: () => setApercu(v.cle), onMouseLeave: () => setApercu(null) },
-        h('button', { type: 'button', className: 'kbi-card-hd', 'data-choisir': v.cle, onClick: () => choisirVue(v.cle) },
-          h('span', { className: 'kbi-type-ico', dangerouslySetInnerHTML: { __html: iconeDe(v.cle) } }),
-          h('span', { className: 'kbi-type-lab' }, kbe('View ') + v.nom),
-          h('span', { className: 'kbi-type-cnt' }, v.blocs.length + (v.blocs.length === 1 ? kbe(' block') : kbe(' blocks')))),
-        h('div', { className: 'kbi-vue-d' }, v.blocs.map((b) => KBI_LIB_BLOCS[b] !== undefined ? KBI_LIB_BLOCS[b] : b).join(', ')),
-        h('div', { className: 'kbi-card-ft' },
-          h('div', { className: 'kbi-vue-etats' },
-            (v.cle === vE.defaut ? h('span', { className: 'kbm-tag' }, kbe('Default')) : null),
-            (v.archivee === true ? h('span', { className: 'kbm-tag' }, kbe('Archived')) : null)),
-          h('div', { className: 'kbi-vue-acts' },
-            h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'cacher', title: kbe('Hide the view'), onClick: () => actionVue(v.cle, 'cacher') }, kbe('Hide')),
-            h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'defaut', title: kbe('Default view'), onClick: () => actionVue(v.cle, 'defaut') }, kbe('Default')),
-            h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'archiver', title: kbe('Archive the view'), onClick: () => actionVue(v.cle, 'archiver') }, kbe('Archive')),
-            h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'cloner', title: kbe('Clone the view'), onClick: () => actionVue(v.cle, 'cloner') }, kbe('Clone')),
-            h('button', { type: 'button', className: 'kbi-vue-act-btn', 'data-act-btn': v.cle, 'aria-label': kbe('Actions of the view ') + v.nom, onClick: () => setOuvert(ouvert === v.cle ? null : v.cle) }, '⋯'))))
-      const kbiCartesRendre = () => h('div', { className: 'kbi-presets-band', 'data-kb': 'presets' },
-        h('div', { className: 'kbi-presets-h' },
-          h('span', { className: 'kbi-lab' }, kbe('Views — skill insight-presets')),
-          h('span', { className: 'kbi-sub' }, kbe('picking a card refreshes the dashboard'))),
-        h('div', { className: 'kbi-vue-grid', role: 'group', 'aria-label': kbe('Selectable views') }, vuesVisibles.map(kbiCarteVue)))
-      const kbiCacheesRendre = () => (vE.cachees.length === 0 ? null : h('div', { className: 'kbi-cachees', 'data-kb': 'cachees' },
-        h('h4', { className: 'kbi-sec-t' }, kbe('Hidden views — pick one to restore')),
-        vE.cachees.map((cle) => h('div', { key: cle, className: 'kbi-cachee-row' },
-          h('span', { className: 'kbi-cachee-ico', style: { '--kbi-c': couleurDe(cle) }, dangerouslySetInnerHTML: { __html: iconeDe(cle) } }),
-          h('span', { className: 'kbi-lab' }, kbe('View ') + nomDe(cle)),
-          h('button', { type: 'button', className: 'kbi-btn', 'data-retablir': cle, onClick: () => retablirVue(cle) }, kbe('Restore'))))))
       // Bloc Budget : absence honnête — jamais un zéro maquillé.
       const kbgt = (kyber !== null && kyber.budget !== null && kyber.budget !== undefined && typeof kyber.budget === 'object') ? kyber.budget : null
       const bgAbsent = kbgt === null
@@ -14958,113 +14966,110 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       const lectureCle = (vueCourante !== undefined && typeof vueCourante.lecture === 'string') ? vueCourante.lecture : null
       const kbiLectureTexte = (lectureCle !== null && typeof kbiLectures[lectureCle] === 'function') ? kbiLectures[lectureCle]() : null
-      return h('div', { className: 'kbi-root', 'data-kb': 'team-insight' },
-        h('div', { className: 'kbi-head' },
-          h('div', { className: 'kbi-head-l' },
-            h('h3', { className: 'kbi-h1' }, kbt('kbui.insight')),
-            h('p', { className: 'kbi-sub' }, kbt('kbui.ins.sub'))),
-          h('div', { className: 'kbi-actions' },
-            h('div', { className: 'kbi-periode', role: 'group', 'aria-label': kbt('kbui.ins.period') },
-              [7, 30, 90].map((d) => h('button', { key: d, type: 'button', 'data-kb': 'insight-periode-' + d, className: 'kbm-pill kbm-pill-interactive' + (days === d ? ' kbm-pill-active' : ''), onClick: () => setDays(d) }, kbt(d === 7 ? 'kbui.ins.d7' : (d === 90 ? 'kbui.ins.d90' : 'kbui.ins.d30'))))),
-            h('button', { type: 'button', className: 'kbi-btn kbi-btn-on', 'data-kb': 'insight-creer-ia', onClick: () => kbiIAOuvrir('creer') }, kbe('Create a dashboard with AI')),
-            h('button', { type: 'button', className: 'kbi-btn', 'data-kb': 'insight-ameliorer-ia', onClick: () => kbiIAOuvrir('ameliorer') }, kbe('Improve with AI')),
-            h('button', { type: 'button', className: 'kbi-btn', title: kbt('kbui.ins.refresh'), 'data-kb': 'insight-refresh', onClick: () => setRev(rev + 1) }, Icon('refresh', 14)))),
-        kbiCartesRendre(),
-        kbiCacheesRendre(),
-        (kbiLectureTexte !== null ? h('div', { className: 'kbi-lecture', style: { '--kbi-c': couleurDe(vE.appliquee) }, 'data-kb': 'insight-lecture' }, h('span', { className: 'kbi-lab' }, kbe('Reading — insight-principe skill')), h('p', { className: 'kbi-sub' }, kbiLectureTexte)) : null),
-        (anno !== '' ? h('div', { className: 'kbi-note', role: 'status', 'data-kb': 'insight-annonce' }, anno) : null),
-        (busy === true && data === null ? h('div', { className: 'kbi-note' }, kbt('kbui.ins.loading')) : null),
-        (err !== null ? h('div', { className: 'kbi-note kbi-note-err' }, kbt('kbui.ins.err') + kbfSep() + err) : null),
-        (data === null ? null : h('div', { className: 'kbi-body', 'data-blocs': blocsActifs.join(' ') },
-          section(kbt('kbui.ins.key'),
-            h('div', { 'data-kb-bloc': 'cles', className: 'kbi-grid4' },
-              hcard(kbt('kbui.ins.runs'), kbiNum(key.runs), runSource, methods.runs),
-              hcard(kbt('kbui.ins.users'), kbiNum(key.uniqueUsers), kbt('kbui.ins.users.sub'), methods.uniqueUsers),
-              hcard(kbt('kbui.ins.last'), lastAt === null ? kbt('kbui.ins.last.none') : lastAt, key.workflowRuns > 0 ? kbe('workflow runs traced') + kbfSep() + kbiNum(key.workflowRuns) : '' , null),
-              hcard(kbt('kbui.ins.versions'), kbiNum(key.versionsSaved), kbt('kbui.ins.versions.sub'), methods.versions))),
-          section(kbt('kbui.ins.usage'),
-            h('div', { 'data-kb-bloc': 'usage', className: 'kbi-grid2' },
-              usageCard(kbt('kbui.ins.usage.users'), usersSeries, usersTotal, kbt('kbui.ins.usage.nousers'), '#635bff'),
-              usageCard(kbt('kbui.ins.usage.messages'), msgSeries, msgTotal, kbt('kbui.ins.usage.nomsg'), '#2f6b54'))),
-          section(kbt('kbui.ins.eng'),
-            h('div', { 'data-kb-bloc': 'engagement', className: 'kbi-grid3' },
-              hcard(kbt('kbui.ins.eng.bot'), kbiNum(eng.botMessages), kbt('kbui.ins.eng.msgsub'), methods.engagement),
-              hcard(kbt('kbui.ins.eng.user'), kbiNum(eng.userMessages), kbt('kbui.ins.eng.msgsub'), methods.engagement),
-              hcard(kbt('kbui.ins.eng.sessions'), kbiNum(eng.sessions), kbt('kbui.ins.eng.sessub'), methods.uniqueUsers))),
-          section(kbt('kbui.ins.llm'),
-            h('div', { 'data-kb-bloc': 'llm', className: 'kbi-grid3' },
-              hcard(kbt('kbui.ins.llm.activity'), llmReady === true ? kbiNum(llm.calls) + ' · ' + kbiNum(llm.errors) : kbt('kbui.ins.llm.none'), kbt('kbui.ins.llm.activity.sub'), methods.llm),
-              hcard(kbt('kbui.ins.llm.perf'), llm !== null && typeof llm.tokensPerSecond === 'number' ? kbiNum(llm.tokensPerSecond, 1) : kbt('kbui.ins.llm.none'), kbt('kbui.ins.llm.perf.sub'), methods.llm),
-              hcard(kbt('kbui.ins.llm.cost'), llm !== null && typeof llm.costPerCallUsd === 'number' ? kbiMoney(llm.costPerCallUsd, 'USD', 4) : kbt('kbui.ins.llm.none'), kbt('kbui.ins.llm.cost.sub'), methods.cost))),
-          section(kbt('kbui.ins.roi'),
-            h('div', { 'data-kb-bloc': 'roi', className: 'kbi-grid3' },
-              h('div', { className: 'kbi-card', style: card() },
-                h('span', { className: 'kbi-lab' }, kbt('kbui.ins.hours.day')),
-                h('span', { className: 'kbi-val' },
-                  h('input', { className: 'kbi-num-in', type: 'number', min: '1', max: '24', step: '1', value: String(f.hoursPerDay), 'data-kb': 'insight-hours', onChange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v) === true && v >= 1 && v <= 24) patch({ hoursPerDay: v }) } })),
-                h('span', { className: 'kbi-sub' }, kbt('kbui.ins.hours.day.sub')),
-                h('button', { type: 'button', className: 'kbi-link', onClick: () => patch({ hoursPerDay: KBI_HOURS_DEFAULT }) }, kbt('kbui.ins.hours.reset'))),
-              hcard(kbt('kbui.ins.hours.week'), kbiHours(f.hoursPerDay * 7), kbe('day') + ' × 7', null),
-              hcard(kbt('kbui.ins.hours.month'), kbiHours(f.hoursPerDay * 30), '≈ ' + kbe('day') + ' × 30', null)),
-            h('div', { 'data-kb-bloc': 'roi', className: 'kbi-sim' },
-              h('div', { className: 'kbi-sim-h' },
-                h('span', { className: 'kbi-name' }, kbt('kbui.ins.sim')),
-                (saved === 'saving' ? h('span', { className: 'kbi-sub' }, kbt('kbui.ins.saving')) : null),
-                (saved === 'ok' ? h('span', { className: 'kbi-sub kbi-ok' }, kbt('kbui.ins.saved')) : null),
-                (saved === 'err' ? h('span', { className: 'kbi-sub kbi-err' }, kbt('kbui.ins.save.err')) : null)),
-              h('div', { className: 'kbi-sim-grid' },
-                h('label', { className: 'kbi-field' }, h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.country')),
-                  h('select', { className: 'kbi-select', value: f.country, 'data-kb': 'insight-country', onChange: (e) => {
-                    const next = e.target.value
-                    let cur = f.currency
-                    for (let i = 0; i < KBI_COUNTRIES.length; i += 1) if (KBI_COUNTRIES[i].id === next) cur = KBI_COUNTRIES[i].currency
-                    patch({ country: next, currency: cur })
-                  } },
-                    KBI_COUNTRIES.map((c) => h('option', { key: c.id, value: c.id }, kbt('kbui.ins.c.' + c.id))),
-                    (kbiCountryFor(f.country) === null ? h('option', { key: 'x', value: f.country }, kbiCountryLabel(f.country)) : null))),
-                h('label', { className: 'kbi-field' }, h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.gross')),
-                  h('input', { className: 'kbi-input', type: 'number', min: '0', step: '50', value: String(f.gross), onChange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v) === true && v >= 0) patch({ gross: v }) } })),
-                h('label', { className: 'kbi-field' }, h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.charges')),
-                  h('input', { className: 'kbi-input', type: 'number', min: '0', max: '200', step: '1', value: String(f.charges), onChange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v) === true && v >= 0 && v <= 200) patch({ charges: v }) } })),
-                h('label', { className: 'kbi-field' }, h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.agent')),
-                  h('input', { className: 'kbi-input', type: 'number', min: '0', step: '10', value: String(f.agentCost), onChange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v) === true && v >= 0) patch({ agentCost: v }) } }))),
-              h('div', { className: 'kbi-sim-actions' },
-                h('button', { type: 'button', className: 'kbi-btn kbi-btn-on', 'data-kb': 'insight-detect', disabled: det === 'busy', onClick: () => detectSalary() }, det === 'busy' ? kbt('kbui.ins.sim.detecting') : kbt('kbui.ins.sim.detect')),
-                h('span', { className: 'kbi-sub' }, kbt('kbui.ins.sim.editable'))),
-              (why !== null ? h('span', { className: 'kbi-sub' }, kbe('Model estimate') + kbfSep() + why) : null),
-              (det !== null && det !== 'busy' ? h('span', { className: 'kbi-sub kbi-err' }, det) : null),
-              h('div', { className: 'kbi-sim-out' },
-                h('div', { className: 'kbi-sim-kpi' },
-                  h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.savings')),
-                  h('span', { className: 'kbi-savings' }, kbiMoney(savings, f.currency))),
-                h('div', { className: 'kbi-sim-kpi' },
-                  h('span', { className: 'kbi-lab' }, kbt('kbui.ins.sim.year')),
-                  h('span', { className: 'kbi-year' }, kbiMoney(over12, f.currency)))),
-              h('div', { className: 'kbi-bars' },
-                h('div', { className: 'kbi-bar' },
-                  h('span', { className: 'kbi-bar-l' }, kbt('kbui.ins.sim.employee') + ' ' + kbiMoney(loaded, f.currency)),
-                  h('span', { className: 'kbi-bar-f kbi-bar-emp' })),
-                h('div', { className: 'kbi-bar' },
-                  h('span', { className: 'kbi-bar-l' }, kbt('kbui.ins.sim.agentbar') + ' ' + kbiMoney(f.agentCost, f.currency)),
-                  h('span', { className: 'kbi-bar-f kbi-bar-agent', style: { width: (loaded > 0 ? Math.max(2, Math.min(100, (f.agentCost / loaded) * 100)) : 2) + '%' } }))),
-              h('span', { className: 'kbi-sub kbi-caption' }, caption))),
-          section('budget', kbe('Budget'),
-            h('div', { className: 'kbi-grid4' },
-              hcard(kbe('Declared budget'), bgMontant, bgMontantSub, kbe('budget declared by AI agent team "') + kyberId + kbe('" (budget section of the team file)')),
-              hcard(kbe('Consumed (models.dev)'), bgConsomme, bgConsommeSub, kbe('consumed over the period (models.dev pricing)')),
-              hcard(kbe('USD → EUR rate'), bgFx, kbe('rate from the payload (llm.usdEur)')),
-              hcard(kbe('Deadline'), bgEcheance, bgEcheanceSub)),
-            (bgAbsent === true ? h('p', { className: 'kbi-empty-in' }, kbe('No budget declared by this AI agent team (budget section of the team file) — the display stays an absence, never a dressed-up zero.')) : null)),
-          section('top', kbt('kbui.ins.top'),
-            h('div', { className: 'kbi-grid3' },
-              topCard(kbt('kbui.ins.top.skills'), Array.isArray(top.skills) === true ? top.skills : [], kbt('kbui.ins.top.noskills')),
-              topCard(kbt('kbui.ins.top.connectors'), Array.isArray(top.connectors) === true ? top.connectors : [], kbt('kbui.ins.top.noconnectors')),
-              topCard(kbt('kbui.ins.top.roles'), roles, kbt('kbui.ins.top.noroles')))),
-          h('details', { 'data-kb-bloc': 'sources', className: 'kbi-sources' },
-            h('summary', {}, kbt('kbui.ins.sources')),
-            h('div', { className: 'kbi-src-list' },
-              Object.keys(methods).map((k) => h('p', { key: k, className: 'kbi-src' }, h('b', {}, k + kbfSep()), methods[k])),
-              (notes.length === 0 ? h('p', { className: 'kbi-src' }, kbe('No caveats: every expected source answered.')) : notes.map((n, i) => h('p', { key: 'n' + i, className: 'kbi-src kbi-src-warn' }, n))))))))
+      // ── The page, as mockup v9 draws it: head, scope and period, the view menu, then the blocks the view keeps ──
+      const per = kbt(days === 7 ? 'kbui.ins.d7' : (days === 90 ? 'kbui.ins.d90' : 'kbui.ins.d30'))
+      const on = (b) => blocsActifs.indexOf(b) >= 0
+      const costEur = llm !== null && typeof llm.costUsd === 'number' ? llm.costUsd * (typeof llm.usdEur === 'number' ? llm.usdEur : 1) : null
+      const runs = typeof key.runs === 'number' ? key.runs : 0
+      const engTxt = [[eng.userMessages, kbe('from people', 'des gens')], [eng.botMessages, kbe('answers', 'réponses')], [eng.sessions, kbe('sessions', 'sessions')]].filter((x) => typeof x[0] === 'number' && x[0] > 0).map((x) => kbiNum(x[0]) + ' ' + x[1]).join(' · ')
+      const bars = (series) => {
+        const vals = series.map((x) => (typeof x.n === 'number' ? x.n : 0))
+        const max = Math.max(1, ...vals)
+        const w = 100 / Math.max(1, vals.length)
+        return h('svg', { className: 'bars', viewBox: '0 0 100 40', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+          vals.map((v, i) => h('rect', { key: i, x: String(i * w + w * 0.15), y: String(40 - (v / max) * 40), width: String(w * 0.7), height: String((v / max) * 40), rx: '0.6' })))
+      }
+      const roleRuns = roles.map((r) => (r !== null && typeof r.runs === 'number' ? r.runs : (r !== null && typeof r.uses === 'number' ? r.uses : 0)))
+      const roleSum = roleRuns.reduce((a, x) => a + x, 0)
+      const used = [].concat(
+        (Array.isArray(top.skills) ? top.skills : []).map((r) => [r, kbe('skill', 'skill')]),
+        (Array.isArray(top.connectors) ? top.connectors : []).map((r) => [r, kbe('connector', 'connecteur')]))
+        .map((x) => ({ name: x[0] !== null && x[0].name !== undefined ? String(x[0].name) : String((x[0] || {}).id || '?'), kind: x[1], n: x[0] !== null && typeof x[0].uses === 'number' ? x[0].uses : (x[0] !== null && typeof x[0].runs === 'number' ? x[0].runs : 0) }))
+        .sort((a, b) => b.n - a.n).slice(0, 6)
+      const numIn = (label, value, min, max, step, onSet, hook) => h('div', null, h('label', { className: 'lbl' }, label),
+        h('input', { className: 'field', type: 'number', min: String(min), max: max === null ? undefined : String(max), step: String(step), value: String(value), 'data-kb': hook, onChange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v) === true && v >= min && (max === null || v <= max)) onSet(v) } }))
+      const viewRow = (v) => h('button', { key: v.cle, type: 'button', 'data-kb': 'preset-' + v.cle, 'data-sel': vE.appliquee === v.cle ? '1' : '0', onMouseEnter: () => setApercu(v.cle), onMouseLeave: () => setApercu(null), onClick: () => { setMenuOpen(false); setApercu(null); choisirVue(v.cle) } },
+        (vE.appliquee === v.cle ? '✓ ' : '') + v.nom, h('span', null, v.blocs.length + (v.blocs.length === 1 ? kbe(' block', ' bloc') : kbe(' blocks', ' blocs')) + ' · ' + v.blocs.map((b) => KBI_LIB_BLOCS[b] !== undefined ? KBI_LIB_BLOCS[b] : b).join(', ') + (v.cle === vE.defaut ? kbe(' · default', ' · par défaut') : '') + (v.archivee === true ? kbe(' · archived', ' · archivée') : '')))
+      const cur = vE.appliquee
+      const vact = (act, label) => h('button', { key: act, type: 'button', className: 'link', 'data-act': act, onClick: () => actionVue(cur, act) }, label)
+      return h('div', { 'data-kb': 'team-insight' },
+        h('div', { className: 'ph', 'data-kb': 'team-page-head' },
+          h('div', { className: 'grow' }, h('h2', null, kbt('kbui.insight')), h('p', null, kbe('What the agent actually did. Every number comes from its ledger.', 'Ce que l’agent a vraiment fait. Chaque chiffre vient de son registre.'))),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'insight-ameliorer-ia', onClick: () => kbiIAOuvrir('ameliorer') }, Icon('sparkles', 14), ' ' + kbe('Improve with AI', 'Améliorer avec l’IA'))),
+        h('div', { className: 'row wrap4', style: { marginBottom: '14px' } },
+          (p.scope !== undefined ? p.scope : null),
+          h('div', { className: 'seg', role: 'radiogroup', 'aria-label': kbt('kbui.ins.period') },
+            [7, 30, 90].map((d) => h('button', { key: d, type: 'button', role: 'radio', 'aria-checked': String(days === d), className: days === d ? 'on' : '', 'data-kb': 'insight-periode-' + d, onClick: () => setDays(d) }, d + ' ' + kbe('d', 'j')))),
+          h('span', { className: 'grow' }),
+          h('div', { className: 'vmenu' },
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'aria-expanded': String(menuOpen), 'data-kb': 'insight-view-pick', onClick: () => setMenuOpen(!menuOpen) }, Icon('layoutDashboard', 14), ' ' + kbe('View: ', 'Vue : ') + nomDe(cur) + ' ', Icon('chevronDown', 14)),
+            (menuOpen === true ? h('div', { className: 'vlist', style: { left: 'auto', right: 0 }, role: 'menu', 'data-kb': 'presets' },
+              vuesVisibles.map(viewRow),
+              h('div', { className: 'row wrap4', style: { gap: '10px', padding: '6px 9px', fontSize: '12px' } },
+                vact('defaut', kbe('Make default', 'Par défaut')), vact('cloner', kbe('Clone', 'Cloner')), vact('archiver', kbe('Archive', 'Archiver')), vact('cacher', kbe('Hide', 'Cacher'))),
+              vE.cachees.map((cle) => h('button', { key: 'r' + cle, type: 'button', 'data-retablir': cle, onClick: () => retablirVue(cle) }, kbe('Restore ', 'Rétablir ') + nomDe(cle), h('span', null, kbe('hidden view', 'vue cachée')))),
+              h('button', { type: 'button', 'data-kb': 'insight-creer-ia', onClick: () => { setMenuOpen(false); kbiIAOuvrir('creer') } }, '+ ' + kbe('Create a dashboard with AI', 'Créer un tableau de bord avec l’IA'), h('span', null, kbe('describe what you want to see', 'décris ce que tu veux voir')))) : null)),
+          h('button', { type: 'button', className: 'iconbtn', title: kbt('kbui.ins.refresh'), 'aria-label': kbt('kbui.ins.refresh'), 'data-kb': 'insight-refresh', onClick: () => setRev(rev + 1) }, Icon('refresh', 14))),
+        (kbiLectureTexte !== null ? h('p', { className: 'fine', 'data-kb': 'insight-lecture' }, kbiLectureTexte) : null),
+        (anno !== '' ? h('p', { className: 'fine', role: 'status', 'data-kb': 'insight-annonce' }, anno) : null),
+        (busy === true && data === null ? h('p', { className: 'sub' }, kbt('kbui.ins.loading')) : null),
+        (err !== null ? h('div', { className: 'banner bad', role: 'alert' }, Icon('triangleAlert', 16), h('span', null, kbt('kbui.ins.err') + kbfSep() + err)) : null),
+        (data === null ? null : h('div', { 'data-blocs': blocsActifs.join(' ') },
+          (on('cles') || on('llm') ? h('div', { className: 'kpis', 'data-kb-bloc': 'cles' },
+            h('div', { className: 'kpi', title: methods.runs }, h('span', { className: 'sub' }, kbe('Runs', 'Exécutions')), h('strong', null, kbiNum(runs)), h('span', { className: 'fine', style: { margin: 0 } }, lastAt === null ? kbt('kbui.ins.last.none') : kbe('last ', 'dernière ') + lastAt)),
+            h('div', { className: 'kpi', title: methods.uniqueUsers }, h('span', { className: 'sub' }, kbe('People served', 'Personnes servies')), h('strong', null, kbiNum(key.uniqueUsers)), h('span', { className: 'fine', style: { margin: 0 } }, kbt('kbui.ins.users.sub'))),
+            h('div', { className: 'kpi', title: methods.engagement }, h('span', { className: 'sub' }, kbe('Messages', 'Messages')), h('strong', null, kbiNum(msgTotal)), h('span', { className: 'fine', style: { margin: 0 } }, llmReady === true ? kbiNum(llm.calls) + kbe(' model calls · ', ' appels au modèle · ') + kbiNum(llm.errors) + kbe(' errors', ' erreurs') : '')),
+            h('div', { className: 'kpi', title: methods.cost }, h('span', { className: 'sub' }, kbe('Model cost', 'Coût du modèle')), h('strong', null, costEur === null ? kbt('kbui.ins.llm.none') : kbiMoney(costEur, 'EUR', 2)), h('span', { className: 'fine', style: { margin: 0 } }, costEur !== null && runs > 0 ? kbiMoney(costEur / runs, 'EUR', 2) + kbe(' per run', ' par exécution') : (llm !== null && typeof llm.tokensPerSecond === 'number' ? kbiNum(llm.tokensPerSecond, 1) + ' ' + kbe('tokens / s', 'jetons / s') : '')))) : null),
+          (on('usage') || on('engagement') ? h('div', { className: 'c4', 'data-kb-bloc': 'usage' },
+            h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Messages per day', 'Messages par jour')), h('p', null, per + (engTxt !== '' ? ' · ' + engTxt : '')))),
+            msgTotal > 0 ? bars(msgSeries) : h('p', { className: 'sub' }, kbt('kbui.ins.usage.nomsg'))) : null),
+          (on('top') ? h('div', { className: 'grid2', 'data-kb-bloc': 'top' },
+            h('div', { className: 'c4' }, h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Work by role', 'Travail par rôle')))),
+              roleSum === 0 ? h('p', { className: 'sub' }, kbt('kbui.ins.top.noroles'))
+                : roles.map((r, i) => { const pc = Math.round((roleRuns[i] / roleSum) * 100); return h('div', { key: i, className: 'hb4' }, h('span', null, r !== null && r.name !== undefined ? String(r.name) : String((r || {}).id || '?')), h('div', { className: 'meter' }, h('span', { style: { width: pc + '%' } })), h('span', { className: 'sub' }, pc + ' %')) })),
+            h('div', { className: 'c4' }, h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Most used', 'Les plus utilisés')))),
+              used.length === 0 ? h('p', { className: 'sub' }, kbt('kbui.ins.top.noskills'))
+                : used.map((u, i) => h('div', { key: i, className: 'hb4' }, h('span', null, u.name, h('span', { className: 'sub' }, ' · ' + u.kind)), h('span', { className: 'sub' }, kbiNum(u.n)))))) : null),
+          (on('roi') ? h('div', { className: 'c4', 'data-kb-bloc': 'roi' },
+            h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('What it saves you', 'Ce qu’il te fait gagner')), h('p', null, kbe('Estimate, editable.', 'Estimation, modifiable.'),
+              (saved === 'saving' ? ' · ' + kbt('kbui.ins.saving') : saved === 'ok' ? ' · ' + kbt('kbui.ins.saved') : saved === 'err' ? ' · ' + kbt('kbui.ins.save.err') : '')))),
+            h('div', { className: 'kpis three' },
+              h('div', { className: 'kpi' }, h('span', { className: 'sub' }, kbe('Active time', 'Temps actif')), h('strong', null, kbiNum(f.hoursPerDay) + kbe(' h / day', ' h / jour')), h('span', { className: 'fine', style: { margin: 0 } }, kbiHours(f.hoursPerDay * 30) + kbe(' a month', ' par mois'))),
+              h('div', { className: 'kpi' }, h('span', { className: 'sub' }, kbe('Savings per month', 'Économie par mois')), h('strong', null, kbiMoney(savings, f.currency)), h('span', { className: 'fine', style: { margin: 0 } }, kbiMoney(over12, f.currency) + kbe(' over 12 months', ' sur 12 mois'))),
+              h('div', { className: 'kpi' }, h('span', { className: 'sub' }, kbe('Agent cost', 'Coût de l’agent')), h('strong', null, ratioTxt + ' %'), h('span', { className: 'fine', style: { margin: 0 } }, kbe('of an employee', 'd’un salarié')))),
+            h('details', { className: 'adv' }, h('summary', null, Icon('chevronRight', 14), kbe('Adjust the estimate', 'Ajuster l’estimation')),
+              h('div', { className: 'in' },
+                h('div', { className: 'grid2' },
+                  h('div', null, h('label', { className: 'lbl' }, kbt('kbui.ins.sim.country')),
+                    h('select', { className: 'field', value: f.country, 'data-kb': 'insight-country', onChange: (e) => {
+                      const next = e.target.value
+                      let cc = f.currency
+                      for (let i = 0; i < KBI_COUNTRIES.length; i += 1) if (KBI_COUNTRIES[i].id === next) cc = KBI_COUNTRIES[i].currency
+                      patch({ country: next, currency: cc })
+                    } },
+                      KBI_COUNTRIES.map((c) => h('option', { key: c.id, value: c.id }, kbt('kbui.ins.c.' + c.id))),
+                      (kbiCountryFor(f.country) === null ? h('option', { key: 'x', value: f.country }, kbiCountryLabel(f.country)) : null))),
+                  numIn(kbt('kbui.ins.sim.gross'), f.gross, 0, null, 50, (v) => patch({ gross: v }), 'insight-gross'),
+                  numIn(kbt('kbui.ins.sim.charges'), f.charges, 0, 200, 1, (v) => patch({ charges: v }), 'insight-charges'),
+                  numIn(kbt('kbui.ins.hours.day'), f.hoursPerDay, 1, 24, 1, (v) => patch({ hoursPerDay: v }), 'insight-hours'),
+                  numIn(kbt('kbui.ins.sim.agent'), f.agentCost, 0, null, 10, (v) => patch({ agentCost: v }), 'insight-agent-cost')),
+                h('p', { className: 'fine' },
+                  h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kb': 'insight-detect', disabled: det === 'busy', onClick: () => detectSalary() }, Icon('sparkles', 14), ' ' + (det === 'busy' ? kbt('kbui.ins.sim.detecting') : kbt('kbui.ins.sim.detect'))),
+                  ' ', h('button', { type: 'button', className: 'link', onClick: () => patch({ hoursPerDay: KBI_HOURS_DEFAULT }) }, kbt('kbui.ins.hours.reset'))),
+                (why !== null ? h('p', { className: 'fine' }, kbe('Model estimate') + kbfSep() + why) : null),
+                (det !== null && det !== 'busy' ? h('p', { className: 'fine', style: { color: 'var(--dsw-alias-state-error-primary)' } }, det) : null),
+                h('p', { className: 'fine' }, kbt('kbui.ins.sim.employee') + ' ' + kbiMoney(loaded, f.currency) + ' · ' + kbt('kbui.ins.sim.agentbar') + ' ' + kbiMoney(f.agentCost, f.currency) + ' · ' + caption)))) : null),
+          (on('budget') ? h('div', { className: 'c4', 'data-kb-bloc': 'budget' },
+            h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Budget', 'Budget')))),
+            h('div', { className: 'row' },
+              h('span', { className: 'grow sub' }, (bgAbsent === true ? kbe('No budget declared for this agent.', 'Aucun budget déclaré pour cet agent.') : kbe('Declared budget: ', 'Budget déclaré : ') + bgMontant + (bgEcheance !== '—' ? kbe(', until ', ', jusqu’au ') + bgEcheance : '') + '.') + ' ' + (costEur !== null ? kbiMoney(costEur, 'EUR', 2) + kbe(' used over the period.', ' utilisés sur la période.') : bgConsommeSub + '.')),
+              (bgAbsent === true ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'insight-budget', onClick: () => kbStartChatText(kbe('Declare a monthly budget for the AI agent team \'', 'Déclare un budget mensuel pour l’équipe d’agents IA \'') + kyberId + "': ") }, Icon('plus', 14), ' ' + kbe('Declare a budget', 'Déclarer un budget')) : null))) : null),
+          (on('sources') ? h('details', { className: 'adv', 'data-kb-bloc': 'sources' }, h('summary', null, Icon('chevronRight', 14), kbt('kbui.ins.sources')),
+            h('div', { className: 'in' }, h('ul', { className: 'fine' },
+              Object.keys(methods).map((k) => h('li', { key: k }, h('b', null, k + kbfSep()), methods[k])),
+              h('li', { key: 'v' }, kbt('kbui.ins.versions') + kbfSep() + kbiNum(key.versionsSaved)),
+              h('li', { key: 'fx' }, kbe('USD → EUR rate', 'Taux USD → EUR') + kbfSep() + bgFx),
+              (notes.length === 0 ? h('li', { key: 'ok' }, kbe('No caveats: every expected source answered.')) : notes.map((n, i) => h('li', { key: 'n' + i }, n)))))) : null))))
     }
     // ── Onglet « Quality Score » de la fiche AI Team ────────────────────────
     // Chaque chiffre vient de l'hôte (`kybers/quality`) : faits de sessions
@@ -15695,94 +15700,74 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbStartChatText(kbe('Skill feedback-miner — read ~/.dsh/kybernos/quality/feedback.jsonl (thumbs 👎 captured, ') + days + kbe(' last days; recover the message text from the session journals via messageId), group the causes into at most 3 problems, cite the sessions involved, then propose for each a concrete change to the prompt or skill (before/after).'))
       }
       const k = (data !== null && data !== undefined && data.kpis !== null && data.kpis !== undefined) ? data.kpis : null
-      const pct = (v) => (v === null || v === undefined ? '—' : String(v) + ' %')
       const ms = (v) => (v >= 1000 ? (Math.round(v / 100) / 10) + ' s' : String(v) + ' ms')
-      // Petits blocs nommés : chaque expression est équilibrée séparément.
-      const tuile = (t) => h('div', { className: 'kbq-kpi', key: t.lab },
-        h('div', { className: 'kbq-kpilab' }, t.lab),
-        h('div', { className: 'kbq-kpival' }, t.val),
-        h('div', { className: 'kbq-kpisub' }, t.sub))
-      const tuiles = k === null ? [] : [
-        tuile({ lab: kbt('kbui.quality.approbation'), val: pct(k.approbation.pct), sub: String(k.approbation.up) + ' 👍 · ' + String(k.approbation.down) + ' 👎' }),
-        tuile({ lab: kbt('kbui.quality.completion'), val: pct(k.completion.pct), sub: String(k.completion.ended) + '/' + String(k.completion.runs) + (k.completion.source === 'tours' ? kbe(' turns') : ' runs') + (k.completion.errors > 0 ? ' · ' + String(k.completion.errors) + kbe(' errors') : '') }),
-        tuile({ lab: kbt('kbui.quality.equipe'), val: pct(k.equipe.pct), sub: (function () { var _r = (k.equipe.roles || []).length; return String(_r) + (_r > 1 ? kbe(' active roles') : kbe(' active role')) })() }),
-        tuile({ lab: kbt('kbui.quality.skills'), val: pct(k.skills.pct), sub: String(k.skills.calls) + (k.skills.calls > 1 ? kbe(' calls') : kbe(' call')) }),
-        tuile({ lab: kbt('kbui.quality.reactivite'), val: k.reactivite.score === null || k.reactivite.score === undefined ? '—' : String(k.reactivite.score) + '/100', sub: k.reactivite.medianMs === null || k.reactivite.medianMs === undefined ? kbe('no sample') : kbe('median ') + ms(k.reactivite.medianMs) }),
-      ]
       const notes = (data !== null && data !== undefined && Array.isArray(data.notes) === true) ? data.notes : []
       const roles = (k !== null && Array.isArray(k.equipe.roles) === true) ? k.equipe.roles.slice(0, 5) : []
       const skillsTop = (k !== null && Array.isArray(k.skills.rows) === true) ? k.skills.rows.slice(0, 5) : []
-      const scoreTxt = (etat === 'pret' && data.score !== null && data.score !== undefined) ? String(data.score) : '—'
-      // Tendance : les points de score par jour rendus par l'hôte ; le tracé
-      // s'adapte au min/max réel pour que les variations se voient (95→99 y
-      // serait invisible sur une échelle 0-100).
-      const tendance = (data !== null && data !== undefined && Array.isArray(data.tendance) === true) ? data.tendance.filter((p) => p !== null && p !== undefined && typeof p.score === 'number') : []
+      const score = (etat === 'pret' && data !== null && typeof data.score === 'number') ? data.score : null
+      // The score per day the host returns; the line follows the real min/max so that 95 → 99 still shows.
+      const tendance = (data !== null && data !== undefined && Array.isArray(data.tendance) === true) ? data.tendance.filter((x) => x !== null && x !== undefined && typeof x.score === 'number') : []
       const spark = (() => {
         if (tendance.length < 2) return null
-        const vals = tendance.map((p) => p.score)
+        const vals = tendance.map((x) => x.score)
         const lo = Math.min.apply(null, vals)
         const hi = Math.max.apply(null, vals)
         const span = hi > lo ? hi - lo : 1
-        const W = 120
-        const H = 24
-        const pts = tendance.map((p, i) => String(Math.round(2 + (i / (tendance.length - 1)) * (W - 4))) + ',' + String(Math.round(H - 3 - ((p.score - lo) / span) * (H - 7))))
-        return { pts: pts.join(' '), lo: lo, hi: hi, W: W, H: H }
+        const pts = tendance.map((x, i) => String(Math.round(2 + (i / (tendance.length - 1)) * 116)) + ',' + String(Math.round(21 - ((x.score - lo) / span) * 17)))
+        return { pts: pts.join(' '), lo: lo, hi: hi }
       })()
-      const blocVedette = h('div', { className: 'kbq-top' },
-        h('div', { className: 'kbq-vedette' },
-          h('div', { className: 'kbq-score' + (scoreTxt === '—' ? ' none' : '') }, scoreTxt),
-          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
-            h('span', { className: 'kbq-kpilab' }, kbt('kbui.quality.vedette')),
-            h('span', { className: 'kbq-kpisub' }, kbe('weighted composite: approval 30 · completion 25 · team 20 · skills 15 · responsiveness 10')),
-            spark !== null ? h('span', { title: kbt('kbui.quality.tendance') + kbfSep() + spark.lo + ' → ' + spark.hi },
-              h('svg', { className: 'kbq-spark', width: spark.W, height: spark.H, viewBox: '0 0 ' + spark.W + ' ' + spark.H, 'aria-hidden': 'true' },
-                h('polyline', { points: spark.pts, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }))) : null)),
-        h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '6px' }, role: 'tablist', 'aria-label': kbe('Window') },
-          KB_QUALITY_DAYS.map((d) => h('button', { key: 'd' + d, type: 'button', className: 'kbm-pill kbm-pill-interactive' + (days === d ? ' kbm-pill-active' : ''), 'data-kb': 'quality-days-' + d, onClick: () => setDays(d) }, d + kbe(' d', ' j')))))
-      const roleLigne = (r) => h('div', { className: 'kbq-row', key: r.role },
-        h('span', { className: 'kbq-clip' }, r.role),
-        h('span', { className: 'kbq-kpisub' }, (r.successPct === null || r.successPct === undefined ? '—' : r.successPct + ' %') + ' · ' + r.runs + ' runs'))
-      const skillLigne = (s) => h('div', { className: 'kbq-row', key: s.name },
-        h('span', { className: 'kbq-clip' }, s.name),
-        h('span', { className: 'kbq-kpisub' }, (s.successPct === null || s.successPct === undefined ? '—' : s.successPct + ' %') + ' · ' + s.calls + kbe(' calls')))
-      const blocCols = h('div', { className: 'kbq-cols' },
-        h('div', { className: 'kbq-kpi kbq-col' },
-          h('div', { className: 'kbq-kpilab' }, kbt('kbui.quality.equipe')),
-          roles.length === 0 ? h('div', { className: 'kbq-kpisub' }, '—') : roles.map(roleLigne)),
-        h('div', { className: 'kbq-kpi kbq-col' },
-          h('div', { className: 'kbq-kpilab' }, kbt('kbui.quality.skills')),
-          skillsTop.length === 0 ? h('div', { className: 'kbq-kpisub' }, '—') : skillsTop.map(skillLigne)))
-      const popBoucle = h('button', { type: 'button', className: 'kbq-pop-row', onClick: lancerBoucle },
-        h('span', { className: 'kbq-kpilab', style: { textTransform: 'none', letterSpacing: 0 } }, kbt('kbui.quality.boucle')))
-      const popDefi = h('button', { type: 'button', className: 'kbq-pop-row', onClick: lancerDefi },
-        h('span', { className: 'kbq-kpilab', style: { textTransform: 'none', letterSpacing: 0 } }, kbt('kbui.quality.defi')))
-      const blocLab = h('div', { style: { position: 'relative' } },
-        h('button', { type: 'button', className: 'kbq-btn primary', 'data-kb': 'quality-promptlab', onClick: () => setLabOpen(labOpen !== true) },
-          Icon('sparkles', 15), kbt('kbui.quality.promptlab')),
-        labOpen === true ? h('div', { className: 'kbq-pop' }, popBoucle, popDefi) : null)
-      const blocActions = h('div', { className: 'kbq-actions' },
-        blocLab,
-        h('button', { type: 'button', className: 'kbq-btn', 'data-kb': 'quality-miner', onClick: lancerMiner },
-          Icon('search', 15), kbt('kbui.quality.miner')),
-        h('span', { className: 'kbq-kpisub', style: { maxWidth: '380px' } }, kbt('kbui.quality.promptlab.sub') + ' ' + kbt('kbui.quality.miner.sub')))
-      const etatLigne = (txt) => h('div', { className: 'kbq-kpisub' }, txt)
-      const blocEtats = [
-        etat === 'chargement' ? etatLigne(kbt('kbui.quality.loading')) : null,
-        etat === 'erreur' ? etatLigne(kbe('The quality figures cannot be read. Restart Kybernos once, then open this page again.')) : null,
-        etat === 'vide' ? etatLigne(kbe('Host unavailable: no real numbers can be shown.')) : null,
-      ].filter((x) => x !== null)
-      const blocNotes = notes.length > 0
-        ? h('div', { className: 'kbq-notes' },
-            h('div', { className: 'kbq-kpilab' }, kbt('kbui.quality.sources')),
-            notes.map((n, i) => h('div', { key: 'n' + i, className: 'kbq-kpisub' }, '· ' + String(n))))
-        : null
-      return h('div', { className: 'kbq-root', 'data-kb': 'quality-root' },
-        blocVedette,
-        h('div', { className: 'kbq-grid' }, tuiles),
-        blocCols,
-        blocActions,
-        blocEtats.length > 0 ? h('div', null, blocEtats) : null,
-        blocNotes)
+      const plural = (n, one, many) => String(n) + (n > 1 ? many : one)
+      // The five indicators of the score, each with its weight, its value out of 100 and what it was read from.
+      const rows = k === null ? [] : [
+        [kbe('Approval', 'Approbation'), String(k.approbation.up) + ' 👍 · ' + String(k.approbation.down) + ' 👎' + (k.approbation.up + k.approbation.down === 0 ? kbe(': no vote yet', ' : aucun vote') : ''), 30, k.approbation.pct],
+        [kbe('Completion', 'Achèvement'), String(k.completion.ended) + kbe(' of ', ' sur ') + String(k.completion.runs) + (k.completion.source === 'tours' ? kbe(' turns', ' tours') : ' runs') + (k.completion.errors > 0 ? ' · ' + plural(k.completion.errors, kbe(' error recovered', ' erreur rattrapée'), kbe(' errors recovered', ' erreurs rattrapées')) : ''), 25, k.completion.pct],
+        [kbe('Team effectiveness', 'Efficacité de l’équipe'), (k.equipe.roles || []).length === 0 ? kbe('no run ledger in the period', 'aucun registre d’exécution sur la période') : plural((k.equipe.roles || []).length, kbe(' active role', ' rôle actif'), kbe(' active roles', ' rôles actifs')), 20, k.equipe.pct],
+        [kbe('Prompt/skill relevance', 'Pertinence prompt/skill'), plural(k.skills.calls, kbe(' call', ' appel'), kbe(' calls', ' appels')), 15, k.skills.pct],
+        [kbe('Responsiveness', 'Réactivité'), k.reactivite.medianMs === null || k.reactivite.medianMs === undefined ? kbe('no sample', 'aucun échantillon') : kbe('median ', 'médiane ') + ms(k.reactivite.medianMs), 10, k.reactivite.score]
+      ]
+      const val = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, Math.round(v))) : null)
+      const hbRow = (key, name, pc, sub) => h('div', { key: key, className: 'hb4' }, h('span', null, name), h('div', { className: 'meter' }, h('span', { style: { width: String(pc === null ? 0 : pc) + '%' } })), h('span', { className: 'sub' }, sub))
+      return h('div', { 'data-kb': 'quality-root' },
+        h('div', { className: 'ph', 'data-kb': 'team-page-head' },
+          h('div', { className: 'grow' }, h('h2', null, kbe('Quality', 'Qualité')), h('p', null, kbe('A score out of 100, and what moves it.', 'Une note sur 100, et ce qui la fait bouger.'))),
+          h('div', { className: 'seg', role: 'radiogroup', 'aria-label': kbe('Window', 'Fenêtre') },
+            KB_QUALITY_DAYS.map((d) => h('button', { key: 'd' + d, type: 'button', role: 'radio', 'aria-checked': String(days === d), className: days === d ? 'on' : '', 'data-kb': 'quality-days-' + d, onClick: () => setDays(d) }, d + kbe(' d', ' j'))))),
+        (etat === 'chargement' ? h('p', { className: 'sub' }, kbt('kbui.quality.loading')) : null),
+        (etat === 'erreur' ? h('div', { className: 'banner bad', role: 'alert' }, Icon('triangleAlert', 16), h('span', null, kbe('The quality figures cannot be read. Restart Kybernos once, then open this page again.', 'Les chiffres de qualité ne se lisent pas. Redémarre Kybernos une fois, puis rouvre cette page.'))) : null),
+        (etat === 'vide' ? h('p', { className: 'sub' }, kbe('Host unavailable: no real numbers can be shown.', 'Hôte indisponible : aucun vrai chiffre à montrer.')) : null),
+        h('div', { className: 'qtop' },
+          h('div', { className: 'c4 qring' },
+            h('div', { className: 'ring', style: { '--p': score === null ? 0 : score } }, h('span', null, score === null ? '—' : String(score))),
+            h('div', { className: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, kbe('overall score', 'note globale')),
+            (spark !== null ? h('svg', { width: 120, height: 24, viewBox: '0 0 120 24', style: { display: 'block', margin: '8px auto 0', color: 'var(--dsw-alias-label-tertiary)' }, 'aria-label': kbt('kbui.quality.tendance') + kbfSep() + spark.lo + ' → ' + spark.hi }, h('polyline', { points: spark.pts, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 })) : null)),
+          h('div', { className: 'grow' }, h('div', { className: 'c4' }, rows.map((r) => h('div', { key: r[0], className: 'qrow' },
+            h('span', { className: 'grow' }, h('strong', null, r[0]), h('span', { className: 'sub' }, r[1])),
+            h('span', { className: 'qw' }, kbe('weight ', 'poids ') + r[2]),
+            h('span', { className: 'qv' }, val(r[3]) === null ? '—' : String(val(r[3]))),
+            h('div', { className: 'meter qm' }, h('span', { style: { width: String(val(r[3]) === null ? 0 : val(r[3])) + '%' } }))))))),
+        h('div', { className: 'grid2' },
+          h('div', { className: 'c4' },
+            h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Improve the answers', 'Améliorer les réponses')), h('p', null, 'Prompt Lab'))),
+            h('p', { className: 'hint' }, kbe('Critique loop on recent answers, or a challenge between two models, then proposed changes to the instructions.', 'Boucle critique sur les réponses récentes, ou défi entre deux modèles, puis des changements proposés aux instructions.')),
+            h('div', { className: 'vmenu' },
+              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'aria-expanded': String(labOpen === true), 'data-kb': 'quality-promptlab', onClick: () => setLabOpen(labOpen !== true) }, Icon('sparkles', 14), ' ' + kbe('Open Prompt Lab', 'Ouvrir Prompt Lab')),
+              (labOpen === true ? h('div', { className: 'vlist', role: 'menu' },
+                h('button', { type: 'button', role: 'menuitem', onClick: lancerBoucle }, kbt('kbui.quality.boucle')),
+                h('button', { type: 'button', role: 'menuitem', onClick: lancerDefi }, kbt('kbui.quality.defi'))) : null))),
+          h('div', { className: 'c4' },
+            h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Learn from 👎', 'Apprendre des 👎')), h('p', null, 'Feedback Miner'))),
+            h('p', { className: 'hint' }, kbe('Analyzes recent 👎 feedback and proposes concrete improvements.', 'Analyse les 👎 récents et propose des améliorations concrètes.') + (k !== null && k.approbation.down === 0 ? kbe(' No 👎 in the period.', ' Aucun 👎 sur la période.') : '')),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'quality-miner', onClick: lancerMiner }, Icon('search', 14), ' ' + kbe('Analyze', 'Analyser')))),
+        (skillsTop.length > 0 ? h('div', { className: 'c4' },
+          h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Relevance by skill', 'Pertinence par skill')))),
+          skillsTop.map((s) => hbRow(s.name, s.name, val(s.successPct), (val(s.successPct) === null ? '—' : val(s.successPct) + ' %') + ' · ' + plural(s.calls, kbe(' call', ' appel'), kbe(' calls', ' appels'))))) : null),
+        (roles.length > 0 ? h('div', { className: 'c4' },
+          h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Effectiveness by role', 'Efficacité par rôle')))),
+          roles.map((r) => hbRow(r.role, r.role, val(r.successPct), (val(r.successPct) === null ? '—' : val(r.successPct) + ' %') + ' · ' + r.runs + ' runs'))) : null),
+        h('details', { className: 'adv' }, h('summary', null, Icon('chevronRight', 14), kbe('How the score is computed', 'Comment la note est calculée')),
+          h('div', { className: 'in' },
+            h('p', { className: 'fine' }, kbe('Weighted average: approval 30, completion 25, team 20, skills 15, responsiveness 10. An indicator with no data (—) is left out, never counted as zero.', 'Moyenne pondérée : approbation 30, achèvement 25, équipe 20, skills 15, réactivité 10. Un indicateur sans donnée (—) est laissé de côté, jamais compté comme zéro.')),
+            (notes.length > 0 ? h('ul', { className: 'fine' }, notes.map((n, i) => h('li', { key: 'n' + i }, String(n)))) : null))))
     }
 
     const TeamEdit = () => {
@@ -16203,7 +16188,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab === 'Workflow' && v9Roles.length === 1) return h(KbV9OneWorkflows, { name: v9Roles[0].name, pic: kbV9Face(v9Roles[0].name, v9Roles[0].url, 44), onAdd: () => setTab('Roles'), onTeam: () => set({ view: 'gallery' }) })
         if (tab === 'Messaging') return h(KbV9ConnectPage, { agent: String(kyber.id), name: draft.name || kyber.id })
         if (tab === 'WidgetSoon') return h('div', { style: bare }, h(KbWidgetSoon, { who: 'team' }))
-        if (tab === 'Conversations') return h('div', { style: bare }, h(KbConversations, { agent: String(kyber.id), name: String(kyber.name || kyber.id) }))
+        if (tab === 'Conversations') { headActs = kbConvHeadAct(); return h(KbConversations, { agent: String(kyber.id), name: draft.name || String(kyber.id) }) }
         if (tab === 'Workflow') {
           // Le graphe des étapes (le canvas commun, comme l'automatisation) au-dessus
           // de la traduction en clair du kyber.yml. Aucune donnée de démo : le
@@ -16737,19 +16722,20 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'body', 'data-kb': 'team-sheet' },
           h(KbV9Nav, { current: roleOn ? 'members' : v9Cur, counts: { members: teamRoles.length, workflows: v9Wf, skills: teamCounts[kbt('kbui.skills')] }, dots: teamNoModel > 0 ? { model: 'bad' } : null, label: kbe('Sections of this AI Agent Team', 'Sections de cette équipe d’agents IA'), hook: 'team-section', tabOf: (id) => v9Tab[id], onPick: (id) => { if (roleOn && roleInfo !== null && typeof roleInfo.back === 'function' && id !== 'members') roleInfo.back(); setTab(v9Tab[id]) } }),
           h('main', { className: 'main kb8-te-pane', 'data-kb': 'team-pane' },
-            (kbTeamPageHead(tab) !== null && roleOn !== true && !(tab === 'Workflow' && v9Roles.length === 1) ? h('div', { className: 'ph', 'data-kb': 'team-page-head' }, h('div', { className: 'grow' }, h('h2', null, kbTeamPageHead(tab)[0]), h('p', null, kbTeamPageHead(tab)[1])), headActs, (tab === 'Roles' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'role-add', onClick: () => { if (typeof addRoleRef.current === 'function') addRoleRef.current() } }, Icon('plus', 14), ' ' + kbe('Add a member', 'Ajouter un membre')) : null)) : null),
+            (kbTeamPageHead(tab) !== null && roleOn !== true && tab !== kbt('kbui.insight') && tab !== kbt('kbui.quality') && !(tab === 'Workflow' && v9Roles.length === 1) ? h('div', { className: 'ph', 'data-kb': 'team-page-head' }, h('div', { className: 'grow' }, h('h2', null, kbTeamPageHead(tab, draft.name || kyber.id)[0]), (kbTeamPageHead(tab, draft.name || kyber.id)[1] ? h('p', null, kbTeamPageHead(tab, draft.name || kyber.id)[1]) : null)), headActs, (tab === 'Roles' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'role-add', onClick: () => { if (typeof addRoleRef.current === 'function') addRoleRef.current() } }, Icon('plus', 14), ' ' + kbe('Add a member', 'Ajouter un membre')) : null)) : null),
             pane)))
     }
     // Each page of an Agent Team opens on its name and one sentence, as the mockup heads them.
-    const kbTeamPageHead = (t) => {
+    const kbTeamPageHead = (t, who) => {
       if (t === 'Overview') return [kbe('Overview', 'Vue d’ensemble'), kbe('What this team is and how it is doing.', 'Ce qu’est cette équipe et comment elle va.')]
-      if (t === 'Conversations') return [kbe('Conversations', 'Conversations'), kbe('What people asked this team, and what it answered.', 'Ce qu’on a demandé à cette équipe, et ce qu’elle a répondu.')]
+      if (t === 'Conversations') return [kbe('Conversations', 'Conversations'), kbConvHeadSub(who || '')]
       if (t === 'Roles') return [kbe('Members', 'Membres'), kbe('Each member has a persona, instructions and a model.', 'Chaque membre a une persona, des instructions et un modèle.')]
       if (t === 'VoiceFace') return [kbe('Voice & face', 'Voix et visage'), kbe('How the team sounds and looks in calls.', 'Comment l’équipe sonne et apparaît dans les appels.')]
       if (t === 'Workflow') return [kbe('Workflows', 'Workflows'), kbe('Each workflow is one way the team works, with its trigger.', 'Chaque workflow est une façon de travailler de l’équipe, avec son déclencheur.')]
       if (t === kbt('kbui.skills')) return [kbt('kbui.skills'), kbe('Know-how the team can use. The selection is written to its team file.', 'Le savoir-faire que l’équipe peut utiliser. Le choix est écrit dans son fichier d’équipe.')]
       if (t === kbt('kbui.connecteurs')) return [kbe('Connectors', 'Connecteurs'), kbe('The apps the team can use on your behalf.', 'Les apps que l’équipe peut utiliser pour toi.')]
-      if (t === 'WidgetSoon' || t === kbt('kbw.tab')) return [kbt('kbw.tab'), kbe('Your team on a website, in a bubble.', 'Ton équipe sur un site, dans une bulle.')]
+      if (t === 'WidgetSoon') return [kbt('kbw.tab'), null]
+      if (t === kbt('kbw.tab')) return [kbt('kbw.tab'), kbe('Your team on a website, in a bubble.', 'Ton équipe sur un site, dans une bulle.')]
       if (t === kbt('kbui.insight')) return [kbt('kbui.insight'), kbe('What the team actually did. Every number comes from its ledger.', 'Ce que l’équipe a vraiment fait. Chaque chiffre vient de son registre.')]
       if (t === kbt('kbui.quality')) return [kbt('kbui.quality'), kbe('A score out of 100, and what moves it.', 'Une note sur 100, et ce qui la fait bouger.')]
       if (t === 'Identity') return [kbe('Identity', 'Identité'), kbe('How the team shows up, everywhere it appears.', 'Comment l’équipe se présente, partout où elle apparaît.')]
@@ -33359,63 +33345,18 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // maquette sous les deux thèmes.
     const KBI_CSS = `
 .kbi-root{display:flex;flex-direction:column;gap:18px;padding:2px 0 18px}
-.kbi-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.kbi-head-l{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 320px}
-.kbi-h1{margin:0;font-size:20px;font-weight:650;color:var(--dsw-alias-label-primary)}
 .kbi-sub{margin:0;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .kbi-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.kbi-select{height:34px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);padding:0 10px;font:inherit;font-size:12.5px}
-.kbi-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer}
-.kbi-btn:hover{background:var(--dsw-alias-bg-layer-2)}
-.kbi-btn-on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base))}
 .kbi-body{display:flex;flex-direction:column;gap:22px}
 .kbi-sec{display:flex;flex-direction:column;gap:10px}
 .kbi-sec-t{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kbi-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.kbi-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .kbi-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .kbi-card{min-width:0}
 .kbi-lab{font-size:10.5px;color:var(--dsw-alias-label-secondary)}
-.kbi-val{font-size:24px;font-weight:650;color:var(--dsw-alias-label-primary);line-height:1.15}
-.kbi-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.kbi-pill{font-size:10.5px;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);white-space:nowrap}
 .kbi-chart{width:100%;height:56px;display:block}
 .kbi-chart-base{stroke:var(--dsw-alias-border-l1);stroke-width:1;stroke-dasharray:3 3}
 .kbi-empty-in{font-size:12px;color:var(--dsw-alias-label-secondary);padding:10px 0}
-.kbi-rows{display:flex;flex-direction:column;gap:4px}
-.kbi-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--dsw-alias-label-primary);padding:3px 0;border-bottom:1px dashed var(--dsw-alias-border-l1)}
-.kbi-row:last-child{border-bottom:none}
-.kbi-row-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbi-row-v{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
-.kbi-num-in{width:74px;height:34px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:16px;font-weight:600;padding:0 8px;margin-top:4px}
-.kbi-link{border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:11.5px;cursor:pointer;padding:0;text-align:left;margin-top:2px}
-.kbi-sim{border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1);padding:16px;display:flex;flex-direction:column;gap:14px}
-.kbi-sim-h{display:flex;align-items:center;gap:10px}
-.kbi-name{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.kbi-sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.kbi-field{display:flex;flex-direction:column;gap:6px}
-.kbi-input{height:36px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13.5px;padding:0 10px}
-.kbi-sim-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.kbi-sim-out{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
-.kbi-sim-kpi{display:flex;flex-direction:column;gap:2px}
-.kbi-savings{font-size:28px;font-weight:700;color:var(--dsw-alias-brand-primary)}
-.kbi-year{font-size:18px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.kbi-bars{display:flex;flex-direction:column;gap:10px}
-.kbi-bar{display:flex;flex-direction:column;gap:4px}
-.kbi-bar-l{font-size:11.5px;color:var(--dsw-alias-label-secondary)}
-.kbi-bar-f{display:block;height:8px;border-radius:999px;width:100%}
-.kbi-bar-emp{background:#e08a2e}
-.kbi-bar-agent{background:#2f9e63}
-.kbi-caption{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbi-ok{color:var(--dsw-alias-state-success-primary)}
-.kbi-err{color:var(--dsw-alias-state-error-primary)}
-.kbi-note{font-size:12.5px;color:var(--dsw-alias-label-secondary);padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.kbi-note-err{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.kbi-sources{border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbi-sources summary{cursor:pointer;font-size:12px}
-.kbi-src-list{display:flex;flex-direction:column;gap:4px;padding:8px 0 0}
-.kbi-src{margin:0;line-height:1.5}
-.kbi-src-warn{color:var(--dsw-alias-state-warn-primary)}
 .kbi-empty{display:flex;align-items:center;justify-content:center;padding:60px 20px;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:16px}
 .kbi-presets-band{display:flex;flex-direction:column;gap:8px}
 .kbi-presets-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -33439,13 +33380,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbi-card-vue:hover .kbi-vue-acts,.kbi-card-vue:focus-within .kbi-vue-acts,.kbi-card-vue[data-ouvert="1"] .kbi-vue-acts{opacity:1}
 .kbi-vue-act{font:inherit;font-size:11px;padding:2px 6px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap}
 .kbi-vue-act:hover{background:var(--dsw-alias-bg-layer-2)}
-.kbi-vue-act-btn{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none;margin-left:auto}
-.kbi-vue-act-btn:hover{background:var(--dsw-alias-bg-layer-2)}
 .kbi-cachees{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.kbi-cachee-row{display:flex;align-items:center;gap:8px}
-.kbi-cachee-ico{width:18px;height:18px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--kbi-c) 15%,transparent);color:var(--kbi-c)}
-.kbi-cachee-ico svg{width:11px;height:11px}
-.kbi-periode{display:flex;gap:4px}
 .kbi-lecture{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--kbi-c,var(--dsw-alias-brand-primary));border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 /* Filtrage par blocs de la vue : la sélection repeint le dashboard. */
 .kbi-body[data-blocs]:not([data-blocs~="cles"]) [data-kb-bloc="cles"]{display:none}
@@ -33456,7 +33391,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbi-body[data-blocs]:not([data-blocs~="budget"]) [data-kb-bloc="budget"]{display:none}
 .kbi-body[data-blocs]:not([data-blocs~="top"]) [data-kb-bloc="top"]{display:none}
 .kbi-body[data-blocs]:not([data-blocs~="sources"]) [data-kb-bloc="sources"]{display:none}
-.kbi-ctx-pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .kbi-ex-note{font-size:11px;color:var(--dsw-alias-label-secondary);margin-top:6px}
 .kbi-ex-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .kbi-ex-row:last-child{border-bottom:none}
@@ -36704,33 +36638,6 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     // (kybernos-hub). Per-module settings still come through the slot
     // 'plugins.bundle.config', which the Suite reads.
     ctx.effect(() => styles.insert(`
-.kbu-sec{display:flex;flex-direction:column;gap:14px;max-width:720px}
-.kbu-sec .kb9-empty{padding:40px 20px}
-.kbu-head{display:flex;flex-direction:column;margin-bottom:6px}
-/* (01/10) Rangée de contrôle + vues de la section Plugins Kybernos. */
-.kbu-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.kbu-ctl .kb6-search-inline{flex:1 1 220px;max-width:420px}
-.kbu-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
-.kbu-card{display:flex;align-items:center;gap:11px;padding:12px 13px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
-.kbu-card-txt{display:flex;flex-direction:column;min-width:0;flex:1}
-/* Interrupteur coulissant : pilule 36×20, point 14, ressort côté logique. */
-.kbu-sw{position:relative;flex:none;width:36px;height:20px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);cursor:pointer;padding:0;transition:background .15s ease,border-color .15s ease}
-.kbu-sw:hover{border-color:var(--dsw-alias-border-l3)}
-.kbu-sw:disabled{opacity:.45;cursor:default}
-.kbu-sw-dot{position:absolute;inset-inline-start:2px;top:2px;width:14px;height:14px;border-radius:999px;background:var(--dsw-alias-label-secondary);transition:inset-inline-start .15s ease,background .15s ease}
-.kbu-sw.on{background:var(--kybernos-accent,var(--dsw-alias-brand-primary));border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary))}
-.kbu-sw.on .kbu-sw-dot{inset-inline-start:18px;background:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground))}
-/* Nom technique (paquet + version) en petit sous le nom commercial. */
-.kbu-tech{font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace);font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kbu-cfgbtn{flex:none;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.kbu-cfgbtn:hover{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}
-.kbu-cfgbtn.on{border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-weight:600}
-/* Panneau de paramétrage déplié SOUS la carte (ou la ligne) : le composant
-   de config du bundle vit dedans. Carte en wrap pour que le panneau passe
-   seule sur la seconde rangée. */
-.kbu-card.ouvert{flex-wrap:wrap}
-.kbu-cfgpanneau{flex-basis:100%;min-width:0;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1)}
-.kb8-rows .kbu-cfgpanneau{margin:0;padding:12px 16px 14px 57px;background:var(--dsw-alias-bg-layer-2)}
 `), 'kybers: styles section plugins')
     // ── Réglages : UN seul en-tête de page (01/10, demande « même look and feel ») ──
     // Titre, sous-titre et rythme vertical étaient réglés plugin par plugin (titres 16/18/26 px,
@@ -38853,35 +38760,11 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
 .kbt-btn-ico:hover{border:0;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}
 .kbt-btn-ico:disabled{opacity:.55;cursor:progress;background:transparent}
 .kbt-btn-ico.on{border:0;background:transparent;color:var(--dsw-alias-brand-primary)}
-/* ── Quality Score (fiche AI Team) + captage des pouces ── */
-.kbq-root{display:flex;flex-direction:column;gap:14px;min-width:0}
-.kbq-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.kbq-vedette{display:flex;align-items:center;gap:14px;min-width:0}
-.kbq-spark{color:var(--dsw-alias-brand-primary);opacity:.85;display:block;margin-top:2px}
 .kbq-score{font-size:54px;font-weight:700;line-height:1;color:var(--dsw-alias-brand-primary);font-variant-numeric:tabular-nums}
 .kbq-score.none{color:var(--dsw-alias-label-secondary)}
-.kbq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
-.kbq-kpi{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:3px;min-width:0}
-.kbq-kpilab{font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}
-.kbq-kpival{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}
-.kbq-kpisub{font-size:11.5px;color:var(--dsw-alias-label-secondary)}
-.kbq-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.kbq-col{gap:6px}
-.kbq-row{display:flex;align-items:baseline;gap:8px;justify-content:space-between;font-size:12.5px}
-.kbq-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}
-.kbq-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
 .kbq-btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .kbq-btn:hover{background:var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));border-color:var(--dsw-alias-label-secondary)}
 .kbq-btn.primary{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent)}
-.kbq-pop{position:absolute;top:36px;left:0;z-index:30;display:flex;flex-direction:column;min-width:270px;padding:6px;gap:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.14)}
-.kbq-pop-row{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer}
-.kbq-pop-row:hover{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent)}
-.kbq-notes{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px}
-.kbq-vote{display:inline-flex;gap:2px;align-items:center}
-.kbq-vbtn{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;padding:4px;border-radius:7px;color:var(--dsw-alias-label-secondary);cursor:pointer;font:inherit}
-.kbq-vbtn:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
-.kbq-vbtn:disabled{opacity:.55;cursor:default}
-.kbq-vbtn.on{color:var(--dsw-alias-brand-primary)}
 /* Carte de notation 5 étoiles — port de la maquette v2 (notation-agent).
    Pastille compacte dans la barre d'actions ; le détail est un popover
    OUVERT AU-DESSUS de la barre (jamais par-dessus le composer), refermable
@@ -40100,15 +39983,6 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-wfe-seg button,.kb8-sp-seg button{border:1px solid transparent!important;border-radius:8px;background:none;padding:4px 10px}
 .kb8-wfe-seg button.on,.kb8-sp-seg button.on{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l1)!important;color:var(--dsw-alias-label-primary);font-weight:600}
 @media (max-width:760px){.kb8-wfe-cols{grid-template-columns:minmax(0,1fr)}.kb8-wfe-row{grid-template-columns:minmax(0,1fr);gap:4px}}
-.kb8-conv{display:flex;flex-direction:column;gap:12px}
-.kb8-conv-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}
-.kb8-conv-head .kb8-sub{flex:1;min-width:220px}
-.kb8-conv-kinds{display:flex;flex-wrap:wrap;gap:6px}
-.kb8-conv-kind{padding:4px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
-.kb8-conv-kind.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:600}
-.kb8-conv-line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb8-conv-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-.kb8-conv-todo{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
 .kb8-msg{display:flex;flex-direction:column;gap:12px}
 .kb8-msg-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
 .kb8-msg-it{display:flex;align-items:center;gap:12px;padding:10px 12px}
@@ -40135,26 +40009,6 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbm-pe-custom-t strong{color:var(--dsw-alias-label-primary);font-weight:600}
 .kbm-root .kbm-pe-custom .kbm-lnk{flex:none;white-space:nowrap;color:var(--dsw-alias-label-primary)}
 @media (max-width:600px){.kbm-pe-custom{flex-wrap:wrap}.kbm-pe-custom .kbm-lnk{margin-inline-start:24px}}
-.kb8-conv-split{display:grid;grid-template-columns:1fr;gap:12px}
-.kb8-conv-split.open{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
-@media (max-width:820px){.kb8-conv-split.open{grid-template-columns:1fr}}
-.kb8-conv-row{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.kb8-conv-row:hover{background:var(--dsw-alias-bg-layer-2)}
-.kb8-conv-row.on{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 3px 0 0 var(--dsw-alias-label-primary)}
-.kb8-convd{display:flex;flex-direction:column;gap:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;min-width:0;align-self:start}
-.kb8-convd-hd{display:flex;align-items:center;gap:12px}
-.kb8-convd-x{margin-left:auto;width:28px;height:28px;border-radius:8px;border:0;background:none;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.kb8-convd-x:hover{background:var(--dsw-alias-bg-layer-2)}
-.kb8-convd-sum{margin:0;font-size:13px;font-weight:600}
-.kb8-convd-body{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--dsw-alias-bg-layer-2);border-radius:10px;padding:10px 12px}
-.kb8-convd-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.kb8-convd-audio{width:100%;max-width:360px;height:34px}
-.kb8-convd-card{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
-.kb8-convd-ct{display:flex;flex-direction:column;gap:2px}
-.kb8-convd-stages{display:flex;flex-wrap:wrap;gap:6px}
-.kb8-convd-others{display:flex;flex-direction:column;gap:4px}
-.kb8-convd-others .kb8-snav-h{padding:0}
-.kb8-convd-sel{height:30px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;padding:0 8px;max-width:260px}
 .kb8-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .kb8-ov-lead{grid-column:1/-1}
 .kb8-ov-tile{display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:left;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;background:none;font:inherit;color:inherit;cursor:pointer;min-height:84px}
@@ -40358,7 +40212,7 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb9v-mlogo{width:28px;height:28px;flex:none}
 .kb9v-sdot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;margin-right:4px}
 .kb9v-st.bad{color:var(--dsw-alias-state-error-primary)}
-.kb9v-model{display:flex;flex-direction:column;gap:0}
+.kb9v-model{display:flex;flex-direction:column;gap:12px}
 .kb9v-mhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px}
 .kb9v-mhead strong{font-size:14px}
 .kb9v-model .kbm-rpage-card{border:0;padding:0;background:none}
@@ -40382,15 +40236,15 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-ac-test{padding:8px 14px;height:auto;font-size:13px;gap:6px}
 .kb8-ac-hero{flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
 .kb8-ac-hero-t{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px}
-.kb8-ac-face{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.kb8-ac-face{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:820px){.kb8-ac-face{grid-template-columns:minmax(0,1fr)}}
 .kb8-ac-fnav{display:flex;flex-direction:column;gap:2px;min-width:0}
-.kb8-ac-fi{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:9px;padding:9px 10px;text-align:left;font:inherit;font-size:14px;color:var(--dsw-alias-label-primary);cursor:pointer}
-.kb8-ac-fi.view{background:var(--dsw-alias-bg-module-platform);font-weight:600}
-.kb8-ac-dot{width:18px;height:18px;flex:none;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l3);display:inline-grid;place-items:center}
-.kb8-ac-dot.on{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}
+.kb8-ac-fi{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:8px;padding:8px 10px;text-align:left;font-size:13px;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kb8-ac-fi.view{background:var(--dsw-alias-bg-layer-2)}
+.kb8-ac-dot{width:14px;height:14px;flex:none;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l1)}
+.kb8-ac-dot.on{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 3px var(--dsw-alias-bg-layer-1)}
 .kb8-ac-fn{flex:1;min-width:0}
-.kb8-ac-fview{border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kb8-ac-fview{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .kb8-ac-fhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kb8-ac-fprev{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;background:var(--dsw-alias-bg-layer-2);border-radius:12px;padding:12px}
 .kb8-ac-pic{position:relative;width:96px;height:96px;flex:none;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
@@ -40435,11 +40289,11 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 @media (min-width: 761px){.kb8-page>[data-kb=team-sheet]{grid-template-columns:220px minmax(0,1fr)}.kb8-page>[data-kb=team-sheet] .kb8-ov-2{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
 .kb8-page>[data-kb=team-sheet] .kb8-kaby-note p{max-width:none}
 .kb8-te-pane .kbm-root{background:transparent}
+.kb8-te-pane .kbm-root .kbm-mode{max-width:100%;flex-wrap:wrap;border-radius:18px}
 @media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:34px}}
 .kbm-root .kbm-mhead.kbm-mhead-v5{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px}
 .kbm-mhead-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .kb8-radd-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px}
-.kb8-rlink{border:0;background:none;padding:0;font:inherit;color:var(--dsw-alias-state-info-primary,var(--dsw-alias-label-primary));cursor:pointer}.kb8-rlink:hover{text-decoration:underline}
 .kbm-members.kbm-v-cards{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))!important}
 .kb8-danger{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:12px;border:1px solid var(--dsw-alias-state-error-primary)!important;background:none!important}
 .kb8-danger-ic{color:var(--dsw-alias-state-error-primary);margin-top:2px;flex:none}
