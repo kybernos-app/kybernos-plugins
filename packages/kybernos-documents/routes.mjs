@@ -3,6 +3,7 @@
 // A file goes out through sendUserFile: inline only for a picture or a sound its first bytes name, a download otherwise, never a document of this origin.
 import { readFile } from 'node:fs/promises'
 import { sendUserFile } from './serve-user-file.mjs'
+import { MAX_FILE } from './docs-host.mjs'
 import { writeGuard } from './session-guard.mjs'
 
 export const ROUTE = '/kybernos-documents'
@@ -55,6 +56,17 @@ export function mountRoutes (webServer, host, { log = () => {} } = {}) {
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch (e) { return send(res, 400, { ok: false, error: 'bad-body' }) }
     if (body === null || typeof body !== 'object') return send(res, 400, { ok: false, error: 'bad-body' })
     const r = await host.favorite(body.path, body.on === true)
+    return r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code })
+  })
+
+  // A file the person sends to Kaby from the page: the bytes are the body, the name is in `x-file-name` (percent-encoded). It lands in the « Inbox » folder, never over another file.
+  route('/upload', 'POST', async (req, res) => {
+    let name = ''
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')) } catch (e) { return send(res, 400, { ok: false, error: 'bad-name' }) }
+    const chunks = []
+    let size = 0
+    for await (const c of req) { size += c.length; if (size > MAX_FILE) return send(res, 413, { ok: false, error: 'too-large' }); chunks.push(c) }
+    const r = await host.upload(name, Buffer.concat(chunks))
     return r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code })
   })
 }

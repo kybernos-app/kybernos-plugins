@@ -33,7 +33,7 @@ console.log('  ✓ the automatic and per-role summaries say they are declared an
 // ── « Delete this Agent Team » (AGT-14, built 2026-11-08): it works for a team of the person's own DSH home and, everywhere else, it is off AND says why in a sentence on the page ──
 // (it was a disabled button with a hover title « Not available yet »: invisible on a phone, and a person could not remove an installed team at all)
 {
-  const a = src.indexOf("return h('div', { style: card },\n          h('span', { className: 'kb8-name' }, kbt('kbui.dangerzone'))")
+  const a = src.indexOf("return h('div', { className: 'kb8-danger', style: card },")
   const b = src.indexOf('\n      })()', a)
   assert.ok(a > 0 && b > a, 'found the danger zone of the Agent Team page')
   const dict = (key, lang) => {
@@ -43,8 +43,8 @@ console.log('  ✓ the automatic and per-role summaries say they are declared an
   const { createLite } = await import('./lib-lite-react-test.mjs')
   const lite = createLite()
   const asked = []
-  const zone = (protectedTeam, canDelete, delErr) => lite.mount(new Function('h', 'card', 'kbt', 'draft', 'protectedTeam', 'canDelete', 'delErr', 'setDelAsk', 'setDelErr', src.slice(a, b))(
-    lite.React.createElement, {}, (k) => dict(k, 'en'), { name: 'Research Desk' }, protectedTeam, canDelete, delErr, (v) => { asked.push(v) }, () => {}))
+  const zone = (protectedTeam, canDelete, delErr) => lite.mount(new Function('h', 'card', 'kbt', 'kbe', 'Icon', 'draft', 'protectedTeam', 'canDelete', 'delErr', 'setDelAsk', 'setDelErr', src.slice(a, b))(
+    lite.React.createElement, {}, (k) => dict(k, 'en'), (en) => en, () => null, { name: 'Research Desk' }, protectedTeam, canDelete, delErr, (v) => { asked.push(v) }, () => {}))
   const cases = [
     { name: 'a team of the DSH home', protectedTeam: false, canDelete: true, sentence: /moved to « agent-teams-trash »[^]*nothing is erased/, can: true },
     { name: 'a team of a project folder', protectedTeam: false, canDelete: false, sentence: /lives in a project folder/, can: false },
@@ -56,7 +56,8 @@ console.log('  ✓ the automatic and per-role summaries say they are declared an
     const buttons = lite.find(root.tree, (n) => n.tag === 'button')
     assert.equal(buttons.length, 1, c.name + ': one button in the danger zone')
     const btn = buttons[0]
-    assert.equal(lite.textOf(btn), 'Delete this AI Agent Team', c.name + ': it keeps its name')
+    assert.equal(lite.textOf(btn), 'Delete…', c.name + ': it reads « Delete… » as the mockup draws it')
+    assert.equal(btn.props['aria-label'], 'Delete this AI Agent Team', c.name + ': and keeps its full name for a screen reader')
     assert.equal(btn.props.disabled, !c.can, c.name + ': the button is ' + (c.can ? 'enabled' : 'disabled'))
     assert.equal(btn.props.title, undefined, c.name + ': the reason is not a tooltip (a phone has none)')
     const said = lite.textOf(root.tree)

@@ -73,6 +73,7 @@ import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
 import { actionKey, readItems as askRead, writeItems as askWrite, verdict as askVerdict, denyReason as askDeny, continuationText as askContinuation, ofRun as askOfRun, toContinue as askToContinue } from './automation-approvals.mjs'
 import { knowledgeTool } from './kyby-knowledge.mjs'
+import { fileShown, fileTool } from './kyby-filing.mjs'
 import { createStepLog } from './kyby-steps.mjs'
 import { patchShown } from './patch-files.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
@@ -5392,6 +5393,8 @@ const mountKabyKnowledge = (ctx) => {
   try { mkdirSync(kabyKnowledgeDir(), { recursive: true, mode: 0o700 }) } catch (e) { /* the tool then says the folder is empty */ }
   ctx.inject(['tools'], (scope) => {
     scope.tools.register(knowledgeTool({ dir: kabyKnowledgeDir }))
+    // The one tool that writes there: it files what the person sent (kyby-filing.mjs). It is ASKED, like any change (NATIVE_ASK_TOOLS, and the cloud turn gate, which asks for what it does not list).
+    scope.tools.register(fileTool({ dir: kabyKnowledgeDir }))
   })
 }
 
@@ -5596,6 +5599,8 @@ const turnApprovalSubject = (exec) => {
   // Putting a page on the public internet: the person reads the address it will have, not the arguments.
   if (name === 'site_publish' || name === 'site_remove') { const shown = siteShown(name, args); return { kind: 'other', summary: shown, shown } }
   // A picture: the person reads what is asked for, never the arguments.
+  // Filing a document: the person reads where it goes, in a sentence, never the arguments.
+  if (name === 'kaby_file') { const shown = fileShown(args); return { kind: 'other', summary: shown, shown } }
   if (name === 'create_image') { const shown = imageShown(args); return { kind: 'other', summary: shown, shown } }
   // Changing the trial shop: the person reads the product and the number, the shop's name and prices, or that Stripe will be asked for a link, not the arguments (`shop_stock`, `shop_define`, `shop_connect`, `shop_photo` and `shop_terms_save` are asked, like any change; `shop_list` and `shop_terms` are reads).
   if (name === 'shop_stock' || name === 'shop_define' || name === 'shop_connect' || name === 'shop_photo' || name === 'shop_terms_save') { const shown = shopShown(args, name); return { kind: 'other', summary: shown, shown } }
@@ -5701,7 +5706,7 @@ const turnGate = (ctx) => async (exec, next) => {
 // The tools of our plugins that change something outside the chat (a memory or a lesson, a connected app, a cloud sandbox, DSH itself) ask the person through DSH's own approval card
 // (`approval.request`, the same one the engine uses for a command), in Kaby's chat only. The engine's tools (a command, a file) keep DSH's own policy, which the chat is set to
 // « ask » when it is made, so they are not asked twice here. What only reads is not asked. With no way to ask, or a failed ask, the answer is no.
-const NATIVE_ASK_TOOLS = new Set(['memory_write', 'lesson_write', 'connections_execute', 'computer_exec', 'computer_write', 'computer_start', 'computer_stop', 'computer_pause', 'computer_resume', 'computer_task', 'relancer_dsh', 'site_publish', 'site_remove'])
+const NATIVE_ASK_TOOLS = new Set(['memory_write', 'lesson_write', 'kaby_file', 'connections_execute', 'computer_exec', 'computer_write', 'computer_start', 'computer_stop', 'computer_pause', 'computer_resume', 'computer_task', 'relancer_dsh', 'site_publish', 'site_remove'])
 const nativeRootOf = (ctx, id) => {
   const pointer = readPointer(kybyPointerFile())
   if (pointer === null) return null

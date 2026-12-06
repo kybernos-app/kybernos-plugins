@@ -2,7 +2,7 @@
 //   node packages/kybernos-documents/test-documents.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -45,6 +45,7 @@ await it('lists folders and files, skips hidden, secret and linked entries, stop
   assert.ok(r.folders.some((f) => f.path === 'Maison/Travaux' && f.parent === 'Maison'))
   assert.ok(!r.folders.some((f) => f.name === '.cache'))
   assert.equal(r.truncated, true)
+  assert.ok(r.folders.some((f) => f.path === 'd0/d1/d2/d3') && !r.folders.some((f) => f.path === 'd0/d1/d2/d3/d4'), 'four levels of folders are listed, as kaby_knowledge reads them')
   assert.equal(r.files.find((f) => f.path === 'Maison/photo.jpg').kind, 'image')
 })
 
@@ -116,6 +117,39 @@ await it('a star from the page is kept', async () => {
   const big = await fetch(base + '/kybernos-documents/favorite', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, signed), body: 'x'.repeat(5000) })
   assert.equal(big.status, 413)
 })
+
+await it('a file sent from the page lands in « Inbox », never over another file, and the route is guarded like the others', async () => {
+  const up = (name, body) => fetch(base + '/kybernos-documents/upload', { method: 'POST', headers: Object.assign({ 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) }, signed), body })
+  const noSession = await fetch(base + '/kybernos-documents/upload', { method: 'POST', headers: { origin: base, 'x-file-name': 'a.pdf' }, body: 'x' })
+  assert.equal(noSession.status, 401)
+  const first = await up('Devis été.pdf', 'pdf one')
+  assert.equal(first.status, 200)
+  assert.deepEqual(await first.json(), { ok: true, path: 'Inbox/Devis été.pdf', folder: 'Inbox' })
+  const second = await up('Devis été.pdf', 'pdf two')
+  assert.equal((await second.json()).path, 'Inbox/Devis été (2).pdf')
+  assert.equal(readFileSync(join(root, 'Inbox', 'Devis été.pdf'), 'utf8'), 'pdf one')
+  const listed = await host.list()
+  assert.ok(listed.files.some((f) => f.path === 'Inbox/Devis été (2).pdf') && listed.folders.some((f) => f.path === 'Inbox'))
+  for (const [name, code] of [['.env', 400], ['server.key', 400], ['run.sh', 415], ['', 400], ['..', 400]]) {
+    const r = await up(name, 'x')
+    assert.equal(r.status, code, name)
+    await r.arrayBuffer()
+  }
+  assert.equal((await up('a/../b.txt', 'x').then((r) => r.json())).path, 'Inbox/a-..-b.txt')
+  assert.equal((await up('empty.txt', '')).status, 400)
+  assert.equal(host.root !== undefined && existsSync(join(root, 'Inbox')), true)
+})
+
+await it('a link in the way of « Inbox » is never written through', async () => {
+  const other = join(home, 'elsewhere')
+  mkdirSync(other)
+  const h2 = createDocsHost({ fs: fsp, home: join(home, 'home2') })
+  mkdirSync(h2.root, { recursive: true })
+  symlinkSync(other, join(h2.root, 'Inbox'))
+  const r = await h2.upload('a.pdf', Buffer.from('x'))
+  assert.equal(r.ok, false)
+  assert.equal(readdirSync(other).length, 0)
+})
 server.close()
 
 // ── the page's pure helpers ─────────────────────────────────────────────────────────
@@ -133,7 +167,9 @@ await it('the client loads as a module and its helpers shape the tree and search
   assert.equal(t.matches('Facture Électricité.pdf', 'electricite fact'), true)
   assert.equal(t.matches('notes.md', 'devis'), false)
   assert.equal(t.fileUrl('A/é b.md'), '/kybernos-documents/file?path=A%2F%C3%A9%20b.md')
-  assert.equal(t.sizeText(2048), '2 Ko')
+  assert.equal(t.sizeText(2048), '2 KB')
+  assert.equal(t.sizeText(300), '300 B')
+  assert.equal(t.sizeText(3 * 1048576), '3.0 MB')
 })
 
 console.log(`kybernos-documents: ${n} checks passed`)

@@ -5,8 +5,8 @@
   },
   "steps": [
     {
-      "fr": "Envoie une photo ou un fichier à Kaby dans le chat et dis-lui où le ranger (« range ce devis dans Maison › Travaux »).",
-      "en": "Send a photo or a file to Kaby in the chat and tell it where to file it (“file this quote under Home › Works”)."
+      "fr": "Appuie sur « Envoyer à Kaby » et choisis un fichier, ou envoie-le dans le chat : Kaby le range dans le bon dossier.",
+      "en": "Press “Send to Kaby” and pick a file, or send it in the chat: Kaby files it in the right folder."
     },
     {
       "fr": "Ouvre Documents : choisis un dossier à gauche, puis un fichier pour le voir en grand.",
@@ -23,7 +23,7 @@
     "page": true
   },
   "good": {
-    "fr": "Rien n’est modifié depuis cette page : pour ranger, renommer ou supprimer, demande à Kaby. Tes fichiers restent sur ton ordinateur.",
-    "en": "Nothing is changed from this page: to file, rename or delete, ask Kaby. Your files stay on your computer."
+    "fr": "Depuis cette page, tu ne fais qu’envoyer un fichier (il attend dans le dossier « Inbox ») et mettre des étoiles : pour ranger ou déplacer, demande à Kaby. Tes fichiers restent sur ton ordinateur.",
+    "en": "From this page you only send a file (it waits in the “Inbox” folder) and add stars: to file or move, ask Kaby. Your files stay on your computer."
   }
 }
