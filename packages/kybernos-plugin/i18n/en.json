@@ -727,6 +727,7 @@
   "menu.referral.local": "Kept on this device, never sent.",
   "menu.referral.fromaccount": "Read from your Kybernos account.",
   "settings.back": "Back to workspace",
+  "settings.backToSettings": "Settings",
   "settings.search": "Search settings…",
   "settings.search.found1": "1 result for “{q}”",
   "settings.search.foundN": "{n} results for “{q}”",

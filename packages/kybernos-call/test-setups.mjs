@@ -232,10 +232,12 @@ console.log('kybernos-call setups: the Calls page')
   assert.deepEqual(saves.pop().one.line, ['livekit', 'kybernos-phone'])
   ok('the block picker lists every block of the slot (the clone provider is not one) and a choice is saved into the setup')
 
-  const opts = t.Options({ calls })
+  const opts = t.CallOptions({ calls })
   for (const f of ['silenceMinutes', 'maxMinutes', 'faceWaitSeconds', 'sounds']) assert.ok(find(opts, (p) => p['data-field'] === f) !== null, f)
-  assert.ok(find(opts, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs') !== null, 'cloned voices are set up in the options')
-  ok('the options keep what holds for every setup: sounds, limits, the wait for the face, cloned voices')
+  assert.ok(find(own, (p, n) => n.type === t.CallOptions) !== null, 'the call options sit at the bottom of a setup')
+  assert.ok(find(picker, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs') !== null, 'cloned voices are set up in the Speak block')
+  assert.equal(find(linePicker, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs'), null, 'and only there')
+  ok('nothing of the old « Shared settings » is lost: sounds, limits and the face wait at the bottom of a setup, cloned voices in the Speak block')
 }
 
 {
@@ -269,8 +271,8 @@ console.log('kybernos-call setups: the Calls page')
   ok('the strip under the title has the setups\' health bar, the default\'s channels, the agents\' dots and 14 days of calls')
   // Health lives in each setup: a dot per block, « Check this setup » asks the host for that setup only; no tabs left.
   assert.ok(src.includes("className: 'kbcl-bdot'") && src.includes("post('/health', { setup: st.id })") && src.includes("h(Health, { key: 'x', setup: st, onResult: setChecks })"), 'a dot per block, a check per setup')
-  assert.ok(src.includes("'data-act': 'open-options'") && !src.includes("role: 'tablist'"), 'the shared settings open under a button')
-  ok('each setup carries its own health (a dot per block, a check of its own) and the shared settings open under a button: no tabs')
+  assert.ok(!src.includes("'data-act': 'open-options'") && !src.includes('Settings shared by every setup') && !src.includes("role: 'tablist'"), 'no « Shared settings » button or panel (2026-12-07)')
+  ok('each setup carries its own health (a dot per block, a check of its own); no tabs, no « Shared settings » panel')
 }
 
 console.log('\nkybernos-call setups: ' + pass + ' checks')

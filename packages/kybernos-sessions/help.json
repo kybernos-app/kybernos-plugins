@@ -13,8 +13,8 @@
       "en": "Under the chat box, the “Memory” pill counts the memories sent to the model and this chat’s lessons; click it for details."
     },
     {
-      "fr": "Dans « Réglages Kybernos », règle « Nommer chaque conversation à sa fin » (Oui/Non) et « Modèle d’étude » (Automatique, ton choix ou Aucun).",
-      "en": "In “Kybernos Settings”, set “Name each chat when it ends” (Yes/No) and “Study model” (Automatic, your pick, or None)."
+      "fr": "Dans « Réglages Kybernos », choisis « Nommer chaque conversation à sa fin » (Oui/Non). Vérifications et mémoire utilisent le modèle de Kaby.",
+      "en": "In “Kybernos Settings”, set “Name each chat when it ends” (Yes/No). The checks and the memory tidy-up use Kaby’s model."
     },
     {
       "fr": "Sans le module Changes, quatre pastilles de plus montrent où en est le travail de cette conversation (enregistré, GitHub, relecture).",
@@ -27,8 +27,8 @@
     "page": false
   },
   "good": {
-    "fr": "L’icône d’une conversation se choisit d’abord sur les mots de son titre, sur ton ordinateur. S’ils ne disent rien, le titre seul part vers le modèle d’étude (nulle part s’il est local) ; jamais s’il est sur « Aucun ».",
-    "en": "The icon of a chat is picked from its title’s words on your machine. If they say nothing, the title alone goes to the Study model (nowhere if it is local); never if it is “None”."
+    "fr": "L’icône d’une conversation se choisit d’abord sur les mots de son titre, sur ton ordinateur. S’ils ne disent rien, le titre seul part vers le modèle de Kaby (nulle part s’il est local).",
+    "en": "The icon of a chat is picked from its title’s words on your machine. If they say nothing, the title alone goes to Kaby’s model (nowhere if it is local)."
   },
   "url": "https://help.kybernos.app/{lang}/agents-and-tools/small-tools-of-the-chat/"
 }

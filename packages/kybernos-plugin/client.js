@@ -923,7 +923,6 @@ const kbGroupNext = (state) => {
 const KB_SS_MODE = 'light dark system'
 const KB_SS_INDEX = [
   ['general', 'Behaviour', 'Name each chat when it ends', 'On: when a work session ends, the chat gets a short title that says what was done, and an icon that fits.', 'yes no', 'titre automatique renommer nommer conversation chat icone rename titulo'],
-  ['general', 'Behaviour', 'Study model', 'Your pick. It checks that your models still answer, helps tidy your memory, and decides which AI agent team and which chat icon fit.', '', 'modele etude memoire titre ranger'],
   ['general', '', 'Permission', 'Choose the default permission mode for new sessions', 'full access', 'autorisation droits acces complet securite confirmer sandbox permisos'],
   ['general', '', 'Language', 'Manage languages and translations here', '', 'langue idioma traduction francais espanol interface'],
   ['general', '', 'Appearance', '', KB_SS_MODE, 'mode sombre mode clair nuit jour systeme apparence modo oscuro', 'mode'],
@@ -1063,7 +1062,6 @@ const KB_SS_FR = {
   'my account|Kybernos chats': ['Chats Kybernos', 'Envoie le titre et la date de tes chats Kybernos (jamais ce qui s’y dit) à ton compte Kybernos, pour qu’ils apparaissent dans la liste « Conversations DSH » de l’app web. Rien ne part avant que tu confirmes.'],
   'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
-  'general|Study model': ['Modèle d’étude', ''],
   'general|Language': ['Language', 'Gérer les langues et les traductions ici'],
   'theme|Appearance': ['Apparence', 'Choisis le mode clair ou sombre, puis un thème prêt à l’emploi.'],
   'theme|Theme': ['Thème', 'Un thème règle les couleurs ; il peut aussi retenir la police, les coins et les icônes du menu.'],
@@ -17173,6 +17171,36 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (/^[A-Za-z][A-Za-z0-9-]*$/.test(raw)) return Icon(raw === 'globe' ? 'kbGlobe' : raw, 16) || Icon('kbGlobe', 15)
       return raw
     }
+    /** The tint of a pinned row's icon: a #rrggbb the person chose, or '' (the menu's own colour). */
+    const kbPinnedColorOf = (app) => {
+      const raw = app !== null && typeof app === 'object' && typeof app.color === 'string' ? app.color.trim() : ''
+      return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : ''
+    }
+    // The « Icon and color » picker of a pinned app (like Claude Code's): every line icon the menu draws (its own `kb…` glyphs and the three
+    // workflow views left out), searchable by name, and ten colours. Nothing chosen = the globe in the menu's colour.
+    const KB_PIN_COLORS = ['#6b7280', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899']
+    const kbPinIconNames = () => Object.keys(LUCIDE).filter((n) => !/^kb[A-Z]/.test(n) && !/View$/.test(n))
+    const KbPinIconPicker = (props) => {
+      const [q, setQ] = React.useState('')
+      const words = q.trim().toLowerCase()
+      const names = kbPinIconNames().filter((n) => words === '' || n.toLowerCase().indexOf(words) >= 0)
+      return h('div', { className: 'kb-ipk', 'data-kb': 'pin-icon-picker' },
+        h('input', { className: 'kb-ipk-search', type: 'search', value: q, placeholder: 'Search icons', 'aria-label': 'Search icons', autoFocus: true, onChange: (e) => setQ(e.target.value) }),
+        h('div', { className: 'kb-ipk-grid', role: 'listbox', 'aria-label': 'Icons' },
+          names.length === 0
+            ? h('span', { style: { gridColumn: '1 / -1', fontSize: '12px', opacity: 0.7, padding: '6px 2px' } }, 'No icon by that name.')
+            : names.map((n) => h('button', {
+              key: n, type: 'button', className: 'kb-ipk-ico' + (props.icon === n ? ' on' : ''), title: n, 'aria-label': n, 'aria-selected': props.icon === n,
+              style: props.color !== '' ? { color: props.color } : undefined,
+              onClick: () => props.onIcon(n)
+            }, Icon(n, 16)))),
+        h('div', { className: 'kb-ipk-sw', role: 'listbox', 'aria-label': 'Colors' },
+          KB_PIN_COLORS.map((c) => h('button', {
+            key: c, type: 'button', className: 'kb-ipk-dot' + (props.color === c ? ' on' : ''), title: c, 'aria-label': 'Color ' + c, 'aria-selected': props.color === c,
+            style: { background: c }, onClick: () => props.onColor(c)
+          })),
+          h('button', { type: 'button', className: 'kb-ipk-reset', 'data-kb': 'pin-icon-reset', onClick: props.onReset }, 'Reset icon and color')))
+    }
     const kbPinnedUpdate = async (id, payload) => {
       try {
         const res = await fetch('/kybernos/pinned-apps/' + encodeURIComponent(id), {
@@ -17244,58 +17272,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [])
       return apps
     }
+    // The stylesheet is a file of its own (pinned-apps.css, served by the host), linked once: it no longer weighs on client.js and its 4 MB cap.
     const kbPinnedEnsureCss = () => {
       try {
         if (typeof document === 'undefined' || document.getElementById('kb-pinned-apps-css')) return
-        const st = document.createElement('style')
-        st.id = 'kb-pinned-apps-css'
-        st.textContent = [
-          '.kb-pin-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 0}',
-          '.kb-pin-row{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .15s ease}',
-          '.kb-pin-row:hover,.kb-pin-row.active{background:var(--kb-hover,rgba(128,128,128,.12))}',
-          '.kb-pin-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;font-size:13px;line-height:1}',
-          '.kb-pin-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-          '.kb-pin-acts{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .15s ease}',
-          '.kb-pin-row:hover .kb-pin-acts,.kb-pin-row:focus-within .kb-pin-acts{opacity:1}',
-          '@media (hover:none){.kb-pin-acts{opacity:1}}',
-          '.kb-pin-act{border:0;background:transparent;color:inherit;opacity:.7;padding:2px 5px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1}',
-          '.kb-pin-act:hover{opacity:1;background:rgba(128,128,128,.18)}',
-          '.kb-pin-add{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
-          '.kb-pin-add > span:first-child{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px}',
-          '.kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}',
-          '.kb-pin-modal-bg{position:fixed;inset:0;z-index:9999;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.45));display:flex;align-items:center;justify-content:center;padding:16px}',
-          '.kb-pin-modal{width:100%;max-width:480px;background:var(--dsw-alias-bg-layer-1,var(--kb-surface,#fff));color:var(--dsw-alias-fg,var(--kb-ink,inherit));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:14px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.28)}',
-          '.kb-pin-tabs{display:flex;gap:6px;margin:12px 0}',
-          '.kb-pin-tab{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:12.5px;cursor:pointer;transition:background .15s ease}',
-          '.kb-pin-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}',
-          '.kb-pin-tab.active{background:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));color:var(--dsw-alias-label-primary-inverted,#111111);font-weight:600;border-color:transparent}',
-          '.kb-pin-field{width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px}',
-          '.kb-pin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:320px;overflow-y:auto;padding:2px 2px 4px}',
-          '.kb-pin-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font:inherit;cursor:pointer;overflow:hidden;transition:border-color .15s ease,transform .12s ease,background .15s ease}',
-          '.kb-pin-card:hover:not(:disabled){border-color:var(--dsw-alias-button-primary-fill,var(--kb-accent,#2563eb));background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.08));transform:translateY(-1px)}',
-          '.kb-pin-card:disabled{opacity:.6;cursor:wait}',
-          '.kb-pin-card-thumb{position:relative;height:106px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.1));border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));color:var(--dsw-alias-fg,inherit)}',
-          '.kb-pin-thumb-frame{position:absolute;top:0;left:0;width:1120px;height:630px;transform:scale(0.17);transform-origin:top left;pointer-events:none;border:0;background:var(--dsw-alias-bg-base,#fff)}',
-          '.kb-pin-card-badge{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.7));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));color:var(--dsw-alias-fg,inherit)}',
-          '.kb-pin-card-status{position:absolute;top:6px;right:7px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;font-size:10px;line-height:1.4;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.18));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18))}',
-          '.kb-pin-card-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary,#16a34a)}',
-          '.kb-pin-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}',
-          '.kb-pin-card-name{font-size:12.5px;font-weight:600;color:var(--dsw-alias-fg,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-          '.kb-pin-card-sub{font-size:11px;color:var(--dsw-alias-fg-muted,inherit);opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-          '.kb-pin-manual{margin-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18));padding-top:8px}',
-          '.kb-pin-manual summary{font-size:12px;color:var(--dsw-alias-fg-muted,inherit);cursor:pointer;user-select:none}',
-          '.kb-pin-manual-body{margin-top:8px}',
-          '.kb-pin-canvas{display:flex;flex-direction:column;width:100%;height:100vh;min-height:0;box-sizing:border-box;background:var(--dsw-alias-bg-base,transparent)}',
-          '.kb-pin-topbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2));background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-fg,inherit);font-size:13px;box-sizing:border-box}',
-          '.kb-pin-topbar-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;overflow:hidden}',
-          '.kb-pin-topbar-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-          '.kb-pin-pill{flex-shrink:0;padding:2px 8px;border-radius:999px;font-size:11.5px;line-height:1.4;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.12));color:var(--dsw-alias-fg-muted,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18));max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-          '.kb-pin-topbar-right{flex-shrink:0;display:flex;align-items:center;gap:8px}',
-          '.kb-pin-topbtn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-fg,inherit);font:inherit;font-size:12px;line-height:1.3;text-decoration:none;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s ease}',
-          '.kb-pin-topbtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}',
-          '.kb-pin-frame{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;background:var(--dsw-alias-bg-base,#fff);display:block}'
-        ].join('\n')
-        document.head.appendChild(st)
+        const link = document.createElement('link')
+        link.id = 'kb-pinned-apps-css'
+        link.rel = 'stylesheet'
+        link.href = '/kybernos-technique/pinned-apps.css'
+        document.head.appendChild(link)
       } catch (e) { /* headless or no document */ }
     }
     const KbPinAppModal = (props) => {
@@ -17306,6 +17291,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [url, setUrl] = React.useState(edit !== null ? edit.url : '')
         const [err, setErr] = React.useState('')
         const [busy, setBusy] = React.useState(false)
+        const [icon, setIcon] = React.useState(edit !== null && typeof edit.icon === 'string' ? edit.icon : '')
+        const [color, setColor] = React.useState(edit !== null ? kbPinnedColorOf(edit) : '')
+        const [pickerOpen, setPickerOpen] = React.useState(false)
         const [cloudSites, setCloudSites] = React.useState(() => {
           try {
             const cached = typeof kbSites === 'object' && kbSites !== null ? kbSites.state().sites : []
@@ -17315,7 +17303,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [cloudLoading, setCloudLoading] = React.useState(false)
         const [artPreviews, setArtPreviews] = React.useState({})
         React.useEffect(() => {
-          if (tab !== 'cloud') return
+          // The edit dialog lists the Cloud Computer's apps too (« Apps Kaby made »): it reads them as the Cloud Computer tab does.
+          if (tab !== 'cloud' && edit === null) return
           let alive = true
           setCloudLoading(true)
           try {
@@ -17371,7 +17360,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             if (title.trim() === '') { setErr('Please enter a title.'); return }
             if (!kbPinnedSafeUrl(url.trim())) { setErr('Enter a valid http://, https://, or /... URL.'); return }
             setBusy(true)
-            const saved = await kbPinnedUpdate(edit.id, { title: title.trim(), url: url.trim() })
+            const saved = await kbPinnedUpdate(edit.id, { title: title.trim(), url: url.trim(), icon, color })
             setBusy(false)
             if (saved && saved.ok === true) { props.onClose(); return }
             setErr(saved && saved.error === 'duplicate_url' ? 'Another pinned app already uses this link.' : 'Could not save the changes.')
@@ -17392,14 +17381,72 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const siteUrlOf = (s) => (typeof s.url === 'string' && s.url !== '' ? s.url : (s.slug ? 'https://' + s.slug + '.kaby.app' : ''))
         const hostOf = (u) => { try { return new URL(u).hostname } catch (e) { return u } }
+        if (edit !== null) {
+          // « Edit pinned app »: the apps Kaby made on this instance are offered as a list (its Creations on this computer, its Cloud Computer
+          // sites, the apps that ship with Kybernos), so nobody has to type /kybernos/art-raw?path=… by hand; the address stays reachable folded.
+          const found = []
+          const seen = new Set()
+          const add = (item) => { if (item.url && !seen.has(item.url)) { seen.add(item.url); found.push(item) } }
+          add({ title: 'CRM', url: '/kybernos/apps/crm', where: 'Kybernos' })
+          htmlArts.forEach((a) => { const l = artLabelOf(a); add({ title: l.title, sub: l.sub, url: '/kybernos/art-raw?path=' + encodeURIComponent(a.path), where: 'This computer' }) })
+          cloudSites.forEach((cs) => {
+            const href = siteUrlOf(cs)
+            add({ title: (typeof cs.title === 'string' && cs.title.trim() !== '') ? cs.title.trim() : cs.slug, sub: hostOf(href), url: href, where: 'Cloud Computer' })
+          })
+          const pick = (item) => {
+            setErr('')
+            setUrl(item.url)
+            // The name follows the app picked, unless the person already typed another one.
+            if (title.trim() === '' || title.trim() === edit.title) setTitle(item.title)
+          }
+          const ico = icon !== '' ? kbPinnedIconOf({ icon }) : Icon('kbGlobe', 16)
+          return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
+            h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit pinned app', 'data-kb': 'pin-edit' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' } },
+                h('strong', { style: { fontSize: '15px' } }, 'Edit pinned app'),
+                h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
+              h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Icon and title'),
+              h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+                h('button', {
+                  type: 'button', className: 'kb-ipk-trigger', 'data-kb': 'pin-icon-trigger', title: 'Icon and color', 'aria-label': 'Icon and color',
+                  'aria-expanded': pickerOpen, style: color !== '' ? { color } : undefined, onClick: () => setPickerOpen(!pickerOpen)
+                }, ico),
+                h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, 'aria-label': 'Title', onChange: (e) => setTitle(e.target.value) })),
+              pickerOpen
+                ? h(KbPinIconPicker, {
+                  icon, color,
+                  onIcon: (n) => setIcon(n),
+                  onColor: (c) => setColor(c),
+                  onReset: () => { setIcon(''); setColor('') }
+                })
+                : null,
+              h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'App'),
+              h('div', { className: 'kb-pin-found', role: 'listbox', 'aria-label': 'Apps Kaby made', 'data-kb': 'pin-found' },
+                found.map((item) => h('button', {
+                  key: item.url, type: 'button', className: 'kb-pin-found-row' + (item.url === url.trim() ? ' on' : ''), role: 'option',
+                  'aria-selected': item.url === url.trim(), title: item.sub || item.url, onClick: () => pick(item)
+                },
+                h('span', { 'aria-hidden': 'true', style: { display: 'inline-flex', opacity: 0.8 } }, Icon(item.where === 'Cloud Computer' ? 'cloud' : item.where === 'Kybernos' ? 'kbApps' : 'monitor', 15)),
+                h('span', { className: 'kb-pin-found-name' }, item.title),
+                h('span', { className: 'kb-pin-found-where' }, item.where))),
+                cloudLoading ? h('span', { style: { fontSize: '11.5px', opacity: 0.7, padding: '4px 8px' } }, 'Looking for Cloud Computer apps…') : null),
+              h('details', { className: 'kb-pin-manual', open: url.trim() !== '' && !seen.has(url.trim()) },
+                h('summary', null, 'Or enter an address'),
+                h('div', { className: 'kb-pin-manual-body' },
+                  h('input', { className: 'kb-pin-field', type: 'url', value: url, 'aria-label': 'Address', placeholder: 'https://example.com', onChange: (e) => setUrl(e.target.value) }))),
+              err !== '' ? h('div', { style: { color: 'var(--kb-danger, currentColor)', fontSize: '12px', margin: '6px 0' } }, err) : null,
+              h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' } },
+                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, 'data-kb': 'pin-edit-save', onClick: () => { void submit() } }, 'Save')))))
+        }
         // Drawn in the body of the page (kbPortalDe): the button sits in the sidebar, and in a narrow window that column carries a CSS transform, which would make it the
         // containing block of this `position: fixed` veil and squeeze the dialog into the 56 px rail.
         return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
           h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-              h('strong', { style: { fontSize: '15px' } }, edit !== null ? 'Edit pinned app' : 'Pin an app to sidebar'),
+              h('strong', { style: { fontSize: '15px' } }, 'Pin an app to sidebar'),
               h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
-            edit !== null ? h('div', { style: { height: '8px' } }) : h('div', { className: 'kb-pin-tabs' },
+            h('div', { className: 'kb-pin-tabs' },
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, 'Creations'),
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, 'Cloud Computer'),
               h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, 'External URL')),
@@ -17485,7 +17532,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             tab === 'external'
               ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
                 h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
-                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, edit !== null ? 'Save' : 'Pin app'))
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
               : null)))
       } catch (e) { return null }
     }
@@ -17510,7 +17557,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
               onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
             },
-            h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico' }, kbPinnedIconOf(app)),
+            h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf(app) !== '' ? { color: kbPinnedColorOf(app) } : undefined }, kbPinnedIconOf(app)),
             h('span', { className: 'kb-pin-title' }, app.title),
             h('span', { className: 'kb-pin-acts' },
               h('button', {
@@ -17541,7 +17588,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             })
             : null,
           editing !== null
-            ? h(KbPinAppModal, { editApp: editing, onClose: () => setEditing(null) })
+            ? h(KbPinAppModal, { editApp: editing, artifacts: props.artifacts, onClose: () => setEditing(null) })
             : null)
       } catch (e) { return null }
     }
@@ -21618,7 +21665,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const startTime = React.useRef(Date.now())
       const [round, setRound] = React.useState(1)
       const Comp = KB_MINIAPP_COMPONENTS[renderer] || KB_MINIAPP_COMPONENTS.generic
-      const isScorable = renderer === 'quiz' || renderer === 'cards'
 
       const handleScore = React.useCallback((score, max, meta) => {
         const duration = Date.now() - startTime.current
@@ -22351,8 +22397,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 h('div', { className: 'kb6-cardrow' }, h('span', { className: 'kb6-ico' }, kbBone(20, 20)), h('div', { className: 'kb6-cname' }, kbBone(i % 2 === 0 ? '60%' : '45%', 12)), kbBone(40, 16, 'pill')),
                 h('div', { className: 'kb6-prev' }, kbBone('90%', 8), kbBone('70%', 8), kbBone('80%', 8)))))])))
       }
-      return withPopup(h('div', { className: 'kbg-root' },
+      // Creations in two columns (2026-12-07): the types as a vertical list on the left (drawing, name, count, check: several combine),
+      // the description, the quick actions and the creations, in a denser grid, on the right. Under 720 px the list goes back above.
+      return withPopup(h('div', { className: 'kbg-root kb-crea' },
         headRow,
+        h('div', { className: 'kb-crea-split' },
         (() => {
           // Rangée de tuiles, maquette « sélection multi-types » (29/09) : chaque
           // tuile bascule son type, les filtres SE COMBINENT ; « Tous » ramène
@@ -22404,10 +22453,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 // Famille toujours visible à compteur 0 ; types fins masqués
                 // quand aucun fichier ne les porte, sauf s'ils sont réactivés
                 // par le panneau Personnaliser.
-                tilesShown.map(tuile))),
-            introNodes.desc,
-            introNodes.qa)
+                tilesShown.map(tuile))))
         })(),
+        h('div', { className: 'kb-crea-main' },
+        introNodes.desc,
+        introNodes.qa,
         (note !== null ? h('div', { className: 'kb8-sub', style: { padding: '4px 2px' } }, note) : null),
         // The selected sources (Dashboards, Apps): the way into the plugin's own page, then one card (or row) per item. Always there, even with no item, so the page stays reachable.
         (srcOn.length > 0 ? h('div', { className: 'kb-srcblock', 'data-kb': 'src-block' },
@@ -22449,7 +22499,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         (shown.length === 0 && srcShown.length === 0 ? h('div', { className: 'kbg-empty', 'data-kb': 'art-empty' }, kbt(kbArtNarrowed(q, tbArts[0].fav, selTypes, tbArts[0].period) ? 'deliverables.nomatch' : 'deliverables.empty')) : null),
         (reste > 0 ? h('button', { type: 'button', className: 'kb6-more', 'data-kb': 'art-more', title: kbt('deliverables.more').replace('{n}', String(reste)), onClick: () => setReveal(reveal + KB_ART_STEP) },
           kbt('deliverables.more').replace('{n}', String(reste)),
-          h('span', { className: 'kb6-morechev', 'aria-hidden': 'true' }, '⌄')) : null),
+          h('span', { className: 'kb6-morechev', 'aria-hidden': 'true' }, '⌄')) : null))),
         (artShare !== null ? h(KbShareDialog, { item: artShare, onClose: () => setArtShare(null) }) : null),
         (artPublish !== null ? h(KbPublishDialog, { item: artPublish, onClose: () => setArtPublish(null) }) : null)))
     }
@@ -32362,13 +32412,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'theme', title: 'theme', group: 'look' },
       { id: 'templates', title: 'templates', group: 'look' },
       { id: 'language', title: 'language', group: 'look' },
-      { id: 'servers', title: 'servers', group: 'devices' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
+      { id: 'servers', title: 'servers', group: 'system' },
       { id: 'about', title: 'about', group: 'system' },
     ])
     /**
@@ -39231,6 +39281,31 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-typesellink{background:none;border:none;padding:2px 0;font-size:12px;font-weight:600;color:var(--dsw-alias-brand-primary,#5686fe);cursor:pointer}
 .kb-typesellink:hover{text-decoration:underline}
 .kb-typerow-host{position:relative}
+/* Creations, two columns (2026-12-07): the types are a vertical list on the left, the creations a denser grid on the right. */
+.kb-crea-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.kb-crea-main{min-width:0;display:flex;flex-direction:column;gap:8px}
+.kb-crea-split>.kb-typerow-wrap{position:sticky;top:8px;padding:0}
+.kb-crea-split .kb-typehint{flex-direction:column;align-items:stretch;gap:6px;padding:0 0 6px}
+.kb-crea-split .kb-typehint [data-kb="type-hint-text"]{display:none}
+.kb-crea-split .kb-typehint-end{margin:0;justify-content:space-between;gap:6px}
+.kb-crea-split .kb-typerow{display:flex;flex-direction:column;gap:2px;padding:0}
+.kb-crea-split .kb-type{position:relative;flex-direction:row;align-items:center;gap:8px;padding:4px 6px;border-radius:10px;box-shadow:none;background:transparent}
+.kb-crea-split .kb-type:hover{transform:none;box-shadow:none;background:var(--dsw-alias-interactive-bg-hover)}
+.kb-crea-split .kb-type-sel,.kb-crea-split .kb-type-sel:hover{box-shadow:none;background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+.kb-crea-split .kb-type .kb-type-view{width:30px;height:24px;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.kb-crea-split .kb-type .kb-type-view svg{width:26px;height:18px}
+.kb-crea-split .kb-type:hover .kb-type-view svg,.kb-crea-split .kb-type-sel .kb-type-view svg{transform:none}
+.kb-crea-split .kb-type-line{flex:1;flex-wrap:nowrap;padding:0;min-width:0}
+.kb-crea-split .kb-type-lab{font-size:12.5px;font-weight:500}
+.kb-crea-split .kb-type-check{position:static;order:3;width:14px;height:14px}
+.kb-crea .kb6-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.kb-crea .kb6-prev{height:64px}
+@media (max-width:720px){
+.kb-crea-split{grid-template-columns:minmax(0,1fr)}
+.kb-crea-split>.kb-typerow-wrap{position:static}
+.kb-crea-split .kb-typerow{flex-direction:row;overflow-x:auto}
+.kb-crea-split .kb-type{flex:0 0 auto}
+}
 .kb-typepanel{position:absolute;z-index:70;top:calc(100% + 4px);inset-inline-end:0;width:min(430px,100%);max-height:min(64vh,540px);overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 24px 60px rgba(0,0,0,0.35);display:flex;flex-direction:column;box-sizing:border-box}
 .kb-typepanel-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:4px}
 .kb-typepanel-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -42523,8 +42598,9 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['serveurs', 'servers', 'remote connection', 'widget'] },
-        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'about', 'a propos'] }
+        // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'widget'] },
+        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
       const OUVERT_CLE = 'kybernos.settings.open-group'
@@ -42770,6 +42846,51 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
       programmer()
       return () => { kbNavRefresh = null; observateur.disconnect(); if (minuteur !== null) clearTimeout(minuteur) }
     }, 'kybers: settings menu groups')
+    // System › Plugins is the engine's own page: the shell closes Settings and draws it in the main panel (it cannot be moved inside the dialog
+    // without patching the engine, AGENTS.md rule 1). So the way back is drawn on it (2026-12-07): « ← Settings » above its title, back to the page
+    // the person was on when they pressed Plugins (kept for the tab), else the Kybernos Suite.
+    ctx.effect(() => {
+      if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {}
+      const CLE = 'kybernos.plugins.from'
+      const onClick = (ev) => {
+        try {
+          const cell = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button[class*="navCell"]') : null
+          if (cell === null || kbNavKeyOf(cell) !== 'plugins') return
+          const here = document.querySelector('button[class*="navCell"][aria-current="page"], button[class*="navCell"][aria-current="true"]')
+          const from = here !== null ? kbNavKeyOf(here) : null
+          window.sessionStorage.setItem(CLE, typeof from === 'string' && from !== '' && from !== 'plugins' ? from : 'kybernos-suite')
+        } catch (e) { /* no storage: the button goes to the Suite */ }
+      }
+      document.addEventListener('click', onClick, true)
+      let raf = 0
+      const poser = () => {
+        raf = 0
+        try {
+          const panel = document.querySelector('[data-plugin-panel]')
+          if (panel === null) return
+          const head = panel.querySelector('header')
+          if (head === null || head.querySelector('[data-kb="plugins-back"]') !== null) return
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'kb-plugins-back'
+          b.setAttribute('data-kb', 'plugins-back')
+          b.textContent = '← ' + kbt('settings.backToSettings')
+          b.addEventListener('click', () => {
+            let from = 'kybernos-suite'
+            try { from = window.sessionStorage.getItem(CLE) || from } catch (e) { /* the Suite */ }
+            kbOpenSettingsPage([from, 'kybernos-suite'])
+          })
+          const t = head.querySelector('h1')
+          if (t !== null && t.parentElement !== null) t.parentElement.insertBefore(b, t)
+          else head.insertBefore(b, head.firstChild)
+        } catch (e) { /* the page moved: no button, the menu still works */ }
+      }
+      const obs = new MutationObserver(() => { if (raf === 0) raf = requestAnimationFrame(poser) })
+      obs.observe(document.body, { childList: true, subtree: true })
+      poser()
+      const st = styles.insert('[data-plugin-panel] .kb-plugins-back{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin:0 0 4px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}[data-plugin-panel] .kb-plugins-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}')
+      return () => { document.removeEventListener('click', onClick, true); obs.disconnect(); if (raf !== 0) cancelAnimationFrame(raf); try { if (typeof st === 'function') st() } catch (e) { /* gone */ } }
+    }, 'kybers: a way back to Settings on the Plugins page')
     ctx.effect(() => styles.insert(`
 /* Group headers of the Settings menu: a row like a page (drawing, name, chevron), a fold. Shell tokens only. */
 [class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:40px;margin:0;padding:0 12px;border-radius:12px;color:var(--dsw-alias-label-secondary);font-size:13px;font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -42848,8 +42969,6 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
     ;(function () {
       try {
         const WV2_TYPE = 'workflows-v2'
-        const WV_SESSION = 900
-        const WV_NOW = 884
         const WV_ACT = {
           orch: { label: kbe('Orchestrator'), letter: 'O' },
           doer: { label: 'Doer', letter: 'D' },
@@ -45911,12 +46030,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16', wand: 'M4 20L15 9M15 3v3M21 9h-3M19.5 4.5l-2 2M11 4l1.5 1.5', users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5',
     }
     const KB_OB_SOLID = { google: true, apple: true }
-    /** One accent line of the scene, per icon of a pack: what tells one field's scene from another's, with its icon and its colour. */
-    const KB_OB_PROPS = {
-      cap: 'M58 168h46l6-14 8 14h52M236 160h60M236 170h40', heart: 'M40 164h62l10-24 16 42 12-30 8 12h110', house: 'M70 172v-22l18-14 18 14v22M118 172v-14l12-9 12 9v14M60 172h210', scales: 'M96 172h150M171 172v-14M120 158h102',
-      trend: 'M70 172v-12M96 172v-22M122 172v-16M148 172v-32M60 172h200', bag: 'M70 140h40v32H70zM70 152h40M124 150h30v22h-30zM60 172h200', mega: 'M210 150l24-8M214 162h28M208 138l18-18', code: 'M80 150l-14 11 14 11M116 150l14 11-14 11M150 161h90',
-      users: 'M72 140h52v32H72zM82 150h22M82 160h32M150 172h96', wand: 'M80 150v16M72 158h16M236 140v10M231 145h10M150 172h60', hello: 'M96 170c40 14 130 14 174-6',
-    }
     const kbObSvg = (doc, tag, attrs, kids) => {
       const el = doc.createElementNS(KB_OB_SVG_NS, tag)
       for (const k of Object.keys(attrs || {})) el.setAttribute(k, String(attrs[k]))
@@ -46014,18 +46127,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       if (typeof window !== 'undefined') window.__KB_KABY_FACE__ = Object.freeze({ v: 1, ids: () => KB_KABY_FACES.slice(), who: kbKabyWho, group: kbObKaby, svg: kbKabySvg })
     } catch (e) { /* outside a browser */ }
     // </kb-kaby-faces>
-    /** The scene of a moment: Kaby, and for a field its icon on a card with one line of its own. `icon` is the pack's icon, or null. */
-    const kbObScene = (doc, icon) => {
-      const s = (tag, attrs, kids) => kbObSvg(doc, tag, attrs, kids)
-      const kids = [s('circle', { class: 'kb-ob-a-soft', cx: 170, cy: 96, r: 92 }), s('circle', { class: 'kb-ob-a-soft', cx: 170, cy: 96, r: 58 })]
-      if (icon !== null && KB_OB_IC[icon] !== undefined) {
-        kids.push(s('path', { class: 'kb-ob-a-dash', d: 'M178 66C206 34 238 36 262 56' }))
-        kids.push(s('g', { class: 'kb-ob-prop' }, [s('rect', { class: 'kb-ob-s-card', x: 250, y: 50, width: 72, height: 72, rx: 20 }), s('path', { class: 'kb-ob-a-line', d: KB_OB_IC[icon], transform: 'translate(264 64) scale(1.8)' })]))
-        kids.push(kbObKaby(doc, 138, 90, 0.9))
-      } else kids.push(kbObKaby(doc, 170, 90, 1.12))
-      kids.push(s('path', { class: 'kb-ob-a-dash', d: KB_OB_PROPS[icon] !== undefined ? KB_OB_PROPS[icon] : KB_OB_PROPS.hello }))
-      return s('svg', { class: 'kb-ob-art', viewBox: '0 0 340 190', 'aria-hidden': 'true', focusable: 'false' }, kids)
-    }
 
     const kbObMount = (env) => {
       const doc = env.document

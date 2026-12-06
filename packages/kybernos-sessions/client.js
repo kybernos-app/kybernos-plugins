@@ -288,26 +288,6 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-primary,#e8eaec);background:var(--dsw-alias-bg-layer-3,rgb(53,54,56));
   border:0;border-radius:18px;cursor:pointer}
 .kbr-select:disabled{opacity:.55;cursor:default}
-.kbr-pick{position:relative;flex:none;max-width:100%}
-.kbr-pick>button{display:flex;align-items:center;gap:8px;width:auto;min-width:240px;max-width:100%;border:0;font:inherit;font-size:14px;color:inherit;text-align:start;white-space:nowrap;cursor:pointer}
-.kbr-pick>button:disabled{opacity:.55;cursor:default}
-.kbr-pick-cur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.kbr-pick-chev{flex:none;width:12px;height:12px;opacity:.7}
-.kbr-pick-pop{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:40;width:400px;max-width:calc(100vw - 48px);display:flex;flex-direction:column;border-radius:14px;
-  border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));background:var(--dsw-alias-bg-layer-2,#2b2b2d);box-shadow:0 12px 32px rgba(0,0,0,.3);overflow:hidden}
-.kbr-pick-pop.up{top:auto;bottom:calc(100% + 6px)}
-.kbr-pick-q{padding:8px;border-bottom:.5px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10))}
-.kbr-pick-in{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));background:var(--dsw-alias-bg-layer-1,#1c1c1e);
-  color:var(--dsw-alias-label-primary,#e8eaec);font:inherit;font-size:13px;outline:none}
-.kbr-pick-in:focus{border-color:var(--dsw-alias-button-primary-fill,#3b82f6)}
-.kbr-pick-list{list-style:none;margin:0;padding:4px;max-height:320px;overflow:auto}
-.kbr-pick-grp{padding:8px 10px 3px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary,#8a9096)}
-.kbr-pick-opt{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:13px;color:var(--dsw-alias-label-primary,#e8eaec);cursor:pointer}
-.kbr-pick-opt.cur{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06))}
-.kbr-pick-opt>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbr-pick-opt svg{flex:none;width:14px;height:14px;color:var(--dsw-alias-button-primary-fill,#3b82f6)}
-.kbr-pick-opt:not(.on) svg{visibility:hidden}
-.kbr-pick-none{padding:14px 10px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#cfd3d6)}
 .kbr-select:focus-visible{outline:2px solid var(--dsw-alias-button-primary-fill,#3b82f6);outline-offset:1px}
 .kbr-note{margin:10px 0 0;font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbr-versions{margin:14px 0 0;padding-block-start:12px;font-size:12.5px;
@@ -2650,106 +2630,6 @@ window.__ModuleLoader__.load({
       return j !== null && typeof j === 'object' && j.erreur ? String(j.erreur) : kt('Refusé par l’hôte.', 'Rejected by the host.')
     }
 
-    /** The Study model row: what the select shows and says. Pure (the tests run it without a browser).
-     *  `etude` is what the host says is in force (`mode`: choisi, auto, none or aucun; `auto`: the model Automatic uses, or
-     *  ''); an older host sends none, and the row then reads from the setting alone. `modeles` is the configured list
-     *  (null/undefined when unreadable: then nothing is claimed about a saved pick). */
-    const etudeVue = (reglages, etude, modeles) => {
-      const brain = reglages !== null && reglages !== undefined && typeof reglages.brain === 'string' ? reglages.brain : ''
-      const mode = brain === 'none' ? 'none' : (brain === '' ? 'auto' : 'choisi')
-      const info = etude !== null && etude !== undefined && typeof etude === 'object' ? etude : {}
-      const cleAuto = typeof info.auto === 'string' && info.auto !== '' ? info.auto : (mode === 'auto' && typeof info.cle === 'string' ? info.cle : '')
-      const libelleAuto = cleAuto !== ''
-        ? kt('Automatique — ', 'Automatic — ') + cleAuto
-        : (info.mode !== undefined ? kt('Automatique — aucun modèle n’est encore connecté', 'Automatic — no model is connected yet') : kt('Automatique', 'Automatic'))
-      const introuvable = mode === 'choisi' && Array.isArray(modeles) && !modeles.some((mo) => mo.cle === brain)
-      const role = kt('Il vérifie que tes modèles répondent toujours, aide à ranger ta mémoire, et décide quelle équipe d’agents IA et quelle icône de conversation conviennent. ',
-        'It checks that your models still answer, helps tidy your memory, and decides which AI agent team and which chat icon fit. ')
-      const envoi = kt('Le titre d’une conversation ne lui est envoyé que si les règles de mots ne savent pas la classer, et il reste sur cet ordinateur si c’est un modèle local.',
-        'A chat title goes to it only when the word rules cannot place it, and stays on this machine if it is a local model.')
-      let description
-      if (mode === 'none') {
-        description = kt('Aucun : aucun modèle n’est surveillé, aucune alerte de santé n’est levée, et rien n’est envoyé à un modèle pour ces questions — les règles de mots choisissent seules les icônes de conversation.',
-          'None: no model is watched, no health warning is raised, and nothing is sent to a model for those questions — the word rules alone pick chat icons.')
-      } else if (mode === 'auto') {
-        description = cleAuto !== ''
-          ? kt('Automatique : utilise ' + cleAuto + ', choisi parmi ce que tu as connecté. ', 'Automatic: using ' + cleAuto + ', picked from what you connected. ') + role + envoi
-          : kt('Automatique : aucun modèle n’est encore connecté, donc rien n’est surveillé et les règles de mots choisissent seules les icônes de conversation. Connecte Kybernos Cloud, un de tes modèles ou un modèle local, et ça démarre tout seul.',
-            'Automatic: no model is connected yet, so nothing is watched and the word rules alone pick chat icons. Connect the Kybernos Cloud, a model of yours or a local one, and it starts by itself.')
-      } else description = kt('Ton choix. ', 'Your pick. ') + role + envoi
-      return { mode, valeur: brain, libelleAuto, introuvable, description }
-    }
-
-    /** The items (`{ value, label, group? }`) whose label, group or value hold every word typed (case-insensitive): all of them for an empty query. */
-    const choixCorrespondants = (items, requete) => {
-      const mots = String(requete || '').trim().toLocaleLowerCase().split(/\s+/).filter((m) => m !== '')
-      if (mots.length === 0) return items
-      return items.filter((it) => { const foin = ((it.group || '') + ' ' + it.label + ' ' + it.value).toLocaleLowerCase(); return mots.every((m) => foin.indexOf(m) >= 0) })
-    }
-
-    // A choice with a search field: the harness lists dozens of models, which a native <select> scrolls through blindly. A button opens a short list
-    // (groups = the route); type to filter, ↑ ↓ to move, Enter to choose, Esc to close, a click outside closes it. It opens upward when there is more room above.
-    function ChoixRecherche (props) {
-      const [ouvert, setOuvert] = React.useState(false)
-      const [requete, setRequete] = React.useState('')
-      const [curseur, setCurseur] = React.useState(0)
-      const [haut, setHaut] = React.useState(false)
-      const racine = React.useRef(null)
-      const champ = React.useRef(null)
-      const liste = React.useRef(null)
-      const bouton = React.useRef(null)
-      const visibles = choixCorrespondants(props.items, requete)
-      const courant = props.items.find((it) => it.value === props.value)
-      const ouvrir = () => {
-        setRequete('')
-        setCurseur(Math.max(0, props.items.findIndex((it) => it.value === props.value)))
-        const b = bouton.current
-        if (b !== null) { const r = b.getBoundingClientRect(); setHaut(window.innerHeight - r.bottom < 380 && r.top > window.innerHeight - r.bottom) }
-        setOuvert(true)
-      }
-      const fermer = (rendre) => { setOuvert(false); if (rendre && bouton.current !== null) { try { bouton.current.focus() } catch (e) { /* gone */ } } }
-      const choisir = (it) => { props.onChange(it.value); fermer(true) }
-      React.useEffect(() => { if (ouvert && champ.current !== null) { try { champ.current.focus() } catch (e) { /* no focus */ } } }, [ouvert])
-      React.useEffect(() => {
-        if (!ouvert) return undefined
-        const dehors = (ev) => { if (racine.current !== null && !racine.current.contains(ev.target)) setOuvert(false) }
-        document.addEventListener('mousedown', dehors)
-        return () => document.removeEventListener('mousedown', dehors)
-      }, [ouvert])
-      React.useEffect(() => {
-        const li = liste.current !== null ? liste.current.querySelector('[data-curseur="1"]') : null
-        if (ouvert && li !== null) { try { li.scrollIntoView({ block: 'nearest' }) } catch (e) { /* no layout */ } }
-      }, [curseur, ouvert])
-      const touche = (e) => {
-        if (e.key === 'ArrowDown') { e.preventDefault(); setCurseur(visibles.length === 0 ? 0 : Math.min(visibles.length - 1, curseur + 1)) }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); setCurseur(Math.max(0, curseur - 1)) }
-        else if (e.key === 'Enter') { e.preventDefault(); if (visibles[curseur] !== undefined) choisir(visibles[curseur]) }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(true) }
-        else if (e.key === 'Tab') setOuvert(false)
-      }
-      const lignes = []
-      let groupeVu = null
-      visibles.forEach((it, i) => {
-        if (it.group !== undefined && it.group !== groupeVu) { groupeVu = it.group; lignes.push(h('li', { key: 'g:' + it.group, className: 'kbr-pick-grp', role: 'presentation' }, it.group)) }
-        else if (it.group === undefined) groupeVu = null
-        lignes.push(h('li', { key: it.value === '' ? '__auto' : it.value, className: 'kbr-pick-opt' + (i === curseur ? ' cur' : '') + (it.value === props.value ? ' on' : ''), role: 'option', 'aria-selected': it.value === props.value ? 'true' : 'false',
-          'data-value': it.value, 'data-curseur': i === curseur ? '1' : undefined, onMouseMove: () => { if (curseur !== i) setCurseur(i) }, onClick: () => choisir(it) },
-          h('span', null, it.label), h('svg', { viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M3.5 8.5l3 3 6-6.5' }))))
-      })
-      return h('div', { className: 'kbr-pick', ref: racine },
-        h('button', {
-          ref: bouton, type: 'button', className: props.classe, disabled: props.disabled, 'aria-haspopup': 'listbox', 'aria-expanded': ouvert ? 'true' : 'false', 'aria-label': props.ariaLabel, title: props.title,
-          'data-kbr': props.dataKbr, 'data-value': props.value, onClick: () => { if (ouvert) fermer(false); else ouvrir() },
-        }, h('span', { className: 'kbr-pick-cur' }, courant !== undefined ? courant.label : props.value),
-        h('svg', { className: 'kbr-pick-chev', viewBox: '0 0 12 8', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M1.5 1.75L6 6.25l4.5-4.5' }))),
-        ouvert ? h('div', { className: 'kbr-pick-pop' + (haut ? ' up' : ''), 'data-kbr': 'brain-pop' },
-          h('div', { className: 'kbr-pick-q' },
-            h('input', { ref: champ, className: 'kbr-pick-in', type: 'search', placeholder: props.recherche, 'aria-label': props.recherche, value: requete, onKeyDown: touche, onChange: (e) => { setRequete(e.target.value); setCurseur(0) } })),
-          visibles.length > 0
-            ? h('ul', { className: 'kbr-pick-list', role: 'listbox', 'aria-label': props.ariaLabel, ref: liste }, lignes)
-            : h('div', { className: 'kbr-pick-none', role: 'status' }, props.aucun)) : null)
-    }
-
     function ReglagesKybernos (...args) {
       try { return ReglagesCorps.apply(this, args) }
       catch (e) { window.__kbrPile = String((e && e.stack) || e).slice(0, 900); return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' }, kt('Erreur : ', 'Error: ') + String(e).slice(0, 140)) }
@@ -2758,11 +2638,6 @@ window.__ModuleLoader__.load({
       const [reglages, setReglages] = React.useState(null)
       const [erreur, setErreur] = React.useState(null)
       const [enregistre, setEnregistre] = React.useState(false)
-      // `undefined` = list loading; `null` = list unreadable; array = the models.
-      const [modeles, setModeles] = React.useState(undefined)
-      // The Study model in force, as the host says it (`{actif, cle, mode, auto}`); `null` when the host does not say (an older
-      // build) or cannot be reached.
-      const [etude, setEtude] = React.useState(null)
       const autoDefauts = () => ({ renameAfterRecap: true, brain: '', voiceInput: 'kybernos' })
       // `undefined` = sonde en cours ; `null` = configuration illisible ; objet = `asr`.
       // Used ONLY to tell the truth when Kybernos is chosen but its
@@ -2775,10 +2650,8 @@ window.__ModuleLoader__.load({
           .then((r) => r.json())
           .then((j) => {
             setReglages(j && j.reglages && typeof j.reglages === 'object' ? j.reglages : autoDefauts())
-            setEtude(j && j.etude && typeof j.etude === 'object' ? j.etude : null)
           })
           .catch(() => { setReglages(autoDefauts()); setErreur(kt('Les réglages n’ont pas répondu : la valeur affichée est celle par défaut.', 'The settings did not answer: the value shown is the default.')) })
-        kbModeles().then((l) => setModeles(l))
       }, [])
       // NATIVE classes of the shell, copied live from a neighbouring row of the
       // same pane: our rows inherit the exact native CSS (typography, width,
@@ -2807,9 +2680,6 @@ window.__ModuleLoader__.load({
       if (reglages === null) return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' }, '…')
       const oui = reglages.renameAfterRecap !== false
       // One writing path for every setting, so one place to read a refusal.
-      const relireEtude = () => {
-        fetch('/kybernos-sessions/settings').then((r) => r.json()).then((j) => { if (j && j.etude && typeof j.etude === 'object') setEtude(j.etude) }).catch(() => { /* the row keeps what it had */ })
-      }
       const ecrire = (patch) => {
         setErreur(null)
         fetch('/kybernos-sessions/settings', {
@@ -2833,30 +2703,15 @@ window.__ModuleLoader__.load({
             // without this announcement, changing the microphone source here would
             // only show after a page reload. Same window, same origin.
             try { window.dispatchEvent(new CustomEvent('kybernos:settings', { detail: j.reglages })) } catch (e) { /* context without a window */ }
-            if (patch.brain !== undefined) relireEtude()
           } else setErreur(direErreur(j))
         }).catch((e) => setErreur(String(e && e.message ? e.message : e)))
       }
       const changer = (v) => { setReglages(Object.assign({}, reglages, { renameAfterRecap: v })); ecrire({ renameAfterRecap: v }) }
-      const changerBrain = (v) => { setReglages(Object.assign({}, reglages, { brain: v })); ecrire({ brain: v }) }
       const choix = (valeur, mot, actif) => h('button', {
         type: 'button', className: 'kbr-choix' + (actif ? ' on' : ''),
         'data-valeur': valeur, 'aria-pressed': String(actif),
         onClick: () => changer(valeur === 'yes')
       }, mot)
-      // The Study model row: three states (Automatic, a pick, None), read by the pure `etudeVue`.
-      const vue = etudeVue(reglages, etude, modeles)
-      const brain = vue.valeur
-      // Automatic first (the default, and it names the model it uses), then a saved pick that is NOT configured anymore (otherwise the list would show
-      // Automatic while the file says something else — the screen would lie about its own content), then the configured models by route, then None.
-      const choixEtude = [{ value: '', label: vue.libelleAuto }]
-      if (vue.introuvable) choixEtude.push({ value: brain, label: brain + kt(' — n’est plus configuré', ' — not configured anymore') })
-      if (Array.isArray(modeles)) {
-        const parRoute = {}
-        for (const mo of modeles) { if (parRoute[mo.route] === undefined) parRoute[mo.route] = []; parRoute[mo.route].push(mo) }
-        for (const route of Object.keys(parRoute).sort()) for (const mo of parRoute[route]) choixEtude.push({ value: mo.cle, label: mo.id, group: route })
-      }
-      choixEtude.push({ value: 'none', label: kt('Aucun', 'None') })
       return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' },
         pageHead({ id: 'kybernos-sessions', title: kt('Réglages Kybernos', 'Kybernos Settings') }),
         // « Onboarding » (replay the welcome) used to sit here: it was the same button as System › About › « Replay welcome », which stays (owner, 2026-12-06).
@@ -2878,26 +2733,7 @@ window.__ModuleLoader__.load({
         /* (29/09) « Composer microphone » now lives in the Voice page of the
            plugin bundle (same setting, same route /kybernos-sessions/settings)
            — next to the speech engine, where people go to look for it. */
-        // The select shows « Automatic — <provider/model> »: that sentence must read in full (audit R-V-01, a 240px cap cut it at
-        // « no model is conn… »). It takes the width of its longest option, up to the row; when the text beside it would be
-        // squeezed (a narrow dialog, a long model id) the row wraps and the select drops under the description.
-        h('div', { className: natif ? natif.row : 'kbr-row', 'data-kbr': 'brain', style: { flexWrap: 'wrap' } },
-          h('div', { className: natif ? natif.rowText : 'kbr-txt', style: { flex: '1 1 260px' } },
-            h('div', { className: natif ? natif.title : undefined }, kt('Modèle d’étude', 'Study model')),
-            h('div', { className: natif ? natif.desc : undefined }, vue.description)),
-          h(ChoixRecherche, {
-            items: choixEtude, value: brain, disabled: modeles === undefined, onChange: changerBrain, dataKbr: 'brain-select', classe: natif && natif.sel ? natif.sel : 'kbr-select',
-            ariaLabel: kt('Modèle d’étude', 'Study model'), title: brain === '' ? vue.libelleAuto : brain,
-            recherche: kt('Rechercher un modèle', 'Search a model'), aucun: kt('Aucun modèle ne correspond.', 'No model matches.'),
-          })),
-        Array.isArray(modeles) && modeles.length === 0
-          ? h('p', { className: 'kbr-note' }, kt('Aucun modèle n’est encore configuré dans Modèles : ajoute-en un là-bas et il apparaîtra dans cette liste.',
-            'No model is configured in Models yet: add one there, and it will show up in this list.'))
-          : null,
-        modeles === null
-          ? h('p', { className: 'kbr-note' }, kt('La liste des modèles n’a pas pu être lue — seuls « Automatique » et « Aucun » peuvent être choisis pour le moment.',
-            'The model list could not be read from the harness — only “Automatic” and “None” can be chosen right now.'))
-          : null,
+        // The Study model has no row any more (2026-12-07): the checks, the memory tidy-up and the closed questions use Kaby's own model (a local one stays local).
         erreur !== null ? h('p', { className: 'kbr-err' }, erreur) : null,
         enregistre ? h('p', { className: 'kbr-ok' }, kt('Enregistré ✓', 'Saved ✓')) : null)
         // (29/09) The versions (DSH + Plugin) live in the Maintenance page
@@ -3176,7 +3012,7 @@ window.__ModuleLoader__.load({
       // the entry stays « loading » (the same contract as kybernos/kybernos-theme).
       inject: ['slots'],
       // Pure pieces, exposed for test-journal.mjs, test-sante.mjs and test-language.mjs.
-      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, etudeVue, choixCorrespondants, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier },
+      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier },
       apply
     }
   }

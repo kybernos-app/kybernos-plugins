@@ -480,6 +480,17 @@ function settingsFileBlocked (read, file) {
 // KB-SETTINGS-FILE-END
 export { readRawSettings }
 
+/** The one-time move of 2026-12-07: a hand-picked Study model (« route/id ») becomes Automatic, the old value kept as `brainBefore`.
+ *  Returns true when the file was changed. Never touches a blocked or unreadable file, « none » or an empty value. */
+export function revenirAuModeleDeKaby (fichier) {
+  const lu = readRawSettings(fichier)
+  if (settingsFileBlocked(lu, fichier) !== null || lu.raw === null || typeof lu.raw !== 'object') return false
+  const b = lu.raw.brain
+  if (typeof b !== 'string' || b === '' || b === 'none' || brainValide(b) !== true) return false
+  writeFileAtomically(fichier, JSON.stringify({ ...lu.raw, brain: '', brainBefore: b }, null, 2) + '\n')
+  return true
+}
+
 // Targeted write of known fields: never an object from the network as it is, and
 // never a replacement of the keys other bundles keep in the same file.
 export function ecrireReglages (fichier, patch) {
@@ -1368,12 +1379,25 @@ export function monterRoutes (webServerSvc, opts) {
     try { const svc = opts.ctx.root[nom]; return svc === null ? undefined : svc } catch (e) { return undefined }
   }
   const AUCUN_AUTO = { cle: '', raison: null }
+  /** Kaby's model: the default model fresh agents start on (the core's `agentDefaultModel`), « route/id », or '' when the host has none. */
+  const modeleDeKaby = () => {
+    try {
+      const svc = service('agentDefaultModel')
+      const sel = svc !== undefined && svc !== null && typeof svc.currentSelection === 'function' ? svc.currentSelection() : null
+      const route = sel !== null && typeof sel.provider === 'string' ? sel.provider.trim() : ''
+      const id = sel !== null && typeof sel.model === 'string' ? sel.model.trim() : ''
+      return route !== '' && id !== '' && (route + '/' + id).length <= 200 ? route + '/' + id : ''
+    } catch (e) { return '' }
+  }
   let auto = { ...AUCUN_AUTO, a: -Infinity }
   let autoEnCours = null
   const autoPerime = () => maintenantMs() - auto.a >= (auto.cle === '' ? 10000 : 60000)
   const rafraichirAuto = () => {
     if (autoEnCours !== null) return autoEnCours
     autoEnCours = (async () => {
+      // Kaby's own model first (2026-12-07: the Study model row is gone, these tasks use the model Kaby talks with; a local one stays local).
+      const kaby = modeleDeKaby()
+      if (kaby !== '') return { cle: kaby, raison: 'kaby' }
       const modeles = await modelesConnectes({ settings: service('settings'), credentials: service('credentials') })
       return choisirEtudeAuto({ modeles, ecartes: ecartesDe(sondeSante.dernier()) })
     })().then((r) => { auto = { ...(r === null ? AUCUN_AUTO : r), a: maintenantMs() } }, () => { auto = { ...AUCUN_AUTO, a: maintenantMs() } })
@@ -1690,6 +1714,9 @@ export function apply (ctx) {
   try {
     const home = dshHome()
     try { seedSkills({ home, sourceDir: SKILLS_SOURCE_DIR, names: SHIPPED_SKILLS }) } catch (e) { /* non-blocking */ }
+    // A Study model picked by hand on the old row has no screen left to change it (2026-12-07): it goes back to Automatic (= Kaby's model),
+    // once, the old value kept beside it (`brainBefore`) to undo by hand. « none » (no Study model at all) is kept as it is.
+    try { revenirAuModeleDeKaby(join(home, 'kybernos', 'settings.json')) } catch (e) { /* the file stays as it was */ }
     const demarrer = (hostCtx) => {
       // `get`, not `hostCtx.webServer`: with the plugin's own context a property read of a service it did not inject throws.
       const monter = () => monterRoutes(hostCtx.get('webServer'), {

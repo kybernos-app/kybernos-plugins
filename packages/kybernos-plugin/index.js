@@ -12011,6 +12011,8 @@ function boot(ctx) {
       // dans le fichier chaud ne les concerne plus. Deux noms, rien d'autre :
       // pas de traversée possible.
       const TECHNIQUE_FICHIERS = {
+        // The sidebar's pinned apps stylesheet, kept out of client.js (its 4 MB cap).
+        '/kybernos-technique/pinned-apps.css': ['pinned-apps.css', 'text/css; charset=utf-8'],
         '/kybernos-technique/renderer.js': ['technique/renderer.js', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/vendor/three.module.min.js': ['technique/vendor/three.module.min.js', 'text/javascript; charset=utf-8'],
         // The Agent Team sheet's stylesheet, kept out of client.js for the same reason (and its 4 MB cap).
