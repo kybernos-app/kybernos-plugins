@@ -116,7 +116,6 @@ window.__ModuleLoader__.load({
         // the computer it works on, each saying what it does and what it never does.
         kabyTag: ['Demande toujours d’abord', 'Always asks first'],
         kabyLead: ['Ton assistant. Il te répond sur les messageries et travaille sur un ordinateur.', 'Your assistant. It answers you on messaging apps and works on a computer.'],
-        msgH: ['Messageries', 'Messaging apps'],
         doesK: ['Ce que ça fait', 'It does'], neverK: ['Jamais', 'Never'],
         msgDoes: ['{NAME} te répond là, même quand cet ordinateur est éteint. Les messageries reliées partagent une seule conversation et une seule mémoire.', '{NAME} answers you there, even when this computer is off. Linked apps share one conversation and one memory.'],
         msgNever: ['Une messagerie ne contrôle jamais cet ordinateur : {NAME} demande ton accord avant d’agir.', 'A messaging app never controls this computer: {NAME} asks for your OK before it acts.'],
@@ -168,6 +167,10 @@ window.__ModuleLoader__.load({
         lcRemoveQ: ['Supprimer cette connexion ? Son jeton ou ses clés sont effacés de cet ordinateur.', 'Remove this connection? Its token or keys are erased from this computer.'],
         lcTwin: ['Ce bot est déjà relié dans une autre connexion.', 'This bot is already linked in another connection.'],
         lcTileConn: ['Connexions', 'Connections'],
+        lcKabyTg: ['Bot Telegram de {NAME}', '{NAME}’s Telegram bot'],
+        lcKabyWa: ['WhatsApp de {NAME}', '{NAME}’s WhatsApp'],
+        lcAccount: ['Avec ton compte Kybernos', 'With your Kybernos account'],
+        lcComputerH: ['Ordinateur de {NAME}', '{NAME}’s computer'],
         lcTileConnSub: ['{ok} reliées · {todo} à régler', '{ok} linked · {todo} to set up'],
         lcTileAgents: ['Agents reliés', 'Linked agents'],
         lcTileMsgs7: ['Échanges · 7 jours', 'Messages · 7 days'],
@@ -680,9 +683,10 @@ window.__ModuleLoader__.load({
       const LC_MOVING = ['starting', 'installing', 'qr', 'waiting_owner']
       const lcBrand = (kind) => (kind === 'whatsapp' ? 'whatsapp' : 'telegram')
       /** What a connection is called: its bot or its number once linked, « new … » before. */
-      const lcName = (c) => (c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
+      const lcName = (c) => (c.cloud === true ? c.label : c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
       /** Where it stands, in one line. */
       const lcSub = (c) => {
+        if (c.cloud === true) return c.sub
         if (c.kind === 'telegram') {
           if (c.state === 'off') return L('lcToSet')
           if (c.state === 'starting') return L('ownStarting')
@@ -859,9 +863,23 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'kbky-lcagentname' }, a.name), h('span', { className: 'kbky-lcagentbar' }, h('i', { style: { width: pct + '%' } })), h('span', { className: 'kbky-lcagentn' }, agentHover === i ? pct + ' %' : String(a.n))) })) : null))
       }
 
-      const LocalConnect = () => {
+      /** The two doors of the Kybernos account (the shared Telegram bot and Kaby's WhatsApp number) as rows of the same list, when the account answered. */
+      const cloudConns = (v) => {
+        if (v === null || v === undefined || v.kind !== 'ok') return []
+        const tg = telegramRow(v)
+        const wa = whatsappRow(v)
+        const st = (linked, key) => (linked ? 'ready' : key === 'idle' || key === 'off' || key === 'old' || key === 'closed' ? 'off' : key === 'error' ? 'error' : 'waiting_owner')
+        return [
+          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key) },
+          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: L('beta') + ' · ' + wa.sub, state: st(v.whatsapp.state === 'linked', wa.key) },
+        ]
+      }
+
+      const LocalConnect = (props) => {
         const [list, setList] = React.useState(null)
-        const [sel, setSel] = React.useState('')
+        // The row shown on the right outlives the page (back from another Settings page, the same one is open).
+        const [sel, setSelState] = React.useState(typeof state.lcSel === 'string' ? state.lcSel : '')
+        const setSel = (id) => { state.lcSel = id; setSelState(id) }
         const [adding, setAdding] = React.useState(false)
         const [busy, setBusy] = React.useState(false)
         const [err, setErr] = React.useState('')
@@ -878,8 +896,12 @@ window.__ModuleLoader__.load({
           const id = setInterval(() => { if (document.visibilityState !== 'hidden') void read() }, moving ? 2000 : 8000)
           return () => clearInterval(id)
         }, [moving])
-        if (list === null) return null
-        const cur = list.find((c) => c.id === sel) || list[0] || null
+        const view = props !== undefined && props !== null ? props.view : null
+        // The account's two doors are drawn at once; this computer's connections join them when the host answered.
+        if (list === null && cloudConns(view).length === 0) return null
+        const local = list === null ? [] : list
+        const every = local.concat(cloudConns(view))
+        const cur = every.find((c) => c.id === sel) || every[0] || null
         const act = async (body) => {
           setBusy(true)
           setErr('')
@@ -915,28 +937,28 @@ window.__ModuleLoader__.load({
               BRAND[k](28), h('span', null, label), soon ? h('span', { className: 'kbky-note' }, L('soon')) : null)))
           : null
         const head = h('div', { className: 'kbky-lchead' },
-          h('h3', { className: 'kbky-glabel' }, L('lcH')),
+          h('h3', { className: 'kbky-glabel' }, L('lcTileConn')),
           h(Btn, { kb: 'kybernos-kyber-lc-new', primary: !adding, onClick: () => setAdding(!adding) }, adding ? L('cancel') : L('lcAdd')))
-        if (list.length === 0) {
+        if (every.length === 0) {
           return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,
             adding ? null : h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
         }
-        const hit = lcFilter(list, filter, query)
+        const hit = lcFilter(every, filter, query)
         const pages = Math.max(1, Math.ceil(hit.length / LC_PER))
         const pg = Math.min(page, pages - 1)
         const shown = hit.slice(pg * LC_PER, pg * LC_PER + LC_PER)
         const groups = LC_KINDS.map((k) => ({ k, n: hit.filter((c) => c.kind === k).length, items: shown.filter((c) => c.kind === k) })).filter((g) => g.items.length > 0)
         const chips = [['all', L('lcAll')], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['todo', L('lcToSet')]]
         const nav = h('nav', { className: 'kbky-lclist', 'aria-label': L('lcH') },
-          list.length > LC_PER ? h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => { setQuery(e.target.value); setPage(0) } }) : null,
-          list.length > LC_PER ? h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
-            chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (filter === id ? ' on' : ''), 'aria-pressed': filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => { setFilter(id); setPage(0) } }, label + ' · ' + list.filter((c) => lcMatch(c, id)).length))) : null,
+          every.length > LC_PER ? h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => { setQuery(e.target.value); setPage(0) } }) : null,
+          every.length > LC_PER ? h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
+            chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (filter === id ? ' on' : ''), 'aria-pressed': filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => { setFilter(id); setPage(0) } }, label + ' · ' + every.filter((c) => lcMatch(c, id)).length))) : null,
           hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone')) : null,
           groups.map((g) => h('div', { key: g.k, className: 'kbky-lcgroup' },
             h('span', { className: 'kbky-lcglabel' }, (g.k === 'telegram' ? 'Telegram' : 'WhatsApp') + ' (' + g.n + ')'),
             g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken('') } },
               BRAND[lcBrand(c.kind)](26),
-              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, L('lcHere'))),
+              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, c.cloud === true ? L('lcAccount') : L('lcHere'))),
               h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
           pages > 1 ? h('div', { className: 'kbky-lcpager', 'data-kb': 'kybernos-kyber-lc-pager' },
             h('span', null, L('lcRange', { a: String(pg * LC_PER + 1), b: String(pg * LC_PER + shown.length), n: String(hit.length) })),
@@ -946,7 +968,14 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcNext'), disabled: pg >= pages - 1, 'data-kb': 'kybernos-kyber-lc-next', onClick: () => setPage(pg + 1) }, '›'))) : null,
           h('div', { className: 'kbky-lcgroup' }, h('span', { className: 'kbky-lcglabel' }, L('soon')),
             h('div', { className: 'kbky-lcsoon' }, BRAND.wechat(18), h('span', null, 'WeChat'), BRAND.imessage(18), h('span', null, 'iMessage · ' + L('imMac')))))
-        const detail = cur === null ? null : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
+        const cloudDetail = cur !== null && cur.cloud === true ? h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
+          h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
+            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcAccount'))),
+            h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
+          h('div', { className: 'kbky-chlist kbky-collist' }, cur.kind === 'telegram' ? telegramChanRow(view) : whatsappChanRow(view), h(ChannelPanel, { view, channel: cur.kind })),
+          h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' }, h('b', null, L('doesK')), h('span', null, L('msgDoes')), h('b', null, L('neverK')), h('span', null, L('msgNever'))),
+          h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: NAME }))) : null
+        const detail = cur === null ? null : cur.cloud === true ? cloudDetail : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
           h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
             h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcHere'))),
             h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
@@ -964,7 +993,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
                 h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
             : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
-        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, h(LcDash, { list }), picker, h('div', { className: 'kbky-lc' }, nav, detail))
+        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, h(LcDash, { list: every }), picker, h('div', { className: 'kbky-lc' }, nav, detail))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1120,7 +1149,6 @@ window.__ModuleLoader__.load({
                     h(Btn, { kb: kb('kybernos-kyber-code-copy'), onClick: copyCode }, L(s.copied ? 'codeCopied' : 'codeCopy'))))
                 : null)))
       }
-      const TelegramPanel = ChannelPanel
 
       // ═══ Where things stand, in one place: the remote control, Telegram and the computer (the strip's chips, its popover and the tab say the same words) ═══
       /** The phone link as the strip and the tab say it, from kybernos-mobile's own status; null while this DSH has no phone link (no such bundle, or it is not running). */
@@ -1427,29 +1455,20 @@ window.__ModuleLoader__.load({
         React.useEffect(markBroken)
         const v = state.view
         const head = h('div', { className: 'kbky-colhead' }, h('span', { className: 'kbky-asks', 'data-kb': 'kybernos-kyber-column-tag' }, L('kabyTag')))
-        const doesNever = h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' },
-          h('b', null, L('doesK')), h('span', null, L('msgDoes')),
-          h('b', null, L('neverK')), h('span', null, L('msgNever')))
+        // Where {NAME} works (this computer or a cloud one, with its wake and sleep) is folded at the bottom: Settings › Kaby offers the same choice.
+        const computerFold = (view) => h('details', { className: 'kbky-lcadv kbky-compfold', 'data-kb': 'kybernos-kyber-computer-fold' }, h('summary', null, L('lcComputerH')), h(ComputerBlock, { view }))
         if (v === null) return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note' }, L('loading')))
         // No account or no readable server: the doors cannot be shown, and « this computer » still can (it needs neither).
         // Nor the connections of this computer, which need neither either.
         if (v.kind !== 'ok') {
           return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
             h(LocalConnect),
-            h(ComputerBlock, { view: v }), doesNever)
+            computerFold(v))
         }
         return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' },
           head,
-          h(LocalConnect),
-          h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-messaging' },
-            h('h3', { className: 'kbky-glabel' }, L('msgH')),
-            h('div', { className: 'kbky-chlist kbky-collist' },
-              telegramChanRow(v),
-              h(TelegramPanel, { view: v }),
-              whatsappChanRow(v),
-              h(ChannelPanel, { view: v, channel: 'whatsapp' }))),
-          h(ComputerBlock, { view: v }),
-          doesNever)
+          h(LocalConnect, { view: v }),
+          computerFold(v))
       }
 
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title); the bare title where the Suite is not there. */
@@ -1558,7 +1577,7 @@ window.__ModuleLoader__.load({
         '.kbky-lcchip.ok{color:var(--dsw-alias-state-success-primary,#16a34a)}.kbky-lcchip.wait{color:var(--dsw-alias-state-warn-label,#b45309)}.kbky-lcchip.err{color:var(--dsw-alias-state-error-primary,#dc2626)}',
         '.kbky-lcbody{display:flex;flex-direction:column;gap:12px}',
         '.kbky-lcagent{margin:0;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));color:var(--dsw-alias-label-secondary,#666)}',
-        '.kbky-lcadv>summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-compfold{padding-top:4px}.kbky-compfold>.kbky-group{margin-top:10px}.kbky-lcadv>summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-lcwhere{margin:10px 0 0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;opacity:.75}.kbky-lcwhere legend{padding:0 0 6px;font-size:13px;font-weight:600}',
         '.kbky-lcwhere label{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));font-size:13px}.kbky-lcwhere label.on{border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.5))}',
         '.kbky-ownqrbox{width:132px;flex:none;display:flex;flex-direction:column;gap:6px}',
@@ -1667,7 +1686,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { ownTokenIn, lcName, lcSub, lcDot, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, LcDash, StatusList, Pane, ChannelsColumn, ComputerBlock, TelegramPanel, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { ownTokenIn, lcName, lcSub, lcDot, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, LcDash, StatusList, Pane, ChannelsColumn, ComputerBlock, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's
