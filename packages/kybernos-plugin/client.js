@@ -26753,15 +26753,65 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-pk-sub{font-size:12px;color:var(--kbm-text-4)}
 .kbm-pk-x{border:0;background:none;color:var(--kbm-text-3);cursor:pointer;padding:4px;border-radius:6px;display:inline-flex}
 .kbm-pk-x:hover{background:var(--kbm-bg-3)}
-.kbm-pk-body{flex:1;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr) minmax(0,300px)}
-.kbm-pk-rail{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px 6px;border-right:1px solid var(--kbm-border);overflow-y:auto;background:var(--kbm-bg-2)}
-.kbm-pk-r{height:32px;flex:none;border:1px solid transparent;border-radius:8px;background:none;color:var(--kbm-text-3);cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 8px;font-size:13px;text-align:left}
+.kbm-pk-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px)}
 .kbm-pk-rl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbm-pk-rc{font-size:12px;color:var(--kbm-text-5)}
 .kbm-pk-prov{font-size:12px;color:var(--kbm-text-4);margin-right:4px}
-.kbm-pk-r:hover{background:var(--kbm-bg-3)}
-.kbm-pk-r.on{background:var(--kbm-bg);border-color:var(--kbm-border-3);color:var(--kbm-text)}
-.kbm-pk-sep{height:1px;background:var(--kbm-border);margin:4px 4px}
+.kbm-pk-top{display:flex;gap:8px;align-items:center;margin:10px 12px 0}
+.kbm-pk-top .kbm-pk-search{flex:1;margin:0}
+.kbm-pk-prov-btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 8px 0 10px;border:1px solid var(--kbm-border);border-radius:8px;background:var(--kbm-bg);color:var(--kbm-text-2);font-size:13px;cursor:pointer;white-space:nowrap}
+.kbm-pk-prov-btn.on{background:var(--kbm-bg-3);color:var(--kbm-text);font-weight:600}
+.kbm-pk-prov-btn>svg:last-child{transform:rotate(90deg);opacity:.6}
+.kbm-pk-pop{position:absolute;z-index:6;top:50px;right:12px;width:min(440px,calc(100% - 24px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:8px;border-radius:12px;background:var(--kbm-bg);border:1px solid var(--kbm-border);box-shadow:0 12px 32px rgba(0,0,0,.2);max-height:min(360px,60vh);overflow:auto}
+.kbm-pk-pv{display:flex;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--kbm-text-2);font-size:13px;cursor:pointer;text-align:left}
+.kbm-pk-pv:hover{background:var(--kbm-bg-3)}.kbm-pk-pv.on{background:var(--kbm-bg-3);color:var(--kbm-text);font-weight:600}
+.kbm-pk-mid{position:relative}
+.kbm-pk-src{display:flex;flex-wrap:wrap;gap:2px;margin:8px 12px 0;padding:2px;border-radius:9px;background:var(--kbm-bg-3);align-self:flex-start;max-width:calc(100% - 24px)}
+.kbm-pk-src button,.kbm-pk-seg button{height:26px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--kbm-text-3);font-size:12px;cursor:pointer;white-space:nowrap}
+.kbm-pk-src button.on,.kbm-pk-seg button.on{background:var(--kbm-bg);color:var(--kbm-text);font-weight:600;box-shadow:0 0 0 1px var(--kbm-border)}
+.kbm-pk-seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--kbm-bg-3)}
+.kbm-pk-fx{margin:8px 12px 0;border:1px solid var(--kbm-border);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;flex:none;max-height:min(300px,46%);overflow:auto;scrollbar-width:thin}
+.kbm-pk-fxh{display:flex;align-items:center;gap:10px;font-size:12.5px;flex-wrap:wrap}
+.kbm-pk-fxt{display:flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;white-space:nowrap}
+.kbm-pk-fxt svg{transition:transform .15s}.kbm-pk-fxt[aria-expanded=true] svg{transform:rotate(90deg)}
+.kbm-pk-lnk{border:0;background:none;padding:0;color:var(--kbm-accent);font:inherit;font-size:12.5px;cursor:pointer}
+.kbm-pk-lnk:hover{text-decoration:underline}
+.kbm-pk-sw{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--kbm-text-3);cursor:pointer}
+.kbm-pk-fxb{display:flex;flex-direction:column;gap:8px}
+.kbm-pk-fxr{display:flex;gap:8px;align-items:flex-start}
+.kbm-pk-fxk{width:62px;flex:none;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--kbm-text-4);padding-top:5px}
+.kbm-pk-fxk2{font-size:12px;color:var(--kbm-text-5);margin:0 2px}
+.kbm-pk-fxc,.kbm-pk-fxs{display:flex;flex-wrap:wrap;gap:5px;min-width:0;flex:1;align-items:center}
+.kbm-pk-chip:disabled{opacity:.4;cursor:default}
+.kbm-pk-fit{display:flex;gap:7px;align-items:flex-start;margin:0;font-size:12.5px;line-height:1.4;padding:8px 10px;border-radius:10px}
+.kbm-pk-fit.ok{background:var(--kbm-bg-3);color:var(--kbm-text)}.kbm-pk-fit.ko{background:var(--kbm-amber-bg);color:var(--kbm-amber)}
+.kbm-pk-keep{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;cursor:pointer;color:var(--kbm-text-2)}
+.kbm-pk-hid{padding:8px;font-size:12.5px;color:var(--kbm-text-4)}
+.kbm-pk-empty{gap:8px}
+.kbm-pk-side{scrollbar-width:thin}
+.kbm-mp{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kbm-mp .kbm-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--kbm-border);background:var(--kbm-bg);font-size:12.5px;font-weight:500;color:var(--kbm-text);cursor:pointer;flex:none}.kbm-mp .kbm-pill:hover{background:var(--kbm-bg-3)}
+.kbm-mp-top,.kbm-mp-main,.kbm-mp-needs,.kbm-mp-deleg,.kbm-mp-quick,.kbm-mp-auto{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.kbm-mp-lab{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--kbm-text-4)}
+.kbm-mp-sub{font-size:12px;color:var(--kbm-text-4)}
+.kbm-mp-workers{display:flex;flex-wrap:wrap;gap:6px}
+.kbm-mp-w{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 6px;border:1px solid var(--kbm-border);border-radius:999px;background:none;color:var(--kbm-text-2);font-size:13px;cursor:pointer}
+.kbm-mp-w.on{background:var(--kbm-bg-3);color:var(--kbm-text);font-weight:600;border-color:var(--kbm-strong)}
+.kbm-mp-dg{width:30px;height:30px;padding:0;border-radius:50%;border:1px dashed var(--kbm-border-3);background:none;display:inline-grid;place-items:center;cursor:pointer;opacity:.55}
+.kbm-mp-dg.on{opacity:1;border-style:solid;border-color:var(--kbm-strong);background:var(--kbm-bg-3)}
+.kbm-mp-slot{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--kbm-border)}
+.kbm-mp-main{flex-wrap:nowrap}.kbm-mp-id{display:flex;flex-direction:column;gap:1px;min-width:0}
+.kbm-mp-fit{display:inline-flex;gap:5px;align-items:center;font-size:12px;margin:0}.kbm-mp-fit.ok{color:var(--kbm-accent-ok,#15803D)}.kbm-mp-fit.ko{color:var(--kbm-amber)}
+.kbm-mp-q{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 4px;border:1px solid var(--kbm-border);border-radius:999px;background:none;color:var(--kbm-text-2);font-size:12.5px;cursor:pointer}
+.kbm-mp-q:hover{background:var(--kbm-bg-3)}.kbm-mp-q.on{background:var(--kbm-bg-3);color:var(--kbm-text);font-weight:600;border-color:var(--kbm-strong)}
+.kbm-mp-needs{padding-top:12px;border-top:1px solid var(--kbm-border)}.kbm-mp-chips{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.kbm-mp-auto-sw{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--kbm-text-3)}
+.kbm-mp-sw{width:36px;height:22px;border-radius:999px;border:0;padding:3px;cursor:pointer;display:flex;align-items:center;background:var(--kbm-track);justify-content:flex-start}
+.kbm-mp-sw.on{background:var(--kbm-accent);justify-content:flex-end}.kbm-mp-sw span{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.kbm-mp-down{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--kbm-amber-bg);color:var(--kbm-amber);font-size:13px}
+.kbm-mp-auto{padding:10px 14px;border-radius:10px;background:var(--kbm-bg-2);border:1px solid var(--kbm-border-2)}
+.kbm-mp-det summary{cursor:pointer;font-size:12.5px;color:var(--kbm-text-3);padding:4px 0}
+.kbm-mp-sel{height:36px;padding:0 10px;width:100%;color:var(--kbm-text);background:var(--kbm-bg)}
 .kbm-pk-tile.sm{width:18px;height:18px;font-size:11px}
 .kbm-pk-tile{width:22px;height:22px;flex:none;border-radius:6px;background:var(--kbm-bg-3);color:var(--kbm-text-2);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 .kbm-pk-mid{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -26769,10 +26819,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-pk-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--kbm-text);font-size:13px}
 .kbm-root .kbm-pk-search input:focus-visible{outline:0}
 .kbm-pk-search:focus-within{border-color:var(--kbm-accent)}
-.kbm-pk-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
 .kbm-pk-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--kbm-border);border-radius:999px;background:var(--kbm-bg);color:var(--kbm-text-3);font-size:12px;cursor:pointer}
 .kbm-pk-chip.on{border-color:var(--kbm-strong);color:var(--kbm-text);background:var(--kbm-bg-3)}
-.kbm-pk-req{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-size:13px;color:var(--kbm-text-2);cursor:pointer}
 .kbm-pk-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px 6px}
 .kbm-pk-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
 .kbm-pk-row:hover{background:var(--kbm-bg-4)}
@@ -26794,7 +26842,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-pk-act{margin-top:auto;padding-top:8px}
 .kbm-pk-use{width:100%;height:34px;border:0;border-radius:8px;background:var(--kbm-strong);color:var(--kbm-on-strong);font-size:13px;font-weight:600;cursor:pointer}
 .kbm-pk-use:disabled{opacity:.45;cursor:default}
-@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.kbm-pk-rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--kbm-border)}.kbm-pk-r{flex:none}.kbm-pk-sep{width:1px;height:auto;margin:4px 2px}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:42vh}.kbm-pk-kbd{display:none}.kbm-pk-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.kbm-pk-chip{flex:none}}
+@media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:42vh}.kbm-pk-kbd{display:none}.kbm-pk-pop{grid-template-columns:1fr}.kbm-pk-top{flex-wrap:wrap}.kbm-mp-slot .kbm-mp-main{flex-wrap:wrap}.kbm-pk-fxr{flex-direction:column;gap:2px}}
 `
     // ── Model field: one searchable line instead of a list ───────────────────
     // A model is one line (health dot, id, provider, short price). Typing filters, ↑ ↓ ⏎ picks, Esc closes. Price and
@@ -26995,16 +27043,34 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       try { window.localStorage.setItem(KBM_FAV_KEY, JSON.stringify(next.slice(0, 64))) } catch (e) { /* storage optional */ }
       return next
     }
-    const KBM_PICK_IO = ['vision', 'audio', 'video']
+    const KBM_PICK_SRC = [['all', 'All', 'Tout'], ['fav', 'Favourites', 'Favoris'], ['plan', 'Your plans', 'Vos forfaits'], ['kybernos', 'Kybernos', 'Kybernos'], ['key', 'Your keys', 'Vos clés'], ['local', 'Local', 'Local']]
+    // What a model lacks of a role's needs, as short labels (« Audio out », « Tool calling »…): the picker, the slots of the Model page.
+    const kbmMisses = (m, req) => {
+      const out = []
+      const want = (req !== null && req !== undefined) ? req : {}
+      for (const x of KBM_DEF_INPUTS) if (Array.isArray(want.in) && want.in.indexOf(x.k) >= 0 && m.in.indexOf(x.k) < 0) out.push(x.label)
+      for (const x of KBM_DEF_OUTPUTS) if (Array.isArray(want.out) && want.out.indexOf(x.k) >= 0 && m.out.indexOf(x.k) < 0) out.push(x.label)
+      for (const x of KBM_DEF_CAPS) if (Array.isArray(want.caps) && want.caps.indexOf(x.k) >= 0 && m.caps.indexOf(x.k) < 0) out.push(x.label)
+      return out
+    }
+    const kbmReqCopy = (req) => ({ in: ((req && req.in) || []).slice(), out: ((req && req.out) || []).slice(), caps: ((req && req.caps) || []).slice() })
+    const kbmReqSame = (a, b) => ['in', 'out', 'caps'].every((k) => JSON.stringify((a[k] || []).slice().sort()) === JSON.stringify((b[k] || []).slice().sort()))
+    // One round chip: an icon and a word, filled when on (needs, filters).
+    const kbmNeedChip = (x, on, onClick, extra) => h('button', { type: 'button', key: x.k, className: 'kbm-pk-chip' + (on ? ' on' : ''), style: on ? { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } : undefined, 'aria-pressed': String(on), disabled: extra !== undefined && extra.disabled === true, 'data-kb': 'model-picker-filter', 'data-filter': x.k, onClick: onClick }, kbmSvg(x.d, x.c, 13), x.label)
+    // The full model picker of a role. The role's needs (type, tier, what goes in and out, what it can do) are its filters: changing
+    // them here can be kept on the role. Providers open from one button (only those that have a model for the filters), the sources are tabs,
+    // an empty answer says what to relax. Favourites are the chat's own (`kb.model.favorites.v1`).
     const KbmPicker = (props) => {
       const f = props.f
       const which = props.which === 'fallback' ? 'fallback' : 'primary'
-      const pool = Array.isArray(f.pool) ? f.pool : []
+      const catalog = (f.catalog !== null && typeof f.catalog === 'object') ? f.catalog : null
+      const typeK0 = (typeof f.typeK === 'string' && f.typeK !== '') ? f.typeK : 'Chat'
       const curId = which === 'fallback' ? f.fallbackId : f.primaryId
-      const cur = pool.find((m) => m.id === curId && (which === 'fallback' || !f.primaryProvider || m.provider === f.primaryProvider)) || pool.find((m) => m.id === curId) || null
-      const matchFn = typeof f.matchFn === 'function' ? f.matchFn : null
-      const nMatch = matchFn === null ? pool.length : pool.filter(matchFn).length
-      const pair = React.useState(() => ({ rail: 'all', q: '', io: [], caps: [], req: matchFn !== null && nMatch > 0, sel: cur, none: which === 'fallback' && cur === null }))
+      const pool0 = Array.isArray(f.pool) ? f.pool : []
+      const cur = pool0.find((m) => m.id === curId && (which === 'fallback' || !f.primaryProvider || m.provider === f.primaryProvider)) || pool0.find((m) => m.id === curId) || null
+      const req0 = kbmReqCopy(f.req)
+      const hasNeeds = (f.req !== null && f.req !== undefined)
+      const pair = React.useState(() => ({ src: 'all', prov: '', pop: false, q: '', type: typeK0, req: kbmReqCopy(f.req), need: (typeof f.needIdx === 'number' ? f.needIdx : 0), on: hasNeeds, fopen: props.openFilters === true, keep: true, sel: cur, none: which === 'fallback' && cur === null }))
       const st = pair[0]
       const setSt = pair[1]
       const favPair = React.useState(kbmFavsRead)
@@ -27012,42 +27078,53 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const setFavs = favPair[1]
       const qRef = React.useRef(null)
       const set = (patch) => setSt((old) => Object.assign({}, old, patch))
-      const flip = (key, k) => setSt((old) => { const a = old[key].slice(); const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); return Object.assign({}, old, { [key]: a }) })
-      const providers = []
-      for (const m of pool) if (providers.indexOf(m.provider) < 0) providers.push(m.provider)
-      providers.sort()
+      const pool = (catalog !== null && Array.isArray(catalog[st.type])) ? catalog[st.type] : pool0
+      const matchOf = (req) => (m) => kbmMatches(m, req)
+      const matchFn = hasNeeds ? matchOf(st.req) : null
+      const changed = hasNeeds && (st.type !== typeK0 || !kbmReqSame(st.req, req0) || st.need !== (typeof f.needIdx === 'number' ? f.needIdx : 0))
+      const nActive = st.req.in.length + st.req.out.length + st.req.caps.length
+      const nMatch = matchFn === null ? pool.length : pool.filter(matchFn).length
       const q = st.q.trim().toLowerCase()
-      const shown = pool.filter((m) => {
-        if (st.rail === 'fav' && !kbmIsFav(favs, m.id)) return false
-        if (st.rail !== 'all' && st.rail !== 'fav' && m.provider !== st.rail) return false
-        if (q !== '' && (m.id + ' ' + m.provider).toLowerCase().indexOf(q) < 0) return false
-        if (st.io.some((k) => m.in.indexOf(k) < 0)) return false
-        if (st.caps.some((k) => m.caps.indexOf(k) < 0)) return false
-        if (st.req && matchFn !== null && !matchFn(m)) return false
+      const inSrc = (m) => {
+        if (st.src === 'fav') return kbmIsFav(favs, m.id)
+        if (st.src !== 'all') return kbmRouteKind(m.provider) === st.src
         return true
-      })
+      }
+      const base = (withProv) => pool.filter((m) => inSrc(m) && (!withProv || st.prov === '' || m.provider === st.prov) && (q === '' || (m.id + ' ' + m.provider).toLowerCase().indexOf(q) >= 0))
+      const scoped = base(true)
+      const shown = scoped.filter((m) => st.on !== true || matchFn === null || matchFn(m))
+      const hidden = scoped.length - shown.length
       const why = (m) => (which === 'fallback' && typeof f.fallbackWhy === 'function') ? f.fallbackWhy(m) : ''
+      const flip = (key, k) => setSt((old) => { const req = kbmReqCopy(old.req); const i = req[key].indexOf(k); if (i >= 0) req[key].splice(i, 1); else req[key].push(k); return Object.assign({}, old, { req: req }) })
       const use = (m, none) => {
         if (f.isAuto === true) return
-        if (none === true) { if (typeof f.clearFallback === 'function') f.clearFallback() } else if (m !== null && why(m) === '') {
-          if (which === 'fallback') f.pickFallback(m); else f.pickPrimary(m)
+        if (none === true) { if (typeof f.clearFallback === 'function') f.clearFallback() }
+        else if (m !== null && why(m) === '') {
+          if (changed && st.keep && typeof f.pickWithNeeds === 'function' && which === 'primary') f.pickWithNeeds(m, st.type, st.req, st.need)
+          else {
+            if (which === 'fallback') f.pickFallback(m); else f.pickPrimary(m)
+            if (changed && st.keep && typeof f.saveNeeds === 'function') f.saveNeeds(st.type, st.req, st.need)
+          }
         } else return
         props.onClose()
       }
+      // Providers that have at least one model for what is asked (a provider with none is not listed).
+      const provCount = (p) => pool.filter((m) => m.provider === p && inSrc(m) && (q === '' || (m.id + ' ' + m.provider).toLowerCase().indexOf(q) >= 0) && (st.on !== true || matchFn === null || matchFn(m))).length
+      const provAll = []
+      for (const m of pool) if (provAll.indexOf(m.provider) < 0) provAll.push(m.provider)
+      const provs = provAll.filter((p) => provCount(p) > 0 || p === st.prov).sort((a, b) => provCount(b) - provCount(a) || (a < b ? -1 : 1))
       const order = []
       const groups = KBM_ROUTE_GROUPS.map((g) => ({ g: g, list: shown.filter((m) => kbmRouteKind(m.provider) === g.k) })).filter((x) => x.list.length > 0)
       for (const x of groups) for (const m of x.list) order.push(m)
       React.useEffect(() => { if (qRef.current !== null) { try { qRef.current.focus() } catch (e) { /* detached */ } } }, [])
       const onKey = (ev) => {
-        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); props.onClose(); return }
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (st.pop) set({ pop: false }); else props.onClose(); return }
         if ((ev.metaKey === true || ev.ctrlKey === true) && /^[1-9]$/.test(ev.key)) {
           const m = order[Number(ev.key) - 1]
           if (m !== undefined) { ev.preventDefault(); use(m, false) }
         }
       }
       const tile = (p, cls) => h('span', { className: 'kbm-pk-tile' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }, String(p || '?').charAt(0).toUpperCase())
-      const railBtn = (key, label, icon, count) => h('button', { type: 'button', key: key, className: 'kbm-pk-r' + (st.rail === key ? ' on' : ''), 'data-kb': 'model-picker-rail', 'data-rail': key, title: label, 'aria-pressed': String(st.rail === key), onClick: () => set({ rail: key }) }, icon, h('span', { className: 'kbm-pk-rl' }, label), (count !== undefined ? h('span', { className: 'kbm-pk-rc' }, String(count)) : null))
-      const chip = (key, k, label, d, color) => h('button', { type: 'button', key: key + k, className: 'kbm-pk-chip' + (st[key].indexOf(k) >= 0 ? ' on' : ''), 'data-kb': 'model-picker-filter', 'data-filter': k, 'aria-pressed': String(st[key].indexOf(k) >= 0), onClick: () => flip(key, k) }, kbmSvg(d, color, 13), label)
       let n = 0
       const row = (m) => {
         const i = n
@@ -27055,7 +27132,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const w = why(m)
         const isCur = cur !== null && cur === m
         const fav = kbmIsFav(favs, m.id)
-        return h('div', { key: m.provider + '|' + m.id, role: 'option', 'aria-selected': String(st.sel === m), 'aria-disabled': String(w !== ''), className: 'kbm-pk-row' + (st.sel === m ? ' pick' : '') + (w !== '' ? ' dis' : ''), 'data-kb': 'model-picker-row', 'data-model': m.id, title: w, onClick: () => set({ sel: m, none: false }), onDoubleClick: () => use(m, false) },
+        const dim = st.on !== true && matchFn !== null && !matchFn(m)
+        return h('div', { key: m.provider + '|' + m.id, role: 'option', 'aria-selected': String(st.sel === m), 'aria-disabled': String(w !== ''), className: 'kbm-pk-row' + (st.sel === m ? ' pick' : '') + (w !== '' || dim ? ' dis' : ''), 'data-kb': 'model-picker-row', 'data-model': m.id, title: w, onClick: () => set({ sel: m, none: false }), onDoubleClick: () => use(m, false) },
           tile(m.provider),
           h('span', { className: 'kbm-pk-rn' },
             h('span', { className: 'kbm-mono kbm-pk-id' }, m.id),
@@ -27066,6 +27144,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           (i < 9 ? h('kbd', { className: 'kbm-pk-kbd' }, '⌘' + String(i + 1)) : null))
       }
       const sel = st.none === true ? null : st.sel
+      const miss = (sel !== null && matchFn !== null) ? kbmMisses(sel, st.req) : []
+      const needsLine = (sel !== null && hasNeeds && nActive > 0)
+        ? (miss.length === 0
+          ? h('p', { className: 'kbm-pk-fit ok', 'data-kb': 'model-picker-fit' }, Icon('check', 14), kbe('Meets all {n} needs', 'Répond aux {n} besoins').replace('{n}', String(nActive)))
+          : h('p', { className: 'kbm-pk-fit ko', 'data-kb': 'model-picker-fit' }, Icon('triangleAlert', 14), h('span', null, h('strong', null, kbe('Misses {a} of {n} needs', 'Manque {a} besoins sur {n}').replace('{a}', String(miss.length)).replace('{n}', String(nActive))), h('br'), miss.join(' · '))))
+        : null
       const side = (st.none === true)
         ? h('div', { className: 'kbm-pk-side' },
           h('p', { className: 'kbm-pk-p' }, kbe('No fallback: if the primary model fails, this role stops.', 'Pas de secours : si le modèle principal échoue, ce rôle s’arrête.')),
@@ -27074,11 +27158,62 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             ? h('div', { className: 'kbm-pk-side' }, h('p', { className: 'kbm-pk-p' }, kbe('Pick a model in the list to see what it does.', 'Choisis un modèle dans la liste pour voir ce qu’il fait.')))
             : h('div', { className: 'kbm-pk-side', 'data-kb': 'model-picker-details' },
               kbmCardBody(sel),
-              (matchFn !== null && !matchFn(sel) ? h('p', { className: 'kbm-pk-warn' }, kbe('Does not meet this role’s requirements.', 'Ne répond pas aux besoins de ce rôle.')) : null),
+              needsLine,
+              (changed ? h('label', { className: 'kbm-pk-keep' }, h('input', { type: 'checkbox', checked: st.keep, 'data-kb': 'model-picker-keep', onChange: (ev) => set({ keep: ev.target.checked }) }), h('span', null, kbe('Keep these filters as the needs of {r}', 'Garder ces filtres comme besoins de {r}').replace('{r}', String(props.role || '')))) : null),
               h('div', { className: 'kbm-pk-act' },
                 h('button', { type: 'button', className: 'kbm-pk-use', 'data-kb': 'model-picker-use', disabled: f.isAuto === true || why(sel) !== '', title: why(sel), onClick: () => use(sel, false) },
                   which === 'fallback' ? kbe('Use as fallback', 'Utiliser en secours') : kbe('Use as primary', 'Utiliser comme principal'))))
       const title = which === 'fallback' ? kbe('Fallback model', 'Modèle de secours') : kbe('Primary model', 'Modèle principal')
+      const tierWords = Array.isArray(f.needList) ? f.needList : []
+      const chipsRo = []
+      if (hasNeeds) {
+        const td = KBM_DEF_TYPES.find((x) => x.k === st.type)
+        if (td !== undefined) chipsRo.push(h('span', { key: 'ty', className: 'kbm-pk-chip on', style: { borderColor: td.c, background: kbmTint(td.c), color: 'var(--kbm-text)' } }, kbmSvg(td.d, td.c, 13), td.label))
+        if (tierWords[st.need] !== undefined) chipsRo.push(h('span', { key: 'tier', className: 'kbm-pk-chip on' }, tierWords[st.need]))
+        for (const x of KBM_DEF_INPUTS) if (st.req.in.indexOf(x.k) >= 0) chipsRo.push(h('span', { key: 'i' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label))
+        for (const x of KBM_DEF_OUTPUTS) if (st.req.out.indexOf(x.k) >= 0) chipsRo.push(h('span', { key: 'o' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label))
+        for (const x of KBM_DEF_CAPS) if (st.req.caps.indexOf(x.k) >= 0) chipsRo.push(h('span', { key: 'c' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label))
+      }
+      const typeChips = KBM_DEF_TYPES.filter((td) => catalog === null || (Array.isArray(catalog[td.k]) && catalog[td.k].length > 0) || td.k === st.type).map((td) => {
+        const on = st.type === td.k
+        const locked = which === 'fallback' && td.k !== typeK0
+        return h('button', { type: 'button', key: td.k, className: 'kbm-pk-chip' + (on ? ' on' : ''), style: on ? { borderColor: td.c, background: kbmTint(td.c), color: 'var(--kbm-text)' } : undefined, disabled: locked, 'aria-pressed': String(on), 'data-kb': 'model-picker-type', 'data-type': td.k, onClick: () => set({ type: td.k, need: 0, req: { in: [], out: [], caps: [] }, sel: null, prov: '' }) },
+          kbmSvg(td.d, td.c, 13), td.label, (catalog !== null && Array.isArray(catalog[td.k]) ? h('span', { className: 'kbm-pk-rc' }, String(catalog[td.k].length)) : null))
+      })
+      const filterPanel = hasNeeds === false ? null : h('div', { className: 'kbm-pk-fx', 'data-kb': 'model-picker-needs' },
+        h('div', { className: 'kbm-pk-fxh' },
+          h('button', { type: 'button', className: 'kbm-pk-fxt', 'aria-expanded': String(st.fopen), 'data-kb': 'model-picker-needs-toggle', onClick: () => set({ fopen: !st.fopen }) }, Icon('chevronRight', 14), h('strong', null, kbe('Needs of {r}', 'Besoins de {r}').replace('{r}', String(props.role || ''))), h('span', { className: 'kbm-pk-sub' }, kbe('· {a} active · {n} of {all}', '· {a} actifs · {n} sur {all}').replace('{a}', String(nActive)).replace('{n}', String(nMatch)).replace('{all}', String(pool.length))), h('span', { className: 'kbm-pk-lnk' }, st.fopen ? kbe('Hide', 'Masquer') : kbe('Edit', 'Modifier'))),
+          h('span', { className: 'kbm-cb-fill' }),
+          (changed ? h('button', { type: 'button', className: 'kbm-pk-lnk', 'data-kb': 'model-picker-needs-reset', onClick: () => set({ type: typeK0, req: kbmReqCopy(f.req), need: (typeof f.needIdx === 'number' ? f.needIdx : 0), sel: cur }) }, kbe('Back to the role’s needs', 'Revenir aux besoins du rôle')) : null),
+          (nActive > 0 ? h('button', { type: 'button', className: 'kbm-pk-lnk', onClick: () => set({ req: { in: [], out: [], caps: [] }, on: true }) }, kbe('Clear', 'Effacer')) : null),
+          h('label', { className: 'kbm-pk-sw' }, h('input', { type: 'checkbox', checked: st.on, 'data-kb': 'model-picker-req', onChange: (ev) => set({ on: ev.target.checked }) }), kbe('Apply', 'Appliquer'))),
+        (st.fopen
+          ? h('div', { className: 'kbm-pk-fxb' },
+            h('div', { className: 'kbm-pk-fxr' }, h('span', { className: 'kbm-pk-fxk' }, kbe('Type', 'Type')), h('div', { className: 'kbm-pk-fxc' }, typeChips)),
+            (tierWords.length > 0 ? h('div', { className: 'kbm-pk-fxr' }, h('span', { className: 'kbm-pk-fxk' }, kbe('Tier', 'Palier')), h('div', { className: 'kbm-pk-fxc' }, h('div', { className: 'kbm-pk-seg', role: 'group', 'aria-label': kbe('Tier', 'Palier') }, tierWords.map((w, i) => h('button', { type: 'button', key: w, className: st.need === i ? 'on' : '', 'aria-pressed': String(st.need === i), 'data-kb': 'model-picker-tier', onClick: () => set({ need: i }) }, w))), h('span', { className: 'kbm-pk-sub' }, kbe('used when Kybernos chooses', 'utilisé quand Kybernos choisit')))) : null),
+            h('div', { className: 'kbm-pk-fxr' }, h('span', { className: 'kbm-pk-fxk' }, kbe('In / out', 'Entrée / sortie')), h('div', { className: 'kbm-pk-fxc' },
+              KBM_DEF_INPUTS.map((x) => kbmNeedChip(x, st.req.in.indexOf(x.k) >= 0, () => flip('in', x.k))),
+              h('span', { className: 'kbm-pk-fxk2' }, '→'),
+              KBM_DEF_OUTPUTS.map((x) => kbmNeedChip(x, st.req.out.indexOf(x.k) >= 0, () => flip('out', x.k))))),
+            h('div', { className: 'kbm-pk-fxr' }, h('span', { className: 'kbm-pk-fxk' }, kbe('Can', 'Sait')), h('div', { className: 'kbm-pk-fxc' }, KBM_DEF_CAPS.map((x) => kbmNeedChip(x, st.req.caps.indexOf(x.k) >= 0, () => flip('caps', x.k))))))
+          : h('div', { className: 'kbm-pk-fxs' }, chipsRo)))
+      // Nothing matches: say which need is in the way, and what each relaxing would give.
+      const emptyView = () => {
+        const L0 = base(true)
+        const opts = []
+        const drop = (key, defs) => { for (const x of defs) if (st.req[key].indexOf(x.k) >= 0) { const r2 = kbmReqCopy(st.req); r2[key] = r2[key].filter((y) => y !== x.k); const c = L0.filter((m) => kbmMatches(m, r2)).length; if (c > 0) opts.push({ k: key + ':' + x.k, label: x.label, n: c, key: key, id: x.k }) } }
+        drop('in', KBM_DEF_INPUTS); drop('out', KBM_DEF_OUTPUTS); drop('caps', KBM_DEF_CAPS)
+        opts.sort((a, b) => b.n - a.n)
+        const where = st.prov !== '' ? kbe('from {p}', 'chez {p}').replace('{p}', st.prov) : (st.src !== 'all' ? kbe('in this list', 'dans cette liste') : '')
+        return h('div', { className: 'kbm-pk-empty', 'data-kb': 'model-picker-empty' },
+          h('strong', null, kbe('No model {w} meets the {n} needs.', 'Aucun modèle {w} ne répond aux {n} besoins.').replace('{w}', where).replace('{n}', String(nActive))),
+          (opts.length > 0 ? h('span', { className: 'kbm-pk-sub' }, kbe('One need is in the way. Relax it to see models:', 'Un besoin bloque. Retire-le pour voir des modèles :')) : (L0.length > 0 ? h('span', { className: 'kbm-pk-sub' }, kbe('{n} models, but each misses several needs.', '{n} modèles, mais chacun manque plusieurs besoins.').replace('{n}', String(L0.length))) : null)),
+          (opts.length > 0 ? h('div', { className: 'kbm-pk-fxc' }, opts.slice(0, 4).map((o) => h('button', { type: 'button', key: o.k, className: 'kbm-pk-chip', 'data-kb': 'model-picker-drop', onClick: () => flip(o.key, o.id) }, Icon('x', 12), kbe('Drop “{x}”', 'Retirer « {x} »').replace('{x}', o.label), h('span', { className: 'kbm-pk-rc' }, '→ ' + String(o.n))))) : null),
+          h('div', { className: 'kbm-pk-fxc' },
+            ((st.prov !== '' || st.src !== 'all' || q !== '') ? h('button', { type: 'button', className: 'kbm-pk-lnk', onClick: () => set({ prov: '', src: 'all', q: '' }) }, kbe('Look in all providers', 'Chercher chez tous les fournisseurs')) : null),
+            h('button', { type: 'button', className: 'kbm-pk-lnk', onClick: () => set({ on: false }) }, kbe('Show everything, ignore the needs', 'Tout montrer, sans les besoins'))))
+      }
+      const provBtn = st.prov !== '' ? [tile(st.prov, 'sm'), h('span', { key: 'p' }, st.prov)] : [kbmSvg(KBM_I.layers, 'currentColor', 14), h('span', { key: 'a' }, kbe('All providers', 'Tous les fournisseurs'))]
       return h('div', { className: 'kbm-pk-back', onMouseDown: (ev) => { if (ev.target === ev.currentTarget) props.onClose() } },
         h('div', { className: 'kbm-pk', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-kb': 'model-picker', 'data-which': which, onKeyDown: onKey },
           h('div', { className: 'kbm-pk-head' },
@@ -27087,23 +27222,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kbm-cb-fill' }),
             h('button', { type: 'button', className: 'kbm-pk-x', 'aria-label': kbe('Close', 'Fermer'), onClick: props.onClose }, Icon('x', 16))),
           h('div', { className: 'kbm-pk-body' },
-            h('nav', { className: 'kbm-pk-rail', 'aria-label': kbe('Providers', 'Fournisseurs') },
-              railBtn('fav', kbe('Favourites', 'Favoris'), Icon('star', 14), pool.filter((m) => kbmIsFav(favs, m.id)).length),
-              railBtn('all', kbe('Every model', 'Tous les modèles'), kbmSvg(KBM_I.layers, 'currentColor', 14), pool.length),
-              h('span', { className: 'kbm-pk-sep' }),
-              providers.map((p) => railBtn(p, p, tile(p, 'sm'), pool.filter((m) => m.provider === p).length))),
-            h('div', { className: 'kbm-pk-mid' },
-              h('div', { className: 'kbm-pk-search' }, kbmSvg(KBM_I.search, 'currentColor', 14),
-                h('input', { ref: qRef, type: 'text', value: st.q, 'data-kb': 'model-picker-search', placeholder: kbe('Search models…', 'Rechercher un modèle…'), 'aria-label': kbe('Search models', 'Rechercher un modèle'), autoComplete: 'off', spellCheck: false, onChange: (ev) => set({ q: ev.target.value }) })),
-              h('div', { className: 'kbm-pk-chips' },
-                KBM_DEF_INPUTS.filter((x) => KBM_PICK_IO.indexOf(x.k) >= 0).map((x) => chip('io', x.k, x.label, x.d, x.c)),
-                KBM_DEF_CAPS.map((x) => chip('caps', x.k, x.label, x.d, x.c))),
-              (matchFn !== null
-                ? h('label', { className: 'kbm-pk-req' },
-                  h('input', { type: 'checkbox', checked: st.req, 'data-kb': 'model-picker-req', onChange: (ev) => set({ req: ev.target.checked }) }),
-                  h('span', null, kbe('Only models that meet this role’s requirements', 'Seulement les modèles qui répondent aux besoins de ce rôle')),
-                  h('span', { className: 'kbm-pk-sub' }, kbe('{n} of {all}', '{n} sur {all}').replace('{n}', String(nMatch)).replace('{all}', String(pool.length))))
-                : null),
+            h('div', { className: 'kbm-pk-mid', onMouseDown: (ev) => { if (st.pop && !ev.target.closest('.kbm-pk-pop,.kbm-pk-prov-btn')) set({ pop: false }) } },
+              h('div', { className: 'kbm-pk-top' },
+                h('div', { className: 'kbm-pk-search' }, kbmSvg(KBM_I.search, 'currentColor', 14),
+                  h('input', { ref: qRef, type: 'text', value: st.q, 'data-kb': 'model-picker-search', placeholder: kbe('Search models…', 'Rechercher un modèle…'), 'aria-label': kbe('Search models', 'Rechercher un modèle'), autoComplete: 'off', spellCheck: false, onChange: (ev) => set({ q: ev.target.value }) })),
+                h('button', { type: 'button', className: 'kbm-pk-prov-btn' + (st.prov !== '' ? ' on' : ''), 'aria-expanded': String(st.pop), 'data-kb': 'model-picker-provider', onClick: () => set({ pop: !st.pop }) }, provBtn, Icon('chevronRight', 14))),
+              (st.pop ? h('div', { className: 'kbm-pk-pop', role: 'listbox', 'aria-label': kbe('Provider', 'Fournisseur') },
+                h('button', { type: 'button', className: 'kbm-pk-pv' + (st.prov === '' ? ' on' : ''), 'data-kb': 'model-picker-prov', 'data-prov': '', onClick: () => set({ prov: '', pop: false }) }, kbmSvg(KBM_I.layers, 'currentColor', 14), h('span', { className: 'kbm-pk-rl' }, kbe('All providers', 'Tous les fournisseurs'))),
+                provs.map((p) => h('button', { type: 'button', key: p, className: 'kbm-pk-pv' + (st.prov === p ? ' on' : ''), 'data-kb': 'model-picker-prov', 'data-prov': p, onClick: () => set({ prov: p, pop: false }) }, tile(p, 'sm'), h('span', { className: 'kbm-pk-rl' }, p), h('span', { className: 'kbm-pk-rc' }, String(provCount(p)))))) : null),
+              h('div', { className: 'kbm-pk-src', role: 'tablist', 'aria-label': kbe('Source', 'Source') }, KBM_PICK_SRC.map((s) => h('button', { type: 'button', key: s[0], role: 'tab', className: st.src === s[0] ? 'on' : '', 'aria-selected': String(st.src === s[0]), 'data-kb': 'model-picker-rail', 'data-rail': s[0], onClick: () => set({ src: s[0] }) }, kbe(s[1], s[2])))),
+              filterPanel,
               h('div', { className: 'kbm-pk-list', role: 'listbox', 'aria-label': title },
                 (which === 'fallback'
                   ? h('div', { role: 'option', 'aria-selected': String(st.none === true), className: 'kbm-pk-row' + (st.none === true ? ' pick' : ''), 'data-kb': 'model-picker-row', 'data-model': '', onClick: () => set({ none: true }), onDoubleClick: () => use(null, true) },
@@ -27112,11 +27240,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                     (cur === null ? h('span', { className: 'kbm-pk-cur' }, Icon('check', 14)) : null))
                   : null),
                 groups.map((x) => [h('div', { key: 'g' + x.g.k, className: 'kbm-cb-grp', role: 'presentation' }, h('span', null, x.g.label), h('span', null, String(x.list.length)))].concat(x.list.map(row))),
-                (shown.length === 0
-                  ? h('div', { className: 'kbm-pk-empty' },
-                    kbe('No model matches these filters.', 'Aucun modèle ne correspond à ces filtres.'),
-                    (st.req ? h('button', { type: 'button', className: 'kbm-cb-link', onClick: () => set({ req: false }) }, kbe('Show models outside the requirements', 'Voir les modèles hors besoins')) : null))
-                  : null)),
+                (shown.length === 0 ? emptyView() : null),
+                ((hidden > 0 && shown.length > 0) ? h('div', { className: 'kbm-pk-hid' }, kbe('{n} more hidden by the needs.', '{n} de plus masqués par les besoins.').replace('{n}', String(hidden)), ' ', h('button', { type: 'button', className: 'kbm-pk-lnk', onClick: () => set({ on: false }) }, kbe('Show them', 'Les montrer'))) : null)),
               h('div', { className: 'kbm-cb-foot' },
                 h('span', null, kbe('{n} models', '{n} modèles').replace('{n}', String(shown.length))),
                 h('span', { className: 'kbm-cb-keys' }, kbe('click to look · double-click or ⌘1–9 to use · esc close', 'clic pour voir · double-clic ou ⌘1–9 pour choisir · échap fermer')))),
@@ -27144,6 +27269,81 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'),
         h(KbmCombo, { cid: f.cid + '-f', label: 'Fallback model', pool: f.pool, value: f.fallbackId, noneLabel: 'No fallback', onNone: f.clearFallback, disabledOf: f.fallbackWhy, disabled: f.isAuto, disabledText: 'Kybernos picks', panelMode: f.panelMode, onInspect: f.inspect, onPick: f.pickFallback, noneText: 'No fallback' }),
         h(KbmBrowse, { f: f, which: 'fallback' })))
+    // The Model page of a role: who runs it (worker), primary and fallback with the Kybernos models one click away, the needs on one line.
+    // The selector (KbmPicker) opens from « All models… » or « Needs »; the role's needs are its filters.
+    const KbmModelPage = (props) => {
+      const r = props.r
+      const f = r.mf
+      const wk = r.wkCfg
+      const pair = React.useState(null)
+      const pk = pair[0]
+      const setPk = pair[1]
+      const pool = Array.isArray(f.pool) ? f.pool : []
+      const match = typeof f.matchFn === 'function' ? f.matchFn : () => true
+      const nMatch = pool.filter(match).length
+      const primary = pool.find((m) => m.id === f.primaryId && (!f.primaryProvider || m.provider === f.primaryProvider)) || pool.find((m) => m.id === f.primaryId) || null
+      const fallback = pool.find((m) => m.id === f.fallbackId) || null
+      const nReq = f.req.in.length + f.req.out.length + f.req.caps.length
+      const tile = (p, accent) => h('span', { className: 'kbm-pk-tile', style: accent ? { background: kbmTint(accent), color: accent } : undefined, 'aria-hidden': 'true' }, String(p || '?').charAt(0).toUpperCase())
+      const workers = [{ id: 'kybernos', label: 'Kybernos', accent: '#C33543' }].concat(((wk !== undefined && wk.available === true && Array.isArray(wk.instances)) ? wk.instances : []).map((wi) => ({ id: wi.id, label: wi.label, accent: wi.accent || '#3B82F6', title: wi.label + ' (External · ' + wi.driverId + ')' })))
+      const slot = (which, m, otherId) => {
+        const lab = which === 'primary' ? kbe('Primary', 'Principal') : kbe('Fallback', 'Secours')
+        const miss = (m !== null) ? kbmMisses(m, f.req) : []
+        const quick = pool.filter((x) => kbmRouteKind(x.provider) === 'kybernos' && match(x) && x.id !== otherId).slice(0, 4)
+        return h('div', { className: 'kbm-mp-slot', 'data-kb': 'role-model-slot', 'data-which': which },
+          h('span', { className: 'kbm-mp-lab' }, lab),
+          h('div', { className: 'kbm-mp-main' },
+            (m !== null
+              ? [tile(m.provider), h('span', { key: 'i', className: 'kbm-mp-id' },
+                h('strong', { className: 'kbm-mono' }, m.id),
+                h('span', { className: 'kbm-mp-sub' }, m.provider + (m.short !== '' ? ' · ' + m.short : '')),
+                (nReq > 0 ? (miss.length === 0 ? h('span', { className: 'kbm-mp-fit ok' }, Icon('check', 13), kbe('Meets the needs', 'Répond aux besoins')) : h('span', { className: 'kbm-mp-fit ko' }, Icon('triangleAlert', 13), kbe('Misses: ', 'Manque : ') + miss.join(', '))) : null))]
+              : h('span', { className: 'kbm-mp-sub kbm-mp-none' }, which === 'primary' ? kbe('No model: this role cannot answer.', 'Aucun modèle : ce rôle ne peut pas répondre.') : kbe('No fallback: if the primary fails, the role stops.', 'Pas de secours : si le principal échoue, le rôle s’arrête.'))),
+            h('span', { className: 'kbm-cb-fill' }),
+            ((which === 'fallback' && m !== null) ? h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'role-model-clear', onClick: f.clearFallback }, kbe('Remove', 'Retirer')) : null),
+            h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'model-picker-open', 'data-which': which, onClick: () => setPk({ which: which, filters: false }) }, m !== null ? kbe('All models…', 'Tous les modèles…') : kbe('Choose', 'Choisir'))),
+          (quick.length > 0 ? h('div', { className: 'kbm-mp-quick' }, h('span', { className: 'kbm-mp-sub' }, 'Kybernos'),
+            quick.map((x) => h('button', { type: 'button', key: x.id, className: 'kbm-mp-q' + (m !== null && m.id === x.id ? ' on' : ''), 'data-kb': 'role-model-quick', 'data-model': x.id, onClick: () => { if (which === 'primary') f.pickPrimary(x); else f.pickFallback(x) } }, tile(x.provider), x.id))) : null))
+      }
+      const td = KBM_DEF_TYPES.find((x) => x.k === f.typeK)
+      const needChips = [].concat(
+        (td !== undefined ? [h('span', { key: 'ty', className: 'kbm-pk-chip on', style: { borderColor: td.c, background: kbmTint(td.c), color: 'var(--kbm-text)' } }, kbmSvg(td.d, td.c, 13), td.label)] : []),
+        (f.needList[f.needIdx] !== undefined ? [h('span', { key: 'tier', className: 'kbm-pk-chip on' }, f.needList[f.needIdx])] : []),
+        KBM_DEF_INPUTS.filter((x) => f.req.in.indexOf(x.k) >= 0).map((x) => h('span', { key: 'i' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label)),
+        KBM_DEF_OUTPUTS.filter((x) => f.req.out.indexOf(x.k) >= 0).map((x) => h('span', { key: 'o' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label)),
+        KBM_DEF_CAPS.filter((x) => f.req.caps.indexOf(x.k) >= 0).map((x) => h('span', { key: 'c' + x.k, className: 'kbm-pk-chip on', style: { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } }, kbmSvg(x.d, x.c, 13), x.label)))
+      const external = (wk !== undefined && wk.available === true && wk.engine === 'worker')
+      return h('div', { className: 'kbm-mp', 'data-kb': 'role-model-page' },
+        h('div', { className: 'kbm-mp-top' },
+          h('span', { className: 'kbm-mp-lab' }, kbe('Runs on', 'Tourne sur')),
+          h('span', { className: 'kbm-cb-fill' }),
+          h('button', { type: 'button', className: 'kbm-pill kbm-mf-probe', onClick: f.runCheck, title: 'Run a real health probe on the models of this role' }, kbmSvg(KBM_I.pulse, '#16A34A', 12), ' Probe all')),
+        ((wk !== undefined && wk.available === true)
+          ? h('div', { className: 'kbm-mp-workers', 'data-kb': 'role-worker-select', role: 'group', 'aria-label': kbe('Role worker', 'Worker du rôle') }, workers.map((w) => h('button', { type: 'button', key: w.id, className: 'kbm-mp-w' + (wk.workerId === w.id ? ' on' : ''), 'aria-pressed': String(wk.workerId === w.id), title: w.title || (w.id === 'kybernos' ? 'Kybernos (Built-in) · Skills, Memory & optional delegation to external workers.' : w.label), 'data-worker': w.id, onClick: () => wk.setWorker(w.id) }, tile(w.label, w.accent), w.label)))
+          : null),
+        ((wk !== undefined && wk.available === true && wk.engine === 'llm' && Array.isArray(wk.instances) && wk.instances.length > 0)
+          ? h('div', { className: 'kbm-mp-deleg', 'data-kb': 'role-delegate-workers' }, h('span', { className: 'kbm-mp-sub' }, kbe('Can delegate to', 'Peut déléguer à')),
+            wk.instances.map((wi) => { const on = wk.delegateWorkers.indexOf(wi.id) >= 0; return h('button', { type: 'button', key: wi.id, className: 'kbm-mp-dg' + (on ? ' on' : ''), 'aria-pressed': String(on), title: wi.label, 'aria-label': wi.label, onClick: () => wk.toggleDelegate(wi.id) }, tile(wi.label, wi.accent || '#3B82F6')) }))
+          : null),
+        (external
+          ? h('div', { className: 'kbm-mf kbm-mp-ext' },
+            h('div', { className: 'kbm-mf-row' }, h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Model'),
+              h('select', { className: 'kbm-cb-field kbm-mp-sel', 'aria-label': 'Worker model', value: wk.workerModelId, disabled: wk.visModels.length === 0, onChange: (ev) => wk.setWorkerModel(ev.target.value) },
+                (wk.visModels.length === 0 ? [h('option', { key: 'native', value: '' }, 'Driver native model')] : wk.visModels.map((wm) => h('option', { key: wm.id, value: wm.id }, (wm.label || wm.id) + ' (' + wm.id + ')'))))),
+            h('div', { className: 'kbm-mf-row' }, h('span', { className: 'kbm-mono kbm-mf-lab' }, 'Fallback'),
+              h('input', { type: 'text', className: 'kbm-cb-field kbm-mp-sel', placeholder: 'Optional Kybernos (Built-in) LLM fallback', value: wk.workerFallback, onChange: (ev) => wk.setWorkerFallback(ev.target.value) })))
+          : (r.isAuto
+            ? h('div', { className: 'kbm-mp-auto', 'data-kb': 'role-model-auto' }, h('span', { className: 'kbm-mp-lab' }, 'Kybernos chooses'), h('strong', { className: 'kbm-mono' }, r.pickName), h('span', { className: 'kbm-mp-sub' }, r.pickReasonShort), h('span', { className: 'kbm-cb-fill' }), h('span', { className: 'kbm-mp-sub' }, r.skipped))
+            : [slot('primary', primary, f.fallbackId), slot('fallback', fallback, f.primaryId)])),
+        ((r.showDownWarning) ? h('div', { className: 'kbm-mp-down', role: 'alert' }, h('span', { className: 'kbm-cb-fill' }, r.downText), h('button', { type: 'button', className: 'kbm-pill', onClick: r.enableAuto }, 'Let Kybernos manage')) : null),
+        h('div', { className: 'kbm-mp-needs', 'data-kb': 'role-needs' },
+          h('div', { className: 'kbm-mp-chips' }, needChips),
+          (r.showToggle ? h('label', { className: 'kbm-mp-auto-sw' }, h('button', { type: 'button', role: 'switch', 'aria-checked': r.autoPressed, 'aria-label': 'Kybernos manages this model', className: 'kbm-mp-sw' + (r.autoPressed === 'true' ? ' on' : ''), onClick: r.toggleAuto }, h('span', null)), kbe('Kybernos manages this model', 'Kybernos gère ce modèle')) : null),
+          h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'role-needs-edit', onClick: () => setPk({ which: 'primary', filters: true }) }, kbmSvg(KBM_I.layers, 'currentColor', 12), kbe('Needs', 'Besoins'))),
+        (nMatch === 0 ? h('p', { className: 'kbm-mp-fit ko' }, Icon('triangleAlert', 13), kbe('No model meets these needs. Open Needs to relax one.', 'Aucun modèle ne répond à ces besoins. Ouvre Besoins pour en retirer un.')) : null),
+        (primary !== null ? h('details', { className: 'kbm-mp-det', 'data-kb': 'role-model-details' }, h('summary', null, kbe('Details of {m}', 'Détails de {m}').replace('{m}', primary.id)), kbmCardBody(primary)) : null),
+        (pk !== null ? h(KbmPicker, { f: f, which: pk.which, role: f.roleName, openFilters: pk.filters, onClose: () => setPk(null) }) : null))
+    }
     // Sections of the role editor that are built but not shown for now (none today: a call speaks the role's voice, Settings › Calls).
     const KBM_HIDDEN_SECTIONS = {}
     // The faces a member may wear in a video call: what the Calls plugin's host accepts for one call (`avatarProvider`). '' is the
@@ -27365,6 +27565,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // On a role's own page (the mockup), a section is a card of the page it belongs to, always open.
       if (typeof r.pageSection === 'string') {
         if ((KBM_RPAGE_SECS[r.pageSection] || []).indexOf(key) < 0) return null
+        // The Model page is one card: the worker, primary and fallback, the needs (KbmModelPage); « Requirements » is part of it.
+        if (r.pageSection === 'model' && r.mf !== undefined && r.wkCfg !== undefined) {
+          if (key === 'req') return null
+          return h('div', { key: key, className: 'kbm-rpage-card', 'data-kb': 'role-page-card', 'data-sec': key }, h(KbmModelPage, { r: r }))
+        }
         return h('div', { key: key, className: 'kbm-rpage-card', 'data-kb': 'role-page-card', 'data-sec': key },
           (KBM_RPAGE_SECS[r.pageSection].length > 1 ? h('div', { className: 'kbm-rpage-ct' }, h('strong', null, title), h('span', null, r.secSummary[key])) : null),
           body)
@@ -28312,6 +28517,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         // The two model fields of the role: what they list, what picking does, what the side panel follows.
         const mf = {
           cid: 'kbm-mf-' + id, roleName: (typeof r.name === 'string' && r.name !== '') ? r.name : id, type: rs.type, pool: all, searchPool: flat,
+          // The role's needs are the filters of the picker: the catalogue by type, the needs now, and how to keep changed ones.
+          catalog: cat, typeK: rs.type, req: rs.req, needIdx: needIdx, needList: needList,
+          saveNeeds: (type, req, need) => { if (isAuto !== true) patchRole(id, { type: type, need: Math.max(0, Math.min(kbmNeedsFor(type).length - 1, need)), req: req }) },
+          pickWithNeeds: (m, type, req, need) => {
+            if (isAuto === true) return
+            patchRole(id, { model: m.id, provider: m.provider, fallback: (type !== rs.type || rs.fallback === m.id) ? '' : rs.fallback, type: type, need: Math.max(0, Math.min(kbmNeedsFor(type).length - 1, need)), req: req })
+            setUi((old) => Object.assign({}, old, { panelSel: null }))
+          },
           matchFn: (m) => kbmMatches(m, rs.req),
           isAuto: isAuto,
           primaryId: (primary !== null) ? primary.id : rs.model,
