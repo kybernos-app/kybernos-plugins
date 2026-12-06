@@ -78,8 +78,11 @@ check('Insight draws the project\'s and the workspace\'s figures with the team p
 check('Quality says it is not measured for Kaby (the score is a team\'s), it does not draw a made-up one', /Not measured for Kaby yet/.test(src))
 check('the menu counts are the connections Kaby holds and the apps connected to the account, and only appear once read', /kabyCounts = \{ messaging: msgPair\[0\], apps: appsCount \}/.test(src) && /typeof kabyCounts\[id\] === 'number'/.test(src))
 check('the head of Skills and Connectors carries the one action of the mockup', /kaby-skills-browse/.test(src) && /kaby-apps-connect/.test(src) && /\.kb8-ph-act\{/.test(src))
-check('Identity: the name rule says what the page really enforces, no « Empty = Kaby » (an empty name is refused)', /kaby-custom-name-rule/.test(cust) && /letters, digits, spaces and apostrophes/.test(cust) && !/Empty = Kaby/.test(cust))
-check('Identity: the « Your image » tile is the dashed image tile of the mockup', /imagePlus:/.test(cust) && /kbkc-facepic-add/.test(cust))
+check('Identity: the name rule says what the page really enforces, no « Empty = Kaby » (an empty name is refused)', /kaby-custom-name-rule/.test(cust) && /letters, digits, spaces, apostrophes/.test(cust) && !/Empty = Kaby/.test(cust))
+const idt = cut(cust, 'const faceInner', '// Voice: the app voice')
+check('Identity is the team page\'s own cards: Name (label + one-line hint), Appearance with the Icon | Image tabs and the same tile, Portrait, Live preview', /kb8-parent/.test(idt) && /kb8-idt-h/.test(idt) && /kb8-idt-look/.test(idt) && /kb8-wfe-seg/.test(idt) && /kb8-cf-ic s/.test(idt) && /kb8-idt-side/.test(idt) && /Conversation header/.test(idt) && /idtMode/.test(cust))
+check('Identity: the six characters are the choices of the Icon tab (the team\'s icon grid), « Your image » is the Image tab, and the portrait card keeps generate, import, persona and the image-model line', /kb8-iconpick/.test(idt) && /FACE_IDS\.map/.test(idt) && /kaby-custom-tab-image/.test(idt) && /kaby-custom-generate/.test(idt) && /kaby-custom-import'/.test(idt) && /kaby-custom-look/.test(idt) && /image model of your Models/.test(idt) && /kaby-custom-consent/.test(idt) && /kaby-custom-remove-image/.test(idt))
+check('Identity: Kaby has no colour and no widget, so no swatch row and no widget bubble are drawn', !/kb8-swatch|kbLookColor|Widget bubble/.test(idt))
 check('Voice: the call settings stay Settings › Calls\'s own, and the card opens them through the Calls seam only where it exists', /kaby-custom-voice-calls/.test(cust) && /__KB_CALL__/.test(cust) && /openSettings/.test(cust))
 
 console.log('the frame')
