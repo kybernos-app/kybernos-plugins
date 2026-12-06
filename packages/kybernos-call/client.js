@@ -492,6 +492,7 @@ window.__ModuleLoader__.load({
       // microphone as 16 kHz PCM and plays what comes back as soon as it comes. A face, when a stage is registered (seam.registerFaceStage), is
       // handed every chunk of the agent's voice; it is optional, and a call without one is a voice call.
       const AGENT_ACK_MS = 12000
+      const AGENT_PROMPT_MAX = 6000 // the longest prompt sent for a call (the host cuts at the same length)
       const faceStages = new Map()
       const registerFaceStage = (stage) => {
         if (stage === null || typeof stage !== 'object' || typeof stage.id !== 'string' || stage.id === '' || typeof stage.start !== 'function') return () => {}
@@ -757,7 +758,7 @@ window.__ModuleLoader__.load({
         // The card of the face takes minutes to start cold: it is woken now, at the click (the microphone was just granted), while the session is asked for. The host sends at most one wake a minute.
         if (kybernosFace) { try { post('/face-wake', {}).catch(() => {}) } catch (e) { /* the face is optional */ } }
         patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
-        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call' })
+        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call', roleId: typeof o.roleId === 'string' ? o.roleId : undefined, kyberId: typeof o.kyberId === 'string' ? o.kyberId : undefined, uiLanguage: lang().slice(0, 2).toLowerCase() })
         if (got === null || got.ok !== true) {
           stopStream(stream)
           const down = got !== null && got !== undefined && got.down !== undefined
@@ -884,7 +885,11 @@ window.__ModuleLoader__.load({
             try {
               const start = { event: 'start', stream_id: streamId, config: { input_format: 'pcm_16000', output_audio_delivery: 'speaking_pace' } }
               if (typeof got.voiceId === 'string') start.config.voice_id = got.voiceId
-              if (typeof got.introduction === 'string') start.agent = { introduction: got.introduction }
+              // Who the agent is on THIS call (the host built it from the role's or Kaby's instructions): the speech service applies it to this call only. Capped again here, a page never trusts a length.
+              const agentOver = {}
+              if (typeof got.introduction === 'string') agentOver.introduction = got.introduction
+              if (typeof got.systemPrompt === 'string' && got.systemPrompt !== '') agentOver.system_prompt = got.systemPrompt.slice(0, AGENT_PROMPT_MAX)
+              if (Object.keys(agentOver).length > 0) start.agent = agentOver
               ws.send(JSON.stringify(start))
             } catch (e) { fail(kt('connexion à l’agent impossible', 'could not talk to the agent'), { retry: true }) }
           }
@@ -1110,7 +1115,9 @@ window.__ModuleLoader__.load({
             h('button', { key: 'mute', type: 'button', 'data-act': 'mute', onClick: toggleMute, style: css.ghost }, s.muted === true ? kt('Réactiver', 'Unmute') : kt('Couper le micro', 'Mute me')),
             h('button', { key: 'snd', type: 'button', 'data-act': 'sounds', 'aria-pressed': s.sounds === true ? 'true' : 'false', title: kt('Petits sons : connexion, « j’ai entendu », fin d’appel', 'Small sounds: connected, “heard you”, call ended'), onClick: toggleSounds, style: css.ghost }, s.sounds === true ? kt('Sons : oui', 'Sounds: on') : kt('Sons : non', 'Sounds: off')),
             // By stages, what is said is a real turn of the session; the full agent keeps its own conversation (nothing enters the thread).
-            s.agentCall === true ? null : h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
+            s.agentCall === true
+              ? h('span', { key: 'hint', style: css.mono, 'data-kb': 'kybernos-call-agent-limits' }, kt('agent vocal : suit les consignes du rôle, sans ses outils', 'voice agent: follows the role’s instructions, without its tools'))
+              : h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
           ]) : null
         ])
         const canPortal = ReactDOM !== null && ReactDOM !== undefined && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body

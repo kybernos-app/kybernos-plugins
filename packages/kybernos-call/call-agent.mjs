@@ -85,11 +85,12 @@ export const refusal = (r) => {
 
 /**
  * deps (all optional): `cloud()` → the kybernos-cloud seam `{ call, workspace }` or null (default: the process-global slot of that bundle),
- * `store` → call-store.mjs (the language setting).
+ * `store` → call-store.mjs (the language setting), `persona` → call-persona.mjs (the call's own prompt and first sentence).
  */
 export function createAgentSessions (deps = {}) {
   const cloud = deps.cloud ?? (() => { try { return globalThis[CLOUD_SEAM] ?? null } catch (e) { return null } })
   const store = deps.store ?? null
+  const persona = deps.persona ?? null // call-persona.mjs: who the agent is on this call (the host builds it; the server never sees it)
   let inFlight = null
   // The sessions this host asked for and has not yet told the server are over: a call that was never closed (the browser died) is ended before the next one is asked for.
   const opened = new Set()
@@ -129,6 +130,14 @@ export function createAgentSessions (deps = {}) {
     const session = cleanSession(r.body)
     if (session === null) return { ok: false, code: 'bad-session', error: 'the Kybernos server gave a session this computer will not use' }
     if (session.callId !== undefined && UUID_RE.test(session.callId)) opened.add(session.callId)
+    // Who the agent is on this call: built here, from the role's or Kaby's instructions. Never taken from the server's answer (cleanSession drops any such field).
+    if (persona !== null) {
+      const who = await persona.brief({ roleId: asked.roleId, kyberId: asked.kyberId, name: asked.name, language: language, uiLanguage: asked.uiLanguage })
+      if (who !== null && typeof who === 'object') {
+        if (typeof who.systemPrompt === 'string' && who.systemPrompt !== '') session.systemPrompt = who.systemPrompt
+        if (session.introduction === undefined && typeof who.introduction === 'string' && who.introduction !== '') session.introduction = who.introduction
+      }
+    }
     return Object.assign({ ok: true }, session)
   }
 

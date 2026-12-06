@@ -9,7 +9,7 @@ A call can be made two ways (Settings › Calls › Options › Call mode, `use.
 | Mode | Setting | What happens |
 |---|---|---|
 | **By stages** (default) | `stages` | The chain of `kybernos-call`: LiveKit room, a worker that listens (Groq), the session's own model that answers, the app's voice engine that speaks, an optional LiveAvatar face. |
-| **Full agent** | `cartesia` | ONE speech agent listens, thinks and speaks by itself, as it does on the phone line (same voice, same instructions, same tools: they live on the server, in the agent's own configuration). The page talks to it directly over a websocket. No LiveKit, no worker, no Groq key. |
+| **Full agent** | `cartesia` | ONE speech agent listens, thinks and speaks by itself, as it does on the phone line: the same voice and the same speech service. **Who it is on THIS call** (its instructions and its first sentence) is sent by the app in the `start` event (next sections); **its tools are not**: see « What is NOT inherited ». The page talks to it directly over a websocket. No LiveKit, no worker, no Groq key. |
 
 Nothing changes for anyone until the person picks the full agent. The speech service's key **never reaches the app or the page**: the server holds it and hands the signed-in person a short session.
 
@@ -91,10 +91,32 @@ A browser that is killed, or a computer that loses its network, cannot tell the 
 
 Written from the working prototype (`avatar-proto/fh.html`, 2026-12-05); the field names are the speech service's.
 
-- Page → agent, once open: `{ "event": "start", "stream_id": "<random>", "config": { "input_format": "pcm_16000", "output_audio_delivery": "speaking_pace", "voice_id"?: "…" }, "agent": { "introduction"?: "…" } }`.
+- Page → agent, once open: `{ "event": "start", "stream_id": "<random>", "config": { "input_format": "pcm_16000", "output_audio_delivery": "speaking_pace", "voice_id"?: "…" }, "agent": { "introduction"?: "…", "system_prompt"?: "…" } }`. `agent.introduction` and `agent.system_prompt` are the speech service's documented **per-call overrides** ("Overrides the agent's system prompt for this call", https://docs.cartesia.ai/api-reference/agents/websocket, checked 2026-12-06): they apply to this call only and the agent's own configuration is not changed. The doc states no length limit; the app sends at most 6000 characters.
 - Agent → page: `{ "event": "ack", "stream_id": "…" }` (the page then starts sending the microphone and shows the call as live; no `ack` within 12 s is a failed call), then `media_output` (`media.payload` = base64 of 16 kHz 16-bit mono little-endian PCM), `clear` (the person spoke over the agent: drop what is queued), `error` (`message`).
 - Page → agent, while live: `{ "event": "media_input", "stream_id": "<the ack's, else the page's>", "media": { "payload": "<base64 PCM16 16 kHz>" } }`, about every 40 ms.
 - Hang-up: the page closes the socket with code `1000` and reason `session completed`.
+
+## Who the agent is on this call (the system prompt) and what is NOT inherited
+
+Left alone the speech agent speaks with the prompt of the phone line it was made for (appointments). So the **host** builds, for each call, a system prompt and a first sentence (`call-persona.mjs`) and gives them to the page next to the session (`systemPrompt`, and `introduction` when the server named none). **The Kybernos server is not involved and sees none of it**: the page's request to the host names the role (`roleId`, `kyberId`) and the interface language, and the host forwards only `language`, `purpose`, `name`. A `system_prompt` in the server's answer is ignored.
+
+| Source | Where | Used for |
+|---|---|---|
+| A team member | `<DSH home>/kybers/<kyberId>/kyber.yml`: the role's `prompt` (and `role` / `name`), the team's `mission` | « Your instructions », « Your team's mission » |
+| Kaby (no role), or a role with no prompt | the person's custom instructions: the marked section of `<DSH home>/AGENTS.md` (Kaby › Instructions) | « The person's own instructions for every assistant » |
+| Always | the name (the member's, else Kaby), the call language (Settings › Calls; `auto` = the person's own), how a spoken answer sounds (one to three short sentences, no lists, markdown or links), and what this call cannot do | the fixed part, never cut |
+
+Rules: at most **6000 characters** (the person's text is cut at a word, with a mark: instructions 3200, mission 600, general instructions 1400; the fixed part always stays), control characters removed, **nothing that looks like a key, a token, a password or a private key** (replaced by `[hidden]`), and an id reaches a path only if it is of the plain shape (no `/`, no `..`). The first sentence is a greeting in the call's language (`auto`: the interface language) unless the server gave its own `introduction`; for a language with no greeting the agent's own stays.
+
+The text **does leave this computer**: it goes to the speech service the person is calling, as in any full-agent call, and nowhere else.
+
+**What is NOT inherited, said plainly** (here, in the agent's own prompt, in Settings › Calls and on the call panel):
+
+- the Kybernos **tools, files, memory and apps** of the session: the agent cannot use them during the call; the prompt tells it to say so in one sentence and offer to do it in the chat afterwards;
+- the speech agent's **own tools** (the phone line's appointments) stay attached to every call for now: a prompt cannot detach them. The prompt tells the agent not to offer them unless the role's instructions are about that. Detaching them is a change of the agent on the speech service, not of the app;
+- the session's **thread**: the words of a full-agent call do not enter it.
+
+The panel says it on every full-agent call (« voice agent: follows the role's instructions, without its tools »), and Settings › Calls › Call mode says it in full.
 
 ## What the app adds on its own side
 
@@ -175,6 +197,6 @@ A stage that throws, or never resolves, leaves a working voice call (« The face
 
 ## Tests and stand-ins
 
-`test-agent.mjs` (host half, with the end of a call and every refusal), `test-client-agent.mjs` (page half, with the end of a call at every exit), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
+`test-agent.mjs` (host half, with the end of a call and every refusal), `test-persona.mjs` (the prompt and first sentence: sources, cap, secrets, ids, through the host), `test-client-agent.mjs` (page half, with the end of a call at every exit), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
 
 The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).

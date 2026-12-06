@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dshHomeSync } from './dsh-home.mjs'
 import { resolveCallAvatar } from './anam-avatar.mjs'
+import { createPersona } from './call-persona.mjs'
 import { createAgentSessions } from './call-agent.mjs'
 import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
@@ -102,7 +103,7 @@ export function createCall (deps = {}) {
   const feed = deps.feed ?? null
   const store = deps.store ?? null
   const faceUsable = deps.faceUsable ?? ((id) => providerById(id)?.available === true)
-  const agentSessions = deps.agentSessions ?? createAgentSessions({ cloud: deps.cloud, store })
+  const agentSessions = deps.agentSessions ?? createAgentSessions({ cloud: deps.cloud, store, persona: createPersona({ dshHome: dshHome, readText: deps.readText }) })
   const faceSessions = deps.faceSessions ?? createFaceSessions({ cloud: deps.cloud, store })
   // The worker's one-run secret (worker-token.mjs): given to a worker at its start, valid until that run ends. `workerPid` is the run it belongs to.
   const workerToken = deps.workerToken ?? createWorkerToken()

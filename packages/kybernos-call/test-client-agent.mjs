@@ -171,7 +171,7 @@ console.log('kybernos-call client (full agent): the session')
   e.responses.push(STATUS, SESSION)
   await t.open(Object.assign({ language: 'fr' }, OPEN))
   assert.deepEqual(posts(e), ['/kybernos-call/agent-session'])
-  assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Scout', purpose: 'call' })
+  assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Scout', purpose: 'call', uiLanguage: 'en' })
   assert.equal(e.scripts.length, 0, 'the LiveKit SDK is never loaded')
   assert.equal(t.getState().phase, 'preparing')
   assert.equal(e.sockets.length, 1)
@@ -528,6 +528,77 @@ console.log('kybernos-call client (full agent): the server is told the call is o
     assert.ok(Date.now() - started >= 1000, 'after a pause')
     assert.deepEqual(endBodies(e), [{ callId: ID }, { callId: ID }])
     ok('when the host does not answer, the end is sent once more after a pause (the server treats the second as a repeat)')
+  }
+}
+
+console.log('kybernos-call client (full agent): who the agent is on this call')
+{
+  const PROMPT = 'You are Rosa (the baker). This is a LIVE VOICE CALL.\n\nYour instructions:\nBread is ready at 7.'
+  {
+    const e = makeEnv({ lang: 'fr' })
+    const t = e.run().__test
+    e.responses.push(STATUS, Object.assign({}, SESSION, { systemPrompt: PROMPT, introduction: 'Bonjour, ici Rosa.' }))
+    await t.open({ sessionId: 'session-aaaaaaaa', name: 'Rosa', kyberId: 'shop-desk', roleId: 'baker', language: 'fr' })
+    assert.deepEqual(plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body)), { language: 'fr', name: 'Rosa', purpose: 'call', roleId: 'baker', kyberId: 'shop-desk', uiLanguage: 'fr' }, 'the page says which role the call is with and the interface language: the host builds the rest')
+    const ws = e.sockets[0]
+    ws.open()
+    assert.deepEqual(plain(ws.sent[0].agent), { introduction: 'Bonjour, ici Rosa.', system_prompt: PROMPT }, 'the start event carries the per-call prompt and first sentence, for this call only')
+    assert.equal(ws.sent[0].config.voice_id, 'voice-1')
+    await t.hangUp()
+    ok('the page names the role to the host, and puts the host\'s prompt and first sentence in the start event (agent.system_prompt, agent.introduction)')
+  }
+  {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, Object.assign({}, SESSION, { systemPrompt: 'x'.repeat(20000) }))
+    await t.open(OPEN)
+    e.sockets[0].open()
+    assert.equal(e.sockets[0].sent[0].agent.system_prompt.length, 6000, 'a prompt is cut at 6000 characters on the page too')
+    assert.equal(e.sockets[0].sent[0].agent.introduction, 'Hello, this is the assistant.')
+    await t.hangUp()
+    const none = makeEnv()
+    const tn = none.run().__test
+    none.responses.push(STATUS, SESSION)
+    await tn.open(OPEN)
+    none.sockets[0].open()
+    assert.equal(none.sockets[0].sent[0].agent.system_prompt, undefined, 'no prompt from the host (an older one): the agent\'s own, and the start event does not invent one')
+    await tn.hangUp()
+    ok('a prompt is capped again on the page; without one the start event carries no system_prompt')
+  }
+  {
+    // By stages there is no speech agent: no start event, no prompt, no agent-session request at all.
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(Object.assign({}, STATUS, { callMode: 'stages', secrets: 'posee' }), { ok: false, error: 'no room in this test' })
+    await t.open({ sessionId: 'session-aaaaaaaa', name: 'Rosa', kyberId: 'shop-desk', roleId: 'baker' })
+    assert.deepEqual(e.sockets, [])
+    assert.equal(e.requests.some((r) => r.url.endsWith('/agent-session')), false)
+    assert.equal(JSON.stringify(e.requests).includes('system_prompt'), false)
+    ok('by stages nothing of this is sent: no agent-session request, no start event, no prompt (the session\'s own assistant answers there)')
+  }
+  {
+    const e = makeEnv()
+    const plugin = e.run()
+    const t = plugin.__test
+    e.responses.push(STATUS, SESSION)
+    await t.open(OPEN)
+    e.sockets[0].open(); e.sockets[0].say({ event: 'ack', stream_id: 'S-1' })
+    let Panel = null
+    plugin.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') Panel = c; return {} } }, effect: (fn) => fn() })
+    const drawn = JSON.stringify(Panel())
+    assert.match(drawn, /voice agent: follows the role’s instructions, without its tools/, 'the panel says plainly what is not inherited')
+    assert.equal(drawn.includes('enters the thread'), false)
+    await t.hangUp()
+    const fr = makeEnv({ lang: 'fr' })
+    const pf = fr.run()
+    fr.responses.push(STATUS, SESSION)
+    await pf.__test.open(OPEN)
+    fr.sockets[0].open(); fr.sockets[0].say({ event: 'ack', stream_id: 'S-1' })
+    let PanelFr = null
+    pf.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') PanelFr = c; return {} } }, effect: (fn) => fn() })
+    assert.match(JSON.stringify(PanelFr()), /agent vocal : suit les consignes du rôle, sans ses outils/)
+    await pf.__test.hangUp()
+    ok('the panel of a full-agent call says, in English and in French, that it follows the role\'s instructions but has no tools')
   }
 }
 
