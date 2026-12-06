@@ -89,7 +89,11 @@ export function publishKnowledgeSeam (store) {
     listDocuments: (id) => store.listDocuments(id),
     search: (opts) => store.search(opts),
     exportFrontDeskFacts: (opts) => store.exportFrontDeskFacts(opts),
-    getWikiPath: (id) => store.getWikiPath(id)
+    getWikiPath: (id) => store.getWikiPath(id),
+    // Added for kybernos-documents (the seam stays version 1: a consumer tests each function before it calls it).
+    addCollection: (opts) => store.addCollection(opts),
+    indexCollection: (id) => store.indexCollection(id),
+    removeCollection: (id) => store.removeCollection(id)
   })
   globalThis[KNOWLEDGE_SEAM_KEY] = seam
   return () => {

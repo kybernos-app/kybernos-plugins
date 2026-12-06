@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/documents",
   "kind": "code",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": {
     "en": "Documents",
     "fr": "Documents"
@@ -12,8 +12,8 @@
     "fr": "Tes fichiers en dossiers, avec aperçus et favoris : ajoute, déplace, renomme et range-les à la souris, Kaby y range aussi."
   },
   "details": {
-    "en": "It lists and shows the files of Kaby's knowledge folder on this computer, and Kaby can read what is in it. Drop files from your desktop onto the page or onto a folder, create folders, move files and folders by dragging, reorder folders, rename, search inside texts. Files sent to Kaby wait in « Inbox » until it files them. “Delete” puts a file in the Trash (kept outside the knowledge folder, restorable); only emptying the Trash erases. Nothing is ever overwritten. Your favourites, folder order and Trash are kept in this app's own folder.",
-    "fr": "Il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur, et Kaby peut lire ce qu’il contient. Dépose des fichiers de ton bureau sur la page ou sur un dossier, crée des dossiers, déplace fichiers et dossiers en les glissant, change l’ordre des dossiers, renomme, cherche dans les textes. Les fichiers envoyés à Kaby attendent dans « Inbox » qu’il les range. « Supprimer » met un fichier dans la Corbeille (gardée hors du dossier de connaissances, restaurable) ; seul vider la Corbeille efface. Rien n’est jamais écrasé. Tes favoris, l’ordre des dossiers et la Corbeille sont gardés dans le dossier propre de l’application."
+    "en": "It lists and shows the files of Kaby's knowledge folder on this computer, and Kaby can read what is in it. Drop files from your desktop onto the page or onto a folder, create folders, move files and folders by dragging, reorder folders, rename, search inside texts. Files sent to Kaby wait in « Inbox » until it files them. “Delete” puts a file in the Trash (kept outside the knowledge folder, restorable); only emptying the Trash erases. Nothing is ever overwritten. With the Knowledge Base plugin on, a switch lets Kaby also search inside your PDF and Word files, with the source cited; it is off until you turn it on. Your favourites, folder order and Trash are kept in this app's own folder.",
+    "fr": "Il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur, et Kaby peut lire ce qu’il contient. Dépose des fichiers de ton bureau sur la page ou sur un dossier, crée des dossiers, déplace fichiers et dossiers en les glissant, change l’ordre des dossiers, renomme, cherche dans les textes. Les fichiers envoyés à Kaby attendent dans « Inbox » qu’il les range. « Supprimer » met un fichier dans la Corbeille (gardée hors du dossier de connaissances, restaurable) ; seul vider la Corbeille efface. Rien n’est jamais écrasé. Avec le plugin Base de connaissances allumé, un interrupteur laisse Kaby chercher aussi dans tes PDF et Word, en citant la source ; il reste éteint tant que tu ne l’actives pas. Tes favoris, l’ordre des dossiers et la Corbeille sont gardés dans le dossier propre de l’application."
   },
   "icon": "files",
   "family": "create",

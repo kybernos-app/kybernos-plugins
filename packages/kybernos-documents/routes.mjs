@@ -27,7 +27,7 @@ const send = (res, code, obj) => {
   } catch (e) { /* socket closed */ }
 }
 
-export function mountRoutes (webServer, host, { log = () => {} } = {}) {
+export function mountRoutes (webServer, host, { log = () => {}, link = null } = {}) {
   const route = (suffix, method, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
     try {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -60,7 +60,9 @@ export function mountRoutes (webServer, host, { log = () => {} } = {}) {
     return body
   }
   const answer = (res, r) => (r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code }))
-  const post = (suffix, run, max) => route(suffix, 'POST', async (req, res) => { const body = await jsonBody(req, res, max); if (body !== null) return answer(res, await run(body)) })
+  // A change of the files: the Knowledge Base index (when the person linked it) is brought up to date a few seconds later.
+  const changed = (r) => { if (r && r.ok && link !== null) link.touch(); return r }
+  const post = (suffix, run, max) => route(suffix, 'POST', async (req, res) => { const body = await jsonBody(req, res, max); if (body !== null) return answer(res, changed(await run(body))) })
 
   post('/favorite', (b) => host.favorite(b.path, b.on === true))
   post('/mkdir', (b) => host.mkdir(typeof b.parent === 'string' ? b.parent : '', b.name))
@@ -71,7 +73,20 @@ export function mountRoutes (webServer, host, { log = () => {} } = {}) {
   post('/empty-trash', () => host.emptyTrash())
   post('/order', (b) => host.setOrder(typeof b.parent === 'string' ? b.parent : '', b.names), 32768)
   route('/trash-list', 'GET', async (req, res) => answer(res, await host.trashList()))
-  route('/search', 'GET', async (req, res) => answer(res, await host.search(new URL(req.url, 'http://127.0.0.1').searchParams.get('q'))))
+  route('/search', 'GET', async (req, res) => {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q')
+    const r = await host.search(q)
+    // With the Knowledge Base linked, the passages it finds inside PDF and Word files are added (the page's own search reads plain text only).
+    if (r.ok && link !== null && Array.isArray(r.hits)) {
+      const seen = new Set(r.hits.map((h) => h.path))
+      for (const d of link.deep(q)) if (!seen.has(d.path) && r.hits.length < 60) { seen.add(d.path); r.hits.push(d) }
+    }
+    return answer(res, r)
+  })
+
+  // The switch « Kaby can search inside my documents »: only offered when the Knowledge Base plugin is on, and only linked on the person's request.
+  route('/index-state', 'GET', async (req, res) => send(res, 200, link === null ? { ok: true, available: false, linked: false } : link.state()))
+  post('/index', (b) => (link === null ? { ok: false, status: 409, code: 'knowledge-off' } : link.set(b.on === true)))
 
   // A file the person adds from the page: the bytes are the body, the name is in `x-file-name` and the folder in `x-folder` (both percent-encoded; no folder means « Inbox »). Never over another file.
   route('/upload', 'POST', async (req, res) => {
@@ -82,7 +97,7 @@ export function mountRoutes (webServer, host, { log = () => {} } = {}) {
     for await (const c of req) { size += c.length; if (size > MAX_FILE) return send(res, 413, { ok: false, error: 'too-large' }); chunks.push(c) }
     let folder
     try { folder = req.headers['x-folder'] === undefined ? undefined : decodeURIComponent(String(req.headers['x-folder'])) } catch (e) { return send(res, 400, { ok: false, error: 'bad-path' }) }
-    const r = await host.upload(name, Buffer.concat(chunks), folder)
+    const r = changed(await host.upload(name, Buffer.concat(chunks), folder))
     return r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code })
   })
 }

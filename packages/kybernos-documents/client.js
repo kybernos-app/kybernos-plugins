@@ -212,6 +212,7 @@ window.__ModuleLoader__.load({
         const Page = () => {
           const [data, setData] = useState(null)
           const [trash, setTrash] = useState([])
+          const [kb, setKb] = useState({ available: false, linked: false })
           const [error, setError] = useState('')
           const [cwd, setCwd] = useState('')
           const [open, setOpen] = useState({})
@@ -236,8 +237,9 @@ window.__ModuleLoader__.load({
           live.current = { cwd, busy, data }
 
           const refresh = useCallback(async () => {
-            const [r, t] = await Promise.all([send('/list', { method: 'GET' }), send('/trash-list', { method: 'GET' })])
+            const [r, t, k] = await Promise.all([send('/list', { method: 'GET' }), send('/trash-list', { method: 'GET' }), send('/index-state', { method: 'GET' })])
             if (!alive.current) return
+            if (k.ok) setKb(k)
             if (r.ok) { setData(r); setError('') } else setError(errorText(r))
             if (t.ok && Array.isArray(t.items)) setTrash(t.items)
           }, [])
@@ -558,7 +560,7 @@ window.__ModuleLoader__.load({
               isOpen ? kids.map((k) => treeRow(k, depth + 1)) : null)
           }
           const moreBtn = (label, items, extra) => h('button', { type: 'button', className: 'kbdoc-ib kbdoc-more' + (extra ? ' ' + extra : ''), title: kt('Plus d’actions', 'More actions'), 'aria-label': kt('Plus d’actions : ', 'More actions: ') + label, 'aria-haspopup': 'menu', onClick: (e) => { e.stopPropagation(); popAt(e, items()) } }, h(Icon, { d: ICON.more, size: 16 }))
-          const snippet = (f) => { const x = hits[f.path]; return x ? h('span', { className: 'kbdoc-snip' }, x.before, h('mark', null, x.match), x.after) : null }
+          const snippet = (f) => { const x = hits[f.path]; return x ? h('span', { className: 'kbdoc-snip' }, x.before, x.match ? h('mark', null, x.match) : null, x.after) : null }
           const starBtn = (f, extra) => h('button', { type: 'button', className: 'kbdoc-ib' + (f.favorite ? ' fav' : '') + (extra ? ' ' + extra : ''), 'aria-pressed': f.favorite === true, title: f.favorite ? kt('Retirer des favoris', 'Remove from favourites') : kt('Ajouter aux favoris', 'Add to favourites'), onClick: (e) => { e.stopPropagation(); star(f) } }, h(Icon, { d: ICON.star, size: 15 }))
           const inInbox = (f) => f.parent === INBOX ? h('span', { className: 'kbdoc-tag' }, h(Icon, { d: ICON.inbox, size: 12 }), kt('À ranger', 'To file')) : null
           const showWhere = searching || cwd === '' || cwd === FAV
@@ -607,6 +609,15 @@ window.__ModuleLoader__.load({
               ? h('p', { className: 'kbdoc-muted' }, kt('La corbeille est vide. Un fichier mis à la corbeille reste ici jusqu’à ce que tu la vides, et Kaby ne le lit plus.', 'The trash is empty. A file you trash stays here until you empty it, and Kaby no longer reads it.'))
               : h('div', { className: 'kbdoc-list' }, trash.map((it) => h('div', { key: it.id, className: 'kbdoc-trow', 'data-kb': 'documents-trashed' }, h(Icon, { d: kindIcon(it.kind), size: 16 }), h('span', { className: 'kbdoc-nm' }, it.name), h('span', { className: 'kbdoc-muted' }, it.from === '' ? kt('Documents', 'Documents') : shownName(it.from.split('/')[0]) + (it.from.includes('/') ? ' / …' : '')), h('button', { type: 'button', className: 'kbdoc-btn', onClick: () => doRestore(it) }, h(Icon, { d: ICON.undo, size: 15 }), kt('Restaurer', 'Restore'))))))
 
+          const toggleKb = async () => {
+            const r = await post('/index', { on: !kb.linked })
+            if (!alive.current) return
+            if (r.ok) { setKb(r); setError('') } else setError(r.error === 'knowledge-off' ? kt('La Base de connaissances est éteinte.', 'The Knowledge Base is off.') : errorText(r))
+          }
+          const kbRow = kb.available ? h('label', { className: 'kbdoc-kb', 'data-kb': 'documents-index' },
+            h('input', { type: 'checkbox', checked: kb.linked === true, onChange: toggleKb }),
+            h('span', null, h('strong', null, kt('Kaby peut chercher dedans', 'Kaby can search inside')),
+              h('small', null, kb.linked ? kt(kb.docs + ' document' + (kb.docs > 1 ? 's' : '') + ' lus, y compris PDF et Word', kb.docs + ' document' + (kb.docs > 1 ? 's' : '') + ' read, PDF and Word included') : kt('Lire aussi le contenu des PDF et Word, avec la source citée', 'Also read what is inside PDF and Word files, with the source cited')))) : null
           const sideFoot = h('p', { className: 'kbdoc-muted kbdoc-small kbdoc-sidefoot' }, h(Icon, { d: ICON.chat, size: 13 }), kt('Dépose un fichier ici : Kaby le range. Tu peux aussi tout faire toi-même.', 'Drop a file here: Kaby files it. You can also do everything yourself.'))
           return shell(h(React.Fragment, null,
             error !== '' ? h('div', { key: 'err', className: 'kbdoc-banner', role: 'alert' }, error) : null,
@@ -620,6 +631,7 @@ window.__ModuleLoader__.load({
                 s.kids('').filter((f) => f.path !== INBOX).map((f) => treeRow(f, 0)),
                 data.truncated ? h('p', { className: 'kbdoc-muted kbdoc-small' }, kt('Le dossier est très grand : seule une partie est montrée.', 'The folder is very large: only part of it is shown.')) : null,
                 h('button', { type: 'button', className: 'kbdoc-tn kbdoc-trashrow' + (cwd === TRASH ? ' on' : ''), onClick: () => go(TRASH), 'data-kb': 'documents-trash' }, h('span', { className: 'kbdoc-tw' }), h(Icon, { d: ICON.trash, size: 15 }), h('span', { className: 'kbdoc-nm' }, kt('Corbeille', 'Trash')), trash.length > 0 ? h('span', { className: 'kbdoc-ct' }, String(trash.length)) : null),
+                kbRow,
                 sideFoot),
               h('section', { className: 'kbdoc-main' },
                 h('div', { className: 'kbdoc-bar' },
@@ -675,6 +687,8 @@ window.__ModuleLoader__.load({
         .kbdoc-split{position:relative;display:grid;grid-template-columns:240px 1fr;gap:0;flex:1 1 auto;min-height:0;border:0.5px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden}
         .kbdoc-side{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--dsw-alias-bg-layer-1);border-right:0.5px solid var(--dsw-alias-border-l2);overflow:auto;min-height:0}
         .kbdoc-sidefoot{display:flex;gap:6px;margin-top:auto}
+        .kbdoc-kb{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:9px 10px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);cursor:pointer;font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbdoc-kb input{margin-top:2px;accent-color:var(--dsw-alias-brand-primary)}.kbdoc-kb span{display:flex;flex-direction:column;gap:2px;min-width:0}.kbdoc-kb strong{color:var(--dsw-alias-label-primary);font-weight:600}.kbdoc-kb small{font-size:11px;color:var(--dsw-alias-label-tertiary)}
         .kbdoc-search{display:flex;align-items:center;gap:8px;height:32px;margin:0 2px 8px;padding:0 10px;border-radius:8px;background:var(--dsw-alias-bg-base);border:0.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}
         .kbdoc-search input{border:none;background:none;outline:none;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);width:100%}
         .kbdoc-tl{font-size:12px;color:var(--dsw-alias-label-tertiary);padding:12px 8px 4px;border-radius:8px}

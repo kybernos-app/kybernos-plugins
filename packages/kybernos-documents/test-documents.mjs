@@ -10,6 +10,9 @@ import vm from 'node:vm'
 import { createDocsHost, partsOf, kindOf, cleanName, READABLE, MAX_DEPTH } from './docs-host.mjs'
 import { KINDS as KABY_READS } from '../kybernos-cloud/kyby-knowledge.mjs'
 import { mountRoutes } from './routes.mjs'
+import { createKnowledgeLink } from './knowledge-link.mjs'
+import { createKnowledgeStore } from '../kybernos-knowledge/knowledge-store.mjs'
+import { publishKnowledgeSeam } from '../kybernos-knowledge/knowledge-host.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 
@@ -286,12 +289,51 @@ await it('a file is added into any folder of the knowledge folder, not outside i
 })
 
 await it('every change needs the signed session too', async () => {
-  for (const [path, method] of [['/mkdir', 'POST'], ['/move', 'POST'], ['/rename', 'POST'], ['/trash', 'POST'], ['/restore', 'POST'], ['/empty-trash', 'POST'], ['/order', 'POST'], ['/trash-list', 'GET'], ['/search?q=a', 'GET']]) {
+  for (const [path, method] of [['/mkdir', 'POST'], ['/move', 'POST'], ['/rename', 'POST'], ['/trash', 'POST'], ['/restore', 'POST'], ['/empty-trash', 'POST'], ['/order', 'POST'], ['/trash-list', 'GET'], ['/search?q=a', 'GET'], ['/index-state', 'GET'], ['/index', 'POST']]) {
     assert.equal((await fetch(base + '/kybernos-documents' + path, { method, headers: { origin: base, 'content-type': 'application/json' }, body: method === 'POST' ? '{}' : undefined })).status, 401, path)
     assert.equal((await fetch(base + '/kybernos-documents' + path, { method, headers: { origin: 'http://evil.example', cookie: sessionCookie(authority), 'content-type': 'application/json' }, body: method === 'POST' ? '{}' : undefined })).status, 403, path + ' foreign origin')
   }
 })
+await it('without the Knowledge Base plugin there is nothing to link', async () => {
+  const st = await call('/index-state', undefined, 'GET')
+  assert.deepEqual({ ok: st.ok, available: st.available, linked: st.linked }, { ok: true, available: false, linked: false })
+  const r = await fetch(base + '/kybernos-documents/index', { method: 'POST', headers: { origin: base, cookie: sessionCookie(authority), 'content-type': 'application/json' }, body: '{"on":true}' })
+  assert.equal(r.status, 409)
+})
 server.close()
+
+await it('the link: offered only with the plugin, linked on request, kept up to date, unlinked cleanly', async () => {
+  const kroot = join(home, 'linkroot')
+  mkdirSync(kroot, { recursive: true })
+  writeFileSync(join(kroot, 'a.md'), '# Contrat\nLe loyer est de neuf cents euros par mois.')
+  const store = createKnowledgeStore({ dir: join(home, 'kbstore') })
+  const link = createKnowledgeLink({ root: kroot, seam: () => undefined, wait: 20 })
+  assert.equal(link.state().available, false, 'no seam, no switch')
+  assert.equal(link.set(true).code, 'knowledge-off')
+  const off = publishKnowledgeSeam(store)
+  try {
+    const l = createKnowledgeLink({ root: kroot, wait: 20 })
+    assert.deepEqual({ a: l.state().available, k: l.state().linked }, { a: true, k: false })
+    const on = l.set(true)
+    assert.equal(on.linked, true)
+    assert.equal(on.docs, 1)
+    assert.equal(l.set(true).docs, 1, 'asking twice links once')
+    assert.equal(store.listCollections().length, 1)
+    writeFileSync(join(kroot, 'b.md'), '# Notes\nrien')
+    l.touch(); l.touch()
+    await new Promise((r) => setTimeout(r, 120))
+    assert.equal(l.state().docs, 2, 'a change is indexed a moment later')
+    assert.deepEqual(l.deep('loyer'), [], 'only PDF and Word are added to the page search')
+    const off1 = l.set(false)
+    assert.equal(off1.linked, false)
+    assert.equal(store.listCollections().length, 0)
+    assert.equal(existsSync(join(kroot, 'a.md')), true, 'unlinking never touches the files')
+    const before = store.listCollections().length
+    l.touch(); await new Promise((r) => setTimeout(r, 80))
+    assert.equal(store.listCollections().length, before, 'a change while unlinked indexes nothing')
+  } finally { off() }
+})
+
 
 // ── the page's pure helpers ─────────────────────────────────────────────────────────
 await it('the client loads as a module and its helpers shape the tree and search', async () => {
