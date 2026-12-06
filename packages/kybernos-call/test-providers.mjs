@@ -214,6 +214,7 @@ console.log('kybernos-call: the health check')
   const speakFetch = (answer) => async (url, init) => { asked.push({ url: String(url), body: JSON.parse(init.body), origin: init.headers.origin, cookie: init.headers.cookie }); return { status: 200, json: async () => answer } }
   const health = (over = {}) => createHealth(Object.assign({ store: fresh, services, call: fakeCall, fetch: speakFetch({ ok: true, engine: 'say', ms: 500 }), budgetMs: 2000 }, over))
 
+  await fresh.writeSettings({ use: { face: 'liveavatar' } }) // the app default face is the Kybernos one now: this block is about a face that needs a key
   let r = await health().run({ base: 'http://127.0.0.1:3080' })
   const by = (res) => Object.fromEntries(res.checks.map((c) => [c.id, c]))
   assert.deepEqual(r.checks.map((c) => c.id), ['listen', 'speak', 'face', 'line', 'engine'])

@@ -192,6 +192,7 @@ console.log('kybernos-call: Anam is not offered, and a call gets the face it may
     const store = createStore({ dshHome: async () => home, env: {} })
     assert.equal((await store.writeSettings({ use: { face: 'anam' } })).ok, false)
     const call = createCall({ dshHome: async () => home, env: {}, store })
+    await store.writeSettings({ use: { face: 'liveavatar' } }) // the app default face is the Kybernos one now: this test is about the LiveAvatar chain
     assert.equal((await call.status()).provider, 'liveavatar')
     const face = async (host, body) => {
       const out = await host.mint({ room: 'room-1', mode: 'video', agent: false, ...body })

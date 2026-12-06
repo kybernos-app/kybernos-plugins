@@ -28,13 +28,16 @@ ok('client.js and index.js have no call code, no call route and no LiveKit SDK r
 
 console.log('the seam')
 const start = client.indexOf('const kbCallSeam = () => {')
-const end = client.indexOf('seam.open(Object.assign({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, name: name, mode: mode, voice: voice }')
+const end = client.indexOf('seam.open(Object.assign({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, agent: kbCallAgentId(kyberId, roleId), name: name, mode: mode, voice: voice }')
+// The id a member's calls are filed under (letters, digits and : _ . / - only): the same line as in client.js.
+const idLine = client.slice(client.indexOf('const kbCallAgentId = '), client.indexOf('\n', client.indexOf('const kbCallAgentId = ')))
+assert.ok(idLine.length > 20, 'kbCallAgentId is in client.js')
 assert.ok(start > 0 && end > start, 'the seam helpers are in client.js')
 const helpers = client.slice(start, client.indexOf('}', client.indexOf('\n      }', end)) + 1)
 const run = (windowObj, extra = {}) => {
   const opened = []
   const ctx = vm.createContext(Object.assign({ window: windowObj, kybernosOpened: opened, kyberId: 'team-1', rootId: 'root-1', kbCurrentSessionId: () => 'session-aaaaaaaa' }, extra))
-  vm.runInContext(helpers + '\nglobalThis.kbCallSeam = kbCallSeam; globalThis.kbOpenCall = kbOpenCall', ctx)
+  vm.runInContext(idLine + '\n' + helpers + '\nglobalThis.kbCallSeam = kbCallSeam; globalThis.kbOpenCall = kbOpenCall; globalThis.kbCallAgentId = kbCallAgentId', ctx)
   return { ctx, opened }
 }
 {
@@ -49,17 +52,18 @@ const run = (windowObj, extra = {}) => {
   assert.notEqual(ctx.kbCallSeam(), null)
   ctx.kbOpenCall('m1', 'Alice', 'video')
   assert.equal(calls.length, 1)
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { sessionId: 'session-aaaaaaaa', kyberId: 'team-1', roleId: 'm1', name: 'Alice', mode: 'video', voice: null })
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { sessionId: 'session-aaaaaaaa', kyberId: 'team-1', roleId: 'm1', agent: 'role:team-1:m1', name: 'Alice', mode: 'video', voice: null })
   ok('with the bundle, the click opens a call with the current session, the team, the member and the mode (no voice chosen: null)')
   ctx.kbOpenCall('m1', 'Alice', 'voice', { id: 'edge::fr-FR-DeniseNeural', name: 'Denise', custom: false, engine: 'edge', voice: 'fr-FR-DeniseNeural', lang: 'fr', engineName: 'Edge' })
   assert.deepEqual(JSON.parse(JSON.stringify(calls[1].voice)), { engine: 'edge', voice: 'fr-FR-DeniseNeural', lang: 'fr' })
   ctx.kbOpenCall('m1', 'Alice', 'voice', { id: 'v-123', name: 'My recording', custom: true, engine: null, voice: null, lang: null })
   assert.deepEqual(JSON.parse(JSON.stringify(calls[2].voice)), { custom: true, id: 'v-123', name: 'My recording', rootId: 'root-1' })
-  ctx.kbOpenCall('m1', 'Alice', 'video', null, 'anam')
-  assert.equal(calls[3].face, 'anam')
-  ctx.kbOpenCall('m1', 'Alice', 'video', null, '')
-  assert.equal(Object.prototype.hasOwnProperty.call(calls[4], 'face'), false)
-  ok('the member\'s face goes with the call when one is chosen, and nothing when it follows Settings › Calls')
+  ctx.kbOpenCall('m1', 'Alice', 'video', null, { purpose: 'test' })
+  assert.equal(calls[3].purpose, 'test')
+  assert.equal(calls[3].agent, 'role:team-1:m1')
+  assert.equal(Object.prototype.hasOwnProperty.call(calls[3], 'face'), false)
+  assert.equal(ctx.kbCallAgentId('t 1', 'é/m'), 'role:t_1:_/m', 'an id the Calls plugin would refuse is cleaned')
+  ok('the call names the member as its agent (the Calls plugin files its language, mode and face under it), and no face travels with the click: the face is the member\'s page\'s')
   ok('the member\'s voice goes with the call: its engine, voice and language, or a recording by its id and project (the host reads the recording itself: no audio goes through the page)')
 }
 {
@@ -78,8 +82,8 @@ assert.equal((client.match(/hasCall: kbCallSeam\(\) !== null/g) ?? []).length, 1
 // The two buttons live in the card's hover actions (kbmRoleItem): drawn only when the seam exists, a click calls it with the mode and never opens the card.
 assert.equal((client.match(/const calls = \(r\.hasCall === true\) \? h\('div', \{ className: 'kb8-cardacts' \}/g) ?? []).length, 1)
 assert.equal((client.match(/'aria-label': r\.(voice|video)CallLabel, onClick: \(ev\) => \{ ev\.stopPropagation\(\); r\.call(Voice|Video)\(\) \}/g) ?? []).length, 2)
-assert.ok(client.includes('callVoice: () => kbOpenCall(id, rs.name, \'voice\', activeVoice, rs.face)'))
-assert.ok(client.includes('callVideo: () => kbOpenCall(id, rs.name, \'video\', activeVoice, rs.face)'))
+assert.ok(client.includes('callVoice: () => kbOpenCall(id, rs.name, \'voice\', activeVoice)'))
+assert.ok(client.includes('callVideo: () => kbOpenCall(id, rs.name, \'video\', activeVoice)'))
 ok('both buttons are hidden unless the seam exists, and both call it with their mode')
 
 console.log('\nkybernos core ↔ kybernos-call seam: ' + pass + ' checks')

@@ -11,14 +11,20 @@ reach this bundle through one seam.
 
 - **The call button in the chat header** of every session (next to the app's own controls; when the chat header is folded, open « Show chat tools » first): ONE button, a phone with a small arrow. The click is the voice call; the arrow opens a menu: voice call, video call (off, with « key missing » and the reason, while no face provider is set), call settings. The call belongs to the session, not to a team. On a phone the arrow is parked and the « … » sheet lists the video and settings buttons (hidden on a wide screen, `.kbcl-flat`).
   During a call the button becomes a red "Hang up". The video call stays off, with the reason, until a LiveAvatar key is set.
-  It calls the session's assistant, with the voice, language and mode of Settings › Calls.
+  It calls the session's assistant, with the language, mode and face of the agent it is for (Kaby's own, from Kaby's sheet), else the app's.
 - **Call / Video on a team member's card** (the crew view of `@local/kybernos`): that member, with its own voice. These two buttons
   call `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice })`; without this bundle the seam does not exist and
   the buttons are hidden.
+- **Each agent's own pages** (Settings › Calls used to hold these for everyone): its **Voice** page has the call language, the call mode and
+  « Call me to test »; its **Face** page has the face provider, the Kybernos face quality, « Use for … » and « Test a video call ». The cards are
+  built by the core `@local/kybernos` client and shared as `window.__KB_AGENT_CALLS__` (`Voice`, `Face`, `kabyVoice`, `test`): they are on the
+  spokesperson's sheet, on a team role's « Calls and face » section and on Kaby's sheet (Kaby's own old cards stay as the fall-back when this
+  bundle is absent). Each saves only that agent's values; a field the agent leaves out follows the app (below).
 - **Settings › Calls**, in three tabs and a "?" that explains each:
-  - **Overview**: the five slots of a call (Listen, Think, Speak, Face, Line) with the provider each uses, three presets (Simple, which is
-    not wired yet, Live, Best quality), an estimate of the cost per call minute, and the options that are not a provider (the call
-    language, small sounds, when a call hangs up by itself). When the user's Models already hold audio models (an ASR, a TTS, a
+  - **Overview**: split on 2026-12-06 into what is for the whole app and what each agent sets (below). It keeps both « ready » lines (full
+    agent, by stages), the five slots of a call (Listen, Think, Speak, Face, Line) with the provider each uses, three presets (Simple, which is
+    not wired yet, Live, Best quality), the two cost estimates per call minute, and the options that are not a provider (small sounds,
+    when a call hangs up by itself, the wait for the Kybernos face). A card says where the rest went, with buttons to Kaby's voice and face. When the user's Models already hold audio models (an ASR, a TTS, a
     realtime one) it says so; using them in calls is not wired yet.
   - **Providers**: one page per provider, drawn from the catalogue (`providers.mjs`): price, where to get a key, its own fields (a key, a
     model, a voice with **Listen**, a face), a **Test** and **Use for calls**. A provider that is only listed ("coming soon") says so and
@@ -34,7 +40,7 @@ reach this bundle through one seam.
 
 ## Two ways to call: by stages, or with a full agent
 
-Settings › Calls › Overview › Options › **Call mode**. **By stages** (the default, everything above) is the chain: LiveKit, a listening worker, the session's own model, the app's voice engine, an optional LiveAvatar face. **Full agent** is the other way: ONE speech agent (Cartesia) listens, thinks and speaks by itself, like on the phone line. The page talks to it directly over a websocket (`client.js`: microphone as 16 kHz PCM through an AudioWorklet, the agent's voice played as it arrives, a barge-in clears the queue). It needs no LiveKit, no worker and no Groq key, and no key at all: the host asks the **Kybernos server** for a short session `{ url, token }` through the `kybernos.cloud` seam (`call-agent.mjs`; `POST /v1/calls/agent-sessions`), so the person must be signed in, and the speech service's key never reaches the app or the page. The contract, the refusals and the socket are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md). The server route does not exist yet (the app side is tested against stand-ins), so the mode only works once a server offers it; until then picking it says « This Kybernos server does not offer the full agent yet ».
+Per agent: its Voice page › **Call mode** (the app default is the full agent since 2026-12-06). **By stages** (everything above) is the chain: LiveKit, a listening worker, the session's own model, the app's voice engine, an optional LiveAvatar face. **Full agent** is the other way: ONE speech agent (Cartesia) listens, thinks and speaks by itself, like on the phone line. The page talks to it directly over a websocket (`client.js`: microphone as 16 kHz PCM through an AudioWorklet, the agent's voice played as it arrives, a barge-in clears the queue). It needs no LiveKit, no worker and no Groq key, and no key at all: the host asks the **Kybernos server** for a short session `{ url, token }` through the `kybernos.cloud` seam (`call-agent.mjs`; `POST /v1/calls/agent-sessions`), so the person must be signed in, and the speech service's key never reaches the app or the page. The contract, the refusals and the socket are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md). The server route does not exist yet (the app side is tested against stand-ins), so the mode only works once a server offers it; until then picking it says « This Kybernos server does not offer the full agent yet ».
 
 A **face** for that mode, built 2026-12-06 (against stand-ins: no real card has run it): **Kybernos face** (Settings › Calls › Providers › Face). On a video call, the page opens a websocket to Kybernos's own face service (FlashHead on a rented card; its address and a short token come from the Kybernos server through the same seam: `face-session`), sends it the portrait (`open({ portrait })`, the spokesperson's Identity, resized to 512 × 512 in the page) and the agent's voice, and plays what comes back (voice and pictures together, so the lips and the sound stay aligned). The card takes minutes to start cold, so it is woken at the click on the call button (`face-wake`; `window.__KB_CALL__.wakeFace()` for a page that shows a face before any call); the call begins as voice only (« The face is starting… »), the face joins when it is ready, and after the wait of Settings (25 s by default) or if it is busy, refused or lost the call goes on as voice only with a sentence. Quality: **Smooth** (default, the small card) or **High quality** (the big card, only when Settings says so). The contract, the socket and the states are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md); the server routes do not exist yet. Another bundle can still register its own face with `window.__KB_CALL__.registerFaceStage({ id, start })`: it is started on a video call when the Kybernos face is not the chosen one.
 
@@ -167,6 +173,17 @@ new one (a hand-started worker has no secret and is refused). The core reaches t
 (`Symbol.for('kybernos.callWorkerToken')`, a function that answers whether a request is the worker; the same way as `kybernos.trustedAuthority`):
 with this bundle absent the slot is empty and those core routes accept the signed cookie only.
 
+## What each agent sets (the `agents` map)
+
+`settings.json` has `agents: { <agentId>: { language, callMode, face, faceQuality } }`. The id is `kaby`, `spokesperson`, or `role:<team>:<role>`
+(`[A-Za-z0-9:_./-]`, 128 characters at most, 64 agents at most). Every field is optional and falls back to the app's own value when left out:
+`language` → the app's `language`; `callMode` (`stages` or `cartesia`) → `use.agent` (default `cartesia`, the full agent); `face` (a face
+provider that is available) → `use.face` (default `kybernos`); `faceQuality` (`smooth` or `high`) → the quality of the Kybernos face provider.
+A patch is merged one agent at a time: a field set to `null` goes back to the app's value, an agent set to `null` is forgotten. The old
+`face` of a role in `kyber.yml` is no longer read. The page asks `GET /kybernos-call/status?agent=<id>` and sends the `agent` with a call; the
+host reads that agent's values itself (`call-host.mjs` `settingsFor`), so a page never chooses a mode, a face or a quality by itself.
+The providers, the keys, the health, the limits and the price stay for the whole app.
+
 ## What it stores, and where (all under `$DSH_HOME`, else `~/.dsh`)
 
 - `kybernos/livekit.env` (chmod 600): `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `GROQ_API_KEY`, `LIVEAVATAR_API_KEY`,
@@ -227,7 +244,7 @@ button is clicked.
 ## Tests
 
 `node packages/kybernos-call/test-*.mjs`: `test-host` (the token, the dispatch, the settings a call uses), `test-store` (settings, secrets,
-clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-routes`, `test-speech-feed`,
+clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-agents` (what one agent sets: the store, the status, the face quality, the speech agent's language), `test-routes`, `test-speech-feed`,
 `test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, the presets, LiveAvatar, the health check), `test-engine` (the one-click install, with a fake shell),
 `test-agent` (the full-agent session asked of a fake Kybernos server through a stand-in of the cloud seam, and a real websocket to a fake agent), `test-client-agent` (the page's full-agent call, the microphone refusals, the face hook), `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
 process, Unix only), `test-anam-avatar` (the Anam adapter against a fake API, and which face a call may get), `test-agent-meta` (the worker's Python
