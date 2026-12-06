@@ -503,16 +503,9 @@ const readWake = async () => {
       '.kbkc-embed .kbkc-notice{border-radius:12px;font-size:12.5px}',
       '.kbkc-embed .kbkc-prov{border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;padding:14px 16px}',
       '.kbkc-embed .kbkc-provbtn[aria-current="true"]{border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25))}',
-      '.kbkc-embed .kbkc-faces{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}',
-      '.kbkc-embed .kbkc-facebtn{border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;background:none;padding:12px 4px 10px;min-height:88px}',
-      '.kbkc-embed .kbkc-facebtn:hover:not([aria-pressed="true"]){background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
-      '.kbkc-embed .kbkc-facebtn[aria-pressed="true"]{border:2px solid var(--dsw-alias-label-primary,#222);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
-      '.kbkc-embed .kbkc-facepic{width:48px;height:48px}',
-      '.kbkc-embed .kbkc-facepic-add{border:1px dashed var(--dsw-alias-border-l2,rgba(127,127,127,.4));border-radius:50%;color:var(--dsw-alias-label-secondary,#666)}.kbkc-embed .kbkc-facepic-add>svg{width:20px;height:20px}',
-      '.kbkc-pf{display:inline-flex;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:8px}',
+      '.kbkc-pf-t{display:block;flex:none;line-height:0}',
       '.kbkc-pf-d,.kbkc-pf-d>svg{display:block;width:100%;height:100%}',
-      '.kbkc-pf>img{width:100%;height:100%;object-fit:cover;border-radius:50%}',
-      '.kbkc-pf>b{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-pf-t>b{font-size:14px;color:var(--dsw-alias-label-secondary,#666)}',
       '.kbkc-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}',
       '.kbkc-vt{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:10px;padding:8px 10px}',
       '.kbkc-vt.on{border:2px solid var(--dsw-alias-label-primary,#222);padding:7px 9px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
@@ -565,7 +558,8 @@ const readWake = async () => {
       monitor: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4',
       cloud: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z',
       search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
-      reset: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'
+      reset: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+      trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6'
     }
 
     // ── the two cards that are about what Kaby does, not how it looks ──────────────────────────────────────────────────────
@@ -901,6 +895,8 @@ const readWake = async () => {
         const [lookDraft, setLookDraft] = useState(store.profile !== null ? store.profile.look : '')
         const [gen, setGen] = useState({ busy: false, error: '', price: null })
         const [importing, setImporting] = useState(false)
+        const [importWhere, setImportWhere] = useState('look')
+        const [idtMode, setIdtMode] = useState(null)
         const [consent, setConsent] = useState(false)
         const [notice, setNotice] = useState('')
         const [voiceNotice, setVoiceNotice] = useState('')
@@ -981,7 +977,7 @@ const readWake = async () => {
         const removePortrait = async () => { await change('/portrait/remove', {}) }
         /** One face at a time. « Your image » with no picture kept yet opens the import below; nothing changes until a picture is. */
         const pickFace = async (id) => {
-          if (id === 'own' && kept === null) { setImporting(true); return }
+          if (id === 'own' && kept === null) { setImportWhere('look'); setIdtMode('image'); setImporting(true); return }
           if (id === face) return
           const r = await change('/profile', { patch: { character: id } })
           setNotice(r.ok ? '' : kt('Le visage n’a pas été changé.', 'The face was not changed.'))
@@ -1167,64 +1163,95 @@ const readWake = async () => {
           ])
         ])
 
-        // ── The parts as Kaby's sheet of AI Agent Teams draws them (mockup v7): the same cards as a spokesperson's or a team's page. Every control, handler and `data-kb` hook is the page's own. ──
-        const faceAt = (size) => h('span', { className: 'kbkc-pf', style: { width: size, height: size }, 'aria-hidden': 'true' },
-          hasPortrait ? h('img', { src: profile.portrait.url, alt: '' })
-            : (faceMarkup(face) !== null ? h('span', { className: 'kbkc-pf-d', dangerouslySetInnerHTML: { __html: faceMarkup(face) } }) : h('b', null, (name.trim().charAt(0) || 'K').toUpperCase())))
+        // ── The parts as Kaby's sheet of AI Agent Teams draws them: the same cards as a spokesperson's or a team's page. ──
         const card = (key, title, sub, kids, hook) => h('section', { key: key, className: 'kb8-sp-card', 'data-kb': hook || undefined }, [
           h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, [h('strong', { key: 't' }, title), sub ? h('span', { key: 's', className: 'kb8-sp-sub' }, sub) : null])),
           kids
         ])
+        // The parts as Kaby's sheet of AI Agent Teams draws them: the cards of a team's Identity page (Name, Appearance with its Icon | Image tabs, the live preview). Kaby has no colour and no widget, so the swatch row and the widget bubble are not drawn. Every control, handler and `data-kb` hook is the page's own.
+        const faceInner = (pct) => h('span', { className: 'kbkc-pf-t', style: { width: pct + '%', height: pct + '%' }, 'aria-hidden': 'true' },
+          faceMarkup(face === 'own' ? FACE_IDS[0] : face) !== null ? h('span', { className: 'kbkc-pf-d', dangerouslySetInnerHTML: { __html: faceMarkup(face === 'own' ? FACE_IDS[0] : face) } }) : h('b', null, (name.trim().charAt(0) || 'K').toUpperCase()))
+        /** The tile of a team's page (the same `.kb8-cf-ic`, the same sizes): the character of Kaby in it, or the picture laid over it when « Your image » is chosen. */
+        const faceTile = (size) => h('span', { className: 'kb8-cf-ic s' + size },
+          face === 'own' && kept !== null ? null : faceInner(72),
+          face === 'own' && kept !== null ? h('img', { src: kept.url, alt: '', style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' } }) : null)
+        const idtHead = (title, sub) => h('div', { className: 'kb8-idt-h' }, h('strong', null, title), sub ? h('span', null, sub) : null)
+        const idtCard = (key, kids, hook) => h('section', { key: key, className: 'kb8-sp-card', 'data-kb': hook || undefined }, kids)
+        const shownName = nameDraft.trim() !== '' ? nameDraft.trim() : 'Kaby'
+        const lookMode = idtMode !== null ? idtMode : (face === 'own' ? 'image' : 'icon')
+        /** « Your image »: the consent and the file, drawn where the person asked for it (the Image tab, or the Portrait card). */
+        const importPanel = (where) => (importing && importWhere === where ? h('div', { key: 'imp-' + where, className: 'kbkc-col' }, [
+          h('label', { key: 'c', className: 'kbkc-row' }, [h('input', { key: 'i', type: 'checkbox', 'data-kb': 'kaby-custom-consent', checked: consent, onChange: (e) => setConsent(e.target.checked) }), h('span', { key: 't' }, kt('J’ai le droit d’utiliser cette image. Ce n’est pas le visage d’une autre personne.', 'I have the right to use this image. It is not another person’s face.'))]),
+          h('input', { key: 'f', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'data-kb': 'kaby-custom-file', disabled: !consent, 'aria-label': kt('Choisir une image', 'Choose a picture'), onChange: (e) => importFile(e.target.files && e.target.files[0]) })
+        ]) : null)
+        const openImport = (where) => { if (importing && importWhere === where) { setImporting(false); return } setImportWhere(where); setImporting(true) }
+        const bigTile = { width: 56, height: 56, borderRadius: 12, padding: 0, position: 'relative', overflow: 'hidden' }
+        const dashedTile = Object.assign({ borderStyle: 'dashed', background: 'none' }, bigTile)
+        const nameField = { height: '44px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', background: 'var(--dsw-alias-bg-layer-1)', padding: '0 14px', fontSize: '14px', width: '100%', boxSizing: 'border-box' }
         const eIdentity = h('div', { className: 'kb8-idt', 'data-kb': 'kaby-custom-identity' }, [
           h('div', { key: 'm', className: 'kb8-idt-main' }, [
-            h('section', { key: 'ch', className: 'kb8-sp-card' }, [
-              h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', { id: 'kbkc-faces-lab' }, kt('Personnage', 'Character')))),
-              h('div', { key: 'g', className: 'kbkc-faces', role: 'group', 'aria-labelledby': 'kbkc-faces-lab', 'data-kb': 'kaby-custom-faces' }, FACE_IDS.concat(['own']).map((id) => {
-                const markup = id === 'own' ? null : faceMarkup(id)
-                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.imagePlus, 20))
-                  : (markup !== null ? h('span', { dangerouslySetInnerHTML: { __html: markup } }) : h('span', null, faceName(id).charAt(0)))
-                return h('button', { key: id, type: 'button', className: 'kbkc-facebtn', 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id) }, [
-                  h('span', { key: 'p', className: 'kbkc-facepic' + (id === 'own' && kept === null ? ' kbkc-facepic-add' : ''), 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
-              }))
-            ]),
-            h('section', { key: 'nm', className: 'kb8-sp-card' }, [
-              h('label', { key: 'nl', className: 'kb8-sp-lbl', htmlFor: 'kbkc-name' }, kt('Nom', 'Name')),
-              h('input', { key: 'ni', id: 'kbkc-name', className: 'kbkc-in' + (nameCode !== '' ? ' bad' : ''), type: 'text', maxLength: 40, value: nameDraft, 'data-kb': 'kaby-custom-name', 'aria-invalid': nameCode !== '' ? 'true' : 'false',
+            idtCard('nm', [
+              h('label', { key: 'nl', className: 'kb8-parent', htmlFor: 'kbkc-name' }, kt('Nom', 'Name')),
+              h('input', { key: 'ni', id: 'kbkc-name', className: 'kbkc-in' + (nameCode !== '' ? ' bad' : ''), style: nameField, type: 'text', maxLength: 40, value: nameDraft, 'data-kb': 'kaby-custom-name', 'aria-invalid': nameCode !== '' ? 'true' : 'false',
                 onChange: (e) => { touched.current.name = true; setNameDraft(e.target.value) }, onBlur: () => { if (nameDraft.trim() !== profile.name) saveName(nameDraft); else touched.current.name = false },
                 onKeyDown: (e) => { if (e.key === 'Enter' && nameDraft.trim() !== profile.name) saveName(nameDraft) } }),
               nameCode !== '' ? h('div', { key: 'ne', className: 'kbkc-err', role: 'alert' }, nameText(nameCode))
-                : h('div', { key: 'nh', className: 'kb8-sp-sub', 'data-kb': 'kaby-custom-name-rule' }, kt('Dans le menu, le chat et l’accueil. ' + NAME_MAX + ' caractères au plus : des lettres, des chiffres, des espaces et des apostrophes.', 'Shown in the menu, the chat and the welcome. ' + NAME_MAX + ' characters at most: letters, digits, spaces and apostrophes.'))
+                : h('span', { key: 'nh', className: 'kb8-sub', 'data-kb': 'kaby-custom-name-rule' }, kt('Dans le menu, le chat et l’accueil. ' + NAME_MAX + ' caractères : lettres, chiffres, espaces, apostrophes.', 'Shown in the menu, the chat and the welcome. ' + NAME_MAX + ' characters: letters, digits, spaces, apostrophes.'))
             ]),
-            h('section', { key: 'pe', className: 'kb8-sp-card', 'data-kb': 'kaby-custom-persona' }, [
-              h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, [h('strong', { key: 't' }, kt('Persona et portrait', 'Persona and portrait')), h('span', { key: 's', className: 'kb8-sp-sub' }, kt('Décris son allure pour générer un portrait, ou importe ta propre image.', 'Describe how it looks to generate a portrait, or import your own image.'))])),
-              h('label', { key: 'll', className: 'kb8-sp-lbl', htmlFor: 'kbkc-look' }, kt('Persona', 'Persona')),
-              h('input', { key: 'li', id: 'kbkc-look', className: 'kbkc-in', type: 'text', maxLength: 300, value: lookDraft, 'data-kb': 'kaby-custom-look',
-                placeholder: kt('Décris son allure, par ex. une femme calme, la trentaine, cheveux courts, pull vert', 'Describe how it looks, e.g. a calm woman in her thirties, short dark hair, green sweater'),
+            idtCard('ap', [
+              h('div', { key: 'h' }, idtHead(kt('Apparence', 'Appearance'), kt('Un personnage, ou ta propre image.', 'A character, or your own image.'))),
+              h('div', { key: 'lk', className: 'kb8-idt-look' }, [
+                faceTile(64),
+                h('div', { key: 'c', className: 'kb8-idt-lookc' }, [
+                  h('div', { key: 's', className: 'kb8-wfe-seg', role: 'group' }, [
+                    h('button', { key: 'i', type: 'button', className: lookMode === 'icon' ? 'on' : '', 'aria-pressed': lookMode === 'icon' ? 'true' : 'false', onClick: () => setIdtMode('icon') }, kt('Icône', 'Icon')),
+                    h('button', { key: 'm', type: 'button', className: lookMode === 'image' ? 'on' : '', 'aria-pressed': lookMode === 'image' ? 'true' : 'false', 'data-kb': 'kaby-custom-tab-image', onClick: () => setIdtMode('image') }, kt('Image', 'Image'))
+                  ]),
+                  lookMode === 'icon'
+                    ? h('span', { key: 'n', className: 'kb8-sub' }, faceName(face === 'own' ? FACE_IDS[0] : face) + ' · ' + kt(FACE_IDS.length + ' personnages', FACE_IDS.length + ' characters'))
+                    : h('div', { key: 'im', className: 'kb8-look' }, [
+                      h('div', { key: 'ch', className: 'kb8-look-chips' }, [
+                        h('button', { key: 'u', type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-custom-import-image', 'aria-pressed': importing && importWhere === 'look' ? 'true' : 'false', onClick: () => openImport('look') }, [svg(h, ICON.up, 14), ' ' + kt('Importer une image', 'Import an image')]),
+                        kept !== null && face !== 'own' ? h('button', { key: 'k', type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-custom-face-pick', 'data-face': 'own', onClick: () => pickFace('own') }, kt('Utiliser mon image', 'Use my image')) : null,
+                        kept !== null ? h('button', { key: 'r', type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-custom-remove-image', onClick: removePortrait }, [svg(h, ICON.trash, 14), ' ' + kt('Retirer l’image', 'Remove image')]) : null
+                      ]),
+                      h('span', { key: 'hn', className: 'kb8-sub' }, kt('PNG, JPG ou WebP. Choisir un personnage ci-dessous remplace l’image.', 'PNG, JPG or WebP. Clicking a character below replaces the image.'))
+                    ])
+                ])
+              ]),
+              h('div', { key: 'pk', className: 'kb8-look', 'data-kb': 'kaby-custom-faces' }, h('div', { className: 'kb8-iconpick', role: 'group', 'aria-label': kt('Personnage', 'Character') }, FACE_IDS.map((id) => h('button', {
+                key: id, type: 'button', title: faceName(id), 'aria-label': faceName(id), className: 'kb8-iconbtn' + (face === id ? ' on' : ''), 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id)
+              }, faceMarkup(id) !== null ? h('span', { className: 'kbkc-pf-d', style: { width: 28, height: 28, display: 'block' }, dangerouslySetInnerHTML: { __html: faceMarkup(id) } }) : h('b', null, faceName(id).charAt(0)))))),
+              importPanel('look'),
+              importing && importWhere === 'look' && notice !== '' ? h('div', { key: 'n1', className: 'kbkc-err', role: 'alert' }, notice) : null
+            ]),
+            idtCard('pe', [
+              h('div', { key: 'h' }, idtHead(kt('Portrait', 'Portrait'), kt('Pour le menu et le chat : face à la caméra, la bouche fermée, l’air neutre.', 'For the menu and the chat: facing the camera, mouth closed, neutral look.'))),
+              h('div', { key: 'tl', className: 'kb8-look-chips' }, [
+                kept !== null ? h('button', { key: 'k', type: 'button', className: 'kb8-iconbtn' + (face === 'own' ? ' on' : ''), style: bigTile, title: kt('Mon image', 'Your image'), 'aria-label': kt('Mon image', 'Your image'), 'data-kb': 'kaby-custom-face-pick', 'data-face': 'own', 'aria-pressed': face === 'own' ? 'true' : 'false', onClick: () => pickFace('own') },
+                  h('img', { src: kept.url, alt: '', style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } })) : null,
+                h('button', { key: 'g', type: 'button', className: 'kb8-iconbtn', style: Object.assign({ opacity: gen.busy || lookDraft.trim() === '' ? 0.5 : 1 }, dashedTile), title: kept !== null ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait'), 'aria-label': kept !== null ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait'), 'data-kb': 'kaby-custom-generate', disabled: gen.busy || lookDraft.trim() === '', onClick: generate },
+                  gen.busy ? h('span', { className: 'kbkc-spin' }) : svg(h, ICON.spark, 20)),
+                h('button', { key: 'u', type: 'button', className: 'kb8-iconbtn', style: dashedTile, title: kt('Importer une image', 'Import an image'), 'aria-label': kt('Importer une image', 'Import an image'), 'data-kb': 'kaby-custom-import', 'aria-pressed': importing && importWhere === 'portrait' ? 'true' : 'false', onClick: () => openImport('portrait') }, svg(h, ICON.up, 20))
+              ]),
+              importPanel('portrait'),
+              h('label', { key: 'll', className: 'kb8-parent', htmlFor: 'kbkc-look' }, kt('Persona', 'Persona')),
+              h('input', { key: 'li', id: 'kbkc-look', className: 'kbkc-in', style: nameField, type: 'text', maxLength: 300, value: lookDraft, 'data-kb': 'kaby-custom-look',
+                placeholder: kt('Par ex. une femme calme, cheveux courts', 'E.g. a calm woman, short dark hair'),
                 onChange: (e) => { touched.current.look = true; setLookDraft(e.target.value) }, onBlur: saveLook, onKeyDown: (e) => { if (e.key === 'Enter') saveLook() } }),
-              h('div', { key: 'g', className: 'kbkc-row' }, [
-                h('button', { key: 'b', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-generate', disabled: gen.busy || lookDraft.trim() === '', onClick: generate }, [gen.busy ? h('span', { key: 'sp', className: 'kbkc-spin' }) : svg(h, ICON.spark), h('b', { key: 't' }, gen.busy ? kt('Génération…', 'Generating…') : (kept !== null ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait')))]),
-                h('span', { key: 'h', className: 'kb8-sp-sub' }, kt('avec le modèle d’image de tes Modèles', 'with the image model of your Models') + (gen.price !== null ? ' · ≈ $' + gen.price : ''))
-              ]),
+              h('span', { key: 'md', className: 'kb8-sub' }, (gen.busy ? kt('Génération…', 'Generating…') + ' ' : '') + kt('Génère le portrait avec le modèle d’image de tes Modèles', 'Generates the portrait with the image model of your Models') + (gen.price !== null ? ' · ≈ $' + gen.price : '')),
               gen.error !== '' ? h('div', { key: 'ge', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-gen-error' }, gen.error) : null,
-              h('div', { key: 'i', className: 'kbkc-row' }, [
-                h('button', { key: 'u', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-import', 'aria-pressed': importing ? 'true' : 'false', onClick: () => setImporting(!importing) }, kt('Importer une image', 'Import an image')),
-                kept !== null ? h('button', { key: 'r', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-remove-image', onClick: removePortrait }, kt('Retirer l’image', 'Remove image')) : null
-              ]),
-              importing ? h('div', { key: 'imp', className: 'kbkc-col' }, [
-                h('label', { key: 'c', className: 'kbkc-row' }, [h('input', { key: 'i', type: 'checkbox', 'data-kb': 'kaby-custom-consent', checked: consent, onChange: (e) => setConsent(e.target.checked) }), h('span', { key: 't' }, kt('J’ai le droit d’utiliser cette image. Ce n’est pas le visage d’une autre personne.', 'I have the right to use this image. It is not another person’s face.'))]),
-                h('input', { key: 'f', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'data-kb': 'kaby-custom-file', disabled: !consent, 'aria-label': kt('Choisir une image', 'Choose a picture'), onChange: (e) => importFile(e.target.files && e.target.files[0]) })
-              ]) : null,
-              notice !== '' ? h('div', { key: 'n', className: 'kbkc-err', role: 'alert' }, notice) : null,
-              h('div', { key: 'hint', className: 'kb8-sp-sub' }, kt('Ce visage paraît dans le menu et le chat. Le bot Telegram et WhatsApp garde sa photo : elle est la même pour tout le monde.', 'This face shows in the menu and the chat. The Telegram and WhatsApp bot keeps its photo: it is the same for everyone.'))
-            ])
+              notice !== '' && !(importing && importWhere === 'look') ? h('div', { key: 'n', className: 'kbkc-err', role: 'alert' }, notice) : null,
+              h('span', { key: 'hint', className: 'kb8-sub' }, kt('Ce visage paraît dans le menu et le chat. Le bot Telegram et WhatsApp garde sa photo : elle est la même pour tout le monde.', 'This face shows in the menu and the chat. The Telegram and WhatsApp bot keeps its photo: it is the same for everyone.'))
+            ], 'kaby-custom-persona')
           ]),
           h('div', { key: 's', className: 'kb8-idt-side', 'data-kb': 'kaby-custom-preview' }, [
             h('span', { key: 'c', className: 'kb8-idt-cap' }, kt('Aperçu en direct', 'Live preview')),
             h('span', { key: 'l1', className: 'kb8-idt-lab' }, kt('Menu', 'Menu')),
-            h('div', { key: 'r', className: 'kb8-idt-row' }, [faceAt(28), h('span', { key: 't', className: 'kb8-idt-rowt' }, h('strong', null, nameDraft.trim() !== '' ? nameDraft.trim() : 'Kaby'))]),
-            h('span', { key: 'l2', className: 'kb8-idt-lab' }, kt('Chat', 'Chat')),
+            h('div', { key: 'r', className: 'kb8-idt-row' }, [faceTile(32), h('span', { key: 't', className: 'kb8-idt-rowt' }, [h('strong', { key: 's' }, shownName), h('span', { key: 'd' }, kt('Ton assistant', 'Your assistant'))])]),
+            h('span', { key: 'l2', className: 'kb8-idt-lab' }, kt('En-tête de conversation', 'Conversation header')),
             h('div', { key: 'cv', className: 'kb8-idt-conv' }, [
-              h('div', { key: 'h', className: 'kb8-idt-convh' }, [faceAt(28), h('strong', { key: 't' }, nameDraft.trim() !== '' ? nameDraft.trim() : 'Kaby')]),
+              h('div', { key: 'h', className: 'kb8-idt-convh' }, [faceTile(28), h('strong', { key: 't' }, shownName)]),
               h('div', { key: 'b', className: 'kb8-idt-bub' }, kt('Bonjour ! Comment puis-je t’aider ?', 'Hello! How can I help?'))
             ])
           ])
