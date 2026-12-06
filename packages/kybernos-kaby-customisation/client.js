@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     const FACE_IDS = ['kaby', 'pebble', 'spark', 'night', 'sprout', 'scholar']
     const TAB_IDS = ['identity', 'voice', 'face', 'work', 'permissions']
     // The parts the Kaby sheet of AI Agent Teams draws one at a time (« work » is two there: where it works, and its wake-ups).
-    const EMBED_SECTIONS = ['identity', 'voice', 'face', 'where', 'wake', 'permissions']
+    const EMBED_SECTIONS = ['identity', 'voice', 'face', 'where', 'wake', 'permissions', 'reset']
 
     const lang = () => {
       try {
@@ -489,7 +489,64 @@ const readWake = async () => {
       '@media (max-width:560px){.kbkc-tabs{gap:0}.kbkc-tab{padding:0 6px;font-size:12.5px}}',
       // Video calls do not work on a phone: the section is not offered at phone width, nor in the phone app (the rank beats the list presentation's).
       '@media (max-width:700px),(max-height:500px) and (pointer:coarse){:is(html,#kb-kc) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}}',
-      ':is(html.kb-app,#kb-kc.kb-app) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}'
+      ':is(html.kb-app,#kb-kc.kb-app) .kbkc-page > .kbkc-tabs > .kbkc-tab.kbkc-tab[data-tab="face"]{display:none!important}',
+      // ── Embedded in Kaby's sheet of AI Agent Teams: the cards, fields and buttons wear the sheet's own look (the `kb8-sp-*` and `kb8-idt-*` pieces of kybernos-plugin); this only fills what those pieces do not hold ──
+      '.kbkc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
+      '.kbkc-embed{padding:0}',
+      '.kbkc-embed .kbkc-page{max-width:none;gap:14px}',
+      '.kbkc-stack{display:flex;flex-direction:column;gap:14px;min-width:0}',
+      '.kbkc-embed .kbkc-card{border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;padding:14px 16px;gap:12px}',
+      '.kbkc-embed .kbkc-cap{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary,#222)}',
+      '.kbkc-embed .kbkc-in{height:36px;border-radius:10px;border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25));background:var(--dsw-alias-bg-layer-1,transparent);font-size:13px}',
+      '.kbkc-embed .kbkc-btn{border-radius:999px;border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25));height:34px;font-size:13px}',
+      '.kbkc-embed .kbkc-btn.sm{height:30px}',
+      '.kbkc-embed .kbkc-notice{border-radius:12px;font-size:12.5px}',
+      '.kbkc-embed .kbkc-prov{border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;padding:14px 16px}',
+      '.kbkc-embed .kbkc-provbtn[aria-current="true"]{border-color:var(--dsw-alias-border-l1,rgba(127,127,127,.25))}',
+      '.kbkc-embed .kbkc-faces{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}',
+      '.kbkc-embed .kbkc-facebtn{border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;background:none;padding:12px 4px 10px;min-height:88px}',
+      '.kbkc-embed .kbkc-facebtn:hover:not([aria-pressed="true"]){background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
+      '.kbkc-embed .kbkc-facebtn[aria-pressed="true"]{border:2px solid var(--dsw-alias-label-primary,#222);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
+      '.kbkc-embed .kbkc-facepic{width:48px;height:48px}',
+      '.kbkc-pf{display:inline-flex;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:8px}',
+      '.kbkc-pf-d,.kbkc-pf-d>svg{display:block;width:100%;height:100%}',
+      '.kbkc-pf>img{width:100%;height:100%;object-fit:cover;border-radius:50%}',
+      '.kbkc-pf>b{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}',
+      '.kbkc-vt{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:10px;padding:8px 10px}',
+      '.kbkc-vt.on{border:2px solid var(--dsw-alias-label-primary,#222);padding:7px 9px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
+      '.kbkc-vt-app{padding:10px 12px}',
+      '.kbkc-vt-play{flex:none;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.3));background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}',
+      '.kbkc-vt-play[disabled]{opacity:.5;cursor:not-allowed}',
+      '.kbkc-vt-off{cursor:default;color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-vt-pick{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}',
+      '.kbkc-vt-pick b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}',
+      '.kbkc-vt-pick span{font-size:12px;color:var(--dsw-alias-label-secondary,#666);overflow-wrap:anywhere}',
+      '.kbkc-vt-pick:focus-visible,.kbkc-vt-play:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:2px}',
+      '.kbkc-vt-ok{flex:none;margin-left:auto;display:inline-flex;color:var(--dsw-alias-label-primary,#222)}',
+      '.kbkc-vfilter{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+      '.kbkc-vsearch{flex:1 1 220px;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-vsearch:focus-within{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:1px}',
+      '.kbkc-vsearch-in{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary,#222)}',
+      '.kbkc-spin-s{width:12px;height:12px;border-width:2px}',
+      '.kbkc-seg>button{cursor:pointer}.kbkc-seg>button[disabled]{cursor:not-allowed;opacity:.5}',
+      '.kbkc-seg>button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:1px}',
+      '.kbkc-seg-custom{padding:5px 10px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-esw{cursor:pointer;opacity:1}.kbkc-esw[disabled]{cursor:not-allowed;opacity:.45}',
+      '.kbkc-esw:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:2px}',
+      '.kbkc-frow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+      '.kbkc-elines{display:flex;flex-direction:column;gap:14px}',
+      '.kbkc-elines .kbkc-mrow{padding:0}.kbkc-elines .kbkc-mrow+.kbkc-mrow{border-top:0}',
+      '.kbkc-eask ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
+      '.kbkc-efoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+      '.kbkc-wrow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}',
+      '.kbkc-wrow+.kbkc-wrow{border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25))}',
+      '.kbkc-wrow:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1))}',
+      '.kbkc-wrow:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:-2px}',
+      '.kbkc-radio{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.5));display:inline-flex;align-items:center;justify-content:center}',
+      '.kbkc-radio.on{background:var(--dsw-alias-label-primary,#222);border-color:var(--dsw-alias-label-primary,#222);color:var(--dsw-alias-bg-layer-1,#fff)}',
+      '.kb8-sp-card.kbkc-erow,.kbkc-erow{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}',
+      '@media (max-width:760px){.kbkc-vgrid{grid-template-columns:minmax(0,1fr)}}'
     ].join('\n')
 
     // ── icons (inline, current colour) ─────────────────────────────────────────────────────────────────────────────────
@@ -502,7 +559,11 @@ const readWake = async () => {
       plus: 'M12 5v14M5 12h14',
       check: 'M5 13l4 4L19 7',
       up: 'M12 16V4M7 9l5-5 5 5M4 20h16',
-      lock: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3'
+      lock: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3',
+      monitor: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4',
+      cloud: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z',
+      search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+      reset: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'
     }
 
     // ── the two cards that are about what Kaby does, not how it looks ──────────────────────────────────────────────────────
@@ -512,7 +573,7 @@ const readWake = async () => {
       const nameNow = () => (store.profile !== null ? store.profile.name : 'Kaby')
 
       /** « Where Kaby works »: the pick of the « Kaby Connect » page, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
-      const WhereCard = () => {
+      const WhereCard = (props) => {
         const [here, setHere] = useState(readWhere)
         useEffect(() => {
           let live = true
@@ -537,6 +598,22 @@ const readWake = async () => {
         const chip = whereChip(here)
         const pick = (value) => { const k = kyberSeam(); if (k !== null && typeof k.pickWhere === 'function') { try { k.pickWhere(value) } catch (e) { /* the screen shows what it kept */ } } }
         const options = [h('option', { key: 'local', value: 'local' }, kt('Cet ordinateur', 'This computer'))].concat(here.computers.map((c) => h('option', { key: c.id, value: c.id }, c.name + ' (cloud)')))
+        // Embedded in Kaby's sheet: one row per place (this computer, then each cloud computer), the one picked ticked, as the mockup draws it.
+        if (props !== undefined && props !== null && props.embed === true) {
+          const places = [{ id: 'local', icon: ICON.monitor, title: kt('Cet ordinateur', 'This computer'), sub: kt('Garde Kybernos ouvert. Aucune heure de cloud computer consommée.', 'Keep Kybernos open. No cloud hour used.'), chip: here.local ? chip : null }]
+            .concat(here.computers.map((c) => ({ id: c.id, icon: ICON.cloud, title: c.name + ' · cloud', sub: kt('Il se réveille quand il a du travail. Ses heures d’exécution comptent dans ton offre du mois.', 'It wakes when it has work. Its run hours count in your plan for the month.'), chip: !here.local && here.picked === c.id ? chip : null })))
+          return h('section', { className: 'kb8-sp-card', 'data-kb': 'kaby-custom-where', 'aria-labelledby': 'kbkc-where-title' }, [
+            h('span', { key: 'c', id: 'kbkc-where-title', className: 'kbkc-sr' }, ktn('Où {name} travaille', 'Where {name} works')),
+            h('div', { key: 'l', className: 'kb8-sp-list', role: 'radiogroup', 'aria-labelledby': 'kbkc-where-title' }, places.map((r) => h('button', { key: r.id, type: 'button', role: 'radio', 'aria-checked': here.picked === r.id ? 'true' : 'false', className: 'kbkc-wrow' + (here.picked === r.id ? ' on' : ''), 'data-kb': 'kaby-custom-where-row', 'data-where': r.id, onClick: () => pick(r.id) }, [
+              h('span', { key: 'i', className: 'kb8-sp-ic' }, svg(h, r.icon, 16)),
+              h('span', { key: 't', className: 'kb8-sp-tx' }, [h('strong', { key: 'a' }, r.title), h('span', { key: 'b', className: 'kb8-sp-sub' }, r.sub)]),
+              r.chip !== null ? h('span', { key: 's', className: 'kbkc-chip ' + r.chip.cls, 'data-kb': 'kaby-custom-where-chip' }, r.chip.text) : null,
+              h('span', { key: 'r', className: 'kbkc-radio' + (here.picked === r.id ? ' on' : ''), 'aria-hidden': 'true' }, here.picked === r.id ? svg(h, ICON.check, 12) : null)
+            ]))),
+            here.local ? null : h('div', { key: 'w', className: 'kbkc-notice w', 'data-kb': 'kaby-custom-where-cloud-note' }, ktn('Les autorisations valent pour le chat de {name} sur cet ordinateur. Sur son cloud computer, {name} demande comme avant.', 'The permissions hold for {name}’s chat on this computer. On its cloud computer, {name} asks as before.')),
+            h('div', { key: 'same', className: 'kb8-sp-fine', 'data-kb': 'kaby-custom-where-help' }, kt('C’est le même réglage que dans Réglages › Kaby Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kaby Connect: changing one changes the other.'))
+          ])
+        }
         return h('section', { className: 'kbkc-card', 'data-kb': 'kaby-custom-where', 'aria-labelledby': 'kbkc-where-title' }, [
           h('div', { key: 'hd', className: 'kbkc-head' }, [
             h('div', { key: 'c', id: 'kbkc-where-title', className: 'kbkc-cap' }, ktn('Où {name} travaille', 'Where {name} works')),
@@ -556,7 +633,7 @@ const readWake = async () => {
       WhereCard.displayName = 'KabyWhereCard'
 
       /** « Permissions »: what Kaby does in its chat without asking. The rules, the signature and the daily counts are the host's (kybernos-cloud); this card asks them to be written and shows what they say. */
-      const MandateCard = () => {
+      const MandateCard = (props) => {
         const [view, setView] = useState(store.mandate)
         const [down, setDown] = useState(false)
         const [draft, setDraft] = useState(null)
@@ -611,7 +688,7 @@ const readWake = async () => {
           const id = 'kbkc-limit-' + key
           const n = used[key] || 0
           return h('div', { key: key, className: 'kbkc-mrow', 'data-kb': 'kaby-custom-mandate-' + key }, [
-            h('button', { key: 's', type: 'button', role: 'switch', className: 'kbkc-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': ariaLabel, 'data-kb': 'kaby-custom-mandate-switch', 'data-class': key, disabled: locked, onClick: () => edit({ [key]: !on }) }, h('span', { className: 'kbkc-knob' })),
+            h('button', { key: 's', type: 'button', role: 'switch', className: (props !== undefined && props !== null && props.embed === true ? 'kb8-sp-sw kbkc-esw' : 'kbkc-sw') + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': ariaLabel, 'data-kb': 'kaby-custom-mandate-switch', 'data-class': key, disabled: locked, onClick: () => edit({ [key]: !on }) }, props !== undefined && props !== null && props.embed === true ? null : h('span', { className: 'kbkc-knob' })),
             h('div', { key: 't', className: 'kbkc-mtext' }, [
               h('div', { key: 'a', className: 'kbkc-mtitle' }, title),
               h('div', { key: 'b', className: 'kbkc-help' }, help),
@@ -625,58 +702,81 @@ const readWake = async () => {
           ])
         }
         const signLabel = chip.code === 'resign' ? kt('Signer de nouveau', 'Sign again') : (view.signedAt !== null ? kt('Signer les modifications', 'Sign the changes') : kt('Signer l’autorisation', 'Sign the permission'))
+        const E = props !== undefined && props !== null && props.embed === true
+        const noteEl = chip.code === 'resign' ? h('div', { key: 'n', className: 'kbkc-notice e', role: 'alert', 'data-kb': 'kaby-custom-mandate-note' }, kt('L’autorisation ne vaut plus : le fichier a été modifié autrement que par cette page, ou la clé de cet ordinateur a changé. Rien n’est autorisé tant que tu n’as pas signé de nouveau.', 'The permission no longer holds: the file was changed other than by this page, or this computer’s key changed. Nothing is allowed until you sign again.'))
+          : chip.code === 'cannot_sign' ? h('div', { key: 'n', className: 'kbkc-notice w', role: 'alert', 'data-kb': 'kaby-custom-mandate-note' }, kt('Kybernos ne trouve pas la clé de cette machine : l’autorisation ne peut pas être signée, donc rien n’est autorisé. Les boutons de la carte sont grisés.', 'Kybernos cannot find this machine’s key: the permission cannot be signed, so nothing is allowed. The card’s controls are off.'))
+            : chip.code === 'paused' ? h('div', { key: 'n', className: 'kbkc-help', 'data-kb': 'kaby-custom-mandate-note' }, kt('Rien ne passe sans ta réponse. Les réglages et le compte du jour sont gardés.', 'Nothing goes through without your answer. The settings and today’s count are kept.'))
+              : null
+        const chipEl = h('span', { key: 's', className: 'kbkc-chip ' + chip.cls, 'data-kb': 'kaby-custom-mandate-chip', 'data-state': chip.code }, chip.text)
+        const linesEl = h('div', { key: 'lines', className: E ? 'kbkc-elines' : 'kbkc-lines' }, [
+          line('memory', kt('Mémoire', 'Memory'), kt('Écrire sa mémoire et ses leçons, sur cet ordinateur.', 'Write its memory and its lessons, on this computer.'), kt('par jour', 'a day'), kt('Mémoire : autoriser sans demander', 'Memory: allow without asking')),
+          line('computer', kt('Son cloud computer', 'Its cloud computer'), kt('Le commander depuis cet ordinateur : le démarrer, l’arrêter, y écrire, y exécuter.', 'Command it from this computer: start it, stop it, write to it, run things on it.'), kt('actions par jour', 'actions a day'), kt('Son cloud computer : autoriser sans demander', 'Its cloud computer: allow without asking'))
+        ])
+        const askEl = h('div', { key: 'ask', className: E ? 'kbkc-eask' : 'kbkc-ask', 'data-kb': 'kaby-custom-mandate-asked' }, [
+          E ? null : svg(h, ICON.lock, 16),
+          h('div', { key: 'x' }, [
+            h('div', { key: 't', className: 'kbkc-cap' }, kt('Te revient toujours en question, quelle que soit l’autorisation', 'Always asked of you, whatever the permission')),
+            h('ul', { key: 'u' }, [
+              h('li', { key: '1' }, kt('Une application connectée : envoyer un message, publier, payer', 'A connected app: send a message, publish, pay')),
+              h('li', { key: '2' }, kt('Redémarrer Kybernos', 'Restart Kybernos')),
+              h('li', { key: '3' }, kt('Tout ce qui dépasse une limite du jour', 'Anything over a daily limit'))
+            ])
+          ])
+        ])
+        const costEl = h('div', { key: 'cost', className: 'kbkc-help' }, kt('Les limites comptent des actions, pas des euros : rien sur cet ordinateur ne mesure le coût d’un appel. Le compte repart à zéro chaque jour.', 'The limits count actions, not euros: nothing on this computer measures what a call costs. The count starts again each day.'))
+        const errEl = problem !== '' ? h('div', { key: 'e', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-mandate-error' }, problem) : null
+        const footEl = h('div', { key: 'foot', className: E ? 'kbkc-efoot' : 'kbkc-foot' }, [
+          h('button', { key: 'g', type: 'button', className: 'kbkc-btn pri', 'data-kb': 'kaby-custom-mandate-sign', disabled: locked || !dirty, onClick: sign }, signLabel),
+          h('button', { key: 'p', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-mandate-pause', disabled: locked || view.signedAt === null, onClick: pause }, view.paused === true ? kt('Reprendre', 'Resume') : kt('Mettre en pause', 'Pause')),
+          h('span', { key: 's', style: { flex: '1 1 auto' } }),
+          h('button', { key: 'j', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-mandate-log-toggle', 'aria-expanded': logOpen ? 'true' : 'false', onClick: toggleLog }, kt('Journal des actions', 'Action log'))
+        ])
+        const logEl = logOpen ? h('div', { key: 'log', className: 'kbkc-step', 'data-kb': 'kaby-custom-mandate-log' }, [
+          h('div', { key: 't', className: 'kbkc-lab' }, kt('Aujourd’hui, ce qui est passé sans question', 'Today, what ran without a question')),
+          log === null ? h('div', { key: 'w', className: 'kbkc-help' }, kt('Lecture…', 'Reading…'))
+            : log.length === 0 ? h('div', { key: 'z', className: 'kbkc-help', 'data-kb': 'kaby-custom-mandate-log-empty' }, kt('Rien n’est passé sans question aujourd’hui.', 'Nothing ran without a question today.'))
+              : log.map((e, i) => h('div', { key: i, className: 'kbkc-logrow', 'data-kb': 'kaby-custom-mandate-log-row' }, [
+                h('span', { key: 'a', className: 'kbkc-help', style: { minWidth: 44 } }, timeOf(e.at)),
+                h('b', { key: 'b', style: { minWidth: 110 } }, e.klass === 'computer' ? kt('Cloud computer', 'Cloud computer') : kt('Mémoire', 'Memory')),
+                h('span', { key: 'c', className: 'kbkc-help' }, e.tool)
+              ]))
+        ]) : null
+        const leadEl = h('div', { key: 'lead', className: 'kbkc-help' }, fill(kt('Ce que {name} fait sans te demander dans son chat sur cet ordinateur, tant que tu ne l’as pas mis en pause. Tout le reste, et tout ce qui dépasse une limite du jour, te revient en question comme avant.', 'What {name} does without asking, in its chat on this computer, until you pause it. Everything else, and anything over a daily limit, is asked of you as before.'), { name: name }))
+        // Embedded in Kaby's sheet: the three cards of the mockup (the starting point and the two lines, what is always asked, the state and its actions).
+        if (E) {
+          const presetEl = h('div', { key: 'pr', className: 'kbkc-frow' }, [
+            h('span', { key: 'l', className: 'kbkc-lab' }, kt('Point de départ', 'Starting point')),
+            h('div', { key: 'r', className: 'kb8-sp-seg kbkc-seg', role: 'group' }, PRESET_ORDER.map((p) => h('button', { key: p, type: 'button', className: preset === p ? 'on' : '', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
+              .concat(preset === 'custom' ? [h('span', { key: 'custom', className: 'kbkc-seg-custom', 'data-kb': 'kaby-custom-mandate-custom' }, kt('Personnalisé', 'Custom'))] : []))
+          ])
+          return h('div', { className: 'kbkc-stack', 'data-kb': 'kaby-custom-mandate' }, [
+            h('section', { key: 'a', className: 'kb8-sp-card', 'aria-labelledby': 'kbkc-mandate-title' }, [h('span', { key: 'c', id: 'kbkc-mandate-title', className: 'kbkc-sr' }, kt('Autorisations', 'Permissions')), leadEl, noteEl, presetEl, linesEl]),
+            h('section', { key: 'b', className: 'kb8-sp-card' }, [askEl]),
+            h('section', { key: 'c', className: 'kb8-sp-card kbkc-estate' }, [h('div', { key: 'r', className: 'kbkc-row' }, [chipEl, costEl]), errEl, footEl, logEl])
+          ])
+        }
         return h('section', { className: 'kbkc-card', 'data-kb': 'kaby-custom-mandate', 'aria-labelledby': 'kbkc-mandate-title' }, [
-          h('div', { key: 'hd', className: 'kbkc-head' }, [cap, h('span', { key: 's', className: 'kbkc-chip ' + chip.cls, 'data-kb': 'kaby-custom-mandate-chip', 'data-state': chip.code }, chip.text)]),
-          h('div', { key: 'lead', className: 'kbkc-help' }, fill(kt('Ce que {name} fait sans te demander dans son chat sur cet ordinateur, tant que tu ne l’as pas mis en pause. Tout le reste, et tout ce qui dépasse une limite du jour, te revient en question comme avant.', 'What {name} does without asking, in its chat on this computer, until you pause it. Everything else, and anything over a daily limit, is asked of you as before.'), { name: name })),
-          chip.code === 'resign' ? h('div', { key: 'n', className: 'kbkc-notice e', role: 'alert', 'data-kb': 'kaby-custom-mandate-note' }, kt('L’autorisation ne vaut plus : le fichier a été modifié autrement que par cette page, ou la clé de cet ordinateur a changé. Rien n’est autorisé tant que tu n’as pas signé de nouveau.', 'The permission no longer holds: the file was changed other than by this page, or this computer’s key changed. Nothing is allowed until you sign again.'))
-            : chip.code === 'cannot_sign' ? h('div', { key: 'n', className: 'kbkc-notice w', role: 'alert', 'data-kb': 'kaby-custom-mandate-note' }, kt('Kybernos ne trouve pas la clé de cette machine : l’autorisation ne peut pas être signée, donc rien n’est autorisé. Les boutons de la carte sont grisés.', 'Kybernos cannot find this machine’s key: the permission cannot be signed, so nothing is allowed. The card’s controls are off.'))
-              : chip.code === 'paused' ? h('div', { key: 'n', className: 'kbkc-help', 'data-kb': 'kaby-custom-mandate-note' }, kt('Rien ne passe sans ta réponse. Les réglages et le compte du jour sont gardés.', 'Nothing goes through without your answer. The settings and today’s count are kept.'))
-                : null,
+          h('div', { key: 'hd', className: 'kbkc-head' }, [cap, chipEl]),
+          leadEl,
+          noteEl,
           h('div', { key: 'pr', className: 'kbkc-col' }, [
             h('div', { key: 'l', className: 'kbkc-lab' }, kt('Point de départ', 'Starting point')),
             h('div', { key: 'r', className: 'kbkc-row', style: { gap: 8 } }, PRESET_ORDER.map((p) => h('button', { key: p, type: 'button', className: 'kbkc-vp', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
               .concat(preset === 'custom' ? [h('span', { key: 'custom', className: 'kbkc-vp custom', 'data-kb': 'kaby-custom-mandate-custom' }, kt('Personnalisé', 'Custom'))] : []))
           ]),
-          h('div', { key: 'lines', className: 'kbkc-lines' }, [
-            line('memory', kt('Mémoire', 'Memory'), kt('Écrire sa mémoire et ses leçons, sur cet ordinateur.', 'Write its memory and its lessons, on this computer.'), kt('par jour', 'a day'), kt('Mémoire : autoriser sans demander', 'Memory: allow without asking')),
-            line('computer', kt('Son cloud computer', 'Its cloud computer'), kt('Le commander depuis cet ordinateur : le démarrer, l’arrêter, y écrire, y exécuter.', 'Command it from this computer: start it, stop it, write to it, run things on it.'), kt('actions par jour', 'actions a day'), kt('Son cloud computer : autoriser sans demander', 'Its cloud computer: allow without asking'))
-          ]),
-          h('div', { key: 'ask', className: 'kbkc-ask', 'data-kb': 'kaby-custom-mandate-asked' }, [
-            svg(h, ICON.lock, 16),
-            h('div', { key: 'x' }, [
-              h('div', { key: 't', className: 'kbkc-cap' }, kt('Te revient toujours en question, quelle que soit l’autorisation', 'Always asked of you, whatever the permission')),
-              h('ul', { key: 'u' }, [
-                h('li', { key: '1' }, kt('Une application connectée : envoyer un message, publier, payer', 'A connected app: send a message, publish, pay')),
-                h('li', { key: '2' }, kt('Redémarrer Kybernos', 'Restart Kybernos')),
-                h('li', { key: '3' }, kt('Tout ce qui dépasse une limite du jour', 'Anything over a daily limit'))
-              ])
-            ])
-          ]),
-          h('div', { key: 'cost', className: 'kbkc-help' }, kt('Les limites comptent des actions, pas des euros : rien sur cet ordinateur ne mesure le coût d’un appel. Le compte repart à zéro chaque jour.', 'The limits count actions, not euros: nothing on this computer measures what a call costs. The count starts again each day.')),
-          problem !== '' ? h('div', { key: 'e', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-mandate-error' }, problem) : null,
-          h('div', { key: 'foot', className: 'kbkc-foot' }, [
-            h('button', { key: 'g', type: 'button', className: 'kbkc-btn pri', 'data-kb': 'kaby-custom-mandate-sign', disabled: locked || !dirty, onClick: sign }, signLabel),
-            h('button', { key: 'p', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-mandate-pause', disabled: locked || view.signedAt === null, onClick: pause }, view.paused === true ? kt('Reprendre', 'Resume') : kt('Mettre en pause', 'Pause')),
-            h('span', { key: 's', style: { flex: '1 1 auto' } }),
-            h('button', { key: 'j', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-mandate-log-toggle', 'aria-expanded': logOpen ? 'true' : 'false', onClick: toggleLog }, kt('Journal des actions', 'Action log'))
-          ]),
-          logOpen ? h('div', { key: 'log', className: 'kbkc-step', 'data-kb': 'kaby-custom-mandate-log' }, [
-            h('div', { key: 't', className: 'kbkc-lab' }, kt('Aujourd’hui, ce qui est passé sans question', 'Today, what ran without a question')),
-            log === null ? h('div', { key: 'w', className: 'kbkc-help' }, kt('Lecture…', 'Reading…'))
-              : log.length === 0 ? h('div', { key: 'z', className: 'kbkc-help', 'data-kb': 'kaby-custom-mandate-log-empty' }, kt('Rien n’est passé sans question aujourd’hui.', 'Nothing ran without a question today.'))
-                : log.map((e, i) => h('div', { key: i, className: 'kbkc-logrow', 'data-kb': 'kaby-custom-mandate-log-row' }, [
-                  h('span', { key: 'a', className: 'kbkc-help', style: { minWidth: 44 } }, timeOf(e.at)),
-                  h('b', { key: 'b', style: { minWidth: 110 } }, e.klass === 'computer' ? kt('Cloud computer', 'Cloud computer') : kt('Mémoire', 'Memory')),
-                  h('span', { key: 'c', className: 'kbkc-help' }, e.tool)
-                ]))
-          ]) : null
+          linesEl,
+          askEl,
+          costEl,
+          errEl,
+          footEl,
+          logEl
         ])
       }
       MandateCard.displayName = 'KabyMandateCard'
 
       /** « Wake-ups »: Kaby wakes by itself through an ordinary automation. The card finds it (the one whose runs land in Kaby's chat), makes it when there is none, opens it, wakes it now and stops it.
        *  The rhythm, the time limit, « when I write in its chat » and the approval are the Automations page's; nothing here is signed or kept. */
-      const WakeCard = () => {
+      const WakeCard = (props) => {
         const [state, setState] = useState(store.wake)
         const [down, setDown] = useState(false)
         const [busy, setBusy] = useState(false)
@@ -806,6 +906,11 @@ const readWake = async () => {
         const [cv, setCv] = useState(null)
         const patchCv = (patch) => setCv((c) => (c === null ? c : Object.assign({}, c, patch)))
         const [faceView, setFaceView] = useState('none')
+        const [voiceQ, setVoiceQ] = useState('')
+        const [voiceLang, setVoiceLang] = useState('')
+        const [resetAsk, setResetAsk] = useState(false)
+        const [resetBusy, setResetBusy] = useState(false)
+        const [resetNote, setResetNote] = useState('')
         const [tab, setTab] = useState(TAB_IDS[0])
         const touched = useRef({ name: false, look: false })
         const rec = useRef(null)
@@ -1060,6 +1165,142 @@ const readWake = async () => {
           ])
         ])
 
+        // ── The parts as Kaby's sheet of AI Agent Teams draws them (mockup v7): the same cards as a spokesperson's or a team's page. Every control, handler and `data-kb` hook is the page's own. ──
+        const faceAt = (size) => h('span', { className: 'kbkc-pf', style: { width: size, height: size }, 'aria-hidden': 'true' },
+          hasPortrait ? h('img', { src: profile.portrait.url, alt: '' })
+            : (faceMarkup(face) !== null ? h('span', { className: 'kbkc-pf-d', dangerouslySetInnerHTML: { __html: faceMarkup(face) } }) : h('b', null, (name.trim().charAt(0) || 'K').toUpperCase())))
+        const card = (key, title, sub, kids, hook) => h('section', { key: key, className: 'kb8-sp-card', 'data-kb': hook || undefined }, [
+          h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, [h('strong', { key: 't' }, title), sub ? h('span', { key: 's', className: 'kb8-sp-sub' }, sub) : null])),
+          kids
+        ])
+        const eIdentity = h('div', { className: 'kb8-idt', 'data-kb': 'kaby-custom-identity' }, [
+          h('div', { key: 'm', className: 'kb8-idt-main' }, [
+            h('section', { key: 'ch', className: 'kb8-sp-card' }, [
+              h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', { id: 'kbkc-faces-lab' }, kt('Personnage', 'Character')))),
+              h('div', { key: 'g', className: 'kbkc-faces', role: 'group', 'aria-labelledby': 'kbkc-faces-lab', 'data-kb': 'kaby-custom-faces' }, FACE_IDS.concat(['own']).map((id) => {
+                const markup = id === 'own' ? null : faceMarkup(id)
+                const art = id === 'own' ? (kept !== null ? h('img', { src: kept.url, alt: '' }) : svg(h, ICON.plus, 22))
+                  : (markup !== null ? h('span', { dangerouslySetInnerHTML: { __html: markup } }) : h('span', null, faceName(id).charAt(0)))
+                return h('button', { key: id, type: 'button', className: 'kbkc-facebtn', 'data-kb': 'kaby-custom-face-pick', 'data-face': id, 'aria-pressed': face === id ? 'true' : 'false', onClick: () => pickFace(id) }, [
+                  h('span', { key: 'p', className: 'kbkc-facepic', 'aria-hidden': 'true' }, art), h('span', { key: 'n', className: 'kbkc-facename' }, faceName(id))])
+              }))
+            ]),
+            h('section', { key: 'nm', className: 'kb8-sp-card' }, [
+              h('label', { key: 'nl', className: 'kb8-sp-lbl', htmlFor: 'kbkc-name' }, kt('Nom', 'Name')),
+              h('input', { key: 'ni', id: 'kbkc-name', className: 'kbkc-in' + (nameCode !== '' ? ' bad' : ''), type: 'text', maxLength: 40, value: nameDraft, 'data-kb': 'kaby-custom-name', 'aria-invalid': nameCode !== '' ? 'true' : 'false',
+                onChange: (e) => { touched.current.name = true; setNameDraft(e.target.value) }, onBlur: () => { if (nameDraft.trim() !== profile.name) saveName(nameDraft); else touched.current.name = false },
+                onKeyDown: (e) => { if (e.key === 'Enter' && nameDraft.trim() !== profile.name) saveName(nameDraft) } }),
+              nameCode !== '' ? h('div', { key: 'ne', className: 'kbkc-err', role: 'alert' }, nameText(nameCode))
+                : h('div', { key: 'nh', className: 'kb8-sp-sub' }, [...nameDraft.trim()].length + ' / ' + NAME_MAX + ' · ' + kt('Dans le menu, le chat et l’accueil.', 'Shown in the menu, the chat and the welcome.'))
+            ]),
+            h('section', { key: 'pe', className: 'kb8-sp-card', 'data-kb': 'kaby-custom-persona' }, [
+              h('div', { key: 'h', className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, [h('strong', { key: 't' }, kt('Persona et portrait', 'Persona and portrait')), h('span', { key: 's', className: 'kb8-sp-sub' }, kt('Décris son allure pour générer un portrait, ou importe ta propre image.', 'Describe how it looks to generate a portrait, or import your own image.'))])),
+              h('label', { key: 'll', className: 'kb8-sp-lbl', htmlFor: 'kbkc-look' }, kt('Persona', 'Persona')),
+              h('input', { key: 'li', id: 'kbkc-look', className: 'kbkc-in', type: 'text', maxLength: 300, value: lookDraft, 'data-kb': 'kaby-custom-look',
+                placeholder: kt('Décris son allure, par ex. une femme calme, la trentaine, cheveux courts, pull vert', 'Describe how it looks, e.g. a calm woman in her thirties, short dark hair, green sweater'),
+                onChange: (e) => { touched.current.look = true; setLookDraft(e.target.value) }, onBlur: saveLook, onKeyDown: (e) => { if (e.key === 'Enter') saveLook() } }),
+              h('div', { key: 'g', className: 'kbkc-row' }, [
+                h('button', { key: 'b', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-generate', disabled: gen.busy || lookDraft.trim() === '', onClick: generate }, [gen.busy ? h('span', { key: 'sp', className: 'kbkc-spin' }) : svg(h, ICON.spark), h('b', { key: 't' }, gen.busy ? kt('Génération…', 'Generating…') : (kept !== null ? kt('Régénérer le portrait', 'Regenerate portrait') : kt('Générer un portrait', 'Generate portrait')))]),
+                h('span', { key: 'h', className: 'kb8-sp-sub' }, kt('avec le modèle d’image de tes Modèles', 'with the image model of your Models') + (gen.price !== null ? ' · ≈ $' + gen.price : ''))
+              ]),
+              gen.error !== '' ? h('div', { key: 'ge', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-gen-error' }, gen.error) : null,
+              h('div', { key: 'i', className: 'kbkc-row' }, [
+                h('button', { key: 'u', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-import', 'aria-pressed': importing ? 'true' : 'false', onClick: () => setImporting(!importing) }, kt('Importer une image', 'Import an image')),
+                kept !== null ? h('button', { key: 'r', type: 'button', className: 'kbkc-btn sm', 'data-kb': 'kaby-custom-remove-image', onClick: removePortrait }, kt('Retirer l’image', 'Remove image')) : null
+              ]),
+              importing ? h('div', { key: 'imp', className: 'kbkc-col' }, [
+                h('label', { key: 'c', className: 'kbkc-row' }, [h('input', { key: 'i', type: 'checkbox', 'data-kb': 'kaby-custom-consent', checked: consent, onChange: (e) => setConsent(e.target.checked) }), h('span', { key: 't' }, kt('J’ai le droit d’utiliser cette image. Ce n’est pas le visage d’une autre personne.', 'I have the right to use this image. It is not another person’s face.'))]),
+                h('input', { key: 'f', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'data-kb': 'kaby-custom-file', disabled: !consent, 'aria-label': kt('Choisir une image', 'Choose a picture'), onChange: (e) => importFile(e.target.files && e.target.files[0]) })
+              ]) : null,
+              notice !== '' ? h('div', { key: 'n', className: 'kbkc-err', role: 'alert' }, notice) : null,
+              h('div', { key: 'hint', className: 'kb8-sp-sub' }, kt('Ce visage paraît dans le menu et le chat. Le bot Telegram et WhatsApp garde sa photo : elle est la même pour tout le monde.', 'This face shows in the menu and the chat. The Telegram and WhatsApp bot keeps its photo: it is the same for everyone.'))
+            ])
+          ]),
+          h('div', { key: 's', className: 'kb8-idt-side', 'data-kb': 'kaby-custom-preview' }, [
+            h('span', { key: 'c', className: 'kb8-idt-cap' }, kt('Aperçu en direct', 'Live preview')),
+            h('span', { key: 'l1', className: 'kb8-idt-lab' }, kt('Menu', 'Menu')),
+            h('div', { key: 'r', className: 'kb8-idt-row' }, [faceAt(28), h('span', { key: 't', className: 'kb8-idt-rowt' }, h('strong', null, nameDraft.trim() !== '' ? nameDraft.trim() : 'Kaby'))]),
+            h('span', { key: 'l2', className: 'kb8-idt-lab' }, kt('Chat', 'Chat')),
+            h('div', { key: 'cv', className: 'kb8-idt-conv' }, [
+              h('div', { key: 'h', className: 'kb8-idt-convh' }, [faceAt(28), h('strong', { key: 't' }, nameDraft.trim() !== '' ? nameDraft.trim() : 'Kaby')]),
+              h('div', { key: 'b', className: 'kb8-idt-bub' }, kt('Bonjour ! Comment puis-je t’aider ?', 'Hello! How can I help?'))
+            ])
+          ])
+        ])
+        // Voice: the app voice, then every voice as a tile with its own Listen, a search and the languages; « Your voice » below.
+        const voiceTile = (o) => h('div', { key: o.key, className: 'kbkc-vt' + (o.pressed ? ' on' : ''), 'data-kb': 'kaby-custom-voice-row' }, [
+          o.listen ? h('button', { key: 'l', type: 'button', className: 'kbkc-vt-play', 'data-kb': 'kaby-custom-listen', 'data-voice': o.voice, 'aria-label': kt('Écouter ', 'Listen to ') + (o.aria || o.label), disabled: playingId !== '', onClick: o.listen }, playingId === o.key ? h('span', { className: 'kbkc-spin kbkc-spin-s' }) : svg(h, ICON.play, 12)) : h('span', { key: 'l', className: 'kbkc-vt-play kbkc-vt-off', 'aria-hidden': 'true' }, svg(h, o.icon, 13)),
+          h('button', { key: 'p', type: 'button', className: 'kbkc-vt-pick', 'data-kb': 'kaby-custom-voice-pill', 'data-voice': o.voice, 'aria-pressed': o.pressed ? 'true' : 'false', title: o.title || undefined, onClick: o.pick }, [h('b', { key: 'n' }, o.label), o.sub ? h('span', { key: 's' }, o.sub) : null]),
+          o.pressed ? h('span', { key: 'ok', className: 'kbkc-vt-ok', 'aria-hidden': 'true' }, svg(h, ICON.check, 13)) : null
+        ])
+        const tileOfVoice = (v) => voiceTile({ key: voiceKey(v), voice: v.voice, pressed: sameVoice(profile.voice, v), icon: ICON.wave, label: splitVoice(v.label).name, aria: v.label, sub: splitVoice(v.label).qual !== '' ? splitVoice(v.label).qual : langName(v.lang, uiLang), title: v.engineName, pick: pickOf(v), listen: () => preview({ pick: 'voice', engine: v.engine, voice: v.voice, lang: v.lang }, voiceKey(v)) })
+        const vq = voiceQ.trim().toLowerCase()
+        const langsOf = []
+        for (const v of voices.all) { const c = String(v.lang || '').replace('_', '-').split('-')[0].toLowerCase(); if (c !== '' && langsOf.indexOf(c) < 0) langsOf.push(c) }
+        const filtered = vq !== '' || voiceLang !== ''
+        const matches = filtered ? voices.all.filter((v) => (voiceLang === '' || String(v.lang || '').toLowerCase().indexOf(voiceLang) === 0) && (vq === '' || (v.label + ' ' + langName(v.lang, uiLang) + ' ' + v.engineName).toLowerCase().indexOf(vq) >= 0)) : []
+        const eVoiceCard = card('kv', kt('Voix Kybernos', 'Kybernos voices'), kt('La voix de l’app, ou l’une des voix que les moteurs de l’app proposent.', 'The app voice, or one of the voices the app’s engines offer.'), [
+          h('div', { key: 'app', className: 'kbkc-vt kbkc-vt-app' + (profile.voice.pick === 'default' ? ' on' : ''), 'data-kb': 'kaby-custom-voice-row' }, [
+            h('button', { key: 'l', type: 'button', className: 'kbkc-vt-play', 'data-kb': 'kaby-custom-listen', 'data-voice': 'default', 'aria-label': kt('Écouter la voix de l’app', 'Listen to the app voice'), disabled: playingId !== '', onClick: () => preview({ pick: 'default' }, 'default') }, playingId === 'default' ? h('span', { className: 'kbkc-spin kbkc-spin-s' }) : svg(h, ICON.play, 12)),
+            h('button', { key: 'p', type: 'button', className: 'kbkc-vt-pick', 'data-kb': 'kaby-custom-voice-pill', 'data-voice': 'default', 'aria-pressed': profile.voice.pick === 'default' ? 'true' : 'false', onClick: () => pickVoice({ pick: 'default' }) }, [h('b', { key: 'n' }, kt('Voix de l’app', 'App voice')), h('span', { key: 's' }, kt('La voix de Réglages › Voix', 'The voice of Settings › Voice'))]),
+            profile.voice.pick === 'default' ? h('span', { key: 'ok', className: 'kbkc-vt-ok', 'aria-hidden': 'true' }, svg(h, ICON.check, 13)) : null
+          ]),
+          voices.all.length > 0 ? h('div', { key: 'f', className: 'kbkc-vfilter' }, [
+            h('label', { key: 's', className: 'kbkc-vsearch' }, [svg(h, ICON.search, 14), h('input', { key: 'i', type: 'search', className: 'kbkc-vsearch-in', 'data-kb': 'kaby-custom-voice-search', value: voiceQ, placeholder: fill(kt('Chercher parmi {n} voix', 'Search {n} voices'), { n: voices.all.length }), 'aria-label': kt('Chercher une voix', 'Search a voice'), onChange: (e) => setVoiceQ(e.target.value) })]),
+            langsOf.length > 1 ? h('div', { key: 'g', className: 'kb8-sp-seg kbkc-seg', role: 'group', 'aria-label': kt('Langue', 'Language') }, [h('button', { key: 'all', type: 'button', className: voiceLang === '' ? 'on' : '', 'aria-pressed': voiceLang === '' ? 'true' : 'false', 'data-kb': 'kaby-custom-voice-lang', 'data-lang': '', onClick: () => setVoiceLang('') }, kt('Toutes', 'All'))].concat(langsOf.slice(0, 8).map((c) => h('button', { key: c, type: 'button', className: voiceLang === c ? 'on' : '', 'aria-pressed': voiceLang === c ? 'true' : 'false', 'data-kb': 'kaby-custom-voice-lang', 'data-lang': c, onClick: () => setVoiceLang(c) }, langName(c, uiLang).replace(/^./, (x) => x.toUpperCase()))))) : null
+          ]) : null,
+          filtered
+            ? (matches.length === 0 ? h('div', { key: 'none', className: 'kb8-sp-sub', 'data-kb': 'kaby-custom-voice-none' }, kt('Aucune voix ne correspond.', 'No voice matches.')) : h('div', { key: 'm', className: 'kbkc-vgrid', 'data-kb': 'kaby-custom-voice-grid' }, matches.slice(0, 60).map(tileOfVoice)))
+            : h('div', { key: 'g2', className: 'kbkc-vgrid', 'data-kb': 'kaby-custom-voice-grid' }, shownVoices.map(tileOfVoice)),
+          !filtered && moreVoices.length > 0 ? h('details', { key: 'more', className: 'kbkc-more', 'data-kb': 'kaby-custom-more' }, [
+            h('summary', { key: 's', className: 'kbkc-more-sum' }, fill(kt('Plus de voix ({n})', 'More voices ({n})'), { n: moreVoices.length })),
+            h('select', { key: 's2', id: 'kbkc-more', className: 'kbkc-in kbkc-more-sel', 'aria-label': kt('Plus de voix', 'More voices'), 'data-kb': 'kaby-custom-more-voices', value: '',
+              onChange: (e) => { const hit = moreVoices.find((v) => voiceKey(v) === e.target.value); if (hit !== undefined) pickVoice({ pick: 'voice', engine: hit.engine, voice: hit.voice, lang: hit.lang }) } },
+            [h('option', { key: '', value: '' }, kt('Choisir…', 'Choose…'))].concat(moreVoices.map((v) => h('option', { key: voiceKey(v), value: voiceKey(v) }, v.label + (v.lang ? ' (' + langName(v.lang, uiLang) + ')' : '') + (sameName(v) ? ' · ' + v.engineName : '')))))
+          ]) : null,
+          profile.voice.pick === 'custom' ? h('div', { key: 's', className: 'kbkc-row' }, [
+            h('span', { key: 'c', className: 'kbkc-chip warn' }, kt('Pas encore parlée', 'Not spoken yet')),
+            h('span', { key: 't', className: 'kb8-sp-sub' }, voiceSummary(profile, voices.all) + ' · ' + kt('aucun moteur installé ne sait parler avec une voix clonée', 'no installed engine speaks a cloned voice yet'))
+          ]) : null,
+          voiceNotice !== '' ? h('div', { key: 'vn', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-voice-error' }, voiceNotice) : null
+        ], 'kaby-custom-voice')
+        const eOwnVoiceCard = card('ov', kt('Ma voix', 'Your voice'), kt('Ton accord est demandé avant. L’échantillon reste sur cet ordinateur.', 'You are asked to agree first. The sample stays on this computer.'), [
+          profile.customVoice !== null ? h('div', { key: 'l', className: 'kbkc-vgrid' }, [voiceTile({ key: 'custom', voice: 'custom', pressed: profile.voice.pick === 'custom', icon: ICON.mic, label: profile.customVoice.name, sub: kt('à toi', 'yours'), pick: () => pickVoice({ pick: 'custom' }), listen: null })]) : null,
+          h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-custom-voice', onClick: () => setCv({ consent: false, sample: null, name: '', recording: '', error: '' }) }, [svg(h, ICON.mic), kt('Enregistrer ou importer ma voix', 'Record or upload my voice')]))
+        ], 'kaby-custom-own-voice')
+        // Reset: Kaby cannot be deleted; what can be reset is what this page sets (its look and its voice), never its memory, permissions, conversations or wake-ups.
+        const doReset = async () => {
+          setResetBusy(true)
+          setResetNote('')
+          let okAll = true
+          const r1 = await change('/profile', { patch: { name: 'Kaby', look: '', character: FACE_IDS[0], voice: { pick: 'default' }, face: { use: 'none' } } })
+          okAll = okAll && r1.ok
+          if (pictureOf(store.profile) !== null) { const r2 = await change('/portrait/remove', {}); okAll = okAll && r2.ok }
+          if (store.profile !== null && store.profile.customVoice !== null) { const r3 = await change('/voice-sample/remove', {}); okAll = okAll && r3.ok }
+          setResetBusy(false)
+          setResetAsk(false)
+          setResetNote(okAll ? 'done' : 'failed')
+          touched.current.name = false
+          touched.current.look = false
+          if (store.profile !== null) { setNameDraft(store.profile.name); setLookDraft(store.profile.look) }
+        }
+        const eReset = h('div', { className: 'kbkc-stack', 'data-kb': 'kaby-custom-reset-page' }, [
+          h('section', { key: 'a', className: 'kb8-sp-card kbkc-erow' }, [
+            h('span', { key: 'i', className: 'kb8-sp-ic' }, svg(h, ICON.lock, 16)),
+            h('span', { key: 't', className: 'kb8-sp-tx' }, [h('strong', { key: 'a' }, kt('Kaby ne peut pas être supprimé', 'Kaby cannot be deleted')), h('span', { key: 'b', className: 'kb8-sp-sub' }, kt('C’est l’agent par défaut : il répond à toute connexion qu’aucun autre agent ne tient et à toute demande qu’aucune équipe ne prend.', 'It is the default agent: it answers every connection no other agent holds and every request that matches no team.'))])
+          ]),
+          h('section', { key: 'b', className: 'kb8-sp-card kbkc-erow' }, [
+            h('span', { key: 'i', className: 'kb8-sp-ic' }, svg(h, ICON.reset, 16)),
+            h('span', { key: 't', className: 'kb8-sp-tx' }, [h('strong', { key: 'a' }, kt('Revenir aux réglages d’origine', 'Reset to defaults')), h('span', { key: 'b', className: 'kb8-sp-sub' }, kt('Le personnage, le nom, la persona, le portrait, la voix et le visage reviennent à ceux de Kybernos. Ses instructions, sa mémoire, ses autorisations, ses conversations et ses réveils sont gardés.', 'Character, name, persona, portrait, voice and face go back to Kybernos’s defaults. Its instructions, memory, permissions, conversations and wake-ups are kept.')), resetNote === 'done' ? h('span', { key: 'd', className: 'kbkc-help', role: 'status', 'data-kb': 'kaby-custom-reset-done' }, kt('C’est fait.', 'Done.')) : (resetNote === 'failed' ? h('span', { key: 'f', className: 'kbkc-err', role: 'alert', 'data-kb': 'kaby-custom-reset-failed' }, kt('Une partie n’a pas pu être remise : réessaie.', 'Part of it could not be reset: try again.')) : null)]),
+            resetAsk
+              ? h('span', { key: 'q', className: 'kbkc-row' }, [
+                h('button', { key: 'y', type: 'button', className: 'kbkc-btn pri', 'data-kb': 'kaby-custom-reset-confirm', disabled: resetBusy, onClick: doReset }, resetBusy ? kt('Remise en cours…', 'Resetting…') : kt('Oui, réinitialiser', 'Yes, reset')),
+                h('button', { key: 'n', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-reset-cancel', disabled: resetBusy, onClick: () => setResetAsk(false) }, kt('Annuler', 'Cancel'))
+              ])
+              : h('button', { key: 'r', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-reset', onClick: () => { setResetNote(''); setResetAsk(true) } }, kt('Réinitialiser…', 'Reset…'))
+          ])
+        ])
+
         const customWindow = cv === null ? null : h('div', { className: 'kbkc-veil', role: 'presentation' }, h('div', { className: 'kbkc-modal', role: 'dialog', 'aria-label': kt('Créer une voix perso', 'Create a custom voice'), 'data-kb': 'kaby-custom-cv' }, [
           h('div', { key: 'h', className: 'kbkc-row' }, [h('b', { key: 't', style: { fontSize: 16, flex: '1 1 auto' } }, kt('Créer une voix perso', 'Create a custom voice')), h('button', { key: 'x', type: 'button', className: 'kbkc-btn sm', 'aria-label': kt('Fermer', 'Close'), 'data-act': 'close-cv', onClick: closeCustom }, '×')]),
           h('div', { key: 'd', className: 'kbkc-help' }, kt('Enregistre ou importe un consentement et un échantillon. L’échantillon reste sur cet ordinateur.', 'Record or upload a consent and a sample. The sample stays on this computer.')),
@@ -1112,12 +1353,13 @@ const readWake = async () => {
         const lead = kt('Comment ton assistant est et parle, où il travaille, ce qu’il peut faire sans te demander et quand il se réveille. Ses règles et sa mémoire ne changent pas ici.', 'How your assistant looks and sounds, where it works, what it may do without asking and when it wakes up. Its rules and its memory do not change here.')
         if (section !== null) {
           const part = {
-            identity: [identity],
-            voice: [voiceBlock, ownVoiceBlock],
+            identity: [eIdentity],
+            voice: [eVoiceCard, eOwnVoiceCard],
             face: [faceBlock],
-            where: [h(WhereCard, { key: 'where' })],
-            wake: [h(WakeCard, { key: 'wake' })],
-            permissions: [h(MandateCard, { key: 'mandate' })]
+            where: [h(WhereCard, { key: 'where', embed: true })],
+            wake: [h(WakeCard, { key: 'wake', embed: true })],
+            permissions: [h(MandateCard, { key: 'mandate', embed: true })],
+            reset: [eReset]
           }[section]
           return h('div', { className: 'kbkc kbkc-embed', 'data-kb': 'kaby-custom-embed', 'data-section': section }, h('div', { className: 'kbkc-page' }, part.concat([customWindow])))
         }
@@ -1169,10 +1411,18 @@ const readWake = async () => {
       } catch (e) { /* the section is optional */ }
     }
 
+    const summary = async () => {
+      const out = { where: null, permissions: null, wake: null }
+      try { const w = readWhere(); if (w !== null) { const c = (Array.isArray(w.computers) ? w.computers : []).find((x) => x.id === w.picked); out.where = w.local ? kt('Cet ordinateur', 'This computer') : (c !== undefined ? c.name + ' · cloud' : 'Cloud') } } catch (e) { /* the tile says nothing */ }
+      try { const r = await mandateCall(''); if (r.status === 200 && r.json !== null && r.json.ok === true) { const p = draftPreset(draftOf(r.json), r.json.presets); out.permissions = (p === 'custom' ? kt('Personnalisé', 'Custom') : presetLabel(p)) + ' · ' + mandateChip(r.json, false).text } } catch (e) { /* idem */ }
+      try { const k = await readWake(); if (k !== null) out.wake = wakeChip(k).text } catch (e) { /* idem */ }
+      return out
+    }
+
     const start = (ctx) => {
       try {
         ctx.effect(() => {
-          const seam = { profile: () => store.profile, subscribe: (fn) => { store.listeners.add(fn); return () => store.listeners.delete(fn) }, refresh: refresh, open: openKaby, panel: () => lent.Panel, sections: () => EMBED_SECTIONS.slice() }
+          const seam = { profile: () => store.profile, subscribe: (fn) => { store.listeners.add(fn); return () => store.listeners.delete(fn) }, refresh: refresh, open: openKaby, panel: () => lent.Panel, sections: () => EMBED_SECTIONS.slice(), summary: summary }
           window.__KB_KABY__ = seam
           announce()
           refresh()
@@ -1186,7 +1436,7 @@ const readWake = async () => {
       name: NAME,
       inject: [],
       apply: start,
-      __test: { buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
+      __test: { summary, buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
     }
   }
 })

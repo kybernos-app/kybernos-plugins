@@ -12049,33 +12049,77 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       tiles.push(tile('convs', 'list', 'Conversations', st.total === null ? '—' : (st.total === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(st.total)).replace('{n}', String(st.todo))), props.goConversations))
       tiles.push(tile('msg', 'messageSquare', kbe('Messaging', 'Messagerie'), st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'), props.goMessaging))
       if (typeof props.goWidget === 'string') tiles.push(tile('widget', props.faces !== undefined ? 'globe' : 'messageCircle', kbt('kbw.tab'), kbe('On your website', 'Sur ton site'), props.goWidget, props.faces !== undefined ? '' : 'wide'))
-      return h('div', { className: 'kb8-ov' + (props.faces !== undefined ? ' kb8-ov-2' : ''), 'data-kb': 'agent-overview', 'data-agent': me },
+      // Kaby's overview (mockup v7): six tiles in this order, the first three and the model ones given by the sheet (`extra`).
+      if (props.kaby === true) {
+        const all = {}
+        for (const t of tiles) all[t.key] = t
+        for (const e of (Array.isArray(props.extra) ? props.extra : [])) all[e[0]] = tile(e[0], e[1], e[2], e[3], e[4])
+        tiles.splice(0, tiles.length, ...['where', 'permissions', 'wake', 'msg', 'model', 'convs'].map((k) => all[k]).filter((t) => t !== undefined))
+      }
+      return h('div', { className: 'kb8-ov' + (props.faces !== undefined || props.kaby === true ? ' kb8-ov-2' : ''), 'data-kb': 'agent-overview', 'data-agent': me },
+        (props.banner !== undefined && props.banner !== null ? h('div', { className: 'kb8-ov-lead' }, props.banner) : null),
         (typeof props.lead === 'string' && props.lead !== '' ? h('span', { className: 'kb8-sub kb8-ov-lead' }, props.lead) : null),
         tiles)
     }
+    // What Kaby's overview says of the pages its settings plugin keeps (where it works, permissions, wake-ups): asked of that plugin's seam, '—' where it is not there.
+    const KbKabyOverview = (props) => {
+      const pair = React.useState(null)
+      React.useEffect(() => {
+        let alive = true
+        const ask = () => {
+          let r = null
+          try { const k = window.__KB_KABY__; r = k !== undefined && k !== null && typeof k.summary === 'function' ? k.summary() : null } catch (e) { r = null }
+          Promise.resolve(r).then((v) => { if (alive) pair[1](v !== null && typeof v === 'object' ? v : {}) }, () => { if (alive) pair[1]({}) })
+        }
+        ask()
+        try { window.addEventListener('kb-kaby-profile', ask) } catch (e) { /* no window */ }
+        return () => { alive = false; try { window.removeEventListener('kb-kaby-profile', ask) } catch (e) { /* gone */ } }
+      }, [])
+      const v = pair[0] !== null ? pair[0] : {}
+      const dash = (x) => (typeof x === 'string' && x !== '' ? x : '—')
+      return h(KbAgentOverview, {
+        agent: 'kaby', kaby: true, goConversations: 'conversations', goMessaging: 'messaging', onGo: props.onGo,
+        banner: kbKabyBanner(kbe('Settings › Kaby moved here.', 'Réglages › Kaby est passé ici.'), kbe('Identity, voice, face, where it works, permissions and wake-ups are the same settings, now beside the other agents. Settings › Kaby opens this page.', 'L’identité, la voix, le visage, où il travaille, les autorisations et les réveils sont les mêmes réglages, maintenant à côté des autres agents. Réglages › Kaby ouvre cette page.')),
+        extra: [
+          ['where', 'monitor', kbe('Where it works', 'Où il travaille'), dash(v.where), 'where'],
+          ['permissions', 'lock', kbe('Permissions', 'Autorisations'), dash(v.permissions), 'permissions'],
+          ['wake', 'clock', kbe('Wake-ups', 'Réveils'), dash(v.wake), 'wake'],
+          ['model', 'cpu', kbe('Model', 'Modèle'), kbe('The one picked in the chat', 'Celui choisi dans le chat'), 'model']
+        ]
+      })
+    }
+    const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
 
+    // Kaby's sheet, as the mockup of 2026-12-06 (v7) draws it: the same frame and second menu as a team's sheet, with the groups of a default agent.
     const KB_KABY_SECTIONS = [
       ['', ['overview', 'conversations']],
-      ['team', ['identity', 'instructions', 'roles', 'workflow']],
-      ['capabilities', ['skills', 'apps']],
-      ['channels', ['messaging', 'widget']],
+      ['presence', ['identity', 'instructions', 'voice', 'face']],
+      ['work', ['where', 'permissions', 'wake']],
+      ['channels', ['messaging']],
+      ['capabilities', ['model', 'skills', 'apps']],
       ['monitoring', ['insight', 'quality']],
-      ['settings', ['settings', 'danger']],
+      ['settings', ['modelsettings', 'settings', 'reset']],
     ]
-    // The parts of "Kaby, yours" each section holds, and the section an older address (a part's own id) lands on.
-    const KB_KABY_PARTS = { identity: ['identity', 'voice', 'face'], settings: ['where', 'permissions', 'wake'] }
+    // The parts Kaby's own settings plugin draws (`window.__KB_KABY__.panel()`), one per page of this sheet.
+    const KB_KABY_PARTS = ['identity', 'voice', 'face', 'where', 'permissions', 'wake', 'reset']
+    // An older address (the old Settings › Kaby page, an earlier sheet) lands on the page that now holds what it named.
+    const KB_KABY_ALIASES = { widget: 'overview', roles: 'overview', workflow: 'overview', danger: 'reset' }
     const kbKabySectionOf = (id) => {
       if (typeof id !== 'string') return null
-      for (const k of Object.keys(KB_KABY_PARTS)) if (KB_KABY_PARTS[k].indexOf(id) >= 0) return k
-      return id
+      return KB_KABY_ALIASES[id] !== undefined ? KB_KABY_ALIASES[id] : id
     }
-    // The words are the team sheet's own (its tab names and its group names), so the two menus read the same.
+    // The words are the team sheet's own where a team's menu has the same entry, the mockup's where it has not.
     const kbKabySectionWord = (id) => ({
-      team: kbe('Team', 'Équipe'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: 'Settings',
-      overview: kbe('Overview', 'Vue d’ensemble'), identity: 'Identity', instructions: kbe('Instructions', 'Instructions'), roles: 'Roles', workflow: 'Workflow', skills: kbt('kbui.skills'), apps: kbt('kbui.connecteurs'),
-      conversations: kbe('Conversations', 'Conversations'), messaging: kbe('Messaging', 'Messagerie'), widget: kbt('kbw.tab'), insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), danger: 'Danger Zone'
+      presence: kbe('Presence', 'Présence'), work: kbe('Work', 'Travail'), capabilities: kbe('Capabilities', 'Capacités'), channels: kbe('Channels', 'Canaux'), monitoring: kbe('Monitoring', 'Suivi'), settings: kbe('Settings', 'Réglages'),
+      overview: kbe('Overview', 'Vue d’ensemble'), conversations: kbe('Conversations', 'Conversations'),
+      identity: kbe('Identity', 'Identité'), instructions: kbe('Instructions', 'Instructions'), voice: kbe('Voice', 'Voix'), face: kbe('Face on video calls', 'Visage en appel vidéo'),
+      where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'),
+      messaging: kbe('Messaging', 'Messagerie'),
+      model: kbe('Model', 'Modèle'), skills: kbt('kbui.skills'), apps: kbe('Connectors', 'Connecteurs'),
+      insight: kbt('kbui.insight'), quality: kbe('Quality', 'Qualité'),
+      modelsettings: kbe('Model settings', 'Réglages des modèles'), reset: kbe('Reset', 'Réinitialiser')
     })[id] || id
-    const KB_KABY_SECTION_ICONS = { overview: 'grid', identity: 'idBadge', instructions: 'fileText', roles: 'users', workflow: 'waypoints', skills: 'sparkles', apps: 'plug', conversations: 'list', messaging: 'messageSquare', widget: 'messageCircle', insight: 'chart', quality: 'target', settings: 'settings', danger: 'triangleAlert' }
+    const KB_KABY_SECTION_ICONS = { overview: 'grid', conversations: 'list', identity: 'idBadge', instructions: 'fileText', voice: 'mic', face: 'eye', where: 'monitor', permissions: 'lock', wake: 'clock', messaging: 'messageSquare', model: 'cpu', skills: 'sparkles', apps: 'plug', insight: 'chart', quality: 'target', modelsettings: 'settings', settings: 'wrench', reset: 'rotateCcw' }
     // A section of Kaby's sheet that a team's section has no counterpart for: what is true of Kaby there, and where to act, if anywhere.
     const kbKabyNote = (text, action) => h('div', { className: 'kb8-kaby-note', 'data-kb': 'kaby-section-note' },
       h('p', null, text),
@@ -12320,7 +12364,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [])
       const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
       const asked = kbKabySectionOf(s.kabySection)
-      const section = all.indexOf(asked) >= 0 ? asked : 'identity'
+      const section = all.indexOf(asked) >= 0 ? asked : 'overview'
       let Panel = null
       try { const k = window.__KB_KABY__; Panel = k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { Panel = null }
       const name = kbKabyCardName()
@@ -12334,19 +12378,24 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // back crumb, picture, name and chip, one line, then the state, « Ask Kaby » and the two columns (second menu, page).
       const kabyHeadName = (typeof name === 'string' && name !== '') ? name : 'Kaby'
       const kabyHeads = {
-        overview: [kbe('Overview', 'Vue d’ensemble'), kbe('What Kaby is and how it is doing.', 'Ce qu’est Kaby et comment il va.')],
+        overview: [kbe('Overview', 'Vue d’ensemble'), kbe('Your assistant. The default agent of Agent Teams: it cannot be deleted, everything else is set here like any agent.', 'Ton assistant. L’agent par défaut des équipes d’agents : il ne peut pas être supprimé, tout le reste se règle ici comme pour n’importe quel agent.')],
         conversations: [kbe('Conversations', 'Conversations'), kbe('What people asked Kaby, and what it answered.', 'Ce qu’on a demandé à Kaby, et ce qu’il a répondu.')],
+        identity: [kbe('Identity', 'Identité'), kbe('How your assistant looks. It changes nothing about what Kaby can do, its rules or its memory.', 'Comment ton assistant se présente. Cela ne change rien à ce que Kaby peut faire, ni à ses règles, ni à sa mémoire.')],
         instructions: [kbe('Instructions', 'Instructions'), kbe('What Kaby follows in every chat. The platform’s rules always come first.', 'Ce que Kaby suit dans chaque conversation. Les règles de la plateforme passent toujours avant.')],
-        roles: [kbe('Roles', 'Rôles'), kbe('Who does the work.', 'Qui fait le travail.')],
-        workflow: [kbe('Workflow', 'Workflow'), kbe('How a request is handled.', 'Comment une demande est traitée.')],
+        voice: [kbe('Voice', 'Voix'), kbe('How Kaby speaks: in the chat, on the phone app and in calls.', 'Comment Kaby parle : dans le chat, sur l’app du téléphone et dans les appels.')],
+        face: [kbe('Face on video calls', 'Visage en appel vidéo'), kbe('An animated face for Kaby’s video calls.', 'Un visage animé pour les appels vidéo de Kaby.')],
+        where: [kbe('Where it works', 'Où il travaille'), kbe('Where Kaby runs its turns.', 'Où Kaby fait tourner ses tours.')],
+        permissions: [kbe('Permissions', 'Autorisations'), kbe('What Kaby may do in its chat on this computer without asking.', 'Ce que Kaby peut faire sans demander, dans son chat sur cet ordinateur.')],
+        wake: [kbe('Wake-ups', 'Réveils'), kbe('Kaby wakes by itself through an ordinary automation. Nothing here is signed or kept.', 'Kaby se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.')],
+        messaging: [kbe('Messaging', 'Messagerie'), kbe('Kaby answers every Kybernos Connect connection no other agent holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucun autre agent ne tient.')],
+        model: [kbe('Model', 'Modèle'), kbe('The model Kaby talks with.', 'Le modèle avec lequel Kaby parle.')],
         skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use.', 'Le savoir-faire que Kaby peut utiliser.')],
-        apps: [kbt('kbui.connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
-        messaging: [kbe('Messaging', 'Messagerie'), kbe('Kaby answers every Kybernos Connect connection no team holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucune équipe ne tient.')],
-        widget: [kbt('kbw.tab'), kbe('Your agent on a website, in a bubble.', 'Ton agent sur un site, dans une bulle.')],
+        apps: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
         insight: [kbt('kbui.insight'), kbe('What Kaby actually did.', 'Ce que Kaby a vraiment fait.')],
-        quality: [kbt('kbui.quality'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
-        settings: [kbe('Settings', 'Réglages'), kbe('Where Kaby works, what it may do and when it wakes.', 'Où Kaby travaille, ce qu’il peut faire et quand il se réveille.')],
-        danger: [kbt('kbui.dangerzone'), kbe('What cannot be undone.', 'Ce qui ne peut pas être défait.')]
+        quality: [kbe('Quality', 'Qualité'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
+        modelsettings: [kbe('Model settings', 'Réglages des modèles'), kbe('How Kaby gets its model.', 'Comment Kaby obtient son modèle.')],
+        settings: [kbe('Settings', 'Réglages'), kbe('How the agent is filed and how people start talking to it.', 'Comment l’agent est rangé et comment on commence à lui parler.')],
+        reset: [kbe('Reset', 'Réinitialiser'), null]
       }
       const kabyHead = kabyHeads[section] !== undefined ? kabyHeads[section] : null
       return h('div', { className: 'kb8-page', 'data-kb': 'kaby-agent-sheet' },
@@ -12370,24 +12419,52 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
                 Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
           h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
-            (kabyHead !== null ? h('div', { className: 'kb8-ph', 'data-kb': 'kaby-page-head' }, h('h2', null, kabyHead[0]), h('p', null, kabyHead[1])) : null),
+            (kabyHead !== null ? h('div', { className: 'kb8-ph', 'data-kb': 'kaby-page-head' }, h('h2', null, kabyHead[0]), (kabyHead[1] !== null ? h('p', null, kabyHead[1]) : null)) : null),
             kbKabyPane(section, Panel))))
     }
+    // A card of Kaby's pages in the spokesperson's and the team's own frame (`kb8-sp-card`): a title, one line, what it holds.
+    const kbKabyCard = (title, sub, body, end, key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'kaby-card' },
+      h('div', { className: 'kb8-sp-card-h' },
+        h('span', { className: 'kb8-sp-card-t' }, h('strong', null, title), (sub ? h('span', { className: 'kb8-sp-sub' }, sub) : null)),
+        (end !== undefined ? end : null)),
+      (body !== undefined ? body : null))
     const kbKabyPane = (section, Panel) => {
-      if (section === 'overview') return h(KbAgentOverview, { key: 'overview', agent: 'kaby', goConversations: 'conversations', goMessaging: 'messaging', onGo: (id) => set({ kabySection: id }) })
+      const go = (id) => set({ kabySection: id })
+      if (section === 'overview') return h(KbKabyOverview, { key: 'overview', onGo: go })
       if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
       if (section === 'instructions') return h(KbKabyInstructions, { key: 'instructions' })
-      if (section === 'roles') return kbKabyNote(kbe('Kaby is one agent, not a crew: it has no roles to share the work. It talks with the model you pick in the chat’s model selector, and hands a request to a team when one fits.', 'Kaby est un seul agent, pas une équipe : il n’a pas de rôles entre lesquels partager le travail. Il parle avec le modèle que tu choisis dans le sélecteur de modèle du chat, et confie une demande à une équipe quand l’une convient.'), null)
-      if (section === 'workflow') return kbKabyNote(kbe('Kaby answers directly: it has no steps to run. A request that needs steps goes to a team, which has its own workflow.', 'Kaby répond directement : il n’a pas d’étapes à dérouler. Une demande qui en demande va à une équipe, qui a son propre workflow.'), null)
-      if (section === 'skills') return kbKabyNote(kbe('Kaby uses every skill turned on in the app.', 'Kaby utilise toutes les skills activées dans l’app.'), { label: kbe('Open Skills', 'Ouvrir les Skills'), run: () => set({ view: 'skills' }) })
-      if (section === 'apps') return kbKabyNote(kbe('Kaby uses every app you connected.', 'Kaby utilise toutes les apps que tu as connectées.'), { label: kbe('Open Apps', 'Ouvrir les Apps'), run: () => set({ view: 'connectors' }) })
-      if (section === 'widget') return kbKabyNote(kbe('A website widget answers with a team, not with Kaby: Kaby holds your own account. Give the widget to a team, in that team’s Widget section.', 'Un widget de site répond avec une équipe, pas avec Kaby : Kaby tient ton propre compte. Donne le widget à une équipe, dans sa section Widget.'), null)
-      if (section === 'insight' || section === 'quality') return kbKabyNote(kbe('Not measured for Kaby yet: these figures come from a team’s runs.', 'Pas encore mesuré pour Kaby : ces chiffres viennent des exécutions d’une équipe.'), null)
-      if (section === 'danger') return kbKabyNote(kbe('Kaby cannot be deleted: it is your default agent, the one that answers whatever no team holds.', 'Kaby ne peut pas être supprimé : c’est ton agent par défaut, celui qui répond à tout ce qu’aucune équipe ne tient.'), null)
+      // Not built for Kaby yet: drawn as the mockup draws them, every control off, and said to be coming (as the spokesperson's pages are).
+      if (section === 'model') return h('div', { className: 'kb8-sp', key: 'model', 'data-kb': 'kaby-model' },
+        kbSoonBanner(kbe('Today Kaby talks with the model you pick in the chat’s model selector. Its own model, with a fallback, will be set here.', 'Aujourd’hui Kaby parle avec le modèle que tu choisis dans le sélecteur de modèle du chat. Son propre modèle, avec un repli, se réglera ici.')),
+        kbSoonCard(kbe('Primary', 'Principal'), kbe('The model Kaby answers with.', 'Le modèle avec lequel Kaby répond.'),
+          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('Picked in the chat', 'Choisi dans le chat'), kbe('The chat’s model selector.', 'Le sélecteur de modèle du chat.'), null, 'p')), 'primary'),
+        kbSoonCard(kbe('Fallback', 'Repli'), kbe('The model that takes over when the primary does not answer.', 'Le modèle qui prend le relais quand le principal ne répond pas.'),
+          h('div', { className: 'kb8-sp-list' }, kbSoonRow('cpu', kbe('No fallback', 'Pas de repli'), null, null, 'f')), 'fallback'))
+      if (section === 'modelsettings') return h('div', { className: 'kb8-sp', key: 'modelsettings', 'data-kb': 'kaby-modelsettings' },
+        kbSoonBanner(kbe('How Kaby gets its model. Nothing here works yet.', 'Comment Kaby obtient son modèle. Rien ici ne fonctionne encore.')),
+        kbSoonCard(kbe('Who picks the models', 'Qui choisit les modèles'), null,
+          h('div', { className: 'kb8-sp-form' },
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Mode', 'Mode')), kbSoonSeg([['manual', kbe('Manual', 'Manuel')], ['auto', kbe('All auto', 'Tout auto')]], 'manual')),
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kbe('Priority', 'Priorité')), kbSoonSeg([['cost', kbe('Cost', 'Coût')], ['balanced', kbe('Balanced', 'Équilibré')], ['quality', kbe('Quality', 'Qualité')]], 'balanced'))), 'who'),
+        kbSoonCard(kbe('Replace failed models with equivalent ones', 'Remplacer les modèles en panne par des équivalents'), kbe('When Kaby stops getting answers, it moves to the closest model. Every change is listed and can be undone.', 'Quand Kaby n’obtient plus de réponse, il passe au modèle le plus proche. Chaque changement est listé et peut être défait.'), kbSoonSwitch(false, kbe('Replace failed models', 'Remplacer les modèles en panne')), 'replace'))
+      if (section === 'settings') return h('div', { className: 'kb8-sp', key: 'settings', 'data-kb': 'kaby-settings' },
+        kbSoonBanner(kbe('How the agent is filed and how people start talking to it. Nothing here works yet for Kaby.', 'Comment l’agent est rangé et comment on commence à lui parler. Rien ici ne fonctionne encore pour Kaby.')),
+        kbSoonCard(kbe('Category', 'Catégorie'), null, kbSoonSeg([['sales', 'Sales'], ['marketing', 'Marketing'], ['support', 'Support'], ['finance', 'Finance'], ['eng', 'Engineering']], 'sales'), 'cat'),
+        kbSoonCard('Tags', kbe('Up to 10 tags, 1–30 characters each.', 'Jusqu’à 10 étiquettes, de 1 à 30 caractères.'), kbSoonField('', '', kbe('+ add', '+ ajouter'), 'tag'), 'tags'),
+        kbSoonCard(kbe('Conversation starters', 'Cartes de départ'), kbe('Up to 10. Each one shows as a card in the chat: icon, name, and what it asks for.', 'Jusqu’à 10. Chacune s’affiche comme une carte dans le chat : icône, nom, et ce qu’elle demande.'), null, 'starters'))
+      // What Kaby already does on its own, said in the same cards (nothing to set here: the app holds it).
+      if (section === 'skills') return h('div', { className: 'kb8-sp', key: 'skills', 'data-kb': 'kaby-skills' },
+        kbKabyCard(kbe('Every skill turned on in the app', 'Toutes les skills activées dans l’app'), kbe('Kaby is not picky: it uses what you turned on.', 'Kaby ne trie pas : il utilise ce que tu as activé.'), null,
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: () => set({ view: 'skills' }) }, kbe('Open Skills', 'Ouvrir les Skills'), ' ', Icon('chevronRight', 14))))
+      if (section === 'apps') return h('div', { className: 'kb8-sp', key: 'apps', 'data-kb': 'kaby-apps' },
+        kbKabyCard(kbe('Every app you connected', 'Toutes les apps que tu as connectées'), kbe('Kaby uses them on your behalf, and asks before it sends, publishes or pays.', 'Kaby les utilise pour toi, et demande avant d’envoyer, de publier ou de payer.'), null,
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: () => set({ view: 'connectors' }) }, kbe('Open Apps', 'Ouvrir les Apps'), ' ', Icon('chevronRight', 14))))
+      if (section === 'insight' || section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
+        kbKabyCard(kbe('Not measured for Kaby yet', 'Pas encore mesuré pour Kaby'), kbe('These figures come from a team’s runs.', 'Ces chiffres viennent des exécutions d’une équipe.')))
+      if (KB_KABY_PARTS.indexOf(section) < 0) return null
       if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
-      const parts = KB_KABY_PARTS[section] || [section]
-      return h('div', { className: 'kb8-kaby-parts' }, parts.map((part) => h(Panel, { key: part, section: part })))
+      return h('div', { className: 'kb8-kaby-parts', key: section }, h(Panel, { section: section }))
     }
 
 
@@ -39330,6 +39407,9 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
 .kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
 .kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
+.kb8-kaby-banner{display:flex;gap:10px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 32%,var(--dsw-alias-bg-layer-1));border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 8%,var(--dsw-alias-bg-layer-1))}
+.kb8-kaby-banner svg{flex:none;margin-top:2px;color:var(--dsw-alias-state-info-primary,#2a6fd6)}
+.kb8-kaby-banner strong{font-weight:600}
 .kb8-kaby-ins{display:flex;flex-direction:column;min-width:0}
 .kbm-pe-custom{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);margin-bottom:12px}
 .kbm-pe-custom svg{flex:none}

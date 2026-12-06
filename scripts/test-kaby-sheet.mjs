@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// Kaby's sheet in AI Agent Teams is the same sheet as a spokesperson's or a team's (mockup v7, 2026-12-06).
+//
+//   node scripts/test-kaby-sheet.mjs
+//
+// No browser. The two clients are read as they ship:
+// 1. The menu is the one of the mockup (seven groups, eighteen pages), every page has a head, a pane and an icon that exists.
+// 2. The old addresses (widget, roles, workflow, danger) land on a page that exists; every part the lent panel draws is a page.
+// 3. The Overview is the team's overview component (six tiles in the mockup's order, the blue « moved here » banner).
+// 4. Nothing the old Settings › Kaby page did is lost: the lent panel draws each part (character, name, persona, portrait,
+//    import, voices + listen + own voice, face providers, where, permissions, wake-ups, reset) and still has the whole page.
+// 5. The sheet uses the shared frame classes and the theme tokens only (dark theme), with no uppercase transform.
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages')
+const src = readFileSync(join(root, 'kybernos-plugin', 'client.js'), 'utf8')
+const cust = readFileSync(join(root, 'kybernos-kaby-customisation', 'client.js'), 'utf8')
+let failed = 0
+const check = (name, ok, detail) => {
+  console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail)))
+  if (!ok) failed += 1
+}
+const cut = (s, from, to) => { const a = s.indexOf(from); const b = s.indexOf(to, a + 1); return a < 0 || b < 0 ? '' : s.slice(a, b) }
+
+// The constants, evaluated as they are written.
+const consts = cut(src, 'const KB_KABY_SECTIONS = [', 'const kbKabySectionWord')
+const { SECTIONS, PARTS, ALIASES } = new Function(consts.replace(/const (KB_KABY_SECTIONS|KB_KABY_PARTS|KB_KABY_ALIASES)/g, 'var $1') + '\nreturn { SECTIONS: KB_KABY_SECTIONS, PARTS: KB_KABY_PARTS, ALIASES: KB_KABY_ALIASES }')()
+const ids = SECTIONS.reduce((a, g) => a.concat(g[1]), [])
+
+console.log('the menu')
+check('seven groups, in the mockup\'s order', SECTIONS.map((g) => g[0]).join() === ',presence,work,channels,capabilities,monitoring,settings', SECTIONS.map((g) => g[0]))
+check('eighteen pages, in the mockup\'s order', ids.join() === 'overview,conversations,identity,instructions,voice,face,where,permissions,wake,messaging,model,skills,apps,insight,quality,modelsettings,settings,reset', ids)
+check('no page twice', new Set(ids).size === ids.length)
+const icons = cut(src, 'const LUCIDE = {', 'const Icon = (name, size)')
+const iconMap = cut(src, 'const KB_KABY_SECTION_ICONS = {', '\n')
+const iconOf = Object.fromEntries([...iconMap.matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]))
+check('every page has an icon, and the icon exists in the icon table', ids.every((id) => iconOf[id] !== undefined && new RegExp('\\b' + iconOf[id] + '\\s*:').test(icons)), ids.filter((id) => iconOf[id] === undefined || !new RegExp('\\b' + iconOf[id] + '\\s*:').test(icons)))
+const heads = cut(src, 'const kabyHeads', 'const kabyHead')
+check('every page has a head (title and line)', heads.length > 0 && ids.every((id) => new RegExp('\\b' + id + ':\\s*\\[').test(heads)), ids.filter((id) => !new RegExp('\\b' + id + ':\\s*\\[').test(heads)))
+check('the menu word of every page exists', ids.every((id) => new RegExp('\\b' + id + ':\\s*kb[et]\\(').test(cut(src, 'const kbKabySectionWord', 'const KB_KABY_SECTION_ICONS'))))
+
+console.log('old addresses and parts')
+check('every old address lands on a page of the menu', Object.values(ALIASES).every((id) => ids.includes(id)), ALIASES)
+check('every part the lent panel draws is a page of the menu', PARTS.every((id) => ids.includes(id)), PARTS)
+check('the sheet opens on the Overview and an unknown address falls back to it', /all\.indexOf\(asked\) >= 0 \? asked : 'overview'/.test(src))
+check('the Instructions page still draws the Kybernos plugin\'s panel', /if \(section === 'instructions'\) return h\(KbKabyInstructions/.test(src))
+
+console.log('the overview')
+const ov = cut(src, 'const KbAgentOverview', 'const KbKabyOverview')
+check('the team\'s overview component draws it, with the tiles in the mockup\'s order', /\['where', 'permissions', 'wake', 'msg', 'model', 'convs'\]/.test(ov) && /props\.kaby === true/.test(ov))
+check('the blue banner says where Settings › Kaby went', /Settings › Kaby moved here/.test(src) && /\.kb8-kaby-banner\{[^}]*color-mix/.test(src))
+check('the tiles read real values (the lent summary), none invented', /__KB_KABY__/.test(cut(src, 'const KbKabyOverview', 'const kbKabyCard')) && /summary: summary/.test(cust))
+
+console.log('nothing of the old page is lost')
+for (const [what, needle] of [
+  ['character grid', 'kaby-custom-identity'], ['name', 'nameDraft'], ['persona', 'lookDraft'], ['generate portrait', '/portrait'], ['import an image', 'import'],
+  ['listen to a voice', 'kaby-custom-listen'], ['own voice (record / upload)', 'upload-sample'], ['voice search', 'kaby-custom-voice-search'],
+  ['face providers and keys', 'kaby-custom-face'], ['where it works', 'kaby-custom-where'], ['permissions', 'kaby-custom-mandate'],
+  ['wake-ups', 'kaby-custom-wake'], ['reset', 'kaby-custom-reset']
+]) check(what, cust.includes(needle), needle)
+check('the lent panel lists the sheet\'s parts', /EMBED_SECTIONS = \['identity', 'voice', 'face', 'where', 'wake', 'permissions', 'reset'\]/.test(cust))
+check('Settings › Kaby is still the whole page when AI Agent Teams is absent (the standalone cards are kept)', /kaby-custom-identity/.test(cust) && /kaby-custom-own-voice/.test(cust) && /kaby-custom-voice'/.test(cust))
+check('reset never touches memory, permissions, conversations or wake-ups: it patches the profile and removes the portrait and the voice sample only', /change\('\/profile'/.test(cust) && /\/portrait\/remove/.test(cust) && /\/voice-sample\/remove/.test(cust) && !/\/mandate|\/tasks/.test(cut(cust, 'const doReset', 'const eReset')))
+
+console.log('the frame')
+const css = cut(src, '.kb8-kaby-parts{', '.kb8-sp-card{')
+check('the sheet\'s own rules read the theme tokens or the shared tokens, no fixed light colour', !/#[0-9a-fA-F]{3,8}\b/.test(src.slice(src.indexOf('.kb8-kaby-banner'), src.indexOf('.kb8-kaby-banner') + 400).replace(/var\([^)]*\)/g, '')))
+check('no uppercase transform on the new rules', !/text-transform\s*:\s*uppercase/.test(css))
+check('the lent panel\'s embed rules read the theme tokens', !/#[0-9a-fA-F]{3,8}\b/.test(cust.slice(cust.indexOf('.kbkc-embed')).replace(/var\([^)]*\)/g, '')))
+check('every client factory of the sheet is guarded (a missing seam never stops the sheet)', /try \{ const k = window\.__KB_KABY__/.test(src))
+
+if (failed > 0) { console.log('\n' + failed + ' FAILED'); process.exit(1) }
+console.log('\nkaby sheet: all checks OK')

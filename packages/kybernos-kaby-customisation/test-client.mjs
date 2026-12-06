@@ -622,7 +622,7 @@ console.log('── the plugin ──')
   ok('it publishes the seam and removes it on cleanup', typeof globalThis.window.__KB_KABY__?.profile === 'function' && typeof globalThis.window.__KB_KABY__.open === 'function')
   const labels = effects.map((e) => e.label)
   ok('styles, the lent panel, section and seam are four effects', labels.length === 4 && labels.includes('kybernos-kaby-customisation: panel lent'), labels.join(' | '))
-  ok('the seam lends the panel to AI Agent Teams once the slots mounted it, and the parts it may draw', typeof globalThis.window.__KB_KABY__.panel() === 'function' && globalThis.window.__KB_KABY__.sections().join() === 'identity,voice,face,where,wake,permissions')
+  ok('the seam lends the panel to AI Agent Teams once the slots mounted it, and the parts it may draw', typeof globalThis.window.__KB_KABY__.panel() === 'function' && globalThis.window.__KB_KABY__.sections().join() === 'identity,voice,face,where,wake,permissions,reset')
   const sectionComp = slots.find((x) => typeof x === 'function')
   globalThis.window.__KB_OPEN__ = { kaby: () => true }
   const movedTree = sectionComp === undefined ? null : sectionComp()

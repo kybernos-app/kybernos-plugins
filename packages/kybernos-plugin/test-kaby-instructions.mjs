@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const src = readFileSync(join(here, 'client.js'), 'utf8')
 
 // ── the section of Kaby's sheet ──
-assert.match(src, /\['team', \['identity', 'instructions', 'roles', 'workflow'\]\]/, 'the Instructions section sits in the Team group of Kaby\'s menu')
+assert.match(src, /\['presence', \['identity', 'instructions', 'voice', 'face'\]\]/, 'the Instructions section sits in the Presence group of Kaby\'s menu')
 assert.match(src, /instructions: 'fileText'/, 'it has an icon')
 assert.match(src, /if \(section === 'instructions'\) return h\(KbKabyInstructions/, 'the pane draws the instructions page')
 assert.match(src, /instructions: \[kbe\('Instructions', 'Instructions'\), kbe\('What Kaby follows in every chat\./, 'its head says what the page is')
