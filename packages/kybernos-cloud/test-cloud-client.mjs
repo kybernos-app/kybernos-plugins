@@ -811,6 +811,81 @@ ok('section Kybernos : instructions lues sur l hote, deconnecte (actions serveur
 }
 ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (a la suite, sous un titre et la date, par le Save ordinaire) / Modifier / Ecarter, rien de sauve avant un clic')
 
+// The person's instructions live on Kaby's Instructions page (2026-12-06): the cloud bundle lends the panel (`window.__KB_KY_INSTR__`), Settings › Kybernos only points there
+// when Kaby's sheet exists (`window.__KB_OPEN__.kaby`) and keeps the editors itself where it does not. One storage: the same routes either way.
+{
+  const Section = settingsSections[0].component
+  const propsOf = (n) => n[Object.keys(n).find((k) => k.indexOf('__reactProps$') === 0)]
+  const find = (n, pred) => {
+    if (n.nodeType === 1 && pred(n)) return n
+    for (const c of (n.childNodes || [])) { const r = find(c, pred); if (r !== null) return r }
+    return null
+  }
+  const byKb = (name) => (n) => n.attributes !== undefined && n.attributes['data-kb'] === name
+  const calls = []
+  let current = 'Be direct. Short sentences.'
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(String(url), 'http://localhost')
+    const method = init && init.method ? init.method : 'GET'
+    const path = u.pathname.replace(/^.*\/kybernos-cloud/, '')
+    calls.push(method + ' ' + path + (init && init.body ? ' ' + init.body : ''))
+    let body = { ok: false, error: 'inconnu' }
+    if (u.pathname === '/kybernos/suggestions') body = method === 'GET' ? { ok: true, items: [{ id: 's_9', kind: 'instructions', text: 'Answer in French.', at: '2026-12-06T08:00:00Z' }] } : { ok: true }
+    else if (u.pathname === '/kybernos/onboarding') body = { ok: true, guidance: 'Drafts only, never send.', packGuidance: '' }
+    else if (path === '/status') body = { ok: true, connected: false }
+    else if (path === '/instructions') body = { ok: true, present: true, text: current, file: '/home/dev/.dsh/AGENTS.md' }
+    else if (path === '/instructions/save') { current = JSON.parse(init.body).text; body = { ok: true, present: true, changed: true, file: '/home/dev/.dsh/AGENTS.md' } }
+    return { ok: true, status: 200, json: async () => body }
+  }
+  const win = globalThis.window
+  const seam = win.__KB_KY_INSTR__
+  assert.ok(seam !== undefined && seam.v === 1 && typeof seam.panel === 'function' && typeof seam.read === 'function', 'the plugin lends the panel and a read of the text to Kaby\'s sheet')
+  assert.equal(await seam.read(), 'Be direct. Short sentences.', 'read() gives the text of the instructions file')
+  // Kaby's sheet exists: Settings points there and draws none of the editors.
+  const opened = []
+  win.__KB_OPEN__ = { kaby: (id) => { opened.push(id) } }
+  {
+    const root = element(doc)
+    const r = ReactClient.createRoot(root)
+    await act(async () => { r.render(createElement(Section, null)); await new Promise((res) => setTimeout(res, 40)) })
+    const html = htmlDe(root)
+    assert.ok(html.includes('data-kb="ky-moved"') && html.includes('Open Kaby › Instructions'), 'Settings › Kybernos points to Kaby › Instructions')
+    for (const k of ['ky-guidance', 'ky-instr-field', 'ky-instructions', 'ky-instr-suggested']) assert.equal(html.includes('data-kb="' + k + '"'), false, k + ' is not drawn twice')
+    assert.ok(html.includes('data-kb="ky-models"'), 'the rest of the page stays')
+    await act(async () => { propsOf(find(root, byKb('ky-moved-open'))).onClick({ preventDefault () {} }); await new Promise((res) => setTimeout(res, 10)) })
+    assert.deepEqual(opened, ['instructions'], 'the button opens Kaby\'s Instructions page')
+    r.unmount()
+  }
+  // The panel Kaby's page draws: banner, the field (600), the custom instructions (2000, shared badge), the dashed suggestion with its two main actions.
+  {
+    const Panel = seam.panel()
+    const root = element(doc)
+    const r = ReactClient.createRoot(root)
+    await act(async () => { r.render(createElement(Panel, null)); await new Promise((res) => setTimeout(res, 150)) })
+    const html = htmlDe(root)
+    assert.ok(html.includes('data-kb="ky-instr-moved"') && html.includes('Your field and custom instructions moved here from Settings › Kybernos.'), 'the banner says where the settings were')
+    assert.ok(html.includes('Your field') && html.includes('/ 600') && propsOf(find(root, byKb('ky-guid-field'))).value === 'Drafts only, never send.', 'the field card: its text and its 600 counter')
+    assert.ok(html.includes('Custom instructions') && html.includes('Shared with all agents') && html.includes('/ 2000') && propsOf(find(root, byKb('ky-instr-field'))).value === 'Be direct. Short sentences.', 'the custom instructions card: badge, 2000 counter, the stored text')
+    assert.ok(html.includes('Kaby suggests adding this') && html.includes('Add to my custom instructions') && html.includes('Not now') && html.includes('Answer in French.'), 'the dashed suggestion: Add to my custom instructions / Not now')
+    // (the order on screen - field, custom instructions, suggestion - is checked on the live GUI: this DOM stub appends a late child instead of placing it)
+    // the colours come from the theme: no fixed hex in the new rules
+    assert.ok(!/\.kbl-(badge|banner|ct|ctt|cts)\{[^}]*#[0-9a-fA-F]{3,8}/.test(source), 'the new rules use the theme tokens, no hard-coded colour')
+    // « Add » saves through the ordinary route and the page that quotes the instructions is told.
+    const told = []
+    const realDispatch = win.dispatchEvent
+    win.dispatchEvent = (e) => { if (e && e.type === 'kb-ky-instructions') told.push(1); return true }
+    await act(async () => { propsOf(find(root, byKb('ky-sug-add'))).onClick({ preventDefault () {} }); await new Promise((res) => setTimeout(res, 60)) })
+    assert.ok(calls.some((c) => c.startsWith('POST /instructions/save ') && c.includes('Answer in French.')), 'Add saves through the host route, appended to what was there')
+    assert.ok(current.startsWith('Be direct. Short sentences.\n\n# Learned from your work (') && told.length > 0, 'the stored text kept, the section appended, listeners told')
+    win.dispatchEvent = realDispatch
+    r.unmount()
+  }
+  delete win.__KB_OPEN__
+  globalThis.fetch = realFetch
+}
+ok('instructions de la personne : le panneau prete a la page Instructions de Kaby (bandeau, ton metier 600, instructions 2000 partagees, suggestion), Reglages › Kybernos y renvoie sans doublon, repli en ligne sans la feuille de Kaby')
+
 // ── Settings › « My account » and « Referral », rendered for real ────────────────────────────────────────────────────────────────
 // Both read the host's own routes; what commits the account leaves for the web through the console link. The words and the controls follow the answers: nothing is
 // stated that the server did not say, nothing is promised that it may refuse.

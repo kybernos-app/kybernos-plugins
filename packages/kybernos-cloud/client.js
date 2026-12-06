@@ -781,7 +781,6 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
-        kyGuidTitle: 'Comment Kaby travaille pour toi',
         kyGuidNote: 'La consigne de ton métier, ajoutée aux nouvelles conversations. Tu peux la modifier ou la retirer : c’est une consigne, pas une garantie.',
         kyGuidReset: 'Texte du métier',
         kyGuidRemove: 'Retirer',
@@ -789,6 +788,17 @@ window.__ModuleLoader__.load({
         kyInstrTitle: 'Instructions personnalisées',
         kyInstrPh: 'Sois direct. Phrases courtes…',
         kyInstrNote: 'Gardées sur cet ordinateur : tous les agents les lisent, dans les nouvelles conversations.',
+        kyFieldTitle: 'Ton métier',
+        kyFieldSub: 'Comment Kaby travaille pour toi : ton métier, ce qui est confidentiel, ce qu’il ne doit jamais faire.',
+        kyInstrSub: 'Comment tu veux qu’on te réponde.',
+        kyShared: 'Partagées avec tous les agents',
+        kySugAddMine: 'Ajouter à mes instructions personnalisées',
+        kySugNotNow: 'Pas maintenant',
+        kyMovedBanner: 'Ton métier et tes instructions personnalisées ont déménagé ici depuis Réglages › Kybernos.',
+        kyMovedBannerNote: 'Ce sont les mêmes réglages, maintenant sur la page de l’agent que chaque nouvelle conversation ouvre. Réglages › Kybernos ouvre cette page.',
+        kyMovedTitle: 'Tes instructions',
+        kyMovedNote: 'Ton métier, tes instructions personnalisées et les suggestions de Kaby sont sur la page Instructions de Kaby.',
+        kyMovedOpen: 'Ouvrir Kaby › Instructions',
         kyInstrNone: 'Le fichier des instructions n\'a pas pu être lu sur cet ordinateur.',
         kySugTitle: 'Kaby suggère d’ajouter ceci',
         kySugHeading: 'Appris de ton travail',
@@ -1534,7 +1544,6 @@ window.__ModuleLoader__.load({
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
-        kyGuidTitle: 'How Kaby works for you',
         kyGuidNote: 'The instruction of your field, added to new chats. Edit it or remove it: it is an instruction, not a guarantee.',
         kyGuidReset: 'Use the field’s text',
         kyGuidRemove: 'Remove',
@@ -1542,6 +1551,17 @@ window.__ModuleLoader__.load({
         kyInstrTitle: 'Custom instructions',
         kyInstrPh: 'Be direct. Short sentences…',
         kyInstrNote: 'Kept on this computer: every agent reads them, in new chats.',
+        kyFieldTitle: 'Your field',
+        kyFieldSub: 'How Kaby works for you: your trade, what is confidential, what it must never do.',
+        kyInstrSub: 'How you want to be answered.',
+        kyShared: 'Shared with all agents',
+        kySugAddMine: 'Add to my custom instructions',
+        kySugNotNow: 'Not now',
+        kyMovedBanner: 'Your field and custom instructions moved here from Settings › Kybernos.',
+        kyMovedBannerNote: 'They are the same settings, now on the page of the agent every new chat opens. Settings › Kybernos opens this page.',
+        kyMovedTitle: 'Your instructions',
+        kyMovedNote: 'Your field, your custom instructions and Kaby’s suggestions are on Kaby’s Instructions page.',
+        kyMovedOpen: 'Open Kaby › Instructions',
         kyInstrNone: 'The instructions file could not be read on this computer.',
         kySugTitle: 'Kaby suggests adding this',
         kySugHeading: 'Learned from your work',
@@ -2127,6 +2147,13 @@ html[data-kb-chat-fold="1"][data-kb-chat-fold] [data-slot="conversation.composer
 .kbl-area:disabled{opacity:.6}
 .kbl-area::placeholder{color:var(--dsw-alias-label-tertiary)}
 .kbl-count{align-self:flex-end;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
+.kbl-ct{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.kbl-ctt{display:flex;flex-direction:column;gap:2px;flex:1 1 220px;min-width:0}
+.kbl-ctt strong{font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.kbl-cts{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
+.kbl-badge{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;color:color-mix(in srgb,var(--dsw-alias-brand-primary) 70%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}
+.kbl-banner{padding:11px 14px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 30%,var(--dsw-alias-border-l1))}
+.kbl-ins{max-width:none}
 .kbl-line{margin:0;font-size:14px;color:var(--dsw-alias-label-primary)}
 .kbl-note{margin:0}
 .kbl-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -6742,8 +6769,8 @@ ${PADLOCK_CSS}
           const dirty = text !== shown
           const button = (cls, name, label, off, onClick) => h('button', { type: 'button', className: 'kbm-btn kbm-btn-md' + cls, 'data-kb': name, disabled: off || state === 'busy', onClick: onClick }, label)
           return h('div', { className: 'kbl-card', 'data-kb': 'ky-guidance' },
-            h('div', { className: 'kbl-sect' }, t('kyGuidTitle')),
-            h('textarea', { className: 'kbl-area', rows: 5, maxLength: 600, value: text, dir: 'auto', 'aria-label': t('kyGuidTitle'), 'data-kb': 'ky-guid-field', disabled: state === 'busy', onChange: (e) => { setText(e.target.value); setState('idle') } }),
+            h('div', { className: 'kbl-ct' }, h('span', { className: 'kbl-ctt' }, h('strong', null, t('kyFieldTitle')), h('span', { className: 'kbl-cts' }, t('kyFieldSub')))),
+            h('textarea', { className: 'kbl-area', rows: 5, maxLength: 600, value: text, dir: 'auto', 'aria-label': t('kyFieldTitle'), 'data-kb': 'ky-guid-field', disabled: state === 'busy', onChange: (e) => { setText(e.target.value); setState('idle') } }),
             h('div', { className: 'kbl-count' }, String(text.length) + ' / 600'),
             h('p', { className: 'kbm-setform-unavailable kbl-note' }, data.own === '' ? t('kyGuidRemoved') : t('kyGuidNote')),
             state === 'failed' ? h('p', { className: 'kbm-setfield-invalid kbl-note', role: 'alert' }, String(t('kyInstrErr')).replace('{why}', t('kyWhyWrite'))) : null,
@@ -6753,13 +6780,13 @@ ${PADLOCK_CSS}
               data.own !== null ? button('', 'ky-guid-reset', t('kyGuidReset'), false, () => { void keep(null) }) : null,
               state === 'saved' ? h('span', { className: 'kbl-ok' }, t('kySaved')) : null))
         }
-        const KybernosSection = (props) => {
-          // « Advanced » (the two actions for a person who knows what they do) starts folded; a page may start it open (tests, and a link that points at it).
-          const [adv, setAdv] = React.useState(props !== null && props !== undefined && props.advanced === true)
-          const [ask, setAsk] = React.useState(false)
-          const [conn, setConn] = React.useState('loading')
-          const [models, setModels] = React.useState(null)
-          const [lastPush, setLastPush] = React.useState(null)
+        /**
+         * The person's own instructions, in ONE place: « Your field » (`ai.guidance`), the custom instructions (the marked section of <DSH home>/AGENTS.md) and the
+         * section Kaby suggests. They are drawn on Kaby's sheet in Agent Teams (page « Instructions », through `window.__KB_KY_INSTR__.panel()`); Settings › Kybernos only
+         * points there, and draws the same panel itself where that page does not exist. The same storage as before: nothing is copied.
+         */
+        const KyInstructions = (props) => {
+          const inline = props !== null && props !== undefined && props.inline === true
           const [text, setText] = React.useState('')
           const [saved, setSaved] = React.useState('')
           const [file, setFile] = React.useState('')
@@ -6767,33 +6794,11 @@ ${PADLOCK_CSS}
           const [instrErr, setInstrErr] = React.useState('')
           const [flash, setFlash] = React.useState(false)
           const [busy, setBusy] = React.useState('')
-          const [fail, setFail] = React.useState({ models: false, chats: false })
           // The section Kaby suggests for the instructions (a ledger of the core plugin): it waits here for Add, Edit or Discard.
           const [sug, setSug] = React.useState(null)
           const [sugEdit, setSugEdit] = React.useState(null)
           const live = React.useRef(true)
           React.useEffect(() => () => { live.current = false }, [])
-
-          const readStatus = React.useCallback(async () => {
-            let st = null
-            try { st = await callLocal('/status', 'GET') } catch (e) { st = null }
-            if (live.current !== true) return
-            if (st !== null && st.connected === true) {
-              const s = st.state !== undefined && st.state !== null ? st.state : {}
-              setConn('in')
-              setModels(s.models !== undefined ? s.models : null)
-              setLastPush(s.chats_last_push !== undefined ? s.chats_last_push : null)
-            } else {
-              setConn('out')
-            }
-          }, [])
-          React.useEffect(() => { void readStatus() }, [readStatus])
-          // The page follows the card: a connection made or ended there is seen here without leaving the section.
-          React.useEffect(() => {
-            const again = () => { void readStatus() }
-            window.addEventListener('focus', again)
-            return () => { window.removeEventListener('focus', again) }
-          }, [readStatus])
 
           React.useEffect(() => {
             let alive = true
@@ -6856,6 +6861,85 @@ ${PADLOCK_CSS}
             if (code === 'unreadable') return t('kyWhyUnreadable')
             return t('kyWhyWrite')
           }
+          // The pages that quote the instructions (the note on every other agent's Instructions page) read them again when they change here.
+          React.useEffect(() => { try { window.dispatchEvent(new Event('kb-ky-instructions')) } catch (e) { /* no window */ } }, [saved])
+
+          return h('div', { className: 'kbl-page kbl-ins', 'data-kb': 'ky-instr-panel' },
+            inline ? null : h('div', { className: 'kbl-banner', role: 'note', 'data-kb': 'ky-instr-moved' }, h('span', null, h('strong', null, t('kyMovedBanner')), ' ', t('kyMovedBannerNote'))),
+            h(KyGuidance, { t: t }),
+
+            h('div', { className: 'kbl-card', 'data-kb': 'ky-instructions' },
+              h('div', { className: 'kbl-ct' },
+                h('span', { className: 'kbl-ctt' }, h('strong', null, t('kyInstrTitle')), h('span', { className: 'kbl-cts' }, t('kyInstrSub'))),
+                h('span', { className: 'kbl-badge', 'data-kb': 'ky-instr-shared' }, t('kyShared'))),
+              h('textarea', {
+                className: 'kbl-area', rows: 6, maxLength: KY_INSTR_MAX, value: text, placeholder: t('kyInstrPh'),
+                disabled: instr !== 'ready' || busy === 'save', 'data-kb': 'ky-instr-field',
+                onChange: (e) => { setText(e.target.value); setFlash(false) },
+              }),
+              h('div', { className: 'kbl-count' }, String(text.length) + ' / ' + String(KY_INSTR_MAX)),
+              h('p', { className: 'kbm-setform-unavailable kbl-note', 'data-kb': 'ky-instr-note', title: instr === 'ready' ? String(file) : undefined },
+                instr === 'ready' ? quotaFill(t('kyInstrNote'), { file: file })
+                  : (instr === 'damaged' ? t('kyWhyDamaged') : (instr === 'loading' ? t('loading') : t('kyInstrNone')))),
+              instrErr === '' ? null : h('p', { className: 'kbm-setfield-invalid kbl-note', 'data-kb': 'ky-instr-error' }, quotaFill(t('kyInstrErr'), { why: instrWhy(instrErr) })),
+              h('div', { className: 'kbl-actions' },
+                h('button', {
+                  type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: dirty !== true || busy === 'save',
+                  'data-kb': 'ky-instr-save', onClick: () => { void save() },
+                }, busy === 'save' ? t('kySaving') : t('kySave')),
+                flash === true ? h('span', { className: 'kbl-ok', 'data-kb': 'ky-instr-saved' }, t('kySaved')) : null)),
+
+            sug === null ? null : h('div', { className: 'kbl-card kbl-sug', 'data-kb': 'ky-instr-suggested' },
+              h('div', { className: 'kbl-sugh' }, h('i', { className: 'kb-ping', 'aria-hidden': 'true' }), h('b', null, t('kySugTitle')), h('span', { className: 'kbl-count' }, String((sugEdit !== null ? sugEdit : sug.text).length) + ' / ' + String(KY_INSTR_MAX))),
+              sugEdit !== null
+                ? h('textarea', { className: 'kbl-area', rows: 5, maxLength: KY_INSTR_MAX, value: sugEdit, 'data-kb': 'ky-sug-field', onChange: (e) => setSugEdit(e.target.value) })
+                : h('pre', { className: 'kbl-sugtext', 'data-kb': 'ky-sug-text' }, sug.text),
+              h('p', { className: 'kbm-setform-unavailable kbl-note' }, t('kySugNote')),
+              h('div', { className: 'kbl-actions' },
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: busy !== '' || instr !== 'ready', 'data-kb': 'ky-sug-add', onClick: () => { void addSug() } }, t('kySugAddMine')),
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'ky-sug-edit', onClick: () => setSugEdit(sugEdit === null ? sug.text : null) }, t('kySugEdit')),
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md', 'data-kb': 'ky-sug-discard', onClick: () => { resolveSug(sug.id); setSug(null); setSugEdit(null) } }, t('kySugNotNow'))))
+          )
+        }
+        /** What other pages need of the custom instructions: their text now (null when unreadable), and the panel above. */
+        const kyInstrSeam = { v: 1, panel: () => KyInstructions, read: async () => { try { const r = await callLocal('/instructions', 'GET'); return r !== null && r.ok === true && typeof r.text === 'string' ? r.text : null } catch (e) { return null } } }
+        ctx.effect(() => { try { window.__KB_KY_INSTR__ = kyInstrSeam } catch (e) { return undefined } return () => { try { if (window.__KB_KY_INSTR__ === kyInstrSeam) delete window.__KB_KY_INSTR__ } catch (e) { /* gone */ } } }, 'kybernos-cloud: the person\'s instructions, for Kaby\'s sheet')
+
+        const KybernosSection = (props) => {
+          // « Advanced » (the two actions for a person who knows what they do) starts folded; a page may start it open (tests, and a link that points at it).
+          const [adv, setAdv] = React.useState(props !== null && props !== undefined && props.advanced === true)
+          const [ask, setAsk] = React.useState(false)
+          const [conn, setConn] = React.useState('loading')
+          const [models, setModels] = React.useState(null)
+          const [lastPush, setLastPush] = React.useState(null)
+          const [busy, setBusy] = React.useState('')
+          const [fail, setFail] = React.useState({ models: false, chats: false })
+          const live = React.useRef(true)
+          React.useEffect(() => () => { live.current = false }, [])
+          // True where Kaby's sheet exists (kybernos-plugin): the instructions are edited there.
+          const kabyHome = (() => { try { return typeof window.__KB_OPEN__.kaby === 'function' } catch (e) { return false } })()
+
+          const readStatus = React.useCallback(async () => {
+            let st = null
+            try { st = await callLocal('/status', 'GET') } catch (e) { st = null }
+            if (live.current !== true) return
+            if (st !== null && st.connected === true) {
+              const s = st.state !== undefined && st.state !== null ? st.state : {}
+              setConn('in')
+              setModels(s.models !== undefined ? s.models : null)
+              setLastPush(s.chats_last_push !== undefined ? s.chats_last_push : null)
+            } else {
+              setConn('out')
+            }
+          }, [])
+          React.useEffect(() => { void readStatus() }, [readStatus])
+          // The page follows the card: a connection made or ended there is seen here without leaving the section.
+          React.useEffect(() => {
+            const again = () => { void readStatus() }
+            window.addEventListener('focus', again)
+            return () => { window.removeEventListener('focus', again) }
+          }, [readStatus])
+
 
           const run = async (which, path) => {
             if (busy !== '' || conn !== 'in') return
@@ -6885,37 +6969,13 @@ ${PADLOCK_CSS}
               // The description lives in the « ? » card (`lead`); it stays under the title only where the Suite's Help does not exist.
               helpAbsent ? h('p', { className: 'kb8-sub' }, t('kySub')) : null),
 
-            h(KyGuidance, { t: t }),
-
-            h('div', { className: 'kbl-card', 'data-kb': 'ky-instructions' },
-              h('div', { className: 'kbl-sect' }, t('kyInstrTitle')),
-              h('textarea', {
-                className: 'kbl-area', rows: 6, maxLength: KY_INSTR_MAX, value: text, placeholder: t('kyInstrPh'),
-                disabled: instr !== 'ready' || busy === 'save', 'data-kb': 'ky-instr-field',
-                onChange: (e) => { setText(e.target.value); setFlash(false) },
-              }),
-              h('div', { className: 'kbl-count' }, String(text.length) + ' / ' + String(KY_INSTR_MAX)),
-              h('p', { className: 'kbm-setform-unavailable kbl-note', 'data-kb': 'ky-instr-note', title: instr === 'ready' ? String(file) : undefined },
-                instr === 'ready' ? quotaFill(t('kyInstrNote'), { file: file })
-                  : (instr === 'damaged' ? t('kyWhyDamaged') : (instr === 'loading' ? t('loading') : t('kyInstrNone')))),
-              instrErr === '' ? null : h('p', { className: 'kbm-setfield-invalid kbl-note', 'data-kb': 'ky-instr-error' }, quotaFill(t('kyInstrErr'), { why: instrWhy(instrErr) })),
+            // Your field, the custom instructions and Kaby's suggestions live on Kaby's Instructions page (same storage); where that page does not exist they stay here.
+            kabyHome ? h('div', { className: 'kbl-card', 'data-kb': 'ky-moved' },
+              h('div', { className: 'kbl-sect' }, t('kyMovedTitle')),
+              h('p', { className: 'kbl-line' }, t('kyMovedNote')),
               h('div', { className: 'kbl-actions' },
-                h('button', {
-                  type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: dirty !== true || busy === 'save',
-                  'data-kb': 'ky-instr-save', onClick: () => { void save() },
-                }, busy === 'save' ? t('kySaving') : t('kySave')),
-                flash === true ? h('span', { className: 'kbl-ok', 'data-kb': 'ky-instr-saved' }, t('kySaved')) : null)),
-
-            sug === null ? null : h('div', { className: 'kbl-card kbl-sug', 'data-kb': 'ky-instr-suggested' },
-              h('div', { className: 'kbl-sugh' }, h('i', { className: 'kb-ping', 'aria-hidden': 'true' }), h('b', null, t('kySugTitle')), h('span', { className: 'kbl-count' }, String((sugEdit !== null ? sugEdit : sug.text).length) + ' / ' + String(KY_INSTR_MAX))),
-              sugEdit !== null
-                ? h('textarea', { className: 'kbl-area', rows: 5, maxLength: KY_INSTR_MAX, value: sugEdit, 'data-kb': 'ky-sug-field', onChange: (e) => setSugEdit(e.target.value) })
-                : h('pre', { className: 'kbl-sugtext', 'data-kb': 'ky-sug-text' }, sug.text),
-              h('p', { className: 'kbm-setform-unavailable kbl-note' }, t('kySugNote')),
-              h('div', { className: 'kbl-actions' },
-                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: busy !== '' || instr !== 'ready', 'data-kb': 'ky-sug-add', onClick: () => { void addSug() } }, t('kySugAdd')),
-                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'ky-sug-edit', onClick: () => setSugEdit(sugEdit === null ? sug.text : null) }, t('kySugEdit')),
-                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md', 'data-kb': 'ky-sug-discard', onClick: () => { resolveSug(sug.id); setSug(null); setSugEdit(null) } }, t('kySugDiscard')))),
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kb': 'ky-moved-open', onClick: () => { try { window.__KB_OPEN__.kaby('instructions') } catch (e) { /* no sheet */ } } }, t('kyMovedOpen'))))
+              : h(KyInstructions, { inline: true }),
 
             h('div', { className: 'kbl-card', 'data-kb': 'ky-models' },
               h('div', { className: 'kbl-sect' }, t('kyModelsTitle')),
