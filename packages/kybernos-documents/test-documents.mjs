@@ -2,17 +2,19 @@
 //   node packages/kybernos-documents/test-documents.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, readdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import { createDocsHost, partsOf, kindOf, MAX_DEPTH } from './docs-host.mjs'
+import { createDocsHost, partsOf, kindOf, cleanName, READABLE, MAX_DEPTH } from './docs-host.mjs'
+import { KINDS as KABY_READS } from '../kybernos-cloud/kyby-knowledge.mjs'
 import { mountRoutes } from './routes.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 
 let n = 0
+const rmSyncSafe = (p) => { try { rmSync(p, { recursive: true, force: true }) } catch (e) { /* gone */ } }
 const it = async (name, fn) => { await fn(); n++; console.log('  ✓ ' + name) }
 
 const home = mkdtempSync(join(tmpdir(), 'kb-docs-'))
@@ -150,6 +152,145 @@ await it('a link in the way of « Inbox » is never written through', async () =
   assert.equal(r.ok, false)
   assert.equal(readdirSync(other).length, 0)
 })
+
+// ── the person's own changes ────────────────────────────────────────────────────────
+const call = (path, body, method = 'POST') => fetch(base + '/kybernos-documents' + path, { method, headers: Object.assign({ 'content-type': 'application/json' }, signed), body: body === undefined ? undefined : JSON.stringify(body) }).then(async (r) => Object.assign({ status: r.status }, await r.json()))
+const listPaths = async () => { const l = await host.list(); return { files: l.files.map((f) => f.path).sort(), folders: l.folders.map((f) => f.path).sort() } }
+
+await it('names are cleaned the same way for every change, and what Kaby can read is what the page says', async () => {
+  assert.equal(cleanName('  Dupont / 2026 '), 'Dupont - 2026')
+  for (const bad of ['', '.', '..', '.env', 'a.key', '.hidden']) assert.equal(cleanName(bad), null, bad)
+  assert.deepEqual([...READABLE].sort(), [...KABY_READS.keys()].sort(), 'the extensions kaby_knowledge reads')
+  assert.equal((await host.list()).files.find((f) => f.path === 'notes.md').readable, true)
+  assert.equal((await host.list()).files.find((f) => f.path === 'Maison/photo.jpg').readable, false)
+})
+
+await it('a folder is made, never over another, never too deep, never from a bad name', async () => {
+  const a = await call('/mkdir', { parent: '', name: 'Clients' })
+  assert.deepEqual([a.status, a.path], [200, 'Clients'])
+  assert.equal((await call('/mkdir', { parent: '', name: 'Clients' })).error, 'exists')
+  assert.equal((await call('/mkdir', { parent: 'Clients', name: 'Dupont' })).path, 'Clients/Dupont')
+  assert.equal((await call('/mkdir', { parent: 'Clients/Dupont', name: '2026' })).path, 'Clients/Dupont/2026')
+  assert.equal((await call('/mkdir', { parent: 'Clients/Dupont/2026', name: 'Factures' })).path, 'Clients/Dupont/2026/Factures')
+  assert.equal((await call('/mkdir', { parent: 'Clients/Dupont/2026/Factures', name: 'Trop' })).error, 'too-deep', 'five levels are refused: kaby_knowledge reads four')
+  for (const [body, code] of [[{ parent: '', name: '.env' }, 'bad-name'], [{ parent: '', name: '' }, 'bad-name'], [{ parent: '../x', name: 'a' }, 'bad-path'], [{ parent: 'Nope', name: 'a' }, 'not-found']]) assert.equal((await call('/mkdir', body)).error, code, JSON.stringify(body))
+})
+
+await it('a file moves into a folder under a free name, a folder moves with what is in it, never into itself, never over a folder', async () => {
+  writeFileSync(join(root, 'Clients', 'notes.md'), 'a taken name')
+  const m = await call('/move', { path: 'notes.md', to: 'Clients' })
+  assert.equal(m.path, 'Clients/notes (2).md', 'the name was taken: numbered, nothing overwritten')
+  assert.equal(readFileSync(join(root, 'Clients', 'notes.md'), 'utf8'), 'a taken name')
+  assert.equal((await call('/move', { path: 'Clients/notes (2).md', to: '' })).path, 'notes (2).md', 'a moved file keeps its name')
+  assert.equal((await call('/rename', { path: 'notes (2).md', name: 'notes.md' })).path, 'notes.md')
+  assert.equal((await call('/move', { path: 'Maison', to: 'Maison/Travaux' })).error, 'into-itself')
+  assert.equal((await call('/move', { path: 'Maison', to: 'Maison' })).error, 'into-itself')
+  const f = await call('/move', { path: 'Maison', to: 'Clients' })
+  assert.equal(f.path, 'Clients/Maison')
+  assert.ok((await listPaths()).files.includes('Clients/Maison/Travaux/devis.pdf'))
+  assert.equal((await call('/move', { path: 'Clients/Maison', to: '' })).path, 'Maison')
+  mkdirSync(join(root, 'Clients', 'Maison'))
+  assert.equal((await call('/move', { path: 'Maison', to: 'Clients' })).error, 'exists', 'a folder is never merged or replaced')
+  assert.equal((await call('/move', { path: 'Clients/Dupont', to: 'Clients/Dupont/2026' })).error, 'into-itself')
+  assert.equal((await call('/move', { path: 'Maison', to: 'Clients/Dupont/2026/Factures' })).error, 'too-deep')
+  for (const [body, code] of [[{ path: '../secret.txt', to: '' }, 'bad-path'], [{ path: 'Inbox', to: 'Clients' }, 'protected'], [{ path: 'link.txt', to: 'Clients' }, 'not-found'], [{ path: 'notes.md', to: 'nope' }, 'not-found']]) assert.equal((await call('/move', body)).error, code, JSON.stringify(body))
+  rmSyncSafe(join(root, 'Clients', 'Maison'))
+})
+
+await it('a file or folder is renamed in place; a taken name, a hidden name and a program name are refused; a favourite follows', async () => {
+  await host.favorite('notes.md', true)
+  assert.equal((await call('/rename', { path: 'notes.md', name: 'Notes 2026.md' })).path, 'Notes 2026.md')
+  const favs = (await host.list()).favorites
+  assert.ok(favs.includes('Notes 2026.md') && !favs.includes('notes.md'), 'the star followed the file')
+  assert.equal((await call('/rename', { path: 'Notes 2026.md', name: 'Maison' })).error, 'exists')
+  writeFileSync(join(root, 'taken.md'), 'x')
+  assert.equal((await call('/rename', { path: 'Notes 2026.md', name: 'taken.md' })).error, 'exists')
+  assert.equal(readFileSync(join(root, 'taken.md'), 'utf8'), 'x', 'never replaced')
+  assert.equal((await call('/rename', { path: 'Notes 2026.md', name: 'run.sh' })).error, 'not-allowed')
+  assert.equal((await call('/rename', { path: 'Notes 2026.md', name: '.env' })).error, 'bad-name')
+  assert.equal((await call('/rename', { path: 'Notes 2026.md', name: 'notes.md' })).path, 'notes.md')
+  assert.equal((await call('/rename', { path: 'Clients/Dupont', name: 'Durand' })).path, 'Clients/Durand')
+  assert.ok((await listPaths()).folders.includes('Clients/Durand/2026'))
+  assert.equal((await call('/rename', { path: 'Inbox', name: 'Autre' })).error, 'protected')
+  assert.equal((await call('/rename', { path: 'notes.md', name: 'NOTES.md' })).path, 'NOTES.md', 'only the case changes')
+  await call('/rename', { path: 'NOTES.md', name: 'notes.md' })
+  await host.favorite('notes.md', false)
+})
+
+await it('a file goes to the trash, out of what Kaby reads, comes back to its folder, and only emptying the trash erases it', async () => {
+  const t = await call('/trash', { path: 'Maison/photo.jpg' })
+  assert.equal(t.status, 200)
+  assert.ok(!(await listPaths()).files.includes('Maison/photo.jpg'))
+  assert.ok(existsSync(join(home, 'kybernos', 'documents', 'trash', t.id, 'photo.jpg')))
+  assert.ok(!existsSync(join(root, 'Maison', 'photo.jpg')))
+  const l = await call('/trash-list', undefined, 'GET')
+  assert.deepEqual(l.items.map((i) => [i.name, i.from]), [['photo.jpg', 'Maison']])
+  writeFileSync(join(root, 'Maison', 'photo.jpg'), 'a new one')
+  const back = await call('/restore', { id: t.id })
+  assert.equal(back.path, 'Maison/photo (2).jpg', 'the old name was taken again: numbered')
+  assert.equal((await call('/trash-list', undefined, 'GET')).items.length, 0)
+  const t2 = await call('/trash', { path: 'Maison/photo (2).jpg' })
+  assert.equal((await call('/restore', { id: 'x'.repeat(36) })).error, 'not-found')
+  const gone = await call('/empty-trash', {})
+  assert.equal(gone.erased, 1)
+  assert.ok(!existsSync(join(home, 'kybernos', 'documents', 'trash', t2.id)))
+  assert.equal((await call('/trash', { path: 'Maison' })).error, 'not-empty', 'a folder with something in it is never trashed')
+  mkdirSync(join(root, 'Vide'))
+  assert.equal((await call('/trash', { path: 'Vide' })).removed, 'folder')
+  assert.ok(!existsSync(join(root, 'Vide')))
+  assert.equal((await call('/trash', { path: 'Inbox' })).error, 'protected')
+})
+
+await it('a restored file whose folder is gone goes to Inbox', async () => {
+  mkdirSync(join(root, 'Temp'))
+  writeFileSync(join(root, 'Temp', 'a.txt'), 'a')
+  const t = await call('/trash', { path: 'Temp/a.txt' })
+  await call('/trash', { path: 'Temp' })
+  assert.equal((await call('/restore', { id: t.id })).path, 'Inbox/a.txt')
+  await call('/trash', { path: 'Inbox/a.txt' }); await call('/empty-trash', {})
+})
+
+await it('folders keep the order the person gave them, and it follows a rename and a move', async () => {
+  for (const n of ['A1', 'B1', 'C1']) mkdirSync(join(root, n))
+  const o = await call('/order', { parent: '', names: ['C1', 'A1', 'Ghost', 'B1', 'A1'] })
+  assert.deepEqual(o.order[''], ['C1', 'A1', 'B1'], 'only folders that are there, once each')
+  assert.deepEqual((await host.list()).order[''], ['C1', 'A1', 'B1'])
+  await call('/rename', { path: 'A1', name: 'A2' })
+  assert.deepEqual((await host.list()).order[''], ['C1', 'A2', 'B1'])
+  await call('/move', { path: 'C1', to: 'B1' })
+  assert.deepEqual((await host.list()).order[''], ['A2', 'B1'])
+  assert.equal((await call('/order', { parent: 'Nope', names: [] })).error, 'not-found')
+  assert.equal((await call('/order', { parent: '', names: 'x' })).error, 'bad-body')
+  for (const n of ['A2', 'B1/C1', 'B1']) await call('/trash', { path: n })
+})
+
+await it('the search reads the inside of the text files, accents and case ignored, and says where', async () => {
+  writeFileSync(join(root, 'Clients', 'Devis chaudière.md'), 'Remplacement de la chaudière Saunier Duval, total 3 420 €.')
+  const r = await call('/search?q=' + encodeURIComponent('CHAUDIERE saunier'), undefined, 'GET')
+  assert.deepEqual(r.hits.map((h) => h.path), ['Clients/Devis chaudière.md'])
+  assert.equal(r.hits[0].match.toLowerCase(), 'chaudière')
+  assert.match(r.hits[0].after, /Saunier/)
+  assert.deepEqual((await call('/search?q=zzzz', undefined, 'GET')).hits, [])
+  assert.deepEqual((await call('/search?q=', undefined, 'GET')).hits, [])
+})
+
+await it('a file is added into any folder of the knowledge folder, not outside it', async () => {
+  const up = (name, folder, body = 'x') => fetch(base + '/kybernos-documents/upload', { method: 'POST', headers: Object.assign({ 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name), 'x-folder': encodeURIComponent(folder) }, signed), body }).then((r) => r.json())
+  assert.equal((await up('a.pdf', 'Clients')).path, 'Clients/a.pdf')
+  assert.equal((await up('a.pdf', 'Clients')).path, 'Clients/a (2).pdf')
+  assert.equal((await up('top.pdf', '')).path, 'top.pdf')
+  assert.equal((await up('a.pdf', 'Nope')).error, 'not-found')
+  assert.equal((await up('a.pdf', '../x')).error, 'bad-path')
+  assert.equal((await up('a.pdf', 'link.txt')).ok, false, 'a link or a file is not a folder')
+  assert.equal(existsSync(join(home, 'a.pdf')), false)
+})
+
+await it('every change needs the signed session too', async () => {
+  for (const [path, method] of [['/mkdir', 'POST'], ['/move', 'POST'], ['/rename', 'POST'], ['/trash', 'POST'], ['/restore', 'POST'], ['/empty-trash', 'POST'], ['/order', 'POST'], ['/trash-list', 'GET'], ['/search?q=a', 'GET']]) {
+    assert.equal((await fetch(base + '/kybernos-documents' + path, { method, headers: { origin: base, 'content-type': 'application/json' }, body: method === 'POST' ? '{}' : undefined })).status, 401, path)
+    assert.equal((await fetch(base + '/kybernos-documents' + path, { method, headers: { origin: 'http://evil.example', cookie: sessionCookie(authority), 'content-type': 'application/json' }, body: method === 'POST' ? '{}' : undefined })).status, 403, path + ' foreign origin')
+  }
+})
 server.close()
 
 // ── the page's pure helpers ─────────────────────────────────────────────────────────
@@ -170,6 +311,35 @@ await it('the client loads as a module and its helpers shape the tree and search
   assert.equal(t.sizeText(2048), '2 KB')
   assert.equal(t.sizeText(300), '300 B')
   assert.equal(t.sizeText(3 * 1048576), '3.0 MB')
+})
+
+await it('the page\'s drag rules: where a drop falls, how folders are put in order, what is refused', async () => {
+  let plugin = null
+  const sandbox = { window: { __ModuleLoader__: { load: (m) => { plugin = m.factory(() => ({})) } } }, console, setTimeout, clearTimeout, URL, encodeURIComponent, localStorage: { getItem: () => null, setItem: () => {} } }
+  vm.runInNewContext(readFileSync(new URL('./client.js', import.meta.url), 'utf8'), sandbox)
+  const t = plugin.__test
+  assert.deepEqual([0, 0.2, 0.28, 0.5, 0.72, 0.9, 1].map(t.zoneOf), ['before', 'before', 'into', 'into', 'into', 'after', 'after'])
+  assert.deepEqual(t.reorderNames(['A', 'B', 'C'], 'C', 'A', 'before'), ['C', 'A', 'B'])
+  assert.deepEqual(t.reorderNames(['A', 'B', 'C'], 'A', 'C', 'after'), ['B', 'C', 'A'])
+  assert.deepEqual(t.reorderNames(['A', 'B'], 'X', 'B', 'before'), ['A', 'X', 'B'], 'a folder coming from elsewhere is inserted')
+  assert.deepEqual(t.reorderNames(['A', 'B'], 'A', 'Gone', 'before'), ['A', 'B'], 'an unknown target changes nothing')
+  const folders = [{ path: 'A', name: 'A', parent: '' }, { path: 'A/B', name: 'B', parent: 'A' }, { path: 'A/B/C', name: 'C', parent: 'A/B' }, { path: 'D', name: 'D', parent: '' }, { path: 'D/B', name: 'B', parent: 'D' }, { path: 'Inbox', name: 'Inbox', parent: '' }]
+  assert.equal(t.folderMoveError(folders, 'A', 'A/B'), 'into-itself')
+  assert.equal(t.folderMoveError(folders, 'A', 'A'), 'into-itself')
+  assert.equal(t.folderMoveError(folders, 'A/B', 'D'), 'exists', 'D already has a B')
+  assert.equal(t.folderMoveError(folders, 'A/B', ''), null)
+  assert.equal(t.folderMoveError(folders, 'A', 'D'), null, 'three levels under one is four: the limit')
+  assert.equal(t.folderMoveError(folders, 'A', 'D/B'), 'too-deep', 'three levels under two is five')
+  assert.equal(t.folderMoveError(folders.concat([{ path: 'D/B/E', name: 'E', parent: 'D/B' }, { path: 'D/B/E/F', name: 'F', parent: 'D/B/E' }]), 'A', 'D/B/E/F'), 'too-deep')
+  assert.equal(t.folderMoveError(folders, 'Inbox', 'D'), 'protected')
+  assert.equal(t.folderMoveError(folders, 'D', ''), null, 'already at the top: nothing to refuse')
+  const s = t.shape({ folders: [{ path: 'B', name: 'B', parent: '' }, { path: 'A', name: 'A', parent: '' }, { path: 'C', name: 'C', parent: '' }], files: [], order: { '': ['C', 'A'] } })
+  assert.deepEqual(s.kids('').map((f) => f.name), ['C', 'A', 'B'], 'the person\'s order first, the others after')
+  assert.equal(t.addTarget(''), 'Inbox')
+  assert.equal(t.addTarget(t.FAV), 'Inbox')
+  assert.equal(t.addTarget('Clients/Dupont'), 'Clients/Dupont')
+  assert.equal(t.shownName('Inbox'), 'To file')
+  assert.equal(t.shownName('Clients/Dupont'), 'Dupont')
 })
 
 console.log(`kybernos-documents: ${n} checks passed`)

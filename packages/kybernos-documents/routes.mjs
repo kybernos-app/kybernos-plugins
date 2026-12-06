@@ -1,6 +1,7 @@
 // The web layer of the Documents page. Every route, the reads included, takes the Host fence and DSH's signed session cookie on a same-origin request
 // (`writeGuard`, the terminal's own code): these are the person's own files, and DSH before 0.2.3 serves plugin routes before its own login.
-// A file goes out through sendUserFile: inline only for a picture or a sound its first bytes name, a download otherwise, never a document of this origin.
+// The person's changes (add, make a folder, move, rename, trash, restore, empty the trash, order) all go through the same guard and name a path relative to the folder; none of them can write
+// outside it or over another file (docs-host.mjs). A file goes out through sendUserFile: inline only for a picture or a sound its first bytes name, a download otherwise, never a document of this origin.
 import { readFile } from 'node:fs/promises'
 import { sendUserFile } from './serve-user-file.mjs'
 import { MAX_FILE } from './docs-host.mjs'
@@ -48,25 +49,40 @@ export function mountRoutes (webServer, host, { log = () => {} } = {}) {
     return sendUserFile(res, await readFile(r.real))
   })
 
-  route('/favorite', 'POST', async (req, res) => {
+  /** A small JSON body (4 KB, 32 KB for an order), or null after the answer was sent. */
+  const jsonBody = async (req, res, max = 4096) => {
     const chunks = []
     let size = 0
-    for await (const c of req) { size += c.length; if (size > 4096) return send(res, 413, { ok: false, error: 'too-large' }); chunks.push(c) }
+    for await (const c of req) { size += c.length; if (size > max) { send(res, 413, { ok: false, error: 'too-large' }); return null }; chunks.push(c) }
     let body
-    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch (e) { return send(res, 400, { ok: false, error: 'bad-body' }) }
-    if (body === null || typeof body !== 'object') return send(res, 400, { ok: false, error: 'bad-body' })
-    const r = await host.favorite(body.path, body.on === true)
-    return r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code })
-  })
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch (e) { send(res, 400, { ok: false, error: 'bad-body' }); return null }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) { send(res, 400, { ok: false, error: 'bad-body' }); return null }
+    return body
+  }
+  const answer = (res, r) => (r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code }))
+  const post = (suffix, run, max) => route(suffix, 'POST', async (req, res) => { const body = await jsonBody(req, res, max); if (body !== null) return answer(res, await run(body)) })
 
-  // A file the person sends to Kaby from the page: the bytes are the body, the name is in `x-file-name` (percent-encoded). It lands in the « Inbox » folder, never over another file.
+  post('/favorite', (b) => host.favorite(b.path, b.on === true))
+  post('/mkdir', (b) => host.mkdir(typeof b.parent === 'string' ? b.parent : '', b.name))
+  post('/move', (b) => host.move(b.path, typeof b.to === 'string' ? b.to : ''))
+  post('/rename', (b) => host.rename(b.path, b.name))
+  post('/trash', (b) => host.trash(b.path))
+  post('/restore', (b) => host.restore(b.id))
+  post('/empty-trash', () => host.emptyTrash())
+  post('/order', (b) => host.setOrder(typeof b.parent === 'string' ? b.parent : '', b.names), 32768)
+  route('/trash-list', 'GET', async (req, res) => answer(res, await host.trashList()))
+  route('/search', 'GET', async (req, res) => answer(res, await host.search(new URL(req.url, 'http://127.0.0.1').searchParams.get('q'))))
+
+  // A file the person adds from the page: the bytes are the body, the name is in `x-file-name` and the folder in `x-folder` (both percent-encoded; no folder means « Inbox »). Never over another file.
   route('/upload', 'POST', async (req, res) => {
     let name = ''
     try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')) } catch (e) { return send(res, 400, { ok: false, error: 'bad-name' }) }
     const chunks = []
     let size = 0
     for await (const c of req) { size += c.length; if (size > MAX_FILE) return send(res, 413, { ok: false, error: 'too-large' }); chunks.push(c) }
-    const r = await host.upload(name, Buffer.concat(chunks))
+    let folder
+    try { folder = req.headers['x-folder'] === undefined ? undefined : decodeURIComponent(String(req.headers['x-folder'])) } catch (e) { return send(res, 400, { ok: false, error: 'bad-path' }) }
+    const r = await host.upload(name, Buffer.concat(chunks), folder)
     return r.ok ? send(res, 200, r) : send(res, r.status, { ok: false, error: r.code })
   })
 }

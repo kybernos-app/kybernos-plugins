@@ -2,18 +2,18 @@
   "contract": 1,
   "id": "kybernos/documents",
   "kind": "code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": {
     "en": "Documents",
     "fr": "Documents"
   },
   "description": {
-    "en": "What Kaby filed for you (photos, PDFs, notes you sent it), in folders, with previews and favourites.",
-    "fr": "Ce que Kaby a rangé pour toi (photos, PDF, notes que tu lui as envoyés), en dossiers, avec aperçus et favoris."
+    "en": "Your files in folders, with previews and favourites: add, move, rename and sort them by mouse, and Kaby files into it too.",
+    "fr": "Tes fichiers en dossiers, avec aperçus et favoris : ajoute, déplace, renomme et range-les à la souris, Kaby y range aussi."
   },
   "details": {
-    "en": "It lists and shows the files of Kaby's knowledge folder on this computer. Kaby files into it (ask it in the chat); here you can send it a file, which waits in the “Inbox” folder until Kaby files it. Nothing is renamed or deleted from this page. Your list of favourites is kept in this app's own folder.",
-    "fr": "Il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur. Kaby y range les documents (demande-le dans le chat) ; ici tu peux lui envoyer un fichier, qui attend dans le dossier « Inbox » que Kaby le range. Rien n’est renommé ni supprimé depuis cette page. Ta liste de favoris est gardée dans le dossier propre de l’application."
+    "en": "It lists and shows the files of Kaby's knowledge folder on this computer, and Kaby can read what is in it. Drop files from your desktop onto the page or onto a folder, create folders, move files and folders by dragging, reorder folders, rename, search inside texts. Files sent to Kaby wait in « Inbox » until it files them. “Delete” puts a file in the Trash (kept outside the knowledge folder, restorable); only emptying the Trash erases. Nothing is ever overwritten. Your favourites, folder order and Trash are kept in this app's own folder.",
+    "fr": "Il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur, et Kaby peut lire ce qu’il contient. Dépose des fichiers de ton bureau sur la page ou sur un dossier, crée des dossiers, déplace fichiers et dossiers en les glissant, change l’ordre des dossiers, renomme, cherche dans les textes. Les fichiers envoyés à Kaby attendent dans « Inbox » qu’il les range. « Supprimer » met un fichier dans la Corbeille (gardée hors du dossier de connaissances, restaurable) ; seul vider la Corbeille efface. Rien n’est jamais écrasé. Tes favoris, l’ordre des dossiers et la Corbeille sont gardés dans le dossier propre de l’application."
   },
   "icon": "files",
   "family": "create",
