@@ -112,13 +112,13 @@ console.log('kybernos-call: the « ? » card opens with the page description')
   const fr = makeEnv({ lang: 'fr' }).run().__test
   assert.ok(en.LEAD().startsWith('Talk live to your assistant') && en.LEAD().endsWith('see Voice.'))
   assert.ok(fr.LEAD().startsWith('Parler en direct à ton assistant') && fr.LEAD().endsWith('voir Voix.'))
-  for (const id of ['overview', 'providers', 'health']) {
+  for (const id of ['setups', 'health', 'options']) {
     const card = en.HelpBox({ open: true, id, lead: en.LEAD(), lines: en.HELP()[id] })
     const first = card.children[0]
     assert.ok(card.props['data-help'] === id && first.props.className === 'kbcl-helplead' && first.children === en.LEAD(), 'the « ' + id + ' » card opens with the description')
     assert.equal(card.children.length, 1 + en.HELP()[id].length, 'and keeps its own lines after it')
   }
-  assert.equal(en.HelpBox({ open: false, id: 'overview', lead: en.LEAD(), lines: en.HELP().overview }), null, 'closed: nothing is drawn')
+  assert.equal(en.HelpBox({ open: false, id: 'setups', lead: en.LEAD(), lines: en.HELP().setups }), null, 'closed: nothing is drawn')
   ok('the « ? » card of every tab opens with the page description (same lead on each tab, French twin kept), and the title row no longer carries it')
 }
 
@@ -590,8 +590,8 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   assert.ok(fixBtn !== null && /Open Settings › Calls/.test(JSON.stringify(fixBtn)))
   fixBtn.props.onClick()
   assert.equal(p2.__test.getState(), null)
-  assert.deepEqual(plain(p2.__test.getGoto()), { tab: 'overview' })
-  ok('the panel offers "Open Settings › Calls": it closes itself and asks the Calls page to open on its Overview')
+  assert.deepEqual(plain(p2.__test.getGoto()), { tab: 'setups' })
+  ok('the panel offers "Open Settings › Calls": it closes itself and asks the Calls page to open on its setups')
   apply2.responses.push({ ok: true, secrets: 'posee' }, { ok: false, error: 'no listen key' })
   await p2.__test.open({ sessionId: 'session-aaaaaaaa', name: 'Alice', mode: 'voice' })
   assert.equal(p2.__test.getState().fix, true)
@@ -603,12 +603,12 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   assert.equal(gear.props['data-act'], 'call-setup')
   assert.match(gear.props.title, /Call settings/)
   await gear.props.onClick()
-  assert.deepEqual(plain(t.getGoto()), { tab: 'overview' })
+  assert.deepEqual(plain(t.getGoto()), { tab: 'setups' })
   ok('the call settings (phone sheet button) go to the same page')
   e.React.forceState = true
   await find(t.CallHeader({}), 'call-menu-setup').props.onClick()
   e.React.forceState = undefined
-  assert.deepEqual(plain(t.getGoto()), { tab: 'overview' })
+  assert.deepEqual(plain(t.getGoto()), { tab: 'setups' })
   ok('and so does the menu entry « Call settings… »')
 
   // A face needs a provider: without one the video button is off and says why.

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { DEFAULT_SETTINGS, KEY_SPECS, createStore } from './call-store.mjs'
+import { DEFAULT_SETTINGS as STORED, KEY_SPECS, createStore } from './call-store.mjs'
+import { legacySetup } from './call-setups.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -15,6 +16,8 @@ const home = mkdtempSync(join(tmpdir(), 'kybernos-call-store-'))
 const put = (rel, text) => { const f = join(home, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); return f }
 const store = createStore({ dshHome: async () => home, now: () => '2026-10-08T12:00:00.000Z' })
 const SECRET = 's'.repeat(40)
+// What a read shows with no setup saved yet: the stored defaults, plus the chain they hold as the first setup and the way they call as the default one.
+const DEFAULT_SETTINGS = Object.assign({}, STORED, { setups: [legacySetup(STORED)], defaultSetup: 'kybernos-video' })
 
 try {
   console.log('kybernos-call store: settings')

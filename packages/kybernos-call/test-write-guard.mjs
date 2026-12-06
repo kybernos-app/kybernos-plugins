@@ -1,6 +1,6 @@
 // ── Every call route that acts needs proof of who calls: the signed session (a page) or the worker's one-run secret ──────────
 //
-// L1-01 (audit 2026-10-20): `keys`, `engine`, `clone`, `test` and `preset` were guarded by `sameOriginStrict` alone. An Origin
+// L1-01 (audit 2026-10-20): `keys`, `engine`, `clone`, `test` and `preset` (gone since 2026-12-06) were guarded by `sameOriginStrict` alone. An Origin
 // header is forgeable by any local program or another account on the machine, and the repo's written rule says such a route
 // « cannot rely on an Origin check »: it needs the strict same-origin request AND DSH's signed browser-session cookie
 // (`writeGuard`, session-guard.mjs — the terminal's code, copied here like kybernos-auto does). The page of the settings tab sends both.
@@ -45,7 +45,6 @@ const admin = {
   test: count('test', { ok: true }),
   cloneSample: count('clone', { ok: true }),
   deleteClone: count('clone', { ok: true }),
-  applyPreset: count('preset', { ok: true, settings: {} }),
   avatars: count('avatars', { ok: true, avatars: [] }),
   runHealth: count('health', { ok: true, checks: [] }),
   engine: count('engine', { ok: true, state: 'idle' }),
@@ -100,7 +99,6 @@ const FAMILY = [
   [ROUTES.keys, 'POST', PAGE, { patch: { LIVEKIT_URL: 'ws://x', ELEVENLABS_API_KEY: 'sk-live' } }],
   [ROUTES.test, 'POST', PAGE, { service: 'groq' }],
   [ROUTES.clone, 'POST', PAGE, { rootId: 'r', voiceId: 'v', name: 'Claire' }],
-  [ROUTES.preset, 'POST', PAGE, { id: 'live' }],
   [ROUTES.avatars, 'POST', PAGE, {}],
   [ROUTES.engine, 'POST', PAGE, { action: 'install' }],
 ]

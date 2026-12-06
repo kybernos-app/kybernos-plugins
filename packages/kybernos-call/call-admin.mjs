@@ -4,44 +4,48 @@
 // Rule of the file: a secret is never returned, and a recording never leaves the machine unless the user switched
 // that on in the settings AND set the provider's key.
 
-import { AGENT_MODES, PRESETS, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
+import { AGENT_MODES, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
+import { CHANNELS, MANAGED_SETUPS, channelsOf, costOf, modeOf } from './call-setups.mjs'
+import { effectiveAgent } from './call-store.mjs'
 
 const ID_RE = /^[A-Za-z0-9._-]{1,64}$/
 const ROOT_RE = /^[A-Za-z0-9._:~@/+-]{1,200}$/
 const text = (e) => (e && e.message ? String(e.message) : String(e))
 
-/** Does what is saved equal what the preset sets? (Its slots and its voice: the rest is the user's own.) */
-const presetIsActive = (preset, settings) => preset.available === true && preset.patch !== undefined
-  && settings.use.listen === preset.patch.use.listen && settings.use.face === preset.patch.use.face
-  && settings.defaultVoice !== null && settings.defaultVoice.engine === preset.patch.defaultVoice.engine && settings.defaultVoice.voice === preset.patch.defaultVoice.voice
 
 export function createAdmin ({ store, services, call, health = null, installer = null, env = process.env, fetch: doFetch = (...a) => globalThis.fetch(...a) }) {
   const everything = async () => {
     const [settings, keys, clones] = await Promise.all([store.readSettings(), store.keysStatus(), store.readClones()])
     // The catalogue as the page needs it: each provider with whether it is set up, and its own settings with the defaults filled in.
+    const signedIn = typeof call.agentSignedIn === 'function' && call.agentSignedIn() === true
     const providers = PROVIDERS.map((p) => {
       const configured = isConfigured(p, keys)
-      return Object.assign({}, p, { configured, ready: p.available === true && (p.source === 'none' || configured), config: configOf(p.id, settings.providers[p.id]) })
+      // A Kybernos block has no key here: it is ready when the person is signed in to Kybernos.
+      const ready = p.available === true && (p.source === 'none' || (p.source === 'server' ? signedIn : configured))
+      return Object.assign({}, p, { configured, ready, config: configOf(p.id, settings.providers[p.id]) })
     })
+    const readyOf = (id) => { const p = providers.find((x) => x.id === id); return p !== undefined && p.ready === true }
     return {
       ok: true,
       settings,
       keys,
       slots: SLOTS,
       // The two ways a call is made. The agent mode is ready when the person is signed in to Kybernos (its key is the server's, not theirs).
-      agentModes: AGENT_MODES.map((m) => Object.assign({}, m, { ready: m.source === 'none' || (typeof call.agentSignedIn === 'function' && call.agentSignedIn() === true) })),
+      agentModes: AGENT_MODES.map((m) => Object.assign({}, m, { ready: m.source === 'none' || signedIn })),
       providers,
-      presets: PRESETS.map((p) => ({ id: p.id, available: p.available, name: p.name, desc: p.desc, active: presetIsActive(p, settings) })),
+      // The setups: Kybernos's (locked) then the person's own, each with what the plugin works out of its blocks: the way it calls,
+      // the channels it can serve (and why not), and its estimate per minute (null for a Kybernos setup without a price).
+      channels: CHANNELS,
+      setups: MANAGED_SETUPS.concat(settings.setups).map((st) => Object.assign({}, st, {
+        managed: st.managed === true,
+        mode: modeOf(st),
+        cost: costOf(st),
+        channels: channelsOf(st, { ready: readyOf, signedIn, livekitHost: keys.LIVEKIT_URL !== undefined && typeof keys.LIVEKIT_URL.host === 'string' ? keys.LIVEKIT_URL.host : null })
+      })),
+      // What each agent the settings know really uses (its setup, mode, face, language): the agent pages show it as it is.
+      effective: Object.fromEntries(Object.keys(settings.agents).map((id) => [id, effectiveAgent(settings, id)])),
       clones: Object.entries(clones).map(([id, c]) => ({ id, name: c.name, provider: c.provider, createdAt: c.createdAt }))
     }
-  }
-
-  /** A preset fills the slots at once. One that is not available yet is refused, not half applied. */
-  const applyPreset = async (id) => {
-    const preset = PRESETS.find((p) => p.id === id)
-    if (preset === undefined) return { ok: false, error: 'unknown preset' }
-    if (preset.available !== true) return { ok: false, error: 'this preset is not available yet' }
-    return patchSettings(preset.patch)
   }
 
   /** The faces the face provider offers (names and ids). Needs the key for the account's own avatars. */
@@ -125,5 +129,5 @@ export function createAdmin ({ store, services, call, health = null, installer =
     return { ok: false, error: 'unknown action (status, install)' }
   }
 
-  return { everything, patchSettings, setKeys, test, cloneSample, deleteClone, applyPreset, avatars, runHealth, engine }
+  return { everything, patchSettings, setKeys, test, cloneSample, deleteClone, avatars, runHealth, engine }
 }

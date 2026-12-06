@@ -10,7 +10,6 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { tone } from './lib-fake-agent.mjs'
-import { AGENT_MODES, PROVIDERS, SLOTS } from './providers.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -838,58 +837,7 @@ console.log('kybernos-call client (full agent): who the agent is on this call')
   }
 }
 
-console.log('kybernos-call client (full agent): the setting')
-{
-  const find = (node, pred) => {
-    if (node === null || node === undefined || typeof node !== 'object') return null
-    if (Array.isArray(node)) { for (const k of node) { const f = find(k, pred); if (f !== null) return f } return null }
-    if (node.props !== undefined && pred(node.props) === true) return node
-    return find(node.children, pred)
-  }
-  const dataFor = (agent, signedIn) => ({
-    settings: { language: 'auto', silenceMinutes: 5, maxMinutes: 60, defaultVoice: null, use: { listen: 'groq', face: 'none', agent } },
-    slots: SLOTS, presets: [], clones: [], keys: {},
-    providers: PROVIDERS.map((p) => Object.assign({}, p, { ready: p.available === true && p.source === 'none', configured: false, config: {} })),
-    agentModes: AGENT_MODES.map((m) => Object.assign({}, m, { ready: m.source === 'none' || signedIn }))
-  })
-  const render = (agent, signedIn) => {
-    const e = makeEnv()
-    const saves = []
-    const Overview = e.run().__test.Overview
-    const tree = Overview({ calls: { data: dataFor(agent, signedIn), models: [], busy: false, save: (p) => saves.push(p) }, onChange: () => {}, onHealth: () => {} })
-    return { tree, saves }
-  }
-  {
-    // 2026-12-06: the way of calling is each agent's own (its Voice page), no longer a choice of this page.
-    const { tree } = render('stages', false)
-    assert.equal(find(tree, (p) => p['data-field'] === 'callMode'), null, 'Settings › Calls no longer has a « Call mode » choice')
-    assert.equal(find(tree, (p) => p['data-field'] === 'language'), null, 'nor a call language')
-    assert.ok(find(tree, (p) => p['data-kb'] === 'kybernos-call-per-agent') !== null, 'it says where they went')
-    assert.ok(find(tree, (p) => p['data-field'] === 'silenceMinutes') !== null && find(tree, (p) => p['data-field'] === 'maxMinutes') !== null, 'the limits stay: they are for the whole app')
-    ok('Settings › Calls keeps the whole-app options (limits, sounds, face wait) and points to the agents\' pages for the voice, face, language and call mode')
-  }
-  {
-    // Both ways are shown, each with its own status line: an agent may pick either.
-    const { tree } = render('cartesia', false)
-    const box = find(tree, (p) => p['data-call-mode'] === 'cartesia')
-    assert.ok(box !== null && box.props['data-ready'] === 'false')
-    assert.match(JSON.stringify(box), /Sign in to Kybernos: the full agent has no key to paste/)
-    const signed = find(render('cartesia', true).tree, (p) => p['data-call-mode'] === 'cartesia')
-    assert.equal(signed.props['data-ready'], 'true')
-    assert.match(JSON.stringify(signed), /Ready · full agent/)
-    assert.match(JSON.stringify(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost-agent')), /0\.06|6/)
-    assert.ok(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost') !== null, 'and the estimate of the chain of stages')
-    assert.ok(find(render('stages', true).tree, (p) => p['data-call-mode'] === 'cartesia') !== null, 'the full agent line is there whatever the app default is')
-    ok('both ways of calling have a status line (sign in to Kybernos, or ready) and an estimate: an agent picks either')
-  }
-  {
-    const stages = render('stages', true).tree
-    assert.ok(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages') !== null, 'the providers are always shown, never folded away')
-    assert.equal(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null)
-    assert.equal(find(render('cartesia', true).tree, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null)
-    ok('the providers of the stages are always open: they are the app\'s, whatever way an agent calls')
-  }
-}
+// The Calls page itself (setups, their channels, the block picker, the options) is proved in test-setups.mjs.
 
 console.log('kybernos-call client: a call for an agent')
 {

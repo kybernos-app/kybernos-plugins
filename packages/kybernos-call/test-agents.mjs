@@ -24,14 +24,14 @@ const store = createStore({ dshHome: async () => home })
 try {
   console.log('kybernos-call agents: the store')
   assert.deepEqual((await store.readSettings()).agents, {})
-  assert.deepEqual(effectiveAgent(await store.readSettings(), 'kaby'), { language: 'auto', callMode: 'cartesia', face: 'kybernos', faceQuality: 'smooth' })
+  assert.deepEqual(effectiveAgent(await store.readSettings(), 'kaby'), { setup: 'kybernos-video', language: 'auto', callMode: 'cartesia', face: 'kybernos', faceQuality: 'smooth' })
   ok('with nothing set, an agent follows the app: language by what is spoken, the full agent, the Kybernos face, smooth')
 
   let r = await store.writeSettings({ agents: { kaby: { language: 'fr' }, 'role:team1:lea': { callMode: 'stages', face: 'none' } } })
   assert.equal(r.ok, true, JSON.stringify(r))
   assert.deepEqual(r.settings.agents, { kaby: { language: 'fr' }, 'role:team1:lea': { callMode: 'stages', face: 'none' } })
-  assert.deepEqual(effectiveAgent(r.settings, 'kaby'), { language: 'fr', callMode: 'cartesia', face: 'kybernos', faceQuality: 'smooth' })
-  assert.deepEqual(effectiveAgent(r.settings, 'role:team1:lea'), { language: 'auto', callMode: 'stages', face: 'none', faceQuality: 'smooth' })
+  assert.deepEqual(effectiveAgent(r.settings, 'kaby'), { setup: 'kybernos-video', language: 'fr', callMode: 'cartesia', face: 'kybernos', faceQuality: 'smooth' })
+  assert.deepEqual(effectiveAgent(r.settings, 'role:team1:lea'), { setup: 'kybernos-video', language: 'auto', callMode: 'stages', face: 'none', faceQuality: 'smooth' })
   assert.deepEqual(effectiveAgent(r.settings, 'spokesperson'), effectiveAgent(r.settings, null), 'an agent that set nothing follows the app, as does no agent at all')
   ok('an agent keeps its own values; the others (and an unknown agent) follow the app')
 

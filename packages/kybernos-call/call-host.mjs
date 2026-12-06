@@ -17,7 +17,7 @@ import { createAgentSessions } from './call-agent.mjs'
 import { createAgentTool } from './call-tool.mjs'
 import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
-import { AGENT_ID_RE, effectiveAgent } from './call-store.mjs'
+import { settingsForAgent } from './call-store.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
 export const AGENT_NAME = 'kybernos-appel'
@@ -167,20 +167,10 @@ export function createCall (deps = {}) {
   }
 
   /**
-   * The settings a call for `agentId` runs with: the app's, with that agent's own language, mode and face laid over them (call-store.mjs `effectiveAgent`).
-   * Without an agent id (or an unknown agent) it is the app's settings as they are.
+   * The settings a call for `agentId` runs with: the app's (its default setup), then the setup that agent is linked to, then its own language, mode and face
+   * (call-store.mjs `settingsForAgent`). Without an agent id (or an unknown agent) it is the app's settings as they are.
    */
-  const settingsFor = async (agentId) => {
-    const settings = store !== null ? await store.readSettings() : null
-    if (settings === null || typeof agentId !== 'string' || !AGENT_ID_RE.test(agentId)) return settings
-    const eff = effectiveAgent(settings, agentId)
-    const quality = eff.faceQuality
-    return Object.assign({}, settings, {
-      language: eff.language,
-      use: Object.assign({}, settings.use, { agent: eff.callMode, face: eff.face }),
-      providers: Object.assign({}, settings.providers, { kybernos: Object.assign({}, settings.providers.kybernos ?? {}, { quality: quality }) })
-    })
-  }
+  const settingsFor = async (agentId) => settingsForAgent(store !== null ? await store.readSettings() : null, agentId)
 
   /** What the client may know about the call chain: never a secret. `agentId`: the call is for that agent, which sets some of it for itself. */
   const status = async (agentId = null) => {
@@ -410,7 +400,7 @@ export function createCall (deps = {}) {
       meta.cloneModel = configOf('elevenlabs', settings.providers.elevenlabs).model
       if (settings.use.listen === 'models-asr') {
         const chosen = configOf('models-asr', settings.providers['models-asr']).model
-        if (chosen === '') return { ok: false, error: 'no listening model is chosen (Settings › Calls › Providers › Listen)' }
+        if (chosen === '') return { ok: false, error: 'no listening model is chosen (Settings › Calls › the Listen block of the setup)' }
         meta.sttProvider = 'models'
         meta.sttModel = chosen
       } else if (settings.use.listen === 'app-dictation') {

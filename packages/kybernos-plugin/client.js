@@ -12280,6 +12280,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbCallsTx = (o) => ((o !== null && o !== undefined && typeof o === 'object') ? kbe(String(o.en), String(o.fr)) : String(o === undefined || o === null ? '' : o))
     // What an agent's calls use: its own value, else the app's (the same rule as the plugin's `effectiveAgent`).
     const kbCallsEffective = (data, agent) => {
+      // The Calls plugin sends what each agent it knows really uses (its setup included, 2026-12-06): that wins over working it out here.
+      if (data.effective !== undefined && data.effective !== null && data.effective[agent] !== undefined) return data.effective[agent]
       const s = data.settings
       const own = (s.agents !== undefined && s.agents !== null && s.agents[agent] !== undefined) ? s.agents[agent] : {}
       const kyb = (data.providers || []).find((p) => p.id === 'kybernos')

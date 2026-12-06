@@ -64,8 +64,9 @@ const settings = cut(call, 'kybernos-call-per-agent', 'kybernos-call-cost') + ca
 check('no call-mode row, no call-language row, no stages fold', !/kybernos-call-mode['"]/.test(call) && !/kybernos-call-language['"]/.test(call) && !/kybernos-call-stages-fold/.test(call))
 check('a pointer says where those controls went, with a button to Kaby\'s voice and face', /kybernos-call-per-agent/.test(call) && /__KB_OPEN__/.test(call))
 for (const [what, re] of [
-  ['both ready lines (full agent, by stages)', /key: 'ready-agent'[\s\S]*key: 'ready'|key: 'ready'[\s\S]*key: 'ready-agent'/], ['the stage blocks, never folded', /kybernos-call-stages['"]/],
-  ['both cost estimates', /kybernos-call-cost-agent/], ['the silence and the length limits', /silenceMinutes[\s\S]*maxMinutes/],
+  // Since 2026-12-06 the page is made of setups: the channels a setup serves replace the two ready lines, its blocks the stages.
+  ['the channels worked out for each setup', /kybernos-call-channels/], ['the chain blocks, never folded', /className: 'kbcl-blk'/],
+  ['the cost estimate of each setup', /cents\(st\.cost\)/], ['the silence and the length limits', /silenceMinutes[\s\S]*maxMinutes/],
   ['the face wait', /faceWait|face-wait|waitSeconds/i], ['the call sounds', /sounds/i],
 ]) check('the page keeps ' + what, re.test(settings))
 

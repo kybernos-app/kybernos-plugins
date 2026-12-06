@@ -177,10 +177,7 @@ console.log('kybernos-call: resolveCallAvatar fallback logic')
 
 console.log('kybernos-call: Anam is not offered, and a call gets the face it may have')
 {
-  const anam = providerById('anam')
-  assert.equal(anam.slot, 'face')
-  assert.equal(anam.available, false, 'never run against the real service: not offered')
-  assert.deepEqual(anam.fields, [])
+  assert.equal(providerById('anam'), null, 'never run against the real service: not even listed')
   assert.equal(availableIds('face').includes('anam'), false)
   ok('Settings does not offer Anam')
 

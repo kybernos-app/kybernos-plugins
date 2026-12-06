@@ -20,23 +20,26 @@ reach this bundle through one seam.
   built by the core `@local/kybernos` client and shared as `window.__KB_AGENT_CALLS__` (`Voice`, `Face`, `kabyVoice`, `test`): they are on the
   spokesperson's sheet, on a team role's « Calls and face » section and on Kaby's sheet (Kaby's own old cards stay as the fall-back when this
   bundle is absent). Each saves only that agent's values; a field the agent leaves out follows the app (below).
-- **Settings › Calls**, in three tabs and a "?" that explains each:
-  - **Overview**: split on 2026-12-06 into what is for the whole app and what each agent sets (below). It keeps both « ready » lines (full
-    agent, by stages), the five slots of a call (Listen, Think, Speak, Face, Line) with the provider each uses, three presets (Simple, which is
-    not wired yet, Live, Best quality), the two cost estimates per call minute, and the options that are not a provider (small sounds,
-    when a call hangs up by itself, the wait for the Kybernos face). A card says where the rest went, with buttons to Kaby's voice and face. When the user's Models already hold audio models (an ASR, a TTS, a
-    realtime one) it says so; using them in calls is not wired yet.
-  - **Providers**: one page per provider, drawn from the catalogue (`providers.mjs`): price, where to get a key, its own fields (a key, a
-    model, a voice with **Listen**, a face), a **Test** and **Use for calls**. A provider that is only listed ("coming soon") says so and
-    offers nothing to fill in.
+- **Settings › Calls**, in three tabs and a "?" that explains each (setups since 2026-12-06, `call-setups.mjs`):
+  - **Setups**: laid out like Settings › Kybernos Connect: three tiles (setups, the default one, linked agents), the list (search, filters
+    All / Kybernos / Web / Phone / To set up; « Managed by Kybernos » first, then « Your setups ») and the selected setup's page. A setup is a
+    whole call chain with a name: Listen, Think, Speak, Face (optional) and a Line of one or more transports. Its page shows the **channels**
+    it can serve (call in the app, website, widget, phone, WhatsApp, Telegram), worked out by the host from its blocks, each with its
+    reason and, when a transport is missing, an « Add … » fix; the **chain**, each block opening the **block picker** (the model picker of
+    Models: a list grouped by Kybernos / your keys / your Models / this computer / free, and on the right the block's own keys, model and
+    test); its **voice** on the Speak engine (the fallback when an agent has none of its own); the **agents** linked to it; « Use as
+    default », « Duplicate », « Delete ». The two **Kybernos setups** (Kybernos Voice, Kybernos Video: the Kybernos agent on the web and on
+    the person's Kybernos number) are locked: « Duplicate to customise ». They show a price only when the catalogue gives one (none yet:
+    the server's billing of these minutes is a separate piece of work).
   - **Health**: one button, **Check everything**: the microphone, the listening key, a sentence through the voice engine, the face
     account, the LiveKit line and the call engine, each with a sentence that says what to do. A missing call engine can be **installed in
-    one click**.
+    one click**. It checks the default setup.
+  - **Options**: what holds for every setup: small sounds, when a call hangs up by itself, the wait for the Kybernos face, the audio
+    models found in Models (« Check these models ») and the cloned voices (ElevenLabs: key, model, the upload switch, the clones).
 - **One place to set things up: Settings › Calls.** There is no pop-up wizard. When a call cannot start for want of a key or a setting,
   the panel says so and has an "Open Settings › Calls" button; the arrow beside the phone at the top right of a chat (« Call settings… ») goes to
-  the same page. The Overview opens with a status line: "Ready to call" (with a "Check everything" button), or "Not ready yet" and
-  what is missing, each with a "Set up" button that leads to that provider's page. The face is optional: without one a video call is
-  a voice call, and the line says so.
+  the same page, on its Setups tab. The face is optional: without one a video call is a voice call, and the « Call in the app » channel
+  says so.
 
 ## Two ways to call: by stages, or with a full agent
 
@@ -59,7 +62,7 @@ once if it stops working.
   A model that needs a reference voice or a description (`voiceclone`, `voicedesign`) is listed but not used yet.
 - **Listen**: the provider **A model from your Models** (the worker's `HostSTT` sends each sentence to the host, which asks the model), or **App
   dictation** (the model the app's microphone button already uses).
-- **Realtime** models are detected and their connection checked ("Check these models" on the Overview); using one as the whole call is not built.
+- **Realtime** models are detected and their connection checked ("Check these models" on the Options tab); using one as the whole call is not built.
 - Measured on the user's own plans (2026-10-08): a Xiaomi MiMo TTS and ASR work end to end, but a gateway TTS takes 4 to 8 s per sentence and the
   ASR mishears French (the app's own dictation did better), so for live calls Edge, Piper or Groq are faster; Qwen's TTS has no HTTP way found
   (it probably speaks over the realtime socket), and its ASR is the app's dictation.
@@ -149,11 +152,10 @@ needs nothing: it is the one chosen on its card. A voice made from a recording n
 | `face-wake` | POST | same origin **and the signed session cookie**; wakes the face's card, at most once a minute per quality |
 | `utterance` | POST | same origin **and either the worker's one-run secret or the signed session cookie** (the host runs a real turn with the machine's own cookie, so the caller must prove who it is: L3-03); `{ sessionId, text, mode: 'queue' \| 'steer' }` |
 | `speech` | GET | same origin **and either the worker's one-run secret or the signed session cookie** (it is the session's own text); `?room=&after=&wait=` a long poll; `known: false` once the room is released |
-| `settings` | GET, POST | GET: the settings, which secrets are set, the clones, the five slots, the provider catalogue with each provider's state and settings, the presets. POST (same origin **and the signed session cookie**): `{ patch }`, all or nothing |
+| `settings` | GET, POST | GET: the settings, which secrets are set, the clones, the five slots, the provider catalogue with each provider's state and settings, every setup with its way of calling, channels and estimate, and what each known agent really uses (`effective`). POST (same origin **and the signed session cookie**): `{ patch }`, all or nothing |
 | `keys` | POST | same origin **and the signed session cookie** (an Origin alone is forgeable: L1-01); `{ patch: { NAME: value } }` (`''` removes); all or nothing; the answer never repeats a value |
 | `test` | POST | same origin **and the signed session cookie**; `{ service: 'livekit' \| 'groq' \| 'elevenlabs' \| 'liveavatar' }`: one read-only call, on this click only |
 | `clone` | POST | same origin **and the signed session cookie**; `{ rootId, voiceId, name }` creates, `{ action: 'delete', voiceId }` deletes |
-| `preset` | POST | same origin **and the signed session cookie**; `{ id }` fills the slots at once (a preset that is not available is 400) |
 | `avatars` | POST | same origin **and the signed session cookie** (it asks the face provider); the faces it offers (names and ids; the account's own first) |
 | `health` | POST | same origin **and the signed session cookie** (it makes the voice speak and probes the listening model with the owner's keys, through core routes that want the session: the page's own cookie is handed on, or, for a page opened under another name such as `localhost`, a two-minute one the host signs for `127.0.0.1`, since DSH judges a cookie against the name it is called by); checks every slot and answers `{ checks: [{ id, status, code, detail?, ms }] }`; the voice is asked through this DSH's own engine, at the socket's address |
 | `engine` | POST | same origin **and the signed session cookie** (it installs software); `{ action: 'status' \| 'install' }`: the one-click install of the call engine, read back from its own log |
@@ -176,7 +178,7 @@ with this bundle absent the slot is empty and those core routes accept the signe
 
 ## What each agent sets (the `agents` map)
 
-`settings.json` has `agents: { <agentId>: { language, callMode, face, faceQuality } }`. The id is `kaby`, `spokesperson`, or `role:<team>:<role>`
+`settings.json` has `agents: { <agentId>: { setup, language, callMode, face, faceQuality } }`. `setup` (an id of `setups` or of a Kybernos setup) links the agent to a setup, whose blocks are laid over the app's values first; the default setup (`defaultSetup`) is laid over them for every other agent. The id is `kaby`, `spokesperson`, or `role:<team>:<role>`
 (`[A-Za-z0-9:_./-]`, 128 characters at most, 64 agents at most). Every field is optional and falls back to the app's own value when left out:
 `language` → the app's `language`; `callMode` (`stages` or `cartesia`) → `use.agent` (default `cartesia`, the full agent); `face` (a face
 provider that is available) → `use.face` (default `kybernos`); `faceQuality` (`smooth` or `high`) → the quality of the Kybernos face provider.
@@ -230,9 +232,9 @@ button is clicked.
 - The face is LiveAvatar only (a catalogue avatar). Using a member's portrait, or the MuseTalk worker on Modal, is not built.
 - **Anam (a face from a photo) is written and mocked, not offered.** `anam-avatar.mjs` (create and delete a photo avatar) follows Anam's public
   documentation and `agent/call_face.py` follows `livekit-plugins-anam` 1.8.3; both are tested against stand-ins only, because no Anam key exists.
-  Settings lists it as « coming soon », and the host never starts it, whatever a call asks. Still unverified: the real API's answers (the avatar id,
+  Settings does not list it (2026-12-06: a provider that is only planned is not listed), and the host never starts it, whatever a call asks. Still unverified: the real API's answers (the avatar id,
   the errors, the hard delete), the real plugin joining a room, and whether Anam accepts the photos allowed here. To offer it: do those three with
-  a real key, then give `anam` in `providers.mjs` `available: true` and its fields (`ANAM_API_KEY`, `ANAM_AVATAR_ID`, also in `KEY_SPECS`), and a
+  a real key, then list `anam` in `providers.mjs` (`chain: 'stages'`) with its fields (`ANAM_API_KEY`, `ANAM_AVATAR_ID`, also in `KEY_SPECS`), and a
   `face` check in `call-health.mjs`. Nothing creates or deletes a photo avatar from the app yet.
 - A call may ask for its own face (`avatarProvider`, `avatarId`, `budgetLow` on `mint`): `none` or a low budget means voice only; an id or a
   provider that cannot be used also leaves a voice call.
@@ -246,7 +248,7 @@ button is clicked.
 
 `node packages/kybernos-call/test-*.mjs`: `test-host` (the token, the dispatch, the settings a call uses), `test-store` (settings, secrets,
 clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-agents` (what one agent sets: the store, the status, the face quality, the speech agent's language), `test-routes`, `test-speech-feed`,
-`test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, the presets, LiveAvatar, the health check), `test-engine` (the one-click install, with a fake shell),
+`test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, LiveAvatar, the health check), `test-setups` (setups: the model, the channels worked out from the blocks, the store and the migration of the settings from before, the Calls page and its block picker), `test-engine` (the one-click install, with a fake shell),
 `test-agent-tool` (the `ask_agent` client tool: a request run as a turn of the call's session, the answer, caps, timeouts), `test-persona` (who the full agent is on a call: its system prompt and first sentence from the role's or Kaby's instructions, capped, nothing secret), `test-agent` (the full-agent session asked of a fake Kybernos server through a stand-in of the cloud seam, and a real websocket to a fake agent), `test-client-agent` (the page's full-agent call, the microphone refusals, the face hook), `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
 process, Unix only), `test-anam-avatar` (the Anam adapter against a fake API, and which face a call may get), `test-agent-meta` (the worker's Python
 tests through `python3`: `call_meta`, `call_voice`, `call_stt`, `call_face`, and the LiveKit-facing worker whose tests

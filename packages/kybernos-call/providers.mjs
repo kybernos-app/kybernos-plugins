@@ -11,8 +11,12 @@
 // `cost` is the estimate in cents per minute of call, assuming the assistant speaks half the time and no free tier applies
 // (prices read on the providers' own pages, October 2026).
 //
-// A provider is `available` when the call can really use it today. The others are listed as "coming soon": they show what
-// the page will offer, and they cannot be selected.
+// Every provider listed is one a call can really use today: a provider that is only planned is not listed (2026-12-06).
+//
+// `chain` says which of the two ways of calling a block belongs to: 'stages' (the chain run on this computer by the call engine, over
+// LiveKit), 'agent' (the Kybernos agent: one agent on the Kybernos server listens, thinks and speaks; its key is the server's) or 'both'.
+// `local: true`: the block runs on this computer, so a call that uses it only works while the computer is on. Setups (call-setups.mjs)
+// are made of these blocks, and the channels a setup can serve are worked out from them.
 //
 // Text is { fr, en }: French is the source language of the app, English its pair.
 
@@ -22,18 +26,18 @@ export const SLOTS = Object.freeze([
   { id: 'listen', icon: 'ear', name: t('Écoute', 'Listen'), sub: t('ta voix en texte', 'your voice to text'),
     help: t('Transforme ce que tu dis en texte pour que l’assistant puisse le lire. La précision et la vitesse comptent le plus. Gratuit ou presque.',
       'Turns what you say into text so the assistant can read it. Accuracy and speed matter most. Free or nearly free.') },
-  { id: 'think', icon: 'bulb', name: t('Cerveau', 'Think'), sub: t('qui répond', 'who answers'), locked: true,
-    help: t('Le modèle de ce chat répond, avec ses outils et ses droits. Rien à régler ici : change le modèle dans le chat comme d’habitude.',
-      'The model of this chat answers, with its tools and permissions. Nothing to set here: change the model in the chat as usual.') },
+  { id: 'think', icon: 'bulb', name: t('Cerveau', 'Think'), sub: t('qui répond', 'who answers'),
+    help: t('Qui répond : le modèle de l’agent, avec ses outils et ses droits, ou l’agent Kybernos qui lui demande ses outils.',
+      'Who answers: the agent’s own model, with its tools and permissions, or the Kybernos agent, which asks it for its tools.') },
   { id: 'speak', icon: 'speaker', name: t('Voix', 'Speak'), sub: t('texte en voix', 'text to voice'),
     help: t('Lit la réponse à voix haute. C’est ici qu’on choisit une voix naturelle, ou la tienne. Si un fournisseur échoue, la voix du Mac prend le relais : un appel n’est jamais muet.',
       'Reads the answer aloud. This is where a natural voice, or your own cloned voice, comes from. If a provider fails, the Mac voice takes over so a call is never silent.') },
   { id: 'face', icon: 'face', name: t('Visage', 'Face'), sub: t('avatar animé', 'animated avatar'),
     help: t('Facultatif. Un avatar dont les lèvres suivent la voix. Un même fournisseur dessine le visage, synchronise les lèvres et envoie la vidéo.',
       'Optional. An avatar whose lips follow the voice. One provider draws the face, syncs the lips and sends the video.') },
-  { id: 'line', icon: 'radio', name: t('Ligne', 'Line'), sub: t('transport voix et vidéo en direct', 'live voice and video transport'),
-    help: t('Transporte la voix et la vidéo en direct entre ton navigateur et l’assistant. Nécessaire pour le mode en direct.',
-      'Carries voice and video live between your browser and the assistant. Needed for live mode.') }
+  { id: 'line', icon: 'radio', name: t('Ligne', 'Line'), sub: t('par où arrivent les appels', 'how calls arrive'),
+    help: t('Transporte la voix (et la vidéo) entre l’appelant et l’agent : le navigateur, un site, un numéro de téléphone. Une ligne peut avoir plusieurs transports.',
+      'Carries the voice (and video) between the caller and the agent: the browser, a website, a phone number. A line may have several transports.') }
 ])
 
 const secret = (name, fr, en) => ({ kind: 'secret', name, label: t(fr, en) })
@@ -49,7 +53,7 @@ const secret = (name, fr, en) => ({ kind: 'secret', name, label: t(fr, en) })
  */
 export const PROVIDERS = Object.freeze([
   // ── listen ───────────────────────────────────────────────────────────
-  { id: 'groq', cost: 0.07, slot: 'listen', available: true, source: 'key', tags: ['online'], test: 'groq',
+  { id: 'groq', chain: 'stages', cost: 0.07, slot: 'listen', available: true, source: 'key', tags: ['online'], test: 'groq',
     name: t('Groq Whisper', 'Groq Whisper'), price: t('0,04 $ l’heure d’audio', '$0.04 per audio hour'), url: 'https://console.groq.com/keys',
     note: t('Rapide. Environ 12 % de mots faux (turbo), contre 10,3 % pour la grande version, trois fois plus chère.', 'Fast. About 12 % wrong words (turbo), against 10.3 % for the large version, three times the price.'),
     fields: [
@@ -57,34 +61,40 @@ export const PROVIDERS = Object.freeze([
       { kind: 'setting', name: 'model', label: t('Modèle', 'Model'), default: 'whisper-large-v3-turbo', options: [
         { value: 'whisper-large-v3-turbo', label: t('whisper-large-v3-turbo · 0,04 $/h', 'whisper-large-v3-turbo · $0.04/h') },
         { value: 'whisper-large-v3', label: t('whisper-large-v3 · 0,111 $/h', 'whisper-large-v3 · $0.111/h') }] }] },
-  { id: 'models-asr', cost: 0, slot: 'listen', available: true, source: 'models', tags: ['models'], test: 'models',
+  { id: 'models-asr', chain: 'stages', cost: 0, slot: 'listen', available: true, source: 'models', tags: ['models'], test: 'models',
     name: t('Un modèle de tes Modèles', 'A model from your Models'), price: t('Inclus dans ton offre', 'Included in your plan'),
     note: t('Un modèle d’écoute d’un fournisseur déjà configuré dans Modèles : la clé est celle de ce fournisseur, rien à coller.', 'A listening model of a provider already set up in Models: the key is that provider’s, nothing to paste.'),
     fields: [{ kind: 'models', name: 'model', want: 'listen', label: t('Modèle d’écoute', 'Listening model') }] },
-  { id: 'app-dictation', cost: 0, slot: 'listen', available: true, source: 'models', tags: ['models'], test: 'dictation',
+  { id: 'app-dictation', chain: 'stages', cost: 0, slot: 'listen', available: true, source: 'models', tags: ['models'], test: 'dictation',
     name: t('Dictée de l’app', 'App dictation'), price: t('Inclus dans ton offre', 'Included in your plan'),
     note: t('Le modèle qu’utilise déjà la dictée de l’app (le micro de la zone de message).', 'The model the app’s dictation already uses (the microphone of the message box).'), fields: [] },
-  { id: 'deepgram', cost: 0.58, slot: 'listen', available: false, source: 'key', tags: ['online'], url: 'https://console.deepgram.com',
-    name: t('Deepgram Nova-3', 'Deepgram Nova-3'), price: t('0,0058 $ la minute', '$0.0058 per minute'), note: t('Pensé pour la voix en temps réel. 200 $ offerts au départ.', 'Built for realtime voice. $200 free to start.'), fields: [] },
-  { id: 'openai-compatible-stt', cost: 0, slot: 'listen', available: false, source: 'key', tags: ['custom'],
-    name: t('Compatible OpenAI', 'OpenAI-compatible'), price: t('Selon l’hébergeur', 'Depends on the host'), note: t('Tout service qui parle comme l’API Whisper d’OpenAI.', 'Any service that speaks like OpenAI’s Whisper API.'), fields: [] },
+
+  // The Kybernos agent's ear (Cartesia's streaming Whisper, on the Kybernos server): part of the agent, never of the chain of stages.
+  { id: 'kybernos-listen', chain: 'agent', cost: 0, slot: 'listen', available: true, source: 'server', tags: ['online'],
+    name: t('Écoute de l’agent Kybernos', 'Kybernos agent listening'), price: t('Comprise dans l’agent Kybernos', 'Included in the Kybernos agent'),
+    note: t('Le Whisper temps réel de Cartesia, sur le serveur Kybernos. Aucune clé à coller : il faut être connecté à Kybernos.', 'Cartesia’s realtime Whisper, on the Kybernos server. No key to paste: you need to be signed in to Kybernos.'), fields: [] },
 
   // ── think ────────────────────────────────────────────────────────────
-  { id: 'session', cost: 0, slot: 'think', available: true, source: 'none', tags: [],
+  { id: 'session', chain: 'stages', cost: 0, slot: 'think', available: true, source: 'none', tags: [],
     name: t('Le modèle de ta session', 'Your session’s model'), price: t('Déjà dans ton chat', 'Already in your chat'), note: t('Change-le dans le chat.', 'Change it in the chat.'), fields: [] },
 
+  // The Kybernos agent (`cost` is the whole agent: listening, answer and voice; the AGENT_MODES estimate below).
+  { id: 'kybernos-agent', chain: 'agent', cost: 6, slot: 'think', available: true, source: 'server', tags: ['online'],
+    name: t('L’agent Kybernos', 'The Kybernos agent'), price: t('Environ 0,06 $ la minute avec l’écoute et la voix, compté par Kybernos', 'About $0.06 per minute with listening and voice, counted by Kybernos'),
+    note: t('Un agent sur le serveur Kybernos répond avec les consignes du rôle (ou de Kaby). Pour un outil, un fichier ou une compétence, il les demande à l’assistant du rôle, comme dans le chat.', 'An agent on the Kybernos server answers with the role’s (or Kaby’s) instructions. For a tool, a file or a skill, it asks the role’s assistant, like in the chat.'), fields: [] },
+
   // ── speak: the first four are engines of the app's own voice system (the Voice settings); ElevenLabs is the clone provider ──
-  { id: 'app', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: null,
+  { id: 'app', chain: 'stages', local: true, cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: null,
     name: t('Voix de l’app', 'App voice'), price: t('Gratuit', 'Free'), note: t('La voix choisie dans Réglages › Voix de l’app.', 'The voice chosen in the app’s Voice settings.'), fields: [] },
-  { id: 'edge', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['online'], engine: 'edge',
+  { id: 'edge', chain: 'stages', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['online'], engine: 'edge',
     name: t('Edge (Microsoft)', 'Edge (Microsoft)'), price: t('Gratuit, sans clé', 'Free, no key'), note: t('Voix neuronales naturelles. Le texte est envoyé à Microsoft pour être lu.', 'Natural neural voices. The text is sent to Microsoft to be read.'), fields: [] },
-  { id: 'piper', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'piper',
+  { id: 'piper', chain: 'stages', local: true, cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'piper',
     name: t('Piper', 'Piper'), price: t('Gratuit, sur l’ordinateur', 'Free, on this computer'), note: t('Privé. Environ 1 s avant la première phrase.', 'Private. About 1 s before the first sentence.'), fields: [] },
-  { id: 'supertonic', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'supertonic',
+  { id: 'supertonic', chain: 'stages', local: true, cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'supertonic',
     name: t('Supertonic', 'Supertonic'), price: t('Gratuit, sur l’ordinateur', 'Free, on this computer'), note: t('Multilingue. Environ 2 s avant la première phrase.', 'Multilingual. About 2 s before the first sentence.'), fields: [] },
-  { id: 'say', cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'say',
+  { id: 'say', chain: 'stages', local: true, cost: 0, slot: 'speak', available: true, source: 'none', tags: ['local'], engine: 'say',
     name: t('Voix du Mac', 'Mac voice'), price: t('Gratuit', 'Free'), note: t('Instantanée, mais robotique.', 'Instant, but robotic.'), fields: [] },
-  { id: 'elevenlabs', cost: 8, slot: 'speak', available: true, source: 'key', tags: ['online', 'clone'], test: 'elevenlabs', clone: true, url: 'https://elevenlabs.io/app/settings/api-keys',
+  { id: 'elevenlabs', chain: 'stages', cost: 8, slot: 'speak', available: true, source: 'key', tags: ['online', 'clone'], test: 'elevenlabs', clone: true, url: 'https://elevenlabs.io/app/settings/api-keys',
     name: t('ElevenLabs (voix clonées)', 'ElevenLabs (cloned voices)'), price: t('À partir de 6 $ par mois', 'From $6 per month'),
     note: t('Sert aux voix enregistrées : le clonage de voix est inclus dès l’offre à 6 $ (30 000 crédits). Environ 1 crédit par caractère.', 'Used for recorded voices: voice cloning is included from the $6 plan (30,000 credits). About 1 credit per character.'),
     fields: [
@@ -92,20 +102,18 @@ export const PROVIDERS = Object.freeze([
       { kind: 'setting', name: 'model', label: t('Modèle', 'Model'), default: 'eleven_multilingual_v2', options: [
         { value: 'eleven_multilingual_v2', label: t('eleven_multilingual_v2 · 1 crédit par caractère', 'eleven_multilingual_v2 · 1 credit per character') },
         { value: 'eleven_flash_v2_5', label: t('eleven_flash_v2_5 · 0,5 crédit par caractère', 'eleven_flash_v2_5 · 0.5 credit per character') }] }] },
-  { id: 'models-tts', cost: 0, slot: 'speak', available: true, source: 'models', tags: ['models'], engine: 'models',
+  { id: 'models-tts', chain: 'stages', cost: 0, slot: 'speak', available: true, source: 'models', tags: ['models'], engine: 'models',
     name: t('Un modèle de tes Modèles', 'A model from your Models'), price: t('Inclus dans ton offre', 'Included in your plan'),
     note: t('Un modèle de voix d’un fournisseur déjà configuré dans Modèles : la clé est celle de ce fournisseur, rien à coller. Le texte lui est envoyé.', 'A voice model of a provider already set up in Models: the key is that provider’s, nothing to paste. The text is sent to it.'), fields: [] },
-  { id: 'cartesia', cost: 2, slot: 'speak', available: false, source: 'key', tags: ['online', 'clone'], url: 'https://cartesia.ai',
-    name: t('Cartesia', 'Cartesia'), price: t('À partir de 5 $ par mois', 'From $5 per month'), note: t('Très faible latence. Clonage inclus dès 5 $ (100 000 crédits).', 'Very low latency. Cloning included from $5 (100,000 credits).'), fields: [] },
-  { id: 'deepgram-aura', cost: 0.6, slot: 'speak', available: false, source: 'key', tags: ['online'], url: 'https://console.deepgram.com',
-    name: t('Deepgram Aura', 'Deepgram Aura'), price: t('0,015 $ les 1 000 caractères', '$0.015 per 1,000 characters'), note: t('Pas de clonage.', 'No cloning.'), fields: [] },
-  { id: 'openai-compatible-tts', cost: 0, slot: 'speak', available: false, source: 'key', tags: ['custom'],
-    name: t('Compatible OpenAI', 'OpenAI-compatible'), price: t('Selon l’hébergeur', 'Depends on the host'), note: t('Tout service qui parle comme l’API de voix d’OpenAI.', 'Any service that speaks like OpenAI’s voice API.'), fields: [] },
+  // The Kybernos agent's voice (Cartesia Sonic, on the Kybernos server): the voice is Kybernos's, chosen by the server for now.
+  { id: 'kybernos-voice', chain: 'agent', cost: 0, slot: 'speak', available: true, source: 'server', tags: ['online'],
+    name: t('Voix de l’agent Kybernos', 'Kybernos agent voice'), price: t('Comprise dans l’agent Kybernos', 'Included in the Kybernos agent'),
+    note: t('Cartesia Sonic, sur le serveur Kybernos : très faible latence. La voix est celle de Kybernos pour l’instant.', 'Cartesia Sonic, on the Kybernos server: very low latency. The voice is Kybernos’s for now.'), fields: [] },
 
   // ── face ─────────────────────────────────────────────────────────────
-  { id: 'none', cost: 0, slot: 'face', available: true, source: 'none', tags: [],
+  { id: 'none', chain: 'both', cost: 0, slot: 'face', available: true, source: 'none', tags: [],
     name: t('Pas de visage', 'No face'), price: t('Voix seule', 'Voice only'), note: t('L’appel reste vocal. Le bouton caméra est grisé et dit pourquoi.', 'Calls stay voice only. The camera button is off and says why.'), fields: [] },
-  { id: 'liveavatar', cost: 9.5, slot: 'face', available: true, source: 'key', tags: ['online', 'catalogue'], test: 'liveavatar', url: 'https://app.liveavatar.com/developers',
+  { id: 'liveavatar', chain: 'stages', cost: 9.5, slot: 'face', available: true, source: 'key', tags: ['online', 'catalogue'], test: 'liveavatar', url: 'https://app.liveavatar.com/developers',
     name: t('LiveAvatar (HeyGen)', 'LiveAvatar (HeyGen)'), price: t('1 crédit la minute (mode LITE)', '1 credit per minute (LITE mode)'),
     note: t('Gratuit : 10 crédits par mois, soit environ 10 minutes. Au-delà environ 0,09 à 0,095 $ le crédit.', 'Free: 10 credits a month, about 10 minutes. Beyond that about $0.09 to $0.095 per credit.'),
     fields: [
@@ -115,7 +123,7 @@ export const PROVIDERS = Object.freeze([
   // The face of the « full agent » call: Kybernos's own face service (FlashHead on a rented graphics card), asked of the Kybernos server. No key to paste: the server
   // hands the page a short token. `quality` is the one setting: Smooth is the default and the only one that is ever started on its own; High quality is a bigger
   // card (about twice the price), used only when this setting says so (docs/dev/call-agent-contract.md, « The face »). `cost` is the Smooth one.
-  { id: 'kybernos', cost: 3.3, slot: 'face', available: true, source: 'server', tags: ['online', 'photo'],
+  { id: 'kybernos', chain: 'agent', cost: 3.3, slot: 'face', available: true, source: 'server', tags: ['online', 'photo'],
     name: t('Visage Kybernos', 'Kybernos face'), price: t('Environ 0,033 $ la minute (Fluide), compté par Kybernos', 'About $0.033 per minute (Smooth), counted by Kybernos'),
     note: t('Un visage dessiné à partir d’une photo, dont les lèvres suivent la voix de l’agent complet. Il faut être connecté à Kybernos ; aucune clé à coller. Le visage met jusqu’à quelques minutes à démarrer la première fois : l’appel commence en voix seule et le visage arrive dès qu’il est prêt. Sans le mode « Agent complet », l’appel reste vocal.',
       'A face drawn from a photo, whose lips follow the voice of the full agent. You need to be signed in to Kybernos; no key to paste. The face can take a few minutes to start the first time: the call begins as voice only and the face arrives as soon as it is ready. Without the « Full agent » mode the call stays voice only.'),
@@ -123,19 +131,23 @@ export const PROVIDERS = Object.freeze([
       { kind: 'setting', name: 'quality', label: t('Qualité', 'Quality'), default: 'smooth', options: [
         { value: 'smooth', label: t('Fluide · environ 0,033 $/min', 'Smooth · about $0.033/min') },
         { value: 'high', label: t('Haute qualité · environ 0,072 $/min', 'High quality · about $0.072/min') }] }] },
-  { id: 'anam', cost: 16, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://anam.ai',
-    name: t('Anam', 'Anam'), price: t('0,16 $ la minute', '$0.16 per minute'), note: t('Un visage à partir d’une photo. Gratuit : 30 minutes par mois et 1 avatar perso.', 'A face from a photo. Free: 30 minutes a month and 1 custom avatar.'), fields: [] },
-  { id: 'simli', cost: 5, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://app.simli.com',
-    name: t('Simli', 'Simli'), price: t('Environ 0,05 $ la minute', 'About $0.05 per minute'), note: t('Visage à partir d’une photo, créé sur app.simli.com.', 'Face from a photo, created on app.simli.com.'), fields: [] },
 
   // ── line ─────────────────────────────────────────────────────────────
-  { id: 'livekit', cost: 0.1, slot: 'line', available: true, source: 'key', tags: ['online'], test: 'livekit', url: 'https://cloud.livekit.io',
+  { id: 'livekit', chain: 'stages', cost: 0.1, slot: 'line', available: true, source: 'key', tags: ['online'], test: 'livekit', url: 'https://cloud.livekit.io',
     name: t('LiveKit', 'LiveKit'), price: t('Gratuit pour commencer', 'Free to start'),
     note: t('LiveKit Cloud : 5 000 minutes de participants par mois, soit environ 2 500 minutes d’appel. Ou ton propre serveur LiveKit (LiveAvatar en mode LITE ne fonctionne pas avec).', 'LiveKit Cloud: 5,000 participant minutes a month, about 2,500 call minutes. Or your own LiveKit server (LiveAvatar LITE does not work with it).'),
     fields: [
       { kind: 'env', name: 'LIVEKIT_URL', label: t('Adresse du projet', 'Project address'), required: true },
       secret('LIVEKIT_API_KEY', 'Clé API', 'API key'),
-      secret('LIVEKIT_API_SECRET', 'Secret API', 'API secret')] }
+      secret('LIVEKIT_API_SECRET', 'Secret API', 'API secret')] },
+  // The page talks straight to the Kybernos agent (no LiveKit key). Voice; the Kybernos face is drawn by the page itself.
+  { id: 'kybernos-web', chain: 'agent', cost: 0, slot: 'line', available: true, source: 'server', tags: ['online'],
+    name: t('Web Kybernos', 'Kybernos web'), price: t('Compris dans l’agent Kybernos', 'Included in the Kybernos agent'),
+    note: t('L’app, une page de ton site ou le widget parlent directement à l’agent Kybernos. Aucune clé à coller.', 'The app, a page of your site or the widget talk straight to the Kybernos agent. No key to paste.'), fields: [] },
+  // Phone numbers (and WhatsApp calls on them) go through Telnyx to the Kybernos agent, on the server. The number is ordered and set in Kybernos Connect.
+  { id: 'kybernos-phone', chain: 'agent', cost: 0, slot: 'line', available: true, source: 'server', tags: ['online', 'phone'],
+    name: t('Téléphone Kybernos', 'Kybernos phone'), price: t('Selon ton numéro, compté par Kybernos', 'Depends on your number, counted by Kybernos'),
+    note: t('Un numéro de téléphone Kybernos (Telnyx) répond avec l’agent Kybernos, et les appels WhatsApp sur ce numéro aussi. Le numéro se commande dans Kybernos Connect.', 'A Kybernos phone number (Telnyx) answers with the Kybernos agent, and so do WhatsApp calls to it. The number is ordered in Kybernos Connect.'), fields: [] }
 ])
 
 /**
@@ -160,14 +172,6 @@ export const isConfigured = (provider, keys) => provider.fields
   .filter((f) => f.kind === 'secret' || f.required === true)
   .every((f) => keys[f.name] !== undefined && keys[f.name].set === true)
 
-/** What a click on a preset sets. `available: false` presets are shown and cannot be applied. */
-export const PRESETS = Object.freeze([
-  { id: 'simple', available: false, name: t('Simple', 'Simple'), desc: t('Sans compte en plus : tu parles, il répond.', 'No extra account: you talk, it answers.') },
-  { id: 'live', available: true, name: t('En direct', 'Live'), desc: t('Conversation fluide, tu peux l’interrompre.', 'Fluid conversation, you can interrupt.'),
-    patch: { use: { listen: 'groq', face: 'none' }, defaultVoice: { engine: 'edge', voice: 'fr-FR-DeniseNeural', lang: 'fr' } } },
-  { id: 'best', available: true, name: t('Meilleure qualité', 'Best quality'), desc: t('Voix naturelle et un visage.', 'Natural voice and a face.'),
-    patch: { use: { listen: 'groq', face: 'liveavatar' }, defaultVoice: { engine: 'edge', voice: 'fr-FR-VivienneMultilingualNeural', lang: 'fr' } } }
-])
 
 const MODEL_RE = /^[A-Za-z0-9._-]{1,80}:[A-Za-z0-9._:-]{1,80}$/
 const byId = new Map(PROVIDERS.map((p) => [p.id, p]))

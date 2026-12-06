@@ -3,7 +3,7 @@
 // DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so every route that acts checks the request itself.
 // An Origin header alone is forgeable by any local program, so it is not a login (L1-01 and L3-03 of the audit
 // measured exactly that). Two kinds of caller, two rules:
-//   - a PAGE (the room token, the worker's start and stop, keys, engine, clone, test, preset, the avatars list,
+//   - a PAGE (the room token, the worker's start and stop, keys, engine, clone, test, the avatars list,
 //     the health check): the strict same-origin request AND DSH's signed session cookie (`writeGuard`,
 //     session-guard.mjs);
 //   - the WORKER (agent/agent.py, a program with no cookie), on `utterance` and `speech` only: the strict
@@ -63,7 +63,6 @@ export const ROUTES = {
   keys: '/kybernos-call/keys',
   test: '/kybernos-call/test',
   clone: '/kybernos-call/clone',
-  preset: '/kybernos-call/preset',
   avatars: '/kybernos-call/avatars',
   health: '/kybernos-call/health',
   engine: '/kybernos-call/engine',
@@ -267,7 +266,6 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     }, 'settings')
     post(ROUTES.keys, 'keys', (b) => admin.setKeys(b.patch))
     post(ROUTES.test, 'test', (b) => admin.test(b.service))
-    post(ROUTES.preset, 'preset', (b) => admin.applyPreset(b.id))
     post(ROUTES.avatars, 'avatars', () => admin.avatars())
     post(ROUTES.engine, 'engine', (b) => admin.engine(b.action))
     // The health check asks this DSH's own voice engine, so it needs the address the request came in on (the socket's, never a header).

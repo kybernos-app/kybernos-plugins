@@ -1,4 +1,4 @@
-// kybernos-call: the five slots and their providers: the catalogue, what the settings keep of it, the presets, the
+// kybernos-call: the five slots and their providers: the catalogue, what the settings keep of it, the
 // LiveAvatar calls and the health check. Fake servers and fake dependencies only; no real account is ever contacted.
 //
 //   node packages/kybernos-call/test-providers.mjs
@@ -10,7 +10,7 @@ import { createAdmin } from './call-admin.mjs'
 import { createHealth } from './call-health.mjs'
 import { createServices } from './call-services.mjs'
 import { KEY_SPECS, createStore } from './call-store.mjs'
-import { AGENT_MODES, DEFAULT_AGENT_MODE, PRESETS, PROVIDERS, SLOTS, availableIds, checkProviderConfig, configOf, isConfigured, providerById } from './providers.mjs'
+import { AGENT_MODES, DEFAULT_AGENT_MODE, PROVIDERS, SLOTS, availableIds, checkProviderConfig, configOf, isConfigured, providerById } from './providers.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -38,12 +38,15 @@ console.log('kybernos-call: the catalogue')
       else { assert.ok(f.options.length > 0 && f.options.some((o) => o.value === f.default), p.id + ': default is one of the options') }
     }
     if (p.url !== undefined) assert.match(p.url, /^https:\/\//)
-    if (p.available !== true) assert.equal(p.fields.length, 0, p.id + ': a provider that is not wired has no form yet')
+    assert.equal(p.available, true, p.id + ': only a provider a call can use today is listed (2026-12-06)')
+    assert.ok(['stages', 'agent', 'both'].includes(p.chain), p.id + ': says which way of calling it belongs to')
+    if (p.chain === 'agent') assert.equal(p.source === 'server' || p.id === 'kybernos', true, p.id + ': a block of the Kybernos agent has its key on the server')
   }
   ok('every provider names a real slot, has text in both languages, and only uses values the store knows')
 
   for (const slot of ['listen', 'speak', 'face', 'line']) assert.ok(availableIds(slot).length >= 1, slot)
-  assert.deepEqual(availableIds('think'), ['session'])
+  assert.deepEqual(availableIds('think'), ['session', 'kybernos-agent'])
+  for (const id of ['deepgram', 'openai-compatible-stt', 'cartesia', 'deepgram-aura', 'openai-compatible-tts', 'anam', 'simli']) assert.equal(providerById(id), null, id + ' is planned, not listed')
   for (const id of ['models-asr', 'models-tts', 'app-dictation']) assert.ok(providerById(id).available === true && providerById(id).source === 'models', id)
   assert.equal(providerById('models-tts').engine, 'models')
   assert.equal(providerById('qwen-asr'), null)
@@ -93,7 +96,7 @@ const store = createStore({ dshHome: async () => home, env: {} })
   assert.equal(r.ok, true)
   assert.equal(r.settings.use.listen, 'models-asr')
   r = await store.writeSettings({ use: { listen: 'groq' } })
-  for (const patch of [{ use: { listen: 'deepgram' } }, { use: { speak: 'edge' } }, { use: { face: 'anam' } }, { use: 'groq' }, { providers: { groq: { model: 'x' } } }, { providers: [] }, { setupDone: 'yes' }]) {
+  for (const patch of [{ use: { listen: 'deepgram' } }, { use: { listen: 'kybernos-listen' } }, { use: { speak: 'edge' } }, { use: { face: 'anam' } }, { use: 'groq' }, { providers: { groq: { model: 'x' } } }, { providers: [] }, { setupDone: 'yes' }]) {
     const out = await store.writeSettings(patch)
     assert.equal(out.ok, false, JSON.stringify(patch))
   }
@@ -108,7 +111,7 @@ console.log('kybernos-call: the two ways to call')
   assert.equal(DEFAULT_AGENT_MODE, 'cartesia')
   for (const m of AGENT_MODES) { assert.ok(m.name.fr && m.name.en && m.note.fr && m.note.en && m.price.fr && m.price.en, m.id); assert.equal(typeof m.cost, 'number') }
   assert.equal(AGENT_MODES.find((m) => m.id === 'cartesia').source, 'server', 'the agent\'s key is the server\'s: nothing for the person to paste')
-  assert.equal(PROVIDERS.some((p) => p.id === 'cartesia' && p.available === true), false, 'the listed-only Cartesia VOICE is still just a listing: the agent mode is a way of calling, not a Speak provider')
+  assert.equal(providerById('kybernos-voice').chain, 'agent', 'Cartesia\'s voice is a block of the Kybernos agent, never of the chain of stages')
   assert.equal(SLOTS.some((s) => s.id === 'agent'), false, 'a way of calling is not a sixth link of the chain')
   ok('two ways of calling: by stages (the chain, the default) and the full agent (nothing to paste: the server holds the key); neither is a slot of the chain')
 }
@@ -149,19 +152,6 @@ const admin = createAdmin({ store, services, call: fakeCall })
   assert.equal(all.settings.use.agent, 'cartesia')
   ok('the page is told the two ways of calling and whether the full agent is ready (signed in to Kybernos); by stages is always offered')
 
-  assert.deepEqual(all.presets.map((p) => [p.id, p.available]), [['simple', false], ['live', true], ['best', true]])
-  let out = await admin.applyPreset('best')
-  assert.equal(out.ok, true)
-  assert.deepEqual(out.settings.use, { listen: 'groq', face: 'liveavatar', agent: 'cartesia' })
-  assert.equal(out.settings.defaultVoice.voice, 'fr-FR-VivienneMultilingualNeural')
-  out = await admin.applyPreset('live')
-  assert.deepEqual(out.settings.use, { listen: 'groq', face: 'none', agent: 'cartesia' })
-  assert.equal(out.settings.defaultVoice.engine, 'edge')
-  assert.deepEqual((await admin.everything()).presets.map((p) => [p.id, p.active]), [['simple', false], ['live', true], ['best', false]])
-  assert.equal((await admin.applyPreset('simple')).ok, false)
-  assert.equal((await admin.applyPreset('nope')).ok, false)
-  assert.equal(PRESETS.length, 3)
-  ok('a preset fills the slots at once; one that is not available yet, or unknown, is refused')
 
   assert.deepEqual(await admin.test('liveavatar'), { ok: true, service: 'LiveAvatar', detail: '8.5' })
   assert.deepEqual(calls.tested, ['la_key_12345'])

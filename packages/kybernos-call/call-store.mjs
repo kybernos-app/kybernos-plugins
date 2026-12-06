@@ -8,7 +8,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig, configOf } from './providers.mjs'
+import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig, configOf, providerById } from './providers.mjs'
+import { MAX_SETUPS, SETUP_ID_RE, applySetup, checkSetup, legacyDefault, legacySetup, managedSetup, resolveSetup } from './call-setups.mjs'
 
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
@@ -29,6 +30,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   cloneUpload: false,    // allow sending a recording to the clone provider (it leaves the machine): off until the user says so
   use: Object.freeze({ listen: 'groq', face: 'kybernos', agent: DEFAULT_AGENT_MODE }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice); `agent` is the way a call is made: 'stages' (the chain) or 'cartesia' (one agent), providers.mjs AGENT_MODES
   providers: Object.freeze({}), // each provider's own settings (a model, …), see providers.mjs
+  setups: Object.freeze([]), // the person's own setups (call-setups.mjs); the Kybernos ones are not stored, they come from the catalogue
+  defaultSetup: null,    // the setup a call uses when its agent is linked to none: a Kybernos setup's id or one of `setups`; null = worked out from the settings before setups
   agents: Object.freeze({}) // what ONE agent sets for its own calls (Kaby, a team's role, the spokesperson): { language?, callMode?, face?, faceQuality? }; a field it leaves out follows the app default above (`language`, `use.agent`, `use.face`, the Kybernos face's quality)
 })
 
@@ -36,20 +39,45 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9:_./-]{0,127}$/
 const MAX_AGENTS = 64
 export const FACE_QUALITIES = Object.freeze(['smooth', 'high'])
+const isSetupId = (v) => typeof v === 'string' && (managedSetup(v) !== null || SETUP_ID_RE.test(v))
 
 /**
  * What an agent's call really uses: its own value, else the app default. Pure: `settings` is what `readSettings` returns.
  * An unknown agent (or none) follows the app default throughout.
  */
+const ownOf = (settings, agentId) => (settings.agents !== undefined && settings.agents !== null && typeof agentId === 'string' && Object.prototype.hasOwnProperty.call(settings.agents, agentId)) ? settings.agents[agentId] : {}
+/** The setup an agent's calls use: the one it is linked to, else the app's default (null when neither can be found). */
+export const setupOfAgent = (settings, agentId) => resolveSetup(settings, ownOf(settings, agentId).setup) ?? resolveSetup(settings, settings.defaultSetup)
 export const effectiveAgent = (settings, agentId) => {
-  const own = (settings.agents !== undefined && settings.agents !== null && typeof agentId === 'string' && Object.prototype.hasOwnProperty.call(settings.agents, agentId)) ? settings.agents[agentId] : {}
+  const own = ownOf(settings, agentId)
+  // An agent linked to a setup takes that setup's way of calling and face; what it set for itself still wins.
+  const linked = resolveSetup(settings, own.setup)
+  const base = linked !== null ? applySetup(settings, linked) : settings
   const appQuality = configOf('kybernos', settings.providers !== undefined ? settings.providers.kybernos : null).quality === 'high' ? 'high' : 'smooth'
+  const setup = linked ?? resolveSetup(settings, settings.defaultSetup)
   return {
-    language: own.language ?? settings.language,
-    callMode: own.callMode ?? settings.use.agent,
-    face: own.face ?? settings.use.face,
+    setup: setup !== null ? setup.id : null,
+    language: own.language ?? base.language,
+    callMode: own.callMode ?? base.use.agent,
+    face: own.face ?? base.use.face,
     faceQuality: own.faceQuality ?? appQuality
   }
+}
+
+/**
+ * The settings a call for `agentId` runs with: the app's (its default setup already laid over them by `readSettings`), then the
+ * setup the agent is linked to, then the agent's own language, way of calling, face and face quality. Pure.
+ */
+export const settingsForAgent = (settings, agentId) => {
+  if (settings === null || typeof agentId !== 'string' || !AGENT_ID_RE.test(agentId)) return settings
+  const linked = resolveSetup(settings, ownOf(settings, agentId).setup)
+  const base = linked !== null ? applySetup(settings, linked) : settings
+  const eff = effectiveAgent(settings, agentId)
+  return Object.assign({}, base, {
+    language: eff.language,
+    use: Object.assign({}, base.use, { agent: eff.callMode, face: eff.face }),
+    providers: Object.assign({}, base.providers, { kybernos: Object.assign({}, base.providers.kybernos ?? {}, { quality: eff.faceQuality }) })
+  })
 }
 
 /** The secrets a call knows, each with what it must look like. A value that does not match is refused, never stored. */
@@ -116,7 +144,8 @@ export function createStore (deps = {}) {
         const use = {}
         for (const [slot, id] of Object.entries(v)) {
           if (slot !== 'listen' && slot !== 'face' && slot !== 'agent') { refused['use.' + slot] = 'a slot with a choice (listen, face, agent)'; continue }
-          const choices = slot === 'agent' ? AGENT_MODE_IDS : availableIds(slot)
+          // The Kybernos agent's own ear is not a provider of the chain of stages: only a setup uses it.
+          const choices = slot === 'agent' ? AGENT_MODE_IDS : slot === 'listen' ? availableIds(slot).filter((x) => providerById(x).chain !== 'agent') : availableIds(slot)
           if (typeof id === 'string' && choices.includes(id)) use[slot] = id
           else refused['use.' + slot] = 'one of: ' + choices.join(', ')
         }
@@ -125,6 +154,20 @@ export function createStore (deps = {}) {
         const out = checkProviderConfig(v)
         Object.assign(refused, out.refused)
         kept.providers = out.kept
+      } else if (k === 'setups') {
+        // The whole list of the person's own setups, as the page has it: one bad setup and the list is refused.
+        if (!Array.isArray(v) || v.length > MAX_SETUPS) { refused.setups = 'a list of at most ' + MAX_SETUPS + ' setups'; continue }
+        const list = []
+        let bad = false
+        for (const [i, raw] of v.entries()) {
+          const out = checkSetup(raw, voiceOf)
+          if (out.why !== undefined) { refused['setups.' + i] = out.why; bad = true; continue }
+          if (list.some((x) => x.id === out.setup.id)) { refused['setups.' + i] = 'an id no other setup has'; bad = true; continue }
+          list.push(out.setup)
+        }
+        if (!bad) kept.setups = list
+      } else if (k === 'defaultSetup') {
+        if (v === null || isSetupId(v)) kept.defaultSetup = v; else refused.defaultSetup = 'a setup id, or null'
       } else if (k === 'agents') {
         // { <agent id>: { language, callMode, face, faceQuality } | null }: a field set to null goes back to the app default, an agent set to null forgets all of it.
         if (v === null || typeof v !== 'object' || Array.isArray(v)) { refused.agents = 'an object like { "kaby": { "language": "fr" } }'; continue }
@@ -132,13 +175,14 @@ export function createStore (deps = {}) {
         for (const [id, own] of Object.entries(v)) {
           if (!AGENT_ID_RE.test(id)) { refused['agents.' + id] = 'an agent id like kaby, spokesperson or role:<team>:<role>'; continue }
           if (own === null) { agents[id] = null; continue }
-          if (typeof own !== 'object' || Array.isArray(own)) { refused['agents.' + id] = 'an object like { language, callMode, face, faceQuality }, or null'; continue }
+          if (typeof own !== 'object' || Array.isArray(own)) { refused['agents.' + id] = 'an object like { language, callMode, face, faceQuality, setup }, or null'; continue }
           const one = {}
           for (const [f, x] of Object.entries(own)) {
             if (f === 'language') { if (x === null || x === 'auto' || (str(x) !== null && LANG_RE.test(x))) one.language = x; else refused['agents.' + id + '.language'] = 'a language code like "fr", "auto", or null' }
             else if (f === 'callMode') { if (x === null || AGENT_MODE_IDS.includes(x)) one.callMode = x; else refused['agents.' + id + '.callMode'] = 'one of: ' + AGENT_MODE_IDS.join(', ') + ', or null' }
             else if (f === 'face') { if (x === null || availableIds('face').includes(x)) one.face = x; else refused['agents.' + id + '.face'] = 'one of: ' + availableIds('face').join(', ') + ', or null' }
             else if (f === 'faceQuality') { if (x === null || FACE_QUALITIES.includes(x)) one.faceQuality = x; else refused['agents.' + id + '.faceQuality'] = 'smooth, high, or null' }
+            else if (f === 'setup') { if (x === null || isSetupId(x)) one.setup = x; else refused['agents.' + id + '.setup'] = 'a setup id, or null' }
             else refused['agents.' + id + '.' + f] = 'not a call setting of an agent'
           }
           agents[id] = one
@@ -169,18 +213,39 @@ export function createStore (deps = {}) {
     next.agents = agents
     return next
   }
+  /** Has a default setup been saved? Until then the fields a call reads (`use`, `defaultVoice`) are the ones on disk, as before setups. */
+  const setupsSaved = (saved) => saved !== null && typeof saved === 'object' && typeof saved.defaultSetup === 'string'
   const readSettings = async () => {
     const saved = await readJson(SETTINGS_REL, {})
     // What is on disk is read through the same rules: a hand-edited file cannot slip a bad value in.
-    return compose(DEFAULT_SETTINGS, checkSettings(saved).kept)
+    const next = compose(DEFAULT_SETTINGS, checkSettings(saved).kept)
+    // Settings from before setups: the chain they held is shown as the first setup of the person's own, and the way they called
+    // as the default one. Nothing changes for a call; the first time the person saves a setup, both are kept.
+    if (saved === null || typeof saved !== 'object' || !Array.isArray(saved.setups)) next.setups = [legacySetup(next)]
+    const chosen = resolveSetup(next, next.defaultSetup)
+    if (chosen === null) next.defaultSetup = legacyDefault(next, next.setups)
+    // A saved default setup decides what a call without a setup of its own uses: laid over the fields the call reads.
+    return setupsSaved(saved) && chosen !== null ? applySetup(next, chosen) : next
   }
   const writeSettings = async (patch) => {
     const { kept, refused } = checkSettings(patch)
     if (Object.keys(refused).length > 0) return { ok: false, error: 'invalid settings', refused: refused }
+    const saved = await readJson(SETTINGS_REL, {})
+    const touchesSetups = Object.prototype.hasOwnProperty.call(kept, 'setups') || Object.prototype.hasOwnProperty.call(kept, 'defaultSetup')
+    // Once a default setup is saved, it is what decides these: a write of them would be undone on the next read, so it is refused, not ignored.
+    if (setupsSaved(saved) || touchesSetups) {
+      const ruled = {}
+      if (kept.defaultVoice !== undefined) ruled.defaultVoice = 'set by the default setup (Settings › Calls)'
+      for (const slot of Object.keys(kept.use ?? {})) ruled['use.' + slot] = 'set by the default setup (Settings › Calls)'
+      if (Object.keys(ruled).length > 0) return { ok: false, error: 'invalid settings', refused: ruled }
+    }
     const next = compose(await readSettings(), kept)
+    // Before setups are saved, the list and the default shown are worked out from the settings: they are not written until the person saves one.
+    if (!setupsSaved(saved) && !touchesSetups) { delete next.setups; delete next.defaultSetup }
     if (Object.keys(next.agents).length > MAX_AGENTS) return { ok: false, error: 'invalid settings', refused: { agents: 'at most ' + MAX_AGENTS + ' agents' } }
     await writeAtomic(SETTINGS_REL, JSON.stringify(next, null, 2) + '\n', 0o600)
-    return { ok: true, settings: next }
+    // Read back: a default setup that was just deleted falls back, and the default setup is laid over what the call reads.
+    return { ok: true, settings: await readSettings() }
   }
 
   // ── secrets ──────────────────────────────────────────────────────────────

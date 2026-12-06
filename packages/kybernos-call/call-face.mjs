@@ -89,7 +89,7 @@ export function createFaceSessions (deps = {}) {
   const wokeAt = new Map()
   let inFlight = null
 
-  /** The quality of Settings › Calls › Providers › Kybernos face. Only the settings can say `high`: a request never can. */
+  /** The quality of Settings › Calls › a setup's Kybernos face block. Only the settings can say `high`: a request never can. */
   // `agent`: the agent the call is for (its own quality, set on its Face page, wins over the app's), else the app's.
   const quality = async (agent) => {
     const settings = store !== null ? await store.readSettings() : null
