@@ -1303,8 +1303,8 @@
             "en": "The bottom of the sidebar shows your workspace and plan; click it for “Account”, “Settings” or “Sign out”."
           },
           {
-            "fr": "Réglages › Kybernos : tes instructions, le réimport des modèles, l'envoi des chats Kybernos. Souvenirs du compte : Memory & Lessons.",
-            "en": "Settings › Kybernos: your instructions, model re-import, Kybernos chats. Account memories: Settings › Memory & Lessons."
+            "fr": "Instructions : AI Agent Team › Kaby. Modèles et envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
+            "en": "Instructions: AI Agent Team › Kaby. Model re-import and chats: Settings › My account. Memories: Settings › Memory & Lessons."
           }
         ],
         "where": {
