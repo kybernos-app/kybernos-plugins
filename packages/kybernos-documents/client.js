@@ -1,9 +1,10 @@
 // ═══════════════════════════════════════════════════════
 // kybernos-documents — browser half: the « Documents » page, what Kaby filed for the person (photos, PDFs, notes they sent it) in its knowledge folder.
 //
-// Read-only: a tree of folders on the left, the files of the folder on the right as a grid of previews or a list, a « Favoris » view, and a side panel
-// with a larger preview and the file's facts. Kaby is the one that files (the person sends it a photo or a file in the chat): nothing here moves, renames
-// or deletes. The only write is a star (the favourites, kept by the host in its own folder).
+// A tree of folders on the left, the files of the folder on the right as a grid of previews or a list, a « Favoris » view, and a side panel
+// with a larger preview and the file's facts. Kaby is the one that files (its tool `kaby_file`): nothing here moves, renames or deletes. Two writes only: a star
+// (the favourites, kept by the host in its own folder) and « Envoyer à Kaby », which puts a file in the folder « Inbox » and opens the chat with a sentence
+// asking Kaby to file it.
 //
 // It declares its row in the menu (`window.__KB_MENU__`) and mounts the page on the keyed slot `main.kybernos-business`. The factory always returns a
 // plugin: on any error it is a disabled one.
@@ -21,6 +22,7 @@ window.__ModuleLoader__.load({
       const MENU_TRIES = 120
       const TEXT_PREVIEW = 4000
       const FAV = '\u0000fav'
+      const INBOX = 'Inbox'
 
       const lang = () => {
         try {
@@ -48,12 +50,15 @@ window.__ModuleLoader__.load({
         if (code === 'origin refused') return kt('Cette page n’est pas ouverte depuis l’adresse de ton ordinateur.', 'This page is not open from your computer’s own address.')
         if (code === 'network') return kt('Le serveur local ne répond pas. Réessaie dans un instant.', 'The local server does not answer. Try again in a moment.')
         if (code === 'too-many') return kt('Trop de favoris : retires-en un d’abord.', 'Too many favourites: remove one first.')
+        if (code === 'too-large') return kt('Ce fichier dépasse 20 Mo.', 'This file is over 20 MB.')
+        if (code === 'not-allowed') return kt('Les programmes et les scripts ne sont pas rangés ici.', 'Programs and scripts are not filed here.')
+        if (code === 'bad-name' || code === 'empty') return kt('Ce fichier ne peut pas être envoyé tel quel.', 'This file cannot be sent as it is.')
         if (code === 'not-found') return kt('Ce fichier n’est plus là.', 'This file is no longer there.')
         return kt('Ça n’a pas marché.', 'That did not work.')
       }
 
       // ── pure helpers (tested) ───────────────────────────────────────────────────────
-      const sizeText = (n) => (typeof n !== 'number' || n < 0 ? '' : n < 1024 ? n + ' o' : n < 1048576 ? Math.round(n / 1024) + ' Ko' : (n / 1048576).toFixed(1).replace('.', lang() === 'fr' ? ',' : '.') + ' Mo')
+      const sizeText = (n) => (typeof n !== 'number' || n < 0 ? '' : n < 1024 ? n + kt(' o', ' B') : n < 1048576 ? Math.round(n / 1024) + kt(' Ko', ' KB') : (n / 1048576).toFixed(1).replace('.', lang() === 'fr' ? ',' : '.') + kt(' Mo', ' MB'))
       const dateText = (iso) => {
         try { return new Date(iso).toLocaleDateString(lang() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } catch (e) { return '' }
       }
@@ -97,6 +102,7 @@ window.__ModuleLoader__.load({
           file: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5',
           image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
           chat: 'M4 5h16v11H8l-4 4z',
+          upload: 'M12 16V4M6 10l6-6 6 6M5 20h14',
         }
         const kindIcon = (k) => (k === 'image' ? ICON.image : ICON.file)
 
@@ -124,6 +130,8 @@ window.__ModuleLoader__.load({
           const [view, setView] = useState(() => { try { return localStorage.getItem('kybernos.documents.view') === 'list' ? 'list' : 'grid' } catch (e) { return 'grid' } })
           const [q, setQ] = useState('')
           const [peek, setPeek] = useState(null)
+          const [busy, setBusy] = useState(false)
+          const picker = useRef(null)
           const alive = useRef(true)
           const refresh = useCallback(async () => {
             const r = await send('/list', { method: 'GET' })
@@ -140,6 +148,30 @@ window.__ModuleLoader__.load({
             setData((d) => (d === null ? d : Object.assign({}, d, { files: d.files.map((x) => Object.assign({}, x, { favorite: favs.has(x.path) })) })))
             setPeek((p) => (p !== null && p.path === f.path ? Object.assign({}, p, { favorite: on }) : p))
           }
+          /** Sends the chosen files to the « Inbox » folder one by one, then opens the chat with the sentence that asks Kaby to file them. */
+          const sendToKaby = async (list) => {
+            const picked = Array.from(list || [])
+            if (picked.length === 0 || busy) return
+            setBusy(true)
+            const sent = []
+            let failed = ''
+            for (const file of picked) {
+              const r = await send('/upload', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) }, body: file })
+              if (r.ok) sent.push(r.path.split('/').pop())
+              else failed = errorText(r)
+            }
+            if (!alive.current) return
+            setBusy(false)
+            setError(failed)
+            await refresh()
+            if (sent.length === 0) return
+            setCwd(INBOX); setQ(''); setPeek(null)
+            const names = sent.slice(0, 5).map((n) => '« ' + n + ' »').join(', ') + (sent.length > 5 ? ' …' : '')
+            const text = kt('J’ai déposé ' + (sent.length === 1 ? 'un fichier' : sent.length + ' fichiers') + ' dans le dossier « ' + INBOX + ' » de mes documents (' + names + '). Range-' + (sent.length === 1 ? 'le' : 'les') + ' dans le bon dossier. ', 'I put ' + (sent.length === 1 ? 'a file' : sent.length + ' files') + ' in the “' + INBOX + '” folder of my documents (' + names + '). File ' + (sent.length === 1 ? 'it' : 'them') + ' in the right folder. ')
+            try { if (typeof window.__KB_ASK__ === 'function') window.__KB_ASK__(text) } catch (e) { /* the chat could not open */ }
+          }
+          const sendButton = (cls) => h('button', { type: 'button', className: 'kbdoc-btn primary' + (cls ? ' ' + cls : ''), disabled: busy, 'data-kb': 'documents-send', onClick: () => { if (picker.current) picker.current.click() } }, h(Icon, { d: ICON.upload, size: 15 }), h('span', null, busy ? kt('Envoi…', 'Sending…') : kt('Envoyer à Kaby', 'Send to Kaby')))
+          const pickerInput = h('input', { key: 'picker', ref: picker, type: 'file', multiple: true, hidden: true, 'aria-hidden': true, tabIndex: -1, onChange: (e) => { const l = e.target.files; sendToKaby(l); try { e.target.value = '' } catch (err) { /* old browsers */ } } })
           const ask = (f) => {
             const text = kt('À propos du document « ' + f.name + ' » (dans tes documents : ' + f.path + ') : ', 'About the document “' + f.name + '” (in your documents: ' + f.path + '): ')
             try { if (typeof window.__KB_ASK__ === 'function') window.__KB_ASK__(text) } catch (e) { /* the chat could not open */ }
@@ -158,7 +190,8 @@ window.__ModuleLoader__.load({
               h('div', { className: 'kbdoc-blank', 'data-kb': 'documents-empty' },
                 h(Icon, { d: ICON.folder, size: 40 }),
                 h('h2', null, kt('Aucun document pour l’instant', 'No document yet')),
-                h('p', null, kt('Envoie une photo, un PDF ou un fichier à Kaby dans le chat et dis-lui où le ranger : il apparaîtra ici, classé.', 'Send a photo, a PDF or a file to Kaby in the chat and tell it where to file it: it will show here, filed.'))))
+                h('p', null, kt('Envoie un fichier à Kaby : il le range dans le bon dossier, et il apparaît ici.', 'Send a file to Kaby: it files it in the right folder, and it shows here.')),
+                sendButton(), pickerInput))
           }
 
           const searching = q.trim() !== ''
@@ -211,6 +244,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'kbdoc-crumbs' },
                     h('button', { type: 'button', className: 'kbdoc-cb', onClick: () => go('') }, kt('Documents', 'Documents')),
                     crumbs.map((c, i) => [h('span', { key: 's' + i, className: 'kbdoc-muted' }, '/'), i === crumbs.length - 1 ? h('span', { key: c.path, className: 'kbdoc-here' }, c.name) : h('button', { key: c.path, type: 'button', className: 'kbdoc-cb', onClick: () => go(c.path) }, c.name)])),
+                  sendButton('kbdoc-sendbtn'), pickerInput,
                   h('div', { className: 'kbdoc-seg', role: 'group', 'aria-label': kt('Affichage', 'View') },
                     h('button', { type: 'button', className: 'kbdoc-ib' + (view === 'grid' ? ' on' : ''), 'aria-pressed': view === 'grid', title: kt('Grille', 'Grid'), onClick: () => setViewKept('grid') }, h(Icon, { d: ICON.grid, size: 15 })),
                     h('button', { type: 'button', className: 'kbdoc-ib' + (view === 'list' ? ' on' : ''), 'aria-pressed': view === 'list', title: kt('Liste', 'List'), onClick: () => setViewKept('list') }, h(Icon, { d: ICON.list, size: 15 })))),
@@ -302,6 +336,7 @@ window.__ModuleLoader__.load({
         .kbdoc-pa{display:flex;gap:8px;flex-wrap:wrap}
         .kbdoc-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-base);cursor:pointer;font:inherit;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);text-decoration:none;white-space:nowrap}
         .kbdoc-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+        .kbdoc-sendbtn{flex:none}.kbdoc-btn[disabled]{opacity:.6;cursor:default}
         .kbdoc-btn.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border-color:transparent}
         @media (max-width:720px){
           .kbdoc{padding:0 12px 12px}

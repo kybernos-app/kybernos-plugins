@@ -12,8 +12,8 @@
     "fr": "Ce que Kaby a rangé pour toi (photos, PDF, notes que tu lui as envoyés), en dossiers, avec aperçus et favoris."
   },
   "details": {
-    "en": "Read-only: it lists and shows the files of Kaby's knowledge folder on this computer. Nothing is moved, renamed or deleted here; to do that, ask Kaby. The only thing written is your list of favourites, in this app's own folder.",
-    "fr": "En lecture seule : il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur. Rien n’est déplacé, renommé ni supprimé ici ; pour cela, demande à Kaby. Seule ta liste de favoris est écrite, dans le dossier propre de l’application."
+    "en": "It lists and shows the files of Kaby's knowledge folder on this computer. Kaby files into it (ask it in the chat); here you can send it a file, which waits in the “Inbox” folder until Kaby files it. Nothing is renamed or deleted from this page. Your list of favourites is kept in this app's own folder.",
+    "fr": "Il liste et montre les fichiers du dossier de connaissances de Kaby sur cet ordinateur. Kaby y range les documents (demande-le dans le chat) ; ici tu peux lui envoyer un fichier, qui attend dans le dossier « Inbox » que Kaby le range. Rien n’est renommé ni supprimé depuis cette page. Ta liste de favoris est gardée dans le dossier propre de l’application."
   },
   "icon": "files",
   "family": "create",
