@@ -17,7 +17,8 @@ const SRC = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
 
 console.log('skills (the checkbox already says the rest)')
 check('the project\'s skill row shows Attached, and nothing when the skill is only available', /\(k\.attached === true \? h\('span', \{ style: pillAttached, 'data-kb': 'project-skill-pill' \}, 'Attached'\) : null\)/.test(SRC))
-check('so does the Agent Team\'s skill row', /\(k\.attached === true \? h\('span', \{ style: pillTOn, 'data-kb': 'team-skill-pill' \}, 'Attached'\) : null\)/.test(SRC))
+// The Agent Team's skills page (mockup v9) splits the rows in two lists, « Attached · n » with Remove and « Add » with Add: no badge to draw.
+check('the Agent Team\'s skills are two lists, Attached (Remove) and Add', /h\('h3', \{ 'data-kb': 'team-skills-hint' \}, kbe\('Attached · \{n\}'/.test(SRC) && /kbe\('Remove', 'Retirer'\)/.test(SRC))
 check('no « Available » label is drawn any more', !/'Available'\)/.test(SRC.slice(SRC.indexOf("'data-kb': 'project-skill-pill'") - 200, SRC.indexOf("'data-kb': 'project-skill-pill'") + 200)))
 
 console.log('connectors (only a state that is not the usual one)')

@@ -182,6 +182,11 @@ body.story-on #sheet{display:none}
 kbd{font:11.5px var(--mono);border:1px solid var(--line-2);border-radius:5px;padding:0 5px;color:var(--ink-2);background:var(--panel-2)}
 
 .pd{fill:var(--focus);stroke:var(--panel);stroke-width:1.5}
+.rv circle{fill:var(--st-half);stroke:var(--panel);stroke-width:1.5} .rv text{font:700 9px var(--mono);fill:var(--panel)}
+.chip[data-chip-review][aria-pressed="false"]{opacity:1;text-decoration:none}
+.chip[data-chip-review][aria-pressed="true"]{border-color:var(--st-half)}
+.note.review{border-color:var(--st-half)}
+.trv{color:var(--st-half);font-weight:700;margin-right:4px}
 .tile .tp{position:absolute;top:9px;right:27px;font-size:9px;line-height:1;color:var(--focus)}
 .when{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:99px;border:1px solid var(--focus);color:var(--focus);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap}
 .when.now{background:var(--focus);color:var(--bg)} .when.later{border-style:dashed}
@@ -224,7 +229,7 @@ footer{max-width:1320px;margin:0 auto;padding:4px 16px 28px;font-size:12px;color
   <div class="bar">
     <div class="brand">
       <svg viewBox="-3 -1 38.5 38" role="img" aria-label="Kybernos"><g fill="#f2372a"><rect x="0" y="0" width="13" height="36"/><polygon points="21,0 31,0 13,28.3 13,12.6"/><polygon points="13,22 22,36 32.5,36 20.3,16.8 13,16.8"/></g><g fill="#fff"><circle cx="6.5" cy="7.5" r="3.3"/><circle cx="6.5" cy="18" r="3.3"/><circle cx="6.5" cy="28.5" r="3.3"/></g></svg>
-      <div><h1>Kybernos</h1><p>the platform, in one story · v3</p></div>
+      <div><h1>Kybernos</h1><p>the platform, in one story · v4</p></div>
     </div>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
       <input id="q" type="search" placeholder="Search a brick  ( / )" aria-label="Search a brick" autocomplete="off" spellcheck="false"></label>
@@ -257,15 +262,15 @@ footer{max-width:1320px;margin:0 auto;padding:4px 16px 28px;font-size:12px;color
 'use strict';
 /*DATA:START*/
 const RAW = {
-  asof: "2026-12-06 · v3 · plugins dev b01815c9 · the first reading's server claims were read at server dev dbe3a9f2 (2026-11-22); what v2 and v3 add on the server (numbers, e-mail names, skills base) was read in the server's dev 493f8eff on 2026-12-06",
+  asof: "2026-12-06 · v4 (three zones redrawn from the owner's product vision; voice setups and per-member voice and face added) · v3 read at plugins dev b01815c9 · the first reading's server claims were read at server dev dbe3a9f2 (2026-11-22); what v2 and v3 add on the server (numbers, e-mail names, skills base) was read in the server's dev 493f8eff on 2026-12-06",
   serverRef: "dbe3a9f2",
 
   FRAMES: [
     {
-      id: "engine", short: "Core", tone: "purple", h: 624,
+      id: "engine", short: "Core", tone: "purple", h: 704,
       title: "Kybernos Core: open source",
-      sub: "A brain, assets, agent teams, Kaby and agentic apps. Four ways to install it.",
-      role: "Kybernos Core is the open source part: an engine (DSH) with plugins on top, drawn here in five layers. The brain is the models that think: Kybernos models in the cloud, workers and local models. The assets are what the teams use to reach the world: a phone, an e-mail address and Kybernos Connect, with the apps, tools and remote control. Agent teams use the assets. Kaby manages: it builds the custom apps, files the documents and keeps the secrets. Agentic apps, a CRM and the custom apps Kaby builds, run on this computer or are published to a cloud computer. The same engine and the same plugin set come as a desktop app, a browser tab, a server you run yourself and a phone app. Every package carries the engine and the plugins; the server is optional.",
+      sub: "Open source. Install it anywhere, bring any model, add plugins. Kaby drives it.",
+      role: "Kybernos Core is everything that is open source (Apache 2.0): an engine (DSH) with plugins on top. It installs as a desktop app (Electron), in a browser, on a cloud the owner runs, or on a cloud computer that Kybernos hosts. The owner brings their own models (cloud keys, local models, workers such as Claude Code or Codex) or uses the Kybernos models. Plugins are a system: the suite ships with it, the owner can add more, and the code itself can be changed (outside support). Kaby is the orchestrator that drives the whole install, and a new chat opens a Kaby session. Kaby runs AI agent teams of one member or many, working inside the business or facing its customers; each member can have its own voice and face, and a team can own a phone number, an e-mail address and messenger channels. A CRM is created at install, can be customised, and the agents read and write it. Below, the layers as v3 drew them: The brain is the models that think: Kybernos models in the cloud, workers and local models. The assets are what the teams use to reach the world: a phone, an e-mail address and Kybernos Connect, with the apps, tools and remote control. Agent teams use the assets. Kaby manages: it builds the custom apps, files the documents and keeps the secrets. Agentic apps, a CRM and the custom apps Kaby builds, run on this computer or are published to a cloud computer. The same engine and the same plugin set come as a desktop app, a browser tab, a server you run yourself and a phone app. Every package carries the engine and the plugins; the server is optional.",
       limits: [
         "Same plugin set, not yet the same version: the desktop app is pinned to suite v0.1.1 while 0.1.2 is published, the cloud computer image is built from a checkout and not from the signed suite, and the phone app needs a new native build.",
         "The engine has no MCP server of its own: the door for outside tools is Kaby MCP."
@@ -273,24 +278,25 @@ const RAW = {
       where: "Kybernos app · suite of plugins", source: "README.md · AGENTS.md",
       groups: [
         { id: "installs", label: "" },
-        { id: "brain", label: "Brain: the models that think", y: 152 },
-        { id: "assets", label: "Assets: what the teams use to reach the world", y: 232 },
-        { id: "work", label: "Agent teams: they use the assets", y: 372 },
-        { id: "kabyg", label: "Kaby: manages, and keeps what is yours", y: 452 },
-        { id: "apps", label: "Agentic apps: built by Kaby, run here or in the cloud", y: 532 }
+        { id: "plugins", label: "Plugins: a system, yours to extend; the code too (outside support)", y: 152 },
+        { id: "brain", label: "Brain: your models (cloud keys, local, workers), or the Kybernos ones", y: 232 },
+        { id: "kabyg", label: "Kaby: the orchestrator. It drives the install; a new chat is Kaby", y: 312 },
+        { id: "work", label: "AI agent teams: 1 to N members, for in-house work or facing customers", y: 392 },
+        { id: "assets", label: "Team assets: a phone number, an e-mail, messengers, tools", y: 472 },
+        { id: "apps", label: "CRM and agentic apps: built by Kaby, run here or in the cloud", y: 612 }
       ],
       notes: [
-        { t: "Same plugin set everywhere, not yet the same version", x: 340, y: 126, anchor: "middle" },
-        { t: "Publish: on this computer,", x: 340, y: 562, anchor: "middle", nolist: true },
-        { t: "or on a cloud computer ↓", x: 340, y: 578, anchor: "middle", nolist: true },
-        { t: "They run wherever the engine runs", x: 340, y: 610, anchor: "middle" }
+        { t: "Same code everywhere · or hosted for you on a Kybernos cloud computer ↓", x: 340, y: 126, anchor: "middle" },
+        { t: "Publish: on this computer,", x: 340, y: 642, anchor: "middle", nolist: true },
+        { t: "or on a cloud computer ↓", x: 340, y: 658, anchor: "middle", nolist: true },
+        { t: "They run wherever the engine runs", x: 340, y: 690, anchor: "middle" }
       ]
     },
     {
-      id: "server", short: "Server", tone: "gray", h: 580,
-      title: "Kybernos Server: shared, or white-label",
+      id: "server", short: "Server", tone: "gray", h: 636,
+      title: "Kybernos Server: what Kybernos runs as a service",
       sub: "",
-      role: "The optional server. It manages the models, the skills base, the phone numbers that are ordered and the e-mail names at kaby.app. Shared (Kybernos Cloud) or white-label: a company runs its own with the same contract, and the engine adds it from its address. It has two sides. The admin side is what a company's IT looks at: the team console and the owner's admin page. The user side is the account page, the cloud computers and the relay. Below sit the task queue and Kaby's doors, next to the outside.",
+      role: "Everything that is not open source and that Kybernos runs as a service: the account, billing and plans, the Kybernos models, the managed voice setups and faces, the phone numbers and e-mail names, and the hosting of cloud computers. The core works without it, on the owner's own keys. It manages the models, the skills base, the phone numbers that are ordered and the e-mail names at kaby.app. Shared (Kybernos Cloud) or white-label: a company runs its own with the same contract, and the engine adds it from its address. It has two sides. The admin side is what a company's IT looks at: the team console and the owner's admin page. The user side is the account page, the cloud computers and the relay. Below sit the task queue and Kaby's doors, next to the outside.",
       limits: [
         "A company (on-premises) server has no Connections and no Remote control relay: those are services of the cloud.",
         "The active server is one at a time; one server's token never goes to another.",
@@ -304,7 +310,7 @@ const RAW = {
         { id: "user", label: "User side" },
         { id: "queue", label: "The task queue" },
         { id: "doors", label: "Doors into the queue: Kaby Connect, the API, triggers" },
-        { id: "services", label: "Also managed here: models, apps, numbers, e-mail names", y: 504 }
+        { id: "services", label: "Also run here: models, apps, numbers, e-mail names, voice, faces", y: 504 }
       ],
       bands: [{ x: 32, y: 44, w: 288, h: 290 }, { x: 328, y: 44, w: 320, h: 290 }],
       notes: [
@@ -316,7 +322,7 @@ const RAW = {
     },
     {
       id: "outside", short: "Outside", tone: "dash", h: 182,
-      title: "Outside",
+      title: "Outside: third parties",
       sub: "",
       role: "What Kybernos does not own: the model providers, the apps people connect, the messengers where Kaby answers, the AI tools that give Kaby tasks, the developers and model marketplaces, the customers of a business that runs Kybernos, the phone and e-mail provider and the app stores.",
       limits: ["Each one has its own terms, its own limits and its own way to go down."],
@@ -351,7 +357,7 @@ const RAW = {
     },
     {
       id: "selfhosted", frame: "engine", group: "installs", x: 352, y: 58, w: 134, h: 48,
-      t: "Self-hosted", s: "your own server", st: "half",
+      t: "Self-hosted", s: "your own cloud", st: "half",
       stNote: "A recipe measured once (Coolify, a container behind a TLS proxy), with the gate checked live. It is not a one-click install: you set up the container and the proxy yourself.",
       tip: "The engine and the plugins on a server you run, with the gate in front as its sign-in page.",
       role: "The engine and the plugins on a server you run (a VPS or a container behind a TLS proxy), with the Kybernos Gate in front of the engine as its sign-in page. A company can also run its own Kybernos Server and add it by its address.",
@@ -379,10 +385,40 @@ const RAW = {
       ],
       where: "The Kybernos and Kaby apps", source: "docs/dev/kaby-mode-shell-contract.md · Mobile repository: README.md"
     },
+    // ── Core: plugins (v4) ──
+    {
+      id: "pluginSystem", frame: "engine", group: "plugins", x: 36, y: 162, w: 134, h: 48,
+      t: "Plugin system", s: "the suite", st: "half",
+      stNote: "The manifest, its validator and the registry are built; the Plugins page of the contract is a mock-up and premium plugins are only written down.",
+      tip: "Every feature is a plugin of the engine: the suite ships with it, the same everywhere, switched on or off in Kybernos Suite.",
+      role: "Kybernos is an engine with plugins on top, as in WordPress: each plugin is a folder with a manifest (who, which version, which licence, where updates come from), the platform exposes extension points, and the suite of plugins ships with every install. Plugins still in development are shown as locked cards.",
+      cross: ["The suite's signed catalogue, when it updates."],
+      limits: ["The Plugins page of the contract is a mock-up.", "Premium plugins and their terms are written down, not built."],
+      where: "Settings › Kybernos Suite", source: "docs/dev/plugin-contract.md · docs/dev/plugins-in-development.md"
+    },
+    {
+      id: "yourPlugins", frame: "engine", group: "plugins", x: 194, y: 162, w: 134, h: 48,
+      t: "Your plugins", s: "add your own", st: "half",
+      stNote: "A plugin folder can be checked (plugin-check) and the engine's own plugin manager installs it; there is no store or one-click install for third-party plugins yet.",
+      tip: "The owner can add plugins of their own or from others, next to the suite, with a starter template and a conformance check.",
+      role: "Anyone can write a plugin: a starter template, the extension points and a conformance tool are given, and the engine's plugin manager installs it next to the suite.",
+      cross: ["Whatever the added plugin reaches: it runs with the engine's rights."],
+      limits: ["No store and no review of third-party plugins yet.", "An added plugin is the owner's responsibility."],
+      where: "Settings › Kybernos Suite · a plugin folder", source: "docs/dev/plugin-contract.md · docs/dev/sector-bundles.md"
+    },
+    {
+      id: "yourCode", frame: "engine", group: "plugins", x: 352, y: 162, w: 134, h: 48,
+      t: "Your code", s: "edit, unsupported", st: "done",
+      tip: "The core is open source: the owner may change the code itself, outside of Kybernos support.",
+      role: "Kybernos Core is open source under the Apache 2.0 licence: the owner can read and change the engine and the plugins. A changed install is outside support: an update may overwrite the change, and Kybernos does not answer for it.",
+      cross: ["Nothing: the change stays on the owner's install."],
+      limits: ["Outside support.", "An update of the suite may replace a changed plugin."],
+      where: "The repository", source: "README.md · LICENSE"
+    },
     // ── Core: brain ──
     {
-      id: "kyModels", frame: "engine", group: "brain", x: 36, y: 162, w: 192, h: 48,
-      t: "Kybernos models", s: "cloud, or your key", st: "done",
+      id: "kyModels", frame: "engine", group: "brain", x: 36, y: 242, w: 192, h: 48,
+      t: "Cloud models", s: "your key, or Kybernos", st: "done",
       tip: "The server's model route (counted per workspace), or a personal key called directly.",
       role: "Two ways to reach a model: the server's own route (usage counted per workspace) or a personal key, called directly.",
       cross: ["Prompts to the chosen model, through the server or straight to the provider."],
@@ -390,8 +426,8 @@ const RAW = {
       where: "Settings › Models and routing", source: "docs/dev/servers.md"
     },
     {
-      id: "workers", frame: "engine", group: "brain", x: 244, y: 162, w: 192, h: 48,
-      t: "Workers", s: "coding agents", st: "done",
+      id: "workers", frame: "engine", group: "brain", x: 244, y: 242, w: 192, h: 48,
+      t: "Workers", s: "Claude Code, Codex…", st: "done",
       tip: "Claude Code, Codex, Gemini and other coding agents, driven as sub-agents.",
       role: "External coding agents (Claude Code, Codex, Gemini and others) driven as sub-agents: their state, install and exposure are managed from a dedicated page.",
       cross: ["The brief goes to the worker, its answer comes back into the session."],
@@ -402,7 +438,7 @@ const RAW = {
       where: "Settings › Agents › Workers", source: "packages/kybernos-workers/README.md"
     },
     {
-      id: "localModels", frame: "engine", group: "brain", x: 452, y: 162, w: 192, h: 48,
+      id: "localModels", frame: "engine", group: "brain", x: 452, y: 242, w: 192, h: 48,
       t: "Local models", s: "on your device", st: "done",
       tip: "Measures the machine, recommends models that fit and runs them through Ollama, on your device.",
       role: "Measures the machine, recommends the models that fit its memory, installs one with Ollama and wires it into the model picker, so an agent can run on your device.",
@@ -412,10 +448,10 @@ const RAW = {
     },
     // ── Core: assets ──
     {
-      id: "voice", frame: "engine", group: "assets", x: 36, y: 242, w: 192, h: 48,
-      t: "Phone", s: "number, calls, face", st: "half",
+      id: "voice", frame: "engine", group: "assets", x: 36, y: 482, w: 192, h: 48,
+      t: "Phone", s: "a team's number, calls", st: "half",
       stNote: "By stages, one real call was played on 2026-10-08 and not replayed since. The full agent mode and the Kybernos face were built on 2026-12-06 against stand-ins: no real speech agent, face card or microphone has run them, and the plugin is not switched on in the install this page was read against.",
-      tip: "The phone asset: calls from the chat, by stages or with a full speech agent, with an optional face. A number, ordered on the server, lets people call.",
+      tip: "A team's phone asset: calls from the chat or the website today; a number, ordered on the server, lets people call the team.",
       role: "The phone asset. A call button in the chat header starts a voice call, or a video call when a face is set. Two modes. By stages, the default: a worker joins a LiveKit room, turns what it hears into a real session turn and speaks the answer, with an optional LiveAvatar face. Full agent: one hosted speech agent per call, started through the Kybernos Server, with a Kybernos face service that draws the video from a portrait.",
       cross: ["By stages: incoming audio becomes text, then a real turn, then text, then voice.", "Full agent: one request per call to the Kybernos Server, then the page talks to the speech agent directly; no LiveKit."],
       limits: ["Only one real call has been played (2026-10-08): everything else is tested, not replayed with a real microphone.", "The Kybernos face has never run on a real card: its service is tested with stand-ins.", "As read on 2026-12-06, an agent's call is answered by the model of the chat that is open, not by the agent's own model and instructions."],
@@ -425,7 +461,7 @@ const RAW = {
       where: "Settings › Calls", source: "packages/kybernos-call/README.md"
     },
     {
-      id: "mail", frame: "engine", group: "assets", x: 244, y: 242, w: 192, h: 48,
+      id: "mail", frame: "engine", group: "assets", x: 244, y: 482, w: 192, h: 48,
       t: "E-mail", s: "a name@kaby.app address", st: "half",
       stNote: "The server side is written and tested against stand-ins: an address claimed by a workspace, mail received and sent from it. It has not run against the real mail provider or on a deployed server, and the engine shows no page for it yet.",
       tip: "The e-mail asset: an address at kaby.app that a team or Kaby can receive on and write from. It is ordered on the Kybernos Server.",
@@ -435,7 +471,7 @@ const RAW = {
       where: "Settings › Assets (not built)", source: "The Kybernos Server's ADR 0074 (workspace mail)"
     },
     {
-      id: "kabyLocal", frame: "engine", group: "assets", x: 452, y: 242, w: 192, h: 48,
+      id: "kabyLocal", frame: "engine", group: "assets", x: 452, y: 482, w: 192, h: 48,
       t: "Kybernos Connect", s: "messengers, AI tools", st: "half", tone: "kaby", tag: "kaby",
       stNote: "In dev, off by default. No real task has run on a real model, and connecting an AI tool is still a command to run.",
       tip: "How people and tools reach Kaby: a messenger, or a door on this computer where an AI tool such as Claude Code gives it a task, under ask first.",
@@ -445,7 +481,7 @@ const RAW = {
       where: "Settings › Kaby MCP", source: "packages/kybernos-door/README.md"
     },
     {
-      id: "apps", frame: "engine", group: "assets", x: 36, y: 302, w: 192, h: 48,
+      id: "apps", frame: "engine", group: "assets", x: 36, y: 542, w: 192, h: 48,
       t: "Connected apps", s: "through Composio", st: "done",
       tip: "Gmail, Notion and many more, through Composio: your own key, or the server's connections.",
       role: "Connects the engine to Composio, so agents can use the apps people already have. Two modes: your own Composio key (direct, the default) or Kybernos connections, served by the server with no key on your machine.",
@@ -454,7 +490,7 @@ const RAW = {
       where: "The Connectors page", source: "packages/kybernos-composio/README.md · docs/dev/servers.md"
     },
     {
-      id: "mcp", frame: "engine", group: "assets", x: 244, y: 302, w: 192, h: 48,
+      id: "mcp", frame: "engine", group: "assets", x: 244, y: 542, w: 192, h: 48,
       t: "MCP servers", s: "plug in any tool", st: "done",
       tip: "The engine is an MCP client: any MCP server you add becomes tools for the agent.",
       role: "The engine is an MCP client: any MCP server you add becomes tools for the agent. The engine has no MCP server of its own: the door for outside tools is Kaby MCP.",
@@ -463,7 +499,7 @@ const RAW = {
       where: "The engine's MCP settings", source: "The engine (DSH)"
     },
     {
-      id: "remote", frame: "engine", group: "assets", x: 452, y: 302, w: 192, h: 48,
+      id: "remote", frame: "engine", group: "assets", x: 452, y: 542, w: 192, h: 48,
       t: "Remote control", s: "phone and browser", st: "half",
       stNote: "The plugin is built; the relay it needs, on the server, is built but not deployed. A phone cannot reach your computer this way yet.",
       tip: "A QR code pairs a phone or a browser with your computer, through an end-to-end encrypted relay.",
@@ -474,8 +510,8 @@ const RAW = {
     },
     // ── Core: agent teams ──
     {
-      id: "teams", frame: "engine", group: "work", x: 36, y: 382, w: 134, h: 48,
-      t: "Agent teams", s: "roles, workflows", st: "half",
+      id: "teams", frame: "engine", group: "work", x: 36, y: 402, w: 134, h: 48,
+      t: "Agent teams", s: "1 to N members", st: "half",
       stNote: "Roles, workflows, the Model page, the CRM and Kaby's sheet are built and merged. The list, the team pages and the phone layout do not yet match the mock-up in every detail (checked on 2026-12-06), the spokesperson and the widget are shown as coming, and the behaviour with a real model is not verified.",
       tip: "AI Agent Teams: roles with their own instructions, model and voice, and several workflows. Teams use the assets: phone, e-mail, Connect. Kaby is the default agent.",
       role: "A team is a set of roles: a lead and agents. Each role has its own instructions, voice, calls and face, and its own model, picked in a model picker with filters by need. A team has several workflows whose steps are edited in place, and a Messaging section where the conversations of its connections are filed by agent, each with its record. Kaby is the default agent and its sheet is the same as any agent's. Several teams can still work in one chat, coordinated by a Team Lead over a flat roster with a seat cap.",
@@ -487,12 +523,14 @@ const RAW = {
         { t: "Workflows", st: "done", d: "Several per team; the steps are edited in a Workflow section." },
         { t: "Messaging", st: "half", d: "The conversations of the team's connections, filed by agent; their records are the CRM app. Seen on a test install with no real connection." },
         { t: "Kaby as the default agent", st: "done", d: "Set on its own sheet, which is the sheet of any agent." },
-        { t: "Spokesperson and widget", st: "todo", d: "Drawn in the mock-up, shown as coming in the app." }
+        { t: "Spokesperson and widget", st: "todo", d: "Drawn in the mock-up, shown as coming in the app." },
+        { t: "One page for Kaby, one member or a team", st: "todo", d: "Decided on 2026-12-06 (mock-up v9): the same menu for Kaby, an agent of one member and a team of many (Members, Voice and face, Calls, Connect per agent, Model, Permissions...); the content adapts, no item disappears. Not built." },
+        { t: "In-house or facing customers", st: "half", d: "Any agent can work inside the business or talk to its customers; the customer agent (front desk) is the facing one built today." }
       ]
     },
     {
-      id: "customerAgent", frame: "engine", group: "work", x: 194, y: 382, w: 134, h: 48,
-      t: "Customer agent", s: "Front desk", st: "half",
+      id: "customerAgent", frame: "engine", group: "work", x: 194, y: 402, w: 134, h: 48,
+      t: "Customer agent", s: "facing customers", st: "half",
       stNote: "The plugin is built and merged, and its service is tested. The service has not been started on a real model, so no visitor has talked to it yet.",
       tip: "The public assistant of one shop: visitors reach it on a link, in a widget on the shop's site or on Telegram.",
       role: "The shop's own public assistant (the front desk). Visitors talk to it on a link, in a chat bubble on the shop's site or on Telegram. The owner prepares what it knows, reads the conversations and approves what it asks before it does it. The assistant is a standalone service that the plugin starts and watches on the owner's computer, and Kaby helps to prepare its sheet.",
@@ -507,7 +545,23 @@ const RAW = {
       ]
     },
     {
-      id: "skills", frame: "engine", group: "work", x: 352, y: 382, w: 134, h: 48,
+      id: "voiceFace", frame: "engine", group: "work", x: 352, y: 402, w: 134, h: 48,
+      t: "Voice and face", s: "one per member", st: "half",
+      stNote: "Calls work from the app (promoted on 2026-12-06, the plugin chain tested green); the voice and face per member, and the voice setups per agent, are decided and drawn (mock-up v9) but not built.",
+      tip: "Each member can have its own voice and face. A call runs on a voice setup: Listen, Think, Speak, Face and Line, with your keys or managed by Kybernos.",
+      role: "Each member of a team (and Kaby) can have a voice of its own (picked, or cloned with consent), a language and a face drawn from a portrait. A call runs on a voice setup: a chain of five blocks, Listen (speech to text), Think (the model), Speak (text to speech, or one speech agent for the whole call), Face (the video) and Line (where the call comes in: the browser, the widget, the phone). The page computes which channels a setup can serve, and greys the others with the reason. Each block runs on the owner's own keys, or is managed by Kybernos and billed through the plan. A Call me to test button tries it.",
+      cross: ["The audio of the call, through the blocks of its setup.", "A managed block goes through the Kybernos Server; an own-key block goes straight to its provider."],
+      limits: ["The per-member page (Voice and face, Calls) is a mock-up: today the settings are one page for all agents.", "As read on 2026-12-06, a call is answered by the model of the chat that is open, not by the agent's own model and instructions.", "Call me to test failed for the owner's account: calls are not in the plan of the dev server yet."],
+      where: "AI Agent Teams › a member › Voice and face, Calls (target) · Settings › Calls (today)", source: "packages/kybernos-call/README.md · docs/dev/call-agent-contract.md",
+      inside: [
+        { t: "Voice setups: Listen, Think, Speak, Face, Line", st: "half", d: "The chain is built in the calls plugin; the setup page with computed channel compatibility is a mock-up." },
+        { t: "Your keys, or managed by Kybernos", st: "half", d: "A managed block is locked and billed through the plan; own keys are called directly." },
+        { t: "A voice of its own, cloned with consent", st: "todo", d: "Owned by the agent, not by the phone number." },
+        { t: "A face drawn from a portrait", st: "half", d: "The Kybernos face service answers on a GPU; not yet seen in a real call." }
+      ]
+    },
+    {
+      id: "skills", frame: "engine", group: "work", x: 510, y: 402, w: 134, h: 48,
       t: "Skills", s: "reusable steps", st: "done",
       tip: "Reusable know-how the agent can load. A team can share a catalogue through the server.",
       role: "Lists the skills the engine knows and switches them on or off. A stable automation can become a skill. A team can share a catalogue of skills through the server.",
@@ -516,7 +570,7 @@ const RAW = {
       where: "The Skills screen", source: "packages/kybernos-skills/README.md · docs/dev/team-skills-contract.md"
     },
     {
-      id: "automations", frame: "engine", group: "work", x: 510, y: 382, w: 134, h: 48,
+      id: "automations", frame: "engine", group: "kabyg", x: 510, y: 322, w: 134, h: 48,
       t: "Automations", s: "scheduled runs", st: "done",
       tip: "Cron, once or webhook runs. They run wherever the engine runs, on a cloud computer too.",
       role: "Scheduled work: the scheduler ticks every 30 seconds and reads the tasks file; an automation runs on a cron rhythm, once, or on a webhook. It runs on the machine where the engine runs, a cloud computer included.",
@@ -530,10 +584,10 @@ const RAW = {
     },
     // ── Core: Kaby, and what is yours ──
     {
-      id: "kaby", frame: "engine", group: "kabyg", x: 36, y: 462, w: 134, h: 48,
-      t: "Kaby", s: "the assistant", st: "done", tone: "kaby", tag: "kaby",
-      tip: "The assistant that manages: a real engine conversation with your memory. It builds your custom apps and files your documents.",
-      role: "A plain engine chat with the Kaby identity injected into the prompt and your account memory. The computer picker sets where its channels answer; the local chat always runs on this machine.",
+      id: "kaby", frame: "engine", group: "kabyg", x: 36, y: 322, w: 134, h: 48,
+      t: "Kaby", s: "the orchestrator", st: "done", tone: "kaby", tag: "kaby",
+      tip: "The orchestrator: it can drive the whole install, and a new chat opens a Kaby session. It runs the teams, builds your apps and files your documents.",
+      role: "The orchestrator of the install: by default a new chat opens a session with Kaby, and Kaby can drive everything else (agent teams, apps, documents, settings). Technically a plain engine chat with the Kaby identity injected into the prompt and your account memory. The computer picker sets where its channels answer; the local chat always runs on this machine.",
       cross: ["Every finished turn is also written to your Kaby thread on the server.", "The last words said in a messenger come back into the prompt: one assistant, several bodies."],
       limits: ["The chat is created in workspace-write: it asks before acting.", "A whole chat cannot be sent to the cloud computer: the composer can hand it a mission."],
       planned: [
@@ -547,7 +601,7 @@ const RAW = {
       ]
     },
     {
-      id: "documents", frame: "engine", group: "kabyg", x: 194, y: 462, w: 134, h: 48,
+      id: "documents", frame: "engine", group: "kabyg", x: 194, y: 322, w: 134, h: 48,
       t: "Documents", s: "Kaby's files", st: "done",
       tip: "The files Kaby filed for you, as a tree of folders: photos, PDFs and notes. Add, move, rename, search; a delete goes to a trash you can restore from.",
       role: "The Documents page lists what Kaby filed for the person in its knowledge folder: a tree of folders on the left, the files of the open folder as a grid of previews or a list, a Favourites view and a side panel to read a file. The person can add files, create folders, move and reorder them by dragging, rename, search and delete into a trash they can restore from. Nothing is ever overwritten. Kaby files a document with a tool, and the page can send a file back to Kaby.",
@@ -562,7 +616,7 @@ const RAW = {
       ]
     },
     {
-      id: "vault", frame: "engine", group: "kabyg", x: 352, y: 462, w: 134, h: 48,
+      id: "vault", frame: "engine", group: "kabyg", x: 352, y: 322, w: 134, h: 48,
       t: "Vault", s: "sealed secrets", st: "half",
       stNote: "Lots 1 to 5 of 6 are built, merged and tested: the vault, the process that holds the key, the Settings page, the browser that signs in for the assistant, and card payments approved beside the chat. The last lot and a trial with a real shop are not done. Off until switched on.",
       tip: "Logins, keys and cards sealed on your computer and never shown to the model. The assistant signs in or pays only with your approval.",
@@ -575,7 +629,7 @@ const RAW = {
       ]
     },
     {
-      id: "themes", frame: "engine", group: "kabyg", x: 510, y: 462, w: 134, h: 48,
+      id: "themes", frame: "engine", group: "plugins", x: 510, y: 162, w: 134, h: 48,
       t: "Themes", s: "twelve looks", st: "done",
       tip: "Twelve ready-made themes, one picked in Settings: three general looks and nine trades. Customise the colours, the letters, the menu and the wallpaper.",
       role: "One concept, a theme, as in a site builder. Settings › Theme lists twelve themes (three general looks and nine trades), Customise changes the one in use, and an editor behind it sets presets, accent, wallpaper, font, colours, contrast, the menu and the thinking animation. A gallery installs more themes.",
@@ -588,17 +642,17 @@ const RAW = {
     },
     // ── Core: agentic apps ──
     {
-      id: "crm", frame: "engine", group: "apps", x: 36, y: 542, w: 134, h: 48,
-      t: "CRM", s: "conversations", st: "half",
+      id: "crm", frame: "engine", group: "apps", x: 36, y: 622, w: 134, h: 48,
+      t: "CRM", s: "made at install", st: "half",
       stNote: "Built and merged as the Messaging section of an agent team; seen on a test install with no real connection.",
-      tip: "An agentic app: the conversations of a team's connections, filed by the agent that answered, each with its record.",
-      role: "The CRM is an app of the platform, not a separate product: a conversation that comes in through a team's connection (a messenger, a call) is filed under the agent that answered it, and each one has a record. Today it lives inside the AI Agent Teams plugin.",
+      tip: "Created at install and customisable: the agents read and write it when they talk to the outside. Today: conversations filed by agent.",
+      role: "Target (owner's vision, 2026-12-06): a CRM created at install, customisable to the business, that the agents read and write while they talk with the outside (contacts, conversations, deals). Today: a conversation that comes in through a team's connection (a messenger, a call) is filed under the agent that answered it, and each one has a record. Today it lives inside the AI Agent Teams plugin.",
       cross: ["The conversations of the team's connections, filed by agent."],
-      limits: ["Seen on a test install with no real connection.", "It is a section of the Agent teams plugin today, not a plugin of its own."],
+      limits: ["Seen on a test install with no real connection.", "It is a section of the Agent teams plugin today, not a plugin of its own.", "Not created at install yet, not customisable, and no agent tool reads or writes it yet."],
       where: "AI Agent Teams › a team › Messaging", source: "packages/kybernos-plugin/README.md"
     },
     {
-      id: "appsBuilder", frame: "engine", group: "apps", x: 510, y: 542, w: 134, h: 48,
+      id: "appsBuilder", frame: "engine", group: "apps", x: 510, y: 622, w: 134, h: 48,
       t: "Custom apps", s: "built by Kaby", st: "half",
       stNote: "Built on both sides (the Tables plugin and the server's team space), but Publish was not replayed live.",
       tip: "Tables, small web apps, pages and decks that Kaby builds from the chat. They run on this computer, or Publish puts them on a cloud computer.",
@@ -668,7 +722,7 @@ const RAW = {
     },
     {
       id: "plans", frame: "server", group: "owner", x: 182, y: 218, w: 126, h: 48,
-      t: "Plans", s: "Billing, models", st: "half",
+      t: "Billing", s: "Plans, models", st: "half",
       stNote: "The plan editor (draft, publish, retire, move subscribers) and the providers settings are built. Live payments in production are not verified here.",
       tip: "The owner's page for plans and prices, the model providers and the platform's settings.",
       role: "The owner edits the plans and their prices as drafts and publishes them, chooses the model providers and the platform's settings.",
@@ -718,7 +772,7 @@ const RAW = {
       ]
     },
     {
-      id: "relay", frame: "server", group: "user", x: 340, y: 160, w: 140, h: 60,
+      id: "relay", frame: "server", group: "user", x: 340, y: 160, w: 140, h: 60, review: "Not deployed and not in the owner's vision of 2026-12-06: still needed next to Remote control? To confirm.",
       t: "Remote relay", s: "Not deployed", st: "half",
       stNote: "Built on the server and tested, not deployed: its public address and the phone's host are still to be decided.",
       tip: "The encrypted relay behind Remote control. Built, not deployed.",
@@ -728,7 +782,7 @@ const RAW = {
       where: "Nothing for the person to set", source: "docs/dev/mobile-remote.md"
     },
     {
-      id: "ownInstall", frame: "server", group: "user", x: 340, y: 262, w: 140, h: 60,
+      id: "ownInstall", frame: "server", group: "user", x: 340, y: 262, w: 140, h: 60, review: "Depends on the task queue: still the plan? To confirm.",
       t: "Own install", s: "By calling out", st: "todo", tone: "install", tag: "kaby",
       stNote: "Target, not built: no code lets a local install take a task from the server. The local door works only for tools on the same computer.",
       tip: "A Kybernos install on your own computer that takes the server's queued tasks, as a cloud computer does. Target.",
@@ -771,7 +825,7 @@ const RAW = {
 
     // ── server: the queue and the doors ──
     {
-      id: "queue", frame: "server", group: "queue", x: 36, y: 350, w: 608, h: 46,
+      id: "queue", frame: "server", group: "queue", x: 36, y: 350, w: 608, h: 46, review: "Is the task queue still the plan? Asked on 2026-12-06: to confirm with the owner.",
       t: "Task queue", s: "Every door puts its task here", st: "done", tag: "kaby",
       stNote: "Built. Kaby MCP and Kaby link both put their turns here through one funnel, and Kaby MCP was seen live on the dev server. The API door does not exist: the target is the same queue behind it.",
       tip: "A queue of jobs that a runner claims on a cloud computer. Kaby MCP and Kaby link use it; the API door is meant to.",
@@ -826,7 +880,27 @@ const RAW = {
       where: "Settings › Assets (not built)", source: "The Kybernos Server's ADR 0074 (workspace mail)"
     },
     {
-      id: "kyModel", frame: "server", group: "doors", x: 36, y: 436, w: 136, h: 48,
+      id: "voiceSvc", frame: "server", group: "services", x: 228, y: 572, w: 106, h: 48,
+      t: "Voice", s: "managed setups", st: "half",
+      stNote: "The server starts a hosted speech agent per call and meters it per minute (read in the server's dev); the app's calls with a face and per-second billing are on an open pull request, not merged.",
+      tip: "Kybernos-managed voice: the speech agent and the blocks of a setup that the owner does not bring a key for, billed through the plan.",
+      role: "The managed side of the voice setups: the server starts a hosted speech agent for a call, holds the keys, and meters what the call costs into the owner's plan. A block run on the owner's own key never passes here.",
+      cross: ["One request per call; the audio then flows between the page and the speech agent."],
+      limits: ["Calls are not in the plan of the dev server yet.", "The app calls branch (agent, face, per-second billing) is not merged into the server's dev."],
+      where: "AI Agent Teams › a member › Calls (target)", source: "Server ADR 0079 (voice agent billing) and 0086 (app calls)"
+    },
+    {
+      id: "faces", frame: "server", group: "services", x: 358, y: 572, w: 98, h: 48,
+      t: "Faces", s: "drawn on GPU", st: "half",
+      stNote: "Kybernos's own face service answers on a GPU, woken on demand; it has not yet drawn a face in a real call.",
+      tip: "Kybernos's own face service: it draws a member's video face from a portrait, on a GPU woken for the call.",
+      role: "A service Kybernos runs on rented GPUs: it takes a portrait and the call's audio and draws the face in real time. It is woken when a call starts and sleeps after.",
+      cross: ["The portrait, the audio of the call, the video back."],
+      limits: ["A cold GPU takes time to wake: the page should wake it when the call page opens.", "Not yet seen in a real call."],
+      where: "AI Agent Teams › a member › Voice and face (target)", source: "Server ADR 0086 (app calls, face)"
+    },
+    {
+      id: "kyModel", frame: "server", group: "doors", x: 36, y: 436, w: 136, h: 48, review: "Depends on the task queue: still the plan? To confirm.",
       t: "Kybernos model", s: "A team, as a model", st: "todo",
       stNote: "Not built. It would sit on the API door, which does not exist either: only personal keys on three model routes exist today.",
       tip: "A model that is really a team: for each task it picks the agents, runs them and returns finished work. Target.",
@@ -839,7 +913,7 @@ const RAW = {
       ]
     },
     {
-      id: "triggers", frame: "server", group: "doors", x: 184, y: 436, w: 100, h: 48,
+      id: "triggers", frame: "server", group: "doors", x: 184, y: 436, w: 100, h: 48, review: "Depends on the task queue: still the plan? To confirm.",
       t: "Triggers", s: "App events", st: "todo", tag: "kaby",
       stNote: "Not built. The server mints a webhook address for a cloud computer's automation, but no server route answers it yet.",
       tip: "A fourth input of the task queue: an event from an app, or a webhook, starts a task with no one typing. Target.",
@@ -880,7 +954,7 @@ const RAW = {
       where: "Owner console · the account page, Assistants", source: "docs/dev/mcp-kaby-contract.md"
     },
     {
-      id: "api", frame: "server", group: "doors", x: 536, y: 436, w: 108, h: 48,
+      id: "api", frame: "server", group: "doors", x: 536, y: 436, w: 108, h: 48, review: "Depends on the task queue: still the plan? To confirm.",
       t: "API", s: "Keys, tasks", st: "todo", tag: "kaby",
       stNote: "Only personal keys (kyk_) exist, accepted on three OpenAI-shaped routes that call models. The routes to start a job, read it, read its events and cancel it exist, but for a signed-in session or a device only: a key is refused there.",
       tip: "A door for developers: a personal key on three model routes today; tasks and events through an API are the target.",
@@ -954,10 +1028,10 @@ const RAW = {
       where: "", source: "packages/kybernos-front-desk/README.md"
     },
     {
-      id: "provider", frame: "outside", group: "row", x: 222, y: 118, w: 170, h: 48,
-      t: "Phone and e-mail provider", s: "Carries calls and mail", lines: ["Phone and e-mail", "provider"], st: "todo",
-      stNote: "Not live. The server has the code to order a number and to claim an e-mail name, but nothing real carries a number or a mailbox yet, for Kaby or for a customer agent.",
-      tip: "The outside service behind the server's numbers and addresses: it carries the calls and the mail. Not live yet.",
+      id: "provider", frame: "outside", group: "row", x: 210, y: 118, w: 200, h: 48,
+      t: "Voice, phone and e-mail providers", s: "speech, lines, mail, GPU", lines: ["Voice, phone, e-mail", "speech, lines, mail, GPU"], st: "half",
+      stNote: "The speech agent and the GPU behind the faces answer (tested on 2026-12-06); the phone carrier and the mail provider are wired on the server against stand-ins, and no real number or mailbox is live yet.",
+      tip: "The outside services behind the voice setups, the numbers and the addresses: speech, the phone carrier, mail, GPUs.",
       role: "An outside provider that would carry calls and e-mail: a phone number for Voice, a mailbox for Kaby, and the same two ways in for the customers of a business.",
       cross: ["Target: calls and mail in, answers out."],
       limits: ["Not live: the server's code for numbers and addresses has not run against it.", "It is outside: it has its own terms, its own limits and its own way to go down."],
@@ -1080,7 +1154,7 @@ const RAW = {
       cross: ["Not built."]
     },
     {
-      id: "direct", kind: "elbow", a: "engine", ay: 186, b: "providers", lane: 8, dash: true, dot: true,
+      id: "direct", kind: "elbow", a: "engine", ay: 266, b: "providers", lane: 8, dash: true, dot: true,
       t: "Direct, with your own keys",
       d: "With a personal model key (or a personal Composio key), the engine calls the provider or the app directly: the server is not in the path.",
       cross: ["Prompts and answers, straight to the provider."]
@@ -1089,63 +1163,63 @@ const RAW = {
 
   STORY: [
     {
-      id: "install", title: "Kybernos Core: one engine, four ways to install",
-      text: "Kybernos Core is the open source part: an engine with plugins on top. You install it as a desktop app, open it in a browser, host it yourself or carry it on a phone. It is the same engine and the same plugin set in all four; the versions are not yet aligned. The phone apps are meant to reach people through the app stores: not published yet. Everything below, down to the custom apps, is a plugin of this engine.",
-      nodes: ["desktop","web","selfhosted","mobile","appStores"], links: ["stores"]
+      id: "install", title: "Kybernos Core: open source, installed anywhere",
+      text: "Kybernos Core is everything that is open source: an engine with plugins on top. It runs as a desktop app (Electron), in a browser, on a cloud the owner runs, or on a phone; or Kybernos hosts it on a cloud computer. Same engine and same plugin set everywhere, the versions not yet aligned. The phone apps are meant for the app stores: not published yet.",
+      nodes: ["desktop","web","selfhosted","mobile","cloudComputers","appStores"], links: ["stores"]
     },
     {
-      id: "brain", title: "The brain: the models that think",
-      text: "Three ways to think: the Kybernos models in the cloud, which the Kybernos Server routes and counts; workers, which are coding agents the engine drives; and local models on your own device. With your own key, the engine can also call a provider directly.",
-      nodes: ["kyModels","workers","localModels","providers"], links: ["direct"]
+      id: "plugins", title: "Plugins: a system, and yours to extend",
+      text: "Every feature is a plugin. The suite ships with every install; the owner can add plugins of their own or from others, and since the core is open source they can even change the code, outside of support. Themes are plugins too.",
+      nodes: ["pluginSystem","yourPlugins","yourCode","themes"], links: []
     },
     {
-      id: "assets", title: "Assets: what the teams use to reach the world",
-      text: "A phone (a number, calls and an optional face), an e-mail address at kaby.app, and Kybernos Connect (messengers and AI tools such as Claude through MCP, on the server or through a local door on your own computer). Next to them sit the connected apps, any MCP server and remote control. The number and the address are ordered on the Kybernos Server and are not shown in the app yet.",
-      nodes: ["voice","mail","kabyLocal","apps","mcp","remote","extApps"], links: []
+      id: "brain", title: "The brain: your models, or the Kybernos ones",
+      text: "The owner brings their own models: cloud models on their own keys, local models on their device, and workers such as Claude Code or Codex driven as sub-agents. Or they use the Kybernos models, which the Kybernos Server routes and bills. With an own key the engine calls the provider directly.",
+      nodes: ["kyModels","workers","localModels","models","providers"], links: ["direct","models"]
     },
     {
-      id: "teams", title: "Agent teams: they use the assets",
-      text: "AI Agent Teams: each role has its own instructions, model, voice, calls and face, and a team has several workflows. A team works through the assets: it answers on the phone, on e-mail and in the messengers, with skills and automations behind it. The customer agent is the public assistant of one shop. The spokesperson and the website widget are drawn but shown as coming, and no real face has run yet.",
-      nodes: ["teams","customerAgent","skills","automations","voice","mail","kabyLocal"], links: []
+      id: "kaby", title: "Kaby: the orchestrator",
+      text: "Kaby drives the whole install. By default a new chat opens a session with Kaby, which runs the agent teams, builds the apps, files what you keep in Documents, works with the vault (logins, keys and cards sealed away from the model) and runs the automations.",
+      nodes: ["kaby","documents","vault","automations","teams"], links: []
     },
     {
-      id: "kaby", title: "Kaby: manages, and keeps what is yours",
-      text: "Kaby is the assistant and manages the rest: it builds the custom apps, files what you keep in Documents (a tree of folders you can open, move, rename and search), and works with the vault, which seals logins, keys and cards on your computer, away from the model. Themes give the whole app one of twelve looks. Kaby is also the default agent of AI Agent Teams, with the same sheet as any other agent. Ordering a number or an address for a team is a target, not built.",
-      nodes: ["kaby","documents","vault","themes","teams"], links: []
+      id: "teams", title: "AI agent teams: one member or many",
+      text: "A team has one member or many. Any agent can work inside the business or face its customers (the customer agent, on a link, a widget or a messenger, with no Kybernos Server in the path). Each member can have its own voice and face. Decided on 2026-12-06: one page for Kaby, a one-member agent and a team, with the same menu; not built yet.",
+      nodes: ["teams","customerAgent","voiceFace","skills","customers"], links: ["customerRoad"]
     },
     {
-      id: "apps", title: "Agentic apps: run here, or in the cloud",
-      text: "The apps that Kaby builds from the chat are the platform's own applications: a CRM that files the conversations of a team by agent, and the custom apps (tables, small web apps, pages, decks). An app runs on this computer, or Publish puts it on a cloud computer so that it stays up while your laptop sleeps. Publish was not replayed live.",
+      id: "assets", title: "Team assets: how a team reaches the world",
+      text: "A team can own a phone number, an e-mail address at kaby.app and messenger channels (WhatsApp, Telegram... through Kybernos Connect), next to the connected apps, any MCP server and remote control. The number and the address are ordered on the Kybernos Server and are not shown in the app yet; they need providers outside.",
+      nodes: ["voice","mail","kabyLocal","apps","mcp","remote","extApps","numbers","addresses","provider"], links: ["customerChannels"]
+    },
+    {
+      id: "apps", title: "The CRM, and the apps Kaby builds",
+      text: "Target: a CRM created at install, customised to the business, that the agents read and write while they talk to the outside. Today it files a team's conversations by agent. Kaby also builds custom apps (tables, small web apps, pages, decks), which run on this computer or are published to a cloud computer.",
       nodes: ["crm","appsBuilder","cloudComputers"], links: ["publish"]
     },
     {
-      id: "server", title: "An optional server: it manages what the core cannot",
-      text: "Sign in once and a Kybernos Server adds what a team needs. It manages the models (one route, with budgets), the skills base, the phone numbers that are ordered, and the e-mail names at kaby.app. The admin side is what a company's IT looks at: the team console (members and roles, usage and audit trail, shared skills; company sign-in is planned) and the owner's admin page (audit and Journal, plans, the switches; a referral commission in money is planned). The user side is the account page and the cloud computers. The server is shared (Kybernos Cloud) or white-label: a company runs its own, which has no Connections and no remote control relay.",
-      nodes: ["members","usage","teamSkills","sso","observability","plans","switches","commissions","account","models","connections","numbers","addresses","providers","extApps","provider"], links: ["account","models","connections"]
+      id: "server", title: "Kybernos Server: the services Kybernos runs",
+      text: "Everything that is not open source and that Kybernos runs: the account, billing and plans, the Kybernos models (one route, with budgets), the skills base, the phone numbers and e-mail names, the managed voice and the faces, and the hosting. The admin side is what a company's IT looks at: the team console and the owner's admin page. The core works without the server, on the owner's own keys.",
+      nodes: ["members","usage","teamSkills","sso","observability","plans","switches","commissions","account","models","connections","numbers","addresses","voiceSvc","faces","providers","extApps","provider"], links: ["account","models","connections"]
     },
     {
-      id: "computers", title: "Cloud computers: a Kybernos install, hosted",
-      text: "The server also runs cloud computers. Each is a hosted Kybernos install with its own gate and runner, metered by the hour: it stays on while your laptop sleeps, runs your automations and hosts what you publish. Your own computer could take tasks the same way: that is a target, the install would call the server outward as a cloud computer does. The remote control relay, built for the phone, is a separate thing and is not deployed.",
+      id: "calls", title: "Voice setups: one chain, every channel",
+      text: "A call runs on a voice setup of five blocks: Listen, Think, Speak, Face and Line. The page computes which channels a setup can serve (browser, widget, phone) and greys the others with the reason. Each block runs on the owner's own key, or is managed by Kybernos and billed through the plan; the faces are drawn by Kybernos's own GPU service.",
+      nodes: ["voiceFace","voiceSvc","faces","voice","numbers","provider"], links: []
+    },
+    {
+      id: "computers", title: "Cloud computers: Kybernos hosting",
+      text: "The server also hosts cloud computers. Each is a Kybernos install with its own gate and runner, metered by the hour: it stays on while your laptop sleeps, runs your automations and hosts what you publish. The remote control relay, built for the phone, is not deployed.",
       nodes: ["cloudComputers","appsBuilder","automations","ownInstall","relay"], links: ["publish"]
     },
     {
-      id: "doors", title: "Kaby Connect: one assistant, one product to reach it",
-      text: "Kaby Connect is how you reach Kaby from elsewhere, with two sides: messengers (Telegram works, WhatsApp is beta, Slack and Teams are planned) and AI tools such as Claude through MCP, on the server or through a local door on your own computer. Kaby Managed Agent, an Enterprise beta offer, runs Kaby headless behind the API and MCP.",
-      nodes: ["kaby","kabyLocal","kabyLink","kabyMcp","messengers","aiTools"], links: ["kabyLinkOut","kabyMcpOut"]
-    },
-    {
-      id: "queue", title: "One queue behind every door",
-      text: "A task from an AI tool, or a message from a messenger, waits in the task queue until the runner on a cloud computer claims it. Both doors go through one funnel today, and a task is a job. An API door for developers is a target, with the same queue behind it. So are two more: triggers (an event from an app, or a webhook, starts a task) and the Kybernos model, a team that answers as a model and that model marketplaces would offer. The aim is one entrance guard and one set of ceilings for every door, with a computer that can be a cloud one or your own.",
-      nodes: ["queue","kabyLink","kabyMcp","api","triggers","kyModel","developers","cloudComputers","ownInstall"], links: ["apiOut","qLink","qMcp","qApi","trigQueue","modelQueue","qCloud","qOwn"]
-    },
-    {
-      id: "customers", title: "Your customers reach it too",
-      text: "A business can give its own customers an assistant. The customer agent talks to visitors on a link, in a widget on the shop's site and on Telegram, on the owner's own public address, with no Kybernos Server in the path. WhatsApp through a BSP is the next way in for a shop's customers, on the shop's own number; the phone and the e-mail address are the same two assets, and they need a provider outside.",
-      nodes: ["customerAgent","customers","provider","voice","mail"], links: ["customerRoad","customerChannels"]
+      id: "queue", title: "Doors and the task queue: still the plan?",
+      text: "Kaby is reached from elsewhere through Kybernos Connect (messengers, and AI tools through MCP). On the server, those tasks wait in one task queue that a cloud computer's runner claims; an API door, triggers and the Kybernos model were drawn as targets behind the same queue. The bricks marked ? may be out of date: to confirm.",
+      nodes: ["kaby","kabyLocal","kabyLink","kabyMcp","messengers","aiTools","queue","api","triggers","kyModel","developers","cloudComputers","ownInstall"], links: ["kabyLinkOut","kabyMcpOut","apiOut","qLink","qMcp","qApi","trigQueue","modelQueue","qCloud","qOwn"]
     },
     {
       id: "next", title: "Where we go next",
-      text: "A dashed outline is a brick that is not fully built, and a blue dot says that its sheet lists what is planned there: a worker picker, a tool to create automations and generic triggers, WhatsApp out of beta, WhatsApp through a BSP for Kaby and for the customer agent, Slack, a new phone build, a phone number and an e-mail address that are ordered on the server and shown in the app, a budget per automation, a vault and local models on cloud computers, search by meaning in Documents, the last lot of the vault, the spokesperson and the widget of an agent team, and a machine of your own that takes the server's jobs. Company sign-in (SSO, SCIM), the API door, triggers, the Kybernos model, referral commissions and the app stores have no code, and the phone and e-mail provider is not live. A local install cannot yet be reached from the server, the remote control relay is not deployed, the local door is off by default, ChatGPT is unchecked, Publish was not replayed live, and neither live payments nor the audit chain are verified in production.",
+      text: "A dashed outline is a brick that is not fully built, and a blue dot says that its sheet lists what is planned there. A ? asks whether a brick is still current. Ahead: one page for Kaby, a member and a team; a voice and a face per member; voice setups per agent; a CRM made at install that agents read and write; a worker picker, a tool to create automations and generic triggers, WhatsApp out of beta, WhatsApp through a BSP for Kaby and for the customer agent, Slack, a new phone build, a phone number and an e-mail address that are ordered on the server and shown in the app, a budget per automation, a vault and local models on cloud computers, search by meaning in Documents, the last lot of the vault, the spokesperson and the widget of an agent team, and a machine of your own that takes the server's jobs. Company sign-in (SSO, SCIM), the API door, triggers, the Kybernos model, referral commissions and the app stores have no code, and the phone and e-mail provider is not live. A local install cannot yet be reached from the server, the remote control relay is not deployed, the local door is off by default, ChatGPT is unchecked, Publish was not replayed live, and neither live payments nor the audit chain are verified in production.",
       nodes: "ahead", links: []
     }
   ]
@@ -1161,7 +1235,7 @@ const byId = new Map(RAW.NODES.map((n) => [n.id, n]));
 const frameById = new Map(RAW.FRAMES.map((f) => [f.id, f]));
 const linkById = new Map(RAW.LINKS.map((l) => [l.id, l]));
 const GAP = 36, TOP = 20, FX = 20, FW = 640;
-const state = { hidden: new Set(), on: { done: true, half: true, todo: true }, whenOn: { now: true, next: true, later: true }, kaby: false, q: "", sel: null, hover: null, story: null, narrow: false };
+const state = { hidden: new Set(), on: { done: true, half: true, todo: true }, whenOn: { now: true, next: true, later: true }, kaby: false, review: false, q: "", sel: null, hover: null, story: null, narrow: false };
 
 /* ── the optional private overlay (roadmap.private.js): horizons, blockers, vendor names, commercial detail ──
    It sets window.KB_PRIVATE = { asof, home, story: { <step id>: text }, nodes: { <brick id>: { when, planned: { <item id>: { when, note } }, notes: [{ t, d }] } } }.
@@ -1269,6 +1343,7 @@ function drawBoard () {
     txt.forEach((line, k) => { s += '<text class="' + (k === 0 ? "nt" : "ns") + '" x="' + cx + '" y="' + (first + k * 17) + '" text-anchor="middle" dominant-baseline="central">' + esc(line) + "</text>"; });
     s += mark(n.st, b.r - 9, b.y);
     if (planned(n)) s += '<circle class="pd" cx="' + (b.r - 25) + '" cy="' + b.y + '" r="3.5"/>';
+    if (n.review) s += '<g class="rv"><circle cx="' + (b.x + 10) + '" cy="' + b.y + '" r="6.5"/><text x="' + (b.x + 10) + '" y="' + (b.y + 0.5) + '" text-anchor="middle" dominant-baseline="central">?</text></g>';
     s += "</g>";
   }
   const el = $("#board");
@@ -1291,7 +1366,7 @@ function drawList () {
       if (gr.label) s += '<p class="mg">' + esc(gr.label) + "</p>";
       s += '<div class="mgrid">';
       for (const n of ns) {
-        s += '<button class="tile' + (n.tone ? " " + n.tone : "") + (n.st !== "done" ? " dashed" : "") + '" data-node="' + n.id + '"><span class="tm ' + n.st + '" aria-hidden="true">' + SYM[n.st] + "</span>" + (planned(n) ? '<span class="tp" aria-hidden="true">●</span>' : "") + '<span class="tt">' + esc(n.t) + '</span><span class="ts">' + esc(n.s) + (n.s2 ? " · " + esc(n.s2) : "") + '</span><span class="sr" hidden>' + ST[n.st] + (planned(n) ? ", something is planned" : "") + "</span></button>";
+        s += '<button class="tile' + (n.tone ? " " + n.tone : "") + (n.st !== "done" ? " dashed" : "") + '" data-node="' + n.id + '"><span class="tm ' + n.st + '" aria-hidden="true">' + SYM[n.st] + "</span>" + (planned(n) ? '<span class="tp" aria-hidden="true">●</span>' : "") + (n.review ? '<span class="trv" aria-hidden="true">?</span>' : "") + '<span class="tt">' + esc(n.t) + '</span><span class="ts">' + esc(n.s) + (n.s2 ? " · " + esc(n.s2) : "") + '</span><span class="sr" hidden>' + ST[n.st] + (planned(n) ? ", something is planned" : "") + "</span></button>";
       }
       s += "</div>";
     }
@@ -1351,10 +1426,11 @@ function lit () {
   const q = state.q.trim().toLowerCase();
   const allSt = state.on.done && state.on.half && state.on.todo;
   const allWhen = state.whenOn.now && state.whenOn.next && state.whenOn.later;
-  if (allSt && allWhen && !state.kaby && !q) return null;
-  const nodes = new Set(RAW.NODES.filter((n) => state.on[n.st] && (allWhen || (n.when && state.whenOn[n.when])) && (!state.kaby || n.tag === "kaby") && (!q || textOf(n).includes(q))).map((n) => n.id));
+  if (allSt && allWhen && !state.kaby && !state.review && !q) return null;
+  const nodes = new Set(RAW.NODES.filter((n) => state.on[n.st] && (allWhen || (n.when && state.whenOn[n.when])) && (!state.kaby || n.tag === "kaby") && (!state.review || Boolean(n.review)) && (!q || textOf(n).includes(q))).map((n) => n.id));
   const links = new Set(RAW.LINKS.filter((l) => {
     if (state.kaby) return l.tag === "kaby";
+    if (state.review) return false;
     if (q) return false;
     const ends = [l.a, l.b].filter((x) => byId.has(x));
     return ends.every((x) => nodes.has(x));
@@ -1398,7 +1474,7 @@ function sheetHome () {
     '<div class="counts"><span class="pill done">● ' + c("done") + " built</span><span class=\"pill half\">◐ " + c("half") + " partly built</span><span class=\"pill todo\">○ " + c("todo") + " not built</span></div>" +
     "<p>Hover a brick to see what it links to, click it for its sheet. <b>Tell the story</b> walks through the platform in " + RAW.STORY.length + " steps. The eye on a frame hides it.</p>" +
     '<p class="note">Built means merged into dev and exercised. It does not mean live in production.</p>' +
-    "<p>A <b>blue dot</b> on a brick says that its sheet lists what is planned there." + (HAS_WHEN ? " <b>Now</b>, <b>Next</b> and <b>Later</b> come from the private overlay; the <b>When</b> chips keep one horizon." : "") + "</p>" +
+    "<p>A <b>blue dot</b> on a brick says that its sheet lists what is planned there. A <b>?</b> asks whether the brick is still current.</p><p>Three zones: <b>Core</b> is open source, <b>Server</b> is what Kybernos runs as a service, <b>Outside</b> is third parties." + (HAS_WHEN ? " <b>Now</b>, <b>Next</b> and <b>Later</b> come from the private overlay; the <b>When</b> chips keep one horizon." : "") + "</p>" +
     (PRIV && typeof PRIV.home === "string" ? '<div class="priv"><h3>Private overlay</h3><p>' + esc(PRIV.home) + "</p></div>" : "") +
     '<p class="keys"><kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> story steps · <kbd>Esc</kbd> close</p>';
 }
@@ -1406,6 +1482,7 @@ function sheetNode (n) {
   const f = frameById.get(n.frame);
   let h = '<div class="sh-head"><span class="pill ' + n.st + '">' + SYM[n.st] + " " + ST[n.st] + "</span>" + whenPill(n.when) + '<span class="where">' + esc(f.short) + "</span></div><h2>" + esc(n.t) + '</h2><p class="sub">' + esc(n.s) + (n.s2 ? " · " + esc(n.s2) : "") + "</p>";
   if (n.stNote) h += '<div class="note ' + n.st + '">' + esc(n.stNote) + "</div>";
+  if (n.review) h += '<div class="note review"><b>Still current?</b> ' + esc(n.review) + "</div>";
   h += "<h3>What it is</h3><p>" + esc(n.role) + "</p>";
   if (n.inside && n.inside.length) h += "<h3>Inside</h3><ul>" + n.inside.map(li).join("") + "</ul>";
   if (n.planned && n.planned.length) h += "<h3>Planned</h3><ul>" + n.planned.map((it) => planLi(n, it)).join("") + "</ul>";
@@ -1477,7 +1554,7 @@ function renderFilters () {
   }).join("") + "</div>";
   s += '<div class="fg"><span class="fl">How far</span>' + ["done", "half", "todo"].map((st) => '<button class="chip" data-chip-st="' + st + '" aria-pressed="' + state.on[st] + '"><span class="pill ' + st + '">' + SYM[st] + "</span> " + ST[st] + ' <span class="n">' + c(st) + "</span></button>").join("") + "</div>";
   if (HAS_WHEN) s += '<div class="fg"><span class="fl">When</span>' + WHEN_ORDER.map((w) => '<button class="chip" data-chip-when="' + w + '" aria-pressed="' + state.whenOn[w] + '">' + WHEN[w] + ' <span class="n">' + RAW.NODES.filter((n) => n.when === w).length + "</span></button>").join("") + "</div>";
-  s += '<div class="fg"><span class="fl">Focus</span><button class="chip" data-chip-kaby aria-pressed="' + state.kaby + '">Kaby</button></div>';
+  s += '<div class="fg"><span class="fl">Focus</span><button class="chip" data-chip-kaby aria-pressed="' + state.kaby + '">Kaby</button><button class="chip" data-chip-review aria-pressed="' + state.review + '">? To confirm <span class="n">' + RAW.NODES.filter((n) => n.review).length + "</span></button></div>";
   const q = state.q.trim().toLowerCase();
   if (q) {
     const hits = hitsFor(q);
@@ -1515,7 +1592,7 @@ function showTip (el, x, y) {
 function hideTip () { $("#tip").hidden = true; }
 
 /* ── events ── */
-const target = (e) => (e.target.closest ? e.target.closest("[data-eye],[data-act],[data-node],[data-link],[data-frame],[data-step],[data-chip-frame],[data-chip-st],[data-chip-when],[data-chip-kaby]") : null);
+const target = (e) => (e.target.closest ? e.target.closest("[data-eye],[data-act],[data-node],[data-link],[data-frame],[data-step],[data-chip-frame],[data-chip-st],[data-chip-when],[data-chip-kaby],[data-chip-review]") : null);
 document.addEventListener("click", (e) => {
   const el = target(e);
   if (!el) return;
@@ -1530,6 +1607,7 @@ document.addEventListener("click", (e) => {
     renderFilters(); return paint();
   }
   if (Object.prototype.hasOwnProperty.call(d, "chipKaby")) { state.kaby = !state.kaby; renderFilters(); return paint(); }
+  if (Object.prototype.hasOwnProperty.call(d, "chipReview")) { state.review = !state.review; renderFilters(); return paint(); }
   if (d.step !== undefined) return story(Number(d.step));
   if (d.node) { if (state.story !== null) story(null); return select("node", d.node); }
   if (d.link) { if (state.story !== null) story(null); return select("link", d.link); }

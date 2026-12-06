@@ -1,7 +1,25 @@
-# Kybernos — the platform story (v3)
+# Kybernos — the platform story (v4)
 
 One self-contained page (one file, one language, no network) that tells how the bricks of Kybernos fit together, and how far
 each one is from built. Open `index.html` (double-click). Nothing to install, nothing to run.
+
+## What changed in v4 (2026-12-06)
+
+v4 redraws the page around the owner's product vision, in **three zones**: **Kybernos Core** (everything open source), **Kybernos Server**
+(what Kybernos runs as a service) and **Outside** (third parties).
+
+- **Core**, top to bottom: the installs (desktop, web, your own cloud, phone, or hosted on a Kybernos cloud computer); **Plugins** (new row:
+  *Plugin system*, *Your plugins*, *Your code*, edit outside support, and Themes); the **brain** (cloud models on your key or the Kybernos ones,
+  workers, local models); **Kaby, the orchestrator** (it drives the install, a new chat is a Kaby session; Documents, Vault, Automations);
+  **AI agent teams** of 1 to N members, in-house or facing customers, with a new **Voice and face** brick (one per member, voice setups
+  Listen / Think / Speak / Face / Line, computed channel compatibility, own keys or managed by Kybernos); the **team assets** (phone number,
+  e-mail, messengers, tools); the **CRM** (target: created at install, customisable, read and written by the agents) and the custom apps.
+- **Server**: two new service bricks, **Voice** (managed setups) and **Faces** (Kybernos's own GPU face service); Plans is now **Billing**.
+- **Outside**: the provider brick becomes *Voice, phone and e-mail providers* (partly built: the speech agent and the GPU answer, numbers and mail are on stand-ins).
+- A **?** mark (field `review` on a brick) asks whether a brick is still current; the **? To confirm** chip under Focus keeps only those.
+  Flagged on 2026-12-06: the task queue and what hangs on it (Kybernos model, triggers, API, own install) and the remote relay.
+- The story keeps twelve steps: *Plugins* and *Voice setups* are new; *Kaby Connect* and *the queue* are merged; *your customers* went into the teams step.
+- Vendor names of the voice stack stay out of the public file (rule above): they belong in the private overlay.
 
 ## What changed in v3 (read on 2026-12-06)
 

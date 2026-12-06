@@ -107,7 +107,7 @@ if (RAW) {
   check('a tone is "kaby" (the assistant) or "install" (a Kybernos install), a tag is "kaby", nothing else', NODES.every((n) => (n.tone === undefined || NODE_TONES.includes(n.tone)) && (n.tag === undefined || n.tag === 'kaby')))
 
   // ── the roadmap in the schema: seven new bricks, a planned list on nine others ──
-  const NEW_BRICKS = { kyModel: ['todo', 'server', 'doors'], triggers: ['todo', 'server', 'doors'], customerAgent: ['half', 'engine', 'work'], customers: ['half', 'outside', 'row'], provider: ['todo', 'outside', 'row'], appStores: ['todo', 'outside', 'row'], commissions: ['todo', 'server', 'owner'] }
+  const NEW_BRICKS = { kyModel: ['todo', 'server', 'doors'], triggers: ['todo', 'server', 'doors'], customerAgent: ['half', 'engine', 'work'], customers: ['half', 'outside', 'row'], provider: ['half', 'outside', 'row'], appStores: ['todo', 'outside', 'row'], commissions: ['todo', 'server', 'owner'] }
   const wrongNew = Object.entries(NEW_BRICKS).filter(([id, [st, fr, gr]]) => !byId.has(id) || byId.get(id).st !== st || byId.get(id).frame !== fr || byId.get(id).group !== gr).map(([id]) => id)
   check('the seven bricks of the roadmap are there, with their status, frame and group', wrongNew.length === 0, wrongNew)
   check('the outside brick for developers is renamed to name the model marketplaces too', byId.has('developers') && byId.get('developers').t === 'Developers and model marketplaces')
