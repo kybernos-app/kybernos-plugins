@@ -1,20 +1,20 @@
 {
   "what": {
-    "fr": "Les documents que Kaby a rangés pour toi : les photos, PDF et fichiers que tu lui as envoyés, classés en dossiers, avec un aperçu.",
-    "en": "The documents Kaby filed for you: the photos, PDFs and files you sent it, sorted into folders, with a preview."
+    "fr": "Tes documents en dossiers, avec aperçu : ajoute-en, déplace-les à la souris, et Kaby peut les lire et en ranger aussi.",
+    "en": "Your documents in folders, with a preview: add some, move them by mouse, and Kaby can read them and file some too."
   },
   "steps": [
     {
-      "fr": "Appuie sur « Envoyer à Kaby » et choisis un fichier, ou envoie-le dans le chat : Kaby le range dans le bon dossier.",
-      "en": "Press “Send to Kaby” and pick a file, or send it in the chat: Kaby files it in the right folder."
+      "fr": "Glisse des fichiers de ton bureau sur la page (ou sur un dossier), ou appuie sur « Ajouter ».",
+      "en": "Drag files from your desktop onto the page (or onto a folder), or press “Add”."
     },
     {
-      "fr": "Ouvre Documents : choisis un dossier à gauche, puis un fichier pour le voir en grand.",
-      "en": "Open Documents: pick a folder on the left, then a file to see it larger."
+      "fr": "Glisse un fichier ou un dossier sur un dossier pour le déplacer ; « ⋯ » propose aussi Déplacer et Renommer.",
+      "en": "Drag a file or folder onto a folder to move it; “⋯” also offers Move and Rename."
     },
     {
-      "fr": "Touche l’étoile pour garder un document dans Favoris.",
-      "en": "Tap the star to keep a document in Favourites."
+      "fr": "Ce que tu envoies à Kaby attend dans « À ranger » ; supprimer met dans la Corbeille, on peut annuler.",
+      "en": "What you send Kaby waits in “To file”; delete goes to the Trash and can be undone."
     }
   ],
   "where": {
@@ -23,7 +23,7 @@
     "page": true
   },
   "good": {
-    "fr": "Depuis cette page, tu ne fais qu’envoyer un fichier (il attend dans le dossier « Inbox ») et mettre des étoiles : pour ranger ou déplacer, demande à Kaby. Tes fichiers restent sur ton ordinateur.",
-    "en": "From this page you only send a file (it waits in the “Inbox” folder) and add stars: to file or move, ask Kaby. Your files stay on your computer."
+    "fr": "Rien n’est jamais écrasé et « Supprimer » va dans la Corbeille : seul la vider efface. Tes fichiers restent sur ton ordinateur ; Kaby ne lit que ceux qui portent « Kaby peut le lire ».",
+    "en": "Nothing is ever overwritten and “Delete” goes to the Trash: only emptying it erases. Your files stay on your computer; Kaby reads only those marked “Kaby can read it”."
   }
 }
