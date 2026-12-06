@@ -40,7 +40,6 @@ const PLACES = {
   'knowledge base': ['base de connaissances'],
   'learned skills': ['compétences apprises'],
   models: ['modèles', 'modelos'],
-  kybernos: [],
   about: ['à propos'],
   servers: ['serveurs'],
   'auto routing': ['routage auto'],
