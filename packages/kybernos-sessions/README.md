@@ -22,7 +22,7 @@ It is part of the **socle** (`socle: true` in `packages/kybernos-hub/catalog.jso
 - **Settings ▸ General ▸ Kybernos Settings** (slot `settings.general.item`, order -30): replay onboarding (its last page is the starter kit: no row of its own), *Name each chat when it ends*,
   *Study model*. The bundle also reorders the native Settings navigation into a
   "Kybernos" and a "DSH" group and hides the native Appearance and Font-size rows and the version footer, by position.
-  **Language.** English is the base of every text; the block has a French twin (`Réglages Kybernos`, `Premiers pas`,
+  **Language.** English is the base of every text; the block has a French twin (`Réglages Kybernos`,
   `Nommer chaque conversation à sa fin`, `Modèle d’étude`; the French speaks « tu »). One pair helper
   `kt(fr, en)` says which: French for `window.__KB_LANG_RESOLVE__()` = `kybernos` or an `fr*` tag, **English for every other
   language**, and English when the resolver throws or is absent; a translated language (es, ar…) is looked up by the French text

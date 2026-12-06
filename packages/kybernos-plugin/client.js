@@ -924,7 +924,6 @@ const kbGroupNext = (state) => {
 // check-settings-search-live.mjs, opens every page and looks for them); a description we are not sure of is left empty, never paraphrased.
 const KB_SS_MODE = 'light dark system'
 const KB_SS_INDEX = [
-  ['general', 'Behaviour', 'Onboarding', 'The welcome pages ran when the plugin was installed. Replay them to redo your field of work, your goal and your starter kit.', 'replay', 'bienvenue tutoriel premiers pas demarrage profession bienvenida'],
   ['general', 'Behaviour', 'Name each chat when it ends', 'On: when a work session ends, the chat gets a short title that says what was done, and an icon that fits.', 'yes no', 'titre automatique renommer nommer conversation chat icone rename titulo'],
   ['general', 'Behaviour', 'Study model', 'Your pick. It checks that your models still answer, helps tidy your memory, and decides which AI agent team and which chat icon fit.', '', 'modele etude memoire titre ranger'],
   ['general', '', 'Permission', 'Choose the default permission mode for new sessions', 'full access', 'autorisation droits acces complet securite confirmer sandbox permisos'],
@@ -1063,7 +1062,6 @@ const KB_SS_PAGE_KW = {
 // description left empty is one we have not seen drawn in French: never paraphrased. The related words stay French/English/Spanish for every language.
 const KB_SS_FR = {
   'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
-  'general|Onboarding': ['Premiers pas', 'Les pages d’accueil sont passées à l’installation du plugin. Rejoue-les pour refaire ton domaine, ton objectif et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
   'general|Study model': ['Modèle d’étude', ''],
   'general|Language': ['Language', 'Gérer les langues et les traductions ici'],

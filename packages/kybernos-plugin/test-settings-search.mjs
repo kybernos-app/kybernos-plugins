@@ -101,13 +101,14 @@ console.log('the Replay copy names the steps the wizard has')
   const turns = /const STAGES = \[('signin'[^\]]*)\]/.exec(SRC)
   const steps = turns === null ? [] : turns[1].split(',').map((s) => s.trim().replace(/'/g, ''))
   check('the first run has no display-mode question', steps.length === 5 && steps.indexOf('apps') === 2 && steps.indexOf('notify') === 3 && steps.indexOf('display') < 0 && steps.indexOf('mode') < 0, steps)
-  const row = KB_SS_INDEX.find((r) => r[0] === 'general' && r[2] === 'Onboarding')
-  check('the search row exists and does not offer to redo a display mode', row !== undefined && !/display mode/i.test(row[3]), row && row[3])
-  check('it names the field of work, the goal and the starter kit (questions field, goal, kit)', ['about', 'kit'].every((s) => steps.indexOf(s) >= 0) && /const groupOf = \(id\) => \(id === 'field' \|\| id === 'goal' \? 'about'/.test(SRC) && /field of work, your goal and your starter kit/.test(row[3]), row && row[3])
-  const fr = KB_SS_FR['general|Onboarding']
-  check('and so does its French twin', Array.isArray(fr) && !/mode d’affichage/.test(fr[1]) && /ton domaine, ton objectif et ton kit de départ/.test(fr[1]), fr)
+  // General › « Onboarding » was the same button as About › « Replay welcome »: only the latter stays (owner, 2026-12-06).
+  check('no Onboarding row is left under General', KB_SS_INDEX.every((r) => !(r[0] === 'general' && r[2] === 'Onboarding')) && KB_SS_FR['general|Onboarding'] === undefined)
+  const row = KB_SS_INDEX.find((r) => r[0] === 'about' && r[2] === 'Replay welcome')
+  check('the About row names the theme, the goal and the starter kit', row !== undefined && /your goal and your starter kit/.test(row[3]) && ['about', 'kit'].every((s) => steps.indexOf(s) >= 0), row && row[3])
+  const fr = KB_SS_FR['about|Replay welcome']
+  check('and so does its French twin', Array.isArray(fr) && /ton but et ton kit de départ/.test(fr[1]), fr)
   const sessions = readFileSync(new URL('../kybernos-sessions/client.js', import.meta.url), 'utf8')
-  check('the page says the same thing as the search row, in both languages', sessions.includes(row[3]) && sessions.includes(fr[1]), null)
+  check('the Kybernos Settings block no longer draws its own replay row', !sessions.includes("'data-kbr': 'onboarding-replay'"), null)
 }
 
 console.log('a Theme result opens the folded editor before it looks for its row')
@@ -158,7 +159,7 @@ console.log('French: the results read as the French pages do')
   check('a typo is forgiven in French too: « apparance » finds the mode on the Theme page', frLabels(frRun('apparance')).indexOf('theme/Apparence') >= 0, frLabels(frRun('apparance')))
   check('a row with its own target keeps it in French (the plan of the phone link, the engine of the version)', FR.find((e) => e.key === 'remote control|Link a phone').at === 'Relier un téléphone en trois étapes' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')
   check('English stays as it was: no French in the English index', kbSsBuild(KB_SS_INDEX).every((e) => e.label === KB_SS_INDEX.find((r) => key(r) === e.key)[2]))
-  check('« fr » and « fr-CA » take the French too (the shell may say either)', kbSsLocalise(KB_SS_INDEX[0], 'fr', null).label === 'Premiers pas' && kbSsLocalise(KB_SS_INDEX[0], 'fr-CA', null).label === 'Premiers pas')
+  check('« fr » and « fr-CA » take the French too (the shell may say either)', kbSsLocalise(KB_SS_INDEX[0], 'fr', null).label === 'Nommer chaque conversation à sa fin' && kbSsLocalise(KB_SS_INDEX[0], 'fr-CA', null).label === 'Nommer chaque conversation à sa fin')
 }
 
 console.log('other languages: served from the translation pack, English when it has nothing')
@@ -166,14 +167,14 @@ console.log('other languages: served from the translation pack, English when it 
   const keys = kbSsPackKeys(KB_SS_INDEX)
   check('the pack has a key per label, in the shape the Language page reads ({ fr, en }, both non-empty)', Object.keys(keys).length > KB_SS_INDEX.length && Object.values(keys).every((v) => typeof v.fr === 'string' && v.fr !== '' && typeof v.en === 'string' && v.en !== ''))
   check('the keys are stable and unique: from the page and the label, not from the position', new Set(KB_SS_INDEX.map((r) => kbSsSlug(r[0], r[2]))).size === KB_SS_INDEX.length && kbSsSlug('general', 'Font size') === 'general-font-size')
-  check('the French half of the pack is the French twin, the English half the English row', keys['general-onboarding.l'].fr === 'Premiers pas' && keys['general-onboarding.l'].en === 'Onboarding' && keys['sec.behaviour'].fr === 'Comportement')
+  check('the French half of the pack is the French twin, the English half the English row', keys['about-replay-welcome.l'].fr === 'Rejouer l’accueil' && keys['about-replay-welcome.l'].en === 'Replay welcome' && keys['sec.behaviour'].fr === 'Comportement')
   check('a row with a text to go to publishes it too', keys['remote-control-link-a-phone.a'].fr === 'Relier un téléphone en trois étapes' && keys['remote-control-link-a-phone.a'].en === 'Link a phone in three steps')
   const es = { 'settingsidx.general-font-size.l': 'Tamaño de fuente', 'settingsidx.general-font-size.d': 'Solo afecta al contenido de la conversación', 'settingsidx.sec.behaviour': 'Comportamiento' }
   const row = KB_SS_INDEX.find((r) => r[2] === 'Font size')
   const L = kbSsLocalise(row, 'es', es)
   check('a translated language reads its label and description back from its pack, under the namespace', L.label === 'Tamaño de fuente' && L.desc === 'Solo afecta al contenido de la conversación' && L.at === 'Tamaño de fuente', L)
   check('and the section of a row', kbSsLocalise(KB_SS_INDEX[0], 'es', es).sec === 'Comportamiento')
-  check('a string the pack does not hold stays English (never a hole)', kbSsLocalise(KB_SS_INDEX[0], 'es', es).label === 'Onboarding' && kbSsLocalise(KB_SS_INDEX[0], 'es', null).label === 'Onboarding')
+  check('a string the pack does not hold stays English (never a hole)', kbSsLocalise(KB_SS_INDEX[0], 'es', es).label === KB_SS_INDEX[0][2] && kbSsLocalise(KB_SS_INDEX[0], 'es', null).label === KB_SS_INDEX[0][2])
   const ES = kbSsBuild(KB_SS_INDEX, 'es', es)
   check('the search finds it by the Spanish label, and by the English words too', kbSsSearch('tamano de fuente', ES, TITLES).list[0].e.label === 'Tamaño de fuente' && kbSsSearch('font size', ES, TITLES).list[0].e.label === 'Tamaño de fuente')
 }

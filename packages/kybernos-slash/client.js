@@ -998,6 +998,8 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
    la barre de titre, lui, se regle en bornant la hauteur (voir KbComposerDock),
    pas en montant le plan. */
 .kbsl-dock{position:absolute;left:8px;right:8px;top:0;transform:translateY(calc(-100% - 8px));z-index:7;display:flex;flex-direction:column;gap:10px}
+/* Too little room above (the composer of a new chat sits high on the page): the panel opens BELOW it instead, where the page has room. */
+.kbsl-dock.below{top:100%;transform:none}
 
 /* toast */
 .kbsl-toastwrap{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1150;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;background:var(--kb-toast);color:var(--kb-toast-ink);border-radius:14px;font-size:14px;box-shadow:var(--kb-elev)}
@@ -1458,6 +1460,11 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
         const max = React.useState(0)
         const hauteurUtile = max[0]
         const setHauteurUtile = max[1]
+        const sous = React.useState(false)
+        const dessous = sous[0]
+        const setDessous = sous[1]
+        const dec = React.useState(0)
+        const setDecalage = dec[1]
         React.useEffect(() => {
           // etat.valeur: last height set. etat.reduit: a correction has
           // already been applied for this panel. Without this lock, the next
@@ -1467,8 +1474,24 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
           const mesurer = (neuf) => {
             const el = document.querySelector('[data-composer-input]')
             if (el === null || el === undefined) return
-            // The window stops at the composer: that is the first bound.
-            let cible = Math.max(200, Math.round(el.getBoundingClientRect().top - 24))
+            // The window stops at the composer: that is the first bound. A new chat's composer sits high on the page: above it there is room for
+            // the header, the two create rows and the footer, and the list itself got one cut row (2026-12-06). When the room above is short and
+            // there is more below, the panel opens below the composer instead (`below`), bounded by the bottom of the window.
+            const box = el.getBoundingClientRect()
+            const dock = document.querySelector('.kbsl-dock')
+            // The dock hangs from a zero-height anchor at the TOP of the composer card: the card is the first ancestor with a height.
+            let carte = dock !== null && dock !== undefined ? dock.parentElement : null
+            while (carte !== null && carte.getBoundingClientRect().height < 2) carte = carte.parentElement
+            const anchor = carte !== null ? carte.getBoundingClientRect() : box
+            const base = dock !== null && dock !== undefined && dock.offsetParent !== null ? dock.offsetParent.getBoundingClientRect().top : anchor.top
+            setDecalage(Math.round(anchor.bottom - base + 8))
+            const dessusLibre = Math.round(box.top - 24)
+            const dessousLibre = Math.round(window.innerHeight - anchor.bottom - 24)
+            const enDessous = dessusLibre < 340 && dessousLibre > dessusLibre
+            setDessous(enDessous)
+            if (enDessous) { etat.valeur = Math.max(200, dessousLibre); diag.dockMax = etat.valeur; diag.dockBelow = true; setHauteurUtile(etat.valeur); return }
+            diag.dockBelow = false
+            let cible = Math.max(200, dessusLibre)
             // The application's title bar is painted ABOVE the
             // composer's overlay (imposed stacking context). We probe what
             // covers the top of our panel and remove exactly the
@@ -1501,9 +1524,11 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
           return () => { window.removeEventListener('resize', onResize); clearTimeout(t) }
         }, [ui.palette, pend === null])
         const style = hauteurUtile > 0 ? { '--kb-dock-max': String(hauteurUtile) + 'px' } : null
-        if (pal !== null) return h('div', { className: 'kbsl-scope kbsl-dock', style: style }, pal)
+        if (style !== null && dessous) style.top = String(dec[0]) + 'px'
+        const cls = 'kbsl-scope kbsl-dock' + (dessous ? ' below' : '')
+        if (pal !== null) return h('div', { className: cls, style: style }, pal)
         if (sheet === null) return null
-        return h('div', { className: 'kbsl-scope kbsl-dock', style: style }, sheet)
+        return h('div', { className: cls, style: style }, sheet)
       }
 
       // The rows the palette shows. A single definition, so that the
