@@ -36,7 +36,10 @@ const pagesOf = (list) => list.filter((x) => x.kind === 'page').map((x) => x.key
 console.log('the index')
 check('there are rows, each with a page, a label and its fields', ENTRIES.length >= 60 && KB_SS_INDEX.every((r) => r.length >= 6 && r.length <= 8 && r.slice(0, 6).every((x) => typeof x === 'string') && r[0] !== '' && r[2] !== '' && (r[7] === undefined || (typeof r[7] === 'string' && r[7] !== ''))), ENTRIES.length)
 check('every row points at a page the menu has (a key of KB_NAV_KEYS)', KB_SS_INDEX.every((r) => PAGES.indexOf(r[0]) >= 0), KB_SS_INDEX.filter((r) => PAGES.indexOf(r[0]) < 0).map((r) => r[0]))
-check('every page of the menu has at least one row: what is on it can be found, not only its title', PAGES.every((k) => KB_SS_INDEX.some((r) => r[0] === k)), PAGES.filter((k) => !KB_SS_INDEX.some((r) => r[0] === k)))
+// « remote connection » left the menu (it opens from Remote control, whose row « Sign in another browser » finds it).
+const MERGED = ['remote connection']
+check('every page of the menu has at least one row: what is on it can be found, not only its title', PAGES.filter((k) => MERGED.indexOf(k) < 0).every((k) => KB_SS_INDEX.some((r) => r[0] === k)), PAGES.filter((k) => MERGED.indexOf(k) < 0 && !KB_SS_INDEX.some((r) => r[0] === k)))
+check('the merged page has no row of its own: its row points at Remote control', !KB_SS_INDEX.some((r) => r[0] === 'remote connection') && KB_SS_INDEX.some((r) => r[0] === 'remote control' && r[2] === 'Sign in another browser'))
 check('every page a person could look for by a word of theirs has related words (French, Spanish) for its own title', Object.keys(KB_SS_PAGE_KW).every((k) => PAGES.indexOf(k) >= 0))
 check('a description is either what the page shows or empty: none ends mid-word, none is a placeholder', KB_SS_INDEX.every((r) => r[3] === '' || (/[.a-z)”’!?]$/.test(r[3]) && !/lorem|todo|xxx/i.test(r[3]))), KB_SS_INDEX.filter((r) => r[3] !== '' && !/[.a-z)”’!?]$/.test(r[3])).map((r) => r[2]))
 check('no two rows are the same setting by accident: label and page are unique', new Set(KB_SS_INDEX.map((r) => r[0] + '|' + r[1] + '|' + r[2])).size === KB_SS_INDEX.length)

@@ -1011,7 +1011,7 @@ const KB_SS_INDEX = [
   ['remote control', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
   ['kybernos connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
   ['kybernos connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
-  ['remote connection', '', 'Sign in another browser', '', '', 'connexion a distance navigateur qr code lien prive appairage conexion remota login'],
+  ['remote control', '', 'Sign in another browser', 'On the same network, with no account: a QR code that opens a private link, or a request to allow.', 'open', 'connexion a distance navigateur qr code lien prive appairage conexion remota login remote connection'],
   ['learned skills', '', 'How much may Kaby do on its own?', 'Three levels: ask me every time, improve its own skills, create and improve.', 'ask me every time improve its own skills create and improve', 'autonomie niveau validation automatique creer ameliorer competences apprises'],
   ['learned skills', '', 'Confidence threshold', 'Kaby acts on its own only when the score reaches this line.', '', 'seuil confiance score ligne arrets durs'],
   ['learned skills', '', 'Audit trail', 'Every creation, improvement, acceptance, refusal and undo, with the score and its parts.', 'open the journal stop and undo the last 7 days', 'journal audit trace annuler arret urgence'],
@@ -1137,7 +1137,7 @@ const KB_SS_FR = {
   'remote control|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
   'kybernos connect|Messaging apps': ['Messageries', ''],
   'kybernos connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
-  'remote connection|Sign in another browser': ['Connecter un autre navigateur', ''],
+  'remote control|Sign in another browser': ['Connecter un autre navigateur', 'Sur le même réseau, sans compte : un code QR qui ouvre un lien privé, ou une demande à autoriser.'],
   'learned skills|How much may Kaby do on its own?': ['Que peut faire Kaby tout seul ?', 'Trois niveaux : me demander à chaque fois, améliorer ses propres skills, créer et améliorer.'],
   'learned skills|Confidence threshold': ['Seuil de confiance', 'Kaby n’agit seul que si le score atteint cette ligne.'],
   'learned skills|Audit trail': ['Journal d’audit', 'Chaque création, amélioration, acceptation, refus et annulation, avec le score et ses parties.'],
@@ -32415,7 +32415,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title)
+      // « remote connection » is always out of the menu: it opens from Remote control (see the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {
@@ -42687,7 +42688,8 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
       // to the tail, after the groups and before About.
       const GROUPES = [
         { id: 'general', titre: null, mots: ['general', 'mon espace', 'my workspace'] },
-        { id: 'account', titre: kbt('settings.group.account'), pliable: true, icone: 'account group', mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
+        // The person's own pages sit at the root, under General, with no fold (owner, 2026-12-06: « sors My Account et Referral à la racine »).
+        { id: 'account', titre: null, mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
         // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
@@ -42727,8 +42729,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
       const ICONES = {
         'compte': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
         'account': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
-        // The account group and « My account » wear the person of the account menu (the approved mockup); « Referral », its gift.
-        'account group': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
+        // « My account » wears the person of the account menu (the approved mockup); « Referral », its gift.
         'my account': '<circle cx="12" cy="8" r="4" ' + trait + '/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" ' + trait + '/>',
         'referral': '<rect x="3" y="8" width="18" height="4" rx="1" ' + trait + '/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" ' + trait + '/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" ' + trait + '/>',
         'apparence': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',
@@ -42981,6 +42982,9 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]){display:none}
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
+/* Pages merged into another one keep their cell (it is how the other page opens them) but leave the menu: DSH's « Remote connection » opens from Remote control
+   (owner, 2026-12-06). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] [data-kb-t="remote connection"]:not(#kb-merged-page){display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

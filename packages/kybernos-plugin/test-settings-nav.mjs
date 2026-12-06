@@ -40,13 +40,13 @@ const keysBlock0 = /const KB_NAV_KEYS = \{([\s\S]*?)\n\}/.exec(SRC)
 const PAGE_TITLES = new Set(keysBlock0 === null ? [] : [...keysBlock0[1].matchAll(/'?[A-Za-z0-9_-]+'?:\s*'([^']+)'/g)].map((m) => m[1]))
 const where = (title) => GROUPES.findIndex((g) => g.mots.indexOf(title) >= 0)
 
-console.log('the groups: General alone, the two pages that reach Kaby from elsewhere, then nine folds')
-check('there are eleven groups: General and the connect pair (no header, no fold), then nine folds, each with an icon', GROUPES.length === 11 && GROUPES[0].titre === null && GROUPES[0].mots[0] === 'general' && GROUPES[2].id === 'connect' && GROUPES[2].titre === null && GROUPES[2].pliable === undefined && GROUPES.filter((g) => g.pliable === true).length === 9 && GROUPES.slice(1).filter((g) => g.id !== 'connect').every((g) => g.pliable === true && /^settings\.group\./.test(String(g.titre)) && typeof g.icone === 'string'), GROUPES.map((g) => g.id))
-check('the folds are, in order: Account, Models & routing, Agents, Skills & tools, Memory & context, Voice & calls, Interface, Devices & cloud, System',
-  GROUPES.filter((g) => g.pliable === true).map((g) => g.id).join(',') === 'account,models,agents,tools,memory,voice,look,devices,system', GROUPES.map((g) => g.id))
+console.log('the groups: General alone, the account pair, the two pages that reach Kaby from elsewhere, then eight folds')
+check('there are eleven groups: General, the account pair and the connect pair (no header, no fold), then eight folds, each with an icon', GROUPES.length === 11 && GROUPES[0].titre === null && GROUPES[0].mots[0] === 'general' && GROUPES[1].id === 'account' && GROUPES[1].titre === null && GROUPES[1].pliable === undefined && GROUPES[2].id === 'connect' && GROUPES[2].titre === null && GROUPES[2].pliable === undefined && GROUPES.filter((g) => g.pliable === true).length === 8 && GROUPES.filter((g) => g.pliable === true).every((g) => typeof g.icone === 'string' && g.titre !== null), GROUPES.map((g) => g.id))
+check('the folds are, in order: Models & routing, Agents, Skills & tools, Memory & context, Voice & calls, Interface, Devices & cloud, System (My account and Referral left the Account fold for the root, 2026-12-06)',
+  GROUPES.filter((g) => g.pliable === true).map((g) => g.id).join(',') === 'models,agents,tools,memory,voice,look,devices,system', GROUPES.map((g) => g.id))
 const inGroup = (id) => (GROUPES.find((g) => g.id === id) || { mots: [] }).mots
 const inOrder = (list, want) => want.every((w) => list.indexOf(w) >= 0) && want.every((w, i) => i === 0 || list.indexOf(want[i - 1]) < list.indexOf(w))
-check('Account holds the person\'s own pages: My account, then Referral', inOrder(inGroup('account'), ['my account', 'referral']))
+check('the person\'s own pages sit at the root, right under General: My account, then Referral', inOrder(inGroup('account'), ['my account', 'referral']))
 check('Models & routing holds the models, the routing that picks one, the free ones, the local ones, the usage and the workers, in that order', inOrder(inGroup('models'), ['ai provider and models', 'auto routing', 'free llms', 'ollama local models', 'usage', 'workers']))
 check('Agents holds Kaby (drawn only without AI Agent Teams), the automations, the commands and the agent presets, in that order, and no workers (they moved under Models & routing)', inOrder(inGroup('agents'), ['kaby', 'automations', 'commands', 'agent presets']) && inGroup('agents').indexOf('workers') < 0 && inGroup('agents').indexOf('commandes') < inGroup('agents').indexOf('agent presets'))
 check('Skills & tools holds the skills, the tools, the connectors and the web search', inOrder(inGroup('tools'), ['skills', 'tools', 'connectors', 'web search']))
