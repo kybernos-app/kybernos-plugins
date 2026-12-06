@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/documents",
   "kind": "code",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "name": {
     "en": "Documents",
     "fr": "Documents"
