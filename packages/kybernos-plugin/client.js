@@ -39218,6 +39218,9 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-snav-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-tertiary)}
 [data-kb=team-sheet]{border-top:0}
 [data-kb=team-sheet]>.kb8-snav{border-right:1px solid var(--dsw-alias-border-l1);padding-right:10px;margin-top:-6px;padding-top:10px}
+.kb8-page:has(>[data-kb=team-sheet]){padding-left:max(24px,calc((100% - 1720px) / 2));padding-right:max(24px,calc((100% - 1720px) / 2))}
+@media (min-width: 761px){.kb8-page>[data-kb=team-sheet]{grid-template-columns:220px minmax(0,1fr)}.kb8-page>[data-kb=team-sheet] .kb8-ov-2{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
+.kb8-page>[data-kb=team-sheet] .kb8-kaby-note p{max-width:none}
 .kb8-te-pane .kbm-root{background:transparent}
 .kb8-te-pane .kbm-root .kbm-mode{max-width:100%;flex-wrap:wrap;border-radius:18px}
 @media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:34px}}
