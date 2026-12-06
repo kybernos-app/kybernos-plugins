@@ -267,6 +267,10 @@ console.log('kybernos-call setups: the Calls page')
   for (const k of ['kbcl-hbar', 'kbcl-adots', 'kbcl-spark']) assert.ok(src.includes("className: '" + k + "'"), k)
   assert.ok(!src.includes('kbcl-tiles'), 'the old tiles are gone')
   ok('the strip under the title has the setups\' health bar, the default\'s channels, the agents\' dots and 14 days of calls')
+  // Health lives in each setup: a dot per block, « Check this setup » asks the host for that setup only; no tabs left.
+  assert.ok(src.includes("className: 'kbcl-bdot'") && src.includes("post('/health', { setup: st.id })") && src.includes("h(Health, { key: 'x', setup: st, onResult: setChecks })"), 'a dot per block, a check per setup')
+  assert.ok(src.includes("'data-act': 'open-options'") && !src.includes("role: 'tablist'"), 'the shared settings open under a button')
+  ok('each setup carries its own health (a dot per block, a check of its own) and the shared settings open under a button: no tabs')
 }
 
 console.log('\nkybernos-call setups: ' + pass + ' checks')

@@ -1864,7 +1864,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         // Each block's dot: the result of « Check this setup » when it has run, else what is known without asking (a key, the sign-in).
         const [checks, setChecks] = React.useState({})
         const blockState = (slot) => {
-          const id = slot === 'think' ? (st.mode === 'agent' ? 'account' : 'engine') : slot
+          if (slot === 'face' && st.blocks.face === 'none') return null
+          // The Kybernos agent runs every block on the server: they all stand or fall with the sign-in.
+          const id = st.mode === 'agent' ? 'account' : slot === 'think' ? 'engine' : slot
           const r = checks[id]
           if (r !== undefined && r.status !== 'run') return { state: r.status === 'ok' ? 'ok' : r.status === 'warn' ? 'warn' : 'bad', why: healthName(id) + ' : ' + healthText(r) }
           const ids = slot === 'line' ? st.line : [st.blocks[slot]]
@@ -1873,7 +1875,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           return { state: 'idle', why: kt('Prêt sur le papier : « Vérifier ce setup » le prouve.', 'Ready on paper: “Check this setup” proves it.') }
         }
         const block = (sl) => h('div', { key: sl.id, className: 'kbcl-blk', 'data-call-slot': sl.id }, [
-          h('div', { key: 'w', className: 'kbcl-who' }, [Ico(sl.icon, 20), h('div', { key: 't' }, [h('div', { key: 'a', style: { fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' } }, [tx(sl.name), (() => { const b = blockState(sl.id); return h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]), h('div', { key: 'b', className: 'kbcl-sub' }, tx(sl.sub))])]),
+          h('div', { key: 'w', className: 'kbcl-who' }, [Ico(sl.icon, 20), h('div', { key: 't' }, [h('div', { key: 'a', style: { fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' } }, [tx(sl.name), (() => { const b = blockState(sl.id); return b === null ? null : h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]), h('div', { key: 'b', className: 'kbcl-sub' }, tx(sl.sub))])]),
           sl.id === 'line'
             ? h('div', { key: 'l', className: 'kbcl-lines' }, st.line.map((id) => pickBtn(id, 'line:' + id)).concat(locked ? [] : [h('button', { key: '+', type: 'button', className: 'kbcl-addl', 'data-act': 'pick-line:+', onClick: () => props.onPick('line:+') }, '+ ' + kt('Ajouter un transport', 'Add a transport'))]))
             : pickBtn(st.blocks[sl.id], sl.id)
@@ -1907,9 +1909,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const nOk = d.channels.filter((ch) => st.channels[ch.id].state === 'ok').length
         const health = setupHealth(st)
         return h('section', { className: 'kbcl-detail', 'data-kb': 'kybernos-call-setup', 'data-setup': st.id, 'data-mode': st.mode }, [
-          h('div', { key: 'top', className: 'kbcl-row', style: { flexWrap: 'nowrap' } }, [
+          h('div', { key: 'top', className: 'kbcl-row', style: { rowGap: '8px' } }, [
             h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? kMark(20) : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
-            h('div', { key: 't', className: 'kbcl-grow' }, [
+            h('div', { key: 't', className: 'kbcl-grow', style: { minWidth: '200px' } }, [
               locked ? h('div', { key: 'n', style: { fontSize: '16px', fontWeight: 650 } }, setupName(st))
                 : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
               h('div', { key: 's', className: 'kbcl-sub' }, [String(linked.length) + ' ' + kt('agent(s) relié(s)', 'linked agent(s)'),
