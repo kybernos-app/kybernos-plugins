@@ -1,6 +1,6 @@
 # Call « full agent » mode: the session contract (Kybernos app ⇄ Kybernos server)
 
-Status: **app side built and tested against stand-ins (2026-12-06); the server route does not exist yet.** (The face, below, is the same.) This page is what the server has to offer.
+Status: **app side built and tested against stand-ins (2026-12-06); the server side is written (kybernos-server ADR 0086: `POST /v1/calls/agent-sessions`, `face-sessions`, `face-wake`, `end`) and not deployed.** This page is the contract both sides keep.
 
 ## What it is
 
@@ -43,7 +43,7 @@ Answer `201` (or `200`), JSON:
 | `url` | yes | `wss://<anything>.cartesia.ai/…` with no credentials, query or fragment (a loopback `ws://` is accepted for a stand-in or a development server). Anything else makes the session unusable (`bad-session`). |
 | `token` | yes | A short-lived access token for that socket, 8–4096 characters of `A-Za-z0-9._~+/=-`. Valid for the call only. |
 | `version` | no | `YYYY-MM-DD`, the protocol version the page sends as `cartesia_version` (default `2026-08-14`). |
-| `call_id` | no | An id for the server's own records. |
+| `call_id` | yes (a UUID) | The id of this call: the app sends it back in `POST /v1/calls/end`. Without one (an older server) the app has nothing to end. |
 | `voice_id` | no | The voice to speak with (sent as `config.voice_id` in the `start` event). Absent: the agent's own. |
 | `introduction` | no | The first sentence, ≤ 400 characters (sent as `agent.introduction`). Absent: the agent's own. |
 | `max_seconds` | no | 30–3600: the server's cap on this call. The page hangs up at the smaller of it and Settings › Calls › maximum length. |
@@ -53,19 +53,39 @@ Any other field is dropped by the host.
 
 ### Refusals
 
-The body of an error is `{ "error": "<snake_case code>" }`. The app words each status for the person; the code is kept for support.
+The body of an error is `{ "error": "<snake_case code>", "message", "request_id", "retry_after"? }`. The app words each case for the person; the code is kept for support.
 
-| Status | Meaning | The person reads |
+| Status | Code | The person reads (English; the French is in `client.js`) |
 |---|---|---|
-| 401 | not signed in / token refused | « Sign in to Kybernos to call with the full agent… » |
-| 402 | the call budget of the account is used up (`call_budget_exhausted`) | « The call budget of your account is used up. » |
-| 403 | the plan has no agent calls (`call_not_in_plan`) | « Your plan does not include the full agent. » |
-| 404 | an older server | « This Kybernos server does not offer the full agent yet. » |
-| 429 | today's cap (`call_daily_cap`, optional `retry_after` in seconds) | « Too many calls today: try again later. » |
-| 503 | the speech service is not set up on the server (`not_configured`) | « The call service is not set up on the Kybernos server yet. » |
-| 0 / network | the server cannot be reached | « The Kybernos server is not answering. Check your internet connection… » |
+| 401 | — | « Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Calls. » |
+| 402 | `call_budget_exhausted` | « The call budget of your account is used up. » |
+| 403 | `call_not_in_plan` | « Your plan does not include the full agent. » |
+| 403 | `workspace_not_allowed` | « You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again. » |
+| 404 | (an older server) | « This Kybernos server does not offer the full agent yet. » |
+| 409 | `call_in_progress` (`retry_after` seconds) | « A call is already open on your account (maybe on another device, or an earlier call that is still closing). Try again in 3 min. » — before showing it, the host ends the sessions **it** opened and never closed, and asks once more; a call of another device is never ended by it |
+| 429 | `call_daily_cap` (`retry_after`) | « You have reached today’s number of calls. Try again in 5 h. » (« tomorrow » without a wait) |
+| 429 | `call_throttled` | « Your plan limits calls for the moment. Try again in a moment. » (the button « Try again » is offered) |
+| 503 | `not_configured` | « The call service is not set up on the Kybernos server yet. » |
+| 503 | `agent_unavailable` | « The voice service is not answering right now. Nothing is billed: try again in a moment. » |
+| 503 | `face_busy` | (the face only) « The face is busy: another conversation is using it. Voice only call. » |
+| 0 / network | — | « The Kybernos server is not answering. Check your internet connection… » |
+
+The face's session answers the same codes; every one of them leaves the call going as **voice only** with a sentence (`call_in_progress`: « A face is already open on your account »; `call_daily_cap`: « You have reached today’s number of faces »; `call_throttled`; `face_busy`; `workspace_not_allowed`).
 
 The server is where the **caps and the bill live** (budget, daily count, test cap): the app asks, the server decides before it opens a session.
+
+## `POST /v1/calls/end` (server): « this call is over »
+
+Without it the server bills a call at its **longest** (`max_seconds`, plus the face's tail): it measures the duration itself, from the session's opening to this request, never more than `max_seconds`. So the app sends it at **every** end of a full-agent call, once per session:
+
+- hang-up, an agent or socket error, a socket that never opened, a browser that cannot play audio, the cap (`max_seconds` or Settings › Calls › « at the most »);
+- a new call, which first ends the one in progress;
+- the page closing or reloading (`pagehide`): a `fetch` with `keepalive`, else `navigator.sendBeacon`, to the host's `/kybernos-call/agent-end`; the page does not wait for the answer; the plugin being switched off during a call does the same;
+- a host that does not answer is asked once more after 1.5 s; the server treats a repeat as a success that changes nothing.
+
+Request `{ "call_id": "<the session's UUID>" }`; the app **never** sends it without an id (an end without one closes every open session of the person). Answer `200 { "ok": true, "ended": <how many sessions> }`. Ending the agent's session also ends the face on it. Twice, or after the session expired: `200` with `ended: 0`. A call that is not the person's: `404`, which the app takes as « nothing left to end ». The host also ends, before asking for a new session, the sessions it opened and never closed (the browser died): a `409 call_in_progress` caused by one of them never reaches the person.
+
+A browser that is killed, or a computer that loses its network, cannot tell the server: that call is billed at its longest (180 s for a test), and the server's `calls-settle` job closes it. It is the price of the app not holding the bill.
 
 ## The socket (page ⇄ speech agent)
 
@@ -155,11 +175,6 @@ A stage that throws, or never resolves, leaves a working voice call (« The face
 
 ## Tests and stand-ins
 
-`test-agent.mjs` (host half), `test-client-agent.mjs` (page half), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
-
-The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).
-## Tests and stand-ins
-
-`test-agent.mjs` (host half), `test-client-agent.mjs` (page half), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
+`test-agent.mjs` (host half, with the end of a call and every refusal), `test-client-agent.mjs` (page half, with the end of a call at every exit), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
 
 The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).

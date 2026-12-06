@@ -65,10 +65,15 @@ export const faceRefusal = (r) => {
   if (r.error === 'path_refused' || r.error === 'method_refused') return code('cloud-too-old', 'the Kybernos cloud plugin of this computer is too old for the face')
   if (r.status === 0) return code('server-unreachable', 'the Kybernos server cannot be reached' + (typeof r.error === 'string' ? ' (' + r.error.slice(0, 60) + ')' : ''))
   if (r.status === 402) return code('no-budget', 'the call budget of this account is used up', extra)
-  if (r.status === 403) return code('not-in-plan', 'the face is not part of this account’s plan', extra)
+  if (r.status === 403) return said === 'workspace_not_allowed' ? code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra) : code('not-in-plan', 'the face is not part of this account’s plan', extra)
   if (r.status === 404) return code('server-too-old', 'this Kybernos server does not offer the face yet')
-  if (r.status === 429) return code('too-many', 'too many faces today, try again later', extra)
-  if (r.status === 503) return code('not-configured', 'the face service is not set up on this Kybernos server', extra)
+  if (r.status === 409) return code('call-in-progress', 'a face is already open on this account', extra)
+  if (r.status === 429) return code(said === 'call_throttled' ? 'throttled' : 'too-many', said === 'call_throttled' ? 'a limit of the plan is reached for the moment' : 'too many faces today, try again later', extra)
+  if (r.status === 503) {
+    if (said === 'face_busy') return code('face-busy', 'the face is busy with another conversation', extra)
+    if (said === 'agent_unavailable') return code('agent-unavailable', 'the call service did not answer', extra)
+    return code('not-configured', 'the face service is not set up on this Kybernos server', extra)
+  }
   return code('server-error', 'the Kybernos server answered HTTP ' + String(r.status), extra)
 }
 

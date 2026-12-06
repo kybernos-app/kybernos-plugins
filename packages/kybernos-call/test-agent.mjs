@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AGENT_SESSION_PATH, cleanSession, createAgentSessions, refusal, socketUrlOk } from './call-agent.mjs'
+import { AGENT_SESSION_PATH, CALL_END_PATH, cleanSession, createAgentSessions, refusal, socketUrlOk } from './call-agent.mjs'
 import { createStore } from './call-store.mjs'
 import { startFakeAgent, startFakeSessionServer } from './lib-fake-agent.mjs'
 
@@ -18,7 +18,7 @@ const seamFor = (api, { signedIn = true } = {}) => Object.freeze({
   version: 1,
   workspace: () => (signedIn ? 'ws_main' : null),
   call: async (path, options) => {
-    if (path !== AGENT_SESSION_PATH) return { status: 0, body: null, error: 'path_refused' }
+    if (path !== AGENT_SESSION_PATH && path !== CALL_END_PATH) return { status: 0, body: null, error: 'path_refused' }
     if (!signedIn) return { status: 0, body: null, error: 'not_connected' }
     try {
       const res = await fetch(api + path, { method: options.method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(options.body) })
@@ -120,6 +120,16 @@ console.log('kybernos-call agent: when it cannot be had')
       if (status !== 404 && status !== 500 && status !== 401) assert.equal(out.serverCode, error)
     } finally { await server.close() }
   }
+  for (const [status, error, code, serverCode] of [[409, 'call_in_progress', 'call-in-progress'], [429, 'call_throttled', 'throttled'], [429, 'call_daily_cap', 'too-many'], [503, 'agent_unavailable', 'agent-unavailable'], [503, 'face_busy', 'face-busy'], [503, 'not_configured', 'not-configured'], [403, 'workspace_not_allowed', 'workspace-refused'], [403, 'call_not_in_plan', 'not-in-plan']]) {
+    const server = await startFakeSessionServer({ status, error, retryAfter: status === 409 || error === 'call_daily_cap' ? 120 : undefined })
+    try {
+      const out = await createAgentSessions({ cloud: () => seamFor(server.api) }).mint({})
+      assert.equal(out.code, code, status + ' ' + error + ' ' + JSON.stringify(out))
+      assert.equal(out.serverCode, error)
+      if (status === 409 || error === 'call_daily_cap') assert.equal(out.retryAfter, 120, error + ': the wait the server gave is passed on')
+    } finally { await server.close() }
+  }
+  ok('the server\'s own refusals each get their own code: 409 call_in_progress, 429 call_daily_cap and call_throttled, 503 not_configured, agent_unavailable and face_busy, 403 call_not_in_plan and workspace_not_allowed')
   ok('every way it can fail has a stable code the page words (signed out, no cloud plugin, too old, unreachable, no budget, not in plan, too many today, not set up, server error)')
 
   const evil = await startFakeSessionServer({ agentUrl: 'wss://evil.example/agents/stream/a', agentToken: 'tok-' + 'x'.repeat(20) })
@@ -134,6 +144,73 @@ console.log('kybernos-call agent: when it cannot be had')
   assert.equal(refusal({ status: 418, body: { error: 'Weird Code!' } }).serverCode, undefined)
   assert.equal(createAgentSessions({ cloud: () => { throw new Error('x') } }).signedIn(), false)
   ok('a server\'s own error code is passed on only when it looks like one; a cloud lookup that throws just means "not signed in"')
+}
+
+console.log('kybernos-call agent: telling the server a call is over')
+{
+  const agent = await startFakeAgent()
+  const server = await startFakeSessionServer({ bearer: TOKEN, agentUrl: agent.url, agentToken: agent.token, oneAtATime: true })
+  try {
+    const sessions = createAgentSessions({ cloud: () => seamFor(server.api) })
+    const a = await sessions.mint({ purpose: 'test' })
+    assert.equal(a.ok, true)
+    assert.match(a.callId, /^[0-9a-f-]{36}$/)
+    assert.deepEqual(sessions.openCalls(), [a.callId])
+    const done = await sessions.end({ callId: a.callId })
+    assert.deepEqual(done, { ok: true, ended: 1 })
+    const req = server.seen.requests[server.seen.requests.length - 1]
+    assert.deepEqual([req.method, req.url, req.auth, req.body], ['POST', '/v1/calls/end', 'Bearer ' + TOKEN, { call_id: a.callId }])
+    assert.deepEqual(sessions.openCalls(), [])
+    assert.deepEqual(await sessions.end({ callId: a.callId }), { ok: true, ended: 0 }, 'saying it twice changes nothing and is a success')
+    assert.deepEqual(await sessions.end('6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55'), { ok: true, ended: 0 }, 'a call the server does not know (404) leaves nothing to end')
+    ok('the host ends a call with its id (the account token added by the seam), twice is harmless, an unknown call is « nothing left to end »')
+
+    for (const bad of [undefined, null, {}, { callId: 'x' }, { callId: '../../etc' }, { callId: 42 }, '']) {
+      const before = server.seen.requests.length
+      const out = await sessions.end(bad)
+      assert.equal(out.ok, false)
+      assert.equal(out.code, 'bad-call-id')
+      assert.equal(server.seen.requests.length, before, 'a bad id never reaches the server (an end without an id would close every call of the person)')
+    }
+    ok('an id that is not a call id is refused here: the request that would end every open call is never sent')
+
+    // A session never closed (the browser died) is ended before the next one is asked for; one opened elsewhere is not ours.
+    const first = await sessions.mint({})
+    assert.equal(first.ok, true)
+    const second = await sessions.mint({})
+    assert.equal(second.ok, true, JSON.stringify(second))
+    assert.deepEqual(server.seen.ends.slice(-1), [first.callId], 'the first, never closed, was ended by the host')
+    const elsewhere = await startFakeSessionServer({ bearer: TOKEN, agentUrl: agent.url, agentToken: agent.token, oneAtATime: true })
+    try {
+      const other = createAgentSessions({ cloud: () => seamFor(elsewhere.api) })
+      const mine = createAgentSessions({ cloud: () => seamFor(elsewhere.api) })
+      assert.equal((await other.mint({})).ok, true)
+      const refused = await mine.mint({})
+      assert.equal(refused.code, 'call-in-progress', 'a call this host did not open is not ended by it')
+      assert.equal(refused.retryAfter, 180)
+      assert.deepEqual(elsewhere.seen.ends, [])
+    } finally { await elsewhere.close() }
+    ok('a session the host opened and never closed is ended before the next is asked for (no « call already open »); a call of another device is left alone')
+
+    for (const [what, make, code] of [
+      ['no cloud plugin', () => createAgentSessions({ cloud: () => null }), 'no-cloud'],
+      ['a seam that throws', () => createAgentSessions({ cloud: () => ({ call: async () => { throw new Error('boom') }, workspace: () => 'w' }) }), 'server-unreachable'],
+      ['a cloud plugin too old for the path', () => createAgentSessions({ cloud: () => ({ call: async () => ({ status: 0, body: null, error: 'path_refused' }), workspace: () => 'w' }) }), 'cloud-too-old'],
+      ['signed out', () => createAgentSessions({ cloud: () => seamFor('http://127.0.0.1:1', { signedIn: false }) }), 'not-signed-in']
+    ]) {
+      const out = await make().end({ callId: '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55' })
+      assert.deepEqual([out.ok, out.code], [false, code], what)
+    }
+    const failing = await startFakeSessionServer({ endStatus: 500, endError: 'boom', agentUrl: agent.url, agentToken: agent.token })
+    try {
+      const s2 = createAgentSessions({ cloud: () => seamFor(failing.api) })
+      const m = await s2.mint({})
+      const out = await s2.end({ callId: m.callId })
+      assert.deepEqual([out.ok, out.code], [false, 'server-error'])
+      assert.deepEqual(s2.openCalls(), [m.callId], 'a failed end keeps the call in the list: the next session asks again')
+    } finally { await failing.close() }
+    ok('when the server cannot be told (no cloud plugin, signed out, too old, unreachable, an error) the answer says why and never throws; the call stays to be ended later')
+  } finally { await agent.close(); await server.close() }
 }
 
 console.log('\nkybernos-call agent: ' + pass + ' checks')

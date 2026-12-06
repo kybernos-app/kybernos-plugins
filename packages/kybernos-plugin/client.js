@@ -12353,8 +12353,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 Icon(KB_SPOKES_ICONS[id], 15), h('span', null, kbSpokesWord(id))))))),
           h('div', { className: 'kb8-te-pane', 'data-kb': 'spokes-pane', 'data-section': section }, kbSpokesPane(section, go))))
     }
-    const KbKabyAgentSheet = () => {
+    const KbKabyAgentSheet = (props) => {
       const s = useStore()
+      // The session the app shows: it fixes the project, so the skills the registry lists (as the Skills page asks it).
+      const kabyUs = (props !== null && props !== undefined) ? props.useSessions : null
+      const kabySid = (typeof kabyUs === 'function') ? kabyUs((st) => (st.ids && st.ids.length ? st.ids[0] : null)) : null
       const tickPair = React.useState(0)
       const setTick = tickPair[1]
       React.useEffect(() => {
@@ -12362,6 +12365,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         try { window.addEventListener('kb-kaby-profile', on) } catch (e) { /* no window */ }
         return () => { try { window.removeEventListener('kb-kaby-profile', on) } catch (e) { /* gone */ } }
       }, [])
+      // The two counts of the mockup's menu: the connections Kaby holds (Messaging) and the apps connected to the account (Connectors). Nothing until they are read.
+      const msgPair = React.useState(null)
+      React.useEffect(() => {
+        let alive = true
+        const c = kbConnectSeam()
+        if (c !== null) Promise.resolve(c.list()).then((got) => { if (alive) msgPair[1]((Array.isArray(got) ? got : []).filter((x) => x !== null && x !== undefined && (typeof x.agent === 'string' && x.agent !== '' ? x.agent : 'kaby') === 'kaby').length) }).catch(() => { /* no count */ })
+        return () => { alive = false }
+      }, [])
+      kbUseConnRev()
+      const appsScan = kbConnScan()
+      const appsCount = appsScan !== null && appsScan.ok === true ? kbConnRowsOf(appsScan, [], () => true).connRows.filter((c) => c.real === true && c.account !== null).length : null
+      const kabyCounts = { messaging: msgPair[0], apps: appsCount }
       const all = KB_KABY_SECTIONS.reduce((a, g) => a.concat(g[1]), [])
       const asked = kbKabySectionOf(s.kabySection)
       const section = all.indexOf(asked) >= 0 ? asked : 'overview'
@@ -12389,7 +12404,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         wake: [kbe('Wake-ups', 'Réveils'), kbe('Kaby wakes by itself through an ordinary automation. Nothing here is signed or kept.', 'Kaby se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.')],
         messaging: [kbe('Messaging', 'Messagerie'), kbe('Kaby answers every Kybernos Connect connection no other agent holds.', 'Kaby répond sur chaque connexion Kybernos Connect qu’aucun autre agent ne tient.')],
         model: [kbe('Model', 'Modèle'), kbe('The model Kaby talks with.', 'Le modèle avec lequel Kaby parle.')],
-        skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use.', 'Le savoir-faire que Kaby peut utiliser.')],
+        skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use: the skills turned on in the app.', 'Le savoir-faire que Kaby peut utiliser : les skills activées dans l’app.')],
         apps: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
         insight: [kbt('kbui.insight'), kbe('What Kaby actually did.', 'Ce que Kaby a vraiment fait.')],
         quality: [kbe('Quality', 'Qualité'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
@@ -12398,6 +12413,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         reset: [kbe('Reset', 'Réinitialiser'), null]
       }
       const kabyHead = kabyHeads[section] !== undefined ? kabyHeads[section] : null
+      // The one action a page of the mockup has at the right of its head (the team's Skills and Connectors pages have the same two).
+      const kabyHeadAct = section === 'skills' ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto' }, 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, '+ ' + kbt('kbui.skills.browse'))
+        : (section === 'apps' ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto' }, 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, '+ ' + kbe('Connect an app', 'Connecter une app')) : null)
       return h('div', { className: 'kb8-page', 'data-kb': 'kaby-agent-sheet' },
         h('div', { className: 'kb8-th', 'data-kb': 'kaby-head' },
           h('button', { type: 'button', className: 'kb8-th-back', 'data-kb': 'kaby-back', onClick: () => set({ view: 'gallery' }) }, Icon('chevronLeft', 14), kbe('Agent Teams', 'Équipes d’agents')),
@@ -12417,10 +12435,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             KB_KABY_SECTIONS.map((g) => h('div', { key: g[0] || 'top', className: 'kb8-snav-g' },
               (g[0] !== '' ? h('span', { className: 'kb8-snav-h' }, kbKabySectionWord(g[0])) : null),
               g[1].map((id) => h('button', { type: 'button', key: id, className: 'kb8-snav-i' + (section === id ? ' on' : ''), 'aria-current': section === id ? 'page' : undefined, 'data-kb': 'kaby-section', 'data-section': id, onClick: () => set({ kabySection: id }) },
-                Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id))))))),
+                Icon(KB_KABY_SECTION_ICONS[id], 15), h('span', null, kbKabySectionWord(id)),
+                (typeof kabyCounts[id] === 'number' ? h('span', { className: 'kb8-snav-n', 'data-kb': 'kaby-section-count' }, String(kabyCounts[id])) : null)))))),
           h('div', { className: 'kb8-te-pane', 'data-kb': 'kaby-pane', 'data-section': section },
-            (kabyHead !== null ? h('div', { className: 'kb8-ph', 'data-kb': 'kaby-page-head' }, h('h2', null, kabyHead[0]), (kabyHead[1] !== null ? h('p', null, kabyHead[1]) : null)) : null),
-            kbKabyPane(section, Panel))))
+            (kabyHead !== null ? h('div', { className: 'kb8-ph' + (kabyHeadAct !== null ? ' kb8-ph-act' : ''), 'data-kb': 'kaby-page-head' }, h('div', null, h('h2', null, kabyHead[0]), (kabyHead[1] !== null ? h('p', null, kabyHead[1]) : null)), kabyHeadAct) : null),
+            kbKabyPane(section, Panel, typeof kabySid === 'string' ? kabySid : ''))))
     }
     // A card of Kaby's pages in the spokesperson's and the team's own frame (`kb8-sp-card`): a title, one line, what it holds.
     const kbKabyCard = (title, sub, body, end, key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'kaby-card' },
@@ -12428,7 +12447,110 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('span', { className: 'kb8-sp-card-t' }, h('strong', null, title), (sub ? h('span', { className: 'kb8-sp-sub' }, sub) : null)),
         (end !== undefined ? end : null)),
       (body !== undefined ? body : null))
-    const kbKabyPane = (section, Panel) => {
+    // Kaby's Insight page: what the app measures without a team behind it, the project's and the workspace's figures (a team's page has the same two tabs).
+    // « This agent » is not there: the ledger keeps its figures per team, and Kaby is not one.
+    const KbKabyInsight = (props) => {
+      const ctxPair = React.useState('projet')
+      const ctx = ctxPair[0]
+      const tabs = [{ cle: 'projet', nom: kbe('Project', 'Projet') }, { cle: 'ws', nom: kbe('Workspace', 'Espace de travail') }]
+      return h('div', { className: 'kbi-root', 'data-kb': 'kaby-insight' },
+        h('div', { className: 'kbi-ctx-pills', role: 'tablist', 'aria-label': kbe('Dashboard context', 'Contexte du tableau de bord') },
+          tabs.map((o) => h('button', { key: o.cle, type: 'button', role: 'tab', 'aria-selected': ctx === o.cle ? 'true' : 'false', className: ctx === o.cle ? 'kbm-pill kbm-pill-interactive kbm-pill-active' : 'kbm-pill kbm-pill-interactive', 'data-kb': 'kaby-insight-ctx-' + o.cle, onClick: () => ctxPair[1](o.cle) }, o.nom))),
+        h('span', { className: 'kb8-sub', 'data-kb': 'kaby-insight-note' }, kbe('The figures are the project’s and the workspace’s: the ledger keeps them per team, and Kaby is not one.', 'Les chiffres sont ceux du projet et de l’espace de travail : le registre les garde par équipe, et Kaby n’en est pas une.')),
+        h(KbiProjetWsInsight, { key: ctx, variante: ctx, kyberId: null, rootId: null, sessionId: props.sessionId }))
+    }
+    // Kaby's Skills page: the skills the app has, as the Skills page of the app keeps them (`/kybernos-skills/skills`, with the toggle that renames SKILL.md). Kaby has no team
+    // file to write: it uses every skill that is turned on, so « attached » here is « turned on » and « add » is « turn on ».
+    const KbKabySkills = (props) => {
+      const sid = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : ''
+      const pair = React.useState({ phase: 'loading', list: [] })
+      const qPair = React.useState('')
+      const busyPair = React.useState('')
+      const errPair = React.useState('')
+      const morePair = React.useState({ on: false, off: false })
+      const alive = React.useRef(true)
+      const read = () => fetch('/kybernos-skills/skills' + (sid === '' ? '' : '?sessionId=' + encodeURIComponent(sid)), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (alive.current) pair[1]((j !== null && j !== undefined && Array.isArray(j.skills)) ? { phase: 'ready', list: j.skills.filter((x) => x !== null && x !== undefined && typeof x.name === 'string') } : { phase: 'absent', list: [] }) })
+        .catch(() => { if (alive.current) pair[1]({ phase: 'absent', list: [] }) })
+      React.useEffect(() => { alive.current = true; read(); return () => { alive.current = false } }, [sid])
+      const toggle = async (sk) => {
+        if (sk.writable !== true || busyPair[0] !== '') return
+        const k = sk.root + '/' + sk.name
+        busyPair[1](k)
+        errPair[1]('')
+        try {
+          const res = await fetch('/kybernos-skills/toggle', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(Object.assign({ root: sk.root, name: sk.name, active: sk.active !== true }, sid === '' ? {} : { sessionId: sid })) })
+          const j = await res.json().catch(() => null)
+          if (j === null || j.ok !== true) errPair[1](j !== null && typeof j.error === 'string' && j.error !== '' ? j.error : kbe('The Skills plugin did not accept the change.', 'Le plugin Skills n’a pas accepté le changement.'))
+          await read()
+        } catch (e) { errPair[1](errText(e)) }
+        busyPair[1]('')
+      }
+      const browse = () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } }
+      const st = pair[0]
+      if (st.phase === 'loading') return h('span', { className: 'kb8-sub', 'data-kb': 'kaby-skills-loading' }, kbe('Reading the skills…', 'Lecture des skills…'))
+      if (st.phase === 'absent') return h('div', { className: 'kb8-sp', 'data-kb': 'kaby-skills' },
+        kbKabyCard(kbe('The Skills plugin is not answering', 'Le plugin Skills ne répond pas'), kbe('Kaby uses every skill that is turned on in the app: they are listed on the Skills page.', 'Kaby utilise toutes les skills activées dans l’app : elles sont listées dans la page Skills.'), null,
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-skills-browse', onClick: browse }, kbe('Open Skills', 'Ouvrir les Skills'), ' ', Icon('chevronRight', 14))))
+      const q = qPair[0].trim().toLowerCase()
+      const sorted = st.list.slice().sort((a, b) => a.name.localeCompare(b.name))
+      const on = sorted.filter((x) => x.active === true)
+      const off = sorted.filter((x) => x.active !== true && (q === '' || (x.name + ' ' + String(x.description || '')).toLowerCase().indexOf(q) >= 0))
+      const clip = (t) => { const x = String(t === undefined || t === null ? '' : t).replace(/\s+/g, ' ').trim(); return x.length > 150 ? x.slice(0, 147) + '…' : x }
+      const LIMIT = 12
+      const row = (sk, mode) => h('div', { className: 'kb8-sp-row', key: sk.root + '/' + sk.name, 'data-kb': 'kaby-skill-row', 'data-name': sk.name, 'data-active': sk.active === true ? '1' : '0', title: kbSkillSourceLabel(sk.source) },
+        h('span', { className: 'kb8-sp-ic' }, Icon('sparkles', 16)),
+        h('span', { className: 'kb8-sp-tx' }, h('strong', null, sk.name), (clip(sk.description) !== '' ? h('span', { className: 'kb8-sp-sub' }, clip(sk.description)) : null)),
+        sk.writable === true
+          ? h('button', { type: 'button', className: 'kb8-chip kb8-chip-sm', 'data-kb': 'kaby-skill-toggle', disabled: busyPair[0] !== '', onClick: () => toggle(sk) }, busyPair[0] === sk.root + '/' + sk.name ? '…' : (mode === 'on' ? kbe('Turn off', 'Désactiver') : kbe('Turn on', 'Activer')))
+          : h('span', { className: 'kb8-sp-sub', title: kbe('This skill sits in a folder the app does not write to.', 'Cette skill est dans un dossier où l’app n’écrit pas.') }, kbe('Read-only', 'Lecture seule')))
+      const list = (items, key, empty) => items.length === 0
+        ? h('div', { className: 'kb8-sp-sub', 'data-kb': 'kaby-skills-' + key + '-empty' }, empty)
+        : h('div', { className: 'kb8-sp-list', 'data-kb': 'kaby-skills-' + key }, (morePair[0][key] === true ? items : items.slice(0, LIMIT)).map((x) => row(x, key)),
+          (items.length > LIMIT && morePair[0][key] !== true ? h('div', { className: 'kb8-sp-row', key: 'more' }, h('button', { type: 'button', className: 'kb8-chip kb8-chip-sm', 'data-kb': 'kaby-skills-more', onClick: () => morePair[1](Object.assign({}, morePair[0], { [key]: true })) }, kbe('Show all ({n})', 'Tout voir ({n})').replace('{n}', String(items.length)))) : null))
+      if (st.list.length === 0) return h('div', { className: 'kb8-sp', 'data-kb': 'kaby-skills' },
+        kbKabyCard(kbe('No skill yet', 'Aucune skill'), kbe('No skill detected in the environment — install an AI agent team that declares one, or import one from the repository.', 'Aucune skill détectée dans l’environnement — installe une équipe d’agents IA qui en déclare, ou importes-en une depuis le dépôt.'), null))
+      return h('div', { className: 'kb8-sp', 'data-kb': 'kaby-skills' },
+        (errPair[0] !== '' ? h('div', { role: 'alert', className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)' }, 'data-kb': 'kaby-skills-error' }, kbt('kbui.skills.savefail') + errPair[0]) : null),
+        kbKabyCard(kbe('Turned on · {n}', 'Activées · {n}').replace('{n}', String(on.length)), kbe('Kaby uses every one of these in its chats.', 'Kaby utilise chacune d’elles dans ses conversations.'),
+          list(on, 'on', kbe('No skill is turned on. Turn one on below, or browse the repository.', 'Aucune skill n’est activée. Active-en une ci-dessous, ou parcours le dépôt.')), undefined, 'on'),
+        kbKabyCard(kbe('Add', 'Ajouter'), kbe('Skills the app has but that are turned off. More are in the repository.', 'Les skills que l’app a mais qui sont désactivées. D’autres sont dans le dépôt.'),
+          h('div', { className: 'kb8-sp-form' },
+            h('input', { className: 'kb8-sp-in', type: 'search', value: qPair[0], placeholder: kbe('Search a skill', 'Chercher une skill'), 'aria-label': kbe('Search a skill', 'Chercher une skill'), 'data-kb': 'kaby-skills-search', onChange: (e) => qPair[1](e.target.value) }),
+            list(off, 'off', q !== '' ? kbe('No skill matches.', 'Aucune skill ne correspond.') : kbe('Every skill the app has is turned on.', 'Toutes les skills de l’app sont activées.'))), undefined, 'off'))
+    }
+    // Kaby's Connectors page: the apps connected to the account (the same read, the same rows and the same connect / disconnect as a team's page).
+    // Kaby has no list of its own to choose from: it may use every connected app, and asks before it sends, publishes or pays (its Permissions page says so).
+    const KbKabyApps = () => {
+      kbUseConnRev()
+      const armPair = React.useState(null)
+      const actPair = React.useState(null)
+      const scan = kbConnScan()
+      const rows = kbConnRowsOf(scan, [], () => true).connRows.filter((c) => c.real === true && c.account !== null)
+      const agir = (c) => kbConnActionOf(c, armPair[0], armPair[1], actPair[1])
+      const pill = { fontSize: '11px', borderRadius: '999px', padding: '3px 10px', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' }
+      const note = scan === null ? kbe('Reading the Composio connections…', 'Lecture des connexions Composio…')
+        : (scan.configured === false ? kbe('No Composio key configured on this machine: no real connection can be listed.', 'Aucune clé Composio configurée sur cet ordinateur : aucune connexion réelle ne peut être listée.')
+          : (rows.length === 0 ? kbe('No app connected yet. Connect one with the button above.', 'Aucune app connectée pour l’instant. Connectes-en une avec le bouton ci-dessus.') : null))
+      return h('div', { className: 'kb8-sp', 'data-kb': 'kaby-apps' },
+        kbKabyCard(scan === null ? kbe('Your connected apps', 'Tes apps connectées') : kbe('Your connected apps · {n}', 'Tes apps connectées · {n}').replace('{n}', String(rows.length)),
+          kbe('The whole account. Kaby may use all of them, and asks before it sends, publishes or pays.', 'Tout le compte. Kaby peut toutes les utiliser, et demande avant d’envoyer, de publier ou de payer.'),
+          h(React.Fragment, null,
+            (note !== null ? h('div', { className: 'kb8-sp-sub', 'data-kb': 'kaby-apps-note' }, note) : null),
+            (rows.length > 0 ? h('div', { className: 'kb8-sp-list', 'data-kb': 'kaby-apps-list' }, rows.map((c) => {
+              const armed = armPair[0] === c.key
+              const live = c.state === 'ACTIVE' || c.state === 'READY'
+              const act = actPair[0] !== null && actPair[0].key === c.key ? actPair[0] : null
+              return h('div', { className: 'kb8-sp-row', key: c.key, 'data-kb': 'kaby-app-row', 'data-slug': c.slug },
+                h(KbConnTile, { slug: c.slug, name: c.name }),
+                h('span', { className: 'kb8-sp-tx' }, h(KbConnName, { slug: c.slug }), h('span', { className: 'kb8-sp-sub' }, c.meta)),
+                (live ? null : h('span', { style: pill }, c.state)),
+                h('button', { type: 'button', className: 'kb8-iconbtn', 'data-kb': 'kaby-app-disconnect', 'data-arm': armed ? '1' : '0', style: { width: '28px', height: '28px', flex: '0 0 auto' }, title: armed ? kbt('kbui.conn.confirm') : kbt('kbui.conn.disable'), 'aria-label': (armed ? kbt('kbui.conn.confirm') : kbt('kbui.conn.disable')) + kbfSep() + kbAppName(c.slug), onClick: () => agir(c) }, Icon(armed ? 'check' : 'x', 15)),
+                (act !== null ? h('div', { className: 'kb8-sp-sub', 'data-kb': 'kaby-app-state', style: Object.assign({ flexBasis: '100%' }, act.etat === 'err' ? { color: 'var(--dsw-alias-state-error-primary)' } : {}) }, act.message, (act.lien ? h('a', { href: act.lien, target: '_blank', rel: 'noopener', style: { marginInlineStart: '8px' } }, kbt('kbui.conn.openlink')) : null)) : null))
+            })) : null))))
+    }
+    const kbKabyPane = (section, Panel, sid) => {
       const go = (id) => set({ kabySection: id })
       if (section === 'overview') return h(KbKabyOverview, { key: 'overview', onGo: go })
       if (section === 'messaging') return h(KbMessaging, { key: 'messaging', agent: 'kaby' })
@@ -12454,13 +12576,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbSoonCard('Tags', kbe('Up to 10 tags, 1–30 characters each.', 'Jusqu’à 10 étiquettes, de 1 à 30 caractères.'), kbSoonField('', '', kbe('+ add', '+ ajouter'), 'tag'), 'tags'),
         kbSoonCard(kbe('Conversation starters', 'Cartes de départ'), kbe('Up to 10. Each one shows as a card in the chat: icon, name, and what it asks for.', 'Jusqu’à 10. Chacune s’affiche comme une carte dans le chat : icône, nom, et ce qu’elle demande.'), null, 'starters'))
       // What Kaby already does on its own, said in the same cards (nothing to set here: the app holds it).
-      if (section === 'skills') return h('div', { className: 'kb8-sp', key: 'skills', 'data-kb': 'kaby-skills' },
-        kbKabyCard(kbe('Every skill turned on in the app', 'Toutes les skills activées dans l’app'), kbe('Kaby is not picky: it uses what you turned on.', 'Kaby ne trie pas : il utilise ce que tu as activé.'), null,
-          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: () => set({ view: 'skills' }) }, kbe('Open Skills', 'Ouvrir les Skills'), ' ', Icon('chevronRight', 14))))
-      if (section === 'apps') return h('div', { className: 'kb8-sp', key: 'apps', 'data-kb': 'kaby-apps' },
-        kbKabyCard(kbe('Every app you connected', 'Toutes les apps que tu as connectées'), kbe('Kaby uses them on your behalf, and asks before it sends, publishes or pays.', 'Kaby les utilise pour toi, et demande avant d’envoyer, de publier ou de payer.'), null,
-          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'kaby-section-open', onClick: () => set({ view: 'connectors' }) }, kbe('Open Apps', 'Ouvrir les Apps'), ' ', Icon('chevronRight', 14))))
-      if (section === 'insight' || section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
+      if (section === 'skills') return h(KbKabySkills, { key: 'skills', sessionId: sid })
+      if (section === 'apps') return h(KbKabyApps, { key: 'apps' })
+      if (section === 'insight') return h(KbKabyInsight, { key: 'insight', sessionId: sid })
+      if (section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
         kbKabyCard(kbe('Not measured for Kaby yet', 'Pas encore mesuré pour Kaby'), kbe('These figures come from a team’s runs.', 'Ces chiffres viennent des exécutions d’une équipe.')))
       if (KB_KABY_PARTS.indexOf(section) < 0) return null
       if (Panel === null) return h('div', { className: 'kb9-empty', 'data-kb': 'kaby-sheet-absent' }, kbe('Kaby’s settings come with the “Kaby, yours” plugin, which is not running here.', 'Les réglages de Kaby viennent du plugin « Kaby, le tien », qui ne tourne pas ici.'))
@@ -39563,6 +39682,8 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-th-menu button.danger{color:var(--dsw-alias-state-error-primary)}
 .kb8-ph h2{margin:0;font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kb8-ph p{margin:4px 0 0;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kb8-ph-act{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.kb8-ph-act>div{flex:1;min-width:200px}
+.kb8-chip-sm{padding:5px 12px;font-size:12.5px}
 .kb8-snav-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-tertiary)}
 [data-kb=team-sheet]{border-top:0}
 [data-kb=team-sheet]>.kb8-snav{border-right:1px solid var(--dsw-alias-border-l1);padding-right:10px;margin-top:-6px;padding-top:10px}

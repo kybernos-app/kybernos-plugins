@@ -241,6 +241,27 @@ window.__ModuleLoader__.load({
           return await r.json()
         } catch (e) { return hostFailure('unreachable') }
       }
+      // ── « this call is over »: the server bills a full-agent call (and the face on it) from the session it opened to the moment it is told the call ended, or to its longest if it never is ──
+      // Told ONCE per session, at every way a call can end: hang-up, an error, the cap, a new call, and the page closing (a `keepalive` request, else a beacon: the page does not wait for the answer).
+      const openCalls = new Set() // the session ids the server opened and has not yet been told are over
+      const trackCall = (id) => { if (typeof id === 'string' && id !== '') openCalls.add(id) }
+      const sendEndLeaving = (id) => {
+        const body = JSON.stringify({ callId: id })
+        const beacon = () => { try { if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') navigator.sendBeacon(API + '/agent-end', new Blob([body], { type: 'application/json' })) } catch (e) { /* the page is gone: the server bills the longest */ } }
+        try {
+          if (typeof fetch === 'function') { const p = fetch(API + '/agent-end', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body, keepalive: true }); if (p !== undefined && p !== null && typeof p.catch === 'function') p.catch(beacon); return }
+        } catch (e) { /* no keepalive here: the beacon is next */ }
+        beacon() // the server treats a repeat as a success that changes nothing
+      }
+      const endCall = async (id, leaving) => {
+        if (typeof id !== 'string' || !openCalls.has(id)) return // once
+        openCalls.delete(id)
+        if (leaving === true) { sendEndLeaving(id); return }
+        const failed = (r) => r === null || r === undefined || r.ok !== true || r.down !== undefined
+        let r = await post('/agent-end', { callId: id })
+        if (failed(r) && !(r !== null && r !== undefined && r.code === 'bad-call-id')) { await new Promise((resolve) => setTimeout(resolve, 1500)); r = await post('/agent-end', { callId: id }) }
+      }
+      const endAllLeaving = () => { for (const id of Array.from(openCalls)) endCall(id, true) }
       // GET /status for a call that is starting: { kind: 'ok', body } or { kind: 'absent' | 'unreachable' }.
       const readStatus = async () => {
         try {
@@ -498,6 +519,15 @@ window.__ModuleLoader__.load({
         + 'registerProcessor("kbcl-tap", Tap)'
       const b64encode = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t) }
       const b64decode = (text) => { const bin = atob(text); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i); return out }
+      // « in 2 h », « in 40 min », « in 30 s » from a `retryAfter` in seconds (the server says when a cap or a held call comes back); `fallback` (already with its space) when it did not say.
+      const waitText = (r, fallback, fr) => {
+        const n = (r !== null && r !== undefined && Number.isInteger(r.retryAfter)) ? r.retryAfter : null
+        if (n === null) return fallback === undefined ? (fr ? ' demain' : ' tomorrow') : fallback
+        const t = n >= 7200 ? Math.round(n / 3600) + ' h' : n >= 120 ? Math.round(n / 60) + ' min' : n + ' s'
+        return (fr ? ' dans ' : ' in ') + t
+      }
+      const waitFr = (r, fallback) => waitText(r, fallback, true)
+      const waitEn = (r, fallback) => waitText(r, fallback, false)
       // Why the session could not be had, in the person's language; `fix` sends to Settings, `retry` offers « Try again ».
       const agentRefusal = (r) => {
         const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
@@ -509,7 +539,11 @@ window.__ModuleLoader__.load({
         if (code === 'no-budget') return say('Le budget d’appels de ton compte est épuisé.', 'The call budget of your account is used up.', {})
         if (code === 'not-in-plan') return say('Ton offre ne comprend pas l’agent complet.', 'Your plan does not include the full agent.', {})
         if (code === 'server-too-old') return say('Ce serveur Kybernos ne propose pas encore l’agent complet.', 'This Kybernos server does not offer the full agent yet.', { fix: true })
-        if (code === 'too-many') return say('Trop d’appels aujourd’hui : réessaie plus tard.', 'Too many calls today: try again later.', {})
+        if (code === 'workspace-refused') return say('Tu n’es pas dans l’équipe choisie pour payer l’appel. Change d’équipe dans Kybernos, puis réessaie.', 'You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again.', {})
+        if (code === 'too-many') return say('Tu as atteint le nombre d’appels du jour. Réessaie' + waitFr(r) + '.', 'You have reached today’s number of calls. Try again' + waitEn(r) + '.', {})
+        if (code === 'throttled') return say('Ton offre limite les appels pour le moment. Réessaie dans un instant.', 'Your plan limits calls for the moment. Try again in a moment.', { retry: true })
+        if (code === 'call-in-progress') return say('Un appel est déjà ouvert sur ton compte (peut-être sur un autre appareil, ou un appel précédent qui se ferme). Réessaie' + waitFr(r, ' dans un instant') + '.', 'A call is already open on your account (maybe on another device, or an earlier call that is still closing). Try again' + waitEn(r, ' in a moment') + '.', { retry: true })
+        if (code === 'agent-unavailable') return say('Le service de voix ne répond pas pour le moment. Rien n’est facturé : réessaie dans un instant.', 'The voice service is not answering right now. Nothing is billed: try again in a moment.', { retry: true })
         if (code === 'not-configured') return say('Le service d’appel n’est pas encore réglé sur le serveur Kybernos.', 'The call service is not set up on the Kybernos server yet.', {})
         return { note: (r !== null && r !== undefined && typeof r.error === 'string' && r.error !== '') ? r.error : kt('pas de session d’appel', 'no call session'), retry: code === 'server-error' || code === 'bad-session' }
       }
@@ -704,7 +738,11 @@ window.__ModuleLoader__.load({
         const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
         if (code === 'no-budget') return kt('Le budget d’appels de ton compte est épuisé : appel en voix seule.', 'The call budget of your account is used up: voice only call.')
         if (code === 'not-in-plan') return kt('Ton offre ne comprend pas le visage : appel en voix seule.', 'Your plan does not include the face: voice only call.')
-        if (code === 'too-many') return kt('Trop de visages aujourd’hui : appel en voix seule.', 'Too many faces today: voice only call.')
+        if (code === 'too-many') return kt('Tu as atteint le nombre de visages du jour : appel en voix seule.', 'You have reached today’s number of faces: voice only call.')
+        if (code === 'throttled') return kt('Ton offre limite les visages pour le moment : appel en voix seule.', 'Your plan limits faces for the moment: voice only call.')
+        if (code === 'call-in-progress') return kt('Un visage est déjà ouvert sur ton compte : appel en voix seule.', 'A face is already open on your account: voice only call.')
+        if (code === 'face-busy') return kt('Le visage est occupé : une autre conversation l’utilise. Appel en voix seule.', 'The face is busy: another conversation is using it. Voice only call.')
+        if (code === 'workspace-refused') return kt('Tu n’es pas dans l’équipe choisie pour payer le visage : appel en voix seule.', 'You are not in the team chosen to pay for the face: voice only call.')
         if (code === 'server-too-old') return kt('Ce serveur Kybernos ne propose pas encore le visage : appel en voix seule.', 'This Kybernos server does not offer the face yet: voice only call.')
         if (code === 'not-configured') return kt('Le visage n’est pas encore réglé sur le serveur Kybernos : appel en voix seule.', 'The face is not set up on the Kybernos server yet: voice only call.')
         if (code === 'server-unreachable') return kt('Le serveur du visage ne répond pas : appel en voix seule.', 'The face server is not answering: voice only call.')
@@ -727,6 +765,9 @@ window.__ModuleLoader__.load({
           patch(Object.assign({ phase: 'error' }, why))
           return
         }
+        // From here the server counts the call: whatever way it ends, it is told (see endCall).
+        const callId = typeof got.callId === 'string' ? got.callId : null
+        trackCall(callId)
         // Kybernos's face: its address and token are asked now, in the background, so the face can start at once (the call is voice only until it is ready).
         let faceInfo = null
         if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call' }) } catch (e) { faceInfo = null } }
@@ -734,6 +775,7 @@ window.__ModuleLoader__.load({
         const Sock = window.WebSocket
         if (typeof Ctx !== 'function' || typeof Sock !== 'function') {
           stopStream(stream)
+          endCall(callId)
           patch({ phase: 'error', note: kt('ce navigateur ne sait pas faire un appel vocal', 'this browser cannot make a voice call') })
           return
         }
@@ -777,6 +819,8 @@ window.__ModuleLoader__.load({
           if (meter !== null) { try { meter.cleanup() } catch (e) { /* closed */ } meter = null }
           stopStream(stream)
           try { if (ctx !== null) await ctx.close() } catch (e) { /* closed */ }
+          // The server stops the bill of the session (and of the face on it) now, at the real duration.
+          await endCall(callId)
         }
         const fail = async (note, extra) => {
           if (ended) return
@@ -1843,6 +1887,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             ctx.effect(() => slots.inject('settings.section', () => slots.register(
               { name: 'settings.section', id: 'kybernos-call', order: 31, label: kt('Appels', 'Calls') },
               () => h(SettingsPage))), 'kybernos-call: settings page')
+            // The page closing or reloading ends the call: the server is told, or it bills the call at its longest.
+            ctx.effect(() => {
+              const leave = () => { try { endAllLeaving() } catch (e) { /* leaving anyway */ } }
+              try { if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', leave) } catch (e) { /* no window events */ }
+              return () => { try { if (typeof window.removeEventListener === 'function') window.removeEventListener('pagehide', leave) } catch (e) { /* window gone */ } leave() }
+            }, 'kybernos-call: end the call when the page closes')
             ctx.effect(() => {
               window.__KB_CALL__ = seam
               return () => { try { if (window.__KB_CALL__ === seam) delete window.__KB_CALL__ } catch (e) { /* window gone */ } }

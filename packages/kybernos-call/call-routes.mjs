@@ -53,6 +53,7 @@ export const ROUTES = {
   token: '/kybernos-call/token',
   agent: '/kybernos-call/agent',
   agentSession: '/kybernos-call/agent-session',
+  agentEnd: '/kybernos-call/agent-end',
   faceSession: '/kybernos-call/face-session',
   faceWake: '/kybernos-call/face-wake',
   utterance: '/kybernos-call/utterance',
@@ -167,6 +168,20 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : 503), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
   }, 'agent-session')
+
+  // « This call is over »: the page says it at every end of a full-agent call (hang-up, error, the cap, and the page closing: a `keepalive` request or a beacon), so the server stops the bill
+  // at the real duration. Same origin and the signed session, like the route that opened it; the answer is not waited for by a page that is leaving.
+  reg(ROUTES.agentEnd, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    let body = null
+    try { body = await readJsonBody(req, 4096) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    try {
+      const out = await call.agentEnd(body !== null && typeof body === 'object' ? body : {})
+      return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : (out.code === 'bad-call-id' ? 400 : 503)), out)
+    } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
+  }, 'agent-end')
 
   // The Kybernos face of the full agent call (call-face.mjs): the address of the face service and a short token, and the wake-up of its card. Both cost (a card that runs is billed),
   // so both are the person's own page's alone: same origin and the signed session. The quality is never taken from the request: only from the settings.

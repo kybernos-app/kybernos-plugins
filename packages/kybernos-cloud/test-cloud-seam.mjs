@@ -81,6 +81,16 @@ try {
   }
   check('none of those refused face calls reached the server', seen.length === faceMark + 2)
 
+  // « This call is over »: one more exact path, POST only, the token added here.
+  const endMark = seen.length
+  const ended = await cloudSeamCall('/v1/calls/end', { method: 'POST', body: { call_id: '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55' } })
+  check('/v1/calls/end is reachable with POST, the token added here', ended.status === 201 && seen.length === endMark + 1 && seen[endMark].url === '/v1/calls/end' && seen[endMark].method === 'POST' && seen[endMark].auth === 'Bearer ' + TOKEN && seen[endMark].body.call_id === '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55' && JSON.stringify(ended).includes(TOKEN) === false)
+  for (const [label, path, method] of [['GET on end', '/v1/calls/end', 'GET'], ['DELETE on end', '/v1/calls/end', 'DELETE'], ['a sub-path of end', '/v1/calls/end/x', 'POST'], ['a query on end', '/v1/calls/end?a=1', 'POST']]) {
+    const x = await cloudSeamCall(path, { method })
+    check('refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
+  }
+  check('none of those refused end calls reached the server', seen.length === endMark + 1)
+
   const before = seen.length
   const refusals = [
     ['another prefix', '/v1/me'],

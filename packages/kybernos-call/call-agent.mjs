@@ -11,6 +11,7 @@
 // starts a process; the cloud seam is injected, so the tests stand in a fake server for it. Nothing at all is asked until a call starts.
 
 export const AGENT_SESSION_PATH = '/v1/calls/agent-sessions'
+export const CALL_END_PATH = '/v1/calls/end'
 export const CLOUD_SEAM = Symbol.for('kybernos.cloud')
 export const DEFAULT_VERSION = '2026-08-14'
 
@@ -19,8 +20,9 @@ const errText = (e) => (e && e.message ? String(e.message) : String(e))
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{8,4096}$/
 const VERSION_RE = /^\d{4}-\d{2}-\d{2}$/
-const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/ // the server's own rule for `language`: a longer tag is a 400 there
 const CODE_RE = /^[a-z0-9_.-]{1,64}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/g
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -62,13 +64,22 @@ export const refusal = (r) => {
   if (r.error === 'path_refused' || r.error === 'method_refused') return code('cloud-too-old', 'the Kybernos cloud plugin of this computer is too old for agent calls')
   if (r.status === 0) return code('server-unreachable', 'the Kybernos server cannot be reached' + (typeof r.error === 'string' ? ' (' + r.error.slice(0, 60) + ')' : ''))
   if (r.status === 402) return code('no-budget', 'the call budget of this account is used up', extra)
-  if (r.status === 403) return code('not-in-plan', 'agent calls are not part of this account’s plan', extra)
+  if (r.status === 403) return said === 'workspace_not_allowed' ? code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra) : code('not-in-plan', 'agent calls are not part of this account’s plan', extra)
   if (r.status === 404) return code('server-too-old', 'this Kybernos server does not offer agent calls yet')
+  if (r.status === 409) {
+    const wait = (r.body !== null && typeof r.body === 'object' && Number.isInteger(r.body.retry_after)) ? r.body.retry_after : null
+    return code('call-in-progress', 'a call is already open on this account', Object.assign({}, extra, wait === null ? {} : { retryAfter: Math.max(1, Math.min(86400, wait)) }))
+  }
   if (r.status === 429) {
     const wait = (r.body !== null && typeof r.body === 'object' && Number.isInteger(r.body.retry_after)) ? r.body.retry_after : null
-    return code('too-many', 'too many calls today, try again later', Object.assign({}, extra, wait === null ? {} : { retryAfter: Math.max(1, Math.min(86400, wait)) }))
+    // `call_daily_cap`: the day's count is reached, it comes back at midnight (UTC). `call_throttled`: a short limit of the plan, it comes back by itself in a moment.
+    return code(said === 'call_throttled' ? 'throttled' : 'too-many', said === 'call_throttled' ? 'a limit of the plan is reached for the moment' : 'too many calls today, try again later', Object.assign({}, extra, wait === null ? {} : { retryAfter: Math.max(1, Math.min(86400, wait)) }))
   }
-  if (r.status === 503) return code('not-configured', 'the call service is not set up on this Kybernos server', extra)
+  if (r.status === 503) {
+    if (said === 'agent_unavailable') return code('agent-unavailable', 'the speech service did not answer; nothing was billed', extra)
+    if (said === 'face_busy') return code('face-busy', 'the face is busy with another conversation', extra)
+    return code('not-configured', 'the call service is not set up on this Kybernos server', extra)
+  }
   return code('server-error', 'the Kybernos server answered HTTP ' + String(r.status), extra)
 }
 
@@ -80,6 +91,8 @@ export function createAgentSessions (deps = {}) {
   const cloud = deps.cloud ?? (() => { try { return globalThis[CLOUD_SEAM] ?? null } catch (e) { return null } })
   const store = deps.store ?? null
   let inFlight = null
+  // The sessions this host asked for and has not yet told the server are over: a call that was never closed (the browser died) is ended before the next one is asked for.
+  const opened = new Set()
 
   /** Is the person signed in to a Kybernos server (so a session can be asked for)? An answer, never an error; no network. */
   const signedIn = () => {
@@ -98,13 +111,47 @@ export function createAgentSessions (deps = {}) {
     const name = str(asked.name) === null ? '' : String(asked.name).replace(CONTROL, ' ').trim().slice(0, 60)
     const body = { language: language, purpose: asked.purpose === 'test' ? 'test' : 'call' }
     if (name !== '') body.name = name
-    let r = null
-    try { r = await seam.call(AGENT_SESSION_PATH, { method: 'POST', body: body }) } catch (e) { return { ok: false, code: 'server-unreachable', error: 'the Kybernos server cannot be reached (' + errText(e).slice(0, 60) + ')' } }
-    if (r === null || typeof r !== 'object') return { ok: false, code: 'server-error', error: 'no answer from the Kybernos server' }
+    const once = async () => {
+      let r = null
+      try { r = await seam.call(AGENT_SESSION_PATH, { method: 'POST', body: body }) } catch (e) { return { failed: { ok: false, code: 'server-unreachable', error: 'the Kybernos server cannot be reached (' + errText(e).slice(0, 60) + ')' } } }
+      if (r === null || typeof r !== 'object') return { failed: { ok: false, code: 'server-error', error: 'no answer from the Kybernos server' } }
+      return { r }
+    }
+    let got = await once()
+    // « A call is already open »: if the open one is a session this host never closed (the page died), end it and ask once more. A call opened on another device is not ours to end.
+    if (got.r !== undefined && got.r.status === 409 && opened.size > 0) {
+      for (const id of Array.from(opened)) await end(id)
+      got = await once()
+    }
+    if (got.failed !== undefined) return got.failed
+    const r = got.r
     if (r.status !== 200 && r.status !== 201) return refusal(r)
     const session = cleanSession(r.body)
     if (session === null) return { ok: false, code: 'bad-session', error: 'the Kybernos server gave a session this computer will not use' }
+    if (session.callId !== undefined && UUID_RE.test(session.callId)) opened.add(session.callId)
     return Object.assign({ ok: true }, session)
+  }
+
+  /**
+   * « This call is over »: `POST /v1/calls/end { call_id }` stops the bill of the session and of the face on it at the duration the SERVER measured (without it a call is billed at its
+   * longest). Saying it twice is a success that changes nothing; a call that is not this person's, or an unknown one, is `404`, taken as « nothing left to end ». Never throws:
+   * `{ ok: true, ended }` or `{ ok: false, code, error }` (the id stays in the list of open ones, so the next session asks again).
+   */
+  const end = async (asked) => {
+    try {
+      const id = (asked !== null && typeof asked === 'object') ? str(asked.callId) : str(asked)
+      if (id === null || !UUID_RE.test(id)) return { ok: false, code: 'bad-call-id', error: 'no valid call id to end' }
+      const seam = cloud()
+      if (seam === null || seam === undefined || typeof seam.call !== 'function') return { ok: false, code: 'no-cloud', error: 'the Kybernos cloud plugin is not running' }
+      let r = null
+      try { r = await seam.call(CALL_END_PATH, { method: 'POST', body: { call_id: id } }) } catch (e) { return { ok: false, code: 'server-unreachable', error: 'the Kybernos server cannot be reached (' + errText(e).slice(0, 60) + ')' } }
+      if (r === null || typeof r !== 'object') return { ok: false, code: 'server-error', error: 'no answer from the Kybernos server' }
+      if (r.status === 200 || r.status === 201 || r.status === 404) {
+        opened.delete(id)
+        return { ok: true, ended: (r.body !== null && typeof r.body === 'object' && Number.isInteger(r.body.ended)) ? r.body.ended : 0 }
+      }
+      return refusal(r)
+    } catch (e) { return { ok: false, code: 'server-error', error: errText(e).slice(0, 120) } }
   }
 
   /**
@@ -122,5 +169,5 @@ export function createAgentSessions (deps = {}) {
     return run
   }
 
-  return { signedIn, mint }
+  return { signedIn, mint, end, openCalls: () => Array.from(opened) }
 }

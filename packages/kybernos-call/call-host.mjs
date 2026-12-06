@@ -509,5 +509,5 @@ export function createCall (deps = {}) {
   // `workerAccepts(req)`: is this request the worker of the current run? `dropWorker()`: forget its secret (the plugin stops; the worker, which outlives it, is replaced at the next call).
   const workerAccepts = (req) => workerToken.accepts(req)
   const dropWorker = () => { workerToken.revoke(); workerPid = null }
-  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
+  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentEnd: agentSessions.end, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
 }

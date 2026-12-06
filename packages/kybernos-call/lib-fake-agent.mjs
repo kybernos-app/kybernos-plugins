@@ -4,8 +4,10 @@
 //   startFakeAgent()          the speech agent's websocket (`/agents/stream/<id>?cartesia_version=…&access_token=…`): a minimal RFC 6455 server that
 //                             answers `start` with `ack`, says a tone as `media_output`, and answers a loud microphone chunk with `clear`
 //
+// The session server also answers `POST /v1/calls/end { call_id }` the way the real one does (idempotent: `{ ok: true, ended: 1 }` the first time, `ended: 0` after; 404 for an id it never gave).
+//
 // Both listen on 127.0.0.1 and an OS-chosen port; `close()` ends them. What they received is in `.seen` for the test to read.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
 export const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -105,7 +107,9 @@ export async function startFakeAgent (options = {}) {
  * `status` (answer that status with `{ error: options.error }` instead), `extra` (fields added to the session answer), `faceUrl` / `faceToken` / `faceStatus` / `faceError` (the face's two routes, below).
  */
 export async function startFakeSessionServer (options = {}) {
-  const seen = { requests: [] }
+  const seen = { requests: [], ends: [] }
+  const open = new Set() // the sessions given and not yet ended
+  const given = new Set()
   const server = createServer((req, res) => {
     let raw = ''
     req.on('data', (c) => { raw += c; if (raw.length > 65536) raw = raw.slice(0, 65536) }) // a stand-in: cut at 64 KB like the real route's cap
@@ -114,20 +118,27 @@ export async function startFakeSessionServer (options = {}) {
       try { body = raw === '' ? null : JSON.parse(raw) } catch (e) { body = null }
       seen.requests.push({ method: req.method, url: req.url, auth: req.headers.authorization ?? null, body })
       const send = (status, payload) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(payload)) }
-      // The Kybernos face of the full agent call (docs/dev/call-agent-contract.md): `faceUrl` + `faceToken` (what it hands out; the fake face's), `faceStatus` (+ `faceError`) to refuse. Read at each request, so a test may change them.
-      if (req.method === 'POST' && (req.url === '/v1/calls/face-sessions' || req.url === '/v1/calls/face-wake')) {
+      if (req.method === 'POST' && req.url === '/v1/calls/end') {
         if (options.bearer !== undefined && req.headers.authorization !== 'Bearer ' + options.bearer) return send(401, { error: 'unauthenticated' })
-        if (options.faceStatus !== undefined) return send(options.faceStatus, { error: options.faceError ?? 'refused' })
-        if (req.url === '/v1/calls/face-wake') return send(202, { state: 'starting' })
-        if (options.faceUrl === undefined) return send(503, { error: 'not_configured' })
-        return send(201, { url: options.faceUrl, token: options.faceToken, quality: body !== null && body.quality === 'high' ? 'high' : 'smooth', max_seconds: 300, expires_in: 600 })
+        if (options.endStatus !== undefined) return send(options.endStatus, { error: options.endError ?? 'refused' })
+        const id = body !== null && typeof body === 'object' ? body.call_id : undefined
+        seen.ends.push(id ?? null)
+        if (id === undefined) { const n = open.size; open.clear(); return send(200, { ok: true, ended: n }) }
+        if (!given.has(id)) return send(404, { error: 'not_found' })
+        const was = open.delete(id)
+        return send(200, { ok: true, ended: was ? 1 : 0 })
       }
       if (req.method !== 'POST' || req.url !== '/v1/calls/agent-sessions') return send(404, { error: 'not_found' })
       if (options.bearer !== undefined && req.headers.authorization !== 'Bearer ' + options.bearer) return send(401, { error: 'unauthenticated' })
       if (options.status !== undefined) return send(options.status, Object.assign({ error: options.error ?? 'refused' }, options.retryAfter === undefined ? {} : { retry_after: options.retryAfter }))
-      return send(201, Object.assign({ url: options.agentUrl, token: options.agentToken, version: '2026-08-14', call_id: 'call_test_1', voice_id: 'voice-test-1', introduction: 'Hello, this is the test assistant.', max_seconds: 180, expires_in: 600 }, options.extra ?? {}))
+      // `oneAtATime`: like the real server, a second session while one is open is `409 call_in_progress` until the first is ended.
+      if (options.oneAtATime === true && open.size > 0) return send(409, { error: 'call_in_progress', retry_after: 180 })
+      const callId = randomUUID()
+      given.add(callId)
+      open.add(callId)
+      return send(201, Object.assign({ url: options.agentUrl, token: options.agentToken, version: '2026-08-14', call_id: callId, voice_id: 'voice-test-1', introduction: 'Hello, this is the test assistant.', max_seconds: 180, expires_in: 600 }, options.extra ?? {}))
     })
   })
   const port = await listen(server, options.port ?? 0)
-  return { port, seen, api: 'http://127.0.0.1:' + port, close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.() }) }
+  return { port, seen, open, api: 'http://127.0.0.1:' + port, close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.() }) }
 }
