@@ -972,6 +972,21 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
 .kbsl-lrow:hover .kbsl-lacts,.kbsl-lrow:focus-within .kbsl-lacts,.kbsl-lrow.kbsl-flash .kbsl-lacts{opacity:1}
 @media (hover:none){.kbsl-lacts{opacity:1}}
 .kbsl-lrow-ask{background:color-mix(in srgb,var(--kb-danger) 10%,transparent)}
+/* Settings › Commands reads like the other pages of the Suite (owner, 2026-12-06: « le css est différent, ça prend beaucoup de place »): rows of one
+   compact height, a small tile, 13 px titles and 12 px lines, the command in the secondary ink instead of a large accent, the buttons of the toolbar at 30 px. */
+.kbsl-page .kbsl-list{border-radius:12px}
+.kbsl-page .kbsl-lrow{min-height:48px;gap:10px;padding:6px 8px 6px 12px}
+.kbsl-page .kbsl-lrow:first-child{border-radius:12px 12px 0 0}
+.kbsl-page .kbsl-lrow:last-child{border-radius:0 0 12px 12px}
+.kbsl-page .kbsl-lrow:only-child{border-radius:12px}
+.kbsl-page .kbsl-lrow .kbsl-tile.sm{width:28px;height:28px;border-radius:8px}
+.kbsl-page .kbsl-lmain{gap:1px}
+.kbsl-page .kbsl-ltitle{gap:8px;font-size:13px}
+.kbsl-page .kbsl-slug{font-size:12px;color:var(--kb-ink2)}
+.kbsl-page .kbsl-lmain .kbsl-desc{font-size:12px}
+.kbsl-page .kbsl-meta{min-width:84px;font-size:11.5px}
+.kbsl-page .kbsl-tabs .kbsl-btn.sm{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px}
+.kbsl-page .kbsl-search{height:30px;border-radius:8px}
 .kbsl-ask{flex:1;font-size:13.5px}
 .kbsl-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:44px 24px;text-align:center;color:var(--kb-ink2);font-size:13.5px;line-height:1.5}
 .kbsl-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--kb-muted)}
@@ -2256,9 +2271,9 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
             h('div', { className: 'kbsl-segtabs', role: 'group', 'aria-label': L({ fr: 'Type de commande', en: 'Kind of command' }) },
               tabBtn('slash', L({ fr: 'Commandes slash', en: 'Slash commands' }), nSlash),
               tabBtn('action', L({ fr: 'Actions de message', en: 'Message actions' }), nAction)),
-            h('label', { className: 'kbsl-search', style: { marginInlineStart: 'auto', flex: '1 1 150px', minWidth: '150px', maxWidth: '260px' } },
+            h('label', { className: 'kbsl-search', style: { marginInlineStart: 'auto', flex: '1 1 120px', minWidth: '120px', maxWidth: '240px' } },
               h(KbIcon, { name: 'search', size: 15, weight: 2 }),
-              h('input', { className: 'kbsl-searchin', type: 'search', value: q, placeholder: L({ fr: 'Rechercher une commande…', en: 'Search for a command…' }), 'aria-label': L({ fr: 'Rechercher une commande', en: 'Search for a command' }), onChange: (e) => setQ(e.target.value) })),
+              h('input', { className: 'kbsl-searchin', type: 'search', value: q, placeholder: L({ fr: 'Rechercher…', en: 'Search…' }), 'aria-label': L({ fr: 'Rechercher une commande', en: 'Search for a command' }), onChange: (e) => setQ(e.target.value) })),
             h('button', { type: 'button', className: 'kbsl-btn kbsl-outline sm', onClick: () => kbStartWithAI('') },
               h(KbIcon, { name: 'wand-sparkles', size: 15, weight: 2 }), L({ fr: 'Créer avec l’IA', en: 'Create with AI' })),
             h('button', { type: 'button', className: 'kbsl-btn kbsl-primary sm', onClick: () => kbOpenEditor('create', tab === 'action' ? 'action' : 'slash', null, {}) },
@@ -2289,7 +2304,7 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
         const form = runOf(e) === 'form'
         const n = (e.fields || []).length
         return h('div', { className: 'kbsl-lrow' + (ui.flashId === id ? ' kbsl-flash' : '') },
-          h('span', { className: 'kbsl-tile sm' }, h(KbIcon, { name: e.icon || 'terminal', size: 18 })),
+          h('span', { className: 'kbsl-tile sm' }, h(KbIcon, { name: e.icon || 'terminal', size: 15 })),
           // The row cuts its name and description with an ellipsis (the whole line at 390 px): the title is the way to read them.
           h('button', { type: 'button', className: 'kbsl-lmain', title: (e.kind === 'action' ? '' : '/' + nameOf(e) + ' · ') + title + (L(e.description) ? ' — ' + L(e.description) : ''), onClick: () => kbOpenEditor('edit', e.kind === 'action' ? 'action' : 'slash', e) },
             h('span', { className: 'kbsl-ltitle' },
