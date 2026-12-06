@@ -223,6 +223,13 @@ console.log('kybernos-call client (full agent): a call, from ack to hang-up')
   assert.ok(ctx.sources[ctx.sources.length - 1].started <= ctx.currentTime + 0.06, 'and the next speech starts at once, not after the dropped queue')
   ok('when the person speaks over the agent, the queued voice stops and the next one starts at once')
 
+  {
+    let Panel = null
+    plugin.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') Panel = c; return {} } }, effect: (fn) => fn() })
+    const drawn = JSON.stringify(Panel())
+    assert.ok(drawn.includes('"data-act":"mute"') && drawn.includes('Hang up'))
+    assert.equal(drawn.includes('enters the thread'), false, 'the full agent keeps its own conversation: the panel does not say the words enter the thread')
+  }
   t.toggleMute()
   assert.equal(e.stream.tracks[0].enabled, false)
   t.toggleMute()

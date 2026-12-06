@@ -39,7 +39,7 @@ const readFrames = (buf) => {
   return { frames: out, rest: buf.subarray(at) }
 }
 
-const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
+const listen = (server, port = 0) => new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server.address().port)))
 
 /** 16 kHz, 16-bit mono sine tone, `ms` long, as base64 (what the agent's `media_output` carries). */
 export const tone = (ms = 200, hz = 440) => {
@@ -50,7 +50,7 @@ export const tone = (ms = 200, hz = 440) => {
 }
 
 /**
- * options: `token` (the access token the page must present, default 'agent-token-0001'), `chunks` (how many 200 ms tones to say after `ack`, default 3),
+ * options: `port` (default: any free one), `token` (the access token the page must present, default 'agent-token-0001'), `chunks` (how many 200 ms tones to say after `ack`, default 3),
  * `refuse` (answer the upgrade with that HTTP status instead), `silent` (never answer `start`: the "agent does not answer" case), `introduction` (ignored: the page sends it).
  */
 export async function startFakeAgent (options = {}) {
@@ -88,7 +88,7 @@ export async function startFakeAgent (options = {}) {
     socket.on('close', () => sockets.delete(socket))
     socket.on('error', () => sockets.delete(socket))
   })
-  const port = await listen(server)
+  const port = await listen(server, options.port ?? 0)
   return {
     port, token, seen,
     url: 'ws://127.0.0.1:' + port + '/agents/stream/agent-1',
@@ -101,7 +101,7 @@ export async function startFakeAgent (options = {}) {
 }
 
 /**
- * The Kybernos server's session route. options: `bearer` (the account token it expects), `agentUrl` + `agentToken` (what it hands out; the fake agent's),
+ * The Kybernos server's session route. options: `port`, `bearer` (the account token it expects), `agentUrl` + `agentToken` (what it hands out; the fake agent's),
  * `status` (answer that status with `{ error: options.error }` instead), `extra` (fields added to the session answer).
  */
 export async function startFakeSessionServer (options = {}) {
@@ -120,6 +120,6 @@ export async function startFakeSessionServer (options = {}) {
       return send(201, Object.assign({ url: options.agentUrl, token: options.agentToken, version: '2026-08-14', call_id: 'call_test_1', voice_id: 'voice-test-1', introduction: 'Hello, this is the test assistant.', max_seconds: 180, expires_in: 600 }, options.extra ?? {}))
     })
   })
-  const port = await listen(server)
+  const port = await listen(server, options.port ?? 0)
   return { port, seen, api: 'http://127.0.0.1:' + port, close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.() }) }
 }

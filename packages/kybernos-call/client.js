@@ -515,7 +515,7 @@ window.__ModuleLoader__.load({
 
       const openAgent = async (o, status, stream) => {
         const video = o.mode === 'video' || (o.mode !== 'voice' && status.defaultMode === 'video')
-        patch({ note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
+        patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
         const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call' })
         if (got === null || got.ok !== true) {
           stopStream(stream)
@@ -783,7 +783,8 @@ window.__ModuleLoader__.load({
           isLive ? h('div', { key: 'tools', style: Object.assign({}, css.row, { flexWrap: 'wrap' }) }, [
             h('button', { key: 'mute', type: 'button', 'data-act': 'mute', onClick: toggleMute, style: css.ghost }, s.muted === true ? kt('Réactiver', 'Unmute') : kt('Couper le micro', 'Mute me')),
             h('button', { key: 'snd', type: 'button', 'data-act': 'sounds', 'aria-pressed': s.sounds === true ? 'true' : 'false', title: kt('Petits sons : connexion, « j’ai entendu », fin d’appel', 'Small sounds: connected, “heard you”, call ended'), onClick: toggleSounds, style: css.ghost }, s.sounds === true ? kt('Sons : oui', 'Sounds: on') : kt('Sons : non', 'Sounds: off')),
-            h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
+            // By stages, what is said is a real turn of the session; the full agent keeps its own conversation (nothing enters the thread).
+            s.agentCall === true ? null : h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
           ]) : null
         ])
         const canPortal = ReactDOM !== null && ReactDOM !== undefined && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body
