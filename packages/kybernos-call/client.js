@@ -1735,6 +1735,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           h('circle', { key: 'c', cx: 12, cy: 12, r: 12, fill: '#14A3B8' }),
           h('path', { key: 'p', d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })]),
       }
+      // A block's tile: the Kybernos K for what Kybernos runs, else the provider's initial.
+      const provTile = (p) => (p.source === 'server' ? kMark(15) : tx(p.name).slice(0, 1).toUpperCase())
       const chanMark = (id, n) => (BRAND_MARK[id] ? BRAND_MARK[id](n) : Ico(CHANNEL_ICON[id] || 'ok', n))
       // The Kybernos K of a managed setup comes from the shell's brand mark (`__KB_BRAND__`), never redrawn here; a plain K when it is absent.
       const kMark = (n) => { try { const B = window.__KB_BRAND__; if (B && typeof B.Mark === 'function') return h(B.Mark, { height: n }) } catch (e) { /* no brand */ } return 'K' }
@@ -1819,7 +1821,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
                 h('div', { key: 'l', className: 'kbcl-pk-list' }, groups.length === 0 ? h('div', { className: 'kbcl-sub', style: { padding: '12px' } }, kt('Rien ne correspond.', 'Nothing matches.')) : groups.flatMap(([g, rows]) => [
                   h('div', { key: 'g-' + g[0], className: 'kbcl-pk-grp' }, [h('span', { key: 'n' }, g[1]), h('span', { key: 'c' }, String(rows.length))])
                 ].concat(rows.map((p) => h('button', { key: p.id, type: 'button', className: 'kbcl-pk-row', 'data-pick': p.id, 'aria-pressed': sel !== null && sel.id === p.id ? 'true' : 'false', onClick: () => setPick(p.id), onDoubleClick: () => { if (!onLine(p.id)) use(p.id) } }, [
-                  h('span', { key: 't', className: 'kbcl-tile' }, tx(p.name).slice(0, 1).toUpperCase()),
+                  h('span', { key: 't', className: 'kbcl-tile' }, provTile(p)),
                   h('span', { key: 'n', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'a', className: 'kbcl-pk-id' }, tx(p.name)), h('span', { key: 'b', className: 'kbcl-sub' }, tx(p.price))]),
                   p.id === current || onLine(p.id) ? h('span', { key: 'u', className: 'kbcl-chip kbcl-ok' }, [h('i', { key: 'i' }), slotId === 'line' ? kt('sur la Ligne', 'on the Line') : kt('utilisé', 'in use')]) : (p.ready === true ? null : h('span', { key: 'r', className: 'kbcl-chip kbcl-warn' }, [h('i', { key: 'i' }), p.source === 'server' ? kt('connexion', 'sign-in') : kt('clé', 'key')]))
                 ]))))),
@@ -1856,7 +1858,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const pickBtn = (id, target, key) => {
           const p = prov(id)
           return h('button', { key: key || target, type: 'button', className: 'kbcl-pick' + (id === 'none' ? ' kbcl-pick-none' : '') + (locked ? ' kbcl-pick-locked' : ''), 'data-act': 'pick-' + target, 'aria-disabled': locked ? 'true' : undefined, onClick: locked ? lockedNote : () => props.onPick(target) }, [
-            id === 'none' ? null : h('span', { key: 't', className: 'kbcl-tile' }, tx(p ? p.name : id).slice(0, 1).toUpperCase()),
+            id === 'none' ? null : h('span', { key: 't', className: 'kbcl-tile' }, p ? provTile(p) : id.slice(0, 1).toUpperCase()),
             h('span', { key: 'n', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'a', className: 'kbcl-pk-id' }, id === 'none' ? kt('Pas de visage · voix seule', 'No face · voice only') : tx(p ? p.name : id)), id === 'none' || p === null ? null : h('span', { key: 'b', className: 'kbcl-sub' }, locked ? kt('Inclus dans le prix Kybernos', 'Included in the Kybernos price') : tx(p.price))]),
             p !== null && p.ready !== true && id !== 'none' ? Chip('warn', p.source === 'server' ? kt('Connexion', 'Sign in') : kt('Clé manquante', 'Needs a key')) : null,
             Ico(locked ? 'lock' : 'chevron', 14)
@@ -1901,7 +1903,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? kMark(20) : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
             h('div', { key: 't', className: 'kbcl-grow' }, [
               locked ? h('div', { key: 'n', style: { fontSize: '16px', fontWeight: 650 } }, setupName(st))
-                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
+                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
               h('div', { key: 's', className: 'kbcl-sub' }, [String(linked.length) + ' ' + kt('agent(s) relié(s)', 'linked agent(s)'),
                 locked ? (st.cost !== null ? ' · ' + cents(st.cost) + kt(' la minute', ' per minute') : '') : ' · ≈ ' + cents(st.cost) + kt(' la minute', ' per minute'),
                 ' · ' + nOk + '/' + d.channels.length + kt(' canaux prêts', ' channels ready')].join(''))
