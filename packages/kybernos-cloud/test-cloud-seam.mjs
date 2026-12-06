@@ -57,6 +57,17 @@ try {
   r = await cloudSeamCall('/v1/remote/denied', { method: 'GET' })
   check('a refusal of the server is passed on as it is', r.status === 403 && r.body.error === 'remote_not_in_plan')
 
+  // The speech-agent session of the "full agent" call mode (kybernos-call): one path, POST only.
+  const callMark = seen.length
+  r = await cloudSeamCall('/v1/calls/agent-sessions', { method: 'POST', body: { language: 'fr', purpose: 'test' } })
+  check('the agent-session route is reachable with POST, the token added here', r.status === 201 && seen.length === callMark + 1 && seen[callMark].method === 'POST' && seen[callMark].url === '/v1/calls/agent-sessions' && seen[callMark].auth === 'Bearer ' + TOKEN && seen[callMark].body.language === 'fr')
+  check('its answer never carries the token', JSON.stringify(r).includes(TOKEN) === false)
+  for (const [label, path, method] of [['GET on it', '/v1/calls/agent-sessions', 'GET'], ['DELETE on it', '/v1/calls/agent-sessions', 'DELETE'], ['a sub-path', '/v1/calls/agent-sessions/x', 'POST'], ['another call route', '/v1/calls/other', 'POST'], ['a query', '/v1/calls/agent-sessions?a=1', 'POST']]) {
+    const x = await cloudSeamCall(path, { method })
+    check('refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
+  }
+  check('none of those refused calls reached the server', seen.length === callMark + 1)
+
   const before = seen.length
   const refusals = [
     ['another prefix', '/v1/me'],

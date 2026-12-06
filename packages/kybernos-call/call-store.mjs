@@ -8,7 +8,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { availableIds, checkProviderConfig } from './providers.mjs'
+import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig } from './providers.mjs'
 
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   maxMinutes: 60,        // and never stay longer than this
   defaultVoice: null,    // { engine, voice, lang } on the app's voice engine, for a call without a member; null = the app's default
   cloneUpload: false,    // allow sending a recording to the clone provider (it leaves the machine): off until the user says so
-  use: Object.freeze({ listen: 'groq', face: 'liveavatar' }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice)
+  use: Object.freeze({ listen: 'groq', face: 'liveavatar', agent: DEFAULT_AGENT_MODE }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice); `agent` is the way a call is made: 'stages' (the chain) or 'cartesia' (one agent), providers.mjs AGENT_MODES
   providers: Object.freeze({}) // each provider's own settings (a model, …), see providers.mjs
 })
 
@@ -92,9 +92,10 @@ export function createStore (deps = {}) {
         if (v === null || typeof v !== 'object' || Array.isArray(v)) { refused.use = 'an object like { listen, face }'; continue }
         const use = {}
         for (const [slot, id] of Object.entries(v)) {
-          if (slot !== 'listen' && slot !== 'face') { refused['use.' + slot] = 'a slot with a choice (listen, face)'; continue }
-          if (typeof id === 'string' && availableIds(slot).includes(id)) use[slot] = id
-          else refused['use.' + slot] = 'one of: ' + availableIds(slot).join(', ')
+          if (slot !== 'listen' && slot !== 'face' && slot !== 'agent') { refused['use.' + slot] = 'a slot with a choice (listen, face, agent)'; continue }
+          const choices = slot === 'agent' ? AGENT_MODE_IDS : availableIds(slot)
+          if (typeof id === 'string' && choices.includes(id)) use[slot] = id
+          else refused['use.' + slot] = 'one of: ' + choices.join(', ')
         }
         kept.use = use
       } else if (k === 'providers') {

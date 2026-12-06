@@ -127,6 +127,23 @@ export const PROVIDERS = Object.freeze([
       secret('LIVEKIT_API_SECRET', 'Secret API', 'API secret')] }
 ])
 
+/**
+ * The two ways a call can be made (the setting `use.agent`). Not a slot of the chain above: a call is EITHER that chain (Listen, Think, Speak,
+ * Face over a Line, the "by stages" mode, the default) OR one agent that listens, thinks and speaks by itself and is reached directly by
+ * the page ("full agent"). The agent mode has no key to paste: Kybernos's own server holds the Cartesia key and hands the page a short session
+ * (`call-agent.mjs`, docs/dev/call-agent-contract.md), so it needs the person signed in to Kybernos and nothing else. Both modes may put a face on top.
+ */
+export const AGENT_MODES = Object.freeze([
+  { id: 'stages', cost: 0, available: true, source: 'none',
+    name: t('Par étages', 'By stages'), price: t('Selon les fournisseurs choisis', 'Depends on the providers chosen'),
+    note: t('Ton assistant de session répond, avec ses outils : un fournisseur écoute, un autre parle, un autre dessine le visage.', 'Your session’s assistant answers, with its tools: one provider listens, another speaks, another draws the face.') },
+  { id: 'cartesia', cost: 6, available: true, source: 'server',
+    name: t('Agent complet (Cartesia)', 'Full agent (Cartesia)'), price: t('Environ 0,06 $ la minute, compté par Kybernos', 'About $0.06 per minute, counted by Kybernos'),
+    note: t('Un agent écoute, réfléchit et parle tout seul, comme au téléphone : même voix, même consignes, mêmes outils. Il faut être connecté à Kybernos ; aucune clé à coller.', 'One agent listens, thinks and speaks by itself, like on the phone: same voice, same instructions, same tools. You need to be signed in to Kybernos; no key to paste.') }
+])
+export const AGENT_MODE_IDS = Object.freeze(AGENT_MODES.map((m) => m.id))
+export const DEFAULT_AGENT_MODE = 'stages'
+
 /** Is every secret (and every required value) of a provider set? `keys` is what the store reports: { NAME: { set } }. */
 export const isConfigured = (provider, keys) => provider.fields
   .filter((f) => f.kind === 'secret' || f.required === true)

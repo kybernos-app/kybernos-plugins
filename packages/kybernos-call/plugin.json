@@ -33,6 +33,7 @@
     "ui.slot:shell.overlay",
     "host.routes:/kybernos-call:write",
     "fs.write:dsh-home",
+    "net:*.cartesia.ai",
     "net:*.livekit.cloud",
     "net:api.elevenlabs.io",
     "net:api.groq.com",

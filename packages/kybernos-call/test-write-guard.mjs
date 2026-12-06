@@ -53,6 +53,7 @@ const admin = {
 const call = {
   status: async () => ({ ok: true, secrets: 'posee' }),
   mint: count('token', { ok: true, room: 'r' }),
+  agentSession: count('agent-session', { ok: true }),
   agentStart: count('agent', { ok: true }), agentStop: count('agent', { ok: true }), agentState: count('agent', { ok: true }),
   utterance: count('utterance', { ok: true }),
   workerAccepts: (req) => tokens.accepts(req),
@@ -83,6 +84,7 @@ const WORKER = 'worker' // the signed session, or the worker's one-run secret
 const FAMILY = [
   [ROUTES.token, 'POST', PAGE, { sessionId: 'session-aaaaaaaa' }],
   [ROUTES.agent, 'POST', PAGE, { action: 'start' }],
+  [ROUTES.agentSession, 'POST', PAGE, { language: 'fr' }],
   [ROUTES.utterance, 'POST', WORKER, { sessionId: 'session-aaaaaaaa', text: 'hello' }],
   [ROUTES.speech, 'GET', WORKER, null, '?room=room-speak&after=0&wait=0'],
   [ROUTES.health, 'POST', PAGE, {}],

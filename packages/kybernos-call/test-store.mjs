@@ -50,6 +50,20 @@ try {
   assert.equal((await store.writeSettings({ maxMinutes: 4 })).ok, false)
   ok('the bounds are inclusive and whole numbers only')
 
+  // How a call is made: by stages unless the person picked the full agent.
+  assert.equal((await store.readSettings()).use.agent, 'stages')
+  r = await store.writeSettings({ use: { agent: 'cartesia' } })
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.settings.use, { listen: 'groq', face: 'liveavatar', agent: 'cartesia' })
+  assert.equal((await store.readSettings()).use.agent, 'cartesia')
+  for (const patch of [{ use: { agent: 'openai' } }, { use: { agent: 7 } }, { use: { agent: null } }]) assert.equal((await store.writeSettings(patch)).ok, false, JSON.stringify(patch))
+  assert.equal((await store.readSettings()).use.agent, 'cartesia')
+  put('kybernos/kybernos-call/settings.json', JSON.stringify({ use: { agent: 'something-else', listen: 'groq' } }))
+  assert.equal((await store.readSettings()).use.agent, 'stages')
+  r = await store.writeSettings({ use: { agent: 'stages' } })
+  assert.equal(r.settings.use.agent, 'stages')
+  ok('the call mode is by stages unless the full agent is chosen; only the two known modes are kept, and a hand-edited unknown one falls back to by stages')
+
   put('kybernos/kybernos-call/settings.json', JSON.stringify({ language: 'fr', mode: 'rubbish', silenceMinutes: -3, cloneUpload: 1, extra: true }))
   assert.deepEqual(await store.readSettings(), Object.assign({}, DEFAULT_SETTINGS, { language: 'fr' }))
   put('kybernos/kybernos-call/settings.json', 'not json at all')

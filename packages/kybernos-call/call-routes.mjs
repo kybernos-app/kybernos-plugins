@@ -52,6 +52,7 @@ export const ROUTES = {
   status: '/kybernos-call/status',
   token: '/kybernos-call/token',
   agent: '/kybernos-call/agent',
+  agentSession: '/kybernos-call/agent-session',
   utterance: '/kybernos-call/utterance',
   speech: '/kybernos-call/speech',
   settings: '/kybernos-call/settings',
@@ -150,6 +151,20 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     const out = await call.mint(body)
     return sendJson(res, (out.ok === true ? 200 : 503), out)
   }, 'token')
+
+  // The "full agent" mode: the page asks for ONE session of the speech agent, which the Kybernos server hands to the signed-in person (call-agent.mjs). The key never comes here;
+  // the session is short and is only given to the person's own page (it is what a call costs).
+  reg(ROUTES.agentSession, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    let body = null
+    try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    try {
+      const out = await call.agentSession(body)
+      return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : 503), out)
+    } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
+  }, 'agent-session')
 
   // The call agent: started by the host, never by the client blindly. It starts and stops a process, so it is the page's alone (the worker never calls it).
   reg(ROUTES.agent, async (req, res) => {

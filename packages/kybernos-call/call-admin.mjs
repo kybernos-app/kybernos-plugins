@@ -4,7 +4,7 @@
 // Rule of the file: a secret is never returned, and a recording never leaves the machine unless the user switched
 // that on in the settings AND set the provider's key.
 
-import { PRESETS, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
+import { AGENT_MODES, PRESETS, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
 
 const ID_RE = /^[A-Za-z0-9._-]{1,64}$/
 const ROOT_RE = /^[A-Za-z0-9._:~@/+-]{1,200}$/
@@ -28,6 +28,8 @@ export function createAdmin ({ store, services, call, health = null, installer =
       settings,
       keys,
       slots: SLOTS,
+      // The two ways a call is made. The agent mode is ready when the person is signed in to Kybernos (its key is the server's, not theirs).
+      agentModes: AGENT_MODES.map((m) => Object.assign({}, m, { ready: m.source === 'none' || (typeof call.agentSignedIn === 'function' && call.agentSignedIn() === true) })),
       providers,
       presets: PRESETS.map((p) => ({ id: p.id, available: p.available, name: p.name, desc: p.desc, active: presetIsActive(p, settings) })),
       clones: Object.entries(clones).map(([id, c]) => ({ id, name: c.name, provider: c.provider, createdAt: c.createdAt }))

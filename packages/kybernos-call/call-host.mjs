@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dshHomeSync } from './dsh-home.mjs'
 import { resolveCallAvatar } from './anam-avatar.mjs'
+import { createAgentSessions } from './call-agent.mjs'
 import { configOf, providerById } from './providers.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
@@ -87,6 +88,7 @@ export function callMetadata (asked, { sessionBrain = false } = {}) {
  *   store      → call-store.mjs (the settings, the clones); without it a call uses the built-in defaults
  *   workerToken → worker-token.mjs (the one-run secret the worker presents to the host); without it the host makes its own
  *   faceUsable(id) → whether a face provider is offered (the catalogue, providers.mjs)
+ *   cloud()    → the kybernos-cloud seam (call-agent.mjs: the "full agent" mode asks the server for its session through it); agentSessions → a stand-in for call-agent.mjs
  */
 export function createCall (deps = {}) {
   const env = deps.env ?? process.env
@@ -98,6 +100,7 @@ export function createCall (deps = {}) {
   const feed = deps.feed ?? null
   const store = deps.store ?? null
   const faceUsable = deps.faceUsable ?? ((id) => providerById(id)?.available === true)
+  const agentSessions = deps.agentSessions ?? createAgentSessions({ cloud: deps.cloud, store })
   // The worker's one-run secret (worker-token.mjs): given to a worker at its start, valid until that run ends. `workerPid` is the run it belongs to.
   const workerToken = deps.workerToken ?? createWorkerToken()
   let workerPid = null
@@ -164,6 +167,11 @@ export function createCall (deps = {}) {
     const wantsFace = settings === null || settings.use.face === 'liveavatar'
     return {
       ok: true,
+      // How a call is made now: 'stages' (the chain; needs the secrets below) or 'cartesia' (one agent, asked of the Kybernos server; needs the sign-in only).
+      callMode: settings === null ? 'stages' : settings.use.agent,
+      agentSignedIn: agentSessions.signedIn(),
+      defaultMode: settings === null ? 'voice' : settings.mode,
+      limits: settings === null ? null : { silenceMs: settings.silenceMinutes * 60000, maxMs: settings.maxMinutes * 60000 },
       secrets: (secrets === null ? 'absente' : 'posee'),
       url: (secrets === null ? null : String(secrets.LIVEKIT_URL)),
       provider: (!wantsFace || secrets === null || typeof secrets.LIVEAVATAR_API_KEY !== 'string' || secrets.LIVEAVATAR_API_KEY.length === 0) ? 'none' : 'liveavatar',
@@ -207,6 +215,8 @@ export function createCall (deps = {}) {
   const dispatch = async (secrets, room, metadata) => {
     const admin = accessToken(secrets, { room: room, identity: 'kybernos-host', ttlSeconds: 600, admin: true })
     const r = await twirp(secrets, 'livekit.AgentDispatchService', 'CreateDispatch', { room: room, agent_name: AGENT_NAME, metadata: JSON.stringify(metadata ?? {}) }, admin.token)
+    // A line that does not answer at all is its own case (the page says "the line is down"), not the technical "HTTP 0".
+    if (r.status === 0) return { ok: false, error: 'unreachable', detail: r.text }
     if (r.status === 200) return { ok: true }
     const code = (r.payload !== null && typeof r.payload.code === 'string') ? r.payload.code : ('HTTP ' + String(r.status))
     return { ok: false, error: code, detail: (r.payload !== null && typeof r.payload.msg === 'string') ? String(r.payload.msg).slice(0, 160) : r.text }
@@ -489,5 +499,5 @@ export function createCall (deps = {}) {
   // `workerAccepts(req)`: is this request the worker of the current run? `dropWorker()`: forget its secret (the plugin stops; the worker, which outlives it, is replaced at the next call).
   const workerAccepts = (req) => workerToken.accepts(req)
   const dropWorker = () => { workerToken.revoke(); workerPid = null }
-  return { readSecrets, accessToken, status, mint, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
+  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentSignedIn: agentSessions.signedIn, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
 }

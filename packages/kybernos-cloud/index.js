@@ -6688,6 +6688,7 @@ const mountWebRoutes = (ctx, webServer) => {
 //   · /v1/remote/…                                                        the phone link (GET, POST, DELETE)
 //   · /v1/workspaces/<the ACTIVE workspace>/team-space                    POST (publish onto a computer) and DELETE (give the space back, `?space=<id>` to name it)
 //   · /v1/workspaces/<the ACTIVE workspace>/team-space/hosts              GET (the person's computers)
+//   · /v1/calls/agent-sessions                                            POST only (kybernos-call, "full agent" mode: one short speech-agent session; docs/dev/call-agent-contract.md)
 // A path naming any other workspace is refused (`workspace_refused`): the active one is what the person chose, so a bundle cannot reach into another team. `workspace()` answers
 // the id of that active workspace (an id, not a secret; null when signed out) so a caller can build the path.
 const SEAM_PREFIXES = ['/v1/remote/']
@@ -6696,16 +6697,18 @@ const SEAM_PATH = /^\/v1\/remote\/[A-Za-z0-9_\-/]{0,200}$/u
 const TEAM_SPACE_PATH = /^\/v1\/workspaces\/([A-Za-z0-9_-]{1,64})\/team-space(\/hosts)?(\?space=[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$/u
 /** Which methods the team-space routes take: the computers are read with GET, a space is made with POST (no query) and given back with DELETE (query allowed). */
 const teamSpaceMethodOk = (m, method) => (m[2] !== undefined ? method === 'GET' && m[3] === undefined : (method === 'POST' && m[3] === undefined) || method === 'DELETE')
+const CALL_SESSION_PATH = '/v1/calls/agent-sessions'
 const cloudSeamCall = async (path, options) => {
   const p = typeof path === 'string' ? path : ''
+  const callSession = p === CALL_SESSION_PATH
   const remote = SEAM_PREFIXES.some((prefix) => p.startsWith(prefix)) === true && SEAM_PATH.test(p) === true && p.includes('//') !== true && p.includes('..') !== true
-  const team = remote ? null : TEAM_SPACE_PATH.exec(p)
-  if (remote !== true && team === null) return { status: 0, body: null, error: 'path_refused' }
+  const team = (remote || callSession) ? null : TEAM_SPACE_PATH.exec(p)
+  if (remote !== true && callSession !== true && team === null) return { status: 0, body: null, error: 'path_refused' }
   // The phone link pairs the account's phone with the DSH that asks: a team's own DSH has none.
   if (remote && pinnedSpace() !== '') return { status: 0, body: null, error: 'personal_only' }
   const o = options !== null && typeof options === 'object' ? options : {}
   const method = typeof o.method === 'string' ? o.method.toUpperCase() : 'GET'
-  if ((remote ? SEAM_METHODS.includes(method) : teamSpaceMethodOk(team, method)) !== true) return { status: 0, body: null, error: 'method_refused' }
+  if ((callSession ? method === 'POST' : remote ? SEAM_METHODS.includes(method) : teamSpaceMethodOk(team, method)) !== true) return { status: 0, body: null, error: 'method_refused' }
   let body = null
   if (o.body !== undefined && o.body !== null) {
     if (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > 8192) return { status: 0, body: null, error: 'body_refused' }

@@ -32,6 +32,14 @@ reach this bundle through one seam.
   what is missing, each with a "Set up" button that leads to that provider's page. The face is optional: without one a video call is
   a voice call, and the line says so.
 
+## Two ways to call: by stages, or with a full agent
+
+Settings › Calls › Overview › Options › **Call mode**. **By stages** (the default, everything above) is the chain: LiveKit, a listening worker, the session's own model, the app's voice engine, an optional LiveAvatar face. **Full agent** is the other way: ONE speech agent (Cartesia) listens, thinks and speaks by itself, like on the phone line. The page talks to it directly over a websocket (`client.js`: microphone as 16 kHz PCM through an AudioWorklet, the agent's voice played as it arrives, a barge-in clears the queue). It needs no LiveKit, no worker and no Groq key, and no key at all: the host asks the **Kybernos server** for a short session `{ url, token }` through the `kybernos.cloud` seam (`call-agent.mjs`; `POST /v1/calls/agent-sessions`), so the person must be signed in, and the speech service's key never reaches the app or the page. The contract, the refusals and the socket are in [`docs/dev/call-agent-contract.md`](../../docs/dev/call-agent-contract.md). The server route does not exist yet (the app side is tested against stand-ins), so the mode only works once a server offers it; until then picking it says « This Kybernos server does not offer the full agent yet ».
+
+A **face** for that mode is a hook, not a feature yet: a stage registered with `window.__KB_CALL__.registerFaceStage({ id, start })` is started when the agent answers on a video call and is handed every chunk of the agent's voice; without one the call is voice only and says so.
+
+The microphone is now asked for **first**, in both ways, before a room, a worker or a session is asked for: a blocked, missing or busy one is a sentence in the panel (« The microphone is blocked. Allow it in the browser… ») with « Try again ». A LiveKit line that does not answer is « The LiveKit line is not answering… », not « HTTP 0 ».
+
 ## The audio models you already have
 
 The Models page lists models. The core (`@local/kybernos`) reads that list and sorts the audio ones by what their names say (`audio-models.mjs`:
@@ -128,6 +136,7 @@ needs nothing: it is the one chosen on its card. A voice made from a recording n
 | `status` | GET | what is true of the chain (secrets set or not, face provider); never a secret |
 | `token` | POST | same origin **and the signed session cookie** (it wakes the worker and spends LiveKit; L3-03); `{ sessionId, kyberId, roleId, name, mode?, language?, voice? }` |
 | `agent` | POST | same origin **and the signed session cookie** (it starts and stops a process); `{ action: 'start' \| 'stop' \| 'status' }` |
+| `agent-session` | POST | same origin **and the signed session cookie** (it is what a full-agent call costs); `{ language?, name?, purpose? }` → `{ ok, url, token, version, voiceId?, introduction?, maxSeconds?, … }` or `{ ok: false, code, error }`; 401 when signed out of Kybernos, 503 for any other refusal |
 | `utterance` | POST | same origin **and either the worker's one-run secret or the signed session cookie** (the host runs a real turn with the machine's own cookie, so the caller must prove who it is: L3-03); `{ sessionId, text, mode: 'queue' \| 'steer' }` |
 | `speech` | GET | same origin **and either the worker's one-run secret or the signed session cookie** (it is the session's own text); `?room=&after=&wait=` a long poll; `known: false` once the room is released |
 | `settings` | GET, POST | GET: the settings, which secrets are set, the clones, the five slots, the provider catalogue with each provider's state and settings, the presets. POST (same origin **and the signed session cookie**): `{ patch }`, all or nothing |
@@ -175,7 +184,7 @@ Arabic only); `legacy` forces the old local `say` voice only. A hand-started wor
 
 ## Outbound
 
-LiveKit (the room URL), and from the worker: Groq (listening, and the small model when there is no session), LiveAvatar (the face),
+In the full-agent mode: the Kybernos server (one `POST /v1/calls/agent-sessions` per call, through `kybernos-cloud`) and, from the page, the speech agent's own socket (`wss://*.cartesia.ai`); nothing else, and no LiveKit. In the by-stages mode: LiveKit (the room URL), and from the worker: Groq (listening, and the small model when there is no session), LiveAvatar (the face),
 ElevenLabs (only for a cloned voice). From the host: ElevenLabs (only to clone or delete a voice, and only if the user allowed it), and
 Groq / ElevenLabs / LiveKit when the user clicks a Test button. The voice itself goes through the app's own engine on this machine
 (`127.0.0.1`), which sends the text to Microsoft only if the engine chosen is Edge. Nothing at all happens until a call starts or a
@@ -217,7 +226,7 @@ button is clicked.
 `node packages/kybernos-call/test-*.mjs`: `test-host` (the token, the dispatch, the settings a call uses), `test-store` (settings, secrets,
 clones on disk), `test-admin` (the settings page's host side, the clone provider, against fake servers), `test-routes`, `test-speech-feed`,
 `test_call_stt.py` (listening through the host), `test-providers` (the catalogue, what the settings keep of it, the presets, LiveAvatar, the health check), `test-engine` (the one-click install, with a fake shell),
-`test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
+`test-agent` (the full-agent session asked of a fake Kybernos server through a stand-in of the cloud seam, and a real websocket to a fake agent), `test-client-agent` (the page's full-agent call, the microphone refusals, the face hook), `test-client` (the panel and its indicators and sounds, the header buttons, the way to Settings › Calls, the clone flow, in a fake browser), `test-call-brief`, `test-dsh-home`, `test-agent-process` (a real child
 process, Unix only), `test-anam-avatar` (the Anam adapter against a fake API, and which face a call may get), `test-agent-meta` (the worker's Python
 tests through `python3`: `call_meta`, `call_voice`, `call_stt`, `call_face`, and the LiveKit-facing worker whose tests
 are skipped without the worker's venv; run `<venv>/bin/python agent/test_call_agent.py` to run them). None needs DSH, a browser or the

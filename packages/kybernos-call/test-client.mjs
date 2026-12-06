@@ -349,6 +349,46 @@ console.log('kybernos-call: what goes wrong is said, never invented over')
   ok('a room that cannot be joined is reported with the SDK\'s message')
   void origCreate
 
+  {
+    // LiveKit down: the host could not even ask it to send the assistant (« unreachable »). The room cannot be joined either: one sentence that says the line is down, with « Try again » (no « HTTP 0 »).
+    const d = makeEnv()
+    const dt = d.run().__test
+    d.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { running: true, dispatched: false, dispatchError: 'unreachable' } })
+    d.doc.head.appendChild = (el) => { setImmediate(() => { d.win.LivekitClient = fakeSdk(d.rooms); d.win.LivekitClient.Room = class extends d.win.LivekitClient.Room { constructor (o) { super(o); this.failConnect = true } }; el.onload() }) }
+    await dt.open({ sessionId: 'session-aaaaaaaa', name: 'A' })
+    assert.equal(dt.getState().phase, 'error')
+    assert.match(dt.getState().note, /The LiveKit line is not answering: the assistant could not be called\. Check your connection and the LiveKit address/)
+    assert.doesNotMatch(dt.getState().note, /HTTP 0|boom|could not join/)
+    assert.equal(dt.getState().retry, true)
+    ok('LiveKit down: « The LiveKit line is not answering… » with « Try again », not « HTTP 0 » or the SDK\'s word')
+
+    const u = makeEnv()
+    const plugin = u.run()
+    let Panel = null
+    plugin.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') Panel = c; return {} } }, effect: (fn) => fn() })
+    u.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { running: true, dispatched: false, dispatchError: 'HTTP 0' } })
+    await plugin.__test.open({ sessionId: 'session-aaaaaaaa', name: 'A' })
+    const drawn = JSON.stringify(Panel())
+    assert.ok(drawn.includes('The LiveKit line is not answering') && !drawn.includes('HTTP 0') && !drawn.includes('agent not dispatched'))
+    u.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r2', agent: { running: true, dispatched: false, dispatchError: 'unauthenticated' } })
+    await plugin.__test.open({ sessionId: 'session-aaaaaaaa', name: 'A' })
+    assert.ok(JSON.stringify(Panel()).includes('the assistant could not be called: unauthenticated'))
+    ok('the panel words an unreachable line (and an older host\'s « HTTP 0 ») as a sentence; any other refusal is « the assistant could not be called: <why> »')
+  }
+  {
+    // The microphone refused at the last moment (after the room was joined): the room is left and the person gets the sentence.
+    const m = makeEnv()
+    const mt = m.run().__test
+    m.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { running: true, dispatched: true } })
+    m.doc.head.appendChild = (el) => { setImmediate(() => { m.win.LivekitClient = fakeSdk(m.rooms); m.win.LivekitClient.Room = class extends m.win.LivekitClient.Room { constructor (o) { super(o); this.localParticipant.setMicrophoneEnabled = async () => { throw Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }) } } }; el.onload() }) }
+    await mt.open({ sessionId: 'session-aaaaaaaa', name: 'A' })
+    assert.equal(mt.getState().phase, 'error')
+    assert.match(mt.getState().note, /microphone is blocked\. Allow it in the browser/)
+    assert.equal(mt.getState().retry, true)
+    assert.equal(m.rooms[0].disconnected, true, 'the room is left')
+    ok('a microphone refused after the room was joined: the room is left and the panel says « The microphone is blocked… » (not « error »)')
+  }
+
   const f = makeEnv()
   const ft = f.run().__test
   f.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { running: true, dispatched: false, dispatchError: 'unauthenticated' } })

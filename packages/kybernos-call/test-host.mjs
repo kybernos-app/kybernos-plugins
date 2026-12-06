@@ -37,7 +37,7 @@ try {
 
   let call = base()
   assert.equal(await call.readSecrets(), null)
-  assert.deepEqual(await call.status(), { ok: true, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
+  assert.deepEqual(await call.status(), { ok: true, callMode: 'stages', agentSignedIn: false, defaultMode: 'voice', limits: null, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
   ok('no secrets file → "absente", no URL, no provider')
 
   put('kybernos/livekit.env', 'LIVEKIT_URL=wss://lk.example.test\nLIVEKIT_API_KEY=APIkey\nLIVEKIT_API_SECRET=short\n')
@@ -193,6 +193,28 @@ try {
   assert.equal(m6.agent.dispatchError, 'unauthenticated')
   assert.equal(m6.agent.dispatchDetail, 'bad key')
   ok('a refused dispatch does not refuse the call: agent.dispatched is false and says why')
+
+  const unreachable = async () => { throw new Error('fetch failed') }
+  const m7 = await base({ execFile: fakeExec, spawn: fakeSpawn, fetch: unreachable }).mint({ room: 'room-down' })
+  assert.equal(m7.ok, true)
+  assert.equal(m7.agent.dispatched, false)
+  assert.equal(m7.agent.dispatchError, 'unreachable', 'a line that does not answer is its own case, not "HTTP 0"')
+  ok('a LiveKit line that does not answer at all says « unreachable » (the page words it), not the technical HTTP 0')
+
+  {
+    const withStore = base({ execFile: fakeExec, spawn: fakeSpawn, fetch: fakeFetch, store: createStore({ dshHome: async () => home, env: {} }), cloud: () => ({ workspace: () => 'ws_1', call: async () => ({ status: 0 }) }) })
+    const s0 = await withStore.status()
+    assert.equal(s0.callMode, 'stages')
+    assert.equal(s0.agentSignedIn, true)
+    assert.equal(s0.defaultMode, 'voice')
+    assert.deepEqual(s0.limits, { silenceMs: 300000, maxMs: 3600000 })
+    await createStore({ dshHome: async () => home, env: {} }).writeSettings({ use: { agent: 'cartesia' } })
+    assert.equal((await withStore.status()).callMode, 'cartesia')
+    assert.equal(base({ cloud: () => null }).agentSignedIn(), false)
+    assert.equal(typeof withStore.agentSession, 'function')
+    await createStore({ dshHome: async () => home, env: {} }).writeSettings({ use: { agent: 'stages' } })
+    ok('the status says how a call is made now (by stages unless the full agent is chosen), whether the person is signed in to Kybernos, the default mode and the limits; no secret')
+  }
 
   console.log('kybernos-call: one brain (the session\'s replies)')
   {

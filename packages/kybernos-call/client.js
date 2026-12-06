@@ -203,6 +203,26 @@ window.__ModuleLoader__.load({
       }
 
       const messageOf = (e) => String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e)
+      // ── the microphone, and the lines that say what is wrong with it ──
+      const stopStream = (stream) => { try { if (stream !== null && stream !== undefined) stream.getTracks().forEach((t) => t.stop()) } catch (e) { /* already stopped */ } }
+      const micFailure = (e) => {
+        const name = (e !== null && e !== undefined && typeof e.name === 'string') ? e.name : ''
+        const text = messageOf(e)
+        if (name === 'micUnavailable') return kt('Le micro n’est pas disponible sur cette page (adresse non sécurisée). Ouvre Kybernos en local ou en https.', 'The microphone is not available on this page (insecure address). Open Kybernos locally or over https.')
+        if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError' || /permission|not allowed|denied/i.test(text)) return kt('Le micro est refusé. Autorise-le dans le navigateur (le cadenas à gauche de l’adresse), puis réessaie.', 'The microphone is blocked. Allow it in the browser (the padlock left of the address), then try again.')
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError' || /not found|no device|requested device/i.test(text)) return kt('Aucun micro trouvé. Branche un micro ou un casque, puis réessaie.', 'No microphone found. Plug in a microphone or a headset, then try again.')
+        if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return kt('Le micro est utilisé par une autre application. Ferme-la, puis réessaie.', 'The microphone is being used by another app. Close it, then try again.')
+        return kt('Le micro ne marche pas : ', 'The microphone does not work: ') + text
+      }
+      /** The microphone, before anything that costs. `{ ok: true, stream }` (stream null where there is no browser API to ask: a test), or `{ ok: false, note }`. */
+      const acquireMic = async () => {
+        if (typeof navigator === 'undefined' || navigator === null) return { ok: true, stream: null }
+        if (navigator.mediaDevices === undefined || navigator.mediaDevices === null || typeof navigator.mediaDevices.getUserMedia !== 'function') return { ok: false, note: micFailure({ name: 'micUnavailable', message: '' }) }
+        try { return { ok: true, stream: await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }) } } catch (e) { return { ok: false, note: micFailure(e) } }
+      }
+      // The line (LiveKit) that does not answer: the host says `unreachable` when it could not even ask it to send the assistant ('HTTP 0' is the word of an older host).
+      const isLineDown = (code) => code === 'unreachable' || code === 'HTTP 0'
+      const lineDownNote = () => kt('La ligne LiveKit ne répond pas : l’assistant n’a pas pu être appelé. Vérifie ta connexion et l’adresse LiveKit (Réglages › Appels › Fournisseurs › Ligne), puis réessaie.', 'The LiveKit line is not answering: the assistant could not be called. Check your connection and the LiveKit address (Settings › Calls › Providers › Line), then try again.')
       // When the host half does not answer, there are two different things to say. A 404 means the routes are not mounted (DSH was
       // not restarted after an update): « relaunch DSH once » is right, and only then. Anything else (a refused connection while DSH
       // restarts, a 500, a page that is not JSON, ok:false) is a service that cannot be reached right now: try again.
@@ -277,11 +297,25 @@ window.__ModuleLoader__.load({
           return
         }
         const status = got.body
-        if (status.secrets !== 'posee') {
+        const viaAgent = status.callMode === 'cartesia'
+        // The "full agent" way needs no LiveKit and no listening key: the Kybernos server gives the session (see openAgent). The stages way needs its secrets.
+        if (!viaAgent && status.secrets !== 'posee') {
           // Nothing to call with yet: say so, with a button to the one page where everything is set up (Settings › Calls).
           patch({ phase: 'error', fix: true, note: kt('les appels ne sont pas encore prêts : il manque des clés', 'calls are not ready yet: some keys are missing') })
           return
         }
+        // The microphone is asked for FIRST, before anything that costs (a room, a woken worker, a speech session): a missing or blocked one is said in a sentence, with « Try again ».
+        patch({ note: kt('accès au micro…', 'asking for the microphone…') })
+        const got2 = await acquireMic()
+        if (got2.ok !== true) {
+          patch({ phase: 'error', retry: true, note: got2.note })
+          return
+        }
+        if (viaAgent) {
+          await openAgent(o, status, got2.stream)
+          return
+        }
+        stopStream(got2.stream) // the room asks for its own
         // A recording given to the member is spoken in its own voice only if the host could give it a clone
         // (and the user allowed it): otherwise the call goes on with the default voice, and says so.
         let voice = (o.voice !== null && typeof o.voice === 'object') ? o.voice : null
@@ -375,7 +409,13 @@ window.__ModuleLoader__.load({
           room.on(lib.RoomEvent.ParticipantDisconnected, () => patch({ note: kt('l’agent a quitté la salle', 'the agent left the room') }))
           room.on(lib.RoomEvent.Disconnected, () => { if (state !== null && state.phase === 'live') cue('end'); patch({ phase: 'ended', note: kt('appel terminé', 'call ended') }) })
           await room.connect(token.url, token.token)
-          const mic = await room.localParticipant.setMicrophoneEnabled(true)
+          let mic = null
+          try { mic = await room.localParticipant.setMicrophoneEnabled(true) } catch (e) {
+            // The microphone was refused or vanished after the check: the room is left, and the person is told in a sentence (not the SDK's word).
+            try { await room.disconnect() } catch (e2) { /* already gone */ }
+            patch({ phase: 'error', retry: true, note: micFailure(e) })
+            return
+          }
           live = { room: room, mic: mic, meter: null }
           // The user sees that the microphone hears them (the first thing to know when nothing answers).
           try {
@@ -404,7 +444,11 @@ window.__ModuleLoader__.load({
                 : kt('personne n’écoute encore de l’autre côté', 'nobody is listening on the other side yet')) + voiceNote
           })
         } catch (e) {
-          patch({ phase: 'error', note: kt('impossible de rejoindre la salle — ', 'could not join the room — ') + messageOf(e) })
+          // A line that does not answer is said as such (the host noted it when it tried to wake the assistant), not as the SDK's technical word.
+          const lineDown = agent !== null && agent.dispatched === false && isLineDown(agent.dispatchError)
+          patch(lineDown
+            ? { phase: 'error', retry: true, note: lineDownNote() }
+            : { phase: 'error', note: kt('impossible de rejoindre la salle — ', 'could not join the room — ') + messageOf(e) })
         }
       }
 
@@ -418,6 +462,227 @@ window.__ModuleLoader__.load({
       const switchMic = async (id) => {
         if (live === null || typeof id !== 'string' || id === '') return
         try { await live.room.switchActiveDevice('audioinput', id); patch({ micId: id }) } catch (e) { patch({ note: kt('impossible de changer de micro — ', 'could not switch microphone — ') + messageOf(e) }) }
+      }
+
+
+      // ── the "full agent" call: one agent listens, thinks and speaks; the page talks to it directly ──
+      // The host asked the Kybernos server for a short session ({ url, token }); the key of the speech service never gets here. The page sends the
+      // microphone as 16 kHz PCM and plays what comes back as soon as it comes. A face, when a stage is registered (seam.registerFaceStage), is
+      // handed every chunk of the agent's voice; it is optional, and a call without one is a voice call.
+      const AGENT_ACK_MS = 12000
+      const faceStages = new Map()
+      const registerFaceStage = (stage) => {
+        if (stage === null || typeof stage !== 'object' || typeof stage.id !== 'string' || stage.id === '' || typeof stage.start !== 'function') return () => {}
+        faceStages.set(stage.id, stage)
+        return () => { if (faceStages.get(stage.id) === stage) faceStages.delete(stage.id) }
+      }
+      const AGENT_TAP = 'class Tap extends AudioWorkletProcessor {\n'
+        + '  constructor () { super(); this.out = new Int16Array(640); this.n = 0; this.pos = 0; this.acc = 0; this.cnt = 0 }\n'
+        + '  process (inputs) {\n'
+        + '    const ch = inputs[0] && inputs[0][0]\n'
+        + '    if (!ch) return true\n'
+        + '    const ratio = sampleRate / 16000\n'
+        + '    for (let i = 0; i < ch.length; i++) {\n'
+        + '      this.acc += ch[i]; this.cnt++; this.pos += 1\n'
+        + '      if (this.pos >= ratio) {\n'
+        + '        this.pos -= ratio\n'
+        + '        const v = Math.max(-1, Math.min(1, this.acc / this.cnt)); this.acc = 0; this.cnt = 0\n'
+        + '        this.out[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff\n'
+        + '        if (this.n === this.out.length) { this.port.postMessage(this.out.slice().buffer); this.n = 0 }\n'
+        + '      }\n'
+        + '    }\n'
+        + '    return true\n'
+        + '  }\n'
+        + '}\n'
+        + 'registerProcessor("kbcl-tap", Tap)'
+      const b64encode = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t) }
+      const b64decode = (text) => { const bin = atob(text); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i); return out }
+      // Why the session could not be had, in the person's language; `fix` sends to Settings, `retry` offers « Try again ».
+      const agentRefusal = (r) => {
+        const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
+        const say = (fr, en, flags) => Object.assign({ note: kt(fr, en) }, flags)
+        if (code === 'not-signed-in') return say('Connecte-toi à Kybernos pour appeler avec l’agent complet, ou choisis « Par étages » dans Réglages › Appels.', 'Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Calls.', { fix: true })
+        if (code === 'no-cloud') return say('Le module Kybernos Cloud ne tourne pas : l’agent complet en a besoin pour se connecter.', 'The Kybernos Cloud plugin is not running: the full agent needs it to sign in.', { fix: true })
+        if (code === 'cloud-too-old') return say('Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet.', 'Update Kybernos: this version cannot ask for the full agent yet.', { fix: true })
+        if (code === 'server-unreachable') return say('Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie.', 'The Kybernos server is not answering. Check your internet connection, then try again.', { retry: true })
+        if (code === 'no-budget') return say('Le budget d’appels de ton compte est épuisé.', 'The call budget of your account is used up.', {})
+        if (code === 'not-in-plan') return say('Ton offre ne comprend pas l’agent complet.', 'Your plan does not include the full agent.', {})
+        if (code === 'server-too-old') return say('Ce serveur Kybernos ne propose pas encore l’agent complet.', 'This Kybernos server does not offer the full agent yet.', { fix: true })
+        if (code === 'too-many') return say('Trop d’appels aujourd’hui : réessaie plus tard.', 'Too many calls today: try again later.', {})
+        if (code === 'not-configured') return say('Le service d’appel n’est pas encore réglé sur le serveur Kybernos.', 'The call service is not set up on the Kybernos server yet.', {})
+        return { note: (r !== null && r !== undefined && typeof r.error === 'string' && r.error !== '') ? r.error : kt('pas de session d’appel', 'no call session'), retry: code === 'server-error' || code === 'bad-session' }
+      }
+
+      const openAgent = async (o, status, stream) => {
+        const video = o.mode === 'video' || (o.mode !== 'voice' && status.defaultMode === 'video')
+        patch({ note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
+        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call' })
+        if (got === null || got.ok !== true) {
+          stopStream(stream)
+          const down = got !== null && got !== undefined && got.down !== undefined
+          const why = down ? { note: got.error, retry: got.down !== 'absent' } : agentRefusal(got)
+          patch(Object.assign({ phase: 'error' }, why))
+          return
+        }
+        const Ctx = window.AudioContext || window.webkitAudioContext
+        const Sock = window.WebSocket
+        if (typeof Ctx !== 'function' || typeof Sock !== 'function') {
+          stopStream(stream)
+          patch({ phase: 'error', note: kt('ce navigateur ne sait pas faire un appel vocal', 'this browser cannot make a voice call') })
+          return
+        }
+        patch({ note: kt('connexion à l’agent…', 'connecting to the agent…') })
+        let ctx = null
+        let ws = null
+        const timers = []
+        const playing = new Set()
+        let nextAt = 0
+        let streamId = 'kb-' + Math.random().toString(36).slice(2, 12)
+        let acked = false
+        let ended = false
+        let faceRun = null // { onAudio, onClear, close } once the face stage is ready
+        let meter = null
+        const teardown = async () => {
+          ended = true
+          for (const t of timers) { try { clearInterval(t); clearTimeout(t) } catch (e) { /* gone */ } }
+          try { if (ws !== null && (ws.readyState === 0 || ws.readyState === 1)) ws.close(1000, 'session completed') } catch (e) { /* closed */ }
+          playing.forEach((src) => { try { src.stop() } catch (e) { /* done */ } })
+          playing.clear()
+          if (faceRun !== null) { try { await faceRun.close() } catch (e) { /* the face is gone */ } faceRun = null }
+          if (meter !== null) { try { meter.cleanup() } catch (e) { /* closed */ } meter = null }
+          stopStream(stream)
+          try { if (ctx !== null) await ctx.close() } catch (e) { /* closed */ }
+        }
+        const fail = async (note, extra) => {
+          if (ended) return
+          await teardown()
+          if (live !== null && live.agentCall === true) live = null
+          patch(Object.assign({ phase: 'error', note: note }, extra ?? {}))
+        }
+        try {
+          try { ctx = new Ctx({ sampleRate: 16000 }) } catch (e) { ctx = new Ctx() }
+          try { if (ctx.state === 'suspended') await ctx.resume() } catch (e) { /* the click that started the call already unlocks it */ }
+          const src = ctx.createMediaStreamSource(stream)
+          // The worklet makes the 16 kHz PCM the agent wants, whatever rate the browser gave the context.
+          await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([AGENT_TAP], { type: 'text/javascript' })))
+          const tap = new AudioWorkletNode(ctx, 'kbcl-tap')
+          tap.port.onmessage = (ev) => {
+            try { if (acked && ws !== null && ws.readyState === 1) ws.send(JSON.stringify({ event: 'media_input', stream_id: streamId, media: { payload: b64encode(new Uint8Array(ev.data)) } })) } catch (e) { /* the call is ending */ }
+          }
+          src.connect(tap)
+          // What the microphone hears, for the bar of the panel.
+          try {
+            const analyser = ctx.createAnalyser()
+            analyser.fftSize = 512
+            src.connect(analyser)
+            const data = new Uint8Array(analyser.fftSize)
+            const timer = setInterval(() => {
+              try {
+                analyser.getByteTimeDomainData(data)
+                let sum = 0
+                for (let i = 0; i < data.length; i += 1) { const v = (data[i] - 128) / 128; sum += v * v }
+                if (meterEl !== null && meterEl.style) meterEl.style.transform = 'scaleX(' + Math.min(1, Math.max(0.02, Math.sqrt(sum / data.length) * 4)).toFixed(3) + ')'
+              } catch (e) { /* the element is gone */ }
+            }, 90)
+            timers.push(timer)
+            meter = { cleanup: () => { try { analyser.disconnect() } catch (e) { /* closed */ } } }
+          } catch (e) { /* no meter: the call goes on */ }
+          const url = got.url + '?cartesia_version=' + encodeURIComponent(got.version || '2026-08-14') + '&access_token=' + encodeURIComponent(got.token)
+          ws = new Sock(url)
+          live = {
+            agentCall: true, meter: null, room: { disconnect: teardown, localParticipant: { setMicrophoneEnabled: (on) => { try { stream.getAudioTracks().forEach((t) => { t.enabled = on === true }) } catch (e) { /* no tracks */ } return Promise.resolve() } } },
+            mic: { stop: async () => {} }
+          }
+          // The speaking state follows what is still queued to play.
+          let speaking = false
+          timers.push(setInterval(() => {
+            try {
+              const now = ctx.currentTime
+              const is = nextAt > now + 0.02
+              if (is !== speaking) { speaking = is; patch({ agentState: is ? 'speaking' : 'listening' }) }
+            } catch (e) { /* closed */ }
+          }, 150))
+          if (typeof got.maxSeconds === 'number') {
+            const cap = Math.min(got.maxSeconds, typeof status.limits === 'object' && status.limits !== null && typeof status.limits.maxMs === 'number' ? Math.round(status.limits.maxMs / 1000) : got.maxSeconds)
+            timers.push(setTimeout(() => { if (!ended) hangUp(kt('durée maximale de l’appel atteinte', 'the call reached its maximum length')) }, cap * 1000))
+          } else if (status.limits !== null && typeof status.limits === 'object' && typeof status.limits.maxMs === 'number') {
+            timers.push(setTimeout(() => { if (!ended) hangUp(kt('durée maximale de l’appel atteinte', 'the call reached its maximum length')) }, status.limits.maxMs))
+          }
+          const ackTimer = setTimeout(() => { if (!acked) fail(kt('l’agent ne répond pas — réessaie dans un instant', 'the agent is not answering — try again in a moment'), { retry: true }) }, AGENT_ACK_MS)
+          timers.push(ackTimer)
+          ws.onopen = () => {
+            try {
+              const start = { event: 'start', stream_id: streamId, config: { input_format: 'pcm_16000', output_audio_delivery: 'speaking_pace' } }
+              if (typeof got.voiceId === 'string') start.config.voice_id = got.voiceId
+              if (typeof got.introduction === 'string') start.agent = { introduction: got.introduction }
+              ws.send(JSON.stringify(start))
+            } catch (e) { fail(kt('connexion à l’agent impossible', 'could not talk to the agent'), { retry: true }) }
+          }
+          ws.onmessage = (ev) => {
+            let m = null
+            try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : '') } catch (e) { return }
+            if (m === null || typeof m !== 'object') return
+            if (m.event === 'ack') {
+              if (typeof m.stream_id === 'string' && m.stream_id !== '') streamId = m.stream_id
+              if (acked) return
+              acked = true
+              try { clearTimeout(ackTimer) } catch (e) { /* gone */ }
+              patch({ phase: 'live', startedAt: Date.now(), joined: true, agentState: 'listening', note: (typeof o.voiceNote === 'string' ? o.voiceNote : '') })
+              cue('connected')
+              startFace()
+            } else if (m.event === 'media_output' && m.media !== null && typeof m.media === 'object' && typeof m.media.payload === 'string') {
+              try {
+                const bytes = b64decode(m.media.payload)
+                const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2))
+                if (pcm.length === 0) return
+                const buf = ctx.createBuffer(1, pcm.length, 16000)
+                const ch = buf.getChannelData(0)
+                for (let i = 0; i < pcm.length; i += 1) ch[i] = pcm[i] / 32768
+                const node = ctx.createBufferSource()
+                node.buffer = buf
+                node.connect(ctx.destination)
+                const at = Math.max(nextAt, ctx.currentTime + 0.05)
+                node.start(at)
+                nextAt = at + buf.duration
+                playing.add(node)
+                node.onended = () => { playing.delete(node) }
+                if (faceRun !== null) { try { faceRun.onAudio(pcm, { at: at, seconds: buf.duration }) } catch (e) { /* a face that fails does not stop the voice */ } }
+              } catch (e) { /* a broken chunk is skipped */ }
+            } else if (m.event === 'clear') {
+              // The person spoke over the agent: what was queued is dropped (and the face is told).
+              playing.forEach((n) => { try { n.stop() } catch (e) { /* done */ } })
+              playing.clear()
+              nextAt = 0
+              if (faceRun !== null) { try { faceRun.onClear() } catch (e) { /* the face is gone */ } }
+            } else if (m.event === 'error' || m.type === 'error') {
+              fail(kt('l’agent a signalé une erreur', 'the agent reported an error') + (typeof m.message === 'string' && m.message !== '' ? ' — ' + m.message.slice(0, 120) : ''), { retry: true })
+            }
+          }
+          ws.onerror = () => { if (!acked) fail(kt('impossible de joindre l’agent — vérifie ta connexion, puis réessaie', 'could not reach the agent — check your connection, then try again'), { retry: true }) }
+          ws.onclose = () => {
+            if (ended) return
+            if (!acked) { fail(kt('l’agent a refusé la connexion — réessaie dans un instant', 'the agent refused the connection — try again in a moment'), { retry: true }); return }
+            hangUp(kt('appel terminé', 'call ended'))
+          }
+        } catch (e) {
+          await fail(kt('impossible de démarrer l’appel — ', 'could not start the call — ') + messageOf(e), { retry: true })
+          return
+        }
+        // The face, when a stage is registered: started once the agent answered, in the background; until it is ready the call is voice only.
+        function startFace () {
+          if (!video) return
+          const stage = faceStages.values().next().value
+          if (stage === undefined) { patch({ mode: 'voice', note: kt('Le visage n’est pas encore disponible : appel en voix seule.', 'The face is not available yet: voice only call.') }); return }
+          patch({ note: kt('le visage démarre… (la voix marche déjà)', 'the face is starting… (the voice already works)') })
+          Promise.resolve().then(() => stage.start({ sampleRate: 16000, container: audioHost, language: typeof o.language === 'string' ? o.language : '', name: String(o.name ?? '') }))
+            .then((run) => {
+              if (ended || run === null || typeof run !== 'object' || typeof run.onAudio !== 'function') { try { if (run && typeof run.close === 'function') run.close() } catch (e) { /* gone */ } return }
+              faceRun = { onAudio: run.onAudio, onClear: typeof run.onClear === 'function' ? run.onClear : () => {}, close: typeof run.close === 'function' ? run.close : () => {} }
+              try { if (run.element && audioHost !== null && typeof audioHost.appendChild === 'function') audioHost.appendChild(run.element) } catch (e) { /* no place for it */ }
+              patch({ note: '' })
+            })
+            .catch(() => { patch({ mode: 'voice', note: kt('Le visage n’a pas pu démarrer : appel en voix seule.', 'The face could not start: voice only call.') }) })
+        }
       }
 
       // ── the panel ──
@@ -473,7 +738,7 @@ window.__ModuleLoader__.load({
         const note = (s.agent !== null && s.agent !== undefined && s.agent.running === false && typeof s.agent.error === 'string')
           ? (kt('agent non démarré : ', 'worker not started: ') + s.agent.error)
           : ((s.agent !== null && s.agent !== undefined && s.agent.dispatched === false && s.agent.dispatchError !== undefined)
-            ? ('agent not dispatched: ' + String(s.agent.dispatchError))
+            ? (isLineDown(s.agent.dispatchError) ? lineDownNote() : (kt('l’assistant n’a pas pu être appelé : ', 'the assistant could not be called: ') + String(s.agent.dispatchError)))
             : ((isLive && s.joined !== true && s.agent !== null && s.agent !== undefined && s.agent.dispatched === true && seconds(s) >= 15)
               ? kt('personne n’a rejoint l’appel : le worker est peut-être saturé ou arrêté. Raccroche et rappelle ; sinon voir kybernos/logs/appel-agent.log', 'nobody joined the call: the worker may be busy or stopped. Hang up and call again; if it repeats, see kybernos/logs/appel-agent.log')
               : ((typeof s.note === 'string') ? s.note : '')))
@@ -995,6 +1260,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const used = {}
         let cents = 0
         for (const sl of d.slots) { const p = providerOf(d, usedProvider(d, sl.id)); used[sl.id] = p; if (p) cents += p.cost || 0 }
+        // The way a call is made: the chain of the slots below ("by stages", the default), or one agent that does it all ("full agent"): then the estimate is the agent's.
+        const agentSel = (d.agentModes || []).find((m) => m.id === s.use.agent) || null
+        const agentMode = agentSel !== null && agentSel.id === 'cartesia'
+        if (agentMode) cents = agentSel.cost || 0
         const audio = (c.models || []).filter((g) => g.models.length > 0)
         const kindLabel = (k) => (k === 'listen' ? kt('écoute', 'listening') : k === 'speak' ? kt('voix', 'voice') : kt('temps réel', 'realtime'))
         const modelKey = (g, m) => g.provider + ':' + m.id
@@ -1035,8 +1304,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('button', { key: 'h', type: 'button', className: 'kbcl-btn', 'data-act': 'goto-health', onClick: props.onHealth }, kt('Tout vérifier', 'Check everything'))])]
             .concat(noFace ? [h('div', { key: 'v', className: 'kbcl-sub' }, kt('Pour les appels vidéo, il manque encore un visage : ', 'For video calls, a face is still missing: ')), fixRow({ sl: d.slots.find((x) => x.id === 'face'), p: faceP })] : [])
           : [h('div', { key: 'r', className: 'kbcl-row' }, [Chip('warn', kt('Pas encore prêt', 'Not ready yet')), h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Il manque une clé ou un réglage :', 'A key or a setting is missing:'))])].concat(lacking.map(fixRow)))
+        const readyAgent = agentMode ? h('div', { key: 'ready', className: 'kbcl-slot', 'data-kb': 'kybernos-call-ready', 'data-ready': agentSel.ready === true ? 'true' : 'false', 'data-call-mode': 'cartesia' }, [h('div', { key: 'r', className: 'kbcl-row' }, [
+          agentSel.ready === true ? Chip('ok', kt('Prêt à appeler · agent complet', 'Ready to call · full agent')) : Chip('warn', kt('Pas encore prêt', 'Not ready yet')),
+          h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, agentSel.ready === true ? kt('Clique sur le téléphone en haut à droite d’une session. Les maillons ci-dessous ne servent qu’en mode « Par étages ».', 'Click the phone at the top right of a session. The slots below are only used in “By stages” mode.') : kt('Connecte-toi à Kybernos : l’agent complet n’a aucune clé à coller, le serveur la garde.', 'Sign in to Kybernos: the full agent has no key to paste, the server keeps it.'))])]) : null
         return [
-          ready,
+          agentMode ? readyAgent : ready,
           audio.length > 0 ? h('div', { key: 'found', className: 'kbcl-found', 'data-kb': 'kybernos-call-found-models' }, [
             h('div', { key: 't', style: { fontWeight: 600 } }, kt('Trouvé dans tes Modèles : ', 'Found in your Models: ') + audio.map((g) => g.provider).join(', ')),
             h('div', { key: 'd', className: 'kbcl-sub' }, kt('Déjà payé par ton offre, sans nouvelle clé. Les modèles de voix et d’écoute s’utilisent dans Fournisseurs ; les modèles temps réel sont détectés, pas encore utilisés dans les appels.', 'Already paid by your plan, no new key. Voice and listening models are used in Providers; realtime models are detected, not used in calls yet.')),
@@ -1065,6 +1337,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           ]),
           h('section', { key: 'opt', className: 'kbcl-block' }, [
             h('h3', { key: 'h' }, kt('Options', 'Options')),
+            (d.agentModes || []).length > 0 ? h('div', { key: 'mode', className: 'kbcl-row' }, [
+              h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-mode' }, kt('Mode d’appel', 'Call mode')),
+              h('select', { key: 's', id: 'kbcl-mode', 'data-field': 'callMode', className: 'kbcl-in', value: s.use.agent || 'stages', disabled: c.busy, onChange: (e) => c.save({ use: { agent: e.target.value } }) }, d.agentModes.map((m) => h('option', { key: m.id, value: m.id }, tx(m.name)))),
+              agentSel !== null ? h('span', { key: 'n', className: 'kbcl-sub kbcl-grow', 'data-kb': 'kybernos-call-mode-note' }, tx(agentSel.note)) : null
+            ]) : null,
             h('div', { key: 'lang', className: 'kbcl-row' }, [
               h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-lang' }, kt('Langue de l’appel', 'Call language')),
               h('select', { key: 's', id: 'kbcl-lang', 'data-field': 'language', className: 'kbcl-in', value: s.language, disabled: c.busy, onChange: (e) => c.save({ language: e.target.value }) }, [h('option', { key: 'auto', value: 'auto' }, kt('Automatique : suit ce que tu dis', 'Automatic: follows what you say'))].concat(LANGUAGES.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))
@@ -1232,12 +1509,14 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 
       // ── the seam ──
       // `openSettings`: Settings › Calls, for a surface that offers a call and has to say where it is set up.
-      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null) }
+      // `registerFaceStage({ id, start({ sampleRate, container, language, name }) → Promise<{ onAudio(pcm16, { at, seconds }), onClear(), close(), element? }> })`: a face for the
+      // "full agent" call. It is handed every chunk of the agent's voice (16 kHz, 16-bit mono PCM) and draws into `element`; it returns a function that withdraws it.
+      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null), registerFaceStage: registerFaceStage }
 
       return {
         name: 'kybernos-call',
         inject: ['slots'],
-        __test: { kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP },
+        __test: { kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Overview: Overview },
         apply (ctx) {
           try {
             const slots = ctx.slots
