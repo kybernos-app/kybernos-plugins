@@ -22392,8 +22392,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 h('div', { className: 'kb6-cardrow' }, h('span', { className: 'kb6-ico' }, kbBone(20, 20)), h('div', { className: 'kb6-cname' }, kbBone(i % 2 === 0 ? '60%' : '45%', 12)), kbBone(40, 16, 'pill')),
                 h('div', { className: 'kb6-prev' }, kbBone('90%', 8), kbBone('70%', 8), kbBone('80%', 8)))))])))
       }
-      return withPopup(h('div', { className: 'kbg-root' },
+      // Creations in two columns (2026-12-07): the types as a vertical list on the left (drawing, name, count, check: several combine),
+      // the description, the quick actions and the creations, in a denser grid, on the right. Under 720 px the list goes back above.
+      return withPopup(h('div', { className: 'kbg-root kb-crea' },
         headRow,
+        h('div', { className: 'kb-crea-split' },
         (() => {
           // Rangée de tuiles, maquette « sélection multi-types » (29/09) : chaque
           // tuile bascule son type, les filtres SE COMBINENT ; « Tous » ramène
@@ -22445,10 +22448,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 // Famille toujours visible à compteur 0 ; types fins masqués
                 // quand aucun fichier ne les porte, sauf s'ils sont réactivés
                 // par le panneau Personnaliser.
-                tilesShown.map(tuile))),
-            introNodes.desc,
-            introNodes.qa)
+                tilesShown.map(tuile))))
         })(),
+        h('div', { className: 'kb-crea-main' },
+        introNodes.desc,
+        introNodes.qa,
         (note !== null ? h('div', { className: 'kb8-sub', style: { padding: '4px 2px' } }, note) : null),
         // The selected sources (Dashboards, Apps): the way into the plugin's own page, then one card (or row) per item. Always there, even with no item, so the page stays reachable.
         (srcOn.length > 0 ? h('div', { className: 'kb-srcblock', 'data-kb': 'src-block' },
@@ -22490,7 +22494,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         (shown.length === 0 && srcShown.length === 0 ? h('div', { className: 'kbg-empty', 'data-kb': 'art-empty' }, kbt(kbArtNarrowed(q, tbArts[0].fav, selTypes, tbArts[0].period) ? 'deliverables.nomatch' : 'deliverables.empty')) : null),
         (reste > 0 ? h('button', { type: 'button', className: 'kb6-more', 'data-kb': 'art-more', title: kbt('deliverables.more').replace('{n}', String(reste)), onClick: () => setReveal(reveal + KB_ART_STEP) },
           kbt('deliverables.more').replace('{n}', String(reste)),
-          h('span', { className: 'kb6-morechev', 'aria-hidden': 'true' }, '⌄')) : null),
+          h('span', { className: 'kb6-morechev', 'aria-hidden': 'true' }, '⌄')) : null))),
         (artShare !== null ? h(KbShareDialog, { item: artShare, onClose: () => setArtShare(null) }) : null),
         (artPublish !== null ? h(KbPublishDialog, { item: artPublish, onClose: () => setArtPublish(null) }) : null)))
     }
@@ -39343,6 +39347,31 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-typesellink{background:none;border:none;padding:2px 0;font-size:12px;font-weight:600;color:var(--dsw-alias-brand-primary,#5686fe);cursor:pointer}
 .kb-typesellink:hover{text-decoration:underline}
 .kb-typerow-host{position:relative}
+/* Creations, two columns (2026-12-07): the types are a vertical list on the left, the creations a denser grid on the right. */
+.kb-crea-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.kb-crea-main{min-width:0;display:flex;flex-direction:column;gap:8px}
+.kb-crea-split>.kb-typerow-wrap{position:sticky;top:8px;padding:0}
+.kb-crea-split .kb-typehint{flex-direction:column;align-items:stretch;gap:6px;padding:0 0 6px}
+.kb-crea-split .kb-typehint [data-kb="type-hint-text"]{display:none}
+.kb-crea-split .kb-typehint-end{margin:0;justify-content:space-between;gap:6px}
+.kb-crea-split .kb-typerow{display:flex;flex-direction:column;gap:2px;padding:0}
+.kb-crea-split .kb-type{position:relative;flex-direction:row;align-items:center;gap:8px;padding:4px 6px;border-radius:10px;box-shadow:none;background:transparent}
+.kb-crea-split .kb-type:hover{transform:none;box-shadow:none;background:var(--dsw-alias-interactive-bg-hover)}
+.kb-crea-split .kb-type-sel,.kb-crea-split .kb-type-sel:hover{box-shadow:none;background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+.kb-crea-split .kb-type .kb-type-view{width:30px;height:24px;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.kb-crea-split .kb-type .kb-type-view svg{width:26px;height:18px}
+.kb-crea-split .kb-type:hover .kb-type-view svg,.kb-crea-split .kb-type-sel .kb-type-view svg{transform:none}
+.kb-crea-split .kb-type-line{flex:1;flex-wrap:nowrap;padding:0;min-width:0}
+.kb-crea-split .kb-type-lab{font-size:12.5px;font-weight:500}
+.kb-crea-split .kb-type-check{position:static;order:3;width:14px;height:14px}
+.kb-crea .kb6-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.kb-crea .kb6-prev{height:64px}
+@media (max-width:720px){
+.kb-crea-split{grid-template-columns:minmax(0,1fr)}
+.kb-crea-split>.kb-typerow-wrap{position:static}
+.kb-crea-split .kb-typerow{flex-direction:row;overflow-x:auto}
+.kb-crea-split .kb-type{flex:0 0 auto}
+}
 .kb-typepanel{position:absolute;z-index:70;top:calc(100% + 4px);inset-inline-end:0;width:min(430px,100%);max-height:min(64vh,540px);overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 24px 60px rgba(0,0,0,0.35);display:flex;flex-direction:column;box-sizing:border-box}
 .kb-typepanel-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:4px}
 .kb-typepanel-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
