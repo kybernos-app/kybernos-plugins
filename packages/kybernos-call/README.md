@@ -137,6 +137,7 @@ needs nothing: it is the one chosen on its card. A voice made from a recording n
 | `token` | POST | same origin **and the signed session cookie** (it wakes the worker and spends LiveKit; L3-03); `{ sessionId, kyberId, roleId, name, mode?, language?, voice? }` |
 | `agent` | POST | same origin **and the signed session cookie** (it starts and stops a process); `{ action: 'start' \| 'stop' \| 'status' }` |
 | `agent-session` | POST | same origin **and the signed session cookie** (it is what a full-agent call costs); `{ language?, name?, purpose? }` → `{ ok, url, token, version, voiceId?, introduction?, maxSeconds?, … }` or `{ ok: false, code, error }`; 401 when signed out of Kybernos, 503 for any other refusal |
+| `agent-end` | POST | same origin **and the signed session cookie**; `{ callId }` (a UUID: the `call_id` of the session) → `{ ok, ended }` or `{ ok: false, code, error }` (400 for an id that is not one, 401 signed out, 503 otherwise). The page sends it at **every** end of a full-agent call (hang-up, error, the cap, a new call, the page closing: a `keepalive` request, else a beacon), once per session; the server then stops the bill of the session and of the face on it at the duration it measured, and bills the longest if it is never told. A session this host opened and never closed is also ended before the next one is asked for |
 | `face-session` | POST | same origin **and the signed session cookie** (a card that runs is billed); `{ purpose? }` → `{ ok, url, token, quality, model, maxSeconds?, … }` or `{ ok: false, code, error }` (401 signed out, 503 otherwise); the quality is the settings', never the request's |
 | `face-wake` | POST | same origin **and the signed session cookie**; wakes the face's card, at most once a minute per quality |
 | `utterance` | POST | same origin **and either the worker's one-run secret or the signed session cookie** (the host runs a real turn with the machine's own cookie, so the caller must prove who it is: L3-03); `{ sessionId, text, mode: 'queue' \| 'steer' }` |
@@ -186,7 +187,7 @@ Arabic only); `legacy` forces the old local `say` voice only. A hand-started wor
 
 ## Outbound
 
-In the full-agent mode: the Kybernos server (one `POST /v1/calls/agent-sessions` per call, through `kybernos-cloud`) and, from the page, the speech agent's own socket (`wss://*.cartesia.ai`); nothing else, and no LiveKit. In the by-stages mode: LiveKit (the room URL), and from the worker: Groq (listening, and the small model when there is no session), LiveAvatar (the face),
+In the full-agent mode: the Kybernos server (one `POST /v1/calls/agent-sessions` per call and one `POST /v1/calls/end` when it is over, through `kybernos-cloud`) and, from the page, the speech agent's own socket (`wss://*.cartesia.ai`); nothing else, and no LiveKit. In the by-stages mode: LiveKit (the room URL), and from the worker: Groq (listening, and the small model when there is no session), LiveAvatar (the face),
 ElevenLabs (only for a cloned voice). From the host: ElevenLabs (only to clone or delete a voice, and only if the user allowed it), and
 Groq / ElevenLabs / LiveKit when the user clicks a Test button. The voice itself goes through the app's own engine on this machine
 (`127.0.0.1`), which sends the text to Microsoft only if the engine chosen is Edge. Nothing at all happens until a call starts or a

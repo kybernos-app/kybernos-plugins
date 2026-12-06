@@ -21,7 +21,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const domError = (name, message = name) => Object.assign(new Error(message), { name })
 
-const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true } = {}) => {
+const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true, noKeepalive = false } = {}) => {
+  const listeners = {}
+  const beacons = []
   const requests = []
   const responses = []
   const scripts = []
@@ -49,7 +51,9 @@ const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true } = {}) => {
   class FakeNode { constructor (ctx, name) { this.name = name; this.port = {} } connect () {} }
   const win = {
     __KB_LANG_RESOLVE__: () => lang, __ModuleLoader__: { load: (def) => { loaded.push(def) } }, LivekitClient: null,
-    AudioContext: FakeCtx, WebSocket: FakeWS
+    AudioContext: FakeCtx, WebSocket: FakeWS,
+    addEventListener: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn) },
+    removeEventListener: (name, fn) => { listeners[name] = (listeners[name] || []).filter((f) => f !== fn) }
   }
   const doc = {
     documentElement: { lang }, body: {},
@@ -58,12 +62,13 @@ const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true } = {}) => {
   }
   const fetchFake = async (url, init) => {
     requests.push({ url, init })
+    if (noKeepalive && init && init.keepalive === true) throw new TypeError('keepalive is not supported')
     const next = responses.shift()
     if (next instanceof Error) throw next
     return { status: 200, json: async () => next }
   }
   const React = { createElement: (type, props, children) => ({ type, props: props || {}, children }), useReducer: () => [0, () => {}], useEffect: () => {}, useState: (i) => [i, () => {}], useRef: () => ({ current: null }) }
-  const nav = mediaDevices ? { mediaDevices: { getUserMedia: getUserMedia ?? (async () => stream) } } : {}
+  const nav = mediaDevices ? { mediaDevices: { getUserMedia: getUserMedia ?? (async () => stream) }, sendBeacon: (url, blob) => { beacons.push({ url, body: blob.parts.join('') }); return true } } : { sendBeacon: (url, blob) => { beacons.push({ url, body: blob.parts.join('') }); return true } }
   const ctx = vm.createContext({
     window: win, document: doc, navigator: nav, fetch: fetchFake, console, setInterval, clearInterval, setTimeout, clearTimeout, setImmediate, Date, Promise, String, Number, Math, JSON, Object, Array, Set, Error,
     Uint8Array, Int16Array, Float32Array, Blob: class { constructor (parts) { this.parts = parts } }, URL: { createObjectURL: () => 'blob:tap' }, AudioWorkletNode: class extends FakeNode { constructor (c, n) { super(c, n); lastNode.current = this } },
@@ -74,7 +79,8 @@ const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true } = {}) => {
     vm.runInContext(source, ctx)
     return loaded[0].factory((name) => { if (name === 'react') return React; throw new Error('no ' + name) })
   }
-  return { win, requests, responses, scripts, sockets, contexts, stream, run, lastNode, React }
+  const fire = (name) => { for (const f of (listeners[name] || []).slice()) f({}) }
+  return { win, requests, responses, scripts, sockets, contexts, stream, run, lastNode, React, fire, beacons, listeners }
 }
 
 const STATUS = { ok: true, callMode: 'cartesia', agentSignedIn: true, secrets: 'absente', limits: { silenceMs: 300000, maxMs: 3600000 }, defaultMode: 'voice' }
@@ -131,7 +137,11 @@ console.log('kybernos-call client (full agent): the session')
     ['no-budget', {}, /call budget of your account is used up/],
     ['not-in-plan', {}, /does not include the full agent/],
     ['server-too-old', { fix: true }, /does not offer the full agent yet/],
-    ['too-many', {}, /Too many calls today/],
+    ['too-many', {}, /reached today’s number of calls\. Try again tomorrow\./],
+    ['throttled', { retry: true }, /plan limits calls for the moment\. Try again in a moment/],
+    ['call-in-progress', { retry: true }, /A call is already open on your account .* Try again in a moment\./],
+    ['agent-unavailable', { retry: true }, /voice service is not answering right now\. Nothing is billed/],
+    ['workspace-refused', {}, /not in the team chosen to pay for the call/],
     ['not-configured', {}, /not set up on the Kybernos server yet/]
   ]) {
     const e = makeEnv()
@@ -359,6 +369,165 @@ console.log('kybernos-call client (full agent): the face stage')
     assert.equal(callCtx(e).sources.length, 1)
     await plugin.__test.hangUp()
     ok('a face stage that fails to start leaves a working voice call; a malformed stage registration is ignored')
+  }
+}
+
+console.log('kybernos-call client (full agent): the server is told the call is over, once, whatever way it ends')
+{
+  const ID = '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55'
+  const ID2 = '0a4d9e61-7b2f-4f0c-8c1d-3e5b7a9c2d10'
+  const SESS = Object.assign({}, SESSION, { callId: ID })
+  const END_OK = { ok: true, ended: 1 }
+  const ends = (e) => e.requests.filter((r) => r.url.endsWith('/agent-end'))
+  const endBodies = (e) => ends(e).map((r) => plain(JSON.parse(r.init.body)))
+  const startLive = async (e, session = SESS) => {
+    const plugin = e.run()
+    const t = plugin.__test
+    plugin.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: () => ({}) }, effect: (fn) => fn() })
+    e.responses.push(STATUS, session)
+    await t.open(OPEN)
+    const ws = e.sockets[0]
+    ws.open(); ws.say({ event: 'ack', stream_id: 'S-1' })
+    return { t, ws }
+  }
+
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e)
+    assert.deepEqual(ends(e), [], 'nothing is sent while the call goes on')
+    e.responses.push(END_OK)
+    await t.hangUp()
+    assert.deepEqual(endBodies(e), [{ callId: ID }], 'hang-up tells the server, with the id of the session')
+    assert.equal(ends(e)[0].url, '/kybernos-call/agent-end')
+    e.fire('pagehide')
+    await t.hangUp()
+    assert.equal(ends(e).length, 1, 'once: a later hang-up or a page close sends nothing more')
+    ok('hanging up tells the server the call is over, with the session\'s id, and only once')
+  }
+
+  for (const [what, act, expect] of [
+    ['the agent hangs up (the socket closes after ack)', (ws) => { ws.close(1006, '') }, /call ended/],
+    ['the agent reports an error', (ws) => { ws.say({ event: 'error', message: 'quota' }) }, /agent reported an error/]
+  ]) {
+    const e = makeEnv()
+    const { t, ws } = await startLive(e)
+    e.responses.push(END_OK)
+    act(ws)
+    await wait(20)
+    assert.equal(endBodies(e).length, 1, what)
+    assert.deepEqual(endBodies(e)[0], { callId: ID }, what)
+    assert.match(t.getState().note, expect, what)
+    await t.hangUp()
+    assert.equal(ends(e).length, 1, what + ': not twice')
+  }
+  {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, SESS, END_OK)
+    await t.open(OPEN)
+    e.sockets[0].onerror({})
+    await wait(20)
+    assert.deepEqual(endBodies(e), [{ callId: ID }], 'a socket that never opened: the session was granted, so it is ended')
+  }
+  {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, SESS, END_OK)
+    e.win.AudioContext = undefined
+    await t.open(OPEN)
+    assert.match(t.getState().note, /cannot make a voice call/)
+    await wait(20)
+    assert.deepEqual(endBodies(e), [{ callId: ID }], 'a browser that cannot play audio: the session is ended at once')
+  }
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e, Object.assign({}, SESS, { maxSeconds: 1 }))
+    e.responses.push(END_OK)
+    await wait(1250)
+    assert.match(t.getState().note, /maximum length/)
+    assert.deepEqual(endBodies(e), [{ callId: ID }], 'the cap hangs up and tells the server')
+  }
+  ok('every way a call ends tells the server once: the agent hangs up, the agent reports an error, the socket never opens, the browser cannot play audio, the cap')
+
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e)
+    e.responses.push(END_OK, STATUS, Object.assign({}, SESS, { callId: ID2 }), END_OK)
+    const order = []
+    const before = e.requests.length
+    await t.open(OPEN)
+    order.push(...e.requests.slice(before).map((r) => r.url.replace('/kybernos-call', '')))
+    assert.deepEqual(order, ['/agent-end', '/status', '/agent-session'], 'a second call first ends the first (so the server sees one call at a time), then asks for its session')
+    assert.deepEqual(endBodies(e), [{ callId: ID }])
+    e.sockets[1].open(); e.sockets[1].say({ event: 'ack', stream_id: 'S-2' })
+    await t.hangUp()
+    assert.deepEqual(endBodies(e), [{ callId: ID }, { callId: ID2 }])
+    ok('starting a new call ends the one in progress first; each session is ended with its own id')
+  }
+
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e)
+    e.responses.push(END_OK)
+    e.fire('pagehide')
+    assert.equal(ends(e).length, 1, 'the page closing tells the server at once, not after a wait')
+    assert.equal(ends(e)[0].init.keepalive, true, 'with `keepalive`, so the request leaves even though the page is going away')
+    assert.deepEqual(endBodies(e), [{ callId: ID }])
+    assert.equal(e.beacons.length, 0)
+    e.fire('pagehide')
+    await t.hangUp()
+    assert.equal(ends(e).length, 1, 'once: the hang-up that follows (or a second pagehide) sends nothing')
+    ok('closing or reloading the page tells the server the call is over (a keepalive request), once')
+  }
+  {
+    const e = makeEnv({ noKeepalive: true })
+    const live = await startLive(e)
+    e.fire('pagehide')
+    await wait(5)
+    assert.equal(e.beacons.length, 1, 'a browser whose keepalive request fails: a beacon')
+    assert.equal(e.beacons[0].url, '/kybernos-call/agent-end')
+    assert.deepEqual(plain(JSON.parse(e.beacons[0].body)), { callId: ID })
+    await live.t.hangUp()
+    ok('a browser whose keepalive request fails sends the same thing as a beacon')
+  }
+  {
+    const e = makeEnv()
+    const plugin = e.run()
+    e.responses.push(STATUS, SESS, END_OK)
+    const cleanups = []
+    plugin.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: () => ({}) }, effect: (fn) => { const c = fn(); if (typeof c === 'function') cleanups.push(c) } })
+    assert.equal((e.listeners.pagehide || []).length, 1, 'the plugin listens for the page closing')
+    await plugin.__test.open(OPEN)
+    e.sockets[0].open(); e.sockets[0].say({ event: 'ack', stream_id: 'S-1' })
+    for (const c of cleanups) c()
+    assert.equal(ends(e).length, 1, 'the plugin being switched off during a call ends it')
+    assert.equal((e.listeners.pagehide || []).length, 0, 'and its listener is removed')
+    await plugin.__test.hangUp()
+    ok('the plugin listens for the page closing, and switching it off during a call ends the call too')
+  }
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e, SESSION)
+    await t.hangUp()
+    assert.deepEqual(ends(e), [], 'a server that gave no id (an older one) has nothing to be told')
+    const r = makeEnv()
+    const tr = r.run().__test
+    r.responses.push(STATUS, { ok: false, code: 'no-budget', error: 'x' })
+    await tr.open(OPEN)
+    r.fire('pagehide')
+    assert.deepEqual(ends(r), [], 'a refused session opened nothing: nothing to end')
+    ok('no session id (an older server) or no session (refused): nothing is sent')
+  }
+  {
+    const e = makeEnv()
+    const { t } = await startLive(e)
+    e.responses.push(new Error('network'), END_OK)
+    const started = Date.now()
+    await t.hangUp()
+    assert.equal(ends(e).length, 2, 'a host that did not answer is asked once more')
+    assert.ok(Date.now() - started >= 1000, 'after a pause')
+    assert.deepEqual(endBodies(e), [{ callId: ID }, { callId: ID }])
+    ok('when the host does not answer, the end is sent once more after a pause (the server treats the second as a repeat)')
   }
 }
 
