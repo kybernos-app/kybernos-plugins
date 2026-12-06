@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kybernos — the platform story</title>
+<title>Kybernos — the platform story (v2)</title>
 <style>
 :root{
   --bg:#f7f6f2; --panel:#ffffff; --panel-2:#f1efe8; --line:#d9d6cc; --line-2:#b9b6ab;
@@ -224,7 +224,7 @@ footer{max-width:1320px;margin:0 auto;padding:4px 16px 28px;font-size:12px;color
   <div class="bar">
     <div class="brand">
       <svg viewBox="-3 -1 38.5 38" role="img" aria-label="Kybernos"><g fill="#f2372a"><rect x="0" y="0" width="13" height="36"/><polygon points="21,0 31,0 13,28.3 13,12.6"/><polygon points="13,22 22,36 32.5,36 20.3,16.8 13,16.8"/></g><g fill="#fff"><circle cx="6.5" cy="7.5" r="3.3"/><circle cx="6.5" cy="18" r="3.3"/><circle cx="6.5" cy="28.5" r="3.3"/></g></svg>
-      <div><h1>Kybernos</h1><p>the platform, in one story</p></div>
+      <div><h1>Kybernos</h1><p>the platform, in one story · v2</p></div>
     </div>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
       <input id="q" type="search" placeholder="Search a brick  ( / )" aria-label="Search a brick" autocomplete="off" spellcheck="false"></label>
@@ -257,12 +257,12 @@ footer{max-width:1320px;margin:0 auto;padding:4px 16px 28px;font-size:12px;color
 'use strict';
 /*DATA:START*/
 const RAW = {
-  asof: "2026-11-23 · server origin/dev dbe3a9f2 (the server claims were read there on 2026-11-22) · plugins dev ac332215",
+  asof: "2026-12-06 · v2 · plugins dev b01815c9 · the first reading's server claims were read at server dev dbe3a9f2 (2026-11-22); what v2 adds on the server was read in the server's dev on 2026-12-06",
   serverRef: "dbe3a9f2",
 
   FRAMES: [
     {
-      id: "engine", short: "Kybernos", tone: "purple", h: 514,
+      id: "engine", short: "Kybernos", tone: "purple", h: 574,
       title: "Kybernos: AI agent platform, open source",
       sub: "An engine plus plugins. Four ways to install it.",
       role: "Kybernos is an open source AI agent platform: an engine (DSH) with plugins on top. The same engine and the same plugin set come as a desktop app, a browser tab, a server you run yourself and a phone app. Every package carries the engine and the plugins; the server is optional.",
@@ -278,7 +278,7 @@ const RAW = {
       ],
       notes: [
         { t: "Same plugin set everywhere, not yet the same version", x: 340, y: 126, anchor: "middle" },
-        { t: "They run wherever the engine runs", x: 340, y: 496, anchor: "middle" }
+        { t: "They run wherever the engine runs", x: 340, y: 556, anchor: "middle" }
       ]
     },
     {
@@ -332,7 +332,7 @@ const RAW = {
       cross: ["Nothing: the window opens the local engine, on loopback."],
       limits: ["The payload is pinned to suite v0.1.1 while 0.1.2 is published.", "The window always opens, even with a broken engine: it offers a repair."],
       where: "The Kybernos app", source: "Desktop repository: README.md and PAYLOAD_REF",
-      inside: [{ t: "The engine (DSH)" }, { t: "The suite of plugins" }, { t: "One window and one engine per team" }]
+      inside: [{ t: "The engine (DSH)" }, { t: "The suite of plugins" }, { t: "One window and one engine per team" }, { t: "Update and restart", st: "half", d: "One button in the suite page updates the plugins and restarts; the app you use can run from a promoted copy, so a change in development reaches it only when promoted. The first real click was not seen.", src: "docs/dev/stable-and-dev.md" }]
     },
     {
       id: "web", frame: "engine", group: "installs", x: 194, y: 58, w: 134, h: 48,
@@ -435,12 +435,12 @@ const RAW = {
     },
     {
       id: "voice", frame: "engine", group: "link", x: 36, y: 282, w: 192, h: 48,
-      t: "Voice", s: "calls", st: "half",
-      stNote: "One real call (voice and model) was played on 2026-10-08, not replayed since. LiveAvatar video, a real ElevenLabs clone, Windows and Linux: not proved.",
-      tip: "A voice worker joins a LiveKit room and turns what it hears into a real session turn.",
-      role: "Started by the host, a Python worker joins the LiveKit room and turns what it hears into a real session turn, then speaks the answer.",
-      cross: ["Incoming audio becomes text, then a real turn, then text, then voice."],
-      limits: ["Only one real call has been played (2026-10-08): everything else is tested, not replayed with a real microphone.", "Video stays off until a LiveAvatar key is set."],
+      t: "Voice", s: "calls and face", st: "half",
+      stNote: "By stages, one real call was played on 2026-10-08 and not replayed since. The full agent mode and the Kybernos face were built on 2026-12-06 against stand-ins: no real speech agent, face card or microphone has run them, and the plugin is not switched on in the install this page was read against.",
+      tip: "Calls from the chat, by stages or with a full speech agent per call, with an optional face: a voice call, or a video call when a face is set.",
+      role: "A call button in the chat header starts a voice call, or a video call when a face is set. Two modes. By stages, the default: a worker joins a LiveKit room, turns what it hears into a real session turn and speaks the answer, with an optional LiveAvatar face. Full agent: one hosted speech agent per call, started through the Kybernos Server, with a Kybernos face service that draws the video from a portrait.",
+      cross: ["By stages: incoming audio becomes text, then a real turn, then text, then voice.", "Full agent: one request per call to the Kybernos Server, then the page talks to the speech agent directly; no LiveKit."],
+      limits: ["Only one real call has been played (2026-10-08): everything else is tested, not replayed with a real microphone.", "The Kybernos face has never run on a real card: its service is tested with stand-ins.", "As read on 2026-12-06, an agent's call is answered by the model of the chat that is open, not by the agent's own model and instructions."],
       planned: [
         { id: "phoneNumber", t: "A phone number", d: "People could call it. It needs a provider outside (see Phone and e-mail provider)." }
       ],
@@ -456,7 +456,12 @@ const RAW = {
       planned: [
         { id: "kabyEmail", t: "Assets: phone, e-mail, Link wallet", d: "Owned by the account (or team space), used by Kaby; agents act through Kaby. Managed in /account, shown in Settings › Assets. Not built." }
       ],
-      where: "The Kaby menu · the computer strip", source: "packages/kybernos-kyber/README.md"
+      where: "The Kaby menu · the computer strip", source: "packages/kybernos-kyber/README.md",
+      inside: [
+        { t: "Kaby's sheet", st: "done", d: "The same sheet as any agent of AI Agent Teams (menu, head, frame), with an Instructions page: your own field, custom instructions and Kaby's suggestions." },
+        { t: "Connections on this computer", st: "half", d: "Your own Telegram bot and your own WhatsApp, answered by this computer, each linked to an agent, with a small dashboard, search and filters. Seen on a test install, not at scale.", src: "packages/kybernos-kyber/README.md" },
+        { t: "Documents", st: "done", d: "What Kaby files for you is kept in a tree of folders you can open (see Documents).", src: "packages/kybernos-documents/README.md" }
+      ]
     },
     {
       id: "kabyLocal", frame: "engine", group: "link", x: 452, y: 282, w: 192, h: 48,
@@ -472,13 +477,20 @@ const RAW = {
     // ── engine: plugins that do the work ──
     {
       id: "teams", frame: "engine", group: "work", x: 36, y: 366, w: 134, h: 48,
-      t: "Agent teams", s: "lead + agents", st: "half",
-      stNote: "The prompt block is built and merged. The coordination skill is not shipped by the plugin, and the behaviour with a real model is not verified.",
-      tip: "Several teams, each a lead and agents, working in one chat under a Team Lead.",
-      role: "A team is a lead and agents described in a file. Several teams can work in one chat, coordinated by a Team Lead over a flat roster with a seat cap.",
-      cross: ["The lead's brief to each agent and their answers, inside one session."],
-      limits: ["The coordination skill is not shipped by the plugin yet.", "Live behaviour with a real model is not verified."],
-      where: "A team's kyber.yml · the chat", source: "packages/kybernos-plugin/README.md"
+      t: "Agent teams", s: "roles + CRM", st: "half",
+      stNote: "Roles, workflows, the Model page, the CRM and Kaby's sheet are built and merged. The list, the team pages and the phone layout do not yet match the mock-up in every detail (checked on 2026-12-06), the spokesperson and the widget are shown as coming, and the behaviour with a real model is not verified.",
+      tip: "AI Agent Teams: roles with their own instructions, model and voice, several workflows, and a CRM of the conversations. Kaby is the default agent.",
+      role: "A team is a set of roles: a lead and agents. Each role has its own instructions, voice, calls and face, and its own model, picked in a model picker with filters by need. A team has several workflows whose steps are edited in place, and a Messaging section where the conversations of its connections are filed by agent, each with its record. Kaby is the default agent and its sheet is the same as any agent's. Several teams can still work in one chat, coordinated by a Team Lead over a flat roster with a seat cap.",
+      cross: ["The lead's brief to each agent and their answers, inside one session.", "A conversation from a connection (a messenger, a call) is filed under the agent that answered it."],
+      limits: ["The coordination skill is not shipped by the plugin yet.", "Live behaviour with a real model is not verified.", "The spokesperson (the public face of a team) and the website widget are shown as coming, with their controls off."],
+      where: "AI Agent Teams, in the menu · a team's kyber.yml · the chat", source: "packages/kybernos-plugin/README.md",
+      inside: [
+        { t: "Roles", st: "done", d: "Instructions, voice, calls and face, and a model picker per role." },
+        { t: "Workflows", st: "done", d: "Several per team; the steps are edited in a Workflow section." },
+        { t: "Messaging and CRM", st: "half", d: "The conversations of the team's connections, filed by agent, with their record; seen on a test install with no real connection." },
+        { t: "Kaby as the default agent", st: "done", d: "Set on its own sheet, which is the sheet of any agent." },
+        { t: "Spokesperson and widget", st: "todo", d: "Drawn in the mock-up, shown as coming in the app." }
+      ]
     },
     {
       id: "skills", frame: "engine", group: "work", x: 194, y: 366, w: 134, h: 48,
@@ -534,6 +546,46 @@ const RAW = {
       where: "Front desk, in the Business group of the menu", source: "packages/kybernos-front-desk/README.md · packages/front-desk",
       evidence: [
         { repo: "plugins", path: "packages/kybernos-front-desk/index.js", has: "front_desk" }
+      ]
+    },
+    {
+      id: "documents", frame: "engine", group: "work", x: 194, y: 426, w: 134, h: 48,
+      t: "Documents", s: "Kaby's files", st: "done",
+      tip: "The files Kaby filed for you, as a tree of folders: photos, PDFs and notes. Add, move, rename, search; a delete goes to a trash you can restore from.",
+      role: "The Documents page lists what Kaby filed for the person in its knowledge folder: a tree of folders on the left, the files of the open folder as a grid of previews or a list, a Favourites view and a side panel to read a file. The person can add files, create folders, move and reorder them by dragging, rename, search and delete into a trash they can restore from. Nothing is ever overwritten. Kaby files a document with a tool, and the page can send a file back to Kaby.",
+      cross: ["Files stay in Kaby's knowledge folder on this computer: a path outside it, a hidden name or a secret-looking name is refused, and every route takes the signed session."],
+      limits: ["Drag and drop was tested with simulated events, not with a real mouse.", "The tree stops at four levels and 5,000 entries.", "Search by meaning needs the Knowledge plugin, which is off by default; a switch on the page can let Kaby search inside PDF and Word files."],
+      planned: [
+        { id: "docsSemantic", t: "Search by meaning", d: "Link the folder to the Knowledge plugin, so that Kaby finds a document by what it says and not only by its name." }
+      ],
+      where: "The Documents page", source: "packages/kybernos-documents/README.md",
+      evidence: [
+        { repo: "plugins", path: "packages/kybernos-documents/README.md", has: "knowledge folder" }
+      ]
+    },
+    {
+      id: "vault", frame: "engine", group: "work", x: 352, y: 426, w: 134, h: 48,
+      t: "Vault", s: "sealed secrets", st: "half",
+      stNote: "Lots 1 to 5 of 6 are built, merged and tested: the vault, the process that holds the key, the Settings page, the browser that signs in for the assistant, and card payments approved beside the chat. The last lot and a trial with a real shop are not done. Off until switched on.",
+      tip: "Logins, keys and cards sealed on your computer and never shown to the model. The assistant signs in or pays only with your approval.",
+      role: "A local vault: logins, API keys and cards sealed on the computer that runs the engine, and never shown to the model. A separate process holds the key. A dedicated browser can sign in for the assistant, and a payment with a card is approved in a panel beside the chat.",
+      cross: ["A secret goes from the vault to the page it is for, never into the conversation.", "A payment waits for the person's approval in a panel."],
+      limits: ["It does nothing at start-up and is off until switched on.", "It is local: nothing secret goes to a cloud computer (see its planned vault)."],
+      where: "Settings › Vault", source: "packages/kybernos-vault/README.md · docs/vault.md",
+      evidence: [
+        { repo: "plugins", path: "packages/kybernos-vault/README.md", has: "local vault" }
+      ]
+    },
+    {
+      id: "themes", frame: "engine", group: "work", x: 36, y: 486, w: 134, h: 48,
+      t: "Themes", s: "twelve looks", st: "done",
+      tip: "Twelve ready-made themes, one picked in Settings: three general looks and nine trades. Customise the colours, the letters, the menu and the wallpaper.",
+      role: "One concept, a theme, as in a site builder. Settings › Theme lists twelve themes (three general looks and nine trades), Customise changes the one in use, and an editor behind it sets presets, accent, wallpaper, font, colours, contrast, the menu and the thinking animation. A gallery installs more themes.",
+      cross: ["The person's choice of theme, kept in their profile."],
+      limits: ["A trade theme keeps the standard menu names.", "The extra themes of the gallery are behind a switch that is off."],
+      where: "Settings › Theme", source: "packages/kybernos-theme/README.md",
+      evidence: [
+        { repo: "plugins", path: "packages/kybernos-theme/README.md", has: "twelve themes" }
       ]
     },
 
@@ -625,7 +677,7 @@ const RAW = {
     {
       id: "account", frame: "server", group: "user", x: 340, y: 76, w: 140, h: 60,
       t: "Account page", s: "Cloud pot, keys", st: "done",
-      tip: "What a person sees: sign-in, plan and credits, personal keys, Kaby's thread and memory, their computers.",
+      tip: "What a person sees: sign-in, plan and budgets, personal keys, Kaby's thread and memory, their computers.",
       role: "Sign-in, the plan and quota, the workspace that pays, personal API keys, Kaby's thread and memory, and the person's cloud computers.",
       cross: ["A device token, account requests, plan and quota windows.", "Every finished Kaby turn is written to your Kaby thread."],
       limits: ["The content of your local sessions does not go up by default.", "A personal key is accepted on three model routes only."],
@@ -685,7 +737,8 @@ const RAW = {
         { t: "Automations on the computer", st: "done", d: "The platform wakes it at the next scheduled time; a webhook can too.", src: "docs/dev/cloud-computer-run-on.md" },
         { t: "Connections bridge", st: "done", d: "Takes the tools the server publishes (Composio).", src: "packages/kybernos-cloud/README.md" },
         { t: "Hosted apps", st: "half", d: "Publish puts an app in the team space of the computer.", src: "docs/dev/apps-hosting-port.md" },
-        { t: "Sites, name.kaby.app", st: "half", d: "In dev; served by the platform's web host today, not by the computer.", src: "docs/dev/site-publish-contract.md" }
+        { t: "Sites, name.kaby.app", st: "half", d: "In dev; served by the platform's web host today, not by the computer.", src: "docs/dev/site-publish-contract.md" },
+        { t: "Asleep when idle, or always on", st: "done", d: "A computer is suspended with its memory when idle, or kept always on; an always-on one counts as a slot, not as hours. Read in the server's schema on 2026-12-06; the page's first reading did not have it." }
       ]
     },
 
@@ -1004,6 +1057,16 @@ const RAW = {
       nodes: ["teams", "skills", "automations", "appsBuilder", "customerAgent"], links: []
     },
     {
+      id: "agents", title: "Agents with roles, a voice and a face",
+      text: "Agent teams are now AI Agent Teams: each role has its own instructions, model, voice, calls and face, a team has several workflows, and the conversations of its connections are filed by agent in a CRM. Kaby is the default agent and has the same sheet as any other. Calls come in two modes, by stages or with a full speech agent per call, with an optional face. The spokesperson and the website widget are drawn but shown as coming, and no real face has run yet.",
+      nodes: ["teams", "kaby", "voice", "kabyLocal"], links: []
+    },
+    {
+      id: "yours", title: "What is yours: files, secrets, look",
+      text: "Documents keeps what Kaby files for you in a tree of folders you can open, move, rename and search. The vault seals logins, keys and cards on your computer, away from the model, and lets the assistant sign in or pay only with your approval. Themes give the whole app one of twelve looks, general or for a trade. All three belong to the person, run on their computer and are plugins like the others.",
+      nodes: ["documents", "vault", "themes", "kaby"], links: []
+    },
+    {
       id: "server", title: "An optional server, with two sides",
       text: "Sign in once and a Kybernos Server adds what a team needs. The admin side is what a company's IT looks at: the team console (members and roles, usage and audit trail, shared skills; company sign-in is planned) and the owner's admin page (audit and Journal, plans, the switches; a referral commission in money is planned). The user side is the account page, with the model route and the connections to apps. The server is shared (Kybernos Cloud) or white-label: a company runs its own, which has no Connections and no remote control relay.",
       nodes: ["members", "usage", "teamSkills", "sso", "observability", "plans", "switches", "commissions", "account", "models", "connections", "providers", "extApps"], links: ["account", "models", "connections"]
@@ -1030,7 +1093,7 @@ const RAW = {
     },
     {
       id: "next", title: "Where we go next",
-      text: "A dashed outline is a brick that is not fully built, and a blue dot says that its sheet lists what is planned there: a worker picker, a tool to create automations and generic triggers, WhatsApp out of beta, WhatsApp through a BSP for Kaby and for the customer agent, Slack, a new phone build, a phone number and an e-mail address, a budget per automation, a vault and local models on cloud computers, and a machine of your own that takes the server's jobs. Company sign-in (SSO, SCIM), the API door, triggers, the Kybernos model, referral commissions, the app stores and the phone and e-mail provider have no code. A local install cannot yet be reached from the server, the remote control relay is not deployed, the local door is off by default, ChatGPT is unchecked, Publish was not replayed live, and neither live payments nor the audit chain are verified in production.",
+      text: "A dashed outline is a brick that is not fully built, and a blue dot says that its sheet lists what is planned there: a worker picker, a tool to create automations and generic triggers, WhatsApp out of beta, WhatsApp through a BSP for Kaby and for the customer agent, Slack, a new phone build, a phone number and an e-mail address, a budget per automation, a vault and local models on cloud computers, search by meaning in Documents, the last lot of the vault, the spokesperson and the widget of an agent team, and a machine of your own that takes the server's jobs. Company sign-in (SSO, SCIM), the API door, triggers, the Kybernos model, referral commissions, the app stores and the phone and e-mail provider have no code. A local install cannot yet be reached from the server, the remote control relay is not deployed, the local door is off by default, ChatGPT is unchecked, Publish was not replayed live, and neither live payments nor the audit chain are verified in production.",
       nodes: "ahead", links: []
     }
   ]

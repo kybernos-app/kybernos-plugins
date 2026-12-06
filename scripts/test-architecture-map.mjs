@@ -181,7 +181,7 @@ if (RAW) {
   check('story step ids are unique', new Set(sids).size === sids.length)
   check('every step has a title and a text', STORY.every((s) => s.title && s.text && s.text.length > 40))
   check('every step points at bricks and links that exist', STORY.every((s) => (s.nodes === 'ahead' || (Array.isArray(s.nodes) && s.nodes.length > 0 && s.nodes.every((n) => byId.has(n)))) && Array.isArray(s.links) && s.links.every((l) => lids.includes(l))), STORY.filter((s) => !((s.nodes === 'ahead' || (Array.isArray(s.nodes) && s.nodes.every((n) => byId.has(n)))) && s.links.every((l) => lids.includes(l)))).map((s) => s.id))
-  check('there are at most nine steps', STORY.length >= 3 && STORY.length <= 9, STORY.length)
+  check('there are at most twelve steps', STORY.length >= 3 && STORY.length <= 12, STORY.length)
   const ahead = (n) => n.st !== 'done' || (Array.isArray(n.planned) && n.planned.length > 0)
   check('the last step is "Where we go next" and lights what is not fully built or has something planned', STORY[STORY.length - 1].title === 'Where we go next' && STORY[STORY.length - 1].nodes === 'ahead')
   const told = new Set(STORY.flatMap((s) => (s.nodes === 'ahead' ? NODES.filter(ahead).map((n) => n.id) : s.nodes)))
