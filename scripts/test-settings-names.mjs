@@ -30,7 +30,6 @@ const NAV = {
   'kybernos-slash': 'Commands', 'kybernos-ollama': 'Ollama local models', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
   'kybernos-composio': 'Connectors', 'kybernos-free-llms': 'Free LLMs', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-knowledge': 'Knowledge Base', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kybernos Connect',
-  'kybernos-local': 'Kybernos',
   // The account's two pages (kybernos-cloud).
   'kybernos-my-account': 'My account', 'kybernos-referral': 'Referral',
   // DSH's own page (0.2.3-alpha.2): QR sign-in for another browser.

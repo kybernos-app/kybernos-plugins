@@ -868,8 +868,6 @@ const KB_NAV_KEYS = {
   'kybernos-mobile': 'remote control', 'kybernos-kyber': 'kybernos connect',
   // The themes listing's Settings entrance (A7, M2): « Modèles » / « Templates » is drawn from the label; the title the menu knows is 'templates' (the icon and the search index read it).
   'kybernos-themes-market': 'templates',
-  // What stays on this computer (custom instructions, models re-import, DSH chats): kybernos-cloud's section.
-  'kybernos-local': 'kybernos',
   // The account's two pages, kybernos-cloud's sections.
   'kybernos-my-account': 'my account', 'kybernos-referral': 'referral',
   // The Kaby MCP page (kybernos-door): connects an assistant on this computer to Kaby.
@@ -964,8 +962,6 @@ const KB_SS_INDEX = [
   ['memory & lessons', '', 'Memories', '', '', 'memoire souvenirs faits personnels retenir apprentissage memoria contexte'],
   ['memory & lessons', '', 'Lessons learned', '', '', 'lecons apprentissage corrections erreurs'],
   ['knowledge base', '', 'Indexed collections', 'Local documents indexed as citable passages and a Markdown wiki for Kaby and Front Desk.', 'add a folder re-index search', 'base connaissances documents wiki rag pdf docx csv markdown indexation'],
-  ['kybernos', '', 'Custom instructions', 'Kept on this computer: every agent reads them, in new chats.', '', 'instructions personnalisees consignes regles prompt systeme agents md preferences style'],
-  ['kybernos', '', 'Models', 'The list updates by itself when your plan or your server changes.', '', 'modeles liste plan'],
 
   ['ai provider and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
   ['ai provider and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
@@ -1031,6 +1027,8 @@ const KB_SS_INDEX = [
   // The account's two pages (kybernos-cloud); what they draw needs a signed-in account.
   ['my account', '', 'Plan', '', '', 'formule abonnement usage consommation facturation billing upgrade subscription'],
   ['my account', '', 'Password', '', '', 'mot de passe connexion securite password security'],
+  ['my account', '', 'Models', 'The list updates by itself when your plan or your server changes.', 're-import import', 'modeles liste plan reimporter catalogue'],
+  ['my account', '', 'Kybernos chats', 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so they appear in the “DSH conversations” list of the web app. Nothing is sent until you confirm.', 'send kybernos chats', 'envoyer chats conversations liste web dsh'],
   ['my account', '', 'Second factor', '', '', 'second facteur double authentification 2fa mfa totp securite security'],
   ['my account', '', 'Devices', 'Where your account is signed in.', '', 'appareils sessions deconnecter navigateur sign out browser'],
   ['my account', '', 'Your data', 'Kept on your Kybernos account.', '', 'exporter supprimer compte donnees rgpd export delete account gdpr data'],
@@ -1046,7 +1044,7 @@ const KB_SS_PAGE_KW = {
   commands: 'slash raccourcis prompts saved', skills: 'competences habilidades abilities library',
   'learned skills': 'competences apprises apprentissage confiance seuil autonomie audit journal learning', tools: 'outils mcp backup experimental browser computer use',
   connectors: 'integrations applications gmail slack email mcp composio', 'web search': 'recherche internet moteur navigateur browse brave duckduckgo',
-  'memory & lessons': 'memoire memoria souvenirs lecons memories remember notes', kybernos: 'instructions consignes custom rules',
+  'memory & lessons': 'memoire memoria souvenirs lecons memories remember notes',
   'knowledge base': 'base connaissances documents wiki rag pdf docx csv markdown',
   atlas: 'carte graphe', voice: 'voix voz micro dictee audio speech sound speaker dictation tts read aloud',
   calls: 'appels telephone visio call video sound camera speaker live',
@@ -1061,6 +1059,8 @@ const KB_SS_PAGE_KW = {
 // English (DSH's own rows of General, Agent presets, Built-in plugins) is not listed: it keeps its English text, which is what the page shows. A
 // description left empty is one we have not seen drawn in French: never paraphrased. The related words stay French/English/Spanish for every language.
 const KB_SS_FR = {
+  'my account|Models': ['Modèles', 'La liste se met à jour toute seule quand ta formule ou ton serveur change.'],
+  'my account|Kybernos chats': ['Chats Kybernos', 'Envoie le titre et la date de tes chats Kybernos (jamais ce qui s’y dit) à ton compte Kybernos, pour qu’ils apparaissent dans la liste « Conversations DSH » de l’app web. Rien ne part avant que tu confirmes.'],
   'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
   'general|Study model': ['Modèle d’étude', ''],
@@ -1095,8 +1095,6 @@ const KB_SS_FR = {
   'my account|Your data': ['Tes données', 'Gardées sur ton compte Kybernos.'],
   'referral|Your code': ['Ton code', ''],
   'referral|Have a code?': ['Tu as un code ?', 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.'],
-  'kybernos|Custom instructions': ['Instructions personnalisées', 'Gardées sur cet ordinateur : tous les agents les lisent, dans les nouvelles conversations.'],
-  'kybernos|Models': ['Modèles', 'La liste se met à jour toute seule quand ta formule ou ton serveur change.'],
   'ai provider and models|Add provider': ['Ajouter un fournisseur', ''],
   'ai provider and models|Kybernos Cloud': ['Kybernos Cloud', ''],
   'auto routing|Automatic routing': ['Routage automatique', 'Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.'],
@@ -32369,7 +32367,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'memory', title: 'memory & lessons', group: 'memory' },
       { id: 'knowledge', title: 'knowledge base', group: 'memory' },
       { id: 'learned-skills', title: 'learned skills', group: 'memory' },
-      { id: 'kybernos', title: 'kybernos', group: 'memory' },
       { id: 'atlas', title: 'atlas', group: 'memory' },
       { id: 'voice', title: 'voice', group: 'voice' },
       { id: 'calls', title: 'calls', group: 'voice' },
@@ -42703,7 +42700,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
         { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
-        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'kybernos', 'atlas'] },
+        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'calls', 'appels'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
         { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['serveurs', 'servers', 'remote connection', 'widget'] },
@@ -42736,7 +42733,6 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'appearance': '<circle cx="13.5" cy="6.5" r=".5" ' + trait + '/><circle cx="17.5" cy="10.5" r=".5" ' + trait + '/><circle cx="8.5" cy="7.5" r=".5" ' + trait + '/><circle cx="6.5" cy="12.5" r=".5" ' + trait + '/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" ' + trait + '/>',
         'serveurs': '<rect x="2" y="2" width="20" height="8" rx="2" ' + trait + '/><rect x="2" y="14" width="20" height="8" rx="2" ' + trait + '/><line x1="6" y1="6" x2="6.01" y2="6" ' + trait + '/><line x1="6" y1="18" x2="6.01" y2="18" ' + trait + '/>',
         'servers': '<rect x="2" y="2" width="20" height="8" rx="2" ' + trait + '/><rect x="2" y="14" width="20" height="8" rx="2" ' + trait + '/><line x1="6" y1="6" x2="6.01" y2="6" ' + trait + '/><line x1="6" y1="18" x2="6.01" y2="18" ' + trait + '/>',
-        'kybernos': '<rect x="3" y="4" width="18" height="12" rx="2" ' + trait + '/><path d="M2 20h20" ' + trait + '/>',
         'general': '<path d="M4 7h10M18 7h2M4 17h2M10 17h10" ' + trait + '/><circle cx="16" cy="7" r="2" ' + trait + '/><circle cx="8" cy="17" r="2" ' + trait + '/>',
         // The activity log's own page (kybernos-log): a journal sheet with its lines and a live dot.
         'activity log': '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z" ' + trait + '/><path d="M9 8h6M9 12h6M9 16h4" ' + trait + '/><circle cx="17.5" cy="16" r="1.5" ' + trait + '/>',
