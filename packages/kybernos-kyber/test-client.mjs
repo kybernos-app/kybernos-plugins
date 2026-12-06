@@ -145,7 +145,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   ok('WhatsApp and WeChat have a mark', typeof T.BRAND.whatsapp === 'function' && typeof T.BRAND.wechat === 'function' && typeof T.BRAND.telegram === 'function')
   ok('the assistant has one name, said through a token, in both languages, and no « Kyber » or « Kyby » is spelt out', T.NAME === 'Kaby' && T.L('title') === 'Kaby' && T.kt('{NAME}', '{NAME}') === '{NAME}' && !Object.values(T.S).some((p) => /\b(Kyber|Kyby|Kaby)\b/.test(p[0] + ' ' + p[1])) && /\{NAME\}/.test(JSON.stringify(T.S)))
   ok('the channels that are not there yet say « soon » in both languages', T.L('soon') === 'Bientôt' && T.kt('Bientôt', 'Soon') === 'Bientôt')
-  ok('the apps that are not there yet are listed under « Soon » on this computer\'s list (iMessage adds that it is for Macs), and offered greyed when adding', /BRAND\.wechat\(18\), h\('span', null, 'WeChat'\), BRAND\.imessage\(18\), h\('span', null, 'iMessage · ' \+ L\('imMac'\)\)/.test(src) && /\['wechat', 'WeChat', true\], \['imessage', 'iMessage', true\]/.test(src))
+  ok('the apps that are not there yet are listed under « Soon » on this computer\'s list (iMessage adds that it is for Macs), and offered greyed in the picker', /BRAND\.wechat\(18\), h\('span', null, 'WeChat'\), BRAND\.imessage\(18\), h\('span', null, 'iMessage · ' \+ L\('imMac'\)\)/.test(src) && /\['wechat', 'WeChat', 'soon'\], \['imessage', 'iMessage', 'soon'\]/.test(src))
 }
 
 {
@@ -1059,7 +1059,7 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   const one = (tree, kb) => all(tree).find((n) => n.props['data-kb'] === kb)
   const textOf = (n) => (typeof n === 'string' ? n : n.kids.map(textOf).join(' ')).replace(/\s+/g, ' ').trim()
   const QR = { size: 21, modules: Array.from({ length: 21 }, () => '101010101010101010101') }
-  // LocalConnect's state, in the order it asks for it: list, sel, adding, busy, err, token, confirm.
+  // LocalConnect's state, in the order it asks for it: list, sel, ordering, busy, err, token, confirm.
   const render = (vals) => {
     const real = React.useState
     let i = 0
@@ -1070,14 +1070,17 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   const TG_WAIT = { id: 'tg-b', kind: 'telegram', agent: 'support', state: 'waiting_owner', error: '', bot: 'ShopBot', owner: null, father: 'https://t.me/BotFather', fatherQr: QR, botUrl: 'https://t.me/ShopBot?start=kaby', botQr: QR }
   const WA_READY = { id: 'wa-c', kind: 'whatsapp', agent: 'kaby', state: 'ready', error: '', me: '+33733333333', qr: null, code: null }
 
-  const empty = render([[], '', false, false, '', '', false])
-  ok('no connection yet: the block says what one is, and offers to add one', /sans compte ni serveur/.test(textOf(one(empty, 'kybernos-kyber-lc-empty'))) && one(empty, 'kybernos-kyber-lc-new') !== undefined)
-  const picking = render([[], '', true, false, '', '', false])
+  const empty = render([[], '', '', false, '', '', false])
+  ok('no connection yet: the block says what one is, and the picker is already there (no button to press first)', /sans compte ni serveur/.test(textOf(one(empty, 'kybernos-kyber-lc-empty'))) && one(empty, 'kybernos-kyber-lc-add') !== undefined && one(empty, 'kybernos-kyber-lc-new') === undefined)
+  const pick0 = (k) => one(empty, 'kybernos-kyber-lc-add-' + k)
+  ok('the picker offers six kinds, each with its logo: Telegram and WhatsApp to add, E-mail and Phone to order in My account, WeChat and iMessage greyed « soon »', pick0('telegram').props.disabled === false && pick0('whatsapp').props.disabled === false && pick0('mail').props.disabled === false && pick0('phone').props.disabled === false && pick0('wechat').props.disabled === true && pick0('imessage').props.disabled === true && ['telegram', 'whatsapp', 'mail', 'phone', 'wechat', 'imessage'].every((k) => all([pick0(k)]).some((n) => n.tag === 'svg')))
+  ok('E-mail and Phone say where they are ordered, and show nothing more until one is picked', /Mon compte|My account/.test(textOf(pick0('mail'))) && /Mon compte|My account/.test(textOf(pick0('phone'))) && one(empty, 'kybernos-kyber-lc-order') === undefined)
+  const ordering = render([[], '', 'mail', false, '', '', false])
+  ok('picking E-mail shows the line that says it is ordered in My account, with the button that goes there', /@kaby\.app/.test(textOf(one(ordering, 'kybernos-kyber-lc-order'))) && typeof one(ordering, 'kybernos-kyber-lc-order-go').props.onClick === 'function' && one(ordering, 'kybernos-kyber-lc-add-mail').props['aria-pressed'] === 'true')
+  const picking = empty
   const pick = (k) => one(picking, 'kybernos-kyber-lc-add-' + k)
-  ok('adding asks which app, each with its logo; WeChat and iMessage are greyed « soon »', pick('telegram').props.disabled === false && pick('whatsapp').props.disabled === false && pick('wechat').props.disabled === true && pick('imessage').props.disabled === true && all([pick('telegram')]).some((n) => n.tag === 'svg'))
-
   const list = [TG_NEW, TG_WAIT, WA_READY]
-  const view = render([list, 'tg-a', false, false, '', '', false])
+  const view = render([list, 'tg-a', '', false, '', '', false])
   const items = all(view).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item')
   ok('the list is by app: Telegram (2) then WhatsApp (1), each row with its logo and name', items.length === 3 && /Telegram \(2\)/.test(textOf(view[0])) && /WhatsApp \(1\)/.test(textOf(view[0])) && textOf(items[1]).startsWith('@ShopBot') && textOf(items[2]).startsWith('+33733333333') && items.every((b) => all([b]).some((n) => n.tag === 'svg')))
   ok('the chosen one is marked', items[0].props['aria-current'] === 'true' && items[1].props['aria-current'] === undefined)
@@ -1110,13 +1113,13 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('adding a WhatsApp number asks the host for one', sent.length === 1 && sent[0].body.add === 'whatsapp')
   globalThis.fetch = realFetch
 
-  const waiting = render([list, 'tg-b', false, false, '', '', false])
+  const waiting = render([list, 'tg-b', '', false, '', '', false])
   const open = one(waiting, 'kybernos-kyber-own-open')
   ok('linked, waiting for its owner: the bot is one tap away, Start sends /start', open !== undefined && open.tag === 'a' && open.props.href === 'https://t.me/ShopBot?start=kaby')
   ok('another agent answering is said by its id until Agent Team names it', /Agent relié : support/.test(textOf(one(waiting, 'kybernos-kyber-lc-agent'))))
-  const wa = render([list, 'wa-c', false, false, '', '', false])
+  const wa = render([list, 'wa-c', '', false, '', '', false])
   ok('a linked number says who it answers, and can be disconnected', /répond, à toi seul/.test(textOf(one(wa, 'kybernos-kyber-lc-detail'))) && one(wa, 'kybernos-kyber-lc-off') !== undefined)
-  const confirming = render([list, 'wa-c', false, false, '', '', true])
+  const confirming = render([list, 'wa-c', '', false, '', '', true])
   ok('removing asks first, saying what is erased', /effacés de cet ordinateur/.test(textOf(one(confirming, 'kybernos-kyber-lc-confirm'))) && one(confirming, 'kybernos-kyber-lc-remove-yes') !== undefined)
   ok('the row names: a bot by its @, a new one by what it will be', T.lcName(TG_NEW) === 'Nouveau bot Telegram' && T.lcName(TG_WAIT) === '@ShopBot' && T.lcName({ kind: 'whatsapp', me: null }) === 'Nouveau numéro WhatsApp')
   ok('the dots: answering, waiting, not set, broken', T.lcDot(WA_READY) === 'ok' && T.lcDot(TG_WAIT) === 'wait' && T.lcDot(TG_NEW) === 'off' && T.lcDot({ state: 'error' }) === 'err')
@@ -1134,26 +1137,26 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('4 weeks: one bar a week, the newest ends today', month.length === 4 && month[3].total === 10 && month[2].total === 7 && month[0].total === 0, JSON.stringify(month.map((b) => b.total)))
   const by = T.lcByAgent(counted, 'w', Date.now())
   ok('by agent: who answered how much, biggest first, the silent ones left out', by.length === 2 && by[0].name === 'Kaby' && by[0].n === 6 && by[1].name === 'support' && by[1].n === 4, JSON.stringify(by))
-  const dash = render([counted, 'wa-c', false, false, '', '', false])
+  const dash = render([counted, 'wa-c', '', false, '', '', false])
   const tiles = ['conn', 'agents', 'msgs'].map((k) => textOf(one(dash, 'kybernos-kyber-lc-tile-' + k)))
   ok('the three figures: connections, agents, messages over 7 days with today', /^Connexions 3 1 reliées · 2 à régler$/.test(tiles[0]) && /^Agents reliés 2 Kaby, support$/.test(tiles[1]) && /^Échanges · 7 jours 10 5 aujourd’hui$/.test(tiles[2]), JSON.stringify(tiles))
   const bars = all(dash).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-bar')
   ok('seven bars, each focusable and saying its total', bars.length === 7 && bars.every((b) => b.props.tabIndex === 0 && /échanges$/.test(b.props['aria-label'])) && one(dash, 'kybernos-kyber-lc-tip') === undefined)
   ok('no figure until the pointer is on a bar', one(dash, 'kybernos-kyber-lc-tip') === undefined && typeof bars[6].props.onMouseEnter === 'function')
   // LcDash's own state comes after LocalConnect's ten: period, hover, agentHover.
-  const hovered = render([counted, 'wa-c', false, false, '', '', false, '', 'all', 0, 'w', 6, -1])
+  const hovered = render([counted, 'wa-c', '', false, '', '', false, '', 'all', 0, 'w', 6, -1])
   const tip = one(hovered, 'kybernos-kyber-lc-tip')
   ok('on a bar: its day, its total and each app\'s number', tip !== undefined && /5/.test(textOf(tip)) && /Telegram 1/.test(textOf(tip)) && /WhatsApp 4/.test(textOf(tip)), tip && textOf(tip))
   const quiet = render([[TG_NEW], 'tg-a', false, false, '', '', false])
   ok('nothing counted yet: the chart says when it will fill', one(quiet, 'kybernos-kyber-lc-nomsg') !== undefined && one(quiet, 'kybernos-kyber-lc-agents') === undefined)
   ok('a short list has no search, filter or pages', one(view, 'kybernos-kyber-lc-search') === undefined && one(view, 'kybernos-kyber-lc-pager') === undefined)
   const many = Array.from({ length: 9 }, (_, i) => Object.assign({}, i % 3 === 0 ? WA_READY : TG_WAIT, { id: (i % 3 === 0 ? 'wa-' : 'tg-') + i, me: '+3361111111' + i, bot: 'Bot' + i, agent: i === 4 ? 'compta' : 'kaby' }))
-  const long = render([many, 'tg-1', false, false, '', '', false])
+  const long = render([many, 'tg-1', '', false, '', '', false])
   ok('a long list: a search, a filter per app with its count, and pages of ' + T.LC_PER, one(long, 'kybernos-kyber-lc-search') !== undefined && /WhatsApp · 3/.test(textOf(one(long, 'kybernos-kyber-lc-filter-whatsapp'))) && /Telegram · 6/.test(textOf(one(long, 'kybernos-kyber-lc-filter-telegram'))) && /1–6 sur 9/.test(textOf(one(long, 'kybernos-kyber-lc-pager'))) && all(long).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 6)
-  const page2 = render([many, 'tg-1', false, false, '', '', false, '', 'all', 1])
+  const page2 = render([many, 'tg-1', '', false, '', '', false, '', 'all', 1])
   ok('page 2 shows the rest, and « next » is greyed', all(page2).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 3 && one(page2, 'kybernos-kyber-lc-next').props.disabled === true && one(page2, 'kybernos-kyber-lc-prev').props.disabled === false)
   ok('the search reads names, numbers and agents', T.lcFilter(many, 'all', 'compta').length === 1 && T.lcFilter(many, 'all', 'bot1').length === 1 && T.lcFilter(many, 'whatsapp', '+33611').length === 3 && T.lcFilter(many, 'todo', '').length === 6)
-  const nothing = render([many, 'tg-1', false, false, '', '', false, 'zzz', 'all', 0])
+  const nothing = render([many, 'tg-1', '', false, '', '', false, 'zzz', 'all', 0])
   ok('a search with no answer says so', one(nothing, 'kybernos-kyber-lc-none') !== undefined && one(nothing, 'kybernos-kyber-lc-pager') === undefined)
 }
 

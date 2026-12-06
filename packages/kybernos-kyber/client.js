@@ -146,7 +146,13 @@ window.__ModuleLoader__.load({
         // Kybernos Connect, « on this computer » (host: local-connections.mjs).
         lcH: ['Sur cet ordinateur', 'On this computer'],
         lcAdd: ['+ Ajouter une connexion', '+ Add a connection'],
-        lcWhich: ['Quelle messagerie ?', 'Which messaging app?'],
+        lcWhich: ['Quel type de connexion ?', 'Which kind of connection?'],
+        lcOrderTag: ['Commander ↗ Mon compte', 'Order ↗ My account'],
+        lcOrderMail: ['Une adresse e-mail @kaby.app s’ajoute à ton abonnement : elle se commande dans Mon compte, puis elle apparaît ici.', 'An @kaby.app e-mail address is added to your subscription: you order it in My account, then it shows up here.'],
+        lcOrderTel: ['Un numéro de téléphone (appels et SMS) s’ajoute à ton abonnement : il se commande dans Mon compte, puis il apparaît ici.', 'A phone number (calls and SMS) is added to your subscription: you order it in My account, then it shows up here.'],
+        lcOrderGo: ['Continuer dans Mon compte ↗', 'Continue in My account ↗'],
+        lcMail: ['E-mail', 'E-mail'],
+        lcPhone: ['Téléphone', 'Phone'],
         lcEmpty: ['Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp : sans compte ni serveur, ils répondent tant que cet ordinateur est allumé.', 'No connection yet. Add a Telegram bot or a WhatsApp number: with no account and no server, they answer while this computer is on.'],
         lcNewTg: ['Nouveau bot Telegram', 'New Telegram bot'],
         lcNewWa: ['Nouveau numéro WhatsApp', 'New WhatsApp number'],
@@ -574,6 +580,13 @@ window.__ModuleLoader__.load({
         whatsapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('path', { d: 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z', fill: '#25D366' }),
           h('path', { d: 'M8.4 7.4c.2-.4.5-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.2.1.4 0 .5l-.4.6c-.1.1-.2.3 0 .5.4.8 1.5 1.9 2.5 2.4.2.1.4.1.5-.1l.6-.7c.1-.2.3-.2.5-.1l1.6.8c.2.1.4.2.4.4 0 .5-.2 1.1-.7 1.5-.6.5-1.4.6-2.4.3-1.6-.6-3-1.6-4-3.1-.8-1.1-1.4-2.2-1.2-3.5.1-.5.3-.9.7-1.3z', fill: '#FFFFFF' })),
+        mail: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
+          h('circle', { cx: 12, cy: 12, r: 12, fill: '#5B6CF0' }),
+          h('rect', { x: 6, y: 8, width: 12, height: 9, rx: 1.5, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
+          h('path', { d: 'm6.5 8.8 5.5 4.2 5.5-4.2', fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinejoin: 'round' })),
+        phone: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
+          h('circle', { cx: 12, cy: 12, r: 12, fill: '#E0703A' }),
+          h('path', { d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })),
         imessage: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('circle', { cx: 12, cy: 12, r: 12, fill: '#34C759' }),
           h('path', { d: 'M12 6.2c-3.5 0-6.3 2.2-6.3 5 0 1.5.8 2.8 2.1 3.7-.1.7-.4 1.4-.9 2 1-.1 1.9-.5 2.6-1 .8.2 1.6.3 2.5.3 3.5 0 6.3-2.2 6.3-5s-2.8-5-6.3-5z', fill: '#FFFFFF' })),
@@ -880,7 +893,8 @@ window.__ModuleLoader__.load({
         // The row shown on the right outlives the page (back from another Settings page, the same one is open).
         const [sel, setSelState] = React.useState(typeof state.lcSel === 'string' ? state.lcSel : '')
         const setSel = (id) => { state.lcSel = id; setSelState(id) }
-        const [adding, setAdding] = React.useState(false)
+        // The kind of connection the person asked to order in their account (« mail » or « phone »): the line that says where, under the tiles.
+        const [ordering, setOrdering] = React.useState('')
         const [busy, setBusy] = React.useState(false)
         const [err, setErr] = React.useState('')
         const [token, setToken] = React.useState('')
@@ -926,22 +940,25 @@ window.__ModuleLoader__.load({
           setBusy(true)
           const j = await lcPost({ add: kind })
           setBusy(false)
-          setAdding(false)
           if (j.ok === true && Array.isArray(j.list)) { setList(j.list); setSel(j.id); setConfirm(false); setErr('') }
         }
         const remove = async () => { const j = await act({ remove: true }); setConfirm(false); if (j.ok === true) setSel('') }
-        const kinds = [['telegram', 'Telegram', false], ['whatsapp', 'WhatsApp', false], ['wechat', 'WeChat', true], ['imessage', 'iMessage', true]]
-        const picker = adding
-          ? h('div', { className: 'kbky-lcadd', role: 'group', 'aria-label': L('lcWhich'), 'data-kb': 'kybernos-kyber-lc-add' },
-            kinds.map(([k, label, soon]) => h('button', { key: k, type: 'button', className: 'kbky-lckind', disabled: soon || busy, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => { void add(k) } },
-              BRAND[k](28), h('span', null, label), soon ? h('span', { className: 'kbky-note' }, L('soon')) : null)))
-          : null
-        const head = h('div', { className: 'kbky-lchead' },
-          h('h3', { className: 'kbky-glabel' }, L('lcTileConn')),
-          h(Btn, { kb: 'kybernos-kyber-lc-new', primary: !adding, onClick: () => setAdding(!adding) }, adding ? L('cancel') : L('lcAdd')))
+        // The picker is always on the page (it used to hide behind « + Add a connection »): the two kinds that live on this computer, the two that come with the
+        // account (ordered in My account, the server's part), and the two that are not there yet.
+        const kinds = [['telegram', 'Telegram', ''], ['whatsapp', 'WhatsApp', ''], ['mail', L('lcMail'), 'order'], ['phone', L('lcPhone'), 'order'], ['wechat', 'WeChat', 'soon'], ['imessage', 'iMessage', 'soon']]
+        const pickKind = (k, how) => { if (how === 'order') setOrdering(ordering === k ? '' : k); else void add(k) }
+        const picker = h('section', { className: 'kbky-lcadd', 'aria-label': L('lcWhich'), 'data-kb': 'kybernos-kyber-lc-add' },
+          h('span', { className: 'kbky-lcaddt' }, L('lcWhich')),
+          h('div', { className: 'kbky-lckinds' },
+            kinds.map(([k, label, how]) => h('button', { key: k, type: 'button', className: 'kbky-lckind' + (ordering === k ? ' on' : ''), disabled: how === 'soon' || (how === '' && busy), 'aria-pressed': how === 'order' ? (ordering === k ? 'true' : 'false') : undefined, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => pickKind(k, how) },
+              BRAND[k](30), h('span', null, label + (how === 'soon' ? ' · ' + L('soon').toLowerCase() : '')), how === 'order' ? h('span', { className: 'kbky-note' }, L('lcOrderTag')) : null))),
+          ordering !== '' ? h('div', { className: 'kbky-lcorder', role: 'status', 'data-kb': 'kybernos-kyber-lc-order' },
+            h('span', null, L(ordering === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
+            h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount('plan') } }, L('lcOrderGo'))) : null)
+        const head = h('div', { className: 'kbky-lchead' }, h('h3', { className: 'kbky-glabel' }, L('lcTileConn')))
         if (every.length === 0) {
           return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,
-            adding ? null : h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
+            h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
         }
         const hit = lcFilter(every, filter, query)
         const pages = Math.max(1, Math.ceil(hit.length / LC_PER))
@@ -993,7 +1010,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
                 h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
             : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
-        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, h(LcDash, { list: every }), picker, h('div', { className: 'kbky-lc' }, nav, detail))
+        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, h(LcDash, { list: every }), h('div', { className: 'kbky-lc' }, nav, detail))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1556,8 +1573,12 @@ window.__ModuleLoader__.load({
         '.kbky-lcpage{min-width:32px;min-height:30px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;cursor:pointer}.kbky-lcpage:disabled{opacity:.4;cursor:default}',
         '@media (prefers-reduced-motion:reduce){.kbky-lcbar>span,.kbky-lcagentbar i{animation:none}}',
         '.kbky-lchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-        '.kbky-lcadd{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:10px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent)}',
-        '.kbky-lckind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
+        '.kbky-lcadd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:var(--dsw-alias-bg-layer-2,transparent)}',
+        '.kbky-lcaddt{font-size:14px;font-weight:600}',
+        '.kbky-lckinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}',
+        '.kbky-lckind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
+        '.kbky-lckind.on{border-color:var(--dsw-alias-brand-primary,#f07a2a)}',
+        '.kbky-lcorder{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-brand-primary,#f07a2a);line-height:1.45}',
         '.kbky-lckind:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lckind:disabled{opacity:.5;cursor:default}',
         '.kbky-lc{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}',
         '.kbky-lclist{flex:1 1 220px;max-width:300px;min-width:0;display:flex;flex-direction:column;gap:10px}',
