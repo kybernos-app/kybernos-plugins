@@ -42949,6 +42949,51 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
       programmer()
       return () => { kbNavRefresh = null; observateur.disconnect(); if (minuteur !== null) clearTimeout(minuteur) }
     }, 'kybers: settings menu groups')
+    // System › Plugins is the engine's own page: the shell closes Settings and draws it in the main panel (it cannot be moved inside the dialog
+    // without patching the engine, AGENTS.md rule 1). So the way back is drawn on it (2026-12-07): « ← Settings » above its title, back to the page
+    // the person was on when they pressed Plugins (kept for the tab), else the Kybernos Suite.
+    ctx.effect(() => {
+      if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {}
+      const CLE = 'kybernos.plugins.from'
+      const onClick = (ev) => {
+        try {
+          const cell = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button[class*="navCell"]') : null
+          if (cell === null || kbNavKeyOf(cell) !== 'plugins') return
+          const here = document.querySelector('button[class*="navCell"][aria-current="page"], button[class*="navCell"][aria-current="true"]')
+          const from = here !== null ? kbNavKeyOf(here) : null
+          window.sessionStorage.setItem(CLE, typeof from === 'string' && from !== '' && from !== 'plugins' ? from : 'kybernos-suite')
+        } catch (e) { /* no storage: the button goes to the Suite */ }
+      }
+      document.addEventListener('click', onClick, true)
+      let raf = 0
+      const poser = () => {
+        raf = 0
+        try {
+          const panel = document.querySelector('[data-plugin-panel]')
+          if (panel === null) return
+          const head = panel.querySelector('header')
+          if (head === null || head.querySelector('[data-kb="plugins-back"]') !== null) return
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'kb-plugins-back'
+          b.setAttribute('data-kb', 'plugins-back')
+          b.textContent = '← ' + kbt('settings.backToSettings')
+          b.addEventListener('click', () => {
+            let from = 'kybernos-suite'
+            try { from = window.sessionStorage.getItem(CLE) || from } catch (e) { /* the Suite */ }
+            kbOpenSettingsPage([from, 'kybernos-suite'])
+          })
+          const t = head.querySelector('h1')
+          if (t !== null && t.parentElement !== null) t.parentElement.insertBefore(b, t)
+          else head.insertBefore(b, head.firstChild)
+        } catch (e) { /* the page moved: no button, the menu still works */ }
+      }
+      const obs = new MutationObserver(() => { if (raf === 0) raf = requestAnimationFrame(poser) })
+      obs.observe(document.body, { childList: true, subtree: true })
+      poser()
+      const st = styles.insert('[data-plugin-panel] .kb-plugins-back{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin:0 0 4px -8px;padding:2px 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}[data-plugin-panel] .kb-plugins-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}')
+      return () => { document.removeEventListener('click', onClick, true); obs.disconnect(); if (raf !== 0) cancelAnimationFrame(raf); try { if (typeof st === 'function') st() } catch (e) { /* gone */ } }
+    }, 'kybers: a way back to Settings on the Plugins page')
     ctx.effect(() => styles.insert(`
 /* Group headers of the Settings menu: a row like a page (drawing, name, chevron), a fold. Shell tokens only. */
 [class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:40px;margin:0;padding:0 12px;border-radius:12px;color:var(--dsw-alias-label-secondary);font-size:13px;font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
