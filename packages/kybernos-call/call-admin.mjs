@@ -44,7 +44,9 @@ export function createAdmin ({ store, services, call, health = null, installer =
       })),
       // What each agent the settings know really uses (its setup, mode, face, language): the agent pages show it as it is.
       effective: Object.fromEntries(Object.keys(settings.agents).map((id) => [id, effectiveAgent(settings, id)])),
-      clones: Object.entries(clones).map(([id, c]) => ({ id, name: c.name, provider: c.provider, createdAt: c.createdAt }))
+      clones: Object.entries(clones).map(([id, c]) => ({ id, name: c.name, provider: c.provider, createdAt: c.createdAt })),
+      // The calls started on this computer, day by day (counts only), for the page's small charts.
+      usage: typeof store.readUsage === 'function' ? await store.readUsage() : { days: {} }
     }
   }
 
@@ -129,5 +131,12 @@ export function createAdmin ({ store, services, call, health = null, installer =
     return { ok: false, error: 'unknown action (status, install)' }
   }
 
-  return { everything, patchSettings, setKeys, test, cloneSample, deleteClone, avatars, runHealth, engine }
+  /** A call was started for `agentId`: count it under the setup that agent really uses. */
+  const recordCall = async (agentId) => {
+    if (typeof store.recordCall !== 'function') return false
+    let setup = null
+    try { setup = effectiveAgent(await store.readSettings(), typeof agentId === 'string' ? agentId : '').setup } catch (e) { setup = null }
+    return store.recordCall(setup)
+  }
+  return { everything, recordCall, patchSettings, setKeys, test, cloneSample, deleteClone, avatars, runHealth, engine }
 }

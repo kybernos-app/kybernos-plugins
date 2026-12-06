@@ -26,20 +26,23 @@ ok('it loads under its own id, uses the overlay slot, and never fetches a script
 assert.equal(/h\('nav'/.test(source), false)
 ok('no nav element: DSH sets the width of every nav inside its settings dialog (it pushed the provider list over the provider page)')
 {
-  // The help of each tab (A5-19): the same « ? » as every other page (a discreet icon named « How it works »), not a link-style line that asks « What is this page for? ».
+  // The help of each tab (A5-19; an « i » in a circle since 2026-12-06, Miled's ask) (a discreet icon named « How it works »), not a link-style line that asks « What is this page for? ».
   const pill = source.match(/\.kbcl-hl\{[^}]*\}/)
   assert.ok(pill !== null && /width:44px/.test(pill[0]) && /height:44px/.test(pill[0]) && /border:0/.test(pill[0]) && /background:transparent/.test(pill[0]), pill && pill[0])
-  assert.ok(!/border-radius|background/.test((source.match(/\.kbcl-hq\{[^}]*\}/) || ['border-radius'])[0]), 'the « ? » is bare')
+  assert.ok(!/border-radius|background/.test((source.match(/\.kbcl-hq\{[^}]*\}/) || ['background'])[0]), 'the « i » is the Suite\'s glyph, no badge around it')
   assert.ok(source.includes("kt('Comment ça marche', 'How it works')") && !/What is this page for\?/.test(source) && !/À quoi sert cette page/.test(source))
-  assert.ok(/className: 'kbcl-hl'[^\n]*className: 'kbcl-hq', 'aria-hidden': 'true' \}, '\?'\)/.test(source), 'the icon shows « ? » whether the box is open or not')
-  ok('the help of each tab is the shared « ? » icon')
+  assert.ok(/className: 'kbcl-hl'[^\n]*className: 'kbcl-hq', 'aria-hidden': 'true' \}, infoGlyph\(\)\)/.test(source), 'the icon shows the (i) whether the box is open or not')
+  ok('the help of each tab is the « i » icon')
 }
 assert.ok(source.includes("data-kb': 'kybernos-call-panel'") && source.includes("'data-act': 'hangup'") && source.includes("'data-act': 'mute'"))
 ok('the panel and its two actions carry stable data-kb / data-act hooks')
-const withoutTokens = source.replace(/var\([^)]*\)/g, '')
+// The outside services' marks (Telegram, WhatsApp, phone) keep their own colours, in BRAND_MARK only.
+const marks = source.slice(source.indexOf('const BRAND_MARK = {'), source.indexOf('const chanMark ='))
+assert.ok(marks.length > 500 && /#229ED9/.test(marks) && /#25D366/.test(marks), 'the channel marks are drawn in one place')
+const withoutTokens = source.replace(marks, '').replace(/var\([^)]*\)/g, '')
 const fixedColours = [...new Set(withoutTokens.match(/#[0-9A-Fa-f]{6}\b/g) ?? [])].sort()
 assert.deepEqual(fixedColours, ['#16161A', '#DC2626', '#FFFFFF'])
-ok('colours come from DSH tokens (with a fallback); only the hang-up red, its white text and the video backdrop are fixed')
+ok('colours come from DSH tokens (with a fallback); only the hang-up red, its white text, the video backdrop and the channel marks are fixed')
 
 // ── a fake browser ──
 const makeEnv = ({ lang = 'en' } = {}) => {

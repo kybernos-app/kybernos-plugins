@@ -193,6 +193,7 @@ The providers, the keys, the health, the limits and the price stay for the whole
   `LIVEAVATAR_AVATAR_ID`, `LIVEAVATAR_SANDBOX`, `ELEVENLABS_API_KEY`. Any other line (the worker's `KYBER_*` options, comments) is left
   untouched when the page changes a key.
 - `kybernos/kybernos-call/settings.json` and `clones.json` (chmod 600): the settings (which provider fills a slot, each provider's own settings, the voice, the language, the limits); the clones (a recording id → a provider voice id; no key).
+- `kybernos/kybernos-call/usage.json` (chmod 600): how many calls were started each day (local date) and with which setup, counts only, 30 days kept; the strip under the title of Settings › Calls draws it.
 - `kybernos/logs/engine-install.log` and `.json`: the call engine's install, and how it is going.
 - `kybernos/logs/appel-agent.log` and `appel-agent.json`: the worker's log and its per-call marks.
 - `kybernos/appel-venv/`: the worker's Python environment.

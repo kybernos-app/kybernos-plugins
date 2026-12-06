@@ -1323,7 +1323,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-hl{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 55%,transparent);font:inherit;cursor:pointer}
 .kbcl-hl:hover,.kbcl-hl[aria-expanded="true"]{color:var(--dsw-alias-label-primary)}
 .kbcl-hl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
-.kbcl-hq{font-size:16px;font-weight:600;line-height:1}
+.kbcl-hq{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
+.kbcl-hq>svg{display:block;width:18px;height:18px}
 .kbcl-helpbox{display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.5;color:${T.text};background:${T.hover};border-radius:10px;padding:10px 14px}
 .kbcl-helplead{font-size:14px;line-height:1.5;color:${T.text};margin-bottom:4px}
 .kbcl-slots{display:flex;flex-direction:column;gap:8px}
@@ -1339,11 +1340,27 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 @media (prefers-reduced-motion:reduce){.kbcl-hbtn{transition:none}.kbcl-status .kbcl-dot,.kbcl-bars i,.kbcl-hic-run{animation:none!important}}
 /* Setups (2026-12-06): like Settings › Kybernos Connect, tiles then a list and the selected setup's page. */
 .kbcl-page.kbcl-wide{max-width:1120px}
-.kbcl-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.kbcl-tl{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;border:1px solid ${T.line};min-width:0}
-.kbcl-tl span:first-child{font-size:12px;color:${T.mute}}
-.kbcl-tl b{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kbcl-tl span:last-child{font-size:12px;color:${T.faint};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbcl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid ${T.line};border-radius:12px;overflow:hidden}
+.kbcl-st{display:flex;flex-direction:column;gap:3px;padding:8px 12px;min-width:0;border-left:1px solid ${T.line}}
+.kbcl-st:first-child{border-left:0}
+.kbcl-st-l{font-size:11.5px;color:${T.mute}}
+.kbcl-st-v{display:flex;align-items:baseline;gap:4px;min-width:0;font-size:12px;color:${T.faint};white-space:nowrap}
+.kbcl-st-v b{font-size:15px;font-weight:700;color:${T.text}}
+.kbcl-st-name{overflow:hidden;text-overflow:ellipsis}
+.kbcl-st-c{height:22px;display:flex;align-items:flex-end;min-width:0}
+.kbcl-hbar{display:flex;gap:2px;width:100%;height:6px;margin-bottom:4px;border-radius:999px;overflow:hidden;background:${T.hover}}
+.kbcl-hbar i{display:block;height:100%}
+.kbcl-hbar i[data-state="ok"]{background:${T.ok}}
+.kbcl-hbar i[data-state="warn"]{background:${T.warn}}
+.kbcl-hbar i[data-state="no"]{background:${T.faint};opacity:.5}
+.kbcl-adots{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px}
+.kbcl-adots i{width:9px;height:9px;border-radius:50%;border:1.5px solid ${T.brand};box-sizing:border-box}
+.kbcl-adots i[data-on="true"]{background:${T.brand}}
+.kbcl-spark{display:flex;align-items:flex-end;gap:2px;width:100%;height:22px}
+.kbcl-spark i{flex:1;min-width:2px;border-radius:2px 2px 0 0;background:linear-gradient(to top,color-mix(in srgb,${T.info} 70%,transparent),color-mix(in srgb,${T.brand} 70%,transparent))}
+.kbcl-spark i[data-today="true"]{background:linear-gradient(to top,${T.info},${T.brand})}
+.kbcl-st .kbcl-mini{margin-bottom:3px}
+@media (max-width:640px){.kbcl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kbcl-st:nth-child(3){border-left:0}.kbcl-st:nth-child(n+3){border-top:1px solid ${T.line}}}
 .kbcl-lc{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
 .kbcl-list{flex:1 1 230px;max-width:300px;min-width:0;display:flex;flex-direction:column;gap:8px}
 .kbcl-fchip{appearance:none;min-height:26px;padding:0 9px;border-radius:999px;border:1px solid ${T.line};background:transparent;color:${T.mute};font:inherit;font-size:12px;cursor:pointer}
@@ -1354,11 +1371,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-item[aria-current="true"]{background:${T.hover};border-color:${T.text}}
 .kbcl-item:focus-visible,.kbcl-pick:focus-visible,.kbcl-pk-row:focus-visible,.kbcl-fchip:focus-visible,.kbcl-addl:focus-visible{outline:2px solid ${T.brand};outline-offset:1px}
 .kbcl-glyph{width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:${T.hover};color:${T.text};font-weight:700}
-.kbcl-glyph-k{background:${T.text};color:var(--dsw-alias-bg-layer-1,#111)}
-.kbcl-mini{display:flex;gap:5px;color:${T.faint}}
-.kbcl-mini [data-state="ok"]{color:${T.ok}}
-.kbcl-mini [data-state="warn"]{color:${T.warn}}
-.kbcl-mini [data-state="no"]{opacity:.45}
+.kbcl-glyph-k{background:${T.hover}}
+.kbcl-mini{display:flex;gap:6px;color:${T.text};align-items:center}
+.kbcl-mini>span{position:relative;display:inline-flex}
+.kbcl-mini [data-state="no"]{opacity:.35;filter:grayscale(1)}
+.kbcl-mini [data-state="warn"]::after,.kbcl-ch[data-state="warn"] .kbcl-ci::after{content:"";position:absolute;right:-2px;top:-2px;width:6px;height:6px;border-radius:50%;background:${T.warn};box-shadow:0 0 0 1.5px var(--dsw-alias-bg-layer-1,#fff)}
 .kbcl-hdot{width:8px;height:8px;border-radius:50%;flex:none;background:${T.faint}}
 .kbcl-hdot[data-state="ok"]{background:${T.ok}}
 .kbcl-hdot[data-state="warn"]{background:${T.warn}}
@@ -1372,9 +1389,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-chans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kbcl-ch{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid ${T.line};min-width:0}
 .kbcl-ci{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:${T.hover};color:${T.ok}}
-.kbcl-ch[data-state="warn"] .kbcl-ci{color:${T.warn}}
+.kbcl-ci{position:relative;color:${T.text}}
 .kbcl-ch[data-state="no"]{border-style:dashed}
-.kbcl-ch[data-state="no"] .kbcl-ci{color:${T.faint}}
+.kbcl-ch[data-state="no"] .kbcl-ci{opacity:.4;filter:grayscale(1)}
 .kbcl-link{appearance:none;border:0;background:none;padding:0;color:${T.brand};font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline}
 .kbcl-chain{border:1px solid ${T.line};border-radius:12px;overflow:hidden}
 .kbcl-blk{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:center;gap:12px;padding:9px 12px;border-top:1px solid ${T.line}}
@@ -1562,7 +1579,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title, the button right after the text); the bare title where the Suite is not there. */
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
       // The « ? How it works » pill sits on the title's row, right after the title (the title alone goes through pageHead: the pill opens the page's own text, which sits under the tabs, not the Suite's card).
-      const HelpPill = (props) => h('button', { type: 'button', className: 'kbcl-hl', 'data-act': 'help-' + props.id, 'aria-label': kt('Comment ça marche', 'How it works'), title: kt('Comment ça marche', 'How it works'), 'aria-expanded': props.open === true ? 'true' : 'false', onClick: props.onToggle }, h('span', { className: 'kbcl-hq', 'aria-hidden': 'true' }, '?'))
+      // The (i) of the Suite's own help button (kybernos-hub `infoGlyph`), drawn the same way so every page shows one sign.
+      const infoGlyph = () => h('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', focusable: 'false' },
+        h('circle', { cx: 12, cy: 12, r: 9.25 }), h('path', { d: 'M12 11v5' }), h('path', { d: 'M12 7.75h.01' }))
+      const HelpPill = (props) => h('button', { type: 'button', className: 'kbcl-hl', 'data-act': 'help-' + props.id, 'aria-label': kt('Comment ça marche', 'How it works'), title: kt('Comment ça marche', 'How it works'), 'aria-expanded': props.open === true ? 'true' : 'false', onClick: props.onToggle }, h('span', { className: 'kbcl-hq', 'aria-hidden': 'true' }, infoGlyph()))
       const HelpBox = (props) => (props.open === true ? h('div', { className: 'kbcl-helpbox', 'data-help': props.id }, (props.lead ? [h('div', { key: 'lead', className: 'kbcl-helplead' }, props.lead)] : []).concat(props.lines.map((l, i) => h('div', { key: i }, [h('b', { key: 'a' }, l[0] + ' '), l[1]])))) : null)
 
       // The settings, loaded once and changed through the host: all-or-nothing, the host's reasons shown as they are.
@@ -1702,6 +1722,24 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       // The host sends every setup with what it works out of its blocks (its way of calling, its channels, its estimate): nothing of that is computed here.
       const STATE_ICON = { ok: 'ok', warn: 'warn', no: 'bad' }
       const CHANNEL_ICON = { live: 'face', web: 'globe', widget: 'radio', phone: 'phone', whatsapp: 'msg', telegram: 'msg' }
+      // The marks of the outside services, simplified drawings in each one's own colour (the same as Kybernos Connect's), so a channel is
+      // recognised at 16 px; the others keep a line icon. Not the official artwork.
+      const BRAND_MARK = {
+        telegram: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } }, [
+          h('circle', { key: 'c', cx: 12, cy: 12, r: 12, fill: '#229ED9' }),
+          h('path', { key: 'p', d: 'm5.6 11.7 11.1-4.3c.5-.2 1 .1.8.9l-1.9 8.9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.4c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.4-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z', fill: '#FFFFFF' })]),
+        whatsapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } }, [
+          h('path', { key: 'b', d: 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z', fill: '#25D366' }),
+          h('path', { key: 'p', d: 'M8.4 7.4c.2-.4.5-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.2.1.4 0 .5l-.4.6c-.1.1-.2.3 0 .5.4.8 1.5 1.9 2.5 2.4.2.1.4.1.5-.1l.6-.7c.1-.2.3-.2.5-.1l1.6.8c.2.1.4.2.4.4 0 .5-.2 1.1-.7 1.5-.6.5-1.4.6-2.4.3-1.6-.6-3-1.6-4-3.1-.8-1.1-1.4-2.2-1.2-3.5.1-.5.3-.9.7-1.3z', fill: '#FFFFFF' })]),
+        phone: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } }, [
+          h('circle', { key: 'c', cx: 12, cy: 12, r: 12, fill: '#14A3B8' }),
+          h('path', { key: 'p', d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })]),
+      }
+      // A block's tile: the Kybernos K for what Kybernos runs, else the provider's initial.
+      const provTile = (p) => (p.source === 'server' ? kMark(15) : tx(p.name).slice(0, 1).toUpperCase())
+      const chanMark = (id, n) => (BRAND_MARK[id] ? BRAND_MARK[id](n) : Ico(CHANNEL_ICON[id] || 'ok', n))
+      // The Kybernos K of a managed setup comes from the shell's brand mark (`__KB_BRAND__`), never redrawn here; a plain K when it is absent.
+      const kMark = (n) => { try { const B = window.__KB_BRAND__; if (B && typeof B.Mark === 'function') return h(B.Mark, { height: n }) } catch (e) { /* no brand */ } return 'K' }
       // Where a block comes from, as the picker groups it: Kybernos (billed by Kybernos), the person's keys, their Models, this computer, or free.
       const SOURCE_GROUPS = [['kybernos', kt('Kybernos', 'Kybernos')], ['key', kt('Tes clés', 'Your keys')], ['models', kt('Tes Modèles', 'Your Models')], ['local', kt('Sur cet ordinateur', 'On this computer')], ['free', kt('Gratuit, en ligne', 'Free, online')]]
       const sourceOf = (p) => (p.source === 'server' ? 'kybernos' : p.source === 'key' ? 'key' : p.source === 'models' ? 'models' : p.local === true ? 'local' : 'free')
@@ -1783,7 +1821,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
                 h('div', { key: 'l', className: 'kbcl-pk-list' }, groups.length === 0 ? h('div', { className: 'kbcl-sub', style: { padding: '12px' } }, kt('Rien ne correspond.', 'Nothing matches.')) : groups.flatMap(([g, rows]) => [
                   h('div', { key: 'g-' + g[0], className: 'kbcl-pk-grp' }, [h('span', { key: 'n' }, g[1]), h('span', { key: 'c' }, String(rows.length))])
                 ].concat(rows.map((p) => h('button', { key: p.id, type: 'button', className: 'kbcl-pk-row', 'data-pick': p.id, 'aria-pressed': sel !== null && sel.id === p.id ? 'true' : 'false', onClick: () => setPick(p.id), onDoubleClick: () => { if (!onLine(p.id)) use(p.id) } }, [
-                  h('span', { key: 't', className: 'kbcl-tile' }, tx(p.name).slice(0, 1).toUpperCase()),
+                  h('span', { key: 't', className: 'kbcl-tile' }, provTile(p)),
                   h('span', { key: 'n', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'a', className: 'kbcl-pk-id' }, tx(p.name)), h('span', { key: 'b', className: 'kbcl-sub' }, tx(p.price))]),
                   p.id === current || onLine(p.id) ? h('span', { key: 'u', className: 'kbcl-chip kbcl-ok' }, [h('i', { key: 'i' }), slotId === 'line' ? kt('sur la Ligne', 'on the Line') : kt('utilisé', 'in use')]) : (p.ready === true ? null : h('span', { key: 'r', className: 'kbcl-chip kbcl-warn' }, [h('i', { key: 'i' }), p.source === 'server' ? kt('connexion', 'sign-in') : kt('clé', 'key')]))
                 ]))))),
@@ -1820,7 +1858,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const pickBtn = (id, target, key) => {
           const p = prov(id)
           return h('button', { key: key || target, type: 'button', className: 'kbcl-pick' + (id === 'none' ? ' kbcl-pick-none' : '') + (locked ? ' kbcl-pick-locked' : ''), 'data-act': 'pick-' + target, 'aria-disabled': locked ? 'true' : undefined, onClick: locked ? lockedNote : () => props.onPick(target) }, [
-            id === 'none' ? null : h('span', { key: 't', className: 'kbcl-tile' }, tx(p ? p.name : id).slice(0, 1).toUpperCase()),
+            id === 'none' ? null : h('span', { key: 't', className: 'kbcl-tile' }, p ? provTile(p) : id.slice(0, 1).toUpperCase()),
             h('span', { key: 'n', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'a', className: 'kbcl-pk-id' }, id === 'none' ? kt('Pas de visage · voix seule', 'No face · voice only') : tx(p ? p.name : id)), id === 'none' || p === null ? null : h('span', { key: 'b', className: 'kbcl-sub' }, locked ? kt('Inclus dans le prix Kybernos', 'Included in the Kybernos price') : tx(p.price))]),
             p !== null && p.ready !== true && id !== 'none' ? Chip('warn', p.source === 'server' ? kt('Connexion', 'Sign in') : kt('Clé manquante', 'Needs a key')) : null,
             Ico(locked ? 'lock' : 'chevron', 14)
@@ -1836,7 +1874,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const k = st.channels[ch.id]
           const fix = k.fix && !locked ? prov(k.fix) : null
           return h('div', { key: ch.id, className: 'kbcl-ch', 'data-channel': ch.id, 'data-state': k.state }, [
-            h('span', { key: 'i', className: 'kbcl-ci' }, Ico(k.state === 'ok' ? (CHANNEL_ICON[ch.id] || 'ok') : STATE_ICON[k.state], 14)),
+            h('span', { key: 'i', className: 'kbcl-ci' }, chanMark(ch.id, 16)),
             h('div', { key: 't', className: 'kbcl-grow' }, [h('div', { key: 'n', style: { fontWeight: 600, fontSize: '13px' } }, tx(ch.name)), h('div', { key: 'w', className: 'kbcl-sub', style: { fontSize: '11.5px' } }, [tx(k.text),
               fix !== null ? h('button', { key: 'f', type: 'button', className: 'kbcl-link', 'data-act': 'fix-add-' + fix.id, onClick: () => { const next = ownSetup(st); if (!next.line.includes(fix.id)) next.line.push(fix.id); props.onSave(next) } }, ' ' + kt('Ajouter ', 'Add ') + tx(fix.name)) : null])])
           ])
@@ -1862,10 +1900,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const health = setupHealth(st)
         return h('section', { className: 'kbcl-detail', 'data-kb': 'kybernos-call-setup', 'data-setup': st.id, 'data-mode': st.mode }, [
           h('div', { key: 'top', className: 'kbcl-row', style: { flexWrap: 'nowrap' } }, [
-            h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? 'K' : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
+            h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? kMark(20) : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
             h('div', { key: 't', className: 'kbcl-grow' }, [
               locked ? h('div', { key: 'n', style: { fontSize: '16px', fontWeight: 650 } }, setupName(st))
-                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
+                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
               h('div', { key: 's', className: 'kbcl-sub' }, [String(linked.length) + ' ' + kt('agent(s) relié(s)', 'linked agent(s)'),
                 locked ? (st.cost !== null ? ' · ' + cents(st.cost) + kt(' la minute', ' per minute') : '') : ' · ≈ ' + cents(st.cost) + kt(' la minute', ' per minute'),
                 ' · ' + nOk + '/' + d.channels.length + kt(' canaux prêts', ' channels ready')].join(''))
@@ -1948,20 +1986,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const match = (s) => (filter === 'all' || (filter === 'kybernos' ? s.managed : filter === 'todo' ? setupHealth(s) !== 'ok' : s.channels[filter].state !== 'no'))
           && (q.trim() === '' || setupName(s).toLowerCase().includes(q.trim().toLowerCase()))
         const shown = all.filter(match)
-        const linkedAll = knownAgents(d).filter((a) => typeof (d.settings.agents[a] || {}).setup === 'string')
-        const def = all.find((s) => s.id === d.settings.defaultSetup) || null
         const item = (s) => h('button', { key: s.id, type: 'button', className: 'kbcl-item', 'data-act': 'setup-' + s.id, 'aria-current': sel && s.id === sel.id ? 'true' : 'false', onClick: () => setSelId(s.id) }, [
-          h('span', { key: 'g', className: 'kbcl-glyph' + (s.managed ? ' kbcl-glyph-k' : '') }, s.managed ? 'K' : Ico(s.mode === 'agent' ? 'radio' : 'sliders', 16)),
+          h('span', { key: 'g', className: 'kbcl-glyph' + (s.managed ? ' kbcl-glyph-k' : '') }, s.managed ? kMark(18) : Ico(s.mode === 'agent' ? 'radio' : 'sliders', 16)),
           h('span', { key: 't', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'n', className: 'kbcl-pk-id', style: { fontWeight: 600 } }, setupName(s) + (s.id === d.settings.defaultSetup ? ' · ' + kt('par défaut', 'default') : '')),
-            h('span', { key: 'm', className: 'kbcl-mini' }, d.channels.map((ch) => h('span', { key: ch.id, 'data-state': s.channels[ch.id].state, title: tx(ch.name) }, Ico(CHANNEL_ICON[ch.id] || 'idle', 12))))]),
+            h('span', { key: 'm', className: 'kbcl-mini' }, d.channels.map((ch) => h('span', { key: ch.id, 'data-state': s.channels[ch.id].state, title: tx(ch.name) + ' : ' + tx(s.channels[ch.id].text), 'aria-label': tx(ch.name) }, chanMark(ch.id, 14))))]),
           h('i', { key: 'd', className: 'kbcl-hdot', 'data-state': setupHealth(s) })
         ])
         return [
-          h('div', { key: 'tiles', className: 'kbcl-tiles' }, [
-            h('div', { key: 'a', className: 'kbcl-tl' }, [h('span', { key: 'l' }, 'Setups'), h('b', { key: 'n' }, String(all.length)), h('span', { key: 's' }, String(all.length - counts.todo) + kt(' prêts · ', ' ready · ') + counts.todo + kt(' à régler', ' to set up'))]),
-            h('div', { key: 'b', className: 'kbcl-tl' }, [h('span', { key: 'l' }, kt('Par défaut', 'Default')), h('b', { key: 'n', style: { fontSize: '16px' } }, def !== null ? setupName(def) : '—'), h('span', { key: 's' }, kt('pour les agents sans setup', 'for agents without a setup'))]),
-            h('div', { key: 'c', className: 'kbcl-tl' }, [h('span', { key: 'l' }, kt('Agents reliés', 'Linked agents')), h('b', { key: 'n' }, String(linkedAll.length)), h('span', { key: 's' }, linkedAll.map(agentLabel).join(', ') || kt('aucun : tous suivent le défaut', 'none: all follow the default'))])
-          ]),
           h('div', { key: 'lc', className: 'kbcl-lc' }, [
             h('div', { key: 'list', className: 'kbcl-list', role: 'group', 'aria-label': 'Setups' }, [
               h('div', { key: 'top', className: 'kbcl-row' }, [h('input', { key: 'q', type: 'search', className: 'kbcl-in kbcl-grow', 'data-field': 'setup-search', placeholder: kt('Chercher', 'Search'), 'aria-label': kt('Chercher un setup', 'Search a setup'), value: q, onChange: (e) => setQ(e.target.value) }),
@@ -2134,6 +2165,49 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         ]
       }
 
+      // The strip under the title: four small figures, each with a little chart of what it counts. Shown on every tab.
+      // Setups: how many, and a bar of their health; Default: its name and the channels it serves; Agents: one dot per known
+      // agent, filled when it is linked to a setup; Calls: the calls started on this computer over the last 14 days (counts only).
+      const CallStats = (props) => {
+        const d = props.calls.data
+        if (d === null || !Array.isArray(d.setups)) return null
+        const all = d.setups
+        const health = { ok: 0, warn: 0, no: 0 }
+        for (const st of all) health[setupHealth(st)] += 1
+        const def = all.find((st) => st.id === d.settings.defaultSetup) || null
+        const agents = knownAgents(d)
+        const linked = agents.filter((a) => typeof (d.settings.agents[a] || {}).setup === 'string')
+        const days = []
+        const now = new Date()
+        for (let i = 13; i >= 0; i--) {
+          const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+          const key = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0')
+          const e = d.usage && d.usage.days ? d.usage.days[key] : undefined
+          days.push({ key, n: e && Number.isInteger(e.calls) ? e.calls : 0 })
+        }
+        const total = days.reduce((x, y) => x + y.n, 0)
+        const peak = Math.max(1, ...days.map((x) => x.n))
+        const seg = (k, n) => (n > 0 ? h('i', { key: k, 'data-state': k, style: { flexGrow: n } }) : null)
+        const cell = (k, label, value, chart, title) => h('div', { key: k, className: 'kbcl-st', 'data-stat': k, title: title || undefined }, [
+          h('div', { key: 'l', className: 'kbcl-st-l' }, label),
+          h('div', { key: 'v', className: 'kbcl-st-v' }, value),
+          h('div', { key: 'c', className: 'kbcl-st-c' }, chart)])
+        return h('div', { className: 'kbcl-stats', 'data-kb': 'kybernos-call-stats' }, [
+          cell('setups', 'Setups', [h('b', { key: 'n' }, String(all.length)), h('span', { key: 's' }, '· ' + health.ok + kt(' prêts', ' ready'))],
+            h('span', { className: 'kbcl-hbar' }, [seg('ok', health.ok), seg('warn', health.warn), seg('no', health.no)]),
+            health.ok + kt(' prêts, ', ' ready, ') + health.warn + kt(' à régler, ', ' to set up, ') + health.no + kt(' hors service', ' out of service')),
+          cell('default', kt('Par défaut', 'Default'), h('b', { className: 'kbcl-st-name' }, def !== null ? setupName(def) : '—'),
+            def !== null ? h('span', { className: 'kbcl-mini' }, d.channels.map((ch) => h('span', { key: ch.id, 'data-state': def.channels[ch.id].state, title: tx(ch.name) + ' : ' + tx(def.channels[ch.id].text) }, chanMark(ch.id, 13)))) : null,
+            kt('Le setup des agents qui ne sont reliés à aucun autre', 'The setup of agents linked to no other')),
+          cell('agents', kt('Agents reliés', 'Linked agents'), [h('b', { key: 'n' }, String(linked.length)), h('span', { key: 's' }, '/ ' + agents.length)],
+            h('span', { className: 'kbcl-adots' }, agents.map((a) => h('i', { key: a, 'data-on': linked.includes(a) ? 'true' : 'false', title: agentLabel(a) + (linked.includes(a) ? '' : kt(' : suit le défaut', ': follows the default')) }))),
+            linked.map(agentLabel).join(', ') || kt('Aucun : tous suivent le défaut', 'None: all follow the default')),
+          cell('calls', kt('Appels · 14 j', 'Calls · 14 d'), [h('b', { key: 'n' }, String(total)), h('span', { key: 's' }, total === 0 ? kt('· pas encore', '· none yet') : kt('· ', '· ') + days[13].n + kt(' aujourd’hui', ' today'))],
+            h('span', { className: 'kbcl-spark', 'aria-hidden': 'true' }, days.map((x, i) => h('i', { key: x.key, 'data-today': i === 13 ? 'true' : 'false', style: { height: (x.n === 0 ? 2 : Math.max(4, Math.round(22 * x.n / peak))) + 'px' }, title: x.key + ' : ' + x.n }))),
+            kt('Appels lancés depuis cet ordinateur, jour par jour', 'Calls started from this computer, day by day'))
+        ])
+      }
+
       const SettingsPage = () => {
         const c = useCalls()
         const [tab, setTab] = React.useState('setups')
@@ -2162,6 +2236,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             : h(Health, { onFix: () => setTab('setups') })
         return h('div', { className: 'kbcl-page' + (tab === 'setups' ? ' kbcl-wide' : ''), 'data-kb': 'kybernos-call-settings' }, [
           pageHead({ key: 'top', title: kt('Appels', 'Calls'), className: 'kbcl-title', after: h(HelpPill, { id: tab, open: open[tab] === true, onToggle: toggle(tab) }) }),
+          h(CallStats, { key: 'stats', calls: c }),
           h('div', { key: 'tabs', className: 'kbcl-tabs', role: 'tablist' }, tabs.map((t) => h('button', { key: t[0], type: 'button', role: 'tab', className: 'kbcl-tab', 'data-act': 'tab-' + t[0], 'aria-selected': tab === t[0] ? 'true' : 'false', onClick: () => setTab(t[0]) }, t[1]))),
           open[tab] === true ? h(HelpBox, { key: 'helpbox', id: tab, lead: LEAD(), lines: helps[tab], open: true }) : null,
           c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : ''), role: 'status', 'data-kb': 'kybernos-call-notice' }, c.notice.text) : null,

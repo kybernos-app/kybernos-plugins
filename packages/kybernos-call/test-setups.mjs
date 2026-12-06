@@ -238,4 +238,35 @@ console.log('kybernos-call setups: the Calls page')
   ok('the options keep what holds for every setup: sounds, limits, the wait for the face, cloned voices')
 }
 
+{
+  // The usage strip: calls counted day by day (local dates), with their setup, 30 days kept, anything malformed dropped.
+  const uhome = mkdtempSync(join(tmpdir(), 'kybernos-call-usage-'))
+  let day = new Date(2026, 11, 6, 10)
+  const us = createStore({ dshHome: async () => uhome, today: () => day })
+  assert.deepEqual(await us.readUsage(), { days: {} })
+  assert.equal(await us.recordCall('s-mine'), true)
+  await us.recordCall('kybernos-video')
+  await us.recordCall(null)
+  assert.deepEqual((await us.readUsage()).days['2026-12-06'], { calls: 3, setups: { 's-mine': 1, 'kybernos-video': 1 } })
+  day = new Date(2027, 0, 20, 10)
+  await us.recordCall('../x')
+  assert.deepEqual(Object.keys((await us.readUsage()).days), ['2027-01-20'], 'a day older than 30 days is dropped')
+  assert.deepEqual((await us.readUsage()).days['2027-01-20'].setups, {}, 'a setup id that is not one is not kept')
+  // The admin counts a call under the setup the agent really uses, and the page gets the counts.
+  const adm = createAdmin({ store: us, services: {}, call: { agentSignedIn: () => false } })
+  await adm.recordCall('kaby')
+  assert.equal((await us.readUsage()).days['2027-01-20'].calls, 2)
+  assert.deepEqual((await adm.everything()).usage, await us.readUsage())
+  ok('the calls are counted day by day with their setup, for the strip under the title; 30 days kept')
+}
+
+{
+  // The strip under the title: four small figures with their charts, the « i » help, and no big tiles left in the setups tab.
+  const src = readFileSync(join(here, 'client.js'), 'utf8')
+  assert.ok(src.includes("h(CallStats, { key: 'stats', calls: c })") && src.indexOf("h(CallStats, { key: 'stats'") < src.indexOf("key: 'tabs', className: 'kbcl-tabs'"), 'the strip sits between the title and the tabs')
+  for (const k of ['kbcl-hbar', 'kbcl-adots', 'kbcl-spark']) assert.ok(src.includes("className: '" + k + "'"), k)
+  assert.ok(!src.includes('kbcl-tiles'), 'the old tiles are gone')
+  ok('the strip under the title has the setups\' health bar, the default\'s channels, the agents\' dots and 14 days of calls')
+}
+
 console.log('\nkybernos-call setups: ' + pass + ' checks')

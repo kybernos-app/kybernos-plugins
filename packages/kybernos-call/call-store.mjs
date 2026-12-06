@@ -14,6 +14,11 @@ import { CHANNELS, MAX_SETUPS, SETUP_ID_RE, applySetup, checkSetup, legacyDefaul
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
 const CLONES_REL = 'kybernos/kybernos-call/clones.json'
+// How many calls were started, day by day (local dates), and with which setup: only counts, kept 30 days, for the page's small charts.
+const USAGE_REL = 'kybernos/kybernos-call/usage.json'
+export const USAGE_DAYS = 30
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const localDay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 
 const str = (v) => (typeof v === 'string' ? v : null)
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
@@ -349,5 +354,35 @@ export function createStore (deps = {}) {
     return had ?? null
   }
 
-  return { checkSettings, readSettings, writeSettings, readKeys, keysStatus, writeKeys, readClones, setClone, deleteClone, envPath: () => pathOf(ENV_REL), exists: async () => existsSync(await pathOf(ENV_REL)) }
+  // ── usage ────────────────────────────────────────────────────────────────
+  const today = deps.today ?? (() => new Date())
+  /** `{ days: { 'YYYY-MM-DD': { calls, setups: { <setup id>: n } } } }`, the last USAGE_DAYS days only; anything malformed is dropped. */
+  const readUsage = async () => {
+    const saved = await readJson(USAGE_REL, {})
+    const days = {}
+    const first = new Date(today().getTime() - (USAGE_DAYS - 1) * 86400000)
+    const from = localDay(first)
+    for (const [day, e] of Object.entries(saved !== null && typeof saved === 'object' && saved.days !== null && typeof saved.days === 'object' ? saved.days : {})) {
+      if (!DAY_RE.test(day) || day < from || e === null || typeof e !== 'object' || !Number.isInteger(e.calls) || e.calls < 0) continue
+      const setups = {}
+      for (const [id, n] of Object.entries(e.setups !== null && typeof e.setups === 'object' ? e.setups : {})) if (/^[a-z0-9-]{2,32}$/.test(id) && Number.isInteger(n) && n > 0) setups[id] = n
+      days[day] = { calls: e.calls, setups }
+    }
+    return { days }
+  }
+  /** One call started, with `setup` (an id, or null when none is known). Never throws: a count is not worth failing a call for. */
+  const recordCall = async (setup) => {
+    try {
+      const u = await readUsage()
+      const day = localDay(today())
+      const e = u.days[day] ?? { calls: 0, setups: {} }
+      e.calls += 1
+      if (typeof setup === 'string' && /^[a-z0-9-]{2,32}$/.test(setup)) e.setups[setup] = (e.setups[setup] ?? 0) + 1
+      u.days[day] = e
+      await writeAtomic(USAGE_REL, JSON.stringify(u) + '\n', 0o600)
+      return true
+    } catch (e) { return false }
+  }
+
+  return { checkSettings, readSettings, writeSettings, readKeys, keysStatus, writeKeys, readClones, setClone, deleteClone, readUsage, recordCall, envPath: () => pathOf(ENV_REL), exists: async () => existsSync(await pathOf(ENV_REL)) }
 }
