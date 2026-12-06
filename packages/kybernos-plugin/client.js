@@ -26779,7 +26779,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-pk-sw{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--kbm-text-3);cursor:pointer}
 .kbm-pk-fxb{display:flex;flex-direction:column;gap:8px}
 .kbm-pk-fxr{display:flex;gap:8px;align-items:flex-start}
-.kbm-pk-fxk{width:62px;flex:none;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--kbm-text-4);padding-top:5px}
+.kbm-pk-fxk{width:62px;flex:none;font-size:12px;color:var(--kbm-text-4);padding-top:5px}
 .kbm-pk-fxk2{font-size:12px;color:var(--kbm-text-5);margin:0 2px}
 .kbm-pk-fxc,.kbm-pk-fxs{display:flex;flex-wrap:wrap;gap:5px;min-width:0;flex:1;align-items:center}
 .kbm-pk-chip:disabled{opacity:.4;cursor:default}
@@ -26792,7 +26792,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kbm-mp{display:flex;flex-direction:column;gap:12px;min-width:0}
 .kbm-mp .kbm-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--kbm-border);background:var(--kbm-bg);font-size:12.5px;font-weight:500;color:var(--kbm-text);cursor:pointer;flex:none}.kbm-mp .kbm-pill:hover{background:var(--kbm-bg-3)}
 .kbm-mp-top,.kbm-mp-main,.kbm-mp-needs,.kbm-mp-deleg,.kbm-mp-quick,.kbm-mp-auto{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.kbm-mp-lab{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--kbm-text-4)}
+.kbm-mp-lab{font-size:12px;color:var(--kbm-text-4)}
 .kbm-mp-sub{font-size:12px;color:var(--kbm-text-4)}
 .kbm-mp-workers{display:flex;flex-wrap:wrap;gap:6px}
 .kbm-mp-w{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 6px;border:1px solid var(--kbm-border);border-radius:999px;background:none;color:var(--kbm-text-2);font-size:13px;cursor:pointer}
@@ -27043,7 +27043,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       try { window.localStorage.setItem(KBM_FAV_KEY, JSON.stringify(next.slice(0, 64))) } catch (e) { /* storage optional */ }
       return next
     }
-    const KBM_PICK_SRC = [['all', 'All', 'Tout'], ['fav', 'Favourites', 'Favoris'], ['plan', 'Your plans', 'Vos forfaits'], ['kybernos', 'Kybernos', 'Kybernos'], ['key', 'Your keys', 'Vos clés'], ['local', 'Local', 'Local']]
+    const KBM_PICK_SRC = [['all', 'All', 'Tout'], ['fav', 'Favourites', 'Favoris'], ['plan', 'Your plans', 'Tes forfaits'], ['kybernos', 'Kybernos', 'Kybernos'], ['key', 'Your keys', 'Tes clés'], ['local', 'Local', 'Local']]
     // What a model lacks of a role's needs, as short labels (« Audio out », « Tool calling »…): the picker, the slots of the Model page.
     const kbmMisses = (m, req) => {
       const out = []
