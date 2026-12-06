@@ -47,6 +47,8 @@ const makeEnv = ({ lang = 'en', getUserMedia, mediaDevices = true, noKeepalive =
     createAnalyser () { return { fftSize: 0, connect () {}, disconnect () {}, getByteTimeDomainData (a) { a.fill(128) } } }
     createBuffer (channels, length, rate) { const data = new Float32Array(length); return { length, sampleRate: rate, duration: length / rate, getChannelData: () => data } }
     createBufferSource () { const src = { buffer: null, started: null, stopped: false, connect () {}, start (at) { this.started = at }, stop () { this.stopped = true } }; this.sources.push(src); return src }
+    createBiquadFilter () { this.keys = (this.keys || 0) + 1; return { type: '', frequency: {}, Q: {}, connect () {} } }
+    createGain () { return { gain: {}, connect () {} } }
   }
   class FakeNode { constructor (ctx, name) { this.name = name; this.port = {} } connect () {} }
   const win = {
@@ -602,6 +604,55 @@ console.log('kybernos-call client (full agent): the managed-agent endpoint and i
     e.responses.push(END_OK)
     await t.hangUp()
     ok('a client_tool_call for ask_agent is forwarded to the host with the call\'s session, and its answer goes back as the tool result')
+  }
+
+  {
+    // While the assistant works for the agent (from client_tool_call to client_tool_result): a « typing… » state and a soft synthesized keyboard (WebAudio, no file), both gone with the result.
+    const keysOf = (e) => e.contexts.reduce((n, c) => n + (c.keys || 0), 0)
+    const e = makeEnv()
+    const { t, ws } = await startV1(e)
+    assert.equal(t.getState().typing, false)
+    let release = null
+    e.responses.push(new Promise((resolve) => { release = resolve }))
+    ws.say(call('tc-typing', 'ask_agent', { request: 'look it up' }))
+    await wait(30)
+    assert.equal(t.getState().typing, true, 'the panel shows the typing state while the request runs')
+    await wait(450)
+    const during = keysOf(e)
+    assert.ok(during >= 3, 'a few keystrokes were made (' + during + ')')
+    assert.equal(resultsOf(ws).length, 0, 'no result yet: the assistant is still working')
+    release({ ok: true, text: 'Found it.' })
+    await wait(40)
+    assert.equal(t.getState().typing, false, 'the typing state ends with the result')
+    assert.equal(resultsOf(ws).length, 1)
+    const after = keysOf(e)
+    await wait(300)
+    assert.equal(keysOf(e), after, 'the keyboard stops with the result')
+    // Sounds off: the state still shows, nothing is played.
+    t.toggleSounds()
+    assert.equal(t.getState().sounds, false)
+    const before2 = keysOf(e)
+    let release2 = null
+    e.responses.push(new Promise((resolve) => { release2 = resolve }))
+    ws.say(call('tc-typing-2', 'ask_agent', { request: 'again' }))
+    await wait(250)
+    assert.equal(t.getState().typing, true)
+    assert.equal(keysOf(e), before2, 'with the sounds off, no keyboard is played')
+    // Hanging up while it types stops the keyboard at once.
+    t.toggleSounds()
+    release2({ ok: true, text: 'x' })
+    await wait(30)
+    let release3 = null
+    e.responses.push(new Promise((resolve) => { release3 = resolve }), END_OK)
+    ws.say(call('tc-typing-3', 'ask_agent', { request: 'and again' }))
+    await wait(200)
+    assert.ok(keysOf(e) > before2, 'sounds back on: keys again')
+    await t.hangUp()
+    const atHangUp = keysOf(e)
+    await wait(300)
+    assert.equal(keysOf(e), atHangUp, 'hanging up stops the keyboard')
+    release3({ ok: true, text: 'late' })
+    ok('while the assistant works for the agent the panel says « typing… » and a soft keyboard plays (silenced by the sounds button, stopped by the result or by hanging up)')
   }
 
   {

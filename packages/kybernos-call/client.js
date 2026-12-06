@@ -92,6 +92,45 @@ window.__ModuleLoader__.load({
           }
         } catch (e) { /* no sound is better than a broken call */ }
       }
+      // ── typing: a soft keyboard, made here (no audio file), while the assistant looks something up for the agent (from the `ask_agent` call to its result) ──
+      // Short filtered noise bursts at an uneven pace, a longer pause now and then, a deeper « space bar » once in a while; quieter than the cues. Silenced by the same button; returns the function that stops it.
+      const typingSound = () => {
+        if (state === null || state.sounds !== true) return null
+        const c = audioContext()
+        if (c === null) return null
+        let noise = null
+        try {
+          const len = Math.max(64, Math.floor(c.sampleRate * 0.04))
+          noise = c.createBuffer(1, len, c.sampleRate)
+          const data = noise.getChannelData(0)
+          for (let i = 0; i < len; i += 1) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
+        } catch (e) { return null }
+        let alive = true
+        let timer = null
+        let keys = 0
+        const key = (deep) => {
+          const src = c.createBufferSource()
+          src.buffer = noise
+          const filter = c.createBiquadFilter()
+          filter.type = 'bandpass'
+          filter.frequency.value = deep ? 650 : 1700 + Math.random() * 1800
+          filter.Q.value = deep ? 1.2 : 2.5
+          const gain = c.createGain()
+          gain.gain.value = deep ? 0.09 : 0.05 + Math.random() * 0.03
+          src.connect(filter)
+          filter.connect(gain)
+          gain.connect(c.destination)
+          src.start(c.currentTime + 0.005)
+        }
+        const step = () => {
+          if (!alive) return
+          keys += 1
+          if (state === null || state.sounds === true) { try { key(keys % 17 === 0) } catch (e) { /* no sound is better than a broken call */ } }
+          timer = setTimeout(step, keys % 11 === 0 ? 380 + Math.random() * 320 : 55 + Math.random() * 130)
+        }
+        step()
+        return () => { alive = false; if (timer !== null) clearTimeout(timer) }
+      }
       const toggleSounds = () => {
         if (state === null) return
         const next = state.sounds !== true
@@ -312,7 +351,7 @@ window.__ModuleLoader__.load({
           role: o.roleId, name: String(o.name ?? ''), mode: o.mode === 'video' ? 'video' : 'voice',
           phase: 'preparing', note: kt('lecture des réglages d’appel…', 'reading call settings…'),
           lines: [], startedAt: null, agent: null, muted: false, agentState: '', mics: [], micId: '', joined: false,
-          working: false, sounds: soundsOn()
+          working: false, typing: false, sounds: soundsOn()
         })
         audioContext() // created inside the click, or the browser keeps it silent
         // 1) The machine's secrets: without them we say so, we do not invent a call.
@@ -798,6 +837,8 @@ window.__ModuleLoader__.load({
         let ctx = null
         let ws = null
         const timers = []
+        let stopTyping = null // the keyboard sound of a request to the assistant
+        const endTyping = () => { if (stopTyping !== null) { try { stopTyping() } catch (e) { /* gone */ } stopTyping = null } if (!ended) patch({ typing: false }) }
         const playing = new Set()
         let nextAt = 0
         let streamId = 'kb-' + Math.random().toString(36).slice(2, 12)
@@ -824,6 +865,7 @@ window.__ModuleLoader__.load({
         }
         const teardown = async () => {
           ended = true
+          if (stopTyping !== null) { try { stopTyping() } catch (e) { /* gone */ } stopTyping = null }
           for (const t of timers) { try { clearInterval(t); clearTimeout(t) } catch (e) { /* gone */ } }
           try { if (ws !== null && (ws.readyState === 0 || ws.readyState === 1)) ws.close(1000, 'session completed') } catch (e) { /* closed */ }
           playing.forEach((src) => { try { src.stop() } catch (e) { /* done */ } })
@@ -857,9 +899,12 @@ window.__ModuleLoader__.load({
           if (request === '') { reply('The request was empty.', true, 'bad_request'); return }
           if (typeof o.sessionId !== 'string' || o.sessionId === '') { reply(toolSentence('no-session'), true, 'no_session'); return }
           const was = state !== null ? state.note : ''
-          patch({ note: kt('l’assistant s’en occupe…', 'the assistant is working on it…') })
+          patch({ typing: true, note: kt('l’assistant s’en occupe…', 'the assistant is working on it…') })
+          if (stopTyping !== null) stopTyping()
+          stopTyping = typingSound()
           const giveUp = new Promise((resolve) => { const t = setTimeout(() => resolve({ ok: false, code: 'timeout' }), AGENT_TOOL_MS); timers.push(t) })
           const out = await Promise.race([post('/agent-tool', { sessionId: o.sessionId, request: request, callId: callId ?? undefined }), giveUp])
+          endTyping()
           if (!ended) patch({ note: was })
           if (out !== null && out !== undefined && out.ok === true && typeof out.text === 'string') reply(out.text, false)
           else {
@@ -1091,6 +1136,7 @@ window.__ModuleLoader__.load({
         if (s.phase !== 'live') return ['warn', kt('préparation…', 'preparing…')]
         if (s.joined !== true) return ['warn', kt('connexion à l’assistant…', 'connecting to the assistant…')]
         if (s.agentState === 'speaking') return ['speak', kt('parle', 'speaking')]
+        if (s.typing === true) return ['work', kt('tape au clavier…', 'typing…')]
         if (s.working === true || s.agentState === 'thinking') return ['work', kt('réfléchit…', 'thinking…')]
         return ['ok', kt('à l’écoute', 'listening')]
       }

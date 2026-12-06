@@ -170,6 +170,18 @@ Two ways to tell, without reading a log.
 **the person's own picture** uploaded on the role's Persona page, `POST /kybernos/member-avatar-save`, 3 MB at most, PNG/JPG/WebP/GIF), Kaby's call passes Kaby's own portrait. With none, the call is **voice only
 and the panel says so** (« This member has no portrait yet: … add one on its Persona page », or « Kaby has no portrait yet … ») and **no face card is woken or asked for**, so nothing is billed for a face that cannot be drawn.
 
+## While the assistant looks something up: « typing… » and a soft keyboard
+
+From `client_tool_call` (`ask_agent`) to its `client_tool_result` the panel says **« typing… »** (`state.typing`, the mood line) and plays a **synthesized keyboard** (`typingSound` in `client.js`: short filtered
+noise bursts at an uneven pace, a longer pause now and then, a deeper « space bar » once in a while, made with WebAudio, no audio file in git). The sound follows the panel's « Sounds » button (off = no keyboard, the state
+still shows) and stops at the result, on an error, and when the call ends. The face does **not** look down or move its hands: FlashHead draws only from the audio it is sent (see « Idle motion of the face » below).
+
+## Idle motion of the face (findings, nothing deployed)
+
+- The face service computes a chunk every `slice_frames / fps` seconds **whether or not the agent speaks** (silence is a chunk of zeros through the same model), so any idle audio costs no more GPU time than silence. The page sends nothing in silence today, so the model gets zeros: a nearly still picture.
+- The page decides what audio the service gets. A very quiet idle signal (peak under 300, which the service still counts as « not voiced ») sent by the page needs **no redeploy**; the face's own chunk audio comes back and is played, so the page would play zeros for unvoiced chunks. Whether it gives blinks and small movements, or mouth twitching, must be tried on a real card (one short test call).
+- Hands, gaze or a « looks down » pose are not possible: the model has no control input but audio.
+
 ## What the app adds on its own side
 
 - `GET /kybernos-call/status` also says `callMode`, `agentSignedIn`, `defaultMode`, `limits`, and for the face `faceProvider`, `faceQuality`, `faceWaitSeconds` (no secret).
