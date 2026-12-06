@@ -25,13 +25,13 @@ const LIMITS = Object.freeze({ mission: 600, role: 120, prompt: 3200, custom: 14
 
 const LANGUAGES = Object.freeze({ en: 'English', fr: 'French', es: 'Spanish', de: 'German', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', ar: 'Arabic', pl: 'Polish', tr: 'Turkish', ja: 'Japanese', zh: 'Chinese', ko: 'Korean', ru: 'Russian', hi: 'Hindi' })
 const GREETINGS = Object.freeze({
-  en: (n) => 'Hello, this is ' + n + '. How can I help?',
-  fr: (n) => 'Bonjour, ici ' + n + '. Comment puis-je vous aider ?',
-  es: (n) => 'Hola, soy ' + n + '. ¿En qué puedo ayudarte?',
-  de: (n) => 'Hallo, hier ist ' + n + '. Wie kann ich helfen?',
-  it: (n) => 'Ciao, sono ' + n + '. Come posso aiutarti?',
-  pt: (n) => 'Olá, aqui é ' + n + '. Como posso ajudar?',
-  nl: (n) => 'Hallo, met ' + n + '. Waarmee kan ik helpen?'
+  en: 'Hello, this is {name}. How can I help?',
+  fr: 'Bonjour, ici {name}. Comment puis-je t’aider ?',
+  es: 'Hola, soy {name}. ¿En qué puedo ayudarte?',
+  de: 'Hallo, hier ist {name}. Wie kann ich helfen?',
+  it: 'Ciao, sono {name}. Come posso aiutarti?',
+  pt: 'Olá, aqui é {name}. Como posso ajudar?',
+  nl: 'Hallo, met {name}. Waarmee kan ik helpen?'
 })
 
 // eslint-disable-next-line no-control-regex
@@ -163,7 +163,7 @@ export const buildBrief = (facts) => {
   let systemPrompt = parts.join('\n\n')
   if (systemPrompt.length > MAX_CHARS) systemPrompt = systemPrompt.slice(0, MAX_CHARS - 4).trimEnd() + ' […]'
   const greet = GREETINGS[(lang !== 'auto' ? lang.split('-')[0] : ui)]
-  return { systemPrompt, introduction: greet === undefined ? null : greet(name) }
+  return { systemPrompt, introduction: greet === undefined ? null : greet.replace('{name}', () => name) }
 }
 
 const safeId = (v) => (typeof v === 'string' && ID_RE.test(v) && v !== '.' && v !== '..' ? v : null)
