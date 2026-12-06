@@ -624,15 +624,17 @@ console.log('── the plugin ──')
   ok('styles, the lent panel, section and seam are four effects', labels.length === 4 && labels.includes('kybernos-kaby-customisation: panel lent'), labels.join(' | '))
   ok('the seam lends the panel to AI Agent Teams once the slots mounted it, and the parts it may draw', typeof globalThis.window.__KB_KABY__.panel() === 'function' && globalThis.window.__KB_KABY__.sections().join() === 'identity,voice,face,where,wake,permissions,reset')
   const sectionComp = slots.find((x) => typeof x === 'function')
-  globalThis.window.__KB_OPEN__ = { kaby: () => true }
-  const movedTree = sectionComp === undefined ? null : sectionComp()
-  const movedEl = movedTree === null ? null : movedTree.type(movedTree.props)
-  ok('with AI Agent Teams there, Settings › Kaby says where the settings went and opens them', movedEl !== null && byKb(movedEl, 'kaby-custom-moved').length === 1 && byKb(movedEl, 'kaby-custom-open-agent').length === 1)
-  delete globalThis.window.__KB_OPEN__
-  const fullEl = movedTree === null ? null : movedTree.type(movedTree.props)
-  ok('without it, Settings › Kaby stays the whole page', fullEl !== null && fullEl.type === movedTree.props.Panel)
+  const fullEl = sectionComp === undefined ? null : sectionComp()
+  ok('without AI Agent Teams, Settings › Kaby stays the whole page', fullEl !== null && typeof fullEl.type === 'function')
   effects.forEach((e) => { if (typeof e.off === 'function') e.off() })
   ok('after cleanup the seam is gone', globalThis.window.__KB_KABY__ === undefined)
+  // With the door there from the start, Settings has no Kaby page at all (its settings are Kaby's sheet in AI Agent Teams).
+  const withDoor = []
+  globalThis.window.__KB_OPEN__ = { kaby: () => true }
+  plugin.apply({ effect: (fn) => fn(), inject: (names, fn) => { fn({ slots: { inject: (name, f) => { withDoor.push(name); return f() }, register: (spec) => { withDoor.push(spec); return () => {} } } }) } })
+  delete globalThis.window.__KB_OPEN__
+  globalThis.window.__KB_KABY__ = undefined
+  ok('with AI Agent Teams there, Settings has no « Kaby » page', !withDoor.some((x) => x !== null && typeof x === 'object' && x.name === 'settings.section'), withDoor)
   const seenBefore = []
   globalThis.window.__KB_KABY__ = undefined
   plugin.apply({ effect: (fn) => fn(), inject: () => { throw new Error('no service') } })

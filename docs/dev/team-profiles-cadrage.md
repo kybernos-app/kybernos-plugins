@@ -102,7 +102,7 @@ each bundle to the active team by hand; a second instance per team separates eve
      (`seedOnboarding`), carrying over only tastes (language, interface mode, style preset), never who the person is or what they said about themselves.
    Left as it is, and inert in a team's DSH: the host half of Kaby in the cloud bundle (its prompt block, the unattended gate), which acts on a Kaby chat a team home does not
    have. Played in `packages/kybernos-cloud/test-team-personal-only.mjs` (a real HTTP server, the wrapper itself), `test-team-instances.mjs` and, on real pages of the sandbox
-   side by side with the personal DSH, `scripts/check-team-hidden-live.mjs` (16 checks: no Kaby in the sidebar nor in Settings, neither « Remote control » nor « Kaby Connect », no Home
+   side by side with the personal DSH, `scripts/check-team-hidden-live.mjs` (16 checks: no Kaby in the sidebar nor in Settings, neither « Remote control » nor « Kybernos Connect », no Home
    computer line, no wizard; the personal page has all of them).
    **Desktop app: built, 2026-11-02, on the branch `feature/team-windows` of `kybernos-desktop` (local, not pushed, not merged; see decision 3).** Not tried
    against a real team engine nor in a packaged build.

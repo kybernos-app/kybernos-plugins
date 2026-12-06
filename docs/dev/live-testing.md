@@ -986,7 +986,7 @@ clicks:
 - **Settings › Remote control** (the phone link's status route, `kybernos-mobile/remote/status`, is answered in the page): the account menu has no entry for the phone link since
   2026-11-27 (no window either). The page is there whatever the server and the plan say: the phones already linked and « Add a phone »; with the feature off
   (`configured: false`), not in the plan (`entitled: false`) or unreadable it says so (`mobile-not-offered`, `mobile-paywall`, `mobile-poll-error`). The footer has no phone
-  button of its own. `check-remote-and-connect-live.mjs` plays the page itself, with Kaby Connect (see below).
+  button of its own. `check-remote-and-connect-live.mjs` plays the page itself, with Kybernos Connect (see below).
 - **Upgrade and « See plans »** (every answer is in the page; nothing is bought and no server is called): connected on Plus the menu has « Upgrade »
   right after the plan and before Team settings, without the arrow that leaves DSH; on Free there is the pill and no entry, on Pro (the top level) and
   on a paid Team plan there is none, and when the catalogue cannot be read the entry stays. Pressing it opens the offers page in the app: no console
@@ -1254,7 +1254,7 @@ a summary line (`… 0 assertions run, SKIPPED`). The CI keeps the output of its
 list, so a green run states what it did not cover. `scripts/test-live-checks.mjs` fails on a test that prints « skipped » without it.
 `check-display-live.mjs` lists every view it could not measure the same way, and `--strict` fails on them. At 390 px the profile card lives in
 the closed drawer: the check opens the drawer with the card on screen (`drawer(CARD)`, reloading and retrying when a late redraw closed it) and
-reports a view it still cannot reach; Settings › Remote control is measured in each state the phone link can be in (the paywall included), and Settings › Kaby Connect
+reports a view it still cannot reach; Settings › Remote control is measured in each state the phone link can be in (the paywall included), and Settings › Kybernos Connect
 for the same account.
 
 `scripts/check-opencode-probe-live.mjs` asks the REAL OpenCode CLI of the machine whether it is signed in. It reports a fact about the
@@ -1271,7 +1271,7 @@ node scripts/check-display-live.mjs --out <dir> [--sizes desktop,narrow] [--sche
 A sweep, not a gate (exit 0; `--strict` makes any finding exit 1; 3 when it could not run; it **refuses `:3080`**). It walks the
 home page and its menus, the sidebar pages and their tabs, every Settings section and its tabs and help card, the right pane's panels (`--only panels`:
 Slides empty, with its demo deck and its text editor open, Bricks and Modeleur empty), the account card
-(menu, switcher, update reminder), Settings › Remote control in each of five states and Settings › Kaby Connect, and the first-run wizard, with
+(menu, switcher, update reminder), Settings › Remote control in each of five states and Settings › Kybernos Connect, and the first-run wizard, with
 real clicks, on a 1400 px window and at 390 px (the width `kybernos-mobile` lays out for), in DSH's dark theme, its light theme
 and the shipped *Neutral violet*. The account, the phone link and the wizard are answered **inside the page** (CDP Fetch on
 `/kybernos-cloud/status`, `/kybernos-mobile/remote/*`, `/kybernos/onboarding`): no server is called, nothing is written.
@@ -1371,10 +1371,10 @@ and not when accepting (so « a full team » is built by lowering the seats afte
 shown at once only after `POST /kybernos-cloud/refresh`; the footer meter re-reads the quota every two minutes (measured: 120 s after a turn), so a headless page, which never gets the
 « window comes back into view » signal, is nudged with the page's own `kybernos-cloud:quota-read` event; chat titles are the stand-in's reply, so each run sets a unique reply text to find its chat in the sidebar.
 
-## Remote control and Kaby Connect (`scripts/check-remote-and-connect-live.mjs`)
+## Remote control and Kybernos Connect (`scripts/check-remote-and-connect-live.mjs`)
 
 The two Settings pages that replaced the « Phone and channels » window and the strip above Kaby's composer (2026-11-27): « Remote control » (kybernos-mobile: the phone link,
-with its on/off switch) and « Kaby Connect » (kybernos-kyber: Kaby's messaging apps and its computer). Run it against the sandbox, never the real DSH (it exits 3 on
+with its on/off switch) and « Kybernos Connect » (kybernos-kyber: Kaby's messaging apps and its computer). Run it against the sandbox, never the real DSH (it exits 3 on
 `127.0.0.1:3080`):
 
 ```bash
@@ -1385,7 +1385,7 @@ source scripts/sandbox/env.sh && node scripts/check-remote-and-connect-live.mjs 
 The page's `fetch` is replaced for `/kybernos-cloud/*` and `/kybernos-mobile/remote/*` before any script runs (the account, what the phone link and Telegram say, the pairing
 gestures); nothing is paired and nothing leaves the machine. It plays the two pages in the Settings menu; the phone link in every state (nothing linked, a code, a phone asking
 for the check, a code that ran out, a phone connected, the switch off and on, a plan without the link, a server without it), its « ? » card, and a code nobody scanned withdrawn
-when the page is left or Settings closed (a phone waiting for the check is kept); Kaby Connect with Telegram not linked, a code, scanned, linked, a blocked bot (with the dot on
+when the page is left or Settings closed (a phone waiting for the check is kept); Kybernos Connect with Telegram not linked, a code, scanned, linked, a blocked bot (with the dot on
 the Settings row) and no bot, WhatsApp not available on this server, WeChat and iMessage « soon »; light, dark, a 390 px phone and right to left. Traps met writing it: the theme
 must be set explicitly (the sandbox starts dark); at a phone's width Settings shows its list until a page's cell is pressed, so a page that is in the document is not yet drawn;
 the sandbox's « Get started » dialog covers the page after every load (Escape). Pairing a real phone through a stand-in relay is `check-mobile-remote-live.mjs` and the checks

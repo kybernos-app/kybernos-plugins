@@ -381,7 +381,7 @@ Not covered: a real iPhone, notifications, a service worker for the main app (th
 ### Settings › Remote control
 
 The phone link has a Settings page of its own (section id `kybernos-mobile`, since 2026-11-27). The former « Phone and channels » window, its account-menu entry and its right-hand block are gone;
-Kaby's messaging apps and computer are on **Settings › Kaby Connect** (`kybernos-kyber`).
+Kaby's messaging apps and computer are on **Settings › Kybernos Connect** (`kybernos-kyber`).
 
 - Tagged **« Full control »**: the only page that gives a phone control of this computer. It has **one switch**
   (`phone-remote-switch`, a `role="switch"` button), **ON by default, which means « ready to pair »**: no phone can reach the computer until one is linked (a QR code, a 4-digit check,
@@ -391,7 +391,7 @@ Kaby's messaging apps and computer are on **Settings › Kaby Connect** (`kybern
   server does not offer the phone link yet (the card then says, in the same box as every other state — a chip and one sentence —, that nothing can be linked for now; it is greyed only on a DSH that cannot do the phone link at all). Below: the phone link in its states
   (ready to pair, a code to scan, a phone asking for the 4-digit check, a code that ran out, a phone connected, a plan without the link) and the linked phones (when each was seen, disconnect one
   or all; no empty « Linked phones (0) » section). A chip says which state it is. When the plan does not include the link the block says « Not included in your plan » and offers the plans.
-  At the foot, three short lines (the same look as Kaby Connect's): **It does** (shows this computer's Kybernos on the phone through a relay that reads nothing), **It needs** (this computer on and online),
+  At the foot, three short lines (the same look as Kybernos Connect's): **It does** (shows this computer's Kybernos on the phone through a relay that reads nothing), **It needs** (this computer on and online),
   **Be careful** (full control of this computer, named; only on a phone that is yours). Every gesture tells the rest of the app with a `kybernos-mobile:changed` window event (Kaby's pages listen).
 - On the phone: scan, open the link, a 4-digit code appears; on the computer the same code and an **Allow** button.
   Nothing is served to the phone before that. From then on the phone reconnects by itself.
@@ -457,4 +457,4 @@ and
 `scripts/check-mobile-remote-live.mjs` (the QR code decoded by Chrome, a second browser as the phone, approval,
 revocation, a plan without the feature).
 
-On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-remote-and-connect-live.mjs` plays the two Settings pages (« Remote control » and « Kaby Connect ») state by state, the account and the doors faked.
+On the real GUI, `scripts/check-phone-apps-live.mjs` plays the two apps in a sandbox DSH (an Android phone: the offer, the browser's prompt, Kaby's page resuming the same pairing and opening Kaby's chat; an iPhone: install first, an app pasting the link, revoked), and `scripts/check-remote-and-connect-live.mjs` plays the two Settings pages (« Remote control » and « Kybernos Connect ») state by state, the account and the doors faked.

@@ -67,7 +67,7 @@ const PLACES = {
   widget: [],
   'activity log': ['journal d’activité'],
   'remote control': ['contrôle à distance'],
-  'kaby connect': [],
+  'kybernos connect': [],
   'remote connection': ['connexion à distance'],
 }
 // A page that lives INSIDE another one under the same name as a page of the menu (a tab or a row, not a second entry): the Voice

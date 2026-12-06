@@ -88,7 +88,7 @@ assert.ok(clientSource.includes("onSpace: ouvrirAppli('plan')"), 'Team settings 
 assert.ok(clientSource.includes("onAccount: ouvrirPageCompte('kybernos-my-account', t('myaNav'), 'overview')") && clientSource.includes("onReferral: ouvrirPageCompte('kybernos-referral', t('rfpNav'), 'referral')"), 'Account et Referral ouvrent leurs pages des Reglages (2026-11-26)')
 // Where Settings cannot show the page, the app's own page opens in the browser, as before.
 assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenuOpen\(false\)\s*ouvrirReglagesCompte\(nom, id, ouvrirAppli\(section\)\)/.test(clientSource), 'repli sur la page web quand les Reglages ne montrent pas la page')
-// No « Phone and channels » entry any more (2026-11-27): the phone link and Kaby's messaging apps are two Settings pages (Remote control, Kaby Connect), reached from
+// No « Phone and channels » entry any more (2026-11-27): the phone link and Kaby's messaging apps are two Settings pages (Remote control, Kybernos Connect), reached from
 // Settings. The footer offers no way to a window that no longer exists, mounts nothing and polls nothing for it.
 {
   // V1-07 (video review): the menu was one block mixing three families, and the entries that OPEN THE SERVER'S CONSOLE

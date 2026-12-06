@@ -7,7 +7,7 @@
 //   Face       the face of Kaby's video calls: its own provider list and its own keys, in the manner of Settings › Calls › Face — and
 //              separate from it, so the two can use different accounts. Providers that no call can use yet are listed as « soon ».
 // and three cards about what Kaby does, drawn from other bundles' answers (this bundle's host keeps none of them):
-//   Where Kaby works   this computer or a cloud computer: the pick of the « Kaby Connect » page, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
+//   Where Kaby works   this computer or a cloud computer: the pick of the « Kybernos Connect » page, through kybernos-kyber's seam (window.__KB_KYBER__.where / pickWhere)
 //   Permissions        what Kaby may do in its chat without asking, up to a daily limit: signed by the person here, counted and enforced by kybernos-cloud's host
 //                      (GET /kybernos-cloud/kyby/mandate, /log, POST /set). The card holds no rule, no signature and no count of its own.
 //   Wake-ups           Kaby wakes through an ordinary automation of the Automations page (its schedule, its time limit, « when I write in its chat » and its Stop button are that
@@ -385,7 +385,6 @@ const readWake = async () => {
       '.kbkc{box-sizing:border-box;padding:0 0 24px;color:var(--dsw-alias-label-primary,#222);font-size:var(--dsh-content-font-size-secondary,13.5px);line-height:1.45}',
       '.kbkc *{box-sizing:border-box}',
       '.kbkc-page{display:flex;flex-direction:column;gap:16px;max-width:880px}',
-      '.kbkc-moved .kbkc-btn{align-self:flex-start}',
       '.kbkc-lead{margin:4px 0 0;color:var(--dsw-alias-label-secondary,#666);max-width:62ch}',
       '.kbkc-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));overflow-x:auto;scrollbar-width:none}',
       '.kbkc-tab{appearance:none;flex:none;height:40px;padding:0 14px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}',
@@ -568,7 +567,7 @@ const readWake = async () => {
       const { useState, useEffect } = React
       const nameNow = () => (store.profile !== null ? store.profile.name : 'Kaby')
 
-      /** « Where Kaby works »: the pick of the « Kaby Connect » page, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
+      /** « Where Kaby works »: the pick of the « Kybernos Connect » page, drawn here through kybernos-kyber's seam, so the two are one setting. Nothing when that bundle is not there. */
       const WhereCard = (props) => {
         const [here, setHere] = useState(readWhere)
         useEffect(() => {
@@ -607,7 +606,7 @@ const readWake = async () => {
               h('span', { key: 'r', className: 'kbkc-radio' + (here.picked === r.id ? ' on' : ''), 'aria-hidden': 'true' }, here.picked === r.id ? svg(h, ICON.check, 12) : null)
             ]))),
             here.local ? null : h('div', { key: 'w', className: 'kbkc-notice w', 'data-kb': 'kaby-custom-where-cloud-note' }, ktn('Les autorisations valent pour le chat de {name} sur cet ordinateur. Sur son cloud computer, {name} demande comme avant.', 'The permissions hold for {name}’s chat on this computer. On its cloud computer, {name} asks as before.')),
-            h('div', { key: 'same', className: 'kb8-sp-fine', 'data-kb': 'kaby-custom-where-help' }, kt('C’est le même réglage que dans Réglages › Kaby Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kaby Connect: changing one changes the other.'))
+            h('div', { key: 'same', className: 'kb8-sp-fine', 'data-kb': 'kaby-custom-where-help' }, kt('C’est le même réglage que dans Réglages › Kybernos Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kybernos Connect: changing one changes the other.'))
           ])
         }
         return h('section', { className: 'kbkc-card', 'data-kb': 'kaby-custom-where', 'aria-labelledby': 'kbkc-where-title' }, [
@@ -623,7 +622,7 @@ const readWake = async () => {
             ? ktn('{name} travaille sur cet ordinateur : garde Kybernos ouvert pour qu’il agisse. Aucune heure de cloud computer n’est consommée.', '{name} works on this computer: keep Kybernos open for it to act. No cloud computer hour is used.')
             : ktn('{name} travaille sur son cloud computer : il se réveille quand il a du travail, puis se rendort. Ses heures d’exécution comptent dans ton offre du mois.', '{name} works on its cloud computer: it wakes when it has work, then goes back to sleep. Its run hours count in your plan for the month.')),
           here.local ? null : h('div', { key: 'w', className: 'kbkc-notice w', 'data-kb': 'kaby-custom-where-cloud-note' }, ktn('Les autorisations ci-dessous valent pour le chat de {name} sur cet ordinateur. Sur son cloud computer, {name} demande comme avant.', 'The permissions below hold for {name}’s chat on this computer. On its cloud computer, {name} asks as before.')),
-          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans Réglages › Kaby Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kaby Connect: changing one changes the other.'))
+          h('div', { key: 'same', className: 'kbkc-help' }, kt('C’est le même réglage que dans Réglages › Kybernos Connect : l’un change l’autre.', 'It is the same setting as in Settings › Kybernos Connect: changing one changes the other.'))
         ])
       }
       WhereCard.displayName = 'KabyWhereCard'
@@ -1428,23 +1427,29 @@ const readWake = async () => {
         if (React == null) return
         ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-kaby-customisation'; s.textContent = CSS; document.head.appendChild(s); return () => s.remove() }, 'kybernos-kaby-customisation: styles')
         const Panel = buildPanel(React)
-        // Settings › Kaby points to Kaby's sheet in AI Agent Teams, where its settings now live (decided 2026-12-05). Where that page does not exist
-        // (no kybernos-plugin), the section stays the whole page it was.
-        const Moved = (props) => {
-          const door = agentTeamsDoor()
-          if (door === null) return React.createElement(props.Panel)
-          const e = React.createElement
-          return e('div', { className: 'kbkc', 'data-kb': 'kaby-custom-moved' }, e('div', { className: 'kbkc-page' },
-            (() => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return e(window.__KB_HELP__.Title, { key: 't', id: SECTION_ID, page: 'kaby', title: 'Kaby' }) } catch (err) { /* the bare title below */ } return e('h2', { key: 't', className: 'kbhp-title' }, 'Kaby') })(),
-            e('div', { key: 'c', className: 'kbkc-card kbkc-moved' },
-              e('p', { key: 'p', className: 'kbkc-lead' }, kt('Les réglages de Kaby sont dans Équipes d’agents IA : Kaby y est ton agent par défaut, réglé comme les autres (identité, voix, où il travaille, autorisations, réveils).', 'Kaby’s settings are in AI Agent Teams: Kaby is your default agent there, set like the others (identity, voice, where it works, permissions, wake-ups).')),
-              e('button', { key: 'b', type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-agent', onClick: () => { try { door.kaby(null) } catch (err) { /* the person opens it from the menu */ } } }, kt('Ouvrir Kaby dans Équipes d’agents IA', 'Open Kaby in AI Agent Teams')))))
-        }
         // Lent to the Kaby sheet of AI Agent Teams, which draws its parts (`section`) in its own menu.
         ctx.effect(() => { lent.Panel = Panel; announce(); return () => { lent.Panel = null; announce() } }, 'kybernos-kaby-customisation: panel lent')
-        ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: SECTION_ID, order: 31, label: 'Kaby' },
-          () => React.createElement(Moved, { Panel }))), 'kybernos-kaby-customisation: section')
+        // Kaby's settings are its sheet in AI Agent Teams (decided 2026-12-05), so Settings has no « Kaby » page where that sheet exists. Without it (no
+        // kybernos-plugin) the section stays the whole page. The sheet's door may come up after this bundle: the section is drawn first and withdrawn
+        // as soon as the door is there (checked once a second, ten times).
+        ctx.effect(() => {
+          let off = null
+          let timer = null
+          let tries = 0
+          const drop = () => { if (off !== null) { try { off() } catch (e) { /* already gone */ } off = null } }
+          const watch = () => {
+            if (agentTeamsDoor() !== null) { drop(); return }
+            tries += 1
+            if (tries < 10) timer = setTimeout(watch, 1000)
+          }
+          if (agentTeamsDoor() === null) {
+            off = slots.inject('settings.section', () => slots.register(
+              { name: 'settings.section', id: SECTION_ID, order: 31, label: 'Kaby' },
+              () => React.createElement(Panel)))
+            if (typeof setTimeout === 'function') timer = setTimeout(watch, 1000)
+          }
+          return () => { if (timer !== null) clearTimeout(timer); drop() }
+        }, 'kybernos-kaby-customisation: section')
       } catch (e) { /* the section is optional */ }
     }
 

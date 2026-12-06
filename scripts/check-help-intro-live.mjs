@@ -171,7 +171,7 @@ try {
   await looks('Usage', await goTo('Usage'), pills)
   await looks('Memory & Lessons', await goTo('Memory & Lessons'), pills)
   await looks('Remote control', await goTo('Remote control'), pills)
-  await looks('Kaby Connect', await goTo('Kaby Connect'), pills)
+  await looks('Kybernos Connect', await goTo('Kybernos Connect'), pills)
   await looks('Agent presets', await goTo('Agent presets'), pills)
   await looks('Language', await goTo('Language'), pills)
   if (offInProfile('kybernos-atlas')) skipped.push('Atlas (off in this profile)')

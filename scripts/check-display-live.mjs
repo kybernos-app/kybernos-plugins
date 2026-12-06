@@ -665,9 +665,9 @@ const SCENARIOS = [
         // The account has two workspaces: the switcher entry is there, and its absence is a finding (not a silent skip).
         if (await c.click({ css: '[data-kb="menu-switch"]' }, { patience: 3000 })) await c.audit('switcher', { shot: true })
       }
-      // The phone link's page (Settings › Remote control) in each state the host can answer, then Kaby Connect for the same account.
+      // The phone link's page (Settings › Remote control) in each state the host can answer, then Kybernos Connect for the same account.
       const phonePages = [['settings-mobile-idle', 'Remote control', REMOTE.idle], ['settings-mobile-qr', 'Remote control', REMOTE.qr], ['settings-mobile-verify', 'Remote control', REMOTE.verify],
-        ['settings-mobile-devices', 'Remote control', REMOTE.devices], ['settings-mobile-paywall', 'Remote control', REMOTE.paywall], ['settings-kaby-connect', 'Kaby Connect', REMOTE.devices]]
+        ['settings-mobile-devices', 'Remote control', REMOTE.devices], ['settings-mobile-paywall', 'Remote control', REMOTE.paywall], ['settings-kaby-connect', 'Kybernos Connect', REMOTE.devices]]
       for (const [name, cell, remote] of phonePages) {
         fake.remote = remote
         await reload(c.page)

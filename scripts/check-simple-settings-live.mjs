@@ -99,7 +99,7 @@ const menuItems = () => ev(`[...document.querySelectorAll('[data-kb^="menu-"]')]
 // The pages of the locked Simple preset (`locked-simple` of the Theme plugin) that this phone has, by the hook of their cell. The preset also lists « Remote control », a page a computer has and
 // the app does not; « Servers » is added in an app whose build has a server (`KybernosCaps/…where`, `kbSurfaceForApp`). General and Connectors are hidden (step 6 part 2): a person's own
 // arrangement can never hide General, only this preset can.
-const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby', 'my account', 'referral', 'usage', 'kaby connect', 'servers']
+const ALLOWED = ['theme', 'language', 'memory & lessons', 'about', 'kaby', 'my account', 'referral', 'usage', 'kybernos connect', 'servers']
 const KABY_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KabyMode/1 KybernosCaps/account,plans,referral,where,signout'
 const FULL_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KybernosHost/0.1.0 (ios) KybernosCaps/account,plans,referral,where,signout,mode'
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'

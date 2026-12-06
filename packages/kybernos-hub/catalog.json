@@ -2749,8 +2749,8 @@
         },
         "steps": [
           {
-            "fr": "Ouvre Réglages › Kaby Connect : les messageries de Kaby, et l’ordinateur sur lequel il travaille.",
-            "en": "Open Settings › Kaby Connect: Kaby’s messaging apps, and the computer it works on."
+            "fr": "Ouvre Réglages › Kybernos Connect : les messageries de Kaby, et l’ordinateur sur lequel il travaille.",
+            "en": "Open Settings › Kybernos Connect: Kaby’s messaging apps, and the computer it works on."
           },
           {
             "fr": "Active Telegram : scanne le code, Démarrer, « Oui, c’est moi ».",
@@ -2762,8 +2762,8 @@
           }
         ],
         "where": {
-          "fr": "Réglages › Kaby Connect",
-          "en": "Settings › Kaby Connect",
+          "fr": "Réglages › Kybernos Connect",
+          "en": "Settings › Kybernos Connect",
           "page": true
         },
         "good": {

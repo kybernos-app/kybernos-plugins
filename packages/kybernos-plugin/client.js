@@ -864,8 +864,8 @@ const KB_NAV_KEYS = {
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
   'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors', 'kybernos-free-llms': 'free llms',
-  // Remote control (kybernos-mobile) and Kaby Connect (kybernos-kyber), one page each.
-  'kybernos-mobile': 'remote control', 'kybernos-kyber': 'kaby connect',
+  // Remote control (kybernos-mobile) and Kybernos Connect (kybernos-kyber), one page each.
+  'kybernos-mobile': 'remote control', 'kybernos-kyber': 'kybernos connect',
   // The themes listing's Settings entrance (A7, M2): « Modèles » / « Templates » is drawn from the label; the title the menu knows is 'templates' (the icon and the search index read it).
   'kybernos-themes-market': 'templates',
   // What stays on this computer (custom instructions, models re-import, DSH chats): kybernos-cloud's section.
@@ -1010,8 +1010,8 @@ const KB_SS_INDEX = [
   ['servers', '', 'Add a server', '', '', 'serveur servidor equipe team entreprise self hosted reseau adresse address ajouter connecter'],
   ['remote control', '', 'Remote control', '', 'add a phone show the qr allow', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance'],
   ['remote control', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
-  ['kaby connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
-  ['kaby connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
+  ['kybernos connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
+  ['kybernos connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
   ['remote connection', '', 'Sign in another browser', '', '', 'connexion a distance navigateur qr code lien prive appairage conexion remota login'],
   ['learned skills', '', 'How much may Kaby do on its own?', 'Three levels: ask me every time, improve its own skills, create and improve.', 'ask me every time improve its own skills create and improve', 'autonomie niveau validation automatique creer ameliorer competences apprises'],
   ['learned skills', '', 'Confidence threshold', 'Kaby acts on its own only when the score reaches this line.', '', 'seuil confiance score ligne arrets durs'],
@@ -1053,7 +1053,7 @@ const KB_SS_PAGE_KW = {
   calls: 'appels telephone visio call video sound camera speaker live',
   theme: 'couleurs palette fond police colors style skin import export share reset apparence aspecto mode sombre clair look dark light night system', language: 'langue idioma traduction translate locale french spanish',
   servers: 'serveurs equipe reseau server team enterprise',
-  'remote control': 'telephone mobile qr telecommande phone remote controle a distance', 'kaby connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
+  'remote control': 'telephone mobile qr telecommande phone remote controle a distance', 'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
   'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
   'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
@@ -1137,8 +1137,8 @@ const KB_SS_FR = {
   'servers|Add a server': ['Ajouter un serveur', ''],
   'remote control|Remote control': ['Contrôle à distance', ''],
   'remote control|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
-  'kaby connect|Messaging apps': ['Messageries', ''],
-  'kaby connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
+  'kybernos connect|Messaging apps': ['Messageries', ''],
+  'kybernos connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
   'remote connection|Sign in another browser': ['Connecter un autre navigateur', ''],
   'learned skills|How much may Kaby do on its own?': ['Que peut faire Kaby tout seul ?', 'Trois niveaux : me demander à chaque fois, améliorer ses propres skills, créer et améliorer.'],
   'learned skills|Confidence threshold': ['Seuil de confiance', 'Kaby n’agit seul que si le score atteint cette ligne.'],
@@ -1429,7 +1429,7 @@ const kbOpenSettingsPage = (names) => {
     window.setTimeout(tick, 150)
   } catch (e) { /* the shell moved: the person opens Settings by hand */ }
 }
-// The other bundles that point at a Settings page (kybernos-kyber's « Open Remote control » / « Kaby Connect ») use this seam; without it their line stays plain text.
+// The other bundles that point at a Settings page (kybernos-kyber's « Open Remote control » / « Kybernos Connect ») use this seam; without it their line stays plain text.
 if (typeof window !== 'undefined') window.__KB_SETTINGS_PAGE__ = kbOpenSettingsPage
 
 // ── Phrase table (French source → English) ─────────────────────────────────
@@ -31909,16 +31909,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'my-account', title: 'my account', group: 'account' },
       { id: 'referral', title: 'referral', group: 'account' },
       { id: 'remote-control', title: 'remote control', group: 'connect' },
-      { id: 'kaby-connect', title: 'kaby connect', group: 'connect' },
+      { id: 'kaby-connect', title: 'kybernos connect', group: 'connect' },
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai provider and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
       { id: 'free-llms', title: 'free llms', group: 'models' },
       { id: 'ollama', title: 'ollama local models', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
+      { id: 'workers', title: 'workers', group: 'models' },
       { id: 'kaby', title: 'kaby', group: 'agents' },
       { id: 'automations', title: 'automations', group: 'agents' },
-      { id: 'workers', title: 'workers', group: 'agents' },
       { id: 'commands', title: 'commands', group: 'agents' },
       { id: 'agent-presets', title: 'agent presets', group: 'agents' },
       { id: 'skills', title: 'skills', group: 'tools' },
@@ -42138,15 +42138,17 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'general', titre: null, mots: ['general', 'mon espace', 'my workspace'] },
         { id: 'account', titre: kbt('settings.group.account'), pliable: true, icone: 'account group', mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
-        { id: 'connect', titre: null, mots: ['remote control', 'kaby connect', 'kybernos app'] },
+        { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
+        // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai provider and models',
           'auto routing',
           'free llms',
           'ollama local models',
-          'usage'
+          'usage', 'workers'
         ] },
-        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'workers', 'commandes', 'commands', 'agent presets'] },
+        // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
+        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'kybernos', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'calls', 'appels'] },
@@ -42231,7 +42233,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'widget': '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z" ' + trait + '/><path d="M10 20.5a2 2 0 0 0 4 0" ' + trait + '/>',
         'free llms': '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z" ' + trait + '/><path d="M13 5v2M13 11v2M13 17v2" ' + trait + '/>',
         'remote control': '<rect x="5" y="2" width="14" height="20" rx="2" ry="2" ' + trait + '/><path d="M12 18h.01" ' + trait + '/>',
-        'kaby connect': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z" ' + trait + '/>',
+        'kybernos connect': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z" ' + trait + '/>',
         'kybernos app': '<rect x="6" y="3" width="12" height="18" rx="3" ' + trait + '/><path d="M10 6.5h4M9.5 12.5l2 2 3.5-4" ' + trait + '/>',
         'remote connection': '<rect width="5" height="5" x="3" y="3" rx="1" ' + trait + '/><rect width="5" height="5" x="16" y="3" rx="1" ' + trait + '/><rect width="5" height="5" x="3" y="16" rx="1" ' + trait + '/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1" ' + trait + '/>',
         'calls': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" ' + trait + '/>',

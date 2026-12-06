@@ -20,7 +20,7 @@ works on.
 - **Nothing else sits above Kaby's composer.** The new-chat cards and the templates row (Build / Create / Cloud Computer, Slides… Dashboard) are
   not drawn in that chat: the Kaby bundle tells the window (`kb-kyby-session`) the moment the chat that is Kaby's becomes known, because on a page
   load the cards are drawn before it has read the pointer.
-- **No strip** (2026-11-27): nothing sits above the composer of Kaby's chat and nothing in the chat says how the doors stand. The one signal outside the Kaby Connect page is an orange dot on its row
+- **No strip** (2026-11-27): nothing sits above the composer of Kaby's chat and nothing in the chat says how the doors stand. The one signal outside the Kybernos Connect page is an orange dot on its row
   in the Settings list when a linked messaging app is broken (Telegram blocked, or a linked WhatsApp whose bridge is closed). No « <computer> is not answering » line is drawn: the server only reports
   lifecycle states, so there is no reliable signal for it. **Three states of Telegram's door**, told by the host (`GET /kybernos-cloud/kyber`:
   `telegram`, `pairing`, `server`): a **bot there**; **no bot on this server** (`configured` or `enabled` false); a **server too old** for the pairing routes (`pairing: 'unsupported'`: a 404 on
@@ -42,7 +42,7 @@ works on.
   (`local` or a cloud computer's id: exactly what the radio rows do) and `subscribe(fn)`. Settings › Kaby draws its own select from them, so there is one setting, not two.
 - The Kaby page (right-hand panel tab and new-chat card) says what Kaby is, opens the chat, and lists where things stand (remote control, Telegram, computer), each with a link to the page that sets it up
   (`window.__KB_SETTINGS_PAGE__`, published by kybernos-plugin; without it the line stays plain text).
-- **Settings › Kaby Connect** (section id `kybernos-kyber`, `ConnectPage`): tagged « Always asks first », two sub-blocks. **Messaging apps**: one row each,
+- **Settings › Kybernos Connect** (section id `kybernos-kyber`, `ConnectPage`): tagged « Always asks first », two sub-blocks. **Messaging apps**: one row each,
   then « It does » (Kaby answers there, even with this computer off; linked apps share one conversation and one memory) and « Never » (a messaging app never controls this computer: Kaby asks for your OK
   first); then **Kaby's computer** (above). The rows are: **Telegram** (its **switch** — turning it on asks for a code, never when the page opens, turning it off cancels a code in flight or, for a connected chat, asks before
   disconnecting — the **Switch server** button when the server has no bot or is too old and the registry names another server (`server.can_switch`: it sends the
@@ -55,7 +55,7 @@ works on.
   steps — scan, send the typed message, answer **1** to Kaby's question — « Open WhatsApp », the time left, and « no camera or no app? »: the message `pair_<token>` to write by hand to the
   number); connected, the row says who and that Kaby answers within 24 hours of the person's message — WhatsApp's own rule —, and the switch asks before it disconnects. One state per door:
   `state.wa` holds WhatsApp's pairing, `state` Telegram's, and `slotOf(channel)` picks one), **WeChat** and **iMessage** (« Soon »; iMessage « Mac only »). The three later rows keep an off, greyed switch. The Kaby page's list shows the same pairing as a state (one store: a code
-  started on Kaby Connect reads « Code to scan » on the list's Telegram row).
+  started on Kybernos Connect reads « Code to scan » on the list's Telegram row).
 - **On this computer** (`LocalConnect`, host `local-connections.mjs`, route `/kybernos-kyber/local/connections`): the person's own Telegram bots and WhatsApp numbers, answered by this computer with
   no account and no server. On top, a small dashboard (2026-12-05): connections, linked agents, messages answered over 7 days or 4 weeks, a stacked bar chart by app with the figures under the
   pointer or the keyboard focus, and who answered them. The counts are kept per connection in `counts.json` beside its files (28 days). Past six connections the list gets a search, a filter per

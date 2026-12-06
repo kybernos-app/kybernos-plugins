@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Settings › « Remote control » (packages/kybernos-mobile: the phone link) and Settings › « Kaby Connect » (packages/kybernos-kyber: Kaby's messaging apps
+// Settings › « Remote control » (packages/kybernos-mobile: the phone link) and Settings › « Kybernos Connect » (packages/kybernos-kyber: Kaby's messaging apps
 // and its computer), in a real GUI. They replaced the « Phone and channels » window and its account-menu entry (2026-11-27).
 //
 //   scripts/sandbox/setup.sh && scripts/sandbox/start.sh
@@ -11,7 +11,7 @@
 //
 // It plays: the two pages in the Settings nav; the phone link's page in every state (nothing linked, a code to scan, a phone asking for the check, a code that
 // ran out, a phone connected, its on/off switch, not in the plan, a server without the feature), its « ? » card, a code nobody scanned withdrawn when the person
-// leaves the page or closes Settings (a phone waiting for the check is kept); Kaby Connect with Telegram (not linked, a code, linked, a blocked bot with the
+// leaves the page or closes Settings (a phone waiting for the check is kept); Kybernos Connect with Telegram (not linked, a code, linked, a blocked bot with the
 // dot on the nav cell, no bot on this server), WhatsApp that is not available on this server, WeChat and iMessage « soon »; light and dark, a phone width,
 // right to left. Exit code 0 / 1 / 3 (not run).
 import { mkdirSync } from 'node:fs'
@@ -127,7 +127,7 @@ try {
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(2500)
   await waitFor(page, 'document.body && document.body.innerText.length > 80', 30000)
-  console.log('Remote control and Kaby Connect — ' + host + ' (the sandbox serves this checkout; the account and the doors are faked)')
+  console.log('Remote control and Kybernos Connect — ' + host + ' (the sandbox serves this checkout; the account and the doors are faked)')
   await poll(() => has('[data-kb="workspace-card"]'), 30000)
   // The sandbox's first-run dialog sits over the page: Escape closes it.
   for (let i = 0; i < 3 && (await val(`!!document.querySelector('[role="dialog"]')`)) === true; i++) { await key('Escape', 'Escape', 27); await sleep(400) }
@@ -139,7 +139,7 @@ try {
   await val(`document.documentElement.setAttribute('data-kb-all-pages', '1')`)
   const cells = await val(`Array.from(document.querySelectorAll('button[class*="navCell"]')).map((e) => { const n = Object.keys(e).find((k) => k.indexOf('__reactFiber$') === 0); return { key: n ? e[n].key : null, t: (e.innerText || '').trim().split('\\n')[0] } })`)
   const cellOf = (id) => (Array.isArray(cells) ? cells.find((c) => c.key === id) : undefined)
-  check('« Remote control » and « Kaby Connect » are there, and no « Phone and channels »', !!cellOf('kybernos-mobile') && cellOf('kybernos-mobile').t === 'Remote control' && !!cellOf('kybernos-kyber') && cellOf('kybernos-kyber').t === 'Kaby Connect' && !cells.some((c) => /phone and channels/i.test(c.t)), cells)
+  check('« Remote control » and « Kybernos Connect » are there, and no « Phone and channels »', !!cellOf('kybernos-mobile') && cellOf('kybernos-mobile').t === 'Remote control' && !!cellOf('kybernos-kyber') && cellOf('kybernos-kyber').t === 'Kybernos Connect' && !cells.some((c) => /phone and channels/i.test(c.t)), cells)
 
   console.log('── 2. Settings › Remote control ──')
   check('the page opens, titled « Remote control », tagged « Full control », with the plan chip', (await openRemote()) === true && (await poll(async () => /Included in your plan/.test((await text('[data-kb="mobile-page"]')) || ''), 8000)) === true && /^Remote control/.test(await text('[data-kb="mobile-page"] .kbpc-page-title')) && /Full control/.test(await text('[data-kb="phone-remote-tag"]')), await text('[data-kb="mobile-page"]'))
@@ -235,8 +235,8 @@ try {
   check('a phone waiting for the check is not withdrawn by leaving the page: it can still be allowed', (await cancels()) === was)
   await setMock(`m.remote.pairing = null`)
 
-  console.log('── 4. Settings › Kaby Connect, state by state ──')
-  check('the page is titled « Kaby Connect », with Kaby\'s messaging apps (what they do, what they never do) and its computer', /^Kaby Connect/.test(await text('[data-kb="kybernos-kyber-connect"] .kbky-page-title')) && (await poll(() => has('[data-kb="kybernos-kyber-messaging"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-computer"]')) === true && /Always asks first/.test(await text('[data-kb="kybernos-kyber-column-tag"]')) && /Messaging apps/.test(await text('[data-kb="kybernos-kyber-connect"]')) && /even when this computer is off/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /never controls this computer/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /Kaby’s computer/.test(await text('[data-kb="kybernos-kyber-computer"]')), await text('[data-kb="kybernos-kyber-connect"]'))
+  console.log('── 4. Settings › Kybernos Connect, state by state ──')
+  check('the page is titled « Kybernos Connect », with Kaby\'s messaging apps (what they do, what they never do) and its computer', /^Kybernos Connect/.test(await text('[data-kb="kybernos-kyber-connect"] .kbky-page-title')) && (await poll(() => has('[data-kb="kybernos-kyber-messaging"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-computer"]')) === true && /Always asks first/.test(await text('[data-kb="kybernos-kyber-column-tag"]')) && /Messaging apps/.test(await text('[data-kb="kybernos-kyber-connect"]')) && /even when this computer is off/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /never controls this computer/.test(await text('[data-kb="kybernos-kyber-column-rights"]')) && /Kaby’s computer/.test(await text('[data-kb="kybernos-kyber-computer"]')), await text('[data-kb="kybernos-kyber-connect"]'))
   check('opening it asked for no code, of the phone or of Telegram', (await calls('/kybernos-cloud/telegram/pairing')).length === 0 && (await has('[data-kb="kybernos-kyber-qr"]')) === false)
   check('four rows in this order: Telegram, WhatsApp, WeChat, iMessage', JSON.stringify(await val(`Array.from(document.querySelectorAll('[data-kb="kybernos-kyber-connect"] .kbky-crow b')).map((e) => e.firstChild.textContent)`)) === JSON.stringify(['Telegram', 'WhatsApp', 'WeChat', 'iMessage']), await val(`Array.from(document.querySelectorAll('[data-kb="kybernos-kyber-connect"] .kbky-crow b')).map((e) => e.innerText)`))
   check('Telegram: not linked, its switch is off and works', /Not connected/.test(await text('[data-kb="kybernos-kyber-tg-row"]')) && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').getAttribute('aria-checked')`)) === 'false' && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').disabled`)) === false)
@@ -254,12 +254,12 @@ try {
   await setMock(`m.kyber.telegram.linked = { display: 'Dev (@dev)', linked_at: '2026-10-19T12:00:00.000Z', paused: false, blocked: false }; m.tgState = { ok: true, state: 'done', reason: null, sender: '' }`)
   check('connected: the row says who it is, the switch is on, the code is gone', (await poll(async () => /Dev \(@dev\)/.test((await text('[data-kb="kybernos-kyber-tg-row"]')) || ''), 10000)) === true && (await val(`document.querySelector('[data-kb="kybernos-kyber-tg-switch"]').getAttribute('aria-checked')`)) === 'true' && (await has('[data-kb="kybernos-kyber-qr"]')) === false)
   await shot('4c-telegram-linked-light')
-  const dot = () => val(`(() => { const e = document.querySelector('[data-kb-t="kaby connect"]'); return { broken: document.documentElement.getAttribute('data-kb-kaby-broken'), content: e ? getComputedStyle(e, '::after').content : null } })()`)
+  const dot = () => val(`(() => { const e = document.querySelector('[data-kb-t="kybernos connect"]'); return { broken: document.documentElement.getAttribute('data-kb-kaby-broken'), content: e ? getComputedStyle(e, '::after').content : null } })()`)
   const noDot = await dot()
   check('a working link puts no dot on the Settings row', !!noDot && noDot.broken === null && noDot.content === 'none', noDot)
   await setMock(`m.kyber.telegram.linked.blocked = true`)
   await val('window.__KB_KYBER__.refresh()')
-  check('a blocked bot is a broken link: « Reconnect » and « Disconnect » on the row, and the dot on Settings › Kaby Connect', (await poll(() => has('[data-kb="kybernos-kyber-tg-reconnect"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-tg-disconnect"]')) === true && (await poll(async () => { const d = await dot(); return !!d && d.broken === '1' && d.content !== null && d.content !== 'none' }, 5000)) === true, await dot())
+  check('a blocked bot is a broken link: « Reconnect » and « Disconnect » on the row, and the dot on Settings › Kybernos Connect', (await poll(() => has('[data-kb="kybernos-kyber-tg-reconnect"]'), 8000)) === true && (await has('[data-kb="kybernos-kyber-tg-disconnect"]')) === true && (await poll(async () => { const d = await dot(); return !!d && d.broken === '1' && d.content !== null && d.content !== 'none' }, 5000)) === true, await dot())
   await shot('4c2-telegram-blocked')
   await setMock(`m.kyber.telegram.linked.blocked = false`)
   await val('window.__KB_KYBER__.refresh()')
@@ -303,14 +303,14 @@ try {
   check('390 px: the QR code is not cropped', (await inside('[data-kb="mobile-qr"]')) === true, await box('[data-kb="mobile-qr"]'))
   await shot('5b-remote-phone-qr')
   await click('[data-kb="mobile-stop"]')
-  check('390 px: Kaby Connect fits the screen, nothing scrolls sideways', (await openConnect()) === true && (await inside('[data-kb="kybernos-kyber-messaging"]')) === true && (await inside('[data-kb="kybernos-kyber-computer"]')) === true && (await noSideways()) === true, [await box('[data-kb="kybernos-kyber-messaging"]'), await box('[data-kb="kybernos-kyber-computer"]')])
+  check('390 px: Kybernos Connect fits the screen, nothing scrolls sideways', (await openConnect()) === true && (await inside('[data-kb="kybernos-kyber-messaging"]')) === true && (await inside('[data-kb="kybernos-kyber-computer"]')) === true && (await noSideways()) === true, [await box('[data-kb="kybernos-kyber-messaging"]'), await box('[data-kb="kybernos-kyber-computer"]')])
   await shot('5b-connect-phone')
   await viewport(1400, 950)
   await sleep(800)
 
   console.log('── 5c. right to left (Arabic) ──')
   await val(`document.documentElement.setAttribute('dir', 'rtl')`)
-  for (const [name, open, sel] of [['Remote control', openRemote, '[data-kb="phone-remote"]'], ['Kaby Connect', openConnect, '[data-kb="kybernos-kyber-computer"]']]) {
+  for (const [name, open, sel] of [['Remote control', openRemote, '[data-kb="phone-remote"]'], ['Kybernos Connect', openConnect, '[data-kb="kybernos-kyber-computer"]']]) {
     await open()
     await sleep(400)
     const b = await box(sel)

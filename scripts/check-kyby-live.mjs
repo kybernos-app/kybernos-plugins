@@ -6,12 +6,12 @@
 //
 // It needs the sandbox instance (docs/dev/live-testing.md): opening Kaby makes a REAL DSH chat and the host writes its pointer file, so
 // it refuses to run against the user's own :3080 (exit 3). What is real: the DSH page, its sessions service, the row, the native chat
-// it opens, the host's pointer route, Kaby's page and DSH's Settings with the « Kaby Connect » and « Remote control » pages. What is faked, by replacing the page's `fetch` for those paths only,
+// it opens, the host's pointer route, Kaby's page and DSH's Settings with the « Kybernos Connect » and « Remote control » pages. What is faked, by replacing the page's `fetch` for those paths only,
 // before any script runs: the account's answers (`/kybernos-cloud/kyber`, `/server`, the Telegram and WhatsApp pairings, the computer and its choice);
 // nothing is sent to any server.
 //
 // It plays: the row opens a native chat, once (a second click opens the same one), and nothing of Kaby's is drawn above its composer; Kaby's page says in three lines how
-// things stand (the remote control, Telegram, the computer), each with a button to its Settings page; on Settings › Kaby Connect the switch turns Telegram on (QR and steps
+// things stand (the remote control, Telegram, the computer), each with a button to its Settings page; on Settings › Kybernos Connect the switch turns Telegram on (QR and steps
 // under Telegram's row, the same switch cancelling), the code renews by itself, the pairing goes waiting -> scanned -> connected by itself, the choice of the computer
 // linked to Kaby (one radio per computer), a paid plan (wake and sleep), a computer being set up that turns into an asleep one by itself, disconnecting (asked first),
 // a server with no Telegram bot or too old for it, a phone width, the choice that survives a page load, and WhatsApp (a beta). Exit code 0 / 1 / 3 (not run).
@@ -130,7 +130,7 @@ try {
   const composerThere = () => val(`!!document.querySelector('[contenteditable="true"], textarea[placeholder], [data-slot="conversation.composer"], [data-slot^="conversation.input"]')`)
   // Nothing of Kaby's is drawn in a chat since 2026-11-27 (owner: no strip): what reads Kaby's state there draws nothing.
   const drawnInChat = () => val(`Array.from(document.querySelectorAll('[data-kb^="kybernos-kyber-"], .kbky')).filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute('data-kb') || String(e.className))`)
-  // Kaby's settings are two pages of DSH's Settings: « Kaby Connect » (this bundle) and « Remote control » (kybernos-mobile). There is no window.
+  // Kaby's settings are two pages of DSH's Settings: « Kybernos Connect » (this bundle) and « Remote control » (kybernos-mobile). There is no window.
   // Drawn, not only in the document: at a phone's width Settings shows its list until the page's own cell is pressed. Pressed again if need be:
   // right after a load the cell may not be registered yet.
   const connectDrawn = () => val(`(() => { const e = document.querySelector('[data-kb="kybernos-kyber-connect"]'); return !!e && e.getClientRects().length > 0 })()`)
@@ -143,7 +143,7 @@ try {
     return false
   }
   const closeSettings = async () => { await closeDialog(); return (await poll(async () => (await has('kybernos-kyber-connect')) === false && (await has('mobile-page')) === false, 5000)) === true }
-  // Kaby's page (the new-chat card and the right tab use it). Its status lines carry the same hooks as the rows of Kaby Connect, so the page is left (`toChat`) before the Settings are read.
+  // Kaby's page (the new-chat card and the right tab use it). Its status lines carry the same hooks as the rows of Kybernos Connect, so the page is left (`toChat`) before the Settings are read.
   const openPage = async () => {
     await closeSettings()
     await val(`(async () => { try { return String(await window.__KB_OPEN__({ view: 'kyber' })) } catch (e) { return 'err' } })()`)
@@ -236,11 +236,11 @@ try {
   check('showing the page asked for no code: no pairing, no QR', (await calls('/kybernos-cloud/telegram/pairing')).length === 0 && (await has('kybernos-kyber-qr')) === false && (await has('kybernos-kyber-telegram')) === false)
   await shot('2-page-list')
 
-  console.log('── 3b. the Telegram line opens Settings › Kaby Connect; Telegram is turned on there: the code ──')
+  console.log('── 3b. the Telegram line opens Settings › Kybernos Connect; Telegram is turned on there: the code ──')
   await click('kybernos-kyber-set-telegram')
-  check('the Telegram line\'s button opens Settings › Kaby Connect', (await poll(() => has('kybernos-kyber-connect'), 10000)) === true)
+  check('the Telegram line\'s button opens Settings › Kybernos Connect', (await poll(() => has('kybernos-kyber-connect'), 10000)) === true)
   await toChat()
-  check('Kaby Connect opens again over the chat', (await openConnect()) === true)
+  check('Kybernos Connect opens again over the chat', (await openConnect()) === true)
   check('the page holds the messaging apps: Telegram with its switch, off, then WhatsApp, WeChat, iMessage', (await poll(async () => (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'false', 8000)) === true && (await val(`['whatsapp', 'wechat', 'imessage'].every((c) => !!document.querySelector('[data-kb="kybernos-kyber-connect"] [data-kb="kybernos-kyber-chan-' + c + '"]'))`)) === true)
   check('opening it asked for no code either', (await calls('/kybernos-cloud/telegram/pairing')).length === 0 && (await has('kybernos-kyber-qr')) === false)
   const comp = (await text('kybernos-kyber-computer')) || ''
@@ -356,7 +356,7 @@ try {
   check('the remote control line opens Settings › Remote control', (await poll(() => has('mobile-page'), 10000)) === true)
   await openPage()
   await click('kybernos-kyber-set-computer')
-  check('the computer line opens Settings › Kaby Connect, on its computer block', (await poll(() => has('kybernos-kyber-computer'), 10000)) === true)
+  check('the computer line opens Settings › Kybernos Connect, on its computer block', (await poll(() => has('kybernos-kyber-computer'), 10000)) === true)
 
   console.log('── 8. disconnecting asks first ──')
   await toChat()
@@ -372,7 +372,7 @@ try {
   check('confirmed: it is sent once and the row goes back to « not connected », the switch off', (await poll(async () => (await calls('/kybernos-cloud/telegram/unlink')).length === 1 && (await attr('kybernos-kyber-tg-switch', 'aria-checked')) === 'false' && /Pas connecté|Not connected/.test((await text('kybernos-kyber-tg-row')) || ''), 9000)) === true)
   check('and no new code is asked for by itself', (await calls('/kybernos-cloud/telegram/pairing')).length === tgPairs)
 
-  console.log('── 8b. the three states of the Telegram door, said on Kaby Connect and on Kaby\'s page: a bot, no bot on this server, a server too old (the active server is a stand-in that answers each) ──')
+  console.log('── 8b. the three states of the Telegram door, said on Kybernos Connect and on Kaby\'s page: a bot, no bot on this server, a server too old (the active server is a stand-in that answers each) ──')
   // The stand-in is the page's own answer to /kybernos-cloud/kyber (what the host would say for such a server): nothing here reaches a real server.
   const door = (telegram, pairing, can) => setMock(`window.__kbMock.kyber.telegram = ${telegram}; window.__kbMock.kyber.pairing = ${JSON.stringify(pairing)}; window.__kbMock.kyber.server = { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: ${can} }`)
   const NOBOT = '{ configured: false, enabled: false, bot: null, linked: null }'
@@ -402,7 +402,7 @@ try {
   check('Kaby\'s page: the Telegram line says there is no bot here', said2.ok, said2.text)
   await openConnect()
   const alone = await poll(async () => { const r = await rowFacts(); return r !== null && r.state === 'off' ? r : null }, 8000)
-  check('Kaby Connect: the sentence is there, no button, the switch greyed', !!alone && /no Telegram bot|pas de bot Telegram/i.test(alone.text) && alone.button === null && alone.disabled === true, alone)
+  check('Kybernos Connect: the sentence is there, no button, the switch greyed', !!alone && /no Telegram bot|pas de bot Telegram/i.test(alone.text) && alone.button === null && alone.disabled === true, alone)
   await toChat()
 
   // 3. a server too old for the pairing routes (404 on them): said, not failed silently
@@ -476,7 +476,7 @@ try {
   console.log('── 13. WhatsApp: a beta row that turns on like Telegram, on its own routes ──')
   const wa = (expr) => val(`(() => { const e = document.querySelector('[data-kb="kybernos-kyber-whatsapp"]'); return ${expr} })()`)
   const waRow = async () => (await text('kybernos-kyber-chan-whatsapp')) || ''
-  check('Kaby Connect is open', (await openConnect()) === true)
+  check('Kybernos Connect is open', (await openConnect()) === true)
   check('no server has the door: the row says it is not available, the switch is greyed, nothing is asked', /Pas encore disponible|Not available/.test(await waRow()) && (await val(`document.querySelector('[data-kb="kybernos-kyber-whatsapp-switch"]').disabled`)) === true && (await calls('/kybernos-cloud/whatsapp/pairing')).length === 0)
   await setMock(`window.__kbMock.kyber.whatsapp = { configured: true, enabled: true, available: false, linked: null }`)
   await val(`window.__KB_KYBER__.refresh()`)

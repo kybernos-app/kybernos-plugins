@@ -1,4 +1,4 @@
-// The Kaby Connect page's route for the person's connections to messaging apps on this computer (local-connections.mjs):
+// The Kybernos Connect page's route for the person's connections to messaging apps on this computer (local-connections.mjs):
 //
 //   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token)
 //   POST /kybernos-kyber/local/connections   { add: 'telegram' | 'whatsapp' } a new empty one; then, with its { id }: { token } links a Telegram bot, { on: true } links a

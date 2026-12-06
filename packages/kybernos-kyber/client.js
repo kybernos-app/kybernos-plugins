@@ -100,7 +100,7 @@ window.__ModuleLoader__.load({
         oldWhy: ['Ce serveur ne sait pas encore relier Telegram.', 'This server does not support linking Telegram yet.'],
         oldH: ['Ce serveur ne relie pas encore Telegram', 'This server cannot link Telegram yet'],
         switchServer: ['Changer de serveur', 'Switch server'],
-        connectPage: ['{NAME} Connect', '{NAME} Connect'],
+        connectPage: ['Kybernos Connect', 'Kybernos Connect'],
         discSub: ['Déconnecté · {why}', 'Disconnected · {why}'], reconnect: ['Reconnecter', 'Reconnect'], unlinkBtn: ['Déconnecter', 'Disconnect'],
         linkTg: ['Relier Telegram', 'Link Telegram'], linkWa: ['Relier WhatsApp', 'Link WhatsApp'], otherWays: ['Autres façons de relier', 'Other ways to link'],
         n1: ['Ouvre Telegram', 'Open Telegram'], n2: ['Touche Démarrer', 'Tap Start'], n3: ['Touche « Oui, c’est moi »', 'Tap “Yes, it’s me”'],
@@ -112,7 +112,7 @@ window.__ModuleLoader__.load({
         pe: ['Impossible de préparer le code pour l’instant.', 'The code cannot be prepared right now.'],
         peRate: ['Trop d’essais : réessaie dans une minute.', 'Too many tries: try again in a minute.'],
         retry: ['Réessayer', 'Try again'],
-        // The Kaby Connect page's blocks: {NAME}, with the messaging apps it answers from and
+        // The Kybernos Connect page's blocks: {NAME}, with the messaging apps it answers from and
         // the computer it works on, each saying what it does and what it never does.
         kabyTag: ['Demande toujours d’abord', 'Always asks first'],
         kabyLead: ['Ton assistant. Il te répond sur les messageries et travaille sur un ordinateur.', 'Your assistant. It answers you on messaging apps and works on a computer.'],
@@ -531,7 +531,7 @@ window.__ModuleLoader__.load({
         void openAccount('plan')
       }
       const telegramStateOf = () => (state.view !== null && state.view.kind === 'ok' ? state.view.telegram.state : null)
-      /** Opens Settings on one of the two pages (the Kybernos plugin's seam), or null when it is not there. `page`: 'remote' (kybernos-mobile's page) or 'kaby' (this bundle's Kaby Connect). */
+      /** Opens Settings on one of the two pages (the Kybernos plugin's seam), or null when it is not there. `page`: 'remote' (kybernos-mobile's page) or 'kaby' (this bundle's Kybernos Connect). */
       const pageOpener = (page) => {
         try {
           const f = window.__KB_SETTINGS_PAGE__
@@ -629,7 +629,7 @@ window.__ModuleLoader__.load({
         return { sub: L('tgNone'), key: 'idle' }
       }
 
-      /** Telegram's row on the Kaby Connect page: the state, the one switch, the way out of a server that has no bot, the link to the bot. */
+      /** Telegram's row on the Kybernos Connect page: the state, the one switch, the way out of a server that has no bot, the link to the bot. */
       const telegramChanRow = (v) => {
         const tg = v.telegram
         const row = telegramRow(v)
@@ -662,7 +662,7 @@ window.__ModuleLoader__.load({
         if (face.kind === 'error') return face.code === 'not_found' ? { sub: L('waClosed'), key: 'closed' } : { sub: L('pe'), key: 'error' }
         return { sub: L('tgNone'), key: 'idle' }
       }
-      /** WhatsApp's row on the Kaby Connect page: the beta badge, the state, the one switch (greyed while it cannot be turned on). */
+      /** WhatsApp's row on the Kybernos Connect page: the beta badge, the state, the one switch (greyed while it cannot be turned on). */
       const whatsappChanRow = (v) => {
         const w = v.whatsapp
         const row = whatsappRow(v)
@@ -1004,7 +1004,7 @@ window.__ModuleLoader__.load({
         return h('span', { className: 'kbky-chip' + cls, 'data-kb': kb }, S['st_' + st] !== undefined ? L('st_' + st) : L('st_other', { state: st }))
       }
 
-      /** The sub-block « {NAME}'s computer » of the Kaby Connect page: the computer {NAME} works on, as a select. « This computer » is always there (it needs no account and no
+      /** The sub-block « {NAME}'s computer » of the Kybernos Connect page: the computer {NAME} works on, as a select. « This computer » is always there (it needs no account and no
        *  server); next to it the cloud computers of the account, with the state of the chosen one and the one thing the plan lets the person do. The choice is remembered. */
       /** The cloud computers the select offers: those of the account (the one linked to {NAME} is `home`); with none yet, one entry stands for the Home made at the first request. None without an account. */
       const cloudChoices = (v) => {
@@ -1067,7 +1067,7 @@ window.__ModuleLoader__.load({
             : null)
       }
 
-      /** Under a door's row on the Kaby Connect page, only while there is something to do about it: the code to scan, what happened to it, or the question before disconnecting.
+      /** Under a door's row on the Kybernos Connect page, only while there is something to do about it: the code to scan, what happened to it, or the question before disconnecting.
        *  One panel for the two doors (`props.channel`, Telegram by default); WhatsApp's controls carry the same names with `wa-` after `kybernos-kyber-`, so the two can be told apart. */
       const ChannelPanel = (props) => {
         useTick(1000)
@@ -1393,7 +1393,7 @@ window.__ModuleLoader__.load({
 
       /** A linked messaging app that no longer works: the bot blocked in Telegram, or WhatsApp's number not reachable. The server says nothing else that would count. */
       const brokenChannel = (v) => v !== null && v.kind === 'ok' && ((v.telegram.state === 'linked' && v.telegram.blocked === true) || (v.whatsapp.state === 'linked' && v.whatsapp.broken === true))
-      /** The root attribute the style sheet reads to put the orange dot on Settings › Kaby Connect. */
+      /** The root attribute the style sheet reads to put the orange dot on Settings › Kybernos Connect. */
       const BROKEN_ATTR = 'data-kb-kaby-broken'
       const markBroken = () => { try { const el = document.documentElement; if (brokenChannel(state.view)) el.setAttribute(BROKEN_ATTR, '1'); else el.removeAttribute(BROKEN_ATTR) } catch (e) { /* no page */ } }
 
@@ -1445,7 +1445,7 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * The body of the Kaby Connect page (kybernos-mobile draws the screen and asks for this through `window.__KB_KYBER__.ChannelsColumn`): {NAME}, the assistant, in two
+       * The body of the Kybernos Connect page (kybernos-mobile draws the screen and asks for this through `window.__KB_KYBER__.ChannelsColumn`): {NAME}, the assistant, in two
        * sub-blocks. « Messaging apps »: the doors {NAME} answers from, one row each, with what each one honestly is today (Telegram works, the same row and the same code panel as ever, so one
        * pairing is one pairing wherever it is looked at; WhatsApp is a beta that only a server with the door offers (otherwise « not available on this server yet »); WeChat and iMessage are « soon »), and in two lines what they do and what they never do.
        * « {NAME}'s computer »: where it works. The block says it always asks first, since the other half of the screen is the one that gives control of the computer.
@@ -1473,7 +1473,7 @@ window.__ModuleLoader__.load({
 
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title); the bare title where the Suite is not there. */
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
-      /** Settings › Kaby Connect: the messaging apps {NAME} answers from, and the computer it works on. The page's one sentence about itself lives in its « ? ». */
+      /** Settings › Kybernos Connect: the messaging apps {NAME} answers from, and the computer it works on. The page's one sentence about itself lives in its « ? ». */
       const ConnectPage = () => h('div', { className: 'kbky-connect', 'data-kb': 'kybernos-kyber-connect' },
         pageHead({ id: 'kybernos-kyber', lead: L('kabyLead'), title: L('connectPage'), as: 'h1', className: 'kbky-page-title' }),
         h(ChannelsColumn))
@@ -1623,7 +1623,7 @@ window.__ModuleLoader__.load({
         '.kbky-field{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:56px;padding:8px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent)}',
         '.kbky-fsel{font:inherit;font-size:14px;font-weight:600;color:inherit;background:transparent;border:0;min-width:0;width:100%;padding:0;cursor:pointer;text-overflow:ellipsis}',
         '.kbky-cap{margin:0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
-        // the code panel (on the Kaby Connect page, under Telegram's row): the code to scan, what happened to it, or the question before disconnecting
+        // the code panel (on the Kybernos Connect page, under Telegram's row): the code to scan, what happened to it, or the question before disconnecting
         '.kbky-panel{padding:14px;border-radius:16px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
         '.kbky-pbody{display:flex;gap:16px;align-items:flex-start}',
         '.kbky-pqr .kbky-qr{width:132px;height:132px}',
@@ -1671,7 +1671,7 @@ window.__ModuleLoader__.load({
         '.kbky-col>.kbky-does>b::after{content:" · "}.kbky-col>.kbky-does>span::after{content:"\\A";white-space:pre}',
         '.kbky-n{display:none}',
         '@media (max-width:760px){.kbky-w{display:none!important}span.kbky-n{display:inline}ol.kbky-n{display:flex}.kbky-col .kbky-collist .kbky-panel[data-state="waiting"],.kbky-col .kbky-collist .kbky-panel[data-state="scanned"]{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;max-height:86dvh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 20px calc(16px + var(--kb-sab,env(safe-area-inset-bottom,0px)));background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 0 0 100vmax var(--dsw-alias-bg-mask,rgba(0,0,0,.45))}.kbky-panel .kbky-pbody{display:flex;flex-direction:column-reverse;align-items:stretch}.kbky-panel .kbky-pbody:not(.open) .kbky-pqr,.kbky-panel .kbky-pbody:not(.open) .kbky-openapp{display:none}.kbky-panel .kbky-pqr{align-self:center}.kbky-panel ol.kbky-n{flex-direction:column;gap:10px}.kbky-panel ol.kbky-n li{align-items:center}.kbky-panel .kbky-actions{flex-direction:column;align-items:stretch;gap:8px}.kbky-panel .kbky-actions>*{min-height:44px;justify-content:center;text-align:center}.kbky-panel .kbky-actions>.kbky-leftline{order:2;min-height:0}.kbky-panel .kbky-actions>button.kbky-link{order:3}.kbky-panel .kbky-pcol>.kbky-link{min-height:44px;align-self:center}}',
-        'html[data-kb-kaby-broken] [class*="navList"] [data-kb-t="kaby connect"]::after{content:"";flex:none;width:8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--dsw-alias-state-warn-primary,#e5a13a)}',
+        'html[data-kb-kaby-broken] [class*="navList"] [data-kb-t="kybernos connect"]::after{content:"";flex:none;width:8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--dsw-alias-state-warn-primary,#e5a13a)}',
       ].join('\n')
 
       const TYPE_ID = 'kybernos-kyber'
@@ -1731,7 +1731,7 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
             { name: 'settings.section', id: 'kybernos-kyber', order: 46, label: L('connectPage') },
             () => { try { return h(ConnectPage) } catch (e) { return null } }
-          )), 'kybernos-kyber: Settings › Kaby Connect')
+          )), 'kybernos-kyber: Settings › Kybernos Connect')
           ctx.effect(() => ctx.slots.inject(SLOT_PANE, () => ctx.slots.register(
             { name: SLOT_PANE, key: TYPE_ID },
             () => { try { return h(Pane) } catch (e) { return null } }
@@ -1745,7 +1745,7 @@ window.__ModuleLoader__.load({
               openChat () { return openChat() },
               /** Whether `sid` is Kaby's own chat (the new-chat cards stay out of it). */
               isKybySession (sid) { return typeof sid === 'string' && sid !== '' && sid === state.kybySid },
-              /** The block of Settings › Kaby Connect (a component). */
+              /** The block of Settings › Kybernos Connect (a component). */
               ChannelsColumn,
               /** The assistant's name, for the words of the screen around that column. */
               name: NAME,
@@ -1753,7 +1753,7 @@ window.__ModuleLoader__.load({
               refresh () { return load() },
               /** Where {NAME} works, as data for another page (Settings › Kaby draws its own select): `local` or not, the cloud computers offered, the one picked, the state of the linked one. Null until the account has answered. */
               where () { return whereView() },
-              /** Picks a computer the way the select of the Kaby Connect page does: `local`, or the id of a cloud computer. */
+              /** Picks a computer the way the select of the Kybernos Connect page does: `local`, or the id of a cloud computer. */
               pickWhere (value) { pickWhere(String(value)) },
               /** Hears every change of the state; returns the function that stops listening. */
               subscribe (fn) { if (typeof fn !== 'function') return () => {}; listeners.add(fn); return () => { listeners.delete(fn) } },

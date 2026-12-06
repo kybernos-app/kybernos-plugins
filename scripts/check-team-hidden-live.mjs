@@ -132,11 +132,11 @@ try {
   check('both Settings dialogs opened', personal.settings === true && team.settings === true)
 
   const hasKaby = (labels) => labels.some((l) => /^kaby\b/iu.test(l))
-  const PHONE_PAGES = /^(remote control|kaby connect)$/iu
+  const PHONE_PAGES = /^(remote control|kybernos connect)$/iu
   const phonePages = (nav) => nav.filter((l) => PHONE_PAGES.test(l))
-  check('(control) the personal DSH has Kaby, Remote control and Kaby Connect in its Settings, and publishes Kaby\'s seams', personal.nav.some((l) => /^kaby$/iu.test(l)) && phonePages(personal.nav).length === 2 && personal.text.seams.kaby === true && personal.text.seams.kyber === true, { nav: personal.nav, seams: personal.text.seams })
+  check('(control) the personal DSH has Kaby, Remote control and Kybernos Connect in its Settings, and publishes Kaby\'s seams', personal.nav.some((l) => /^kaby$/iu.test(l)) && phonePages(personal.nav).length === 2 && personal.text.seams.kaby === true && personal.text.seams.kyber === true, { nav: personal.nav, seams: personal.text.seams })
   check('the team\'s Settings has no Kaby page', !team.nav.some((l) => /^kaby$/iu.test(l)), team.nav)
-  check('no « Remote control » and no « Kaby Connect » in the team\'s Settings', phonePages(team.nav).length === 0, team.nav)
+  check('no « Remote control » and no « Kybernos Connect » in the team\'s Settings', phonePages(team.nav).length === 0, team.nav)
   check('and none of the seams Kaby publishes', team.text.seams.kaby === false && team.text.seams.kyber === false, team.text.seams)
   check('the team\'s page opens on its work: no first-run wizard over it', team.text.wizard === false, team.text.wizard)
   check('the team\'s account menu still has its other entries (the teams, Settings, Sign out)', ['menu-block-teams', 'menu-settings', 'menu-logout'].every((id) => team.menu.includes(id)), team.menu)

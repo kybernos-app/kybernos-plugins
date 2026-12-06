@@ -2872,7 +2872,7 @@ window.__ModuleLoader__.load({
        *      (`window.__KB_MENU_ENTRIES__`), never a Simple-only id;
        *   2. Referral stays in the account menu, locked (it is in the surface's `never`: it cannot even be listed);
        *   3. Help and Send feedback stay;
-       *   4. Remote control and Kaby Connect are Settings pages it shows (since 2026-11-27; « The Kybernos app » stays out), while the entries that open the web or a team are hidden (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
+       *   4. Remote control and Kybernos Connect are Settings pages it shows (since 2026-11-27; « The Kybernos app » stays out), while the entries that open the web or a team are hidden (the list of spaces and its team rows, Create a team, Join, Upgrade, Team settings, Website): the phone's
        *      embedded engine cannot start a team's engine (`dsh_not_found`), so no row of the phone may offer one (the toast of kybernos-cloud stays as the fallback for a path that still opens a team);
        *   5. Settings keeps eight pages, in the web's order: My account and Referral (the pages of the chat's Settings, 2026-11-26: the account menu opens them), Usage (the « Usage limits » screen of
        *      the mock-up of 2026-11-26, opened from the account menu too), Kaby, Memory & Lessons, Theme, Language and About (the app's own parts, « The Kybernos app » of 2026-11-23, are drawn

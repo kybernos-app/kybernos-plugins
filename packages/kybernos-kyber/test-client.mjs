@@ -181,7 +181,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
 {
   // Calm: what there is to DO, not everything there is.
   ok('Kaby\'s chat is made in a workspace of its own, already chosen, and a chat made without one is made again', /ws\.items\.some\(\(i\) => i !== null && Array\.isArray\(i\.sessionIds\) && i\.sessionIds\.includes\(sid\)\)/.test(src))
-  ok('there is no strip (2026-11-27): no strip view, no dock, no strip style; the code panel lives under Telegram\'s row on Settings › Kaby Connect, with the computer below', !/const Strip|KybyDock|kbky-strip|kbky-dock|kbky-pop\b|openKabySettings/.test(src) && /id: 'kybernos-kyber', order: 46, label: L\('connectPage'\)/.test(src) && /h\(ComputerBlock, \{ view \}\)/.test(src))
+  ok('there is no strip (2026-11-27): no strip view, no dock, no strip style; the code panel lives under Telegram\'s row on Settings › Kybernos Connect, with the computer below', !/const Strip|KybyDock|kbky-strip|kbky-dock|kbky-pop\b|openKabySettings/.test(src) && /id: 'kybernos-kyber', order: 46, label: L\('connectPage'\)/.test(src) && /h\(ComputerBlock, \{ view \}\)/.test(src))
   ok('the server the host names is kept, with whether another can be switched to', (() => { const v = T.derive({ ok: true, connected: true, telegram: null, home: null, server: { name: 'Kybernos (local)', host: 'localhost:8791', can_switch: true } }, server); return v.server.name === 'Kybernos (local)' && v.server.host === 'localhost:8791' && v.server.canSwitch === true })())
   ok('an odd or missing server is dropped, and then there is nothing to switch to', (() => { const a = T.derive({ ok: true, connected: true, telegram: null, home: null, server: { name: '<b>x</b>'.repeat(40), host: 7, can_switch: 'yes' } }, server); const b = T.derive({ ok: true, connected: true, telegram: null, home: null }, server); return a.server.canSwitch === false && a.server.name.length <= 60 && a.server.host === '' && b.server.canSwitch === false && b.server.name === '' })())
   ok('the diagnostics hook tells whether a chat is Kaby\'s (the new-chat cards stay out of it)', /isKybySession \(sid\)/.test(src))
@@ -209,7 +209,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   const walk = (n, out = []) => { if (typeof n === 'string') return out; out.push(n); n.kids.forEach((k) => walk(k, out)); return out }
   const textOf = (n) => (typeof n === 'string' ? n : n.kids.map(textOf).join(' ')).replace(/\s+/g, ' ').trim()
   const ui = (component, props) => expand(component(props || {}))
-  // Kaby Connect shows one connection on the right: its WhatsApp door is the one chosen in the list.
+  // Kybernos Connect shows one connection on the right: its WhatsApp door is the one chosen in the list.
   const colWa = () => { T.state.lcSel = 'k-whatsapp'; try { return ui(T.views.ChannelsColumn) } finally { T.state.lcSel = '' } }
   const nodes = (tree) => tree.flatMap((n) => walk(n))
   const byKb = (tree, kb) => nodes(tree).filter((n) => n.props['data-kb'] === kb)
@@ -326,7 +326,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('the page re-reads the profile when the bundle says it changed (window event kb-kaby-profile), and stops listening when it goes', /addEventListener\('kb-kaby-profile', again\)/.test(src) && /removeEventListener\('kb-kaby-profile', again\)/.test(src))
   }
   {
-    // the orange dot of Settings › Kaby Connect: only while a linked messaging app is broken
+    // the orange dot of Settings › Kybernos Connect: only while a linked messaging app is broken
     const had = globalThis.document
     const attrs = new Map()
     globalThis.document = { documentElement: { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) } }
@@ -344,7 +344,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     reset(); set({ home: null, wa: { configured: true, enabled: true, available: false, linked: null } }); const unlinked = dot()
     ok('the dot is on for a blocked Telegram and for a linked WhatsApp whose bridge is closed, and off otherwise', !off && !fine && blocked && closed && !unlinked, [off, fine, blocked, closed, unlinked])
     ok('a blocked Telegram offers « Reconnect » (the bot\'s own link) and keeps « Disconnect », and says why', again !== undefined && again.props.href === 'https://t.me/kybernos_bot' && part !== undefined && textOf(blockedRow).includes(T.L('discSub').split('{')[0].trim()), textOf(blockedRow))
-    ok('the style puts the dot on the Kaby Connect row only', /html\[data-kb-kaby-broken\] \[class\*="navList"\] \[data-kb-t="kaby connect"\]::after/.test(src))
+    ok('the style puts the dot on the Kybernos Connect row only', /html\[data-kb-kaby-broken\] \[class\*="navList"\] \[data-kb-t="kybernos connect"\]::after/.test(src))
     React.useEffect = realEffect
     globalThis.document = had
     if (had === undefined) delete globalThis.document
@@ -361,7 +361,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('one button per line: Régler… (remote), Connecter (Telegram is not connected yet), Régler… (computer)', buttons.map((b) => textOf(b)).join() === 'Régler…,Connecter,Régler…', buttons.map((b) => textOf(b)))
     pageOpens.length = 0
     await press(tile, 'kybernos-kyber-set-remote'); await press(tile, 'kybernos-kyber-set-telegram'); await press(tile, 'kybernos-kyber-set-computer')
-    ok('each opens its own Settings page (Remote control, then Kaby Connect twice), calling no server', pageOpens.join('|') === 'kybernos-mobile|kybernos-kyber|kybernos-kyber' && calls.length === 0, pageOpens)
+    ok('each opens its own Settings page (Remote control, then Kybernos Connect twice), calling no server', pageOpens.join('|') === 'kybernos-mobile|kybernos-kyber|kybernos-kyber' && calls.length === 0, pageOpens)
     const was = globalThis.window.__KB_SETTINGS_PAGE__
     delete globalThis.window.__KB_SETTINGS_PAGE__
     const bare = ui(T.views.StatusList)
@@ -386,14 +386,14 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('the tab is this list under the assistant\'s name, with the refresh button', (() => { const pane = ui(T.views.Pane); return byKb(pane, 'kybernos-kyber-status-list').length === 1 && byKb(pane, 'kybernos-kyber-refresh').length === 1 })())
   }
 
-  // ── the body of Settings › Kaby Connect: the same doors, told honestly ──
+  // ── the body of Settings › Kybernos Connect: the same doors, told honestly ──
   reset(); set({ home: null })
   {
     const col = ui(T.views.ChannelsColumn)
     const rowOf = (id) => one(col, 'kybernos-kyber-' + id)
     ok('the body opens on the tag « always asks first » and says in two lines what the messaging apps do (Kaby answers, computer off or not) and never do (control the computer)',
       textOf(one(col, 'kybernos-kyber-column-tag')) === 'Demande toujours d’abord' && /Ce que ça fait/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /même quand cet ordinateur est éteint/.test(textOf(one(col, 'kybernos-kyber-column-rights'))) && /Jamais/.test(textOf(one(col, 'kybernos-kyber-column-rights'))))
-    ok('the page carries the title « Kaby Connect » and the one sentence about it', (() => { const page = ui(T.views.ConnectPage); return textOf(one(page, 'kybernos-kyber-connect')).startsWith('Kaby Connect') && byKb(page, 'kybernos-kyber-column').length === 1 })())
+    ok('the page carries the title « Kybernos Connect » and the one sentence about it', (() => { const page = ui(T.views.ConnectPage); return textOf(one(page, 'kybernos-kyber-connect')).startsWith('Kybernos Connect') && byKb(page, 'kybernos-kyber-column').length === 1 })())
     ok('the account\'s doors are two rows of the one list, Telegram then WhatsApp, « with your Kybernos account »; Telegram\'s is open on the right',
       (() => { const items = byKb(col, 'kybernos-kyber-lc-item'); return items.length === 2 && items[0].props['data-id'] === 'k-telegram' && items[1].props['data-id'] === 'k-whatsapp' && /Bot Telegram de Kaby Avec ton compte Kybernos/.test(textOf(items[0])) && /WhatsApp de Kaby/.test(textOf(items[1])) && byKb(col, 'kybernos-kyber-tg-row').length === 1 && byKb(col, 'kybernos-kyber-chan-whatsapp').length === 0 })())
     ok('no separate « Messaging apps » block under the list any more, and Kaby\'s computer is folded at the bottom', byKb(col, 'kybernos-kyber-messaging').length === 0 && one(col, 'kybernos-kyber-computer-fold').tag === 'details' && byKb([one(col, 'kybernos-kyber-computer-fold')], 'kybernos-kyber-computer').length === 1)

@@ -4,7 +4,7 @@
 // Nothing is faked on this side (the page, the host's routes, the account's token) and nothing is faked on the server side except Telegram itself: the server
 // is the built one, and Telegram is a small HTTP server of ours that answers the Bot API calls and keeps them (kybernos-server/scripts/telegram-live.ts --serve).
 // This script plays the person's phone: it posts the webhook updates Telegram would post (a « /start pair_<token> », then a tap on the bot's own button),
-// and Settings › « Kaby Connect » must follow by itself: code, scanned (and who), connected (said on Kaby's page too), then disconnected.
+// and Settings › « Kybernos Connect » must follow by itself: code, scanned (and who), connected (said on Kaby's page too), then disconnected.
 //
 //   # 1. the server, in the server repository (needs `pnpm build` once):
 //   node scripts/telegram-live.ts --serve /tmp/kaby-serve.json &
@@ -46,7 +46,7 @@ const { page } = live
 const val = async (e, ms) => (await page.evalJs(e, ms)).val
 const poll = async (fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return v; await sleep(250) } }
 const has = (kb) => val(`!!document.querySelector('[data-kb="${kb}"]')`)
-// Telegram is set up on Settings › « Kaby Connect », opened by the id of its section (the Kybernos plugin's seam), as check-kyby-live.mjs does.
+// Telegram is set up on Settings › « Kybernos Connect », opened by the id of its section (the Kybernos plugin's seam), as check-kyby-live.mjs does.
 const connectDrawn = () => val(`(() => { const e = document.querySelector('[data-kb="kybernos-kyber-connect"]'); return !!e && e.getClientRects().length > 0 })()`)
 const openConnect = async () => {
   for (let i = 0; i < 3; i += 1) {
@@ -66,7 +66,7 @@ try {
   await closeDialog()
   console.log('Kaby against a REAL server (' + srv.base + '), Telegram played by HTTP')
   await poll(() => val(`typeof window.__KB_SETTINGS_PAGE__ === 'function' && typeof window.__KB_KYBER__ === 'object'`), 25000)
-  check('Settings › Kaby Connect opens', (await openConnect()) === true)
+  check('Settings › Kybernos Connect opens', (await openConnect()) === true)
   await poll(() => has('kybernos-kyber-tg-switch'), 15000)
   const row0 = (await text('kybernos-kyber-tg-row')) || ''
   check('the real server answered: Telegram is there, not connected', /Telegram/.test(row0) && /Pas connecté|Not connected/.test(row0), row0)
@@ -96,7 +96,7 @@ try {
   await closeDialog()
   await val(`(async () => { try { return String(await window.__KB_OPEN__({ view: 'kyber' })) } catch (e) { return 'err' } })()`)
   check('and Kaby\'s page says so too, in its Telegram line', (await poll(async () => (await has('kybernos-kyber-page')) === true && (await attr('kybernos-kyber-tg-row', 'data-state')) === 'linked' && /Ada/.test((await text('kybernos-kyber-tg-row')) || ''), 15000)) === true, await text('kybernos-kyber-tg-row'))
-  check('back on Settings › Kaby Connect', (await openConnect()) === true)
+  check('back on Settings › Kybernos Connect', (await openConnect()) === true)
   const me = await (await fetch(srv.base + '/v1/me/telegram', { headers: { authorization: 'Bearer ' + srv.token } })).json()
   check('and the server agrees: this account has that Telegram linked', me.linked && /Ada/.test(me.linked.display), me)
 
