@@ -112,6 +112,17 @@ export const PROVIDERS = Object.freeze([
       secret('LIVEAVATAR_API_KEY', 'Clé API', 'API key'),
       { kind: 'env', name: 'LIVEAVATAR_AVATAR_ID', label: t('Identifiant du visage', 'Avatar ID'), avatars: true, required: true },
       { kind: 'switch', name: 'LIVEAVATAR_SANDBOX', label: t('Mode test gratuit (sandbox) : un seul visage, sessions courtes', 'Free test mode (sandbox): one face, short sessions') }] },
+  // The face of the « full agent » call: Kybernos's own face service (FlashHead on a rented graphics card), asked of the Kybernos server. No key to paste: the server
+  // hands the page a short token. `quality` is the one setting: Smooth is the default and the only one that is ever started on its own; High quality is a bigger
+  // card (about twice the price), used only when this setting says so (docs/dev/call-agent-contract.md, « The face »). `cost` is the Smooth one.
+  { id: 'kybernos', cost: 3.3, slot: 'face', available: true, source: 'server', tags: ['online', 'photo'],
+    name: t('Visage Kybernos', 'Kybernos face'), price: t('Environ 0,033 $ la minute (Fluide), compté par Kybernos', 'About $0.033 per minute (Smooth), counted by Kybernos'),
+    note: t('Un visage dessiné à partir d’une photo, dont les lèvres suivent la voix de l’agent complet. Il faut être connecté à Kybernos ; aucune clé à coller. Le visage met jusqu’à quelques minutes à démarrer la première fois : l’appel commence en voix seule et le visage arrive dès qu’il est prêt. Sans le mode « Agent complet », l’appel reste vocal.',
+      'A face drawn from a photo, whose lips follow the voice of the full agent. You need to be signed in to Kybernos; no key to paste. The face can take a few minutes to start the first time: the call begins as voice only and the face arrives as soon as it is ready. Without the « Full agent » mode the call stays voice only.'),
+    fields: [
+      { kind: 'setting', name: 'quality', label: t('Qualité', 'Quality'), default: 'smooth', options: [
+        { value: 'smooth', label: t('Fluide · environ 0,033 $/min', 'Smooth · about $0.033/min') },
+        { value: 'high', label: t('Haute qualité · environ 0,072 $/min', 'High quality · about $0.072/min') }] }] },
   { id: 'anam', cost: 16, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://anam.ai',
     name: t('Anam', 'Anam'), price: t('0,16 $ la minute', '$0.16 per minute'), note: t('Un visage à partir d’une photo. Gratuit : 30 minutes par mois et 1 avatar perso.', 'A face from a photo. Free: 30 minutes a month and 1 custom avatar.'), fields: [] },
   { id: 'simli', cost: 5, slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://app.simli.com',

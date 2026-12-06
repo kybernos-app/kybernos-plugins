@@ -53,6 +53,8 @@ export const ROUTES = {
   token: '/kybernos-call/token',
   agent: '/kybernos-call/agent',
   agentSession: '/kybernos-call/agent-session',
+  faceSession: '/kybernos-call/face-session',
+  faceWake: '/kybernos-call/face-wake',
   utterance: '/kybernos-call/utterance',
   speech: '/kybernos-call/speech',
   settings: '/kybernos-call/settings',
@@ -165,6 +167,22 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : 503), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
   }, 'agent-session')
+
+  // The Kybernos face of the full agent call (call-face.mjs): the address of the face service and a short token, and the wake-up of its card. Both cost (a card that runs is billed),
+  // so both are the person's own page's alone: same origin and the signed session. The quality is never taken from the request: only from the settings.
+  const faceRoute = (path, label, run) => reg(path, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    let body = null
+    try { body = await readJsonBody(req, 8192) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    try {
+      const out = await run(body !== null && typeof body === 'object' ? body : {})
+      return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : 503), out)
+    } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
+  }, label)
+  faceRoute(ROUTES.faceSession, 'face-session', (b) => call.faceSession(b))
+  faceRoute(ROUTES.faceWake, 'face-wake', () => call.faceWake())
 
   // The call agent: started by the host, never by the client blindly. It starts and stops a process, so it is the page's alone (the worker never calls it).
   reg(ROUTES.agent, async (req, res) => {

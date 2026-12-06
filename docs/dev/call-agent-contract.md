@@ -1,6 +1,6 @@
 # Call « full agent » mode: the session contract (Kybernos app ⇄ Kybernos server)
 
-Status: **app side built and tested against stand-ins (2026-12-06); the server route does not exist yet.** This page is what the server has to offer.
+Status: **app side built and tested against stand-ins (2026-12-06); the server route does not exist yet.** (The face, below, is the same.) This page is what the server has to offer.
 
 ## What it is
 
@@ -78,11 +78,65 @@ Written from the working prototype (`avatar-proto/fh.html`, 2026-12-05); the fie
 
 ## What the app adds on its own side
 
-- `GET /kybernos-call/status` also says `callMode`, `agentSignedIn`, `defaultMode`, `limits` (no secret).
+- `GET /kybernos-call/status` also says `callMode`, `agentSignedIn`, `defaultMode`, `limits`, and for the face `faceProvider`, `faceQuality`, `faceWaitSeconds` (no secret).
 - Cap: the page hangs up at the smaller of the server's `max_seconds` and Settings › Calls › « at the most » minutes.
-- **A face on top** (`registerFaceStage`, below) is not built here: the page hands every chunk of the agent's voice to a registered stage, which draws its own picture.
+- **A face on top**, two ways: Kybernos's own face (next section, built), or a stage another bundle registers (`registerFaceStage`, last section).
 
-## The face hook (for the face stage to come)
+## The Kybernos face (FlashHead on a rented card)
+
+Status: **app side built and tested against stand-ins (2026-12-06); neither the server routes nor the face service are deployed.** Nothing here was run against a real card.
+
+It applies to a **video call in full agent mode** with the Kybernos face chosen (Settings › Calls › Providers › Face › « Kybernos face », or `open({ face: 'kybernos' })`). It never applies to the chain of stages.
+
+### Who asks what, and when
+
+```
+click on the call button (microphone granted) ── POST /kybernos-call/face-wake ──▶ host ── seam ── POST /v1/calls/face-wake ──▶ server wakes the card (cold start: 65 to 176 s measured on the small card)
+agent session granted ───────────────────────── POST /kybernos-call/face-session ─▶ host ── seam ── POST /v1/calls/face-sessions ─▶ { url, token }
+page ── wss <url>?token=<token> ──▶ the face service (FlashHead on Modal): `start` with the portrait, then the agent's voice
+```
+
+- **Wake**: at the click on the call button (right after the microphone is granted, so a refused microphone wakes nothing), and by `window.__KB_CALL__.wakeFace()` for a surface that shows a face before any call (the « Face » page of the spokesperson, on opening): it does nothing unless calls are the full agent with the Kybernos face. The host sends **at most one wake a minute per quality**, whatever the page does. A failed wake is not shown (the session asks the card to come anyway).
+- **Quality** comes from Settings only: `smooth` (default) = the small card (`lite`, L40S, about 3.3 ¢/min), `high` = the big card (`pro`, H100, about 7.2 ¢/min). The page cannot ask for either. A server that answers `high` to a `smooth` request is refused by the host (`bad-session`): the big card is never started on its own. A `smooth` answer to a `high` request is taken and the panel says « High quality is not available right now: Smooth face ».
+
+### `POST /v1/calls/face-sessions` (server)
+
+Same authentication as the agent's session (account bearer added by `kybernos-cloud`; the seam lets exactly these paths through, POST only).
+
+Request body: `{ "quality": "smooth" | "high", "purpose": "call" | "test" }`.
+
+Answer `201` (or `200`): `url` (required: `wss://<…>.modal.run`, `<…>.kybernos.app` or `<…>.kybernos.dev` (or a loopback `ws://` for a stand-in), no credentials, no query, no fragment; the page appends `?token=`), `token` (required, 8–4096 of `A-Za-z0-9._~+/=-`, short, valid for this call), `quality` (what the server actually serves), `max_seconds` (30–3600), `expires_in` (10–3600). Anything else is dropped. Refusals: the same table as the agent's session (401, 402, 403, 404, 429, 503); the app then **goes on as voice only** with a sentence.
+
+### `POST /v1/calls/face-wake` (server)
+
+Request body `{ "quality": "smooth" | "high" }`. Answer `200`, `201` or `202` (`{ "state": "starting" | "warm" }`); the answer's content is not used. The server wakes the container (a call of the service's `warm` method) and must not keep it warm: the service shuts down 90 s after the last conversation.
+
+### The socket (page ⇄ face service)
+
+Written from the prototype (`avatar-proto/flashhead/fh_modal.py`, `fh.html`, measured 2026-12-06). One conversation at a time per container.
+
+- Page → face, once open: `{ "type": "start", "image": "<base64 PNG, 512 × 512>", "crop": true, "codec": "h264" | "jpeg" }`. The portrait is the one of the spokesperson's Identity (`open({ portrait })`: an address or a `data:` URL), cut to its centre square and resized to 512 × 512 **in the page**. `h264` when the browser can decode it (WebCodecs `VideoDecoder`, `avc1.42E01F`), else `jpeg`.
+- Face → page: `{ "type": "ready", "model", "chunk_ms", "codec" }` when the card is up (after the cold start), or `{ "type": "busy" }` then close (another conversation is on this container), or `{ "type": "error" }`. A wrong token is refused at the upgrade.
+- Page → face, binary, from `ready` on: every `media_output` chunk of the agent, 16 kHz PCM16, as it comes. `{ "type": "clear" }` when the agent sends `clear` (a barge-in).
+- Face → page, binary, about every `chunk_ms`: `u32 LE` length of a JSON header, the header `{ frames, audio, sizes[], keys[], codec, ms, voiced, k }`, `audio` bytes of PCM16 16 kHz, then the pictures (H.264 packets, or JPEG files). **The voice plays from this chunk** (the service gives back what it was handed, padded with silence): the page schedules it 0.2 s ahead of the audio clock and stamps the pictures on that clock, 25 a second, so the mouth and the sound cannot drift apart. Before `ready`, and after the face is lost, the agent's voice is played directly: the call is never silent.
+- A quiet chunk behind a queue of more than a second is dropped (its pictures are still decoded: H.264 pictures depend on each other). After a barge-in, voiced chunks already in flight are dropped until the agent speaks again.
+- Hang-up (or any end of the call: error, cap, new call): the page closes the face socket with code `1000`, reason `call ended`. The card then goes off by itself 90 s later.
+
+### What the person sees
+
+| State | Panel |
+|---|---|
+| Face asked | the video area opens, « The face is starting… 12 s » on it and « (the voice already works) » under the header; the agent's voice is heard directly |
+| Face ready | the face is drawn (512 × 512, centred); the voice now plays from the face's chunks |
+| Not ready after `faceWaitSeconds` (Settings › Calls, 25 s by default, 5–240) | the area folds, « The face is not ready yet: the call goes on as voice only. It will show as soon as it is ready. »; a face that comes later still shows. Given up after four minutes (the socket is closed) |
+| `busy` | « The face is busy: another conversation is using it. Voice only call. » |
+| Refused session | one sentence per reason (budget, plan, too many, server too old, not set up, unreachable), always « voice only call » |
+| No portrait / unreadable | « No portrait for this face: voice only call. » |
+| Lost during the call | « The face stopped: the call goes on as voice only. » and the voice is direct again |
+
+**Not covered here** (next steps of the plan): what the face costs and the caps (the server counts them, step 4), the test button of the spokesperson (step 5).
+
+## The face hook (a stage another bundle registers)
 
 ```js
 const withdraw = window.__KB_CALL__.registerFaceStage({
@@ -101,4 +155,11 @@ A stage that throws, or never resolves, leaves a working voice call (« The face
 
 ## Tests and stand-ins
 
-`test-agent.mjs` (host half), `test-client-agent.mjs` (page half), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the one path the seam lets through).
+`test-agent.mjs` (host half), `test-client-agent.mjs` (page half), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
+
+The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).
+## Tests and stand-ins
+
+`test-agent.mjs` (host half), `test-client-agent.mjs` (page half), `lib-fake-agent.mjs` (a fake session server and a fake speech agent with a real websocket handshake, also used by the sandbox check), and `packages/kybernos-cloud/test-cloud-seam.mjs` (the paths the seam lets through).
+
+The face: `test-face.mjs` (host half: addresses, quality, wake limit, refusals), `test-client-face.mjs` (page half, in a fake browser with a fake decoder and a virtual clock), `lib-fake-face.mjs` (a fake face service that speaks the protocol above over a real websocket: `ready` after a settable delay, `busy`, chunks with a JSON header, `clear`; used by the sandbox check).

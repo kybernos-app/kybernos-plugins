@@ -68,6 +68,19 @@ try {
   }
   check('none of those refused calls reached the server', seen.length === callMark + 1)
 
+  // The Kybernos face of that mode: two more exact paths, POST only, the token added here.
+  const faceMark = seen.length
+  for (const path of ['/v1/calls/face-sessions', '/v1/calls/face-wake']) {
+    const x = await cloudSeamCall(path, { method: 'POST', body: { quality: 'smooth' } })
+    check(path + ' is reachable with POST, the token added here', x.status === 201 && seen[seen.length - 1].url === path && seen[seen.length - 1].method === 'POST' && seen[seen.length - 1].auth === 'Bearer ' + TOKEN && seen[seen.length - 1].body.quality === 'smooth' && JSON.stringify(x).includes(TOKEN) === false)
+  }
+  check('both face paths reached the server', seen.length === faceMark + 2)
+  for (const [label, path, method] of [['GET on face-sessions', '/v1/calls/face-sessions', 'GET'], ['DELETE on face-wake', '/v1/calls/face-wake', 'DELETE'], ['a sub-path of face-wake', '/v1/calls/face-wake/x', 'POST'], ['a query on face-sessions', '/v1/calls/face-sessions?a=1', 'POST'], ['a look-alike path', '/v1/calls/face-session', 'POST']]) {
+    const x = await cloudSeamCall(path, { method })
+    check('refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
+  }
+  check('none of those refused face calls reached the server', seen.length === faceMark + 2)
+
   const before = seen.length
   const refusals = [
     ['another prefix', '/v1/me'],

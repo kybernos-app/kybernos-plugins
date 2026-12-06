@@ -29,7 +29,7 @@ console.log('kybernos-call: the catalogue')
     ids.add(p.id)
     assert.ok(SLOTS.some((s) => s.id === p.slot), p.id + ': unknown slot')
     assert.ok(p.name.fr && p.name.en && p.price.fr && p.price.en && p.note.fr && p.note.en, p.id + ': text in both languages')
-    assert.ok(['key', 'models', 'local', 'none'].includes(p.source), p.id + ': source')
+    assert.ok(['key', 'models', 'local', 'none', 'server'].includes(p.source), p.id + ': source')
     for (const f of p.fields) {
       assert.ok(['secret', 'env', 'switch', 'setting', 'models'].includes(f.kind), p.id + ': field kind')
       assert.ok(f.label.fr && f.label.en, p.id + ': field label')

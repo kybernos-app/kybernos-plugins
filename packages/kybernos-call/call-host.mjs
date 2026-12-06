@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { dshHomeSync } from './dsh-home.mjs'
 import { resolveCallAvatar } from './anam-avatar.mjs'
 import { createAgentSessions } from './call-agent.mjs'
+import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
@@ -89,6 +90,7 @@ export function callMetadata (asked, { sessionBrain = false } = {}) {
  *   workerToken → worker-token.mjs (the one-run secret the worker presents to the host); without it the host makes its own
  *   faceUsable(id) → whether a face provider is offered (the catalogue, providers.mjs)
  *   cloud()    → the kybernos-cloud seam (call-agent.mjs: the "full agent" mode asks the server for its session through it); agentSessions → a stand-in for call-agent.mjs
+ *   faceSessions → a stand-in for call-face.mjs (the Kybernos face of the full agent: its address and its wake-up, asked of the same server)
  */
 export function createCall (deps = {}) {
   const env = deps.env ?? process.env
@@ -101,6 +103,7 @@ export function createCall (deps = {}) {
   const store = deps.store ?? null
   const faceUsable = deps.faceUsable ?? ((id) => providerById(id)?.available === true)
   const agentSessions = deps.agentSessions ?? createAgentSessions({ cloud: deps.cloud, store })
+  const faceSessions = deps.faceSessions ?? createFaceSessions({ cloud: deps.cloud, store })
   // The worker's one-run secret (worker-token.mjs): given to a worker at its start, valid until that run ends. `workerPid` is the run it belongs to.
   const workerToken = deps.workerToken ?? createWorkerToken()
   let workerPid = null
@@ -171,6 +174,11 @@ export function createCall (deps = {}) {
       callMode: settings === null ? 'stages' : settings.use.agent,
       agentSignedIn: agentSessions.signedIn(),
       defaultMode: settings === null ? 'voice' : settings.mode,
+      // The face of a « full agent » call: which one is chosen (`kybernos` = Kybernos's own, asked of the server), its quality (`smooth` or `high`, only ever from the settings) and how
+      // long the call waits for it before it goes on as voice only. The page asks `face-session` and `face-wake` only when it is the Kybernos face.
+      faceProvider: settings === null ? 'none' : settings.use.face,
+      faceQuality: settings === null ? 'smooth' : (configOf('kybernos', settings.providers.kybernos).quality === 'high' ? 'high' : 'smooth'),
+      faceWaitSeconds: settings === null ? 25 : settings.faceWaitSeconds,
       limits: settings === null ? null : { silenceMs: settings.silenceMinutes * 60000, maxMs: settings.maxMinutes * 60000 },
       secrets: (secrets === null ? 'absente' : 'posee'),
       url: (secrets === null ? null : String(secrets.LIVEKIT_URL)),
@@ -352,6 +360,8 @@ export function createCall (deps = {}) {
       else if ((asked.voice === null || asked.voice === undefined) && str(asked.roleId) === null && settings.defaultVoice !== null) wanted.voice = settings.defaultVoice
     }
     if (settings !== null && settings.use.face === 'none') wanted.mode = 'voice' // "No face" is a choice: a camera click still gets a voice call
+    // The Kybernos face belongs to the « full agent » call (the page draws it); the chain of stages has no such face, so unless the surface names a face of its own the call is a voice call.
+    if (settings !== null && settings.use.face === 'kybernos' && ['anam', 'liveavatar'].includes(str(asked.avatarProvider)) === false) wanted.mode = 'voice'
     const meta = callMetadata(wanted, { sessionBrain: feed !== null })
     // The face of THIS call, when the surface asks for one thing or the other. Asked for none, or low on budget: no face runs.
     // A provider that is not offered never starts, and no other one is billed in its place.
@@ -499,5 +509,5 @@ export function createCall (deps = {}) {
   // `workerAccepts(req)`: is this request the worker of the current run? `dropWorker()`: forget its secret (the plugin stops; the worker, which outlives it, is replaced at the next call).
   const workerAccepts = (req) => workerToken.accepts(req)
   const dropWorker = () => { workerToken.revoke(); workerPid = null }
-  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentSignedIn: agentSessions.signedIn, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
+  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
 }

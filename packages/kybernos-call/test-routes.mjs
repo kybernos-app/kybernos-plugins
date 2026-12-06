@@ -68,6 +68,8 @@ const fakeCall = {
   statusCalls: 0,
   status: async () => { fakeCall.statusCalls += 1; return { ok: true, secrets: 'posee' } },
   mint: async (b) => (b && b.fail ? { ok: false, error: 'LiveKit secrets missing' } : { ok: true, room: 'r', body: b }),
+  faceSession: async (b) => (b && b.code ? { ok: false, code: b.code, error: 'x' } : { ok: true, url: 'ws://127.0.0.1:1/ws', token: 'T'.repeat(12), body: b }),
+  faceWake: async () => ({ ok: true, state: 'requested' }),
   agentSession: async (b) => (b && b.code ? { ok: false, code: b.code, error: 'x' } : { ok: true, url: 'wss://api.cartesia.ai/agents/stream/a', token: 'T'.repeat(12), body: b }),
   agentStart: async (b) => ({ ok: true, started: true, body: b }),
   agentStop: async () => ({ ok: true, stopped: 1 }),
@@ -90,12 +92,12 @@ const fakeAdmin = {
 }
 mountCallRoutes(webServer, fakeCall, here, (fn, label) => { effects.push(label); return fn() }, feed, fakeAdmin)
 assert.deepEqual([...registered.keys()].sort(), Object.values(ROUTES).sort())
-assert.equal(effects.length, 15)
+assert.equal(effects.length, 17)
 for (const path of registered.keys()) assert.match(path, /^\/kybernos-call\//)
-ok('fifteen routes, all under /kybernos-call/, each registered through the plugin\'s effect')
+ok('seventeen routes, all under /kybernos-call/, each registered through the plugin\'s effect')
 const bare = new Map()
 mountCallRoutes({ register: (r) => { bare.set(r.path, r); return () => {} } }, fakeCall, here, (fn) => fn())
-assert.equal(bare.size, 6)
+assert.equal(bare.size, 8)
 assert.equal(bare.has(ROUTES.speech), false)
 for (const p of [ROUTES.settings, ROUTES.keys, ROUTES.test, ROUTES.clone]) assert.equal(bare.has(p), false)
 ok('without a session event source there is no speech route (a call keeps the worker\'s own voice model), and without the admin part no settings routes')
@@ -108,7 +110,7 @@ res = await run(ROUTES.status, makeReq('POST'))
 assert.equal(res.status, 405)
 ok('status: GET answers, other methods get 405, and it needs no origin (it holds no secret)')
 
-for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.utterance]) {
+for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.faceSession, ROUTES.faceWake, ROUTES.utterance]) {
   res = await run(path, makeReq('GET'))
   assert.equal(res.status, 405, path)
   res = await run(path, makeReq('POST', { body: {} }))
@@ -117,7 +119,7 @@ for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.utte
   res = await run(path, makeReq('POST', { origin: 'https://evil.example', body: {} }))
   assert.equal(res.status, 403, path)
 }
-ok('token, agent, agent-session, utterance: GET → 405, no or foreign origin → 403 (before anything is read or done)')
+ok('token, agent, agent-session, face-session, face-wake, utterance: GET → 405, no or foreign origin → 403 (before anything is read or done)')
 
 const same = { origin: 'http://127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }
 const pageOnlyOrigin = { origin: 'http://127.0.0.1:3080' }
@@ -132,6 +134,22 @@ assert.equal(json(res).code, 'not-signed-in')
 res = await run(ROUTES.agentSession, makeReq('POST', { ...same, body: { code: 'no-budget' } }))
 assert.equal(res.status, 503)
 ok('agent-session: the signed session is needed; the session is served, and a refusal keeps its code (401 signed out, 503 otherwise)')
+res = await run(ROUTES.faceSession, makeReq('POST', { origin: 'http://127.0.0.1:3080', body: { purpose: 'call' } }))
+assert.equal(res.status, 401, 'a forged Origin alone is not a login: the face is what a card that runs costs')
+res = await run(ROUTES.faceWake, makeReq('POST', { origin: 'http://127.0.0.1:3080', body: {} }))
+assert.equal(res.status, 401, 'nor can it wake a card')
+res = await run(ROUTES.faceSession, makeReq('POST', { ...same, body: { purpose: 'test' } }))
+assert.equal(res.status, 200)
+assert.equal(json(res).body.purpose, 'test')
+res = await run(ROUTES.faceSession, makeReq('POST', { ...same, body: { code: 'not-signed-in' } }))
+assert.equal(res.status, 401)
+res = await run(ROUTES.faceSession, makeReq('POST', { ...same, body: { code: 'no-budget' } }))
+assert.equal(res.status, 503)
+assert.equal(json(res).code, 'no-budget')
+res = await run(ROUTES.faceWake, makeReq('POST', { ...same, body: {} }))
+assert.equal(res.status, 200)
+assert.equal(json(res).state, 'requested')
+ok('face-session and face-wake: the signed session is needed; the face is served, a refusal keeps its code (401 signed out, 503 otherwise), the wake answers its state')
 res = await run(ROUTES.token, makeReq('POST', { ...same, body: { sessionId: 'session-aaaaaaaa' } }))
 assert.equal(res.status, 200)
 assert.equal(json(res).body.sessionId, 'session-aaaaaaaa')
@@ -333,21 +351,21 @@ try {
   const handlers = new Map()
   const reg3 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg3.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: (event, fn) => { handlers.set(event, fn); return () => {} } })
-  assert.equal(reg3.size, 15)
+  assert.equal(reg3.size, 17)
   assert.equal(typeof handlers.get('session/event'), 'function')
   // a broken event source must not stop it
   const reg4 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg4.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: () => { throw new Error('no events here') } })
-  assert.equal(reg4.size, 14)
+  assert.equal(reg4.size, 16)
   // a broken context must not throw
   apply(undefined)
   apply({ get: () => { throw new Error('boom') } })
   console.log = origLog
-  assert.equal(reg1.size, 14)
+  assert.equal(reg1.size, 16)
   assert.equal(reg1.has(ROUTES.speech), false)
   assert.equal(reg1.has(ROUTES.settings), true)
   assert.deepEqual(injected, ['webServer'])
-  assert.equal(reg2.size, 14)
+  assert.equal(reg2.size, 16)
   ok('apply mounts its routes (nine without a session event source) when the web server is there, or as soon as it is injected')
   ok('with the session event source apply also mounts the speech route and listens to session/event; if listening fails it still mounts the rest')
   ok('apply never throws, even with a missing or broken context (a bundle must never stop DSH from starting)')

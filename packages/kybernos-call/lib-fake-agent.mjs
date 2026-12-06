@@ -8,18 +8,18 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 
-const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+export const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
-/** A text frame, unmasked (server to client). */
-const frame = (text) => {
-  const body = Buffer.from(text, 'utf8')
-  const head = body.length < 126 ? Buffer.from([0x81, body.length]) : (body.length < 65536 ? Buffer.from([0x81, 126, body.length >> 8, body.length & 255]) : Buffer.concat([Buffer.from([0x81, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(body.length)); return b })()]))
+/** A text frame (or, with `first = 0x82`, a binary one), unmasked (server to client). */
+export const frame = (data, first = 0x81) => {
+  const body = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8')
+  const head = body.length < 126 ? Buffer.from([first, body.length]) : (body.length < 65536 ? Buffer.from([first, 126, body.length >> 8, body.length & 255]) : Buffer.concat([Buffer.from([first, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(body.length)); return b })()]))
   return Buffer.concat([head, body])
 }
-const closeFrame = (code) => Buffer.from([0x88, 2, code >> 8, code & 255])
+export const closeFrame = (code) => Buffer.from([0x88, 2, code >> 8, code & 255])
 
 /** Reads the frames of a client (always masked) out of a growing buffer. Returns [{ op, payload }], and what is left. */
-const readFrames = (buf) => {
+export const readFrames = (buf) => {
   const out = []
   let at = 0
   while (buf.length - at >= 2) {
@@ -39,7 +39,7 @@ const readFrames = (buf) => {
   return { frames: out, rest: buf.subarray(at) }
 }
 
-const listen = (server, port = 0) => new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server.address().port)))
+export const listen = (server, port = 0) => new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server.address().port)))
 
 /** 16 kHz, 16-bit mono sine tone, `ms` long, as base64 (what the agent's `media_output` carries). */
 export const tone = (ms = 200, hz = 440) => {
@@ -102,7 +102,7 @@ export async function startFakeAgent (options = {}) {
 
 /**
  * The Kybernos server's session route. options: `port`, `bearer` (the account token it expects), `agentUrl` + `agentToken` (what it hands out; the fake agent's),
- * `status` (answer that status with `{ error: options.error }` instead), `extra` (fields added to the session answer).
+ * `status` (answer that status with `{ error: options.error }` instead), `extra` (fields added to the session answer), `faceUrl` / `faceToken` / `faceStatus` / `faceError` (the face's two routes, below).
  */
 export async function startFakeSessionServer (options = {}) {
   const seen = { requests: [] }
@@ -114,6 +114,14 @@ export async function startFakeSessionServer (options = {}) {
       try { body = raw === '' ? null : JSON.parse(raw) } catch (e) { body = null }
       seen.requests.push({ method: req.method, url: req.url, auth: req.headers.authorization ?? null, body })
       const send = (status, payload) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(payload)) }
+      // The Kybernos face of the full agent call (docs/dev/call-agent-contract.md): `faceUrl` + `faceToken` (what it hands out; the fake face's), `faceStatus` (+ `faceError`) to refuse. Read at each request, so a test may change them.
+      if (req.method === 'POST' && (req.url === '/v1/calls/face-sessions' || req.url === '/v1/calls/face-wake')) {
+        if (options.bearer !== undefined && req.headers.authorization !== 'Bearer ' + options.bearer) return send(401, { error: 'unauthenticated' })
+        if (options.faceStatus !== undefined) return send(options.faceStatus, { error: options.faceError ?? 'refused' })
+        if (req.url === '/v1/calls/face-wake') return send(202, { state: 'starting' })
+        if (options.faceUrl === undefined) return send(503, { error: 'not_configured' })
+        return send(201, { url: options.faceUrl, token: options.faceToken, quality: body !== null && body.quality === 'high' ? 'high' : 'smooth', max_seconds: 300, expires_in: 600 })
+      }
       if (req.method !== 'POST' || req.url !== '/v1/calls/agent-sessions') return send(404, { error: 'not_found' })
       if (options.bearer !== undefined && req.headers.authorization !== 'Bearer ' + options.bearer) return send(401, { error: 'unauthenticated' })
       if (options.status !== undefined) return send(options.status, Object.assign({ error: options.error ?? 'refused' }, options.retryAfter === undefined ? {} : { retry_after: options.retryAfter }))

@@ -6,8 +6,9 @@
 // the session as a real turn (see call-host.mjs). The browser never sees a secret: it receives a
 // room-join token only.
 //
-// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice, face })` (`face`: 'none', 'anam' or
-// 'liveavatar', a member's own choice; absent = Settings › Calls), called by any
+// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice, face, portrait, purpose })` (`face`: 'none', 'anam',
+// 'liveavatar' or 'kybernos', a member's own choice; absent = Settings › Calls. `portrait`: the picture (an address or a data: URL) the Kybernos face is drawn from, the
+// Identity's of the spokesperson. `purpose: 'test'`: the « Call me to test » button), and `window.__KB_CALL__.wakeFace()` (wakes the Kybernos face's card ahead of a call), called by any
 // surface that wants a call (today: the Call / Video buttons of a team member in @local/kybernos).
 // Without this bundle the seam does not exist and those buttons stay hidden.
 //
@@ -513,8 +514,210 @@ window.__ModuleLoader__.load({
         return { note: (r !== null && r !== undefined && typeof r.error === 'string' && r.error !== '') ? r.error : kt('pas de session d’appel', 'no call session'), retry: code === 'server-error' || code === 'bad-session' }
       }
 
+      // ── the Kybernos face of the "full agent" call ──
+      // A websocket to Kybernos's face service (FlashHead on a rented card; its address and a short token come from the host, which got them from the server). The page sends it the
+      // portrait once and the agent's voice as it comes; the service answers with chunks of the SAME voice and the picture that goes with it, and the voice is played from those chunks,
+      // so the mouth and the sound cannot drift apart (it is the service that decides when each chunk plays). Chunk = u32 LE length of a JSON header, the header
+      // { frames, audio, sizes[], keys[], codec: 'h264' | 'jpeg', ms, voiced, k }, `audio` bytes of 16 kHz PCM16, then the pictures (H.264 packets, or JPEG files).
+      const FACE_SIZE = 512
+      const FACE_FPS = 25
+      const FACE_MAX_FRAMES = 250 // a hidden tab stops drawing: what piles up beyond ten seconds is dropped
+      const FACE_LATE_MS = 240000 // a face that was not ready in time is still waited for this long (the card is already starting and billed): then the call stays voice only
+      const FACE_WAIT_S = 25
+      /** A picture (an address or a data: URL) cut to its centre square, 512 x 512, as the base64 of a PNG (no prefix). Throws when it cannot be read. */
+      const portraitBase64 = async (src) => {
+        const Img = window.Image
+        if (typeof src !== 'string' || src === '' || typeof Img !== 'function') throw new Error('no portrait')
+        const im = new Img()
+        if (/^https?:/i.test(src)) im.crossOrigin = 'anonymous'
+        im.src = src
+        await im.decode()
+        const w = im.naturalWidth
+        const ht = im.naturalHeight
+        if (!(w > 0 && ht > 0)) throw new Error('empty portrait')
+        const side = Math.min(w, ht)
+        const cv = document.createElement('canvas')
+        cv.width = FACE_SIZE
+        cv.height = FACE_SIZE
+        cv.getContext('2d').drawImage(im, (w - side) / 2, (ht - side) / 2, side, side, 0, 0, FACE_SIZE, FACE_SIZE)
+        const url = cv.toDataURL('image/png')
+        const at = url.indexOf(',')
+        if (at < 0) throw new Error('unreadable portrait')
+        return url.slice(at + 1)
+      }
+      /** H.264 when the browser can decode it (WebCodecs), else JPEG pictures. */
+      const faceCodec = async () => {
+        try {
+          const D = window.VideoDecoder
+          if (typeof D !== 'function' || typeof window.EncodedVideoChunk !== 'function') return 'jpeg'
+          if (typeof D.isConfigSupported === 'function') { const r = await D.isConfigSupported({ codec: 'avc1.42E01F' }); if (r === null || r === undefined || r.supported !== true) return 'jpeg' }
+          return 'h264'
+        } catch (e) { return 'jpeg' }
+      }
+      /**
+       * d: { Sock, win, doc, url, token, image (base64 PNG), codec, audio: { now(), queuedUntil(), schedule(pcm, at, voiced) }, onState(name, info) }
+       * onState: 'ready' | 'busy' | 'down' (never became ready) | 'lost' (was ready, then went away). Never throws.
+       */
+      const createKybernosFace = (d) => {
+        let ws = null
+        let closed = false
+        let state = 'connecting'
+        let decoder = null
+        let frames = []
+        let dropVoiced = false
+        let timer = null
+        let lastMs = 0
+        const win = d.win
+        const mk = (tag, style) => { const e = d.doc.createElement(tag); try { if (e.style !== undefined && style !== undefined) Object.assign(e.style, style) } catch (x) { /* a node without style */ } return e }
+        const element = mk('div', { position: 'relative', width: '100%', height: '100%', background: '#16161A' })
+        const canvas = mk('canvas', { width: '100%', height: '100%', objectFit: 'contain', display: 'block' })
+        canvas.width = FACE_SIZE
+        canvas.height = FACE_SIZE
+        const veil = mk('div', { position: 'absolute', top: '0', left: '0', right: '0', bottom: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '16px', boxSizing: 'border-box', fontSize: '13px', lineHeight: '1.45', color: '#FFFFFF', opacity: '0.85' })
+        veil.setAttribute('role', 'status')
+        veil.setAttribute('data-kb', 'kybernos-call-face-veil')
+        canvas.setAttribute('data-kb', 'kybernos-call-face')
+        try { element.appendChild(canvas); element.appendChild(veil) } catch (e) { /* a fake DOM */ }
+        const overlay = (text) => { try { veil.textContent = text; veil.hidden = text === '' ; if (veil.style !== undefined) veil.style.display = text === '' ? 'none' : 'flex' } catch (e) { /* gone */ } }
+        const closePicture = (f) => { try { if (f !== undefined && f !== null && f.bmp !== undefined && typeof f.bmp.close === 'function') f.bmp.close() } catch (e) { /* closed */ } }
+        const dropFrames = () => { const old = frames; frames = []; old.forEach(closePicture) }
+        const say = (name, info) => { try { d.onState(name, info) } catch (e) { /* the call goes on */ } }
+        const tick = () => {
+          if (closed) return
+          try {
+            const now = d.audio.now()
+            let cur = null
+            while (frames.length > 0 && frames[0].t <= now) { if (cur !== null) closePicture(cur); cur = frames.shift() }
+            if (cur !== null) { try { canvas.getContext('2d').drawImage(cur.bmp, 0, 0, FACE_SIZE, FACE_SIZE) } catch (e) { /* a picture that does not draw is skipped */ } closePicture(cur) }
+            while (frames.length > FACE_MAX_FRAMES) closePicture(frames.shift())
+          } catch (e) { /* the next tick draws */ }
+          timer = typeof win.requestAnimationFrame === 'function' ? win.requestAnimationFrame(tick) : setTimeout(tick, 40)
+        }
+        const stopTicks = () => { try { if (typeof win.cancelAnimationFrame === 'function' && typeof timer === 'number') win.cancelAnimationFrame(timer); clearTimeout(timer) } catch (e) { /* gone */ } timer = null }
+        const makeDecoder = () => {
+          if (d.codec !== 'h264') return null
+          const dec = new win.VideoDecoder({
+            output: (vf) => { if (closed || vf.timestamp < 0) closePicture({ bmp: vf }); else frames.push({ t: vf.timestamp / 1e6, bmp: vf }) },
+            error: () => { if (!closed) lose('decode') }
+          })
+          dec.configure({ codec: 'avc1.42E01F', optimizeForLatency: true })
+          return dec
+        }
+        const lose = (why) => {
+          if (closed) return
+          const was = state
+          shut()
+          say(was === 'ready' ? 'lost' : 'down', { why: why })
+        }
+        const shut = () => {
+          closed = true
+          stopTicks()
+          try { if (decoder !== null && decoder.state !== 'closed') decoder.close() } catch (e) { /* closed */ }
+          decoder = null
+          dropFrames()
+          try { if (ws !== null && (ws.readyState === 0 || ws.readyState === 1)) ws.close(1000, 'call ended') } catch (e) { /* closed */ }
+        }
+        const onChunk = (buf) => {
+          if (typeof buf === 'string' || buf === null || buf === undefined || typeof buf.byteLength !== 'number' || buf.byteLength < 4) return
+          const dv = new DataView(buf)
+          const hl = dv.getUint32(0, true)
+          if (hl <= 0 || hl > 65536 || 4 + hl > buf.byteLength) return
+          const h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)))
+          const sizes = Array.isArray(h.sizes) ? h.sizes.filter((n) => Number.isInteger(n) && n >= 0) : []
+          const audioBytes = Number.isInteger(h.audio) && h.audio >= 0 ? h.audio - (h.audio % 2) : 0
+          const total = 4 + hl + audioBytes + sizes.reduce((a, b) => a + b, 0)
+          if (total > buf.byteLength || sizes.length !== (Array.isArray(h.sizes) ? h.sizes.length : 0)) return
+          let off = 4 + hl
+          const pcm = new Int16Array(buf.slice(off, off + audioBytes))
+          off += audioBytes
+          lastMs = typeof h.ms === 'number' ? h.ms : lastMs
+          const now = d.audio.now()
+          const queued = d.audio.queuedUntil()
+          // While the agent is quiet a chunk that would only lengthen the queue is dropped (its pictures are still decoded: H.264 pictures depend on each other).
+          // After a barge-in, what the service had already made of the old speech is dropped too, until the agent speaks again.
+          const drop = (h.voiced !== true && queued - now > 1.0) || (h.voiced === true && dropVoiced)
+          const at = drop ? -1 : Math.max(queued, now + 0.2)
+          if (h.codec === 'h264' && decoder !== null) {
+            sizes.forEach((n, i) => {
+              decoder.decode(new win.EncodedVideoChunk({ type: h.keys && h.keys[i] ? 'key' : 'delta', timestamp: drop ? -1 - i : Math.round((at + i / FACE_FPS) * 1e6), data: new Uint8Array(buf, off, n) }))
+              off += n
+            })
+          } else if (!drop && typeof win.createImageBitmap === 'function') {
+            const made = []
+            for (const n of sizes) { made.push(win.createImageBitmap(new win.Blob([new Uint8Array(buf, off, n)], { type: 'image/jpeg' }))); off += n }
+            Promise.all(made).then((bmps) => { if (closed) { bmps.forEach((b) => closePicture({ bmp: b })); return } bmps.forEach((bmp, i) => frames.push({ t: at + i / FACE_FPS, bmp: bmp })); frames.sort((a, b) => a.t - b.t) }).catch(() => { /* a picture that does not decode is skipped */ })
+          }
+          if (!drop && pcm.length > 0) d.audio.schedule(pcm, at, h.voiced === true)
+        }
+        const start = () => {
+          try {
+            decoder = makeDecoder()
+            ws = new d.Sock(d.url + '?token=' + encodeURIComponent(d.token))
+            ws.binaryType = 'arraybuffer'
+            ws.onopen = () => {
+              try { ws.send(JSON.stringify({ type: 'start', image: d.image, crop: true, codec: decoder !== null ? 'h264' : 'jpeg' })) } catch (e) { lose('send') }
+            }
+            ws.onmessage = (ev) => {
+              if (closed) return
+              try {
+                if (typeof ev.data !== 'string') { onChunk(ev.data); return }
+                const m = JSON.parse(ev.data)
+                if (m === null || typeof m !== 'object') return
+                if (m.type === 'busy') { shut(); state = 'busy'; say('busy', {}); return }
+                if (m.type === 'ready') {
+                  if (state === 'ready') return
+                  state = 'ready'
+                  overlay('')
+                  tick()
+                  say('ready', { model: typeof m.model === 'string' ? m.model : '', chunkMs: typeof m.chunk_ms === 'number' ? m.chunk_ms : 0, codec: typeof m.codec === 'string' ? m.codec : d.codec })
+                  return
+                }
+                if (m.type === 'error') lose('server')
+              } catch (e) { /* a broken message is skipped */ }
+            }
+            ws.onerror = () => { /* the close that follows says it */ }
+            ws.onclose = (ev) => { if (!closed) lose(ev && ev.code !== undefined ? 'closed ' + String(ev.code) : 'closed') }
+          } catch (e) { lose('start') }
+        }
+        return {
+          element: element,
+          start: start,
+          overlay: overlay,
+          isReady: () => state === 'ready' && !closed && ws !== null && ws.readyState === 1,
+          /** The agent's voice (a Uint8Array of PCM16 16 kHz): handed to the service, which gives it back with the picture. False when it could not be handed. */
+          feed: (bytes) => {
+            if (state !== 'ready' || closed || ws === null || ws.readyState !== 1) return false
+            try { dropVoiced = false; ws.send(bytes); return true } catch (e) { return false }
+          },
+          /** The person spoke over the agent: the service forgets what it had queued; what it already made is not played. */
+          clear: () => {
+            dropVoiced = true
+            dropFrames()
+            try { if (ws !== null && ws.readyState === 1) ws.send(JSON.stringify({ type: 'clear' })) } catch (e) { /* closed */ }
+          },
+          close: () => { if (!closed) { shut(); state = 'closed' } },
+          lastMs: () => lastMs
+        }
+      }
+      // Why the face could not be had, in the person's language. None of them stops the call: it goes on as voice only.
+      const faceRefusal = (r) => {
+        const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
+        if (code === 'no-budget') return kt('Le budget d’appels de ton compte est épuisé : appel en voix seule.', 'The call budget of your account is used up: voice only call.')
+        if (code === 'not-in-plan') return kt('Ton offre ne comprend pas le visage : appel en voix seule.', 'Your plan does not include the face: voice only call.')
+        if (code === 'too-many') return kt('Trop de visages aujourd’hui : appel en voix seule.', 'Too many faces today: voice only call.')
+        if (code === 'server-too-old') return kt('Ce serveur Kybernos ne propose pas encore le visage : appel en voix seule.', 'This Kybernos server does not offer the face yet: voice only call.')
+        if (code === 'not-configured') return kt('Le visage n’est pas encore réglé sur le serveur Kybernos : appel en voix seule.', 'The face is not set up on the Kybernos server yet: voice only call.')
+        if (code === 'server-unreachable') return kt('Le serveur du visage ne répond pas : appel en voix seule.', 'The face server is not answering: voice only call.')
+        return kt('Le visage n’est pas disponible pour l’instant : appel en voix seule.', 'The face is not available right now: voice only call.')
+      }
+
       const openAgent = async (o, status, stream) => {
         const video = o.mode === 'video' || (o.mode !== 'voice' && status.defaultMode === 'video')
+        // Kybernos's own face: chosen by the surface (`o.face === 'kybernos'`) or, failing that, by Settings › Calls › Face. Only on a video call.
+        const faceChoice = typeof o.face === 'string' && o.face !== '' ? o.face : (typeof status.faceProvider === 'string' ? status.faceProvider : 'none')
+        const kybernosFace = video && faceChoice === 'kybernos'
+        // The card of the face takes minutes to start cold: it is woken now, at the click (the microphone was just granted), while the session is asked for. The host sends at most one wake a minute.
+        if (kybernosFace) { try { post('/face-wake', {}).catch(() => {}) } catch (e) { /* the face is optional */ } }
         patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
         const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call' })
         if (got === null || got.ok !== true) {
@@ -524,6 +727,9 @@ window.__ModuleLoader__.load({
           patch(Object.assign({ phase: 'error' }, why))
           return
         }
+        // Kybernos's face: its address and token are asked now, in the background, so the face can start at once (the call is voice only until it is ready).
+        let faceInfo = null
+        if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call' }) } catch (e) { faceInfo = null } }
         const Ctx = window.AudioContext || window.webkitAudioContext
         const Sock = window.WebSocket
         if (typeof Ctx !== 'function' || typeof Sock !== 'function') {
@@ -541,7 +747,24 @@ window.__ModuleLoader__.load({
         let acked = false
         let ended = false
         let faceRun = null // { onAudio, onClear, close } once the face stage is ready
+        let kface = null // Kybernos's own face (createKybernosFace), from the moment it is asked for; it takes over the voice only once it is ready
+        let voiceEnd = 0 // when the agent's voice (not the silence a face adds) stops playing
         let meter = null
+        // Plays 16 kHz PCM from `at` (AudioContext time), queued behind what is already playing. `voiced`: it is speech (the silence a face adds does not make the agent « speaking »).
+        const playPcm = (pcm, at, voiced) => {
+          const buf = ctx.createBuffer(1, pcm.length, 16000)
+          const ch = buf.getChannelData(0)
+          for (let i = 0; i < pcm.length; i += 1) ch[i] = pcm[i] / 32768
+          const node = ctx.createBufferSource()
+          node.buffer = buf
+          node.connect(ctx.destination)
+          node.start(at)
+          nextAt = at + buf.duration
+          if (voiced) voiceEnd = nextAt
+          playing.add(node)
+          node.onended = () => { playing.delete(node) }
+          return at
+        }
         const teardown = async () => {
           ended = true
           for (const t of timers) { try { clearInterval(t); clearTimeout(t) } catch (e) { /* gone */ } }
@@ -549,6 +772,8 @@ window.__ModuleLoader__.load({
           playing.forEach((src) => { try { src.stop() } catch (e) { /* done */ } })
           playing.clear()
           if (faceRun !== null) { try { await faceRun.close() } catch (e) { /* the face is gone */ } faceRun = null }
+          // The face's socket is closed at every end of a call (hang-up, error, cap): its card then goes off by itself after its idle delay.
+          if (kface !== null) { try { kface.close() } catch (e) { /* the face is gone */ } kface = null }
           if (meter !== null) { try { meter.cleanup() } catch (e) { /* closed */ } meter = null }
           stopStream(stream)
           try { if (ctx !== null) await ctx.close() } catch (e) { /* closed */ }
@@ -589,6 +814,7 @@ window.__ModuleLoader__.load({
           } catch (e) { /* no meter: the call goes on */ }
           const url = got.url + '?cartesia_version=' + encodeURIComponent(got.version || '2026-08-14') + '&access_token=' + encodeURIComponent(got.token)
           ws = new Sock(url)
+          beginKybernosFace()
           live = {
             agentCall: true, meter: null, room: { disconnect: teardown, localParticipant: { setMicrophoneEnabled: (on) => { try { stream.getAudioTracks().forEach((t) => { t.enabled = on === true }) } catch (e) { /* no tracks */ } return Promise.resolve() } } },
             mic: { stop: async () => {} }
@@ -598,7 +824,7 @@ window.__ModuleLoader__.load({
           timers.push(setInterval(() => {
             try {
               const now = ctx.currentTime
-              const is = nextAt > now + 0.02
+              const is = voiceEnd > now + 0.02
               if (is !== speaking) { speaking = is; patch({ agentState: is ? 'speaking' : 'listening' }) }
             } catch (e) { /* closed */ }
           }, 150))
@@ -635,24 +861,19 @@ window.__ModuleLoader__.load({
                 const bytes = b64decode(m.media.payload)
                 const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2))
                 if (pcm.length === 0) return
-                const buf = ctx.createBuffer(1, pcm.length, 16000)
-                const ch = buf.getChannelData(0)
-                for (let i = 0; i < pcm.length; i += 1) ch[i] = pcm[i] / 32768
-                const node = ctx.createBufferSource()
-                node.buffer = buf
-                node.connect(ctx.destination)
-                const at = Math.max(nextAt, ctx.currentTime + 0.05)
-                node.start(at)
-                nextAt = at + buf.duration
-                playing.add(node)
-                node.onended = () => { playing.delete(node) }
-                if (faceRun !== null) { try { faceRun.onAudio(pcm, { at: at, seconds: buf.duration }) } catch (e) { /* a face that fails does not stop the voice */ } }
+                // Once Kybernos's face is ready the voice goes THROUGH it (it gives the sound back with the picture, so the mouth and the voice cannot drift apart);
+                // before that, and if the face goes away, the call is heard directly.
+                if (kface !== null && kface.isReady() && kface.feed(bytes)) return
+                const at = playPcm(pcm, Math.max(nextAt, ctx.currentTime + 0.05), true)
+                if (faceRun !== null) { try { faceRun.onAudio(pcm, { at: at, seconds: pcm.length / 16000 }) } catch (e) { /* a face that fails does not stop the voice */ } }
               } catch (e) { /* a broken chunk is skipped */ }
             } else if (m.event === 'clear') {
               // The person spoke over the agent: what was queued is dropped (and the face is told).
               playing.forEach((n) => { try { n.stop() } catch (e) { /* done */ } })
               playing.clear()
               nextAt = 0
+              voiceEnd = 0
+              if (kface !== null) { try { kface.clear() } catch (e) { /* the face is gone */ } }
               if (faceRun !== null) { try { faceRun.onClear() } catch (e) { /* the face is gone */ } }
             } else if (m.event === 'error' || m.type === 'error') {
               fail(kt('l’agent a signalé une erreur', 'the agent reported an error') + (typeof m.message === 'string' && m.message !== '' ? ' — ' + m.message.slice(0, 120) : ''), { retry: true })
@@ -668,9 +889,69 @@ window.__ModuleLoader__.load({
           await fail(kt('impossible de démarrer l’appel — ', 'could not start the call — ') + messageOf(e), { retry: true })
           return
         }
+        // Kybernos's own face, started in the background as soon as the agent's socket is being opened. States the person sees: « the face is starting… » (on the picture area, with the
+        // seconds, and under it), then the face; after the wait of Settings (25 s by default) « voice only for now, the face will show when ready »; a busy, refused or lost face is
+        // a sentence and the call goes on as voice only. A face that comes after the wait still joins, up to FACE_LATE_MS (its card is already starting, and billed).
+        function beginKybernosFace () {
+          if (faceInfo === null || ended) return
+          const waitMs = Math.max(5, Math.min(240, Number.isInteger(status.faceWaitSeconds) ? status.faceWaitSeconds : FACE_WAIT_S)) * 1000
+          const startedAt = Date.now()
+          const starting = kt('Le visage démarre…', 'The face is starting…')
+          let face = null
+          let ready = false
+          let over = false
+          let quality = null
+          const note = (text, mode) => { if (!ended) patch(Object.assign({ faceNote: text }, mode === undefined ? {} : { mode: mode })) }
+          const voiceOnly = (text) => {
+            over = true
+            note(text, 'voice')
+            const old = kface
+            kface = null
+            if (old !== null) { try { old.close() } catch (e) { /* gone */ } }
+          }
+          patch({ mode: 'video', faceNote: starting + ' ' + kt('(la voix marche déjà)', '(the voice already works)') })
+          timers.push(setInterval(() => { try { if (face !== null && !ready && !over) face.overlay(starting + ' ' + String(Math.round((Date.now() - startedAt) / 1000)) + ' s') } catch (e) { /* gone */ } }, 1000))
+          timers.push(setTimeout(() => {
+            if (ready || over || ended) return
+            note(kt('Le visage n’est pas encore prêt : l’appel continue en voix seule. Il s’affichera dès qu’il sera prêt.', 'The face is not ready yet: the call goes on as voice only. It will show as soon as it is ready.'), 'voice')
+          }, waitMs))
+          timers.push(setTimeout(() => {
+            if (ready || over || ended) return
+            voiceOnly(kt('Le visage n’a pas démarré à temps : l’appel reste en voix seule.', 'The face did not start in time: the call stays voice only.'))
+          }, Math.max(FACE_LATE_MS, waitMs + 30000)))
+          const onState = (name, info) => {
+            if (ended || over) return
+            if (name === 'ready') {
+              ready = true
+              const lower = quality !== null && quality.asked === 'high' && quality.served !== 'high'
+              note(lower ? kt('La haute qualité n’est pas disponible pour l’instant : visage Fluide.', 'High quality is not available right now: Smooth face.') : '', 'video')
+            } else if (name === 'busy') voiceOnly(kt('Le visage est occupé : une autre conversation l’utilise. Appel en voix seule.', 'The face is busy: another conversation is using it. Voice only call.'))
+            else if (name === 'lost') voiceOnly(kt('Le visage s’est arrêté : l’appel continue en voix seule.', 'The face stopped: the call goes on as voice only.'))
+            else voiceOnly(kt('Le visage n’a pas pu démarrer : appel en voix seule.', 'The face could not start: voice only call.'))
+          }
+          ;(async () => {
+            const both = await Promise.all([faceInfo, portraitBase64(o.portrait).catch(() => null)])
+            const sess = both[0]
+            const image = both[1]
+            if (ended || over) return
+            if (sess === null || sess === undefined || sess.ok !== true) { voiceOnly(faceRefusal(sess)); return }
+            if (image === null) { voiceOnly(kt('Pas de portrait pour ce visage : appel en voix seule.', 'No portrait for this face: voice only call.')); return }
+            const codec = await faceCodec()
+            if (ended || over) return
+            quality = { asked: sess.asked, served: sess.quality }
+            face = createKybernosFace({
+              Sock: Sock, win: window, doc: document, url: sess.url, token: sess.token, image: image, codec: codec, onState: onState,
+              audio: { now: () => ctx.currentTime, queuedUntil: () => nextAt, schedule: (pcm, at, voiced) => playPcm(pcm, at, voiced) }
+            })
+            kface = face
+            try { if (audioHost !== null && typeof audioHost.appendChild === 'function') audioHost.appendChild(face.element) } catch (e) { /* no place for it */ }
+            face.overlay(starting)
+            face.start()
+          })().catch(() => { if (!ended && !over) voiceOnly(kt('Le visage n’a pas pu démarrer : appel en voix seule.', 'The face could not start: voice only call.')) })
+        }
         // The face, when a stage is registered: started once the agent answered, in the background; until it is ready the call is voice only.
         function startFace () {
-          if (!video) return
+          if (!video || kybernosFace) return
           const stage = faceStages.values().next().value
           if (stage === undefined) { patch({ mode: 'voice', note: kt('Le visage n’est pas encore disponible : appel en voix seule.', 'The face is not available yet: voice only call.') }); return }
           patch({ note: kt('le visage démarre… (la voix marche déjà)', 'the face is starting… (the voice already works)') })
@@ -768,6 +1049,7 @@ window.__ModuleLoader__.load({
             h('button', { key: 'hang', type: 'button', 'data-act': 'hangup', 'aria-label': s.phase === 'error' ? kt('Fermer', 'Close') : kt('Raccrocher', 'Hang up'), onClick: () => hangUp(), style: css.hangUp }, s.phase === 'error' ? kt('Fermer', 'Close') : kt('Raccrocher', 'Hang up'))
           ]),
           note !== '' ? h('span', { key: 'note', style: css.note }, note) : null,
+          typeof s.faceNote === 'string' && s.faceNote !== '' ? h('span', { key: 'facenote', style: css.note, 'data-kb': 'kybernos-call-face-note' }, s.faceNote) : null,
           s.retry === true ? h('button', { key: 'retry', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'retry', style: { alignSelf: 'flex-start' }, onClick: () => open(lastOpen) }, kt('Réessayer', 'Try again')) : null,
           s.fix === true ? h('button', { key: 'fix', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'open-settings', style: { alignSelf: 'flex-start' }, onClick: () => { setState(null); openCallSettings({ tab: 'overview' }) } }, kt('Ouvrir Réglages › Appels', 'Open Settings › Calls')) : null,
           // Once the call is live: what the microphone hears (left), and what the assistant is doing (right).
@@ -1361,6 +1643,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               h('span', { key: 'b', className: 'kbcl-sub' }, kt('min sans parole, ou', 'min of silence, or')),
               h('input', { key: 'n2', type: 'number', min: 5, max: 240, 'data-field': 'maxMinutes', className: 'kbcl-in kbcl-num', defaultValue: s.maxMinutes, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.maxMinutes) c.save({ maxMinutes: v }) } }),
               h('span', { key: 'c', className: 'kbcl-sub' }, kt('min au maximum', 'min at the most'))
+            ]),
+            // Full agent call with the Kybernos face: how long the call waits for the face (a cold card takes minutes) before it goes on as voice only; the face still joins if it comes later.
+            h('div', { key: 'fw', className: 'kbcl-row' }, [
+              h('span', { key: 'a', className: 'kbcl-lab' }, kt('Attendre le visage Kybernos', 'Wait for the Kybernos face')),
+              h('input', { key: 'n3', type: 'number', min: 5, max: 240, 'data-field': 'faceWaitSeconds', className: 'kbcl-in kbcl-num', defaultValue: s.faceWaitSeconds, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.faceWaitSeconds) c.save({ faceWaitSeconds: v }) } }),
+              h('span', { key: 'b', className: 'kbcl-sub' }, kt('s avant de continuer en voix seule', 's before going on as voice only'))
             ])
           ])
         ]
@@ -1419,7 +1707,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           'mic:no-answer': kt('Pas de réponse du navigateur : autorise le micro.', 'No answer from the browser: allow the microphone.'), 'mic:blocked': kt('Le navigateur bloque le micro.', 'The browser blocks the microphone.') + detail, 'mic:no-api': kt('Ce navigateur n’a pas accès au micro.', 'This browser has no microphone access.'),
           'listen:ok': kt('La clé fonctionne.', 'The key works.'), 'listen:no-key': kt('Aucune clé enregistrée.', 'No key saved.'), 'listen:refused': kt('La clé est refusée : colle-la de nouveau.', 'The key is refused: paste it again.'), 'listen:failed': detail, 'listen:no-model': kt('Aucun modèle d’écoute choisi.', 'No listening model chosen.'), 'listen:no-address': kt('L’adresse de ce fournisseur est inconnue.', 'The address of this provider is unknown.'), 'listen:unknown-model': kt('Ce modèle n’est plus dans tes Modèles.', 'This model is no longer in your Models.'), 'listen:not-wired': kt('Ce fournisseur n’est pas encore branché.', 'This provider is not wired yet.'),
           'speak:ok': kt('La voix répond en ', 'The voice answers in ') + (r.ms / 1000).toFixed(1) + ' s.', 'speak:fell-back': kt('Cette voix n’a pas pu parler, une autre a pris le relais.', 'That voice could not speak, another took over.') + detail, 'speak:failed': detail,
-          'face:ok': kt('Le compte répond', 'The account answers') + (r.detail ? ' · ' + r.detail + kt(' crédits', ' credits') : '') + '.', 'face:voice-only': kt('Pas de visage choisi : appels à la voix seule.', 'No face chosen: calls are voice only.'), 'face:no-key': kt('Pas de clé : l’appel se fera à la voix seule.', 'No key: the call will be voice only.'), 'face:refused': kt('La clé est refusée : colle-la de nouveau.', 'The key is refused: paste it again.'), 'face:failed': detail,
+          'face:ok': kt('Le compte répond', 'The account answers') + (r.detail ? ' · ' + r.detail + kt(' crédits', ' credits') : '') + '.', 'face:voice-only': kt('Pas de visage choisi : appels à la voix seule.', 'No face chosen: calls are voice only.'), 'face:server-face': kt('Le visage Kybernos est celui du serveur : rien à vérifier ici, il se réveille au moment d’un appel en mode agent complet.', 'The Kybernos face is the server’s: nothing to check here, it wakes up at a call in full agent mode.'), 'face:no-key': kt('Pas de clé : l’appel se fera à la voix seule.', 'No key: the call will be voice only.'), 'face:refused': kt('La clé est refusée : colle-la de nouveau.', 'The key is refused: paste it again.'), 'face:failed': detail,
           'line:ok': kt('La connexion est bonne.', 'The connection is good.'), 'line:no-key': kt('Adresse, clé ou secret manquants.', 'Address, key or secret missing.'), 'line:refused': kt('La clé ou le secret sont refusés.', 'The key or the secret is refused.'), 'line:failed': detail,
           'engine:installed': kt('Installé sur cet ordinateur.', 'Installed on this computer.'), 'engine:running': kt('Installé et démarré.', 'Installed and running.'), 'engine:not-installed': kt('Le moteur d’appel n’est pas installé sur cet ordinateur.', 'The call engine is not installed on this computer.'), 'engine:broken': kt('Le moteur d’appel est abîmé.', 'The call engine is damaged.') + detail
         }
@@ -1519,7 +1807,18 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       // `openSettings`: Settings › Calls, for a surface that offers a call and has to say where it is set up.
       // `registerFaceStage({ id, start({ sampleRate, container, language, name }) → Promise<{ onAudio(pcm16, { at, seconds }), onClear(), close(), element? }> })`: a face for the
       // "full agent" call. It is handed every chunk of the agent's voice (16 kHz, 16-bit mono PCM) and draws into `element`; it returns a function that withdraws it.
-      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null), registerFaceStage: registerFaceStage }
+      // `wakeFace()`: wakes the card of the Kybernos face ahead of a call (a cold start takes minutes). For the page of a surface that shows a face (« Face » of the spokesperson), when it opens;
+      // the call button wakes it by itself. It does nothing unless calls are the full agent with the Kybernos face (and only then the host reaches the server, at most once a minute): the answer says what happened.
+      const wakeFace = async () => {
+        try {
+          const got = await readStatus()
+          if (got.kind !== 'ok') return { ok: false, state: 'no-host' }
+          if (got.body.callMode !== 'cartesia' || got.body.faceProvider !== 'kybernos') return { ok: true, state: 'not-needed' }
+          const r = await post('/face-wake', {})
+          return r !== null && r !== undefined && r.ok === true ? { ok: true, state: String(r.state) } : { ok: false, state: 'refused' }
+        } catch (e) { return { ok: false, state: 'error' } }
+      }
+      const seam = { version: 1, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null), registerFaceStage: registerFaceStage, wakeFace: wakeFace }
 
       return {
         name: 'kybernos-call',

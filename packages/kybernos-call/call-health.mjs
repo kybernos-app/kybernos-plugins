@@ -65,6 +65,8 @@ export function createHealth ({ store, services, call, fetch: doFetch = (...a) =
 
   const face = async (settings, keys) => {
     if (settings.use.face === 'none') return { status: 'ok', code: 'voice-only' }
+    // The Kybernos face is the server's: nothing to check on this computer (asking would wake a card that costs money). Whether the server offers it is known when a call asks.
+    if (settings.use.face === 'kybernos') return { status: 'ok', code: 'server-face', provider: 'kybernos' }
     if (!keys.LIVEAVATAR_API_KEY) return { status: 'warn', code: 'no-key', provider: 'liveavatar' }
     const r = await services.testLiveAvatar(keys.LIVEAVATAR_API_KEY)
     return r.ok === true ? { status: 'ok', code: 'ok', provider: 'liveavatar', detail: r.detail } : { status: 'bad', code: refusal(r.error) ? 'refused' : 'failed', provider: 'liveavatar', detail: r.error }

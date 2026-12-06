@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mode: 'voice',         // what a call without a member starts as: 'voice' or 'video'
   silenceMinutes: 5,     // hang up after this many minutes without the user speaking
   maxMinutes: 60,        // and never stay longer than this
+  faceWaitSeconds: 25,   // « full agent » call with the Kybernos face: how long the call waits for the face before it goes on as voice only (the face still joins if it comes later)
   defaultVoice: null,    // { engine, voice, lang } on the app's voice engine, for a call without a member; null = the app's default
   cloneUpload: false,    // allow sending a recording to the clone provider (it leaves the machine): off until the user says so
   use: Object.freeze({ listen: 'groq', face: 'liveavatar', agent: DEFAULT_AGENT_MODE }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice); `agent` is the way a call is made: 'stages' (the chain) or 'cartesia' (one agent), providers.mjs AGENT_MODES
@@ -84,6 +85,7 @@ export function createStore (deps = {}) {
       else if (k === 'mode') { if (v === 'voice' || v === 'video') kept.mode = v; else refused.mode = '"voice" or "video"' }
       else if (k === 'silenceMinutes') { if (Number.isInteger(v) && v >= 1 && v <= 60) kept.silenceMinutes = v; else refused.silenceMinutes = 'a whole number of minutes, 1 to 60' }
       else if (k === 'maxMinutes') { if (Number.isInteger(v) && v >= 5 && v <= 240) kept.maxMinutes = v; else refused.maxMinutes = 'a whole number of minutes, 5 to 240' }
+      else if (k === 'faceWaitSeconds') { if (Number.isInteger(v) && v >= 5 && v <= 240) kept.faceWaitSeconds = v; else refused.faceWaitSeconds = 'a whole number of seconds, 5 to 240' }
       else if (k === 'defaultVoice') {
         if (v === null) kept.defaultVoice = null
         else { const ok = voiceOf(v); if (ok !== null) kept.defaultVoice = ok; else refused.defaultVoice = 'an engine voice ({ engine, voice, lang }) or null' }

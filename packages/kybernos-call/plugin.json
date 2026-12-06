@@ -35,6 +35,7 @@
     "fs.write:dsh-home",
     "net:*.cartesia.ai",
     "net:*.livekit.cloud",
+    "net:*.modal.run",
     "net:api.elevenlabs.io",
     "net:api.groq.com",
     "net:api.liveavatar.com",

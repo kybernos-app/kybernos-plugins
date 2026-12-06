@@ -37,7 +37,7 @@ try {
 
   let call = base()
   assert.equal(await call.readSecrets(), null)
-  assert.deepEqual(await call.status(), { ok: true, callMode: 'stages', agentSignedIn: false, defaultMode: 'voice', limits: null, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
+  assert.deepEqual(await call.status(), { ok: true, callMode: 'stages', agentSignedIn: false, defaultMode: 'voice', faceProvider: 'none', faceQuality: 'smooth', faceWaitSeconds: 25, limits: null, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
   ok('no secrets file → "absente", no URL, no provider')
 
   put('kybernos/livekit.env', 'LIVEKIT_URL=wss://lk.example.test\nLIVEKIT_API_KEY=APIkey\nLIVEKIT_API_SECRET=short\n')
