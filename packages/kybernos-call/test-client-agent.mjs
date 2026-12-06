@@ -405,6 +405,18 @@ console.log('kybernos-call client (full agent): the setting')
     assert.match(JSON.stringify(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost')), /0\.06|6/)
     ok('in full-agent mode the status line asks to sign in to Kybernos (no key to paste) or says ready, and the estimate is the agent\'s')
   }
+  {
+    const stages = render('stages', true).tree
+    assert.equal(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null, 'by stages: the slots are shown as usual')
+    assert.ok(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages') !== null)
+    const agent = render('cartesia', true).tree
+    const fold = find(agent, (p) => p['data-kb'] === 'kybernos-call-stages-fold')
+    assert.ok(fold !== null && fold.type === 'details', 'full agent: the slots (Listen, Think, Voice…) sit in a folded section')
+    assert.equal(find(agent, (p) => p['data-kb'] === 'kybernos-call-stages'), null)
+    const order = (t) => JSON.stringify(t).search.bind(JSON.stringify(t))
+    assert.ok(order(agent)('data-field":"callMode"') < order(agent)('kybernos-call-stages-fold'), 'the mode choice comes before the stage settings')
+    ok('the mode choice is at the top; with the full agent the stage settings are folded away, by stages they stay open')
+  }
 }
 
 console.log('\nkybernos-call client (full agent): ' + pass + ' checks')

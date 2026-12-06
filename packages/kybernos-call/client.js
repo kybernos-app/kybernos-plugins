@@ -1308,8 +1308,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const readyAgent = agentMode ? h('div', { key: 'ready', className: 'kbcl-slot', 'data-kb': 'kybernos-call-ready', 'data-ready': agentSel.ready === true ? 'true' : 'false', 'data-call-mode': 'cartesia' }, [h('div', { key: 'r', className: 'kbcl-row' }, [
           agentSel.ready === true ? Chip('ok', kt('Prêt à appeler · agent complet', 'Ready to call · full agent')) : Chip('warn', kt('Pas encore prêt', 'Not ready yet')),
           h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, agentSel.ready === true ? kt('Clique sur le téléphone en haut à droite d’une session. Les maillons ci-dessous ne servent qu’en mode « Par étages ».', 'Click the phone at the top right of a session. The slots below are only used in “By stages” mode.') : kt('Connecte-toi à Kybernos : l’agent complet n’a aucune clé à coller, le serveur la garde.', 'Sign in to Kybernos: the full agent has no key to paste, the server keeps it.'))])]) : null
-        return [
-          agentMode ? readyAgent : ready,
+        // The mode comes first: it decides which of the blocks below matter. In "full agent" mode the stage blocks (models found, presets, slots) are not used, so they sit in a folded section.
+        const modeRow = (d.agentModes || []).length > 0 ? h('div', { key: 'mode', className: 'kbcl-row' }, [
+              h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-mode' }, kt('Mode d’appel', 'Call mode')),
+              h('select', { key: 's', id: 'kbcl-mode', 'data-field': 'callMode', className: 'kbcl-in', value: s.use.agent || 'stages', disabled: c.busy, onChange: (e) => c.save({ use: { agent: e.target.value } }) }, d.agentModes.map((m) => h('option', { key: m.id, value: m.id }, tx(m.name)))),
+              agentSel !== null ? h('span', { key: 'n', className: 'kbcl-sub kbcl-grow', 'data-kb': 'kybernos-call-mode-note' }, tx(agentSel.note)) : null
+            ]) : null
+        const stageBlocks = [
           audio.length > 0 ? h('div', { key: 'found', className: 'kbcl-found', 'data-kb': 'kybernos-call-found-models' }, [
             h('div', { key: 't', style: { fontWeight: 600 } }, kt('Trouvé dans tes Modèles : ', 'Found in your Models: ') + audio.map((g) => g.provider).join(', ')),
             h('div', { key: 'd', className: 'kbcl-sub' }, kt('Déjà payé par ton offre, sans nouvelle clé. Les modèles de voix et d’écoute s’utilisent dans Fournisseurs ; les modèles temps réel sont détectés, pas encore utilisés dans les appels.', 'Already paid by your plan, no new key. Voice and listening models are used in Providers; realtime models are detected, not used in calls yet.')),
@@ -1331,18 +1336,20 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               ]),
               openSlot[sl.id] ? h('div', { key: 'h', className: 'kbcl-helpbox', 'data-help': 'slot-' + sl.id }, tx(sl.help)) : null
             ])
-          })),
+          }))
+        ]
+        return [
+          agentMode ? readyAgent : ready,
+          modeRow,
+          agentMode
+            ? h('details', { key: 'stages', className: 'kbcl-slot', 'data-kb': 'kybernos-call-stages-fold' }, [h('summary', { key: 's', className: 'kbcl-sub', style: { cursor: 'pointer' } }, kt('Réglages du mode « Par étages » (inutilisés avec l’agent complet)', 'Settings of the “By stages” mode (not used with the full agent)'))].concat(stageBlocks))
+            : h('div', { key: 'stages', 'data-kb': 'kybernos-call-stages' }, stageBlocks),
           h('div', { key: 'cost', className: 'kbcl-row kbcl-cost' }, [
             h('div', { key: 'v' }, [h('div', { key: 'l', className: 'kbcl-sub' }, kt('Estimation par minute d’appel', 'Estimated cost per call minute')), h('div', { key: 'n', style: { fontSize: '22px', fontWeight: 700 }, 'data-kb': 'kybernos-call-cost' }, (cents < 1 ? cents.toFixed(2) : cents.toFixed(1)) + ' ¢')]),
             h('div', { key: 'n', className: 'kbcl-sub kbcl-grow' }, kt('L’assistant parle la moitié du temps. Hors offres gratuites. Prix relevés sur les sites des fournisseurs en octobre 2026 : à confirmer avant de payer.', 'The assistant speaks half the time. Free tiers not deducted. Prices read on the providers’ own sites in October 2026: confirm before paying.'))
           ]),
           h('section', { key: 'opt', className: 'kbcl-block' }, [
             h('h3', { key: 'h' }, kt('Options', 'Options')),
-            (d.agentModes || []).length > 0 ? h('div', { key: 'mode', className: 'kbcl-row' }, [
-              h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-mode' }, kt('Mode d’appel', 'Call mode')),
-              h('select', { key: 's', id: 'kbcl-mode', 'data-field': 'callMode', className: 'kbcl-in', value: s.use.agent || 'stages', disabled: c.busy, onChange: (e) => c.save({ use: { agent: e.target.value } }) }, d.agentModes.map((m) => h('option', { key: m.id, value: m.id }, tx(m.name)))),
-              agentSel !== null ? h('span', { key: 'n', className: 'kbcl-sub kbcl-grow', 'data-kb': 'kybernos-call-mode-note' }, tx(agentSel.note)) : null
-            ]) : null,
             h('div', { key: 'lang', className: 'kbcl-row' }, [
               h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-lang' }, kt('Langue de l’appel', 'Call language')),
               h('select', { key: 's', id: 'kbcl-lang', 'data-field': 'language', className: 'kbcl-in', value: s.language, disabled: c.busy, onChange: (e) => c.save({ language: e.target.value }) }, [h('option', { key: 'auto', value: 'auto' }, kt('Automatique : suit ce que tu dis', 'Automatic: follows what you say'))].concat(LANGUAGES.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))
